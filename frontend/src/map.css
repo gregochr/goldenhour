@@ -4718,21 +4718,21 @@
   mask-image: linear-gradient(to bottom, var(--color-ink) calc(var(--wf-cut-at) - 20px),
     color-mix(in srgb, var(--color-ink) 45%, transparent) var(--wf-cut-at), transparent 0);
 }
-/* Short of height (`data-tight`: compact, or the split's fixed lower half), the card gives the Pro words their two lines
+/* Short of height (`wf-psheet-tight`, a class of the map's own: compact, or the split's fixed lower half), the card gives the Pro words their two lines
    from its own spacing: the map keeps its room above a compact card (foldable.spec.js: 180px, 150px under a warning), and
    the words keep theirs under the verdict at the split's floor. ⚠️ Never key these on what a window holds: the window
    row would move as the windows are stepped (map-place-panel.spec.js). */
-.wf-psheet[data-tight][data-view='first'] {
+.wf-psheet.wf-psheet-tight[data-view='first'] {
   padding-bottom: 4px;
 }
-.wf-psheet[data-tight][data-view='first'] .wf-psheet-body {
+.wf-psheet.wf-psheet-tight[data-view='first'] .wf-psheet-body {
   margin-top: -4px;
   gap: 4px;
 }
-.wf-psheet[data-tight][data-view='first'] .wf-psheet-first {
+.wf-psheet.wf-psheet-tight[data-view='first'] .wf-psheet-first {
   gap: 2px;
 }
-.wf-psheet[data-tight][data-view='first'] .wf-place-words {
+.wf-psheet.wf-psheet-tight[data-view='first'] .wf-place-words {
   line-height: 1.2;
 }
 .wf-psheet[data-view] .wf-psheet-more--icon {
