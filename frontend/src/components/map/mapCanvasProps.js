@@ -71,13 +71,15 @@ function labelsProps({
 /** The fly-to, fit and Ask camera inputs. */
 function cameraProps({
   camera, paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove, planHandoff,
-  panelWouldDock, askPanelRoom, mapScreen,
+  panelWouldDock, askPanelRoom, mapScreen, chromeTlNonce, selectedLocationName,
 }) {
   return {
     flyTarget: camera.flyTarget,
     stampOwnCameraMove: camera.stampOwnCameraMove,
     setFlyInFlight: camera.setFlyInFlight,
     fitBoundsTarget: camera.fitBoundsTarget,
+    chromeTlNonce,
+    placeSelected: Boolean(selectedLocationName),
     paneVisible,
     askAnswerId,
     askPickSpots,

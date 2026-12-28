@@ -690,3 +690,12 @@ the same batch as the handoff, so an event that followed in the door's landing e
 event first. Event, override flag and kept night are adopted together, in `applyDoorWindow`'s order (`keepWindow` and
 `night` adopt nothing, then the named event, else auto); the landing effect is unchanged and idempotent. The claim is
 "no wrong window", not "one paint": the landing's floor, scope and lens still follow in a later commit.
+
+**A plan's "See on the map" on a phone clears the chrome.** The show-all door's fit (`showAllFrame`, `clearChrome` on
+phones only, from `useIsMobile`) puts its top inset under the foot of `wf-map-chrome-tl` as it stands (the weather warning
+rows are inside it), 44px below, because a place label stands about 35px above its point. It is capped so 90px stay for the
+places. If the chrome's height changes within 10 s (warnings arriving late) it fits once more (`useChromeRefit`, driven by
+`useChromeTlHeight`'s nonce), but never after any pointer, wheel or key press, a selection, or the map leaving the screen.
+The faded scored toast (`.wf-map-scored-legend-gone`, phones only) is no label obstacle, and its fade re-places the labels.
+Measured limit: at 320x568 with two warnings, 2 of 4 far-apart places get a label. Desktop and tablet fit as before.
+
