@@ -16,6 +16,12 @@ import { BOOK_QUERY } from '../utils/phoneLayout.js';
 import { sheetCover } from '../utils/placeSheet.js';
 import { placePanelNarrow, placePanelWidth } from '../utils/mapCallout.js';
 import { installViewport, resetViewport } from './askViewport.js';
+import { SubRegionActionButton } from '../components/subregions/SubRegionActions.jsx';
+import { useSubRegionStatus } from '../context/SubRegionStatusContext.jsx';
+import { subRegionAction } from '../utils/subRegionAction.js';
+
+vi.mock('../context/SubRegionStatusContext.jsx', () => ({ useSubRegionStatus: vi.fn() }));
+vi.mock('../utils/subRegionAction.js', () => ({ subRegionAction: vi.fn() }));
 
 afterEach(() => {
   cleanup();
@@ -186,5 +192,17 @@ describe('the shapes in scripts', () => {
     expect(placePanelWidth(913)).toBe(384);
     expect(placePanelNarrow(1000, true)).toBe(true);
     expect(placePanelNarrow(1000)).toBe(false);
+  });
+});
+
+describe('the sub-region button, redrawn while Settings is open', () => {
+  it('hands Settings a way to find the button that now stands in its place', () => {
+    const openSubRegions = vi.fn();
+    vi.mocked(useSubRegionStatus).mockReturnValue({ state: {}, openSubRegions });
+    vi.mocked(subRegionAction).mockReturnValue({ label: 'Change' });
+    const view = render(<SubRegionActionButton key="sheet" testId="change" />);
+    fireEvent.click(screen.getByTestId('change'));
+    view.rerender(<SubRegionActionButton key="panel" testId="change" />);
+    expect(openSubRegions.mock.calls[0][0]()).toBe(screen.getByTestId('change'));
   });
 });

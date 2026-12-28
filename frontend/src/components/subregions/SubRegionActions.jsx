@@ -38,8 +38,10 @@ export function SubRegionActionButton({
   const { state, openSubRegions } = useSubRegionStatus();
   const action = subRegionAction(state);
   if (!action?.label || typeof openSubRegions !== 'function') return null;
+  // Where focus goes if this button has been redrawn by the time Settings closes (a folding phone opened or closed).
+  const twin = () => document.querySelector(`[data-testid="${testId}"]`);
   return (
-    <button type="button" className={className} data-testid={testId} onClick={() => openSubRegions()}>
+    <button type="button" className={className} data-testid={testId} onClick={() => openSubRegions(twin)}>
       {action.label}
     </button>
   );
