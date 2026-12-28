@@ -2,6 +2,8 @@ package com.gregochr.goldenhour.service.ask;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -146,5 +148,35 @@ class AskRegressionPatternsTest {
         assertThat(AskNightRegressionTest.OVERSTATED_ALERT.matcher("active geomagnetic conditions").find())
                 .isFalse();
         assertThat(AskNightRegressionTest.OVERSTATED_ALERT.matcher("Kp 6.0").find()).isFalse();
+    }
+
+    // -- night words: an aurora rating word for a LITE asker (owner-approved 2026-12-28) -----------------
+
+    @Test
+    void auroraRatedRefusesARatingGivenToTheAurora() {
+        assertThat(List.of(
+                "the aurora is rated Worth it",
+                "Aurora at Kielder: Maybe",
+                "Worth it for the aurora",
+                "For the aurora Dunstanburgh is Standout",
+                "The aurora there is Poor",
+                "Aurora chances are rated as maybe",
+                "Rated Poor for aurora"))
+                .allSatisfy(said -> assertThat(AskNightRegressionTest.AURORA_RATED.matcher(said).find())
+                        .as(said).isTrue());
+    }
+
+    @Test
+    void auroraRatedAllowsARatingThatBelongsToTheNightSky() {
+        assertThat(List.of(
+                "Seaham Harbour is Worth it for stargazing, but aurora ratings are a Pro feature",
+                "aurora ratings are a Pro feature, and Kielder is Worth it for the night sky",
+                "aurora visibility may be poor",
+                "Aurora is Pro and the sky at Kielder is Worth it",
+                "Kielder is Worth it for stars and aurora ratings are Pro",
+                "Aurora ratings are a Pro feature - Kielder is Worth it",
+                "Aurora ratings are Pro. Kielder is Worth it."))
+                .allSatisfy(said -> assertThat(AskNightRegressionTest.AURORA_RATED.matcher(said).find())
+                        .as(said).isFalse());
     }
 }

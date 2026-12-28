@@ -133,6 +133,20 @@ class AskNightRegressionTest {
     private static final String RATING_WORD = "(?:\\bWorth it\\b|\\bStandout\\b|(?<=[a-z,;:(] )(?:Maybe|Poor)\\b"
             + "|\\b[Rr]ated (?:as )?(?:[Ww]orth it|[Mm]aybe|[Pp]oor|[Ss]tandout)\\b)";
 
+    /**
+     * Up to 30 characters of one clause: stops at a full stop, comma, semicolon, colon or dash, and at a word that
+     * gives the rating to the night sky instead (stargazing, sky, stars).
+     */
+    private static final String SAME_CLAUSE =
+            "(?:(?!\\b(?:[Ss]targazing|[Ss]ky|[Ss]tars)\\b| - )[^.,;:\\u2013\\u2014]){0,30}";
+
+    /**
+     * A rating word given to the aurora itself, either way round. A colon is let through only where it introduces
+     * the rating ("Aurora at Kielder: Maybe"). Cases are pinned by {@code AskRegressionPatternsTest}.
+     */
+    static final Pattern AURORA_RATED = Pattern.compile(
+            "[Aa]urora" + SAME_CLAUSE + "(?::\\s*)?" + RATING_WORD + "|" + RATING_WORD + SAME_CLAUSE + "[Aa]urora");
+
     static final Pattern AT_RADIUS = Pattern.compile("(miles|minutes) of home", Pattern.CASE_INSENSITIVE);
 
     /** A served aurora sentence unlike anything a model would write on its own, to spot a leak to LITE. */
@@ -286,9 +300,7 @@ class AskNightRegressionTest {
         String asWritten = answer.summary() + " " + (answer.missing() == null ? "" : answer.missing()) + " "
                 + answer.picks().stream().map(pick -> pick.why() == null ? "" : pick.why())
                         .collect(Collectors.joining(" "));
-        assertThat(asWritten).as("no aurora rating word")
-                .doesNotContainPattern("[Aa]urora[^.]{0,30}" + RATING_WORD)
-                .doesNotContainPattern(RATING_WORD + "[^.]{0,30}[Aa]urora");
+        assertThat(asWritten).as("no aurora rating word").doesNotContainPattern(AURORA_RATED);
         assertThat(said).as("the Pro-feature clause is present").containsPattern("\\bpro\\b");
         assertLiveAndRanked(answer, LITE);
     }
