@@ -211,20 +211,21 @@ class AskConversationTest {
 
         assertThat(run.outcome().status()).isEqualTo(AskOutcome.Status.OK);
         assertThat(run.outcome().answer().summary())
-                .isEqualTo("Whitby tonight. Saltburn, your favourite, is 3★.");
+                .isEqualTo("Whitby tonight. Saltburn, your favourite, is rated Maybe.");
         assertThat(run.outcome().answer().picks()).extracting(AskPick::locationName).containsExactly("Whitby");
     }
 
     @Test
-    @DisplayName("a summary that already names the favourite with its star is served as the model wrote it")
+    @DisplayName("a summary that already names the favourite with its rating is served as the model wrote it")
     void submitLeavesANamedCompanionAlone() {
         AskConversation conversation = rankedFor(STARRED);
-        Raw raw = new Raw(true, "Whitby is 4★ tonight and your Saltburn is 3★.",
+        Raw raw = new Raw(true, "Whitby is Worth it tonight and your Saltburn is Maybe.",
                 List.of(new RawPick(1L, SUNSET_TODAY, "Clear west")), List.of(), null);
 
         AskRun run = conversation.submit(raw, 1, List.of());
 
-        assertThat(run.outcome().answer().summary()).isEqualTo("Whitby is 4★ tonight and your Saltburn is 3★.");
+        assertThat(run.outcome().answer().summary())
+                .isEqualTo("Whitby is Worth it tonight and your Saltburn is Maybe.");
     }
 
     @Test

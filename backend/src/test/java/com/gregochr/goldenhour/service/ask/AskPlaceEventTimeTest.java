@@ -113,7 +113,7 @@ class AskPlaceEventTimeTest {
                 tools(snapshot), mock(AskLocationNames.class), false, false);
 
         assertThat(context.exchanges().getFirst().pickLines().getFirst())
-                .contains(" sunrise at 08:33 · 4★").doesNotContain("08:19");
+                .contains(" sunrise at 08:33 · rated 4").doesNotContain("08:19");
     }
 
     @Test

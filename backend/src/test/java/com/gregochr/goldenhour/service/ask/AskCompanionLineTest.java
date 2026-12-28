@@ -5,6 +5,8 @@ import com.gregochr.goldenhour.service.ask.AskTools.CompanionPairing;
 import com.gregochr.goldenhour.service.ask.AskTools.SpotInfo;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -38,130 +40,182 @@ class AskCompanionLineTest {
     }
 
     @Test
-    @DisplayName("YOUR_FAVOURITE: the favourite is named with its star after the summary")
+    @DisplayName("YOUR_FAVOURITE: the favourite is named with its rating after the summary")
     void yourFavourite() {
-        String out = AskCompanionLine.apply("Bamburgh is 5★ tonight.", leadPicks(),
+        String out = AskCompanionLine.apply("Bamburgh is a Standout tonight.", leadPicks(),
                 pairing(CompanionKind.YOUR_FAVOURITE, "Mary's Lighthouse", 4));
 
-        assertThat(out).isEqualTo("Bamburgh is 5★ tonight. Mary's Lighthouse, your favourite, is 4★.");
+        assertThat(out)
+                .isEqualTo("Bamburgh is a Standout tonight. Mary's Lighthouse, your favourite, is rated Worth it.");
     }
 
     @Test
     @DisplayName("YOUR_FAVOURITE reads correctly for a name starting The")
     void yourFavouriteWithThe() {
         assertThat(AskCompanionLine.sentence(pairing(CompanionKind.YOUR_FAVOURITE, "The Heugh", 4)))
-                .isEqualTo("The Heugh, your favourite, is 4★.");
+                .isEqualTo("The Heugh, your favourite, is rated Worth it.");
     }
 
     @Test
-    @DisplayName("TIED: the companion also scores the same as the lead")
+    @DisplayName("TIED: the companion is also rated the same as the lead")
     void tied() {
         String out = AskCompanionLine.apply("Bamburgh is the pick.", leadPicks(),
                 pairing(CompanionKind.TIED, "Amble", 4));
 
-        assertThat(out).isEqualTo("Bamburgh is the pick. Amble also scores 4★, the same as Bamburgh.");
+        assertThat(out).isEqualTo("Bamburgh is the pick. Amble is also rated Worth it, the same as Bamburgh.");
     }
 
     @Test
-    @DisplayName("HIGHER_ELSEWHERE: the companion scores higher")
+    @DisplayName("HIGHER_ELSEWHERE: the companion scores higher, and a 5 beside a 4 says so by the Standout mark")
     void higherElsewhere() {
-        String out = AskCompanionLine.apply("Your best is Mary's at 4★.", leadPicks(),
+        String out = AskCompanionLine.apply("Your best is Mary's, Worth it.", leadPicks(),
                 pairing(CompanionKind.HIGHER_ELSEWHERE, "Bamburgh", 5));
 
-        assertThat(out).isEqualTo("Your best is Mary's at 4★. Bamburgh scores higher, at 5★.");
+        assertThat(out).isEqualTo(
+                "Your best is Mary's, Worth it. Bamburgh scores higher: Worth it (Standout).");
     }
 
-    @Test
-    @DisplayName("already named with its own star in one sentence: nothing is appended")
-    void alreadyNamedAddsNothing() {
-        String summary = "Bamburgh is 5★; your Mary's Lighthouse is 4★ too.";
+    @ParameterizedTest(name = "{0}, lead {1}, companion {2}")
+    @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
+            YOUR_FAVOURITE   | 3 | 3 | Amble, your favourite, is rated Maybe.
+            YOUR_FAVOURITE   | 4 | 3 | Amble, your favourite, is rated Maybe.
+            YOUR_FAVOURITE   | 4 | 4 | Amble, your favourite, is rated Worth it.
+            YOUR_FAVOURITE   | 5 | 3 | Amble, your favourite, is rated Maybe.
+            YOUR_FAVOURITE   | 5 | 4 | Amble, your favourite, is rated Worth it.
+            YOUR_FAVOURITE   | 5 | 5 | Amble, your favourite, is rated Worth it (Standout).
+            TIED             | 3 | 3 | Amble is also rated Maybe, the same as Bamburgh.
+            TIED             | 4 | 4 | Amble is also rated Worth it, the same as Bamburgh.
+            TIED             | 5 | 5 | Amble is also rated Worth it (Standout), the same as Bamburgh.
+            HIGHER_ELSEWHERE | 3 | 4 | Amble scores higher: Worth it.
+            HIGHER_ELSEWHERE | 3 | 5 | Amble scores higher: Worth it (Standout).
+            HIGHER_ELSEWHERE | 4 | 5 | Amble scores higher: Worth it (Standout).
+            """)
+    @DisplayName("every pairing rank_spots can make (places rated 3 to 5) has its sentence")
+    void sentenceForEveryPairing(CompanionKind kind, int lead, int companion, String expected) {
+        CompanionPairing pairing = new CompanionPairing(spot(LEAD_ID, "Bamburgh", lead, WINDOW),
+                spot(COMPANION_ID, "Amble", companion, WINDOW), kind);
+
+        assertThat(AskCompanionLine.sentence(pairing)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest(name = "a {0}: {1}")
+    @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
+            3 | Mary's Lighthouse is a Maybe.
+            4 | your Mary's Lighthouse is Worth it too.
+            4 | MARY'S LIGHTHOUSE is worth it.
+            5 | Mary's Lighthouse is a Standout.
+            5 | Mary's Lighthouse is Worth it (Standout).
+            4 | Mary's Lighthouse is Worth it, and Bamburgh a Standout.
+            4 | Mary's Lighthouse is Worth it but not a Standout.
+            2 | Mary's Lighthouse is Poor.
+            4 | Mary's Lighthouse is 4★.
+            4 | Mary's Lighthouse is 4 ★.
+            """)
+    @DisplayName("already named with its own rating, in words or in the stars the model may still write: nothing "
+            + "is appended")
+    void alreadyNamedAddsNothing(int rating, String sentence) {
+        String summary = "Bamburgh is a Standout; " + sentence;
 
         assertThat(AskCompanionLine.apply(summary, leadPicks(),
-                pairing(CompanionKind.YOUR_FAVOURITE, "Mary's Lighthouse", 4))).isEqualTo(summary);
+                pairing(CompanionKind.YOUR_FAVOURITE, "Mary's Lighthouse", rating))).isEqualTo(summary);
     }
 
-    @Test
-    @DisplayName("the name match ignores case, and a star written with a space still counts")
-    void nameIsCaseInsensitiveAndStarMaySitApart() {
-        String summary = "Bamburgh is 5★. MARY'S LIGHTHOUSE is 4 ★.";
+    @ParameterizedTest(name = "a {0}: {1}")
+    @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
+            3 | Mary's Lighthouse is Worth it.
+            4 | Mary's Lighthouse is a Maybe.
+            4 | Mary's Lighthouse is lower.
+            5 | Mary's Lighthouse is Worth it.
+            4 | Mary's Lighthouse is 14★.
+            4 | Mary's Lighthouse is a step below Bamburgh, which is Worth it (Standout).
+            4 | Mary's Lighthouse is Worth it (Standout).
+            4 | Mary's Lighthouse is Worth it, a standout.
+            4 | Mary's Lighthouse is worth it - a Standout.
+            4 | Mary's Lighthouse is Worth it and a Standout.
+            4 | Mary's Lighthouse is Worth it with a Standout mark.
+            3 | Mary's Lighthouse is maybe an hour away.
+            2 | Mary's Lighthouse has poor parking.
+            """)
+    @DisplayName("named without its own rating (a 5 called only Worth it, a 4 called a Standout, or a lower case "
+            + "maybe or poor): the sentence is appended")
+    void namedWithoutItsOwnRatingIsAppended(int rating, String sentence) {
+        String summary = "Bamburgh is a Standout. " + sentence;
 
         assertThat(AskCompanionLine.apply(summary, leadPicks(),
-                pairing(CompanionKind.YOUR_FAVOURITE, "Mary's Lighthouse", 4))).isEqualTo(summary);
+                pairing(CompanionKind.YOUR_FAVOURITE, "Mary's Lighthouse", rating)))
+                .startsWith(summary + " Mary's Lighthouse, your favourite, is rated ");
     }
 
     @Test
-    @DisplayName("named without its own star: the sentence is appended (the lead's 5★ in the sentence is not "
-            + "the companion's)")
-    void namedWithoutItsOwnStarIsAppended() {
-        String out = AskCompanionLine.apply("Bamburgh is 5★ and Mary's Lighthouse is lower.", leadPicks(),
-                pairing(CompanionKind.YOUR_FAVOURITE, "Mary's Lighthouse", 5));
-
-        assertThat(out).endsWith(" Mary's Lighthouse, your favourite, is 5★.");
-    }
-
-    @Test
-    @DisplayName("a star in the next sentence is not the name's sentence: the sentence is appended")
-    void starInAnotherSentenceDoesNotCount() {
-        String out = AskCompanionLine.apply("Mary's Lighthouse is your place. Bamburgh is 4★.", leadPicks(),
+    @DisplayName("a rating in the next sentence is not the name's sentence: the sentence is appended")
+    void ratingInAnotherSentenceDoesNotCount() {
+        String out = AskCompanionLine.apply("Mary's Lighthouse is your place. Bamburgh is Worth it.", leadPicks(),
                 pairing(CompanionKind.YOUR_FAVOURITE, "Mary's Lighthouse", 4));
 
-        assertThat(out).endsWith(" Mary's Lighthouse, your favourite, is 4★.");
+        assertThat(out).endsWith(" Mary's Lighthouse, your favourite, is rated Worth it.");
     }
 
     @Test
-    @DisplayName("a tie named with its star but without a same-words clause is appended; with one it is named")
+    @DisplayName("a tie named with its rating but without a same-words clause is appended; with one it is named")
     void tieNeedsSameWords() {
         CompanionPairing tie = pairing(CompanionKind.TIED, "Amble", 4);
 
-        assertThat(AskCompanionLine.apply("Bamburgh is 4★ and Amble is 4★.", leadPicks(), tie))
-                .endsWith(" Amble also scores 4★, the same as Bamburgh.");
-        String named = "Bamburgh is 4★ and Amble is 4★ as well.";
+        assertThat(AskCompanionLine.apply("Bamburgh is Worth it and Amble is Worth it.", leadPicks(), tie))
+                .endsWith(" Amble is also rated Worth it, the same as Bamburgh.");
+        String named = "Bamburgh is Worth it and Amble is Worth it as well.";
         assertThat(AskCompanionLine.apply(named, leadPicks(), tie)).isEqualTo(named);
     }
 
     @Test
-    @DisplayName("St. Mary's Lighthouse counts as already named when its own star follows the abbreviation")
+    @DisplayName("Both before the companion's name says the tie, but only in the name's own sentence and only "
+            + "with the companion's own rating")
+    void bothBeforeTheNameSaysTheTie() {
+        CompanionPairing tie = pairing(CompanionKind.TIED, "Amble", 4);
+        String sentence = " Amble is also rated Worth it, the same as Bamburgh.";
+
+        String named = "The sky is clear. Both Amble and Bamburgh are Worth it.";
+        assertThat(AskCompanionLine.apply(named, leadPicks(), tie)).isEqualTo(named);
+        String elsewhere = "Both mornings look clear. Amble is Worth it.";
+        assertThat(AskCompanionLine.apply(elsewhere, leadPicks(), tie)).isEqualTo(elsewhere + sentence);
+        String standout = "Both Amble and Bamburgh are Worth it (Standout).";
+        assertThat(AskCompanionLine.apply(standout, leadPicks(), tie)).isEqualTo(standout + sentence);
+    }
+
+    @Test
+    @DisplayName("St. Mary's Lighthouse counts as already named when its rating follows the abbreviation")
     void abbreviationFullStopDoesNotEndTheSentence() {
-        String summary = "Bamburgh is 5★ and your St. Mary's Lighthouse is 4★.";
+        String summary = "Bamburgh is a Standout and your St. Mary's Lighthouse is Worth it.";
 
         assertThat(AskCompanionLine.apply(summary, leadPicks(),
                 pairing(CompanionKind.YOUR_FAVOURITE, "St. Mary's Lighthouse", 4))).isEqualTo(summary);
     }
 
     @Test
-    @DisplayName("St. Mary's Lighthouse without its star is not named: the sentence is appended")
-    void abbreviationWithoutStarIsAppended() {
-        String out = AskCompanionLine.apply("Bamburgh is 5★. St. Mary's Lighthouse is fine.", leadPicks(),
+    @DisplayName("St. Mary's Lighthouse without its rating is not named: the sentence is appended")
+    void abbreviationWithoutRatingIsAppended() {
+        String out = AskCompanionLine.apply("Bamburgh is a Standout. St. Mary's Lighthouse is fine.", leadPicks(),
                 pairing(CompanionKind.YOUR_FAVOURITE, "St. Mary's Lighthouse", 4));
 
-        assertThat(out).endsWith(" St. Mary's Lighthouse, your favourite, is 4★.");
+        assertThat(out).endsWith(" St. Mary's Lighthouse, your favourite, is rated Worth it.");
     }
 
     @Test
     @DisplayName("a named sentence with no terminal punctuation still counts as named")
     void unterminatedNamedSentence() {
-        String summary = "Bamburgh is 5★ and your Mary's Lighthouse is 4★";
+        String summary = "Bamburgh is a Standout and your Mary's Lighthouse is Worth it";
 
         assertThat(AskCompanionLine.apply(summary, leadPicks(),
                 pairing(CompanionKind.YOUR_FAVOURITE, "Mary's Lighthouse", 4))).isEqualTo(summary);
     }
 
     @Test
-    @DisplayName("a rating that merely ends in the star's digit (14★) is not the companion's 4★")
-    void starDigitsMustMatchWhole() {
-        String out = AskCompanionLine.apply("Bamburgh is 5★. Mary's Lighthouse is 14★.", leadPicks(),
-                pairing(CompanionKind.YOUR_FAVOURITE, "Mary's Lighthouse", 4));
-
-        assertThat(out).endsWith(" Mary's Lighthouse, your favourite, is 4★.");
-    }
-
-    @Test
     @DisplayName("a summary with no terminal punctuation gets a full stop first")
     void missingTerminalPunctuation() {
-        String out = AskCompanionLine.apply("Bamburgh is 5★ tonight", leadPicks(),
+        String out = AskCompanionLine.apply("Bamburgh is a Standout tonight", leadPicks(),
                 pairing(CompanionKind.HIGHER_ELSEWHERE, "Amble", 5));
 
-        assertThat(out).isEqualTo("Bamburgh is 5★ tonight. Amble scores higher, at 5★.");
+        assertThat(out).isEqualTo(
+                "Bamburgh is a Standout tonight. Amble scores higher: Worth it (Standout).");
     }
 
     @Test
