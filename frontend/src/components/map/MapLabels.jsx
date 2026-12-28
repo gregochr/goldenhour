@@ -108,7 +108,7 @@ const PEEK_PILL_CLEARANCE = 64;
 export default function MapLabels(props) {
   const {
     spots: allSpots, standRegions, homeCoords, rings, reachMeasured, selectedName, onSelect, onSelectAskPick, eventLabel,
-    bottomInset, chromeKey, rampHex, omitUnrated, bigSeasChips, regionPicks, stoodPlaces, warnCovered, warnRegions, markOnlySpots, plannedNames,
+    bottomInset, chromeKey, rampHex, words = false, omitUnrated, bigSeasChips, regionPicks, stoodPlaces, warnCovered, warnRegions, markOnlySpots, plannedNames,
   } = labelProps(props);
   const map = useMap();
   const favourites = useFavourites(); // the ★ marks
@@ -146,7 +146,7 @@ export default function MapLabels(props) {
     warnRegions,
     selectedName,
     paintInputs: {
-      spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots },
+      spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots, words },
   });
 
   const isMeasured = placement?.frame === frame;
@@ -177,7 +177,7 @@ export default function MapLabels(props) {
         plannedNames={plannedNames}
         regionPicks={regionPicks}
         warnRegions={warnRegions}
-        rampHex={rampHex}
+        rampHex={rampHex} words={words}
         onSelect={onSelect}
         onSelectAskPick={onSelectAskPick}
       />
@@ -199,7 +199,7 @@ export default function MapLabels(props) {
       {labelLayer}
       {tip.hover && chromeRoot && (
         <MapChipTooltip container={chromeRoot} attach={tipPosition.attach}>
-          <ChipTipLines hover={tip.hover} eventLabel={eventLabel} />
+          <ChipTipLines hover={tip.hover} eventLabel={eventLabel} words={words} />
         </MapChipTooltip>
       )}
       {tip.hoverSeas && chromeRoot && (
@@ -286,6 +286,8 @@ MapLabels.propTypes = {
   })),
   /** A `(score) => '#rrggbb'` for the chip swatch; defaults to the shared ramp (aurora passes its own). */
   rampHex: PropTypes.func.isRequired,
+  /** Whether the window's ratings are told in words ({@code speaksWords}); false on a night or a past window. */
+  words: PropTypes.bool,
   /** Aurora only: spots with no rating get no chip (an Ask pick is always kept). Default false. */
   omitUnrated: PropTypes.bool,
   spots: PropTypes.arrayOf(PropTypes.shape({

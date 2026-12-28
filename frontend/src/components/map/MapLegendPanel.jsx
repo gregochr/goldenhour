@@ -14,6 +14,7 @@ import { picksNoteText } from '../../utils/pickGeography.js';
 import { SubRegionActionButton } from '../subregions/SubRegionActions.jsx';
 import Caret from '../shared/Caret.jsx';
 import MapLegendCounts from './MapLegendCounts.jsx';
+import MarkKey from './MarkKey.jsx';
 import { VERDICT_WORDS } from '../../utils/verdictWords.js';
 
 /** Below this handover fraction the field is still whole — README §8's first zoom state. */
@@ -88,8 +89,40 @@ function LegendBarContent({
   return <LegendBarRamp colourKey={colourKey} />;
 }
 
-/** The popover's colour key: the "not scored yet" row, the ramp bar and its whole-star labels. */
-function LegendRampKey({ aurora, unscored, unscoredText, ramp }) {
+/** The words or whole-star labels under the popover's ramp bar. */
+function LegendRampLabels({ aurora, words }) {
+  if (aurora) {
+    return (
+      <>
+        <span>1&#9733; dark sky, no show</span>
+        <span>3&#9733;</span>
+        <span>5&#9733; bright aurora</span>
+      </>
+    );
+  }
+  if (words) {
+    return (
+      <>
+        <span>{VERDICT_WORDS.STAND_DOWN}</span>
+        <span>{VERDICT_WORDS.MAYBE}</span>
+        <span>{VERDICT_WORDS.WORTH_IT}</span>
+      </>
+    );
+  }
+  return (
+    <>
+      <span>1&#9733; {VERDICT_WORDS.STAND_DOWN.toLowerCase()}</span>
+      <span>3&#9733;</span>
+      <span>5&#9733; {VERDICT_WORDS.WORTH_IT.toLowerCase()}</span>
+    </>
+  );
+}
+
+/**
+ * The popover's colour key: the "not scored yet" row, the ramp bar, its labels and, on a window that speaks words,
+ * what the four marks mean.
+ */
+function LegendRampKey({ aurora, words, unscored, unscoredText, ramp }) {
   return (
     <>
       {/* "Not scored yet" (Fell F5f, from the old toolbar cluster): a key row, while the window is unscored. */}
@@ -108,20 +141,9 @@ function LegendRampKey({ aurora, unscored, unscoredText, ramp }) {
         style={{ background: aurora ? AURORA_RAMP.gradientCss() : ramp.gradientCss }}
       />
       <div className="wf-legend-ramp-row">
-        {aurora ? (
-          <>
-            <span>1&#9733; dark sky, no show</span>
-            <span>3&#9733;</span>
-            <span>5&#9733; bright aurora</span>
-          </>
-        ) : (
-          <>
-            <span>1&#9733; {VERDICT_WORDS.STAND_DOWN.toLowerCase()}</span>
-            <span>3&#9733;</span>
-            <span>5&#9733; {VERDICT_WORDS.WORTH_IT.toLowerCase()}</span>
-          </>
-        )}
+        <LegendRampLabels aurora={aurora} words={words} />
       </div>
+      {words && <MarkKey />}
     </>
   );
 }
@@ -277,13 +299,14 @@ function LegendNotes({ aurora, picks, viewlineShown }) {
 function LegendPanelBody({
   variant = 'solar', ramp, windowUnscored, unscoredLineShown, unscoredLineText, handoverFraction, ringsEnabled,
   onToggleRings, hasHome = false, reachMeasured = false, viewlineShown = false, groundKey = true, stoodKey = false,
-  seasKey = false, picks = null,
+  seasKey = false, picks = null, words = false,
 }) {
   const aurora = variant === 'aurora';
   return (
     <>
       <LegendRampKey
         aurora={aurora}
+        words={words}
         unscored={windowUnscored && unscoredLineShown}
         unscoredText={unscoredLineText}
         ramp={ramp}
@@ -464,6 +487,7 @@ const BODY_PROP_TYPES = {
   hasHome: PropTypes.bool,
   reachMeasured: PropTypes.bool,
   variant: PropTypes.oneOf(['solar', 'aurora']),
+  words: PropTypes.bool,
   viewlineShown: PropTypes.bool,
   /** Whether the hatch is drawn for this window (solar, and rated); the ground key is withheld otherwise. */
   groundKey: PropTypes.bool,
@@ -482,8 +506,11 @@ LegendBarContent.propTypes = {
   colourKey: COLOUR_KEY_SHAPE,
 };
 
+LegendRampLabels.propTypes = { aurora: PropTypes.bool.isRequired, words: PropTypes.bool.isRequired };
+
 LegendRampKey.propTypes = {
   aurora: PropTypes.bool.isRequired,
+  words: PropTypes.bool.isRequired,
   unscored: PropTypes.bool.isRequired,
   unscoredText: PropTypes.node,
   ramp: RAMP_SHAPE.isRequired,

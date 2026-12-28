@@ -46,3 +46,23 @@ export function regionsPoorSentence(regionCount, qualifier) {
 export function noNightVerdictSentence() {
   return `It has no ${WORTH_IT} / ${MAYBE} / ${STAND_DOWN} of its own and cannot be the week’s Best bet.`;
 }
+
+/** A 5★ place is Worth it with this mark as well. It is not one of the {@link VERDICT_WORDS}: nothing is served as it. */
+export const STANDOUT_WORD = 'Standout';
+
+/** The star filters' three floors, as words. */
+export const FLOOR_WORDS = Object.freeze({ ANY: 'Any', MAYBE_UP: `${MAYBE} and up`, WORTH_IT });
+
+/**
+ * How many of a region's or a window's places are worth it, said beside that row's verdict word. Beside "Worth it"
+ * the count may name the places; under any other word it must say what it counts, or "Maybe · 8 of 38 places" would
+ * read as how many places there are.
+ *
+ * @param {number} count the places worth it
+ * @param {number} total every place counted
+ * @param {boolean} besideWorthIt whether the word beside it is "Worth it"
+ */
+export function worthItCount(count, total, besideWorthIt) {
+  if (!besideWorthIt) return `${count} of ${total} ${WORTH_IT.toLowerCase()}`;
+  return `${count} of ${total} ${total === 1 ? 'place' : 'places'}`;
+}

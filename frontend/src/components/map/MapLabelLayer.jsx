@@ -70,6 +70,7 @@ function renderChip(entry, view) {
       bookmarked={isBookmarked(view.favourites, spot)}
       planned={Boolean(view.plannedNames?.has(spot.name))}
       rampHex={view.rampHex}
+      words={view.words}
       onPress={view.press(spot.name)}
       onTipEnter={(e) => tip.showTip(spot.name, e)}
       onTipMove={tip.moveTip}
@@ -219,6 +220,7 @@ function useHiddenLabelRescue({ frame, isMeasured, placement, nodes, ownsFocus }
  * @param {?Map<string, number>} props.regionPicks sub-regions held per region, or null
  * @param {?Map<string, Array<object>>} props.warnRegions the warning lines per region name, or null
  * @param {Function} props.rampHex score to {@code '#rrggbb'}
+ * @param {boolean} [props.words] whether the window's ratings are told in words
  * @param {?Function} props.onSelect called with a place's name
  * @param {?Function} props.onSelectAskPick called with a pick's rank
  * @returns {import('react').ReactElement} the labels
@@ -338,6 +340,7 @@ MapLabelLayer.propTypes = {
   plannedNames: PropTypes.instanceOf(Set),
   warnRegions: PropTypes.instanceOf(Map),
   rampHex: PropTypes.func.isRequired,
+  words: PropTypes.bool,
   onSelect: PropTypes.func,
   onSelectAskPick: PropTypes.func,
 };
@@ -350,14 +353,15 @@ MapLabelLayer.propTypes = {
  * @param {object} props.hover the hovered spot
  * @param {string|function} props.eventLabel the active event's label, or a function of the hovered spot giving it
  *   (while a place is selected, so another place never reads under that place's time)
+ * @param {boolean} [props.words] whether the window's ratings are told in words
  * @returns {import('react').ReactElement} the lines
  */
-export function ChipTipLines({ hover, eventLabel }) {
+export function ChipTipLines({ hover, eventLabel, words }) {
   return (
     <>
       <div className="wf-maplab-tip-n">{hover.name}</div>
       <div className="wf-maplab-tip-s">
-        {tipRatingLine(hover, typeof eventLabel === 'function' ? eventLabel(hover) : eventLabel)}
+        {tipRatingLine(hover, typeof eventLabel === 'function' ? eventLabel(hover) : eventLabel, words)}
       </div>
       <div className="wf-maplab-tip-s">{tipPlaceLine(hover)}</div>
       {hover.tideTier && hover.tideFitPhrase && (
@@ -379,4 +383,5 @@ ChipTipLines.propTypes = {
     tideFitPhrase: PropTypes.string,
   }).isRequired,
   eventLabel: PropTypes.oneOfType([PropTypes.string, PropTypes.func]),
+  words: PropTypes.bool,
 };

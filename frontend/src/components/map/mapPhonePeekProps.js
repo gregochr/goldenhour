@@ -77,7 +77,7 @@ function peekWindowsProps({
 /** The Layers section. */
 function peekLayersProps({
   filterActiveCountWithDoor, field, unscoredLineShown, unscoredLineText, bigSeasShown, legendPicks, isAuroraMode,
-  isAstroMode,
+  isAstroMode, ratingWords,
 }) {
   return {
     filterActiveCount: filterActiveCountWithDoor,
@@ -90,6 +90,7 @@ function peekLayersProps({
     legendPicks,
     isAuroraMode,
     isAstroMode,
+    words: ratingWords,
     stoodPoints: field.stoodPoints,
   };
 }

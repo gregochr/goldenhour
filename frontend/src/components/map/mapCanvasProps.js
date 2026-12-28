@@ -42,7 +42,7 @@ function heatLayerProps({ field, isAstroMode, activeWindowTier }) {
 /** The label layer's inputs. */
 function labelsProps({
   marks, field, ratings, mapReachMeasured, selectedLocationName, selectionActions, onSelectAskPick,
-  handleSelectAskPick, mapEventLabel, bigSeasChips, chromeTlNonce, chromeBlNonce, openMapMenu,
+  handleSelectAskPick, mapEventLabel, ratingWords, bigSeasChips, chromeTlNonce, chromeBlNonce, openMapMenu,
   regionPickCounts, warnCovered, warnRegionLines, peekTarget, plannedNames,
 }) {
   return {
@@ -55,6 +55,7 @@ function labelsProps({
     onSelect: selectionActions.selectMapLocation,
     onSelectAskPick: onSelectAskPick ? handleSelectAskPick : null,
     eventLabel: mapEventLabel,
+    words: ratingWords,
     bigSeasChips,
     chromeTlNonce,
     chromeBlNonce,

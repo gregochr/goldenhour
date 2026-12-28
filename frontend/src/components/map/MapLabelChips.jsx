@@ -4,8 +4,10 @@ import { rankBadge, rankOnPress } from '../../utils/askPickChip.js';
 import { pickChipModel, placeChipModel } from '../../utils/mapLabelLayout.js';
 import { TopicBadges } from './MapTopicSymbols.jsx';
 import RatedBadge from './RatedBadge.jsx';
+import RatingMark from './RatingMark.jsx';
 import TideWave from './TideWave.jsx';
 import { matchState } from '../../utils/mapTideFit.js';
+import { ratingFace } from '../../utils/ratingFace.js';
 import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
 
 /**
@@ -97,17 +99,18 @@ function pickButton({
 /**
  * The mark ahead of a chip's name: a small solid grey dot for a place outside the reader's sub-regions, a hollow
  * ring for a place with no rating yet (Fell F3a: a filled dot would sit at about 1.1:1 on the 3-star slate, and a
- * ring is also a different shape from the gated dot), else the rating's swatch.
+ * ring is also a different shape from the gated dot), else the rating's mark ({@code RatingMark}).
  *
  * @param {object} props
  * @param {boolean} props.outside whether the place is outside the reader's sub-regions
  * @param {boolean} props.hasRating whether the place has a rating
  * @param {?number} props.rating the rating
+ * @param {boolean} props.words whether the window speaks words
  * @param {Function} props.rampHex score to {@code '#rrggbb'}
  * @returns {import('react').ReactElement} the mark
  */
 function ChipMark({
-  outside, hasRating, rating, rampHex,
+  outside, hasRating, rating, words, rampHex,
 }) {
   if (outside) {
     return <i className="wf-maplab-chip-m" data-gated="true" data-testid="map-label-chip-outside" />;
@@ -115,13 +118,14 @@ function ChipMark({
   if (!hasRating) {
     return <i className="wf-maplab-chip-m" data-unrated="true" data-testid="map-label-chip-unrated" />;
   }
-  return <i className="wf-maplab-chip-m" style={{ background: rampHex(rating) }} />;
+  return <RatingMark rating={rating} words={words} color={rampHex(rating)} swatchClass="wf-maplab-chip-m" />;
 }
 
 ChipMark.propTypes = {
   outside: PropTypes.bool.isRequired,
   hasRating: PropTypes.bool.isRequired,
   rating: PropTypes.number,
+  words: PropTypes.bool.isRequired,
   rampHex: PropTypes.func.isRequired,
 };
 
@@ -131,8 +135,8 @@ export function PlannedMark() {
 }
 
 /**
- * An ordinary location chip: the rating swatch, the bookmark mark, the name, the tide glyph, the star rating
- * and, on a past window the reader rated, the rated badge.
+ * An ordinary location chip: the rating's mark, the bookmark mark, the name, the tide glyph, the star rating on a
+ * night or a past window and, on a past window the reader rated, the rated badge.
  *
  * @param {object} props
  * @param {object} props.spot the place
@@ -143,6 +147,8 @@ export function PlannedMark() {
  * @param {?Set<string>} props.warnCovered the names inside the picked-out warning, or null
  * @param {boolean} props.bookmarked whether the reader bookmarked the place
  * @param {boolean} props.planned whether the place is in the reader's plan for this window
+ * @param {boolean} props.words whether the window speaks words: the mark's shape then says the rating, so no
+ *   figure follows the name
  * @param {Function} props.rampHex score to {@code '#rrggbb'}
  * @param {Function} props.onPress called when the chip is pressed (hides any tooltip, then selects)
  * @param {Function} props.onTipEnter called with the pointer-enter event
@@ -151,11 +157,11 @@ export function PlannedMark() {
  * @returns {import('react').ReactElement} the chip's button
  */
 function placeButton({
-  spot, refCallback, style, selectedName, askActive, warnCovered, bookmarked, planned, rampHex, onPress, onTipEnter,
-  onTipMove, onTipLeave,
+  spot, refCallback, style, selectedName, askActive, warnCovered, bookmarked, planned, words, rampHex, onPress,
+  onTipEnter, onTipMove, onTipLeave,
 }) {
   const model = placeChipModel({
-    spot, selectedName, askActive, warnCovered, bookmarked, planned,
+    spot, selectedName, askActive, warnCovered, bookmarked, planned, words,
   });
   const { tideTier } = model;
   return (
@@ -167,6 +173,7 @@ function placeButton({
       data-selected={model.dataSelected}
       data-gated={model.dataGated}
       data-tide={model.dataTide}
+      data-rating={model.hasRating && !model.outside ? spot.rating : undefined}
       // A place the selected hot topics mark keeps full strength while the rest step back: the dim rule excludes it.
       data-topic-mark={model.dataTopicMark}
       // While an answer's picks are on the map every OTHER chip steps back (opacity .25, which beats the tide
@@ -183,7 +190,7 @@ function placeButton({
     >
       {/* The topics marking this place lead the chip, inside its own element so the placer measures them. */}
       <TopicBadges marks={spot.topicMarks} />
-      <ChipMark outside={model.outside} hasRating={model.hasRating} rating={spot.rating} rampHex={rampHex} />
+      <ChipMark outside={model.outside} hasRating={model.hasRating} rating={spot.rating} words={words} rampHex={rampHex} />
       {/* Your places (F4): a mark and nothing more, for a place the reader bookmarked itself. No z-order, no
           ranking: chip selection above never reads it. */}
       <FavouriteMark id={spot.id} />
@@ -203,7 +210,7 @@ function placeButton({
           state={matchState(tideTier, spot.tideState, spot.tideTimed)}
         />
       )}
-      {model.hasRating && <em className="wf-maplab-chip-r">{spot.rating}★</em>}
+      {model.hasRating && !words && <em className="wf-maplab-chip-r">{ratingFace(spot.rating, false).text}</em>}
       {' '}
       {!model.outside && hasRatedBadge(spot) && <RatedBadge value={spot.myRating} />}
     </button>
@@ -246,6 +253,7 @@ LocationChip.propTypes = {
   warnCovered: PropTypes.instanceOf(Set),
   bookmarked: PropTypes.bool,
   planned: PropTypes.bool,
+  words: PropTypes.bool,
   rampHex: PropTypes.func,
   onSelect: PropTypes.func,
   onSelectAskPick: PropTypes.func,
