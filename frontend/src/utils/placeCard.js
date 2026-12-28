@@ -13,7 +13,8 @@ import { NIGHT_RETRY_LINE } from './mapCallout.js';
 import { CONFIDENCE_TIERS } from './confidenceUtils.js';
 import { ratingFace, speaksWords } from './ratingFace.js';
 import { scoreWord, tideWord, verdictWord } from './verdictWord.js';
-import { SCORE_WORDS, VERDICT_WORDS, tideCostSentence } from './verdictWords.js';
+import { tideCostSentence } from './verdictSentences.js';
+import { SCORE_WORDS, VERDICT_WORDS } from './verdictWords.js';
 
 /**
  * The skies the conditions box names: weather a reader dresses or decides by. The cloud ladder is left out, because
@@ -83,12 +84,12 @@ export function windowState({
  * What a cell says for a state, printed and aloud.
  *
  * @param {object} state {@code windowState}'s answer
- * @param {boolean} [words] {@code speaksWords} of the cell's window; a word's cell draws its mark in the text's place
+ * @param {boolean} [words] {@code speaksWords} of the cell's window; a rated cell then draws a mark, so has no text
  */
 export function cellText({ state, rating, word }, words = false) {
   if (state === 'rating') {
     const { text, spoken } = ratingFace(rating, words);
-    return { text, spoken };
+    return words ? { spoken } : { text, spoken };
   }
   if (state === 'comfort' || state === 'outside') return { text: '—', spoken: word.toLowerCase() };
   if (state === 'loading' || state === 'retry') return { text: '…', spoken: word.replace('…', '').toLowerCase() };
@@ -168,7 +169,7 @@ export function bestCellId(cells) {
 /**
  * The window row's cells. `current` is the headline's own state, restated in the cell for the window on screen.
  *
- * @returns {Array<{row: object, state: string, rating: ?number, text: string, spoken: string, current: boolean,
+ * @returns {Array<{row: object, state: string, rating: ?number, text: (string|undefined), spoken: string, current: boolean,
  *          best: boolean}>}
  */
 export function buildPlaceCells(args) {

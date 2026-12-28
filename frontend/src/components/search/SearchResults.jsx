@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
-import MarkedRating from '../map/MarkedRating.jsx';
+import MarkedRating from '../shared/MarkedRating.jsx';
 
 /**
  * A label with the matched span in a {@code <mark>}, or the plain label when there is no range.
@@ -93,8 +93,8 @@ function SearchRow({ row, active, onHover, onChoose }) {
         </span>
       </span>
       {/* Both columns are omitted rather than blanked when there is nothing to put in
-          them (Rule 6). The figure's caption names the window a location's star came
-          from, so the star is never a bare number with no occasion attached. */}
+          them (Rule 6). The figure's caption names the window a location's rating came
+          from, or whose rating a window's is, so the word is never bare. */}
       {row.figure && (
         <span className="wf-search-fig">
           <b className="wf-search-fig-v">

@@ -20,7 +20,6 @@ const card = (over = {}) => ({
 const view = (over = {}) => ({
   facts: { best: null, sky: null, clearLine: false, topics: [] },
   askRank: null,
-  regionMean: null,
   blankedWords: null,
   bestStood: false,
   bestStarred: false,

@@ -4,7 +4,7 @@ import {
 } from '../utils/warnings.js';
 import { WarningFooter } from './WarningChip.jsx';
 import BookmarkMark from './shared/BookmarkMark.jsx';
-import MarkedRating from './map/MarkedRating.jsx';
+import MarkedRating from './shared/MarkedRating.jsx';
 import TopicIcon from './map/TopicIcon.jsx';
 import Facts from './shared/Facts.jsx';
 import { WATCH_NO_WINDOW_LINE } from '../utils/watchedDates.js';

@@ -1,4 +1,5 @@
 import { buildSpread } from './windowFirstSpread.js';
+import { standoutLead } from './verdictWords.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { departureWithDay } from './locationSheet.js';
 import { STATE_WORD } from './windowFirstRows.js';
@@ -263,6 +264,18 @@ function leaveWords(best) {
 }
 
 /**
+ * How the best place and its rating open what is said of it. It starts with what the row prints: "Standout: Bamburgh"
+ * for a Standout, else the place.
+ *
+ * @param {string} name the place
+ * @param {{standout: boolean, word: ?string, spoken: string}} face its rating's {@code ratingFace}
+ * @returns {string}
+ */
+function bestSpokenLead(name, face) {
+  return face.standout ? `${standoutLead(name)}, ${face.word}` : `best ${name}, ${face.spoken}`;
+}
+
+/**
  * The line for a served best place.
  *
  * @param {object} best the card's {@code bestReach}
@@ -293,6 +306,8 @@ function servedBestLine(best, words) {
     else spokenTide.push(tideStateWord ? `${tideStateWord}, right here` : 'the tide is right here');
   }
   const face = ratingFace(best.rating, words);
+  // Kept apart as well, for a reader that words the rating its own way (the map's header).
+  const spokenRest = [...parts, ...spokenTide];
   return {
     rating: best.rating,
     // The card prints the Standout ahead of the name; a lower word is said only, the card's own word being above.
@@ -320,9 +335,8 @@ function servedBestLine(best, words) {
     // the ONLY route the glyph's claim has to a screen reader. It now names the matched water
     // (tide-window-plan.md §4 #21), mirroring `mapTideFit.tideAccessibleClause`'s own match
     // wording, rather than the state-blind "the tide is right here" it used to read.
-    spoken: [`best ${best.locationName}`, face.spoken, ...parts,
-      ...spokenTide]
-      .join(', '),
+    spoken: [bestSpokenLead(best.locationName, face), ...spokenRest].join(', '),
+    spokenRest,
   };
 }
 

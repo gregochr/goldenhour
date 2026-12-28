@@ -1,8 +1,6 @@
 import PropTypes from 'prop-types';
-import RatingMark from './RatingMark.jsx';
-import RatingText from './RatingText.jsx';
-import { rampFor } from '../../utils/scoreRamp.js';
-import { useTheme } from '../../hooks/useTheme.js';
+import RampMark from './RampMark.jsx';
+import RatingText from '../map/RatingText.jsx';
 
 /**
  * A sunrise or sunset rating outside the map: its word's mark and its word, held on one line. The visible words lead a
@@ -13,10 +11,9 @@ import { useTheme } from '../../hooks/useTheme.js';
  * @returns {import('react').ReactElement}
  */
 export default function MarkedRating({ rating }) {
-  const color = rampFor(useTheme()).hex(rating);
   return (
     <span className="whitespace-nowrap" data-rating={rating}>
-      <RatingMark rating={rating} words color={color} />
+      <RampMark rating={rating} />
       {' '}
       <RatingText rating={rating} printedFirst />
     </span>

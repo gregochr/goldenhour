@@ -49,6 +49,18 @@ import { compareSpots } from './windowFirstSpots.js';
  */
 export { ANY_RATING_ID, RATING_FLOORS, floorIdFor, ratingFloorById };
 
+/**
+ * A window card's spots as a list may show them. A list opened from the Map holds the rated ones only, since the Map
+ * draws no unrated place under its loosest floor.
+ *
+ * @param {object} card the window card, carrying {@code allSpots}
+ * @param {boolean} ratedOnly
+ */
+export function listedSpots(card, ratedOnly) {
+  const spots = card.allSpots || [];
+  return ratedOnly ? spots.filter((spot) => spot.rating != null) : spots;
+}
+
 /** The type option that filters nothing. */
 export const ANY_TYPE_ID = 'any';
 

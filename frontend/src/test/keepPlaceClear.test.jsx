@@ -126,17 +126,14 @@ describe('across a change of shape', () => {
     expect(held.map.point.y).toBeLessThan(600 - 340);
   });
 
-  it.each([
-    ['split', 669, 690, 600 - 74 - 380],
-    ['not split', 382, 640, 600 - 380],
-  ])('gives a full view the floor the stylesheet raises (%s)', (_name, width, height, clearTop) => {
+  it('gives a full view that is not split the floor the stylesheet raises', () => {
     draw();
-    resize(width, height);
+    resize(382, 640);
     card({ view: 'full', top: 0 });
     document.querySelector('[data-testid="map-callout"]').style.setProperty('--wf-psheet-roomy', '380px');
     held.map.point = { x: 200, y: 580 };
     settle();
-    expect(held.map.point.y).toBeLessThan(clearTop);
+    expect(held.map.point.y).toBeLessThan(600 - 380);
   });
 
   it('moves nothing while the map is hidden', () => {

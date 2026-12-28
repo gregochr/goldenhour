@@ -48,6 +48,7 @@ describe('bestReachLine — a served best place', () => {
       tideGood: false,
       tideState: null,
       spoken: 'best Buttermere, Worth it, Lake District, 40 min, leave 04:30',
+      spokenRest: ['Lake District', '40 min', 'leave 04:30'],
     });
   });
 
@@ -60,7 +61,7 @@ describe('bestReachLine — a served best place', () => {
   it('marks a 5 as Standout and says both', () => {
     const line = bestReachLine({ bestReach: { ...best, rating: 5 } });
     expect(line.standout).toBe(true);
-    expect(line.spoken).toBe('best Buttermere, Worth it, Standout, Lake District, 40 min, leave 04:30');
+    expect(line.spoken).toBe('Standout: Buttermere, Worth it, Lake District, 40 min, leave 04:30');
   });
 
   it.each([[5, '5 stars'], [1, '1 star']])('says %s as %s where the window speaks stars, with no Standout', (rating, stars) => {

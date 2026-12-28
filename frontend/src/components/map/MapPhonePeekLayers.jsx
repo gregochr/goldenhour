@@ -5,7 +5,7 @@ import { GuideWhy } from '../guide/GuideLink.jsx';
 import { picksNoteText } from '../../utils/pickGeography.js';
 import { SubRegionActionButton } from '../subregions/SubRegionActions.jsx';
 import MarkKey from './MarkKey.jsx';
-import { TIDE_AUTO_HINT } from '../../utils/verdictWords.js';
+import { TIDE_AUTO_HINT } from '../../utils/verdictSentences.js';
 
 const TIDE_MODES = [['auto', 'Auto'], ['always', 'Always'], ['off', 'Off']];
 

@@ -54,7 +54,7 @@ export default function PlaceScores({ fiery = null, golden = null, tide = null }
   return (
     <div className="wf-place-scores" data-testid="map-callout-scores">
       {sky.length > 0 && (
-        <p className="wf-place-words">
+        <p className="wf-place-words" data-cut-prose>
           {sky.map((row, i) => (
             <Fragment key={row.label}>
               {i > 0 && ' · '}
@@ -64,7 +64,7 @@ export default function PlaceScores({ fiery = null, golden = null, tide = null }
         </p>
       )}
       {water && (
-        <p className="wf-place-words">
+        <p className="wf-place-words" data-cut-prose>
           <Word label="Tide" word={water} testId="map-callout-tide" />
           {tide.fitPhrase && (
             <>

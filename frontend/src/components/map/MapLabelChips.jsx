@@ -4,7 +4,7 @@ import { rankBadge, rankOnPress } from '../../utils/askPickChip.js';
 import { pickChipModel, placeChipModel } from '../../utils/mapLabelLayout.js';
 import { TopicBadges } from './MapTopicSymbols.jsx';
 import RatedBadge from './RatedBadge.jsx';
-import RatingMark from './RatingMark.jsx';
+import VerdictMark from './VerdictMark.jsx';
 import TideWave from './TideWave.jsx';
 import { matchState } from '../../utils/mapTideFit.js';
 import { ratingFace } from '../../utils/ratingFace.js';
@@ -100,9 +100,9 @@ function pickButton({
 }
 
 /**
- * The mark ahead of a chip's name: a small solid grey dot for a place outside the reader's sub-regions, a hollow
+ * The mark ahead of a chip's name: a small grey cross for a place outside the reader's sub-regions, a hollow
  * ring for a place with no rating yet (Fell F3a: a filled dot would sit at about 1.1:1 on the 3-star slate, and a
- * ring is also a different shape from the gated dot), else the rating's mark ({@code RatingMark}).
+ * ring is also a different shape from the gated cross), else the word's shape ({@code VerdictMark}), or on a night or a past window the ramp's swatch.
  *
  * @param {object} props
  * @param {boolean} props.outside whether the place is outside the reader's sub-regions
@@ -121,7 +121,8 @@ function ChipMark({
   if (!hasRating) {
     return <i className="wf-maplab-chip-m" data-unrated="true" data-testid="map-label-chip-unrated" />;
   }
-  return <RatingMark rating={rating} words={words} color={rampHex(rating)} swatchClass="wf-maplab-chip-m" />;
+  if (words) return <VerdictMark rating={rating} color={rampHex(rating)} />;
+  return <i aria-hidden="true" className="wf-maplab-chip-m" style={{ background: rampHex(rating) }} />;
 }
 
 ChipMark.propTypes = {

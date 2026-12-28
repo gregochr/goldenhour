@@ -244,6 +244,18 @@ describe('WindowSpotSheet', () => {
       expect(screen.getByText('Cresswell')).toBeInTheDocument();
     });
 
+    it('leaves the unrated out under Any too, where its opener shows none', () => {
+      renderSheet({ barTierId: 'any', ratedOnly: true });
+      const names = screen.getAllByTestId('window-spot').map((c) => c.textContent);
+      expect(names).toHaveLength(CARD.allSpots.filter((s) => s.rating != null).length);
+      expect(screen.queryByText(UNRATED.locationName)).toBeNull();
+    });
+
+    it('lists the unrated under Any for any other opener', () => {
+      renderSheet({ barTierId: 'any' });
+      expect(screen.getByText(UNRATED.locationName)).toBeInTheDocument();
+    });
+
     it('trims the list to the floor, dropping the unrated with it', () => {
       renderSheet({ barTierId: 'any' });
       fireEvent.click(chip('window-spot-sheet-rating', 'Worth it'));

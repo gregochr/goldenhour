@@ -3,8 +3,9 @@ import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { regionStatSegments, PANEL_STAR_FLOOR } from '../../utils/mapDrilldown.js';
-import RatingMark from './RatingMark.jsx';
-import { ratingFace, speaksWords } from '../../utils/ratingFace.js';
+import RatingText from './RatingText.jsx';
+import VerdictMark from './VerdictMark.jsx';
+import { speaksWords } from '../../utils/ratingFace.js';
 import { VERDICT_WORDS } from '../../utils/verdictWords.js';
 import { glossLead } from '../../utils/regionGloss.js';
 import { rampFor } from '../../utils/scoreRamp.js';
@@ -224,23 +225,14 @@ function SubRegionIntro({ regionName, picks, outsideSlot }) {
 
 /** A place row's rating: its mark and word, or on a past window its swatch and stars. */
 function PlaceRating({ rating, words, ramp }) {
-  const face = ratingFace(rating, words);
+  const color = ramp.hex(rating);
   return (
     <span className="wf-win-panel-best wf-reg-stars" data-testid="wf-reg-panel-stars">
-      <RatingMark
-        rating={rating}
-        words={words}
-        color={ramp.hex(rating)}
-        swatchClass="wf-win-panel-swatch"
-        testId="wf-reg-panel-swatch"
-      />
+      {words ? <VerdictMark rating={rating} color={color} testId="wf-reg-panel-swatch" /> : (
+        <i aria-hidden="true" data-testid="wf-reg-panel-swatch" className="wf-win-panel-swatch" style={{ background: color }} />
+      )}
       {' '}
-      {words ? (
-        <>
-          {face.text}
-          {face.standout && <span className="sr-only">{`, ${face.word}`}</span>}
-        </>
-      ) : (
+      {words ? <RatingText rating={rating} /> : (
         <>
           {rating}
           <span aria-hidden="true">★</span>

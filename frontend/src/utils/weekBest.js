@@ -1,12 +1,12 @@
 /**
  * The week's best, as the This week bar names it (docs/engineering/screen-spec.md D3): `Tomorrow sunrise, Crimdon Beach
- * 4★ →` (the day named by `dayNames.js`), from the served Best bet and nothing else.
+ * Worth it →` (the day named by `dayNames.js`), from the served Best bet and nothing else.
  *
  * <p>Nothing here ranks. The window is the card whose served {@code pick.kind} is {@code best} (the server serves
  * at most one, and withholds it from a Lite reader and from an origin that has scoped its region away), found by that
- * flag; the place is the pick's own {@code locationName}; the stars are the served rating of that place's slot
+ * flag; the place is the pick's own {@code locationName}; the word is that of the served rating of that place's slot
  * ({@code pickRating}, read in {@code windowFirstCards}), which can sit below the card's best because the pick is the
- * best place of the top-ranked region, not of the week. No slot rating means no stars, never a guess from the card.
+ * best place of the top-ranked region, not of the week. No slot rating means no word, never a guess from the card.
  */
 
 import { eventName } from './dayNames.js';

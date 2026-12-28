@@ -144,8 +144,7 @@ export { THUMB_ASPECT_MIN, THUMB_ASPECT_MAX, thumbAspect } from '../utils/heatSt
  * that it earned nothing: a magnitude on a 55px tile with no room to name the region it belonged to
  * left the reader with a number attributable to nothing, while the change line under the footer
  * names the two biggest movers, their regions and the age of the run. That line is unchanged, and
- * its vocabulary is still {@code movement.js}' "moved at" family — never "since", for the reason
- * its own comment records.
+ * its words are {@code movement.js}' "improving" and "slipping", with the run's time.
  *
  * @param {object}   props
  * @param {Array}    props.cards      descriptors from {@code buildHeatStripCards}, chronological

@@ -26,7 +26,7 @@ const mount = (given = inputs()) => ({
 });
 
 const request = (over = {}) => ({
-  key: 'k', spotKeys: new Set(['#1']), floorId: '4', tierId: '45', ...over,
+  key: 'k', spotKeys: new Set(['#1']), floorId: '4', ratedOnly: true, tierId: '45', ...over,
 });
 
 describe('useShellMapList', () => {
@@ -40,7 +40,7 @@ describe('useShellMapList', () => {
     expect(given.openSheetLayer).toHaveBeenCalledWith({
       sheetKey: 'k',
       sheetScope: {
-        spotKeys: new Set(['#1']), floorId: '4', tierId: '45', onPick, warnIds,
+        spotKeys: new Set(['#1']), floorId: '4', ratedOnly: true, tierId: '45', onPick, warnIds,
       },
     });
   });

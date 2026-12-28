@@ -74,6 +74,20 @@ describe('the phone place sheet\'s two views (one-place-card-plan.md section 4)'
     ]]);
   });
 
+  it('leaves the split shape\'s floors alone: there the fold wins', () => {
+    const floors = RULES.filter((r) => /--wf-split-floor:/.test(r.body))
+      .map((r) => /--wf-split-floor:\s*([^;]+);/.exec(r.body)[1]);
+    expect(floors).toEqual(['300px', `${SHEET_FIRST_VIEW_MIN}px`]);
+  });
+
+  it('tightens a short sheet whatever its window holds, so the window row stays put between windows', () => {
+    const tight = RULES.filter((r) => r.selector.includes('.wf-psheet[data-tight]'));
+    expect(tight.length).toBeGreaterThan(0);
+    expect(tight.filter((r) => r.selector.includes(':has('))).toEqual([]);
+    // Without `:has` they are light, so the content-keyed gap they follow must weigh nothing to lose to them.
+    expect(RULES.filter((r) => /^\.wf-psheet:is\(\[data-compact\]/.test(r.selector))).toEqual([]);
+  });
+
   it('puts the squeeze on the body alone, which is always rendered', () => {
     expect(declared('.wf-psheet > :not(.wf-callout-body)', 'flex')).toBe('none');
     expect(declared('.wf-callout-body', 'overflow-y')).toBe('auto');

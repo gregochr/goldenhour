@@ -207,18 +207,38 @@ describe('heatCardView — the card cell', () => {
 
   describe('region mean and the reason note', () => {
     const counted = (over) => heatCardView(card({
-      verdictMean: 3.5, worthItCount: 23, placeCount: 38, ...over,
+      verdictMean: 3.5, worthItCount: 23, placeCount: 38, countRegion: 'The Lake District', ...over,
     }), ctxOf(), false);
 
-    it('counts the places in full beside Worth it, with a short form, and says it after the verdict', () => {
+    it('counts the places in full beside Worth it, names the region, and says it after the verdict', () => {
       const view = counted({ verdict: 'WORTH_IT', verdictLabel: 'Worth it' });
-      expect(view.strength).toStrictEqual({ full: '23 of 38 places', short: '23/38' });
-      expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Worth it, 23 of 38 places');
+      expect(view.strength).toStrictEqual({
+        full: '23 of 38 places in The Lake District', brief: '23 of 38 places in Lakes', short: '23/38',
+      });
+      expect(view.accessibleName)
+        .toBe('Open Tonight Sunrise on the map, 06:41, Worth it, 23 of 38 places in The Lake District');
     });
 
-    it('says what is counted under any other word', () => {
-      expect(counted({ worthItCount: 8, verdict: 'MAYBE', verdictLabel: 'Maybe' }).strength)
-        .toStrictEqual({ full: '8 of 38 worth it', short: '8/38' });
+    it('has no short form under any other word, and says what is counted', () => {
+      expect(counted({ worthItCount: 8, verdict: 'MAYBE', verdictLabel: 'Maybe' }).strength).toStrictEqual({
+        full: '8 of 38 worth it in The Lake District', brief: '8 of 38 worth it in Lakes', short: null,
+      });
+    });
+
+    it('reads the served tier, not the printed word', () => {
+      expect(counted({ verdict: 'WORTH_IT', verdictLabel: 'Anything' }).strength.short).toBe('23/38');
+    });
+
+    it('keeps the short form where the best place is in the region counted, and drops it where it is not', () => {
+      const best = (regionName) => ({
+        verdict: 'WORTH_IT', verdictLabel: 'Worth it', bestReach: { locationId: 1, regionName },
+      });
+      expect(counted(best('The Lake District')).strength.short).toBe('23/38');
+      expect(counted(best('Northumberland')).strength.short).toBeNull();
+    });
+
+    it('counts nothing where the region counted has no name', () => {
+      expect(counted({ countRegion: null }).strength).toBeNull();
     });
 
     it('counts nothing where no average may be shown: no mean, or an away card', () => {

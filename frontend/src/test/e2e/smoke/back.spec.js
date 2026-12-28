@@ -1,5 +1,5 @@
 import {
-  test, expect, loginAndWaitForForecast, openOperations, tokenOf, stubGuideFrame, openMapView, visibleChips, CHIP_NAME,
+  test, expect, loginAndWaitForForecast, openOperations, tokenOf, stubGuideFrame, openMapView, visibleChips, readChipName,
   installDialogDepthObserver, dialogDepth, historySettled as settled,
 } from './fixture.js';
 import { openPlaceFromFind, pickPlaceFromRegionPanel } from './sheet-helpers.js';
@@ -439,7 +439,7 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     await settled(page, 1);
     const base = await entryIndex(page);
     const chip = visibleChips(page).first();
-    const [, name] = CHIP_NAME.exec(await chip.getAttribute('aria-label'));
+    const { name } = readChipName(await chip.getAttribute('aria-label'));
     await chip.click();
     const callout = page.getByTestId('map-callout');
     await expect(callout).toContainText(name);

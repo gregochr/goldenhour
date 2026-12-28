@@ -4,7 +4,8 @@ import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import BestWord from './BestWord.jsx';
 import { saysBest } from '../../utils/ratingFace.js';
-import { VERDICT_WORDS, worthItCount } from '../../utils/verdictWords.js';
+import { isWorthIt } from '../../utils/tierUtils.js';
+import { worthItCount } from '../../utils/verdictWords.js';
 import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import { formatDriveDuration } from '../../utils/briefingDisplay.js';
@@ -190,7 +191,7 @@ function JumpRow({
           {row.showCounts && (
             <span data-testid="wf-jump-count">
               {words
-                ? worthItCount(row.atFourPlus, row.placeCount, row.verdictLabel === VERDICT_WORDS.WORTH_IT)
+                ? worthItCount(row.atFourPlus, row.placeCount, isWorthIt(row))
                 : `${row.atFourPlus} of ${row.placeCount} at 4\u2605+`}
             </span>
           )}

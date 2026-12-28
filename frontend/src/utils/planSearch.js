@@ -234,7 +234,6 @@ export function topWindowFor(spot, windows, scoreIndex) {
   return best;
 }
 
-
 /**
  * A sub-line's clauses, dropping the unknown ones and normalising a bare string to a toneless part.
  *
@@ -425,7 +424,8 @@ function reachCaption(reachMeasured) {
  */
 function windowFigure(card, reachMeasured) {
   if (card.bestReach) {
-    return { rating: card.bestReach.rating ?? null, caption: reachCaption(reachMeasured) };
+    // The rating is one place's, not the window's word in the sub-line beside it, so the caption says whose.
+    return { rating: card.bestReach.rating ?? null, caption: reachMeasured ? 'best in reach' : 'best place' };
   }
   if (card.bestReachWithheld !== true) return null;
   return {

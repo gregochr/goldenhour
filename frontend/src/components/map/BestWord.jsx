@@ -1,10 +1,9 @@
 import PropTypes from 'prop-types';
-import RatingMark from './RatingMark.jsx';
 import RatingText from './RatingText.jsx';
+import VerdictMark from './VerdictMark.jsx';
 
 /**
- * The best place in a row, on a window that speaks words: "best", its mark and its word. A Standout prints that one
- * word and speaks "Worth it" after it, so the visible words still lead the accessible name.
+ * The best place in a row, on a window that speaks words: "best", its mark and its word.
  *
  * @param {object} props
  * @param {number} props.rating the best rating, 1 to 5
@@ -17,9 +16,9 @@ export default function BestWord({ rating, color, testId }) {
     <>
       best
       {' '}
-      <RatingMark rating={rating} words color={color} testId={testId} />
+      <VerdictMark rating={rating} color={color} testId={testId} />
       {' '}
-      <RatingText rating={rating} printedFirst />
+      <RatingText rating={rating} />
     </>
   );
 }

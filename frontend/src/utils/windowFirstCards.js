@@ -508,15 +508,15 @@ function blankedReasonOf(verdict, scoped, scopedRegion, win, es) {
  * The leading region's movement since the previous forecast run — the strip's per-window chip.
  *
  * <p><b>The window's TOP region, not its biggest mover.</b> The chip sits on a thumbnail whose
- * verdict word and star already describe that region, so a delta from somewhere else in the same
+ * verdict word already describes that region, so a delta from somewhere else in the same
  * window would qualify a claim it is not about. It is one figure about one region, and the region
  * is named in the change line under the strip.
  *
  * <p><b>Null and a measured zero are different answers and stay so.</b> The backend publishes
  * {@code meanRatingDelta} only where both sides of the subtraction were scored in the same pair of
- * builds; anything else is absent, and absent renders nothing at all. A real {@code 0.0} — this
- * region did not move — renders its own mark. Collapsing them would make "did not move"
- * indistinguishable from "no previous run to compare against", which is precisely the degrade
+ * builds; anything else is absent, and absent renders nothing at all. A real {@code 0.0} — this region did not
+ * move — is carried through as measured (the change line names no move for it). Collapsing them would make
+ * "did not move" indistinguishable from "no previous run to compare against", which is precisely the degrade
  * every other channel on this arm keeps silent.
  *
  * @param {?object} es the event summary
@@ -1060,6 +1060,16 @@ function headFields(k) {
 }
 
 /**
+ * The region a card's worth-it count covers: the tier window's top region, the origin's region, else the region the
+ * window leads with (the one a shaped body names, else the server's ranking).
+ */
+function countRegionOf(scoped, scopedRegion, es) {
+  if (scoped) return scoped.topRegionName ?? null;
+  if (scopedRegion) return scopedRegion.regionName ?? null;
+  return es?.shapedLeadRegion ?? topRegion(es)?.regionName ?? null;
+}
+
+/**
  * The card's rating-side figures: best spot, region means, blanked reason, movement, hot region and confidence.
  *
  * <p>{@code bestRating} is null for EVERY window of a shaped (Lite) body: the server strips
@@ -1083,6 +1093,9 @@ function ratingFields(k) {
     // "23 of 38 places": served beside that record's word, over the reader's own places, and never added up here.
     worthItCount: source?.worthItCount ?? null,
     placeCount: source?.placeCount ?? null,
+    // The region those two cover, from the same record: the window's own are its leading region's, not the roster's,
+    // and a reader has to be told which (the best place named under it can be in another).
+    countRegion: countRegionOf(scoped, scopedRegion, es),
     // Why nothing was scored, read off the served record the word comes from (the tier window, the origin's
     // region, else the window). A lookup, never derived.
     blankedReason: blankedReasonOf(verdict, scoped, scopedRegion, win, es),

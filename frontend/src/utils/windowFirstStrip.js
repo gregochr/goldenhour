@@ -114,6 +114,7 @@ function verdictFields(card, away) {
     // The served "k of n places worth it" of the same record.
     worthItCount: card.worthItCount ?? null,
     placeCount: card.placeCount ?? null,
+    countRegion: card.countRegion ?? null,
     // Why the window was not scored (H4, unscored-reason-card-plan.md): the face prints the reason's short word
     // where the mean would sit. Folded from the card, never re-derived. Away cells print no note.
     blankedReason: away ? null : (card.blankedReason ?? null),

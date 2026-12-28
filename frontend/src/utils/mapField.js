@@ -8,7 +8,8 @@ import { heatSpotKey } from './heatSpots.js';
 import { isDarkSkyLocation } from './locationPredicates.js';
 import { EMPTY_POINTS } from './mapViewModel.js';
 import { GATED_STATE, hasRatedState, splitGround } from './pickScope.js';
-import { FIELD_KEY_LABEL, VERDICT_WORDS } from './verdictWords.js';
+import { FIELD_KEY_LABEL } from './verdictSentences.js';
+import { VERDICT_WORDS } from './verdictWords.js';
 
 /**
  * The colour key's words and gradient, one definition for the three places it is drawn (desktop

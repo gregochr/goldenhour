@@ -101,6 +101,13 @@ describe('pressing List', () => {
     expect(l.opened()).toEqual(expect.objectContaining({ key: 'w1', floorId: '3', tierId: '45' }));
   });
 
+  it('asks the sheet for rated places only, and counts only those, even under Any', () => {
+    const l = list({ selectedCard: { ...card, allSpots: [spot(1, 4), spot(2, null)] } });
+    expect(l.count()).toBe(1);
+    l.press();
+    expect(l.opened().ratedOnly).toBe(true);
+  });
+
   it('opens at Any with no drive tier', () => {
     const l = list();
     l.press();

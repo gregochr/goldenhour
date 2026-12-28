@@ -1,4 +1,4 @@
-import RatingMark from './RatingMark.jsx';
+import VerdictMark from './VerdictMark.jsx';
 import { useTheme } from '../../hooks/useTheme.js';
 import { MARK_KEY } from '../../utils/ratingFace.js';
 import { rampFor } from '../../utils/scoreRamp.js';
@@ -15,7 +15,7 @@ export default function MarkKey() {
     <div data-testid="wf-legend-marks" className="wf-legend-ground wf-legend-marks">
       {MARK_KEY.map(({ rating, label }) => (
         <span key={label} className="wf-legend-ground-item">
-          <RatingMark rating={rating} words color={ramp.hex(rating)} />
+          <VerdictMark rating={rating} color={ramp.hex(rating)} />
           {label}
         </span>
       ))}

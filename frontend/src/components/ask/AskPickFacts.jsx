@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import MarkedRating from '../map/MarkedRating.jsx';
+import MarkedRating from '../shared/MarkedRating.jsx';
 import TideWave from '../map/TideWave.jsx';
 import { ratingFace } from '../../utils/ratingFace.js';
 import { sentenceStart } from '../../utils/sentenceStart.js';

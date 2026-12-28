@@ -3,18 +3,15 @@ import PropTypes from 'prop-types';
 import TideWave from '../map/TideWave.jsx';
 import SkySymbol from '../shared/SkySymbol.jsx';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
-import RatingMark from '../map/RatingMark.jsx';
+import RampMark from '../shared/RampMark.jsx';
 import { standoutLead } from '../../utils/verdictWords.js';
-import { rampFor } from '../../utils/scoreRamp.js';
-import { useTheme } from '../../hooks/useTheme.js';
 
 /** The row's words, a Standout named ahead of its place behind its mark. A stood-down row never is one. */
 function PlaceName({ best }) {
-  const ramp = rampFor(useTheme());
   if (!best.standout) return best.value;
   return (
     <>
-      <RatingMark rating={best.rating} words color={ramp.hex(best.rating)} />
+      <RampMark rating={best.rating} />
       {' '}
       {standoutLead(best.value)}
     </>

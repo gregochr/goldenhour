@@ -83,7 +83,7 @@ const ctx = (heatStripCards, generatedAt = `${TODAY}T12:00:00`) => ({
     resetToDefault: vi.fn(),
   },
   ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' }, floorId: 'any', minRating: null, selectFloor: vi.fn(),
+    floor: { id: 'any', min: null, label: 'Any' }, floorId: 'any', minRating: null, selectFloor: vi.fn(),
   },
 });
 
