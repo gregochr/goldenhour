@@ -135,6 +135,19 @@ describe('across a change of shape', () => {
     expect(held.map.panBy).not.toHaveBeenCalled();
   });
 
+  it('counts a place a fraction of a pixel out, where the clear area is a single line, as clear', () => {
+    // The card's top leaves no band under the margin, so the one clear height is its top less the margin.
+    card({ top: 40 });
+    held.map.point = { x: 200, y: 14.1 };
+    draw();
+    resize(669, 867);
+    card({ top: 300 });
+    held.map.point = { x: 200, y: 500 };
+    settle();
+    expect(onMove).toHaveBeenCalled();
+    expect(held.map.point.y).toBeLessThanOrEqual(300 - 26);
+  });
+
   it('leaves a place the reader had panned away', () => {
     draw();
     held.map.point = { x: -80, y: 100 };

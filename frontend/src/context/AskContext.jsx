@@ -250,15 +250,16 @@ export function AskProvider({ children }) {
   } = useAskSend({
     dispatch, thread, isPro, refetchAllowance, applyServed,
   });
-  // Unsent words go with the conversation: a lost role must never leave them for another account.
-  const clear = useCallback(() => {
+  // A lost role takes the unsent words with the conversation: they must never be left for another account.
+  // "New conversation" (`clear` below) leaves them where they are.
+  const forgetAll = useCallback(() => {
     draft.write('');
     clearConversation();
   }, [draft, clearConversation]);
   const {
     removedWindow, askTyped, retry, removeContextWindow, restoreContextWindow,
   } = useAskRequests({
-    isPro, conv, send, clear,
+    isPro, conv, send, clear: forgetAll,
   });
   const {
     pickCards, phase, planPick, selectedPick, selectPick, openPlan, backToAnswer,
@@ -303,14 +304,14 @@ export function AskProvider({ children }) {
     openPlan,
     backToAnswer,
     registerMapContext,
-    clear,
+    clear: clearConversation,
     retry,
     removeContextWindow,
     restoreContextWindow,
     draft,
   }), [conv, phase, planPick, pickCards, thread, history, selectedPick, mapContext, removedWindow, allowance,
     typedDisabled, availability, isPro, askTyped, openReady, selectPick, openPlan, backToAnswer,
-    registerMapContext, clear, retry, removeContextWindow, restoreContextWindow, draft]);
+    registerMapContext, clearConversation, retry, removeContextWindow, restoreContextWindow, draft]);
 
   return <AskContext.Provider value={value}>{children}</AskContext.Provider>;
 }
