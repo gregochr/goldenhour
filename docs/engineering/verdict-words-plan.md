@@ -1,7 +1,8 @@
 # Words instead of stars (plan)
 
-Status: **DRAFT 2026-12-28, waiting for the owner's approval. Nothing is built.** The requirements have had one
-adversarial functional review (§5). The technical review that `CLAUDE.md` asks for comes after approval, before any build.
+Status: **APPROVED by the owner 2026-12-28, all phases, each merged once CI, SonarCloud and Codex are clean.** The owner
+waived the trial's wait: phase 3 stays one PR, so it can still be reverted. The requirements had an adversarial functional
+review (§5) and the plan two technical ones (§6). Where §6 and an earlier section differ, **§6 wins**.
 
 ## 1. Why
 
@@ -65,7 +66,6 @@ One PR each, on the usual process: Sonnet builds, adversarial review of the diff
 | 1 | The words file; the existing labels read from it (R14) | Nothing |
 | 2 | Red Sky, Golden Hour and Tide as words (R4, R5, R7), with their guide section | Words in place of three bars |
 | 3 | The whole map view together: card, labels, region and window panels, region jump, filter, key (R1-R3, R6, R8-R13) | No forecast stars on the map for sunrise and sunset |
-| Trial | One to two weeks of real use. Keep, adjust or revert the phase 3 PR | |
 | 4 | This week, its bar and full list, and Plan a shoot (R1-R3, R8, R11) | Words everywhere but Ask |
 | 5 | Ask PhotoCast (backend answers and prompt wording), guide, FAQs, landing page. Delete star code nothing uses | Finished |
 
@@ -95,3 +95,50 @@ reverted.
 | "Spring tide on the light" | Dropped | It never changes the word, and is untrue when only the water level is good |
 | Trial on card and labels only | Whole map view | A half-changed map would test the muddle, not the idea |
 | Nothing on nights or past windows | R12, R13 | They would have mixed two scales |
+
+## 6. Decisions after the technical review (2026-12-28)
+
+**Shared code**
+1. `utils/verdictWords.js` holds the words and pure sentence builders and imports nothing. `utils/verdictWord.js` keeps the
+   thresholds and imports it. Nothing may import `windowFirstCards.js` or `mapLabels.js` for a word (`mapLabels` pulls d3-geo).
+2. Nights share `spot.rating`, the chips, cells, tooltip, region jump, window menu and peek sheet with sunrise and sunset. One
+   formatter takes the rating **and the window's kind**: words for solar, stars for aurora and astro.
+3. `RatingPill` keeps its star form for past windows and, until phase 4, for Plan a shoot. Phase 3 adds a word form beside it.
+   `bestReachLine` and `planSearch.starFigure` also serve This week: phase 3 formats at the map's edge, not inside them.
+
+**The map (phase 3)**
+4. A label's mark differs by **shape and colour**: Standout, Worth it, Maybe and Poor each have their own, listed in the key.
+   The label's text stays the place name, so no label gets wider. The word is in its spoken name straight after the place name.
+   A `data-rating` attribute carries the number for tests.
+5. The place card's window row uses the same marks, with the word spoken.
+6. The count goes wherever "k of m at 4★+" is today: window panel, region panel and region jump. The averages there go. "N★ best"
+   beside a word becomes the best place's own word, and only where it differs from the row's word or is a Standout.
+7. R6 shows only when the sky's word differs from the place's word. R7 uses the place's own summary, never the region's, and
+   does nothing for a Lite reader, who has no scores to clash.
+8. R5 is gated on the tide verdict being known, not on `tideMatch`, and `statesTide` changes with it.
+9. The change's `reason` is shown only when the last change of word is also the last change of star. `acrossGap` is worked out
+   again for the change of word.
+10. One `normaliseFloor` (1-2 to Any, 3 to Maybe and up, 4-5 to Worth it) runs on every read, set and door of the stored floor.
+    On a night the same control shows star labels (R12).
+11. Coastal places pass the rating filter today whatever their rating. That stays for Any and Maybe and up. Under Worth it they
+    must earn it, or the filter would show Poor places.
+12. The map's List opens the same sheet as This week's full list, so that sheet changes in phase 3. Find changes in phase 4 and
+    Ask's picks on the map in phase 5.
+
+**This week (phase 4)**
+13. The count is **served**: a worth-it count and a place count, over the same region and the same slots as the word, for the
+    window, each region and each reach tier, and over a Lite reader's own places only. The browser adds nothing up. This is a
+    backend change that nothing reads yet, so it lands as its own PR (4a) alongside phase 1.
+14. Shown only where the average shows today. `plan-matrix-plan.md` §3 rule 5 gets a dated exception.
+15. Also in this phase: the week-best heading, Your places, watched-date lanes, the quiet-day fold, Find, the area sheet and the
+    filter bar's messages. The movers line loses its number: "improving" or "slipping".
+16. Plan a shoot compares **state and word**. Gaining or losing Standout is a change; 1★ to 2★ is not. Choosing the best place
+    still compares ratings.
+
+**Ask (phase 5)**
+17. Backend words live in one class under `service/ask/`, with a test that they match the frontend file. The model keeps
+    reasoning over ratings; one output rule says to write words. `AskCompanionLine`'s sentence and its already-named check
+    change together. Night answers keep stars. The reader may still type ★.
+18. Stored Ready answers keep their old wording until the precompute next replaces them.
+
+**Every phase** amends `screen-spec.md`, the reference docs and the E2E smoke for what it changes.
