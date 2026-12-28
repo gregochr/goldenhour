@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMediaQuery } from './useMediaQuery.js';
+import { COMPACT_QUERY } from '../utils/phoneLayout.js';
+import { focusPill } from '../utils/focusPill.js';
 import { foreignModalOver } from '../utils/mapForeignModal.js';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
 
@@ -220,7 +223,7 @@ export function useMapDialogRescues({ mapPaneRef, winPillRef, windowsPeekBtnRef,
     const pane = mapPaneRef.current;
     if (!pane || paneIsOffScreen(pane) || foreignModalOver(pane)) return;
     if (document.activeElement && document.activeElement !== document.body) return;
-    winPillRef.current?.focus();
+    focusPill(winPillRef.current);
   });
   return {
     handleTideButtonFocus, handleTideButtonBlur, tideCloseGateRef, drilldownOpenRef,
@@ -267,6 +270,16 @@ export function useMapSheetReleases({
     })();
     return undefined;
   }, [isMobile, selectedLocationName, setOpenMapMenu, setBestBetKey]);
+
+  // The compact shape hides the picker row while a place is open: what hung from it closes as it goes.
+  const compact = useMediaQuery(COMPACT_QUERY);
+  useEffect(() => {
+    if (!compact || selectedLocationName == null) return undefined;
+    void (async () => {
+      setOpenMapMenu((cur) => (cur === 'window' || cur === 'pulldown' ? null : cur));
+    })();
+    return undefined;
+  }, [compact, selectedLocationName, setOpenMapMenu]);
 
   /**
    * **A phone sheet cannot outlive the Map pane** (glance-to-map review H1). The warning, Regions and Filters sheets

@@ -86,6 +86,7 @@ class RecordWitherPreservationTest {
             Wither.of(BriefingRegion.class, "withGloss", "glossHeadline", "glossDetail"),
             Wither.of(BriefingRegion.class, "withSlots", "slots"),
             Wither.of(BriefingRegion.class, "withPicksBestRating", "picksBestRating"),
+            Wither.of(BriefingRegion.class, "withPlaceCounts", "worthItCount", "placeCount"),
             Wither.of(BriefingDay.class, "withEventSummaries", "eventSummaries"),
             Wither.of(BriefingDay.class, "withPeak", "peak"),
             Wither.of(BriefingEventSummary.class, "withRegions", "regions"),
@@ -101,6 +102,7 @@ class RecordWitherPreservationTest {
             Wither.of(BriefingWindow.class, "withTide", "tide"),
             Wither.of(BriefingWindow.class, "withTideFacts", "tideFacts"),
             Wither.of(BriefingWindow.class, "withPick", "pick"),
+            Wither.of(BriefingWindow.class, "withPlaceCounts", "worthItCount", "placeCount"),
             Wither.of(BriefingWindow.class, "withBestRating", "bestRating"),
             Wither.of(BriefingWindow.class, "withBadges", "badges"),
             Wither.of(BriefingWindow.class, "withWarnings", "warningIds", "warningPlaceCounts"),
@@ -235,7 +237,7 @@ class RecordWitherPreservationTest {
                 .filter(m -> isWither(BriefingWindow.class, m)).map(java.lang.reflect.Method::getName))
                 .as("BriefingWindow gained a wither: add it to WITHERS")
                 .containsExactlyInAnyOrder("withTide", "withTideFacts", "withPick", "withBestRating", "withBadges",
-                        "withWarnings", "withCoverage");
+                        "withWarnings", "withCoverage", "withPlaceCounts");
 
         Object built = Sentinels.record(BriefingWindow.class, 1, Map.of());
         Object[] values = new Object[BriefingWindow.class.getRecordComponents().length];
@@ -263,13 +265,14 @@ class RecordWitherPreservationTest {
         // The 8-arg form (every component but the warning overlay, W1b) keeps the pre-warnings sites compiling.
         Map<Integer, Set<String>> documentedDefaults = Map.of(
                 7, Set.of("tideFacts", "warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky",
-                        "changeable", "earlyPromise"),
+                        "changeable", "earlyPromise", "worthItCount", "placeCount"),
                 8, Set.of("warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky", "changeable",
-                        "earlyPromise"),
-                10, Set.of("coverageReason", "fog", "sky", "changeable", "earlyPromise"),
-                12, Set.of("sky", "changeable", "earlyPromise"),
-                13, Set.of("changeable", "earlyPromise"),
-                14, Set.of("earlyPromise"));
+                        "earlyPromise", "worthItCount", "placeCount"),
+                10, Set.of("coverageReason", "fog", "sky", "changeable", "earlyPromise", "worthItCount",
+                        "placeCount"),
+                12, Set.of("sky", "changeable", "earlyPromise", "worthItCount", "placeCount"),
+                13, Set.of("changeable", "earlyPromise", "worthItCount", "placeCount"),
+                14, Set.of("earlyPromise", "worthItCount", "placeCount"));
 
         RecordComponent[] components = BriefingWindow.class.getRecordComponents();
         Object full = Sentinels.record(BriefingWindow.class, 1, Map.of());

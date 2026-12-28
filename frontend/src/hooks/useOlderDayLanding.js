@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { focusPill } from '../utils/focusPill.js';
 import { EVENT_KIND } from '../utils/mapEvents.js';
 
 /**
@@ -81,7 +82,7 @@ export function useOlderDayLanding({
 
   /** The phone sheet's Load row: close the sheet and move focus to the pill HERE, before the state change. */
   function loadOlderFromPeek() {
-    winPillRef.current?.focus();
+    focusPill(winPillRef.current);
     setOpenMapMenu(null);
     startOlderLoad();
   }
