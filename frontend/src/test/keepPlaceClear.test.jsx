@@ -20,7 +20,7 @@ const PLACE = { name: 'Example Castle', lat: 55, lon: -1 };
 function makeMap() {
   const handlers = {};
   const container = document.createElement('div');
-  Object.defineProperty(container, 'offsetWidth', { value: 400 });
+  Object.defineProperty(container, 'offsetWidth', { value: 400, configurable: true });
   container.getBoundingClientRect = () => ({ left: 0, top: 0 });
   const map = {
     point: { x: 200, y: 100 },
@@ -108,6 +108,31 @@ describe('across a change of shape', () => {
     held.map.point = { x: 200, y: 580 };
     settle();
     expect(held.map.point.y).toBeLessThan(600 - 340);
+  });
+
+  it('gives a warned full view the taller floor, and a window that is not split the sheet’s own cap', () => {
+    draw();
+    resize(669, 690);
+    card({ view: 'full', top: 0 });
+    document.querySelector('[data-testid="map-callout"]').innerHTML = '<div data-testid="map-callout-warnings"></div>';
+    held.map.point = { x: 200, y: 580 };
+    settle();
+    expect(held.map.point.y).toBeLessThan(600 - 74 - 340);
+    settle();
+    resize(382, 580);
+    card({ view: 'full', top: 0 });
+    held.map.point = { x: 200, y: 580 };
+    settle();
+    expect(held.map.point.y).toBeLessThan(600 - 340);
+  });
+
+  it('moves nothing while the map is hidden', () => {
+    draw();
+    Object.defineProperty(held.map.getContainer(), 'offsetWidth', { value: 0, configurable: true });
+    resize(669, 867);
+    held.map.point = { x: -80, y: 100 };
+    settle();
+    expect(held.map.panBy).not.toHaveBeenCalled();
   });
 
   it('leaves a place the reader had panned away', () => {
