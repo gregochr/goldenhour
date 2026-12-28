@@ -2,7 +2,7 @@ import { devices } from '@playwright/test';
 import {
   test, expect, loginAndWaitForForecast, fetchForecast, fetchBriefing, installDialogDepthObserver, dialogDepth,
 } from './fixture.js';
-import { openPlaceFromFind, servedRow, servedSlot, mapWindowKey } from './sheet-helpers.js';
+import { openPlaceFromFind, servedRow, servedSlot, mapWindowKey, expectSkyWords } from './sheet-helpers.js';
 
 /**
  * Drilling into one forecast from the Plan matrix (glance-to-map-plan.md G2a): a heat card opens the MAP with that
@@ -32,8 +32,7 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
       const key = await mapWindowKey(page);
       const card = page.getByTestId('map-callout');
       const served = servedRow(forecast, name, key);
-      await expect(card.getByTestId('map-callout-scores')).toContainText(`Red Sky${served.fierySkyPotential}`);
-      await expect(card.getByTestId('map-callout-scores')).toContainText(`Golden Hour${served.goldenHourPotential}`);
+      await expectSkyWords(card, served);
       await expect(card.getByTestId('map-callout-weather'))
         .toContainText(`${Math.round(servedSlot(briefing, name, key).temperatureCelsius)}°C`);
 

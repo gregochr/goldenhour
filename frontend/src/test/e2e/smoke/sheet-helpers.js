@@ -1,4 +1,5 @@
 import { expect, activeWindowId, SOLAR_ID } from './fixture.js';
+import { scoreWord } from '../../../utils/verdictWord.js';
 
 /** The served `/api/forecast` row for one place in one window, the oracle for what the card shows. */
 export function servedRow(forecast, name, windowKey) {
@@ -68,4 +69,11 @@ export async function openPlaceFromFind(page, name) {
   await page.getByTestId('plan-search-row').filter({ hasText: name }).first().click();
   await expect(page.getByTestId('map-screen')).toBeVisible();
   await expect(page.getByTestId('map-callout')).toContainText(name);
+}
+
+/** The card's sky words are the ones the served scores earn. */
+export async function expectSkyWords(card, served) {
+  const scores = card.getByTestId('map-callout-scores');
+  await expect(scores).toContainText(`Red Sky ${scoreWord(served.fierySkyPotential, 'fiery')}`);
+  await expect(scores).toContainText(`Golden Hour ${scoreWord(served.goldenHourPotential, 'golden')}`);
 }

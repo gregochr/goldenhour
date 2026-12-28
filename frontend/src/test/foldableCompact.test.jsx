@@ -17,6 +17,7 @@ let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { buildScoreIndex } from '../utils/locationSheet.js';
 import { useMapSheetReleases } from '../hooks/useMapDialogs.js';
 import { focusPill } from '../utils/focusPill.js';
 import { setUpCallout } from './calloutMapKit.js';
@@ -48,10 +49,10 @@ afterEach(() => {
   currentMap = null;
 });
 
-async function mount(width, height) {
+async function mount(width, height, props = {}) {
   viewport = installViewport(width, height);
   await act(async () => {
-    render(<MapCallout location={LOCATION} event={EVENT} rating={4} ratingKnown scoresKnown />);
+    render(<MapCallout location={LOCATION} event={EVENT} rating={4} ratingKnown scoresKnown {...props} />);
   });
 }
 
@@ -102,19 +103,48 @@ describe('the compact place card', () => {
     await act(async () => { viewport.resize(382, (notify) => act(notify), 580); });
     expect(card()).toContainElement(document.activeElement);
   });
+});
 
-  it('marks the first view cut only while more lies below', async () => {
-    await mount(382, 580);
-    const first = document.querySelector('.wf-psheet-first');
-    Object.defineProperties(first, {
-      scrollHeight: { value: 200, configurable: true },
-      clientHeight: { value: 100, configurable: true },
+describe('the sheet short of height', () => {
+  it.each([
+    ['a compact phone', 382, 580, true],
+    ['the split shape', 673, 690, true],
+    ['a taller phone', 390, 844, false],
+  ])('says so for %s: %i x %i', async (_name, width, height, tight) => {
+    await mount(width, height);
+    expect(card().classList.contains('wf-psheet-tight')).toBe(tight);
+  });
+});
+
+describe('a cut first view', () => {
+  const original = Range.prototype.getClientRects;
+  afterEach(() => {
+    Range.prototype.getClientRects = original;
+    vi.restoreAllMocks();
+  });
+
+  it('marks the why cut while more of it lies below, and clears it at the end of the scroll', async () => {
+    let line = { top: 90, bottom: 111, height: 21 };
+    Range.prototype.getClientRects = () => [line];
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+      return this.classList.contains('wf-psheet-first') ? { bottom: 100 } : {
+        top: 80, bottom: 111, left: 0, right: 0, width: 0, height: 0,
+      };
     });
+    await mount(382, 580, {
+      rating: 2,
+      userRole: 'PRO_USER',
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: TODAY, targetType: 'SUNSET', summary: 'Low cloud hides it.', goldenHourPotential: 90,
+      }]),
+    });
+    const first = document.querySelector('.wf-psheet-first');
+    const why = screen.getByTestId('map-callout-reason');
     act(() => { fireEvent.scroll(first); });
-    expect(first).toHaveAttribute('data-cut');
-    first.scrollTop = 98;
+    expect(why).toHaveAttribute('data-cut');
+    line = { top: 70, bottom: 91, height: 21 };
     act(() => { fireEvent.scroll(first); });
-    expect(first).not.toHaveAttribute('data-cut');
+    expect(why).not.toHaveAttribute('data-cut');
   });
 });
 

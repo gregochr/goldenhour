@@ -99,7 +99,7 @@ function stampOf({
  * @param {string} props.eventType
  * @param {boolean} props.isPro
  * @param {boolean} props.rated whether the window shows a rating
- * @param {boolean} [props.tideStated] the Tide match subline is on the card, so the rising-tide badge is not repeated
+ * @param {boolean} [props.tideStated] the card states the tide in words, so the rising-tide badge is not repeated
  */
 export default function PlaceConditions({
   slot, forecast, scoreEntry, eventType, isPro, rated, tideStated = false,

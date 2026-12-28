@@ -126,6 +126,16 @@ describe('across a change of shape', () => {
     expect(held.map.point.y).toBeLessThan(600 - 340);
   });
 
+  it('gives a full view that is not split the floor the stylesheet raises', () => {
+    draw();
+    resize(382, 640);
+    card({ view: 'full', top: 0 });
+    document.querySelector('[data-testid="map-callout"]').style.setProperty('--wf-psheet-roomy', '380px');
+    held.map.point = { x: 200, y: 580 };
+    settle();
+    expect(held.map.point.y).toBeLessThan(600 - 380);
+  });
+
   it('moves nothing while the map is hidden', () => {
     draw();
     Object.defineProperty(held.map.getContainer(), 'offsetWidth', { value: 0, configurable: true });

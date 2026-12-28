@@ -1,13 +1,19 @@
 /**
- * The overall verdict words and the sentences that type them (docs/engineering/verdict-words-plan.md, R14), so that
- * renaming a word is one edit here. The public guide repeats the words; `landingGuideKeys.test.js` fails when the
- * two differ.
+ * The overall verdict words and the sentences that type them, with the place card's sky and tide words
+ * (docs/engineering/verdict-words-plan.md, R14), so that renaming a word is one edit here. The public guide repeats
+ * the words; `landingGuideKeys.test.js` fails when the two differ.
  *
  * <p>Three sentences elsewhere take a word as a variable, so read them when renaming one:
  * `shapedWindowPanelNote` and `sharedNote` in `mapDrilldown.js`, and `beyondLeads` in `bestReachLine.js`.
  *
  * <p>Imports nothing, and must stay that way: `verdictWord.js` reads it and may not reach `d3-geo`.
  */
+
+/** The place card's Red Sky and Golden Hour words, best first. */
+export const SCORE_WORDS = Object.freeze({ STRONG: 'Strong', MODERATE: 'Moderate', WEAK: 'Weak' });
+
+/** The place card's tide words. */
+export const TIDE_WORDS = Object.freeze({ GOOD: 'Good', OFF: 'Off' });
 
 /** Keyed by the served tier each word means. */
 export const VERDICT_WORDS = Object.freeze({

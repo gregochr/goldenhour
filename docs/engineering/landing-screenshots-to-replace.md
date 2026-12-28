@@ -191,3 +191,10 @@ The new guide section has no picture yet. After the release, capture from produc
 - [ ] the strip on This week, for the same section
 - [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): retake so it shows the ＋ Plan button beside the
   directions button, and rewrite the alt text to match
+
+## Shots that still show the score bars (`verdict-words-plan.md` phase 2, 2026-12-28)
+
+The place card now words Red Sky and Golden Hour as Strong, Moderate or Weak, and the tide as Good or Off. Retake from
+production and rewrite the alt text ("Red Sky, Golden Hour and Tide match bars") to match:
+
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`)

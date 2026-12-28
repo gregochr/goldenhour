@@ -207,6 +207,57 @@ describe('the two views', () => {
     expect(sheet()).toHaveAttribute('data-view', 'first');
   });
 
+  it('keeps a why that the sky words make necessary in the first view, once, through both views', async () => {
+    await mount({
+      rating: 2,
+      userRole: 'PRO_USER',
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: DATE, targetType: 'SUNSET', summary: 'Low cloud hides it.', goldenHourPotential: 90,
+      }]),
+    });
+    const why = () => screen.getByTestId('map-callout-reason');
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+    expect(why()).toHaveTextContent('Low cloud hides it.');
+    fireEvent.click(more());
+    expect(rest()).not.toContainElement(why());
+    expect(screen.getAllByTestId('map-callout-reason')).toHaveLength(1);
+  });
+
+  it('prints the Pro words in the first view, once, through both views', async () => {
+    await mount({
+      userRole: 'PRO_USER',
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: DATE, targetType: 'SUNSET', goldenHourPotential: 90,
+      }]),
+    });
+    const words = () => screen.getByTestId('map-callout-scores');
+    expect(words()).toHaveTextContent('Golden Hour Strong');
+    fireEvent.click(more());
+    expect(rest()).not.toContainElement(words());
+    expect(screen.getAllByTestId('map-callout-scores')).toHaveLength(1);
+  });
+
+  it('lets only the running text of the first view fade where it is cut', async () => {
+    await mount({
+      rating: 2,
+      userRole: 'PRO_USER',
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: DATE, targetType: 'SUNSET', summary: 'Low cloud hides it.', goldenHourPotential: 90,
+      }]),
+    });
+    const prose = [...document.querySelectorAll('.wf-psheet-first [data-cut-prose]')];
+    expect(prose.map((node) => node.textContent)).toEqual(['Golden Hour Strong', 'Low cloud hides it.']);
+    expect(screen.getByTestId('map-callout-verdict').closest('[data-cut-prose]')).toBeNull();
+  });
+
+  it('keeps a Lite reader\'s Pro door out of the first view', async () => {
+    await mount({ userRole: 'LITE_USER' });
+    const door = () => screen.queryByTestId('map-callout-scores-door');
+    expect(door()).toBeNull();
+    fireEvent.click(more());
+    expect(rest()).toContainElement(door());
+  });
+
   it('moves focus from inside the rest to the grabber when it collapses', async () => {
     await mount();
     fireEvent.click(more());

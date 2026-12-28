@@ -4689,16 +4689,40 @@
 .wf-psheet[data-compact][data-view='first'] .wf-psheet-foot:has(> .wf-rate) {
   min-height: 44px;
 }
-/* Tight, and a warning is its chip's line: its credit and a hide's "never scored" follow the comfort lines. */
-.wf-psheet[data-compact][data-view='first'] .wf-psheet-first {
+/* Tight (compact, or the Pro words above a warning or a clashing why), and a warning is its chip's line: the card draws
+   its credit after the rest of the first view. `:where` so that the short-of-height gap below still wins. */
+.wf-psheet:where([data-compact], :has(.wf-place-words):has(:where(.wf-psheet-first)
+  :is([data-testid="map-callout-warnings"], [data-testid="map-callout-reason"],
+    [data-testid="map-callout-bestbet"])))[data-view='first'] .wf-psheet-first {
   gap: 4px;
 }
-.wf-psheet[data-compact][data-view='first'] .wf-psheet-first [data-testid="warning-strip"] {
-  display: contents;
-}
-.wf-psheet[data-compact][data-view='first'] .wf-psheet-first :is([data-testid="warning-footer"], .wf-callout-hide) {
+/* A hide's "never scored" follows the comfort lines in compact. */
+.wf-psheet[data-compact][data-view='first'] .wf-psheet-first .wf-callout-hide {
   flex: none;
   order: 1;
+}
+/* Cut prose always looks cut: its last whole line fades, and nothing is painted below `--wf-cut-at` (useCutMark), so no
+   line is left half drawn. The verdict, a warning chip and the controls are never faded. */
+.wf-psheet[data-view='first'] .wf-psheet-first [data-cut-prose][data-cut] {
+  mask-image: linear-gradient(to bottom, var(--color-ink) calc(var(--wf-cut-at) - 20px),
+    color-mix(in srgb, var(--color-ink) 45%, transparent) var(--wf-cut-at), transparent 0);
+}
+/* Short of height (`wf-psheet-tight`, a class of the map's own: compact, or the split's fixed lower half), the card gives the Pro words their two lines
+   from its own spacing: the map keeps its room above a compact card (foldable.spec.js: 180px, 150px under a warning), and
+   the words keep theirs under the verdict at the split's floor. ⚠️ Never key these on what a window holds: the window
+   row would move as the windows are stepped (map-place-panel.spec.js). */
+.wf-psheet.wf-psheet-tight[data-view='first'] {
+  padding-bottom: 4px;
+}
+.wf-psheet.wf-psheet-tight[data-view='first'] .wf-psheet-body {
+  margin-top: -4px;
+  gap: 4px;
+}
+.wf-psheet.wf-psheet-tight[data-view='first'] .wf-psheet-first {
+  gap: 2px;
+}
+.wf-psheet.wf-psheet-tight[data-view='first'] .wf-place-words {
+  line-height: 1.2;
 }
 .wf-psheet[data-view] .wf-psheet-more--icon {
   flex: none;
@@ -4708,10 +4732,6 @@
   padding: 0;
 }
 @media (max-width: 599px) and (max-height: 619px), (min-width: 600px) and (max-width: 639px) and (max-height: 619px) and (orientation: landscape) {
-  /* A short phone cuts the middle mid-line: fade it out, only where it is cut. */
-  .wf-psheet[data-view='first'] .wf-psheet-first[data-cut] {
-    mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - 16px), transparent calc(100% - 4px));
-  }
   .wf-map-screen-box:has(.wf-psheet-grab) > .wf-plan-strip { display: none; }
   /* One header line while a place is open: title and facts, then Find, the pull-down and close. */
   .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) {
@@ -5376,7 +5396,7 @@
   background: var(--color-go);
 }
 .wf-place-breakdown,
-.wf-place-fit,
+.wf-place-words,
 .wf-place-light,
 .wf-place-stamp {
   margin: 0;
@@ -5386,11 +5406,12 @@
   color: var(--color-ink-2);
 }
 .wf-place-breakdown b,
+.wf-place-words b,
 .wf-place-light b {
   color: var(--color-ink);
 }
-.wf-place-fit {
-  margin-top: -4px;
+.wf-place-word {
+  white-space: nowrap;
 }
 .wf-place-topline,
 .wf-place-badges {
@@ -5412,7 +5433,6 @@
 .wf-place-scores {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 .wf-place-cond {
   display: flex;
@@ -5588,7 +5608,7 @@
 .wf-place-panel .wf-place-light,
 .wf-place-panel .wf-place-topline,
 .wf-place-panel .wf-place-badges,
-.wf-place-panel .wf-place-fit,
+.wf-place-panel .wf-place-words,
 .wf-place-panel .wf-place-stamp {
   font-size: var(--side-val);
 }
@@ -5842,27 +5862,6 @@
   .wf-map-empty {
     transition: none;
   }
-}
-
-/* Score track. The fill is a continuous solid colour sampled from the ramp
-   (heat-scale-unification-plan.md Stage 5b) and a panel-coloured span masks the unfilled tail from
-   the right — the same technique `ScoreBar`'s popup-mode markup uses, so the two surfaces show one
-   measurement the same way. Masking rather than sizing the fill to the value matters: a fill scaled
-   to the value would move its own colour as the value changed, since a solid colour has no fixed
-   position to shrink toward — 40 and 90 would each show their own colour rather than the same one
-   at two widths. */
-.wf-peek-bar {
-  position: relative;
-  height: 6px;
-  border-radius: 999px;
-  overflow: hidden;
-}
-.wf-peek-bar-rest {
-  position: absolute;
-  top: 0;
-  right: 0;
-  height: 100%;
-  background: var(--color-chip);
 }
 
 /* ── Beyond-line link and search (heat-field plan §4.8, P7) (from index.css) ── */

@@ -26,11 +26,11 @@ export { windowsOf };
 const MIN_RATING = 1;
 const MAX_RATING = 5;
 
-/** A score bar's own bounds — the model's 0–100 output range, integer, same discard rule as rating. */
+/** The sky scores' bounds: the model's 0–100 output range, integer, same discard rule as rating. */
 const MIN_SCORE = 0;
 const MAX_SCORE = 100;
 
-/** Discards a score-bar value outside 0–100 or non-integer, mirroring the rating bound above. */
+/** Discards a sky score outside 0–100 or non-integer, mirroring the rating bound above. */
 function boundedScore(value) {
   return Number.isInteger(value) && value >= MIN_SCORE && value <= MAX_SCORE ? value : null;
 }
@@ -210,13 +210,11 @@ export function buildSlotIndex(days) {
 }
 
 /**
- * The tide fields that need more than the water: the Pro tide score (0-100) and, off the window's slot, its combined
- * rating and sky score, which the place card's breakdown checks against the printed star. A window the honesty filter
- * blanked has no slot, so both read as none.
+ * The tide fields that need the window's slot: its combined rating and sky score, which the place card's breakdown
+ * checks against the printed star. A window the honesty filter blanked has no slot, so both read as none.
  */
-function ratedTideFields(fact, slot) {
+function ratedTideFields(slot) {
   return {
-    tideMatch: fact.tideMatch ?? null,
     slotRating: slot?.claudeRating ?? null,
     skyRating: slot?.skyRating ?? null,
   };
@@ -275,7 +273,7 @@ function ratedTideFields(fact, slot) {
  * @param {Array} days {@code briefing.days}
  * @returns {{byId: Map<string, object>, byName: Map<string, object>}} the two indexes, each valued
  *          {@code {aligned, good, state, onTheLight, phrase, level, direction, shortfall,
- *          fitPhrase, tideMatch, slotRating, skyRating}} — {@code state} is the served {@code tideState}
+ *          fitPhrase, slotRating, skyRating}} — {@code state} is the served {@code tideState}
  *          (HIGH/MID/LOW), so a reader can ask WHICH want an alignment satisfied, not only that
  *          one did
  */
@@ -317,7 +315,7 @@ export function buildTideAlignmentIndex(days) {
             direction: fact.tideDirection ?? null,
             shortfall: fact.tideShortfall ?? null,
             fitPhrase: fact.tideFitPhrase ?? null,
-            ...ratedTideFields(fact, slot),
+            ...ratedTideFields(slot),
           },
         };
       });
@@ -419,9 +417,8 @@ export function slotVerdictOf(score, slot) {
  *
  * <p>Also carries {@code fierySky}/{@code goldenHour} (location-sheet superset plan, Phase 1) —
  * the same two 0–100 model outputs, bounded here the same way
- * {@code rating} is: an out-of-range or non-integer value is discarded rather than reaching
- * {@link ScoreBar}, which clamps and would otherwise draw a bar for a number the pipeline never
- * produced.
+ * {@code rating} is: an out-of-range or non-integer value is discarded rather than worded as a
+ * reading the pipeline never produced.
  *
  * <p>And the four golden/blue hour boundaries (Phase 2), kept RAW here — UTC ISO strings exactly as
  * the backend serves them — because this index is the join and formatting is the render's job. They

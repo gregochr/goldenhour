@@ -197,7 +197,7 @@ export default function MapCallout(props) {
       <SelectionRing point={point} />
       <div
         ref={cardRef}
-        className="wf-psheet"
+        className={sheet.tight ? 'wf-psheet wf-psheet-tight' : 'wf-psheet'}
         role="group"
         aria-label={`${location.name}, selected`}
         data-testid="map-callout"

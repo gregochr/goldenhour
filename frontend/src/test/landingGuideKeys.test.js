@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { declarations, parseRules, readLanding, siteTokens } from './landingCss.js';
 import { AURORA_RAMP_STOPS, STOPS_DARK, STOPS_LIGHT } from '../utils/palette.js';
 import { hexToken } from './themeCss.js';
-import { VERDICT_WORDS } from '../utils/verdictWords.js';
+import { SCORE_WORDS, TIDE_WORDS, VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /**
  * The guide's colour keys follow the app, in both themes (Fell F6, docs/engineering/fell-restyle-plan.md amendment 2): `.ramp` draws
@@ -177,5 +177,23 @@ describe('the guide\'s verdict words (verdict-words-plan.md R14)', () => {
   it.each(rows)('%s words it as the app does: %s', (page, phrase) => {
     // Source lines wrap, so a phrase is matched across the break.
     expect(readLanding(`guide/${page}.html`).replace(/\s+/g, ' ')).toContain(phrase);
+  });
+});
+
+describe('the guide\'s sky and tide words (verdict-words-plan.md R4, R5, R14)', () => {
+  const { STRONG, MODERATE, WEAK } = SCORE_WORDS;
+  const { GOOD, OFF } = TIDE_WORDS;
+
+  it.each([
+    ['guide/reading-the-forecast.html', `Each reads <b>${STRONG}</b>, <b>${MODERATE}</b> or <b>${WEAK}</b>.`],
+    ['guide/reading-the-forecast.html', `one can be ${STRONG} while the other is ${WEAK}`],
+    ['guide/reading-the-forecast.html', `A morning with a ${WEAK} Red Sky`],
+    ['guide/reading-the-forecast.html', `which reads <b>${GOOD}</b> or <b>${OFF}</b>`],
+    ['guide/map.html', `each as ${STRONG}, ${MODERATE} or ${WEAK}, whether the tide is ${GOOD} or ${OFF}`],
+    ['guide/index.html', `marked ${GOOD} or ${OFF}`],
+    ['faq.html', `each as ${STRONG}, ${MODERATE} or ${WEAK}`],
+    ['faq.html', `the tide as ${GOOD} or ${OFF}`],
+  ])('%s says "%s"', (page, phrase) => {
+    expect(readLanding(page)).toContain(phrase);
   });
 });

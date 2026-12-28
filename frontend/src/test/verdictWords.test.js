@@ -2,14 +2,19 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  VERDICT_WORDS, FIELD_KEY_LABEL, NO_NIGHT_VERDICT_SENTENCE, TIDE_AUTO_HINT, everyRegionPoorSentence,
-  regionsPoorSentence,
+  SCORE_WORDS, TIDE_WORDS, VERDICT_WORDS, FIELD_KEY_LABEL, NO_NIGHT_VERDICT_SENTENCE, TIDE_AUTO_HINT,
+  everyRegionPoorSentence, regionsPoorSentence,
 } from '../utils/verdictWords.js';
 
 describe('verdictWords', () => {
   // The test that pins the words themselves.
   it('words the three verdicts, keyed by the served tier', () => {
     expect(VERDICT_WORDS).toStrictEqual({ WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor' });
+  });
+
+  it('words the sky scores and the tide', () => {
+    expect(SCORE_WORDS).toStrictEqual({ STRONG: 'Strong', MODERATE: 'Moderate', WEAK: 'Weak' });
+    expect(TIDE_WORDS).toStrictEqual({ GOOD: 'Good', OFF: 'Off' });
   });
 
   it('builds each sentence around them', () => {

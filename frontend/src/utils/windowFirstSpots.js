@@ -49,11 +49,7 @@ function luminance(hex) {
 /**
  * WCAG contrast ratio between two `#RRGGBB` colours.
  *
- * <p>Private. It was briefly exported (Stage 5b) so a test could recompute an AA claim about
- * `ScoreBar`'s ramp-derived number tint from live hex values; that tint was removed in Stage 7's
- * prerequisite — a ramp is a fill scale and cannot double as a text scale — and the test went with
- * it. {@link readableInkOn} is the only caller now. If a future test needs this again, export it
- * again deliberately rather than leaving a reader guessing why it is public.
+ * <p>Private: {@link readableInkOn} is the only caller.
  */
 function contrast(a, b) {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
