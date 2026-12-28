@@ -60,7 +60,7 @@ function lightFacts({ activeMapEvent, headerCard, selectedLoc, scoreIndex }) {
  * window speaks words the name comes first, the part to keep on a narrow screen, with the place's word in brackets
  * only where it adds to the verdict's own.
  *
- * <p>Built here, at the map's edge: {@code bestReachLine} also serves This week, which still speaks stars.
+ * <p>Built here, at the map's edge: {@code bestReachLine} also serves This week, which words its line its own way.
  */
 function bestHead({ rating, value, spoken, spokenRest }, words, rowWord) {
   // No rating is the withheld pick, whose value says as much.
@@ -82,7 +82,7 @@ function bestHead({ rating, value, spoken, spokenRest }, words, rowWord) {
  */
 function bestFacts(headerCard, words) {
   const bestLine = headerCard && (headerCard.bestReach || headerCard.bestReachWithheld === true)
-    ? bestReachLine(headerCard)
+    ? bestReachLine(headerCard, undefined, { words })
     : null;
   const bestWithin = headerCard?.reachMeasured && headerCard.reachLimitMinutes != null
     ? formatDriveDuration(headerCard.reachLimitMinutes)

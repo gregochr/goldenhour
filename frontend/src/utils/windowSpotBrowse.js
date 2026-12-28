@@ -1,7 +1,8 @@
 import { SKY_SUBJECT_TYPES, locationTypeLabel } from './locationTypes.js';
 import { gateSpotsByReach, tierById } from './reachLens.js';
-import { ANY_RATING_ID, gateSpotsByRating, ratingFloorById } from './ratingLens.js';
-import { FLOORS, floorLabel, normaliseFloor } from './ratingFace.js';
+import {
+  ANY_RATING_ID, RATING_FLOORS, floorIdFor, gateSpotsByRating, ratingFloorById,
+} from './ratingLens.js';
 import { compareSpots } from './windowFirstSpots.js';
 
 /**
@@ -42,25 +43,11 @@ import { compareSpots } from './windowFirstSpots.js';
  * deliberately so — the reasoning now lives beside the gate, in {@code ratingLens.js}.
  */
 
-/** Re-exported so the sheet and its tests keep one import for the axis they filter on. */
-export { ANY_RATING_ID, ratingFloorById };
-
 /**
- * The floor the sheet opens on, from the one its opener holds: the bar's {@code 'any'|'3'|'4'} or the Map's
- * {@code '1'|'3'|'4'}.
- *
- * @param {?(string|number)} id
- * @returns {string} one of {@link SHEET_FLOORS}' ids
+ * Re-exported so the sheet and its tests keep one import for the axis they filter on. The sheet opens on the floor its
+ * opener holds, the bar's or the Map's, through {@code floorIdFor}.
  */
-export function sheetFloorId(id) {
-  const floor = normaliseFloor(Number(id));
-  return floor === FLOORS[0] ? ANY_RATING_ID : String(floor);
-}
-
-/**
- * The sheet's three floors (R11), loosest first: in words, because its list is always a sunrise or sunset window's.
- */
-export const SHEET_FLOORS = FLOORS.map((floor) => ({ id: sheetFloorId(floor), label: floorLabel(floor, true) }));
+export { ANY_RATING_ID, RATING_FLOORS, floorIdFor, ratingFloorById };
 
 /**
  * A window card's spots as a list may show them. A list opened from the Map holds the rated ones only, since the Map

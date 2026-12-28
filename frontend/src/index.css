@@ -1425,7 +1425,7 @@
        lens is 41px at rest (one row, 5px padding twice, 1px border) and the override's marks (`today only`, `Back to X`) add
        a row of their own only when they do not fit beside the buttons. Measured at 390x844 on the seeded stack (Pro; Lite
        is the same, its Pro pill lives inside the Drive button): 41px at rest, 61.5-64px with a non-default tier (the marks
-       row); the tallest state the query can see is 320px, where "Drive 1h 30min" and "Rated Any rating" no longer share a
+       row); the tallest state the query can see is 320px, where "Drive 1h 30min" and "Rated Any" no longer share a
        row AND the marks wrap: lens 95.5px, with the 29px This week bar and the 6px ring = 131px. `--wf-bar-h` is the lens
        alone (96px). The measured heights overwrite these literals within a frame. The plan-conflict verdict could not be
        reached (the seed has no drive times), so it is unmeasured: it owns a row below and may wrap, the one case allowed
@@ -2103,8 +2103,8 @@
     gap: 5px;
   }
 }
-/* Quiet days (screen-spec.md D5; filled, with a topic-count chip, Fell F5i §C): a day with nothing above 2 stars folds to ONE persistent button, `Wed 25 · nothing
-   above 2★ ▸`. The body (lanes and cards) is always mounted and `hidden` while folded; `display: contents` keeps the
+/* Quiet days (screen-spec.md D5; filled, with a topic-count chip, Fell F5i §C): a day with nothing better than Poor folds to ONE persistent button, `Wed 25 · nothing
+   better than Poor ▸`. The body (lanes and cards) is always mounted and `hidden` while folded; `display: contents` keeps the
    cards the grid items they were (the phone grid, and the desktop's flex column of two card rows). `[hidden]` must beat
    that, so it is restated. */
 .wf-day-body { display: contents; }
@@ -2143,7 +2143,8 @@
 }
 .wf-quiet-fold.today .wf-quiet-day { color: var(--color-close-to-home); }
 .wf-quiet-fold, .wf-quiet-note { position: relative; }
-.wf-quiet-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The note wraps rather than ellipsing: "nothing better than Poor" does not fit beside "Tomorrow Tue 29" at 320. */
+.wf-quiet-note { min-width: 0; line-height: 1.3; white-space: normal; }
 .wf-quiet-caret { margin-left: auto; }
 .wf-quiet-topics + .wf-quiet-caret { margin-left: 0; }
 .wf-quiet-note:last-of-type { margin-right: 8px; }
@@ -2769,27 +2770,21 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    too thinly") and a future divergence should be one edit here, not an un-grouping. It must never
    take a verdict hue — green was the defect this verdict exists to remove. */
 .wf-hc-vd[data-verdict="UNRATED"] { color: var(--color-ink-2); }
-/* The served region mean beside the verdict word — `3.5★` (plan-card-verdict-honesty-plan.md H1).
-   It QUALIFIES the word ("Worth it" at 3.5 is not "Worth it" at 4.6) and must not compete with it:
-   a size down (10px), regular weight, SECONDARY ink — the same token the time and the row labels
-   use, which clears AA on all six card grounds (the muted ink does not: see `.wf-hc-best.none`).
-   It takes no verdict hue, so the word stays the only coloured thing in the row.
-
-   ⚠️ ONE LINE, for EVERY verdict. Measured in Chromium with the real Figtree faces (re-measured for Fell F1), in the
-   shell's real geometry (`<main>` px-4 + `.wf-body`'s gutter, 2 columns below 640px, up to 4 above,
-   the Ask dock's 360px taken off at 1024px): the value column is 70.3px at a 320px viewport, 90.3px
-   at 360, 97.8px at 375, 79.3px at 640, 111.3px at 768, 85.3px at a DOCKED 1024 and 175.3px at an
-   undocked one. (A27 recorded ~88.3px at 320 — that was the column with 12px of page inset and no
-   `<main>` padding, not today's shell; the narrowest real column is the 320px viewport's 70.3px.)
-   "Worth it" — the longest rated word, 40.9px at 11px/600 — plus "3.5★" at 10px/400 (23.7px, the star
-   included) is 40.9 + 4 (the 6px flex gap pulled to 4px by the margin below) + 23.7 = 68.6px: it fits
-   from 68.6px up, i.e. at every width in that list, the narrowest (320, 70.3px) included.
-   If a future face narrows the column, the VERDICT WORD gives way, not the figure: `.wf-hc-vd` already ellipsises (`overflow: hidden`, so it may shrink below
-   its content) while this is `flex: none`. A clipped word is the lesser failure: a wrapped row would push every row below it
-   out of alignment across the card grid. Not a direct child of the grid,
-   so the (0,1,1) `.wf-hc-pls > span` rule does not reach it. */
-.wf-hc-mean {
+/* How many places are worth it, beside the verdict word (verdict-words-plan.md R3). The count is the window's leading
+   region's, so it names the region: "· 23 of 38 places in Northumberland" where the card has room, the region's short
+   name where it has less, and "23/38" where it has least (the `wf-card` queries below). "23/38" names no region, so it
+   is printed only beside "Worth it" and where the best place under it is in that region (heatCardView `strengthOf`). It
+   QUALIFIES the word and must not compete with it: a size down (10px), regular weight, SECONDARY ink, which clears AA on
+   all six card grounds. It takes no verdict hue, so the word stays the only coloured thing in the row. ⚠️ ONE LINE: the
+   row keeps one row's height, or every row below it falls out of alignment across the card grid; a count that does not
+   fit ("112/204" at 320) wraps out of that height and is not drawn, rather than clipping the word, and the spoken
+   sentence keeps it. Measured in Chromium: the value column is 73.6px (320), 108.6 (390), 138.3 (docked 1024), 231.6
+   (640), 256.3 (1024) and 285.6 (1440); "Worth it" is 40.9px, "23/38" 28.8, "23 of 38 places in Northumb." 131.7 and
+   "23 of 38 places in Northumberland & Tyneside" 208.6. */
+.wf-hc-count {
   flex: none;
+  display: flex;
+  gap: 3px;
   margin-left: -2px;
   font-size: 10px;
   font-weight: 400;
@@ -2797,14 +2792,38 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-2);
 }
-/* `unsettled` beside a blanked STAND_DOWN "Poor" (plan-card-verdict-honesty-plan.md H4): the mean's
-   own slot, ink and size, so no new colour. Unlike the figure it is TEXT: "unsettled" at 10px is
-   42.4px (Figtree, Fell F1), and what is left of the value column once "Poor" (23.2px at 11px/600) and the 4px
-   gap are taken off is 43.1px at a 320px viewport (column 70.3px), 63.1px at 360 (90.3), 70.6px at
-   375 (97.8) and 52.1px at 640 (79.3). So it fits at every width measured. It is the part that gives way when it does not fit: it shrinks and ellipsises, and the
-   verdict word beside it does not ("Poor" is the claim being qualified). The full phrase, "too
-   unsettled to forecast", is the element's title and the card's spoken sentence. */
-.wf-hc-mean.wf-hc-note {
+.wf-hc-count-brief,
+.wf-hc-count-short { display: none; }
+/* Each line is the row's height, so a count that wraps is wholly outside it. */
+.wf-hc-pv:has(.wf-hc-count-full) {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: 20px;
+  line-height: 20px;
+}
+@container wf-card (max-width: 311px) {
+  .wf-hc-count-full { display: none; }
+  .wf-hc-count-brief { display: inline; }
+}
+@container wf-card (max-width: 234px) {
+  .wf-hc-count-brief,
+  .wf-hc-count-wide,
+  .wf-hc-count > [aria-hidden] { display: none; }
+  .wf-hc-count-short { display: inline; }
+}
+@container wf-card (max-width: 179px) {
+  /* 3px less between the time, the word and the count: at 320 "Worth it" + "23/38" needs 72.7px of value column. */
+  .wf-hc-pls { column-gap: 4px; }
+  .wf-hc-count:not(.wf-hc-note) { margin-left: -3px; }
+}
+/* `unsettled` beside a blanked STAND_DOWN "Poor" (plan-card-verdict-honesty-plan.md H4): the count's
+   own slot, ink and size, so no new colour. It is TEXT: "unsettled" at 10px is 42.4px (Figtree, Fell F1),
+   and beside "Poor" (23.2px at 11px/600) and the 4px gap it fits the narrowest value column (73.6px at
+   320). It is the part that gives way when it does not fit: it shrinks and ellipsises, and the verdict
+   word beside it does not ("Poor" is the claim being qualified). The full phrase, "too unsettled to
+   forecast", is the element's title and the card's spoken sentence. */
+.wf-hc-count.wf-hc-note {
+  display: block;
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -3920,6 +3939,38 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   flex: none;
 }
 
+/* The verdict's shape (`VerdictMark`), wherever a sunrise or sunset rating is marked. `color` is the ramp's, set
+   inline; the rim keeps a light 1★ or a slate 3★ findable against either surface, as on the map's swatches. Here and not in
+   `map.css` because the plan page draws the Standout mark too, outside the map's chunk. */
+.wf-rmark {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  vertical-align: -0.5px;
+  fill: currentColor;
+  overflow: visible;
+}
+.wf-rmark-solid,
+.wf-rmark-under {
+  stroke: var(--color-mark-rim);
+  stroke-width: 1;
+  paint-order: stroke;
+}
+.wf-rmark-under {
+  fill: none;
+  stroke-width: 2.8;
+}
+.wf-rmark-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+/* "Poor" is the bottom of the ramp, within 1.5:1 of a chip: its bar is outlined in the muted ink so the shape reads. */
+.wf-rmark[data-mark='poor'] .wf-rmark-solid {
+  stroke: var(--color-ink-2);
+  stroke-width: 1.6;
+}
 .wf-callout-verdict-score {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
@@ -6049,7 +6100,7 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
 /* One weight and one ink for every name: the status carries the difference (a rating in ink-2, a quiet one in ink-3). */
 .wf-yp-chip .wf-yp-name { font-weight: 600; color: var(--color-ink); }
 .wf-yp-detail { margin-left: 6px; font-size: var(--fs-row); color: var(--color-ink-2); }
-/* A status never splits ("nothing above 2 stars" stays whole); the name may wrap between words. */
+/* A status never splits ("nothing better than Poor" stays whole); the name may wrap between words. */
 @media (min-width: 760px), (min-width: 640px) and (orientation: landscape) {
   .wf-yp-detail { white-space: nowrap; }
 }

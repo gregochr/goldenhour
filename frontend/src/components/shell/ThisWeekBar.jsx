@@ -2,7 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import GuideLink from '../guide/GuideLink.jsx';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
-import StarFigure from '../shared/StarFigure.jsx';
+import MarkedRating from '../shared/MarkedRating.jsx';
 import { THIS_WEEK_HEADING, THIS_WEEK_HEADING_ID } from '../../utils/screenSections.js';
 
 /**
@@ -52,14 +52,14 @@ export default function ThisWeekBar({
           data-testid="this-week-best"
           onClick={openWeekBest}
         >
-          {/* No aria-label: the accessible name STARTS with the visible words (WCAG 2.5.3), the stars spoken as
-              words by StarFigure, then a screen-reader-only tail naming what the button is and does. */}
+          {/* No aria-label: the accessible name STARTS with the visible words (WCAG 2.5.3), then a
+              screen-reader-only tail naming what the button is and does. */}
           <span className="wf-sec-best-t">
             {`${weekBest.name}, ${weekBest.place}`}
             {weekBest.rating != null && (
               <>
-                {' '}
-                <StarFigure n={weekBest.rating} />
+                {', '}
+                <MarkedRating rating={weekBest.rating} />
               </>
             )}
           </span>

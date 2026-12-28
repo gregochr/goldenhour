@@ -30,21 +30,31 @@
  * <h2>An unrated spot fails the floor</h2>
  *
  * <p>Unchanged from §5f, and deliberately not symmetrical with reach's rule that an unknown drive
- * time passes every tier. "4★ and up" is a claim about what was measured, and an unknown does not
+ * time passes every tier. "Worth it" is a claim about what was measured, and an unknown does not
  * meet it. Written as an explicit null test rather than {@code (rating ?? 0) >= min}, because that
  * coercion is the one §5e caught rendering {@code ☆☆☆☆☆} for an unrated spot.
  */
+import { FLOORS, floorLabel, normaliseFloor } from './ratingFace.js';
 
 /** The floor that floors nothing. Its own id, so a stored value can name it. */
 export const ANY_RATING_ID = 'any';
 
 /**
- * The floors, loosest first, as the bar draws them. Whole stars, because {@code bestRating} and {@code claudeRating}
- * are integers in 1–5 and a 3.5 floor could only ever behave as 4.
+ * The id a stored or requested floor stands for: the star filters offer three (verdict-words-plan.md R11), so a 1 or 2
+ * is Any, a 3 "Maybe and up" and a 4 or 5 "Worth it".
+ *
+ * @param {number|string} floor a minimum rating, 1 to 5
+ * @returns {string} {@code 'any'}, {@code '3'} or {@code '4'}
  */
-export const RATING_FLOORS = [{ id: ANY_RATING_ID, min: null, label: 'Any rating' }].concat(
-  [3, 4].map((min) => ({ id: String(min), min, label: `${min}★+` })),
-);
+export function floorIdFor(floor) {
+  const normal = normaliseFloor(Number(floor));
+  return normal === FLOORS[0] ? ANY_RATING_ID : String(normal);
+}
+
+/** The three floors the bar and a window's full list offer, loosest first, in words: both list sunrises and sunsets. */
+export const RATING_FLOORS = FLOORS.map((floor) => ({
+  id: floorIdFor(floor), min: floor === FLOORS[0] ? null : floor, label: floorLabel(floor, true),
+}));
 
 /** The floor for an id, or null when nothing matches. */
 export function ratingFloorById(id) {
@@ -62,29 +72,28 @@ export function ratingFloorById(id) {
  * every other write in the app.
  *
  * <p><b>No day stamp, and that is the difference from reach.</b> "How far will I drive tonight" is a
- * judgement about one evening; "I only care about 4★ and up" is taste, and re-asking it every
+ * judgement about one evening; "I only care about Worth it" is taste, and re-asking it every
  * morning would be the same nagging a per-day reach avoids in the other direction.
  *
  * <p>The key is unchanged from the sheet-owned floor it replaces, and that is deliberate: the value
- * means the same thing it always did. The one value it can no longer hold is {@code '5'}, which that
- * sheet could write and no floor is now.
+ * means the same thing it always did.
  */
 export const PLAN_RATING_KEY = 'photocast.planRating';
 
 /**
- * The stored floor id, or null when there is none this bar can act on.
+ * The stored floor's id, or null when there is none to act on: no key, unparseable JSON, or a value that is neither
+ * 'any' nor a rating. A floor stored by an earlier build ('5' was one) reads as the floor it now stands for.
  *
- * <p>Null covers no key, unparseable JSON, a missing field and an id that is no floor, a {@code '5'} from the old
- * sheet among them. All mean the same thing to the caller: no floor.
- *
- * @returns {?string} a floor id the bar offers, or null
+ * @returns {?string} an id of {@link RATING_FLOORS}, or null
  */
 export function readStoredRatingFloorId() {
   try {
     const raw = localStorage.getItem(PLAN_RATING_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return ratingFloorById(parsed?.rating) ? parsed.rating : null;
+    const stored = JSON.parse(raw)?.rating;
+    if (stored === ANY_RATING_ID) return stored;
+    const floor = Number(stored);
+    return Number.isInteger(floor) && floor >= 1 && floor <= 5 ? floorIdFor(floor) : null;
   } catch {
     return null;
   }
@@ -110,7 +119,7 @@ export function writeStoredRatingFloorId(floorId) {
  * comment for why that is the opposite of {@code gateSpotsByReach}'s rule and meant to be.
  *
  * @param {Array} spots ordered descriptors from {@code buildWindowSpots}
- * @param {?number} minRating the active floor's threshold, or null for "Any rating"
+ * @param {?number} minRating the active floor's threshold, or null for "Any"
  * @returns {Array} the spots that pass, in the order they arrived
  */
 export function gateSpotsByRating(spots, minRating) {

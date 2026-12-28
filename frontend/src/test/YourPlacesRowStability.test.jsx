@@ -66,7 +66,7 @@ describe('YourPlacesRow across re-renders', () => {
     });
 
     expect(chips()).toStrictEqual([area, place]);
-    expect(area).toHaveAccessibleName("Hadrian's Wall, Mon sunset 5 stars");
+    expect(area).toHaveAccessibleName("Hadrian's Wall, Mon sunset, Standout, Worth it");
   });
 
   it('keeps the Lite hint button, its open upsell and the focus inside it across a poll', () => {

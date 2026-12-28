@@ -22,7 +22,7 @@ export const reachLensFixture = (tier = WEEKDAY_TIER) => ({
 
 /** The bar's second axis, with no floor chosen. */
 export const ratingLensFixture = () => ({
-  floor: { id: 'any', min: null, label: 'Any rating' },
+  floor: { id: 'any', min: null, label: 'Any' },
   floorId: 'any',
   minRating: null,
   selectFloor: vi.fn(),

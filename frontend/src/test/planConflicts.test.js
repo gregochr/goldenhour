@@ -174,9 +174,9 @@ describe('planConflicts — the rating floor shutting the week out', () => {
     // A single-date plan: "this week" would be false, so the window is named instead.
     expect(message.line).toEqual({
       lead: '0',
-      text: 'at 4★+ · best in reach is 3★, Copt Hill, tomorrow sunset 20:41',
-      action: { kind: 'rating', id: '3', label: 'Drop to 3★+' },
-      announce: 'Nothing at 4 stars or better. Best in reach is 3 stars, Copt Hill, tomorrow sunset 20:41.',
+      text: 'rated Worth it · best in reach is Maybe, Copt Hill, tomorrow sunset 20:41',
+      action: { kind: 'rating', id: '3', label: 'Drop to Maybe and up' },
+      announce: 'Nothing rated Worth it. Best in reach is Maybe, Copt Hill, tomorrow sunset 20:41.',
     });
   });
 
@@ -189,8 +189,8 @@ describe('planConflicts — the rating floor shutting the week out', () => {
       floorId: '4',
       minRating: 4,
     });
-    expect(message.line.text).toBe('at 4★+ this week · best is 3★, Copt Hill');
-    expect(message.line.announce).toBe('Nothing at 4 stars or better this week. Best is 3 stars, Copt Hill.');
+    expect(message.line.text).toBe('rated Worth it this week · best is Maybe, Copt Hill');
+    expect(message.line.announce).toBe('Nothing rated Worth it this week. Best is Maybe, Copt Hill.');
   });
 
   it('reads the date from the card\'s own date field when it carries one', () => {
@@ -227,7 +227,7 @@ describe('planConflicts — the rating floor shutting the week out', () => {
         floorId: '4',
         minRating: 4,
       });
-      expect(message.line.text).toBe('at 4★+ · best is 3★, Copt Hill, tomorrow sunset 20:41');
+      expect(message.line.text).toBe('rated Worth it · best is Maybe, Copt Hill, tomorrow sunset 20:41');
     });
 
     it('still says "nothing rated yet" with no reach word', () => {
@@ -238,7 +238,7 @@ describe('planConflicts — the rating floor shutting the week out', () => {
         floorId: '4',
         minRating: 4,
       });
-      expect(message.line.text).toBe('at 4★+ · nothing rated yet');
+      expect(message.line.text).toBe('rated Worth it · nothing rated yet');
     });
 
     it('says "best in reach" where a drive time DOES exist', () => {
@@ -250,39 +250,39 @@ describe('planConflicts — the rating floor shutting the week out', () => {
         floorId: '4',
         minRating: 4,
       });
-      expect(message.line.text).toContain('best in reach is 3★');
+      expect(message.line.text).toContain('best in reach is Maybe');
     });
 
     it('says "best is" when reach is Any even though drives exist', () => {
       const message = conflict({
         cards: [card(reachable, { minRating: 4 })], floorId: '4', minRating: 4,
       });
-      expect(message.line.text).toContain('best is 3★');
+      expect(message.line.text).toContain('best is Maybe');
       expect(message.line.text).not.toContain('in reach');
     });
   });
 
   it('⚠️ offers only "Show any rating" when the ceiling is below the lowest floor the bar can draw', () => {
-    // A plan topping out at 2★ has no 2★ chip, and "drop to 2★+" would name a control that does not
+    // A plan topping out at Poor has no Poor chip, and "drop to Poor" would name a control that does not
     // exist.
     const message = conflict({
       cards: [card([spot({ rating: 2 })], { minRating: 3 })], floorId: '3', minRating: 3,
     });
     expect(message.line.action).toEqual({ kind: 'rating', id: 'any', label: 'Show any rating' });
-    expect(message.line.text).toBe('at 3★+ · best is 2★, Bamburgh Beach, tomorrow sunset 20:41');
+    expect(message.line.text).toBe('rated Maybe and up · best is Poor, Bamburgh Beach, tomorrow sunset 20:41');
   });
 
   it('⚠️ says nothing has been rated rather than that none of it is good enough', () => {
     // The ordinary state on a far-horizon plan, and a different fact from a low ceiling: "none at
-    // 4★+" over windows nobody looked at says the forecast was poor when there is no forecast.
+    // Worth it" over windows nobody looked at says the forecast was poor when there is no forecast.
     const message = conflict({
       cards: [card([spot({ rating: null })], { minRating: 4 })], floorId: '4', minRating: 4,
     });
     expect(message.line).toEqual({
       lead: '0',
-      text: 'at 4★+ · nothing rated yet',
+      text: 'rated Worth it · nothing rated yet',
       action: { kind: 'rating', id: 'any', label: 'Show any rating' },
-      announce: 'Nothing at 4 stars or better. Nothing rated yet.',
+      announce: 'Nothing rated Worth it. Nothing rated yet.',
     });
   });
 
@@ -295,14 +295,15 @@ describe('planConflicts — the rating floor shutting the week out', () => {
       floorId: '4',
       minRating: 4,
     });
-    expect(message.line.text).toContain('3★, Marsden Bay');
+    expect(message.line.text).toContain('Maybe, Marsden Bay');
   });
 
-  it('spells a one-star ceiling in the singular', () => {
+  it('says a ceiling of one star as Poor, with no step but any rating', () => {
     const message = conflict({
       cards: [card([spot({ rating: 1 })], { minRating: 4 })], floorId: '4', minRating: 4,
     });
-    expect(message.line.announce).toBe('Nothing at 4 stars or better. Best is 1 star, Bamburgh Beach, tomorrow sunset 20:41.');
+    expect(message.line.announce).toBe('Nothing rated Worth it. Best is Poor, Bamburgh Beach, tomorrow sunset 20:41.');
+    expect(message.line.action).toEqual({ kind: 'rating', id: 'any', label: 'Show any rating' });
   });
 
   describe('the neighbour guard (neighbour-guard-plan.md §3)', () => {
@@ -315,7 +316,7 @@ describe('planConflicts — the rating floor shutting the week out', () => {
       const message = conflict({
         cards: [card([OUTLIER, twin], { minRating: 4 })], floorId: '4', minRating: 4,
       });
-      expect(message.line.text).toBe('at 4★+ · best is 3★, Hotbank, tomorrow sunset 20:41');
+      expect(message.line.text).toBe('rated Worth it · best is Maybe, Hotbank, tomorrow sunset 20:41');
     });
 
     it('prints the figure with no place when only outliers carry it', () => {
@@ -324,7 +325,7 @@ describe('planConflicts — the rating floor shutting the week out', () => {
         cards: [card([OUTLIER, lower], { minRating: 4 })], floorId: '4', minRating: 4,
       });
       // Never "with no one place named": the clause is simply dropped.
-      expect(message.line.text).toBe('at 4★+ · best is 3★, tomorrow sunset 20:41');
+      expect(message.line.text).toBe('rated Worth it · best is Maybe, tomorrow sunset 20:41');
       expect(message.line.text).not.toContain('Caw Gap');
       expect(message.line.announce).not.toContain('Caw Gap');
     });
@@ -333,7 +334,7 @@ describe('planConflicts — the rating floor shutting the week out', () => {
       const message = conflict({
         cards: [card([OUTLIER], { minRating: 4 })], floorId: '4', minRating: 4,
       });
-      expect(message.line.action.label).toBe('Drop to 3★+');
+      expect(message.line.action.label).toBe('Drop to Maybe and up');
     });
   });
 

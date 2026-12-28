@@ -1,19 +1,11 @@
 import { buildSpread } from './windowFirstSpread.js';
+import { standoutLead } from './verdictWords.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { departureWithDay } from './locationSheet.js';
 import { STATE_WORD } from './windowFirstRows.js';
 import { VERDICT_LABEL } from './windowFirstCards.js';
 import { restLineFor, topicsAllowRestLine } from './restLine.js';
-
-/**
- * The spoken form of a rating, for the card's one visually-hidden sentence.
- *
- * <p>The visible chip is {@code 4★}, and a star glyph is an icon rather than a word — the rule
- * this component already applies to the movement arrow and the sun glyph.
- */
-function starsSpoken(rating) {
-  return `${rating} star${rating === 1 ? '' : 's'}`;
-}
+import { ratingFace } from './ratingFace.js';
 
 /**
  * The Best row's line for the one state where "not scored yet" would be false of the WINDOW
@@ -236,13 +228,16 @@ function reachActed(card) {
  * @param {object} card the thumbnail descriptor
  * @param {?Array<object>} [topics] the window's scope-filtered topic rows ({@code windowTopics}), which decide
  *        whether the rest line may show; omitted means unknown, and the line fails closed
+ * @param {object} [options]
+ * @param {boolean} [options.words] {@code speaksWords} of the window the rating is said for: the Map's header also
+ *        says this line for a window that has passed, which keeps its stars
  * @returns {?{rating: ?number, label: ?string, value: string, muted: boolean, title: ?string,
  *          tideGood: boolean, tideState: ?string, spoken: string}} what to draw and what to say; null where
  *          the row is omitted (a shaped reader whose empty pool may not be spoken for)
  */
-export function bestReachLine(card, topics) {
+export function bestReachLine(card, topics, { words = true } = {}) {
   const best = card?.bestReach ?? null;
-  if (best) return servedBestLine(best);
+  if (best) return servedBestLine(best, words);
   // ⚠️ Tested BEFORE the fall-throughs below: a withheld pool HAS rated spots (the outlier and
   // maybe more), so `empty` is false and `verdictBeyondReach` could otherwise answer, and the card
   // would print "not scored yet" over a pool the guard deliberately declined to name. The title
@@ -269,12 +264,25 @@ function leaveWords(best) {
 }
 
 /**
+ * How the best place and its rating open what is said of it. It starts with what the row prints: "Standout: Bamburgh"
+ * for a Standout, else the place.
+ *
+ * @param {string} name the place
+ * @param {{standout: boolean, word: ?string, spoken: string}} face its rating's {@code ratingFace}
+ * @returns {string}
+ */
+function bestSpokenLead(name, face) {
+  return face.standout ? `${standoutLead(name)}, ${face.word}` : `best ${name}, ${face.spoken}`;
+}
+
+/**
  * The line for a served best place.
  *
  * @param {object} best the card's {@code bestReach}
+ * @param {boolean} words whether its rating is said in words
  * @returns {object} the line
  */
-function servedBestLine(best) {
+function servedBestLine(best, words) {
   const drive = formatDriveDuration(best.driveMinutes);
   const leave = leaveWords(best);
   // Only the parts that exist: a user with no postcode has no drive and no leave time, and a
@@ -297,10 +305,13 @@ function servedBestLine(best) {
     if (!timed) spokenTide.push(GOOD_WATER);
     else spokenTide.push(tideStateWord ? `${tideStateWord}, right here` : 'the tide is right here');
   }
+  const face = ratingFace(best.rating, words);
   // Kept apart as well, for a reader that words the rating its own way (the map's header).
   const spokenRest = [...parts, ...spokenTide];
   return {
     rating: best.rating,
+    // The card prints the Standout ahead of the name; a lower word is said only, the card's own word being above.
+    standout: face.standout,
     label: null,
     // The place's id, read only by the bookmark mark for a bookmarked place; never a ranking input.
     locationId: best.locationId ?? null,
@@ -324,7 +335,7 @@ function servedBestLine(best) {
     // the ONLY route the glyph's claim has to a screen reader. It now names the matched water
     // (tide-window-plan.md §4 #21), mirroring `mapTideFit.tideAccessibleClause`'s own match
     // wording, rather than the state-blind "the tide is right here" it used to read.
-    spoken: [`best ${best.locationName}`, starsSpoken(best.rating), ...spokenRest].join(', '),
+    spoken: [bestSpokenLead(best.locationName, face), ...spokenRest].join(', '),
     spokenRest,
   };
 }

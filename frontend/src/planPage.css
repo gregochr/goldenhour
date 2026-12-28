@@ -136,6 +136,8 @@
 .wf-plan-card-name { font-size: var(--fs-ctl); font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .wf-plan-card-state,
 .wf-plan-card-at { font-size: var(--fs-row); color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.wf-plan-card-rating { display: inline-flex; align-items: center; gap: 6px; }
+.wf-plan-card-standout { font-size: var(--fs-row); font-weight: 600; white-space: nowrap; }
 .wf-plan-go { display: flex; flex-direction: column; gap: 8px; }
 /* In a column the card's `flex: 1 1 100%` would stretch the amber button and squeeze the links under their words. */
 .wf-plan-go > .wf-btn,

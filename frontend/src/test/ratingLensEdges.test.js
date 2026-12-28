@@ -10,13 +10,13 @@ async function load() {
   return import('../utils/ratingLens.js');
 }
 
-describe('the floor tables', () => {
-  it('lists the floors, loosest first', async () => {
+describe('the floor table', () => {
+  it('lists the three floors, loosest first, in words', async () => {
     const { RATING_FLOORS } = await load();
     expect(RATING_FLOORS).toEqual([
-      { id: 'any', min: null, label: 'Any rating' },
-      { id: '3', min: 3, label: '3★+' },
-      { id: '4', min: 4, label: '4★+' },
+      { id: 'any', min: null, label: 'Any' },
+      { id: '3', min: 3, label: 'Maybe and up' },
+      { id: '4', min: 4, label: 'Worth it' },
     ]);
   });
 });

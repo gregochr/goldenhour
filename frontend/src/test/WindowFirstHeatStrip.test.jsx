@@ -402,7 +402,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
   it('counts the pool and names the best-reach spot in the accessible name', async () => {
     // Plan §3 rule 15: the sentence counts what is actually RENDERED. The histogram draws the pool
     // and the row beneath it names its head, so both are in the name — the pool count verbatim, and
-    // the spot's stars spelled out because ★ is an icon rather than a word.
+    // the spot's word, said because the card prints no chip.
     //
     // Five rated (clearing the minimum-sample gate) rather than the original two, so the band counts
     // are voiced too (S2: `spreadBandsSpoken`, non-zero bands only, highest first). The pool clause
@@ -420,7 +420,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside, 40 min, leave 20:11',
     })).toBeInTheDocument();
   });
 
@@ -439,7 +439,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     ];
     await renderStrip({ cards: [ratedCard({ pool })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, Northumberland & Tyneside',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside',
     })).toBeInTheDocument();
   });
 
@@ -457,7 +457,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside, 40 min, leave 20:11',
     })).toBeInTheDocument();
   });
 
@@ -627,11 +627,11 @@ describe('WindowFirstHeatStrip — what a card says', () => {
  * on, the label's four tiers and its silences, the counts, and the sentence.
  */
 describe('WindowFirstHeatStrip — the best you could actually reach', () => {
-  it('names the pool head and prints no rating chip: the star is the map\'s, and the name says it aloud', async () => {
+  it('names the pool head and prints no rating chip: the rating is the map\'s, and the name says its word', async () => {
     await renderStrip({ cards: [ratedCard()] });
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh Beach');
     expect(screen.queryByTestId('wf-heat-best-rating')).toBeNull();
-    expect(screen.getByRole('button', { name: /best Bamburgh Beach, 4 stars/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /best Bamburgh Beach, Worth it/ })).toBeInTheDocument();
   });
 
   it('carries region, drive and leave-by in the title, and only the parts it has', async () => {
@@ -693,7 +693,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
         'Northumberland & Tyneside, 40 min, leave 20:11, high water — the water it wants',
       );
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11, high water, right here',
       })).toBeInTheDocument();
     });
@@ -710,7 +710,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       expect(glyph).toHaveAttribute('data-wide', 'true');
       expect(glyph.querySelector('path[data-letter]')).toHaveAttribute('data-letter', 'M');
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11, mid tide, right here',
       })).toBeInTheDocument();
     });
@@ -737,7 +737,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       expect(screen.getByTestId('wf-heat-best'))
         .toHaveAttribute('title', 'Northumberland & Tyneside, 40 min, leave 20:11');
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11',
       })).toBeInTheDocument();
     });
@@ -917,7 +917,7 @@ describe('WindowFirstHeatStrip — topics on the card', () => {
         hotTopics: [LUNAR_ECLIPSE_TOPIC],
       });
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11, Lunar eclipse at 05:13',
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside, 40 min, leave 20:11, Lunar eclipse at 05:13',
       })).toBeInTheDocument();
     });
   });
@@ -1250,10 +1250,10 @@ describe('WindowFirstHeatStrip — the movement channel', () => {
     const items = within(line).getAllByTestId('wf-heat-change-item');
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent('Today Sunrise');
-    expect(items[0]).toHaveTextContent('▼0.9');
+    expect(items[0]).toHaveTextContent('slipping');
     expect(items[0]).toHaveTextContent('in Cumbria');
     expect(items[1]).toHaveTextContent('Tonight Sunset');
-    expect(items[1]).toHaveTextContent('▲0.6');
+    expect(items[1]).toHaveTextContent('improving');
     expect(items[1]).toHaveTextContent('in Northumberland & Tyneside');
     expect(line).not.toHaveTextContent('Yorkshire');
   });
@@ -1340,7 +1340,7 @@ describe('WindowFirstHeatStrip — the movement channel', () => {
     const line = screen.getByTestId('wf-heat-change');
     expect(line).toHaveTextContent('Changed at the last forecast run');
     const item = within(line).getByTestId('wf-heat-change-item');
-    expect(item).toHaveTextContent('▲0.6');
+    expect(item).toHaveTextContent('improving');
     expect(item).toHaveTextContent('in Northumberland & Tyneside');
   });
 });
@@ -3072,32 +3072,31 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
     expect(base).toContain('border-radius: 4px');
   });
 
-  it('keeps the region mean on ONE line and never lets it shrink: the verdict word gives way instead (H1)', () => {
-    // The value column is ~88px at 320px; "Worth it" + "3.5★" fit with 7px to spare. If the figure
-    // could wrap or shrink, a long future verdict word would break every row beneath it out of
-    // alignment across the card grid — so the word (`.wf-hc-vd`, which ellipsises) takes the loss.
-    const rule = flatRule('.wf-hc-mean');
+  it('keeps the count on ONE line and never lets it shrink: the verdict word gives way instead (R3)', () => {
+    // If the figure could wrap or shrink, a long verdict word would break every row beneath it out of alignment
+    // across the card grid, so the word (`.wf-hc-vd`, which ellipsises) takes the loss.
+    const rule = flatRule('.wf-hc-count');
     expect(rule).toContain('white-space: nowrap;');
     expect(rule).toContain('flex: none;');
   });
 
-  it('has NO rule that lets the verdict row wrap — for any verdict — so Spread and Best never move (U2, review F2)', () => {
-    // The first cut wrapped the mean under the full word and the review measured +11.5px on the row:
-    // that card's Spread and Best rows then sat lower than its neighbours'. The fix is the short
-    // form, and the guard is the ABSENCE of a wrap rule (jsdom measures nothing, so the geometry is
-    // pinned the only way it can be: the base row is `nowrap` and no selector on `.wf-hc-pv` says
-    // otherwise).
+  it('swaps the count for its short forms as the card narrows', () => {
+    const css = readCss().replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+    expect(css).toContain('.wf-hc-count-brief, .wf-hc-count-short { display: none; }');
+    expect(css).toContain('@container wf-card (max-width: 311px) { .wf-hc-count-full { display: none; } .wf-hc-count-brief { display: inline; } }');
+    expect(css).toContain('@container wf-card (max-width: 234px) { .wf-hc-count-brief, .wf-hc-count-wide, .wf-hc-count > [aria-hidden] { display: none; } .wf-hc-count-short { display: inline; } }');
+  });
+
+  it('lets the verdict row wrap only for a count, at one row\'s height, so Spread and Best never move', () => {
+    // jsdom measures nothing, so the geometry is pinned on the rules: the one selector that wraps the row also fixes
+    // its height and line height, so what wraps is not drawn and the rows below stay where they were (U2, review F2).
     const css = readCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toMatch(/\.wf-hc-pv\[data-verdict/);
-    const wrappingPvRules = [...css.matchAll(/\n(\.wf-hc-pv[^{]*)\{([^}]*)\}/g)]
-      .filter(([, , body]) => /flex-wrap:\s*wrap/.test(body))
-      .map(([, selector]) => selector.trim());
-    expect(wrappingPvRules).toEqual([]);
-    expect(flatRule('.wf-hc-pv')).toContain('flex-wrap: nowrap;');
-    // The mean stays flex: none / nowrap, so it never wraps or shrinks; the WORD ellipsises instead.
-    expect(flatRule('.wf-hc-mean')).toContain('white-space: nowrap;');
-    expect(flatRule('.wf-hc-mean')).toContain('flex: none;');
-    expect(flatRule('.wf-hc-vd')).toContain('text-overflow: ellipsis;');
+    const wrapping = [...css.matchAll(/\n\s*(\.wf-hc-pv(?![\w-])[^{}]*)\{([^}]*)\}/g)]
+      .filter(([, , body]) => /flex-wrap:\s*wrap/.test(body));
+    expect(wrapping.map(([, selector]) => selector.trim())).toEqual(['.wf-hc-pv:has(.wf-hc-count-full)']);
+    expect(wrapping[0][2]).toMatch(/[^-]height: 20px;/);
+    expect(wrapping[0][2]).toContain('line-height: 20px;');
   });
 
   it('gives the verdict word an explicit neutral UNRATED arm, never a verdict hue', () => {
@@ -3162,71 +3161,59 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
   /** The tide chip and glyph's own rules (tide-plan-card-plan.md §3 C2 task 3). */
 });
 
-describe('WindowFirstHeatStrip — the region mean behind the verdict word (verdict-honesty H1)', () => {
-  // A region at 3.53 and one at 4.6 both wear "Worth it", the same tint and the same bloom; the
-  // figure is what tells them apart. Everything here is the SERVED `BriefingRegion.meanRating`
-  // arriving as `card.verdictMean` (the top region's mean, folded only when that region is verdict-
-  // eligible) — nothing on the strip computes it.
-  const mean = () => screen.queryByTestId('wf-heat-mean');
+/** A card's served count of the places worth it. */
+const COUNTS = Object.freeze({ worthItCount: 23, placeCount: 38, countRegion: 'Northumberland' });
 
-  it('shows the mean beside the verdict word, as a sibling inside the same value cell', async () => {
-    await renderStrip({ cards: [stripCard({ verdictMean: 3.5 })] });
+describe('WindowFirstHeatStrip — the count behind the verdict word (verdict-words-plan.md R3)', () => {
+  // The served `worthItCount` of `placeCount`, shown where the average used to be: only where `verdictMean` is.
+  const count = () => screen.queryByTestId('wf-heat-count');
+  const full = () => count().querySelector('.wf-hc-count-full').textContent;
+  const short = () => count().querySelector('.wf-hc-count-short').textContent;
 
-    expect(mean()).toHaveTextContent('3.5★');
+  it('shows the count beside the verdict word, as a sibling inside the same value cell', async () => {
+    await renderStrip({ cards: [stripCard({ verdictMean: 3.5, ...COUNTS })] });
+
+    expect(full()).toBe('23 of 38 places in Northumberland');
+    expect(count().querySelector('.wf-hc-count-brief').textContent).toBe('23 of 38 places in Northumb.');
+    expect(short()).toBe('23/38');
     const verdict = screen.getByTestId('wf-heat-verdict');
-    // A SIBLING, not nested: the word's own text content stays exactly the word (every other test
-    // in this file reads it), and the mean is in the same `.wf-hc-pv` cell so it shares the row.
     expect(verdict).toHaveTextContent(/^Worth it$/);
-    expect(mean().parentElement).toBe(verdict.parentElement);
-    expect(mean()).toHaveClass('wf-hc-mean');
-    expect(screen.getByTestId('wf-heat-value-grid')).toContainElement(mean());
+    expect(count().parentElement).toBe(verdict.parentElement);
+    expect(screen.getByTestId('wf-heat-value-grid')).toContainElement(count());
   });
 
-  it('always prints ONE decimal: 3.53 → "3.5★" and a whole 4 → "4.0★", never "4★"', async () => {
-    // "4★" is the integer best-spot chip on the same card; the average must never be mistakable for
-    // it, so the decimal is kept even when it is zero.
-    await renderStrip({ cards: [stripCard({ verdictMean: 3.53 })] });
-    expect(mean()).toHaveTextContent(/^3\.5★$/);
-
-    cleanup();
-    await renderStrip({ cards: [stripCard({ verdictMean: 4 })] });
-    expect(mean()).toHaveTextContent(/^4\.0★$/);
+  it('names what is counted under any other word', async () => {
+    await renderStrip({ cards: [stripCard({
+      verdict: 'MAYBE', verdictLabel: 'Maybe', verdictMean: 3, ...COUNTS, worthItCount: 8,
+    })] });
+    expect(full()).toBe('8 of 38 worth it in Northumberland');
+    expect(count().querySelector('.wf-hc-count-short')).toBeNull();
+    expect(count()).toHaveClass('wf-hc-count-wide');
   });
 
-  it.each([null, undefined, Number.NaN])('renders NOTHING for a mean of %s — no dash, no placeholder', async (value) => {
-    await renderStrip({ cards: [stripCard({ verdictMean: value })] });
+  it.each([
+    ['no mean may be printed', { verdictMean: null }],
+    ['the count is not served', { worthItCount: null }],
+    ['the place count is not served', { placeCount: null }],
+    ['the cell is away', { away: true, verdict: null, verdictLabel: 'Not forecast' }],
+  ])('renders nothing where %s', async (_name, over) => {
+    await renderStrip({ cards: [stripCard({ verdictMean: 3.5, ...COUNTS, ...over })] });
 
-    expect(mean()).toBeNull();
-    // The verdict word and its cell are untouched, and nothing stand-in text crept into the cell.
-    const cell = screen.getByTestId('wf-heat-verdict').parentElement;
-    expect(cell).toHaveTextContent(/^Worth it$/);
-    expect(screen.getByTestId('wf-heat-value-grid').textContent).not.toMatch(/★\s*$|—|–|n\/a/i);
+    expect(count()).toBeNull();
+    expect(screen.getByTestId('wf-heat-value-grid').textContent).not.toMatch(/—|–|n\/a/i);
   });
 
-  it('renders no mean on an away cell, which has no region behind it', async () => {
-    await renderStrip({
-      cards: [stripCard({ away: true, verdict: null, verdictLabel: 'Not forecast', verdictMean: 3.5 })],
-    });
-    expect(mean()).toBeNull();
-  });
-
-  it('voices the mean in words straight after the verdict, and says nothing when there is none', async () => {
-    // The value grid is aria-hidden, so the sentence is the ONLY route to the figure. "3.5 star
-    // average" is words, not "3.5★" (a glyph some readers skip) and not a bare "3.5" (a time or a
-    // date to a screen reader).
-    await renderStrip({ cards: [stripCard({ verdictMean: 3.53 })] });
+  it('says the count in words straight after the verdict, and says nothing when there is none', async () => {
+    await renderStrip({ cards: [stripCard({ verdictMean: 3.5, ...COUNTS })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, 3.5 star average, best, nothing in reach',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, 23 of 38 places in Northumberland, best, nothing in reach',
     })).toBeInTheDocument();
     expect(screen.getByTestId('wf-heat-value-grid')).toHaveAttribute('aria-hidden', 'true');
 
     cleanup();
-    await renderStrip({ cards: [stripCard({ verdictMean: null })] });
+    await renderStrip({ cards: [stripCard({ verdictMean: 3.5 })] });
     expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach' }))
       .toBeInTheDocument();
-    expect(screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby')).toBeTruthy();
-    const nameId = screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby');
-    expect(document.getElementById(nameId).textContent).not.toMatch(/star average/);
   });
 });
 
@@ -3234,7 +3221,7 @@ describe('WindowFirstHeatStrip — a blanked stand-down says the weather called 
   const POOR = { verdict: 'STAND_DOWN', verdictLabel: 'Poor', verdictMean: null };
   const note = () => screen.queryByTestId('wf-heat-blanked');
 
-  it('prints `unsettled` beside "Poor", in the mean\'s own cell, and voices it in the name', async () => {
+  it('prints `unsettled` beside "Poor", in the count\'s own cell, and voices it in the name', async () => {
     await renderStrip({ cards: [stripCard({ ...POOR, blankedReason: 'STOOD_DOWN' })] });
 
     expect(note()).toHaveTextContent(/^unsettled$/);
@@ -3242,7 +3229,7 @@ describe('WindowFirstHeatStrip — a blanked stand-down says the weather called 
     const verdict = screen.getByTestId('wf-heat-verdict');
     expect(verdict).toHaveTextContent(/^Poor$/);
     expect(note().parentElement).toBe(verdict.parentElement);
-    expect(note()).toHaveClass('wf-hc-mean');
+    expect(note()).toHaveClass('wf-hc-count');
     expect(screen.getByRole('button', { name: /Poor, Too unsettled to forecast/ })).toBeInTheDocument();
     expect(screen.getByTestId('wf-heat-value-grid')).toHaveAttribute('aria-hidden', 'true');
   });
@@ -3251,7 +3238,7 @@ describe('WindowFirstHeatStrip — a blanked stand-down says the weather called 
     await renderStrip({ cards: [stripCard({ ...POOR, blankedReason: null })] });
 
     expect(note()).toBeNull();
-    expect(screen.queryByTestId('wf-heat-mean')).toBeNull();
+    expect(screen.queryByTestId('wf-heat-count')).toBeNull();
     expect(screen.getByRole('button', { name: /Poor/ }).getAttribute('aria-labelledby')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Poor/ }).textContent).not.toMatch(/[Tt]oo unsettled/);
   });
@@ -3285,7 +3272,7 @@ describe('WindowFirstHeatStrip — the card says why a window was not scored (un
     expect(note()).toHaveTextContent(new RegExp(`^${visible}$`));
     expect(note()).toHaveAttribute('data-reason', reason);
     expect(note()).toHaveAttribute('title', spoken);
-    expect(note()).toHaveClass('wf-hc-mean');
+    expect(note()).toHaveClass('wf-hc-count');
     expect(sentence()).toContain(spoken);
     expect(sentence().split(spoken)).toHaveLength(2);
     // The verdict word "Not scored" is the face's own; the lower-case fallback clause is the duplicate being dropped.
@@ -3311,14 +3298,14 @@ describe('WindowFirstHeatStrip — the card says why a window was not scored (un
     expect(note()).toBeNull();
   });
 
-  it('a printed mean suppresses the note', async () => {
+  it('a printed count suppresses the note', async () => {
     await renderStrip({
       cards: [stripCard({
-        verdict: 'MAYBE', verdictLabel: 'Maybe', verdictMean: 3.1, blankedReason: 'NOT_ATTEMPTED',
+        ...COUNTS, verdict: 'MAYBE', verdictLabel: 'Maybe', verdictMean: 3.1, blankedReason: 'NOT_ATTEMPTED',
       })],
     });
     expect(note()).toBeNull();
-    expect(screen.getByTestId('wf-heat-mean')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-heat-count')).toBeInTheDocument();
   });
 
   it('keeps the stood-places words beside a NOT_ATTEMPTED note: each said once, neither contradicting', async () => {
@@ -3366,12 +3353,12 @@ describe('WindowFirstHeatStrip — a word with no rating behind it prints no mea
   // that region. The strip must therefore read `verdictMean` everywhere it claims a rating exists.
   const REGION = 'Northumberland & Tyneside';
 
-  it('prints no mean and voices no "star average" when only topMeanRating is set', async () => {
-    await renderStrip({ cards: [stripCard({ topMeanRating: 2.0, verdictMean: null })] });
+  it('prints and voices no count when only topMeanRating is set', async () => {
+    await renderStrip({ cards: [stripCard({ topMeanRating: 2.0, verdictMean: null, ...COUNTS })] });
 
-    expect(screen.queryByTestId('wf-heat-mean')).toBeNull();
+    expect(screen.queryByTestId('wf-heat-count')).toBeNull();
     const nameId = screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby');
-    expect(document.getElementById(nameId).textContent).not.toMatch(/star average/);
+    expect(document.getElementById(nameId).textContent).not.toMatch(/of 38/);
   });
 
   it('says no "beyond the tier" line either, even over an empty-rated pool under a measured tier', async () => {
@@ -3402,7 +3389,9 @@ describe('WindowFirstHeatStrip — whose verdict it is when nothing in reach is 
     pool: [poolSpot({ rating: null, driveMinutes: 20 })],
     bestReach: null,
     verdictMean: 3.53,
+    ...COUNTS,
     hotRegionName: REGION,
+    countRegion: REGION,
     reachLimitMinutes: 45,
     reachMeasured: true,
     ...overrides,
@@ -3434,7 +3423,7 @@ describe('WindowFirstHeatStrip — whose verdict it is when nothing in reach is 
     await renderStrip({ cards: [beyondCard()] });
 
     expect(screen.getByRole('button', {
-      name: `Open Tonight Sunset on the map, 21:11, Worth it, 3.5 star average, nearest ${REGION}, beyond 45 min`,
+      name: `Open Tonight Sunset on the map, 21:11, Worth it, 23 of 38 places in ${REGION}, nearest ${REGION}, beyond 45 min`,
     })).toBeInTheDocument();
     const nameId = screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby');
     expect(document.getElementById(nameId).textContent).not.toMatch(/not scored yet/);
@@ -3500,18 +3489,19 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
   // gate failed. The server now says UNRATED instead of borrowing the weather's "Worth it".
   const unratedCard = (overrides = {}) => stripCard({
     verdict: 'UNRATED', verdictLabel: 'Too few rated', verdictMean: 3.6, confidence: null,
-    hotRegionName: 'Northumberland & Tyneside', ...overrides,
+    worthItCount: 3, placeCount: 38, countRegion: 'Northumberland & Tyneside', hotRegionName: 'Northumberland & Tyneside',
+    ...overrides,
   });
 
-  it('prints the SHORT word "Too few" and the mean 3.6★ as siblings in one value row, with no hook on the row (F2)', async () => {
+  it('prints the SHORT word "Too few" and the count as siblings in one value row, with no hook on the row (F2)', async () => {
     await renderStrip({ cards: [unratedCard()] });
 
     const word = screen.getByTestId('wf-heat-verdict');
     // The card prints the short form at every width (its value column is 70–89px at 320, 640 and a
-    // docked 1024, "Too few rated 3.6★" is 114px); the FULL word is in the spoken sentence below.
+    // docked 1024, "Too few rated" beside a count is wider still); the FULL word is in the spoken sentence below.
     expect(word).toHaveTextContent(/^Too few$/);
     expect(word).toHaveAttribute('data-verdict', 'UNRATED');
-    expect(screen.getByTestId('wf-heat-mean')).toHaveTextContent(/^3\.6★$/);
+    expect(screen.getByTestId('wf-heat-count').querySelector('.wf-hc-count-full').textContent).toBe('3 of 38 worth it in Northumberland & Tyneside');
     expect(word.parentElement).toHaveClass('wf-hc-pv');
     // No `data-verdict` on the row: the wrap rule it existed for is gone (see the stylesheet pin).
     expect(word.parentElement).not.toHaveAttribute('data-verdict');
@@ -3530,19 +3520,19 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
       cleanup();
       return { out, rowKids, rowClass: verdictRow.className, rowAttrs: verdictRow.getAttributeNames() };
     };
-    const rated = await shape(stripCard({ verdictMean: 3.6 }));
+    const rated = await shape(stripCard({ verdictMean: 3.6, ...COUNTS }));
     const unrated = await shape(stripCard({
-      verdict: 'UNRATED', verdictLabel: 'Too few rated', verdictMean: 3.6, confidence: null,
+      verdict: 'UNRATED', verdictLabel: 'Too few rated', verdictMean: 3.6, confidence: null, ...COUNTS,
     }));
     expect(unrated).toEqual(rated);
-    expect(unrated.rowKids).toEqual(['wf-heat-verdict', 'wf-heat-mean']);
+    expect(unrated.rowKids).toEqual(['wf-heat-verdict', 'wf-heat-count']);
     expect(unrated.rowAttrs).toEqual(['class']);
   });
 
-  it('voices word and average in the sentence', async () => {
+  it('voices word and count in the sentence', async () => {
     await renderStrip({ cards: [unratedCard()] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Too few rated, 3.6 star average, best, nothing in reach',
+      name: 'Open Tonight Sunset on the map, 21:11, Too few rated, 3 of 38 worth it in Northumberland & Tyneside, best, nothing in reach',
     })).toBeInTheDocument();
   });
 
@@ -3567,7 +3557,7 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
     expect(screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby')).toBeTruthy();
     const nameId = screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby');
     expect(document.getElementById(nameId).textContent)
-      .toMatch(/Too few rated, 3\.6 star average.*nearest Northumberland & Tyneside, beyond 45 min/);
+      .toMatch(/Too few rated, 3 of 38 worth it.*nearest Northumberland & Tyneside, beyond 45 min/);
   });
 
   it('draws no Region line for an UNRATED card whose mean is null (a "Too few rated" with no ratings at all)', async () => {
@@ -3578,16 +3568,16 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('not scored yet');
   });
 
-  it('leaves a WORTH_IT card exactly as H1 shipped it: the same row, its full word, its mean, and no row hook', async () => {
-    await renderStrip({ cards: [stripCard({ verdictMean: 3.5 })] });
+  it('leaves a WORTH_IT card with the same row, its full word, its count, and no row hook', async () => {
+    await renderStrip({ cards: [stripCard({ verdictMean: 3.5, ...COUNTS })] });
 
     const word = screen.getByTestId('wf-heat-verdict');
     expect(word).toHaveTextContent(/^Worth it$/);
     expect(word.parentElement).not.toHaveAttribute('data-verdict');
-    expect(screen.getByTestId('wf-heat-mean')).toHaveTextContent(/^3\.5★$/);
+    expect(screen.getByTestId('wf-heat-count').querySelector('.wf-hc-count-full').textContent).toBe('23 of 38 places in Northumberland');
     // Same DOM order as before: word, then mean, in one `.wf-hc-pv`.
     expect([...word.parentElement.children].map((el) => el.dataset.testid))
-      .toEqual(['wf-heat-verdict', 'wf-heat-mean']);
+      .toEqual(['wf-heat-verdict', 'wf-heat-count']);
   });
 
   it('words the beyond-reach Region line\'s tooltip for UNRATED without asserting a verdict the gate declined (F8)', async () => {
@@ -3931,6 +3921,9 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
     verdict: 'STAND_DOWN',
     verdictLabel: 'Poor',
     verdictMean: 2.0,
+    worthItCount: 0,
+    placeCount: 4,
+    countRegion: REGION,
     verdictScope: { tierMinutes: 45 },
     regionVerdict: 'WORTH_IT',
     regionVerdictMean: 3.9,
@@ -3950,7 +3943,7 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
     const sentence = document.getElementById(
       screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby'),
     ).textContent;
-    expect(sentence).toMatch(/Tonight Sunset on the map, 21:11, Poor, 2\.0 star average/);
+    expect(sentence).toMatch(/Tonight Sunset on the map, 21:11, Poor, 0 of 4 worth it/);
     expect(sentence).not.toMatch(/within|45m|rated/);
   });
 
@@ -3983,11 +3976,12 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
     const sentence = document.getElementById(
       screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby'),
     ).textContent;
-    const visible = ['wf-heat-verdict', 'wf-heat-mean', 'wf-heat-blanked', 'wf-heat-best']
-      .map((id) => screen.queryByTestId(id))
+    // The full count, not the short one: the sentence says the words.
+    const count = screen.queryByTestId('wf-heat-count')?.querySelector('.wf-hc-count-full');
+    const visible = [count, ...['wf-heat-verdict', 'wf-heat-blanked', 'wf-heat-best'].map((id) => screen.queryByTestId(id))]
       .filter(Boolean)
       // Glyphs and the separator dot are decoration; the words and figures are the label.
-      .map((el) => el.textContent.replace('★', '').replace(/^· /, '').trim());
+      .map((el) => el.textContent.replace(/^· /, '').trim());
     expect(visible.length).toBeGreaterThanOrEqual(2);
     visible.forEach((text) => expect(sentence.toLowerCase()).toContain(text.toLowerCase()));
   });
@@ -4031,7 +4025,7 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
 
       expect(screen.getByTestId('wf-heat-verdict')).toHaveTextContent('Too few');
       expect(screen.queryByTestId('wf-heat-scope')).toBeNull();
-      expect(screen.queryByTestId('wf-heat-mean')).toBeNull();
+      expect(screen.queryByTestId('wf-heat-count')).toBeNull();
       const best = screen.getByTestId('wf-heat-best');
       expect(best).toHaveTextContent(`Nearest: ${REGION}, beyond 45 min`);
       expect(best).toHaveClass('beyond');
@@ -4317,9 +4311,9 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane.tagName).toBe('BUTTON');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(lane).toHaveTextContent('Spring tide, 4.6 m');
-    expect(within(lane).getByTestId('wf-watched-plan').textContent)
-      .toBe('sunrise 05:20, best Crimdon Beach 4★ stars, tide on the light ›');
-    expect(lane).toHaveAccessibleName(/^Spring tide, 4.6 m sunrise 05:20, best Crimdon Beach 4 stars, tide on the light, watching, Wednesday, opens that window on the map$/);
+    expect(within(lane).getByTestId('wf-watched-plan').textContent.replace(/\s+/g, ' '))
+      .toBe('sunrise 05:20, best Crimdon Beach, Worth it, tide on the light ›');
+    expect(lane).toHaveAccessibleName(/^Spring tide, 4.6 m sunrise 05:20, best Crimdon Beach, Worth it, tide on the light, watching, Wednesday, opens that window on the map$/);
     // The entry is reported, so Further ahead and Watching do not list it a second time.
     expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
@@ -4365,8 +4359,8 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     const lane = screen.getByTestId('wf-glance-lane');
     expect(lane).toHaveAttribute('data-watched', 'true');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
-    expect(within(lane).getByTestId('wf-watched-plan').textContent)
-      .toBe('Wed sunrise 05:20, best Crimdon Beach 4★ stars, tide on the light ›');
+    expect(within(lane).getByTestId('wf-watched-plan').textContent.replace(/\s+/g, ' '))
+      .toBe('Wed sunrise 05:20, best Crimdon Beach, Worth it, tide on the light ›');
     expect(lane).toHaveAccessibleName(/, watching/);
     expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     // Its own route is unchanged: it still opens its own window.
@@ -4673,8 +4667,8 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       await strip();
       const folds = screen.getAllByTestId('wf-quiet-fold');
       expect(folds.map((f) => f.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
-      expect(folds[0]).toHaveTextContent('Today, Tue 4, nothing above 2★ stars');
-      expect(folds[1]).toHaveTextContent('Tomorrow, Wed 5, nothing above 2★ stars');
+      expect(folds[0]).toHaveTextContent('Today, Tue 4, nothing better than Poor');
+      expect(folds[1]).toHaveTextContent('Tomorrow, Wed 5, nothing better than Poor');
       // The mixed day and the day with an unscored window keep their own day header and open cards.
       expect(screen.getAllByTestId('wf-heat-day').map((d) => d.querySelector('.sr-only').textContent)).toEqual(['Thu 6', 'Fri 7']);
     });
@@ -4682,7 +4676,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
     it('the fold REPLACES the day header (no second header for the day) and names the day in words', async () => {
       await strip();
       const fold = screen.getAllByTestId('wf-quiet-fold')[1];
-      expect(fold).toHaveAccessibleName(/^Tomorrow, Wed 5,\s*nothing above 2 stars$/);
+      expect(fold).toHaveAccessibleName(/^Tomorrow, Wed 5,\s*nothing better than Poor$/);
       expect(screen.getAllByTestId('wf-heat-day').map((d) => d.textContent)).not.toContain('Wed5');
     });
 
@@ -4707,7 +4701,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       expect(screen.getAllByTestId('wf-quiet-fold')[0]).toBe(fold);
       expect(fold).toHaveFocus();
       expect(fold).toHaveAttribute('aria-expanded', 'true');
-      expect(fold).toHaveTextContent('Today, Tue 4, nothing above 2★ stars');
+      expect(fold).toHaveTextContent('Today, Tue 4, nothing better than Poor');
       expect(document.getElementById(fold.getAttribute('aria-controls'))).not.toHaveAttribute('hidden');
 
       fireEvent.click(fold);
@@ -4720,8 +4714,8 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       await strip({ hotTopics: [inversion(D4)] });
       const fold = screen.getAllByTestId('wf-quiet-fold')[0];
       expect(within(fold).getByTestId('wf-quiet-topics')).toHaveTextContent('1 topic');
-      expect(fold).toHaveTextContent('Today, Tue 4, nothing above 2★ stars, 1 topic');
-      expect(fold).toHaveAccessibleName(/^Today, Tue 4,\s*nothing above 2 stars,\s*1 topic$/);
+      expect(fold).toHaveTextContent('Today, Tue 4, nothing better than Poor, 1 topic');
+      expect(fold).toHaveAccessibleName(/^Today, Tue 4,\s*nothing better than Poor,\s*1 topic$/);
       // The lane itself is inside the hidden body, still mounted.
       expect(within(document.getElementById(fold.getAttribute('aria-controls'))).getByTestId('wf-glance-lane')).toBeInTheDocument();
       // The other quiet day has no topic and says no count.
@@ -4780,7 +4774,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       expect(cells).toHaveLength(4);
       // The sunrise row's two folded days first, then the sunset row's.
       const [amCell, , pmCell] = cells;
-      expect(within(amCell).getByTestId('wf-quiet-fold')).toHaveTextContent('Today, Tue 4, nothing above 2★ stars');
+      expect(within(amCell).getByTestId('wf-quiet-fold')).toHaveTextContent('Today, Tue 4, nothing better than Poor');
       expect(within(pmCell).queryByTestId('wf-quiet-fold')).toBeNull();
       expect(amCell.style.getPropertyValue('--c')).toBe('1');
       expect(pmCell.style.getPropertyValue('--c')).toBe('1');
@@ -4804,7 +4798,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
     it('draws no topic count (the topic lanes stay in the shared lanes grid, nothing hidden)', async () => {
       await strip({ hotTopics: [inversion(D4)] });
       expect(screen.queryByTestId('wf-quiet-topics')).toBeNull();
-      expect(screen.getAllByTestId('wf-quiet-fold')[0]).toHaveAccessibleName(/^Today, Tue 4,\s*nothing above 2 stars$/);
+      expect(screen.getAllByTestId('wf-quiet-fold')[0]).toHaveAccessibleName(/^Today, Tue 4,\s*nothing better than Poor$/);
       expect(screen.getByTestId('wf-glance-lane')).toBeVisible();
     });
 

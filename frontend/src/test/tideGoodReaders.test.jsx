@@ -185,14 +185,14 @@ describe('the Best line on the card', () => {
     const timed = best({ tideAligned: true, tideGood: true, tideState: 'HIGH' });
     expect(timed).toMatchObject({ tideGood: true, tideState: 'HIGH' });
     expect(timed.title).toBe('North East, high water — the water it wants');
-    expect(timed.spoken).toBe('best St Mary’s, 5 stars, North East, high water, right here');
+    expect(timed.spoken).toBe('Standout: St Mary’s, Worth it, North East, high water, right here');
   });
 
   it('says good water here, and draws no state, when it is good but not timed', () => {
     const line = best({ tideAligned: false, tideGood: true });
     expect(line).toMatchObject({ tideGood: true, tideState: null });
     expect(line.title).toBe('North East, good water here');
-    expect(line.spoken).toBe('best St Mary’s, 5 stars, North East, good water here');
+    expect(line.spoken).toBe('Standout: St Mary’s, Worth it, North East, good water here');
   });
 
   it('says nothing about a tide that is not good', () => {

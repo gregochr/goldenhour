@@ -10,9 +10,9 @@ import { DAY_MS, dayWord, onDay, stampWords } from './dayWords.js';
 import { shortDow } from './locationSheet.js';
 import { ukDateStr } from './mapDates.js';
 import { verdictWord } from './verdictWord.js';
+import { isFar, movedFarSentence, movedSlightlyLine, movedSlightlySentence } from './moveSentences.js';
 import {
-  movedFarSentence, movedSinceSentence, movedSlightlyLine, movedSlightlySentence, slideLine, slideSentence,
-  steadyWordSentence, wordUntilLine,
+  movedSinceSentence, slideLine, slideSentence, steadyWordSentence, wordUntilLine,
 } from './verdictSentences.js';
 
 /** Whether the card's own rating is what the last point says: a star for a rated point, none for a gap. */
@@ -36,11 +36,6 @@ export function wordMove(points) {
   if (other < 0) return null;
   const [before, first] = [rated[other], rated[other + 1]];
   return { from: before.stars, to: first.stars, at: first.at };
-}
-
-/** A move of two stars or more may be worded plainly; one star is usually the rating wobbling (R8). */
-function isFar({ from, to }) {
-  return Math.abs(to - from) >= 2;
 }
 
 /** The day word of a slide's date, which can be older than the change it led to: a weekday once it is a day old. */

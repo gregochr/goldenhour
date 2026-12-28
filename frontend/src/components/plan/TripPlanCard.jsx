@@ -1,13 +1,13 @@
 import PropTypes from 'prop-types';
 import MovedGraph from '../map/place/MovedGraph.jsx';
-import RatingPill from '../map/place/RatingPill.jsx';
+import WordPill from '../map/place/WordPill.jsx';
 import { graphName } from '../../utils/movedGraph.js';
 
 /** The pill, or the words for a place with no star. */
 const STATE_WORDS = { NOT_RATED: 'Not rated', STOOD_DOWN: 'Stood down', UNAVAILABLE: 'No longer available' };
 
 /**
- * One place on the plan page: its name and the map's rating pill, the forecast's moves in the compact graph, when to leave
+ * One place on the plan page: its name and the map's verdict pill (with the Standout mark at 5), the forecast's moves in the compact graph, when to leave
  * (or when the sunrise is) and Remove.
  *
  * @param {object} props
@@ -23,11 +23,16 @@ export default function TripPlanCard({
   fact = null, place, name, best, kind, now, onRemove,
 }) {
   const history = fact?.history ?? null;
+  const rated = fact?.state === 'RATED';
   return (
     <li className="wf-plan-card" data-testid="trip-plan-card" data-best={best ? 'true' : undefined}>
       <div className="wf-plan-card-head">
         <span className="wf-plan-card-name">{name}</span>
-        {fact?.state === 'RATED' && <RatingPill rating={fact.stars} />}
+        {rated && (
+          <span className="wf-plan-card-rating" data-rating={fact.stars}>
+            <WordPill rating={fact.stars} standoutClass="wf-plan-card-standout" standoutTestId="trip-plan-standout" />
+          </span>
+        )}
         {fact && fact.state !== 'RATED' && <span className="wf-plan-card-state">{STATE_WORDS[fact.state]}</span>}
       </div>
       {history && history.points.length > 1 && (

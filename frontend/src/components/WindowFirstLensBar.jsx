@@ -2,7 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { REACH_TIERS } from '../utils/reachLens.js';
-import { RATING_FLOORS } from '../utils/ratingLens.js';
+import { RATING_FLOORS, ratingFloorById } from '../utils/ratingLens.js';
 import GuideLink, { GuideWhy } from './guide/GuideLink.jsx';
 import LensDisclosure from './WindowFirstLensDisclosure.jsx';
 import SegmentButtons from './shared/SegmentButtons.jsx';
@@ -66,42 +66,23 @@ LensSegment.propTypes = {
 };
 
 /**
- * A verdict string with its two decorations marked up for assistive tech: each {@code N★} keeps the
- * glyph for the eye ({@code aria-hidden}) and speaks "stars" (NVDA does not read U+2605, so
- * "best is 3★" would announce as "best is 3" — the number stripped of its unit; the same pattern as other star readouts), and each {@code " · "} separator is hidden so
- * it is not read as "middle dot". Keys are the match offsets, which are stable for one string.
+ * A verdict string with each {@code " · "} separator hidden from assistive tech, so it is not read as "middle dot".
  */
 function MarkedText({ text }) {
-  const out = [];
-  const re = /(\d)★| · /g;
-  let last = 0;
-  let match = re.exec(text);
-  while (match !== null) {
-    if (match.index > last) out.push(text.slice(last, match.index));
-    if (match[1] !== undefined) {
-      out.push(
-        <React.Fragment key={match.index}>
-          {match[1]}
-          <span aria-hidden="true">★</span>
-          <span className="sr-only">{match[1] === '1' ? ' star' : ' stars'}</span>
-        </React.Fragment>,
-      );
-    } else {
-      out.push(<span key={match.index} aria-hidden="true"> · </span>);
-    }
-    last = match.index + match[0].length;
-    match = re.exec(text);
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return <>{out}</>;
+  // The parts of one sentence, never reordered, so their place is their identity.
+  return text.split(' · ').map((part, index) => (
+    <React.Fragment key={index}>
+      {index > 0 && <span aria-hidden="true"> · </span>}
+      {part}
+    </React.Fragment>
+  ));
 }
 
 MarkedText.propTypes = { text: PropTypes.string.isRequired };
 
 /**
  * The verdict's one action — a button inside the readout, outside the ellipsising span on desktop
- * so it can never be clipped. Its label goes through {@code MarkedText} so "Drop to 3★+" is spoken
- * "Drop to 3 stars+" and the accessible name contains every visible word (WCAG 2.5.3).
+ * so it can never be clipped.
  */
 function VerdictAction({ action, onAction }) {
   return (
@@ -112,7 +93,7 @@ function VerdictAction({ action, onAction }) {
       className="wf-clash-act wf-lens-verdict-act"
       onClick={() => onAction?.(action)}
     >
-      <MarkedText text={action.label} />
+      {action.label}
       <span aria-hidden="true">&nbsp;›</span>
     </button>
   );
@@ -251,7 +232,7 @@ function RatingControl({ ratingLens, isMobile, popover, hidden, onPopoverChange 
       segClassName="wf-seg-rating"
       caption="Rated"
       name="Rated"
-      valueLabel={RATING_FLOORS.find((floor) => floor.id === ratingLens.floorId)?.label ?? 'Any rating'}
+      valueLabel={ratingFloorById(ratingLens.floorId)?.label ?? RATING_FLOORS[0].label}
       options={RATING_FLOORS}
       value={ratingLens.floorId}
       onSelect={ratingLens.selectFloor}
@@ -442,7 +423,7 @@ VerdictReadout.propTypes = {
  * the shape this project has already had to fix once ("the setting appeared to do nothing").
  *
  * <p>Both belong to <em>reach</em> and neither has a rating twin, because nothing about the floor
- * expires: the {@code Any rating} chip is its own reset and is on screen whenever the floor is. On a desktop they
+ * expires: the rating filter's {@code Any} chip is its own reset and is on screen whenever the floor is. On a desktop they
  * sit between the two groups rather than inside the first; on a phone they follow both disclosure buttons (and wrap
  * onto a row of their own only while one is showing).
  *

@@ -31,7 +31,7 @@ describe('WindowFirstShell — the origin', () => {
     resetToDefault: vi.fn(),
   };
   const RATING_LENS = {
-    floor: { id: 'any', min: null, label: 'Any rating' },
+    floor: { id: 'any', min: null, label: 'Any' },
     floorId: 'any',
     minRating: null,
     selectFloor: vi.fn(),

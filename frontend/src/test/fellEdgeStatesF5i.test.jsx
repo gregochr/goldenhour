@@ -81,9 +81,9 @@ describe('the passed sunrise and the quiet fold (§C)', () => {
     expect(declared('.wf-quiet-topics', 'background')).toBe('var(--color-chip)');
   });
 
-  it('the fold names the day, "nothing above 2 stars" and the count in one accessible name', () => {
+  it('the fold names the day, "nothing better than Poor" and the count in one accessible name', () => {
     render(<HeatQuietFold day={day} controls="b" open={false} topics={2} onToggle={vi.fn()} />);
-    expect(screen.getByTestId('wf-quiet-fold')).toHaveAccessibleName(/^Fri 18,\s*nothing above 2 stars,\s*2 topics$/);
+    expect(screen.getByTestId('wf-quiet-fold')).toHaveAccessibleName(/^Fri 18,\s*nothing better than Poor,\s*2 topics$/);
     expect(screen.getByTestId('wf-quiet-topics')).toHaveClass('wf-quiet-topics');
   });
 });

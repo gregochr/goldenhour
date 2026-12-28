@@ -12,7 +12,7 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  cleanup, render, screen, act, fireEvent, waitFor,
+  cleanup, render, screen, act, fireEvent, waitFor, within,
 } from '@testing-library/react';
 import { focusPastGap } from './pollGap.js';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
@@ -948,7 +948,7 @@ describe('WindowFirstBriefingProvider', () => {
       // screen, so the tint appears exactly when the user has widened to see it.
       await renderWithFarSpot();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Any' }));
+      fireEvent.click(within(screen.getByRole('group', { name: 'Drive from home' })).getByRole('button', { name: 'Any' }));
 
       expect(screen.getByTestId('spots')).toHaveTextContent('Bamburgh');
       expect(screen.getByTestId('spot-far')).toHaveTextContent('true');
@@ -1254,13 +1254,13 @@ describe('WindowFirstBriefingProvider', () => {
       getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
       getAllEvaluationScores.mockReturnValue(new Promise(() => {}));
       renderProviderWithLocations(ROSTER);
-      expect(await screen.findByText(VERDICT_WORDS.WORTH_IT)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId('strip-verdicts')).toHaveTextContent(VERDICT_WORDS.WORTH_IT));
       expect(screen.getByTestId(testId).textContent).toBe('none');
 
       cleanup();
       getAllEvaluationScores.mockRejectedValue(new Error('502'));
       renderProviderWithLocations(ROSTER);
-      expect(await screen.findByText(VERDICT_WORDS.WORTH_IT)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId('strip-verdicts')).toHaveTextContent(VERDICT_WORDS.WORTH_IT));
       await act(async () => {});
       expect(getAllEvaluationScores).toHaveBeenCalled();
       expect(screen.getByTestId(testId).textContent).toBe('none');
@@ -1321,7 +1321,7 @@ describe('WindowFirstBriefingProvider', () => {
       const settled = heatIdentities[heatIdentities.length - 1];
       const settledPoints = heatPointIdentities[heatPointIdentities.length - 1];
 
-      fireEvent.click(screen.getByRole('button', { name: 'Any' }));
+      fireEvent.click(within(screen.getByRole('group', { name: 'Drive from home' })).getByRole('button', { name: 'Any' }));
 
       expect(screen.getByTestId('lens-tier')).toHaveTextContent('any');
       // Identity, not deep equality: a recomputation returning an equal array would still

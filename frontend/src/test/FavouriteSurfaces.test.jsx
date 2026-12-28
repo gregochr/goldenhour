@@ -295,7 +295,7 @@ describe('Your places, the line above This week', () => {
     }]);
   });
 
-  /** The chip's accessible name: the words a reader hears (the glyphs are hidden, stars are spoken). */
+  /** The chip's accessible name: the words a reader hears (the marks are hidden). */
   const names = (chips) => chips.map((chip) => chip.getAttribute('data-testid') && chip.textContent
     && within(chip).getByTestId('your-places-detail').textContent);
 
@@ -304,15 +304,15 @@ describe('Your places, the line above This week', () => {
     await screen.findByText(/Mon sunrise/);
     const rows = await screen.findAllByTestId('your-places-chip');
     expect(rows.map((r) => r.dataset.kind)).toEqual(['area', 'place', 'place', 'place']);
-    expect(rows[0]).toHaveAccessibleName("Hadrian's Wall, Mon sunrise 5 stars");
-    expect(rows[1]).toHaveAccessibleName('Bamburgh, Mon sunset 4 stars');
-    expect(rows[2]).toHaveAccessibleName('Craster, nothing above 2 stars');
+    expect(rows[0]).toHaveAccessibleName("Hadrian's Wall, Mon sunrise, Standout, Worth it");
+    expect(rows[1]).toHaveAccessibleName('Bamburgh, Mon sunset, Worth it');
+    expect(rows[2]).toHaveAccessibleName('Craster, nothing better than Poor');
     expect(rows[3]).toHaveAccessibleName('Unrated, not rated yet');
     // Text, not a box: the name and the figure are siblings in one button, with no mark of its own (the label carries
     // the one mark), and the glyphs are hidden.
     expect(rows[1].querySelector('[data-testid="bookmark-mark"]')).toBeNull();
-    expect(rows[1].textContent).toMatch(/^Bamburgh.* Mon sunset 4★ stars$/);
-    expect(rows[1].querySelector('[aria-hidden="true"]:not(svg)')).not.toHaveTextContent('4');
+    expect(rows[1].textContent).toMatch(/^Bamburgh.* Mon sunset,\s+Worth it$/);
+    expect(rows[1].querySelector('[data-rating="4"] svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('the quiet rows (under 3★, not rated, outside the picks) are last and muted; the rest are not', async () => {
@@ -320,7 +320,7 @@ describe('Your places, the line above This week', () => {
     await screen.findByText(/Mon sunrise/);
     const rows = await screen.findAllByTestId('your-places-chip');
     expect(rows.map((r) => r.classList.contains('wf-yp-quiet'))).toEqual([false, false, true, true]);
-    expect(names(rows).slice(2)).toEqual(['nothing above 2★ stars', 'not rated yet']);
+    expect(names(rows).slice(2)).toEqual(['nothing better than Poor', 'not rated yet']);
   });
 
   it('one weight for every name: the name\'s class list is identical for quiet and rated places', async () => {
@@ -348,8 +348,8 @@ describe('Your places, the line above This week', () => {
     render(list({ places: [1, 2] }, { scoreIndex: index }));
     const rows = await screen.findAllByTestId('your-places-chip');
     expect(rows.map((r) => r.querySelector('.wf-yp-name').textContent)).toEqual(['Craster', 'Bamburgh']);
-    expect(rows[0]).toHaveAccessibleName('Craster, Mon sunrise 5 stars');
-    expect(rows[1]).toHaveAccessibleName('Bamburgh, Mon sunset 3 stars');
+    expect(rows[0]).toHaveAccessibleName('Craster, Mon sunrise, Standout, Worth it');
+    expect(rows[1]).toHaveAccessibleName('Bamburgh, Mon sunset, Maybe');
   });
 
   it('ties go by drive minutes, then by name; an area (no drive) ties like a place with an unknown drive', async () => {

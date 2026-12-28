@@ -8,7 +8,7 @@ import {
 } from './tripPlanWords.js';
 
 /** One place's line, or null where there is nothing true to say about it. */
-function placeLine(place, { anyFresh, now }) {
+function placeLine(place, { anyFresh, now, sunset }) {
   if (place.state === 'UNAVAILABLE') return { id: place.locationId, changed: true, text: `${nameOf(place)} is no longer available.` };
   if (!place.fresh) {
     if (!anyFresh || !place.latestAt) return null;
@@ -17,10 +17,9 @@ function placeLine(place, { anyFresh, now }) {
   }
   if (!place.before) return null;
   if (!changed(place)) {
-    const still = place.state === 'RATED' ? `still ${place.stars}★` : `still ${standing(place)}`;
-    return { id: place.locationId, changed: false, text: `${nameOf(place)}: ${still}.` };
+    return { id: place.locationId, changed: false, text: `${nameOf(place)}: still ${standing(place)}.` };
   }
-  return { id: place.locationId, changed: true, text: changedLine(place) };
+  return { id: place.locationId, changed: true, text: changedLine(place, sunset) };
 }
 
 /**
@@ -34,7 +33,8 @@ export function changeLines(update, now) {
   const places = update.places;
   if (places.length === 1) return [];
   const anyFresh = places.some((p) => p.fresh);
-  const lines = places.map((p) => placeLine(p, { anyFresh, now })).filter(Boolean);
+  const sunset = update.type === 'SUNSET';
+  const lines = places.map((p) => placeLine(p, { anyFresh, now, sunset })).filter(Boolean);
   return [...lines.filter((l) => l.changed), ...lines.filter((l) => !l.changed)];
 }
 

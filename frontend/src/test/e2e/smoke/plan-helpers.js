@@ -48,7 +48,7 @@ export async function servePlans(page, { plans = [], opened = false } = {}) {
   return { plans, calls };
 }
 
-/** The first place is the best, at 4★; the others stand at 3★. */
+/** The first place is the best, rated 4; the others stand at 3. */
 function update(date, type, places, now, opened) {
   const best = places.slice(0, 1).map(([locationId]) => locationId);
   return {

@@ -1,6 +1,7 @@
 import { formatDriveDuration } from './briefingDisplay.js';
 import { REACH_TIERS, gateSpotsByReach } from './reachLens.js';
 import { ANY_RATING_ID, RATING_FLOORS, ratingFloorById } from './ratingLens.js';
+import { ratingFace } from './ratingFace.js';
 
 /**
  * What the whole plan says when the lens has shut it — page-level, shown as the verdict line on the lens
@@ -129,11 +130,6 @@ function spansSeveralDates(cards) {
   return dates.size > 1;
 }
 
-/** A rating the way a screen reader should hear it: the glyph is not spoken by NVDA. */
-function stars(rating) {
-  return `${rating} ${rating === 1 ? 'star' : 'stars'}`;
-}
-
 /**
  * The message for a plan whose reach tier left every window's pool empty. The caller asks only when no
  * window has a pool, and a null here is final: the rating floor had nothing to reject.
@@ -184,10 +180,10 @@ function ratingLine(text, action, announce) {
  * The floor is shut and something in reach is rated: names the best of it, and the step down to it.
  *
  * @param {object} args the ceiling ({@link ceilingOf}), whether the windows span several dates, the floor's
- *        label and spoken form, the {@code anyRating} action, and whether reach acted
+ *        label, the {@code anyRating} action, and whether reach acted
  * @returns {{id: string, line: object}}
  */
-function ceilingConflict({ ceiling, week, floorLabel, floorSpoken, anyRating, reachActed }) {
+function ceilingConflict({ ceiling, week, floorLabel, anyRating, reachActed }) {
   // The ceiling is read from the reach-gated pool, so a bare "best is" would overclaim where reach acted.
   const best = reachActed ? 'best in reach is' : 'best is';
   // On a single-date plan "this week" is false, so the window itself is named instead.
@@ -196,13 +192,14 @@ function ceilingConflict({ ceiling, week, floorLabel, floorSpoken, anyRating, re
   const tail = tailText ? `, ${tailText}` : '';
   const weekText = week ? ' this week' : '';
   // Only when the ceiling is itself a floor the bar can draw a pressed chip for. A plan topping out
-  // at 2★ has no such step, and "drop to 2★+" would name a control that does not exist.
+  // at Poor has no such step, and "drop to Poor" would name a control that does not exist.
   const step = RATING_FLOORS.find((floor) => floor.min === ceiling.rating) ?? null;
+  const { text } = ratingFace(ceiling.rating, true);
   const spokenBest = `${best.charAt(0).toUpperCase()}${best.slice(1)}`;
   return ratingLine(
-    `at ${floorLabel}${weekText} · ${best} ${ceiling.rating}★${tail}`,
+    `rated ${floorLabel}${weekText} · ${best} ${text}${tail}`,
     step ? { kind: 'rating', id: step.id, label: `Drop to ${step.label}` } : anyRating,
-    `Nothing at ${floorSpoken}${weekText}. ${spokenBest} ${stars(ceiling.rating)}${tail}.`,
+    `Nothing rated ${floorLabel}${weekText}. ${spokenBest} ${text}${tail}.`,
   );
 }
 
@@ -222,22 +219,20 @@ function ratingConflict({ list, floorId, minRating, limitMinutes, reachMeasured 
   const floorLabel = ratingFloorById(floorId)?.label ?? null;
   if (!floorLabel) return null;
   const ceiling = ceilingOf(list);
-  const floorSpoken = `${stars(minRating)} or better`;
   const anyRating = { kind: 'rating', id: ANY_RATING_ID, label: 'Show any rating' };
   if (!ceiling) {
     // Not "none good enough" — nothing has been scored at all, which is the ordinary state on a
     // far-horizon plan and a different fact from a low ceiling.
     return ratingLine(
-      `at ${floorLabel} · nothing rated yet`,
+      `rated ${floorLabel} · nothing rated yet`,
       anyRating,
-      `Nothing at ${floorSpoken}. Nothing rated yet.`,
+      `Nothing rated ${floorLabel}. Nothing rated yet.`,
     );
   }
   return ceilingConflict({
     ceiling,
     week: spansSeveralDates(list),
     floorLabel,
-    floorSpoken,
     anyRating,
     reachActed: reachMeasured && limitMinutes != null,
   });
@@ -247,9 +242,9 @@ function ratingConflict({ list, floorId, minRating, limitMinutes, reachMeasured 
  * The one verdict the plan has, or null when it has none.
  *
  * <p>The result is {@code {id, line}}. {@code line} is what the lens bar prints: {@code lead} (the
- * amber "0"), {@code text} (the rest of the sentence, with {@code ★} glyphs and {@code ·}
- * separators the bar marks up for assistive tech), {@code action} (one {@code {kind, id, label}} or
- * null) and {@code announce} (one plain sentence for the live region, with ratings spelled in words).
+ * amber "0"), {@code text} (the rest of the sentence, with {@code ·} separators the bar hides from assistive
+ * tech), {@code action} (one {@code {kind, id, label}} or null) and {@code announce} (one plain sentence for the
+ * live region).
  *
  * <p><b>There is no "plan from home" action.</b> {@code helpfulTier} can always walk to "Any" while
  * the scope holds anything, so a lens action always exists and the way home would only ever be an
@@ -265,7 +260,7 @@ function ratingConflict({ list, floorId, minRating, limitMinutes, reachMeasured 
  *                                    {@code WindowFirstBriefingContext}); defaults to asking the cards' spots,
  *                                    for a caller with no context
  * @param {string}  args.floorId      the active rating floor's id
- * @param {?number} args.minRating    that floor's threshold, null for "Any rating"
+ * @param {?number} args.minRating    that floor's threshold, null for "Any"
  * @returns {?{id: string, line: {lead: string, text: string, action: ?object, announce: string}}}
  */
 export function buildPlanConflict({

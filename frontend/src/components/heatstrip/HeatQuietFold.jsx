@@ -1,12 +1,12 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import StarFigure from '../shared/StarFigure.jsx';
+import { NOTHING_BETTER } from '../../utils/verdictWords.js';
 import Chevron from '../shared/Chevron.jsx';
 import DayName from '../shared/DayName.jsx';
 
 /**
  * The ONE persistent button of a quiet day, the same element folded and open (so focus stays on it): its words say
- * the day, that nothing is above 2★ and, on a phone, how many topics sit inside; the glyph is decoration and the
+ * the day, that nothing is better than Poor and, on a phone, how many topics sit inside; the glyph is decoration and the
  * state is `aria-expanded`. It controls the day's body, which stays mounted and `hidden` while folded.
  *
  * @param {object} props
@@ -35,9 +35,7 @@ export default function HeatQuietFold({
       </span>
       {' '}
       <span className="wf-quiet-note ml-1.5">
-        nothing above
-        {' '}
-        <StarFigure n={2} />
+        {NOTHING_BETTER}
         {topics > 0 && <span className="sr-only">,</span>}
       </span>
       {topics > 0 && (
