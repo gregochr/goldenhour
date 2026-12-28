@@ -1,5 +1,5 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapView,
+  test, expect, apiGet, loginAndWaitForForecast, openMapView,
 } from './fixture.js';
 import { pinnedNow } from './pinned-clock.js';
 
@@ -11,6 +11,8 @@ import { pinnedNow } from './pinned-clock.js';
  */
 
 const HOUR = 60 * 60 * 1000;
+
+const PLACE = 'Coniston Old Man';
 
 const ago = (hours) => new Date(pinnedNow().getTime() - hours * HOUR).toISOString();
 
@@ -48,9 +50,21 @@ async function openPlace(page, role) {
   await loginAndWaitForForecast(page, role);
   await openMapView(page, 0, { plain: true });
   await page.getByTestId('map-screen-find').click();
-  await page.getByTestId('plan-search-input').fill('Coniston Old Man');
-  await page.getByRole('option', { name: /Coniston Old Man/ }).first().click();
+  await page.getByTestId('plan-search-input').fill(PLACE);
+  await page.getByRole('option', { name: new RegExp(PLACE) }).first().click();
   await expect(page.getByTestId('map-callout')).toBeVisible();
+  // A desktop opens the window's best place by itself, so wait until the card is on the place picked here.
+  await expect(page.getByTestId('map-callout')).toHaveAttribute('aria-label', `${PLACE}, selected`);
+}
+
+/**
+ * Reads of the picked place's history only. The place a desktop opens by itself asks for its own, and which place that
+ * is changes with the date the fixture is seeded on.
+ */
+async function pickedReads(page, requests) {
+  const served = await (await apiGet(page, '/api/locations')).json();
+  const id = String(served.find((location) => location.name === PLACE).id);
+  return () => requests.filter((url) => new URL(url).searchParams.get('locationId') === id).length;
 }
 
 const verdictHeight = async (page) => (await page.getByTestId('map-callout-verdict').boundingBox()).height;
@@ -72,7 +86,8 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       const held = await holdHistory(page);
       await openPlace(page, 'pro');
       await expect(page.getByTestId('map-callout-when')).toBeVisible();
-      await expect.poll(() => held.requests.length).toBe(1);
+      const reads = await pickedReads(page, held.requests);
+      await expect.poll(reads).toBe(1);
       const before = await verdictHeight(page);
       await expect(page.getByTestId('map-callout-moved-line')).toHaveCount(0);
 
@@ -88,7 +103,7 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       await expect(page.getByTestId('map-callout-moved-sentence')).toHaveText(/★ now, \d★ before\. A one-star change is common\./);
       await expect(page.getByTestId('moved-key')).toHaveText('○ not rated');
       expect(await sideways(page)).toEqual({ page: 0, card: 0 });
-      expect(held.requests.length).toBe(1);
+      expect(reads()).toBe(1);
     });
   });
 }
