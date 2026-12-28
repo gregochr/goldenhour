@@ -22,12 +22,15 @@ export const SHEET_DRAG_PX = 40;
  * @param {number} frameHeight the map frame's height
  * @param {number} psh the peek bar's resting height, which the sheet stands on
  * @param {number} [measured] the first view's measured height, when a sheet is already up
+ * @param {number} [splitHeight] the window's height when it is the split shape (`sheetShape`), whose first view reaches
+ *        the middle of the window; 0 otherwise
  * @returns {number} px, or 0 for a frame with no height
  */
-export function sheetCover(frameHeight, psh, measured = 0) {
+export function sheetCover(frameHeight, psh, measured = 0, splitHeight = 0) {
   if (!(frameHeight > 0)) return 0;
-  const cap = Math.max(Math.round(frameHeight * SHEET_FIRST_VIEW_SHARE), SHEET_FIRST_VIEW_MIN);
-  return psh + (measured > 0 ? measured : cap);
+  if (measured > 0) return psh + measured;
+  if (splitHeight > 0) return Math.max(psh, Math.round(splitHeight / 2));
+  return psh + Math.max(Math.round(frameHeight * SHEET_FIRST_VIEW_SHARE), SHEET_FIRST_VIEW_MIN);
 }
 
 /**

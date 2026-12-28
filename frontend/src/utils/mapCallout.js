@@ -24,13 +24,16 @@ export const PLACE_PANEL_OBSTACLE_MARGIN = 24;
 
 /**
  * The docked panel's width on a map pane of the given width: 384px, never more than half the pane, so a 640px tablet
- * keeps half its map. The same figure the stylesheet's {@code min(384px, 50%)} resolves to.
+ * keeps half its map. The same figure the stylesheet's {@code min(384px, 50%)} resolves to. In the book shape it is half
+ * the pane, which puts its left edge on the fold.
  *
  * @param {number} containerWidth the map container's width, px
+ * @param {boolean} [book] the window is the book shape (`utils/sheetShape.js`)
  * @returns {number}
  */
-export function placePanelWidth(containerWidth) {
-  return Math.min(PLACE_PANEL_MAX_WIDTH, containerWidth / 2);
+export function placePanelWidth(containerWidth, book = false) {
+  const half = containerWidth / 2;
+  return book ? half : Math.min(PLACE_PANEL_MAX_WIDTH, half);
 }
 
 /** The clear map width the bottom-left legend bar (about 270px) and the scored toast (about 215px, 54px in) need side by side. */
@@ -43,8 +46,8 @@ export const PLACE_CLEAR_MIN = 548;
  * @param {number} containerWidth the map container's width, px
  * @returns {boolean}
  */
-export function placePanelNarrow(containerWidth) {
-  return containerWidth - placePanelWidth(containerWidth) < PLACE_CLEAR_MIN;
+export function placePanelNarrow(containerWidth, book = false) {
+  return containerWidth - placePanelWidth(containerWidth, book) < PLACE_CLEAR_MIN;
 }
 
 /** The Ask dock's width on each docked band, px (the stylesheet's {@code --wf-dock-w}). */

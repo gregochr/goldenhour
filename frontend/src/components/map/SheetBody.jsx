@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useContext, useLayoutEffect, useRef } from 'react';
+import { CardMemoryContext } from '../../context/CardMemoryContext.js';
 import PropTypes from 'prop-types';
 import MapPlaceActions from './MapPlaceActions.jsx';
 import Chevron from '../shared/Chevron.jsx';
@@ -24,11 +25,19 @@ export default function SheetBody({
   const bodyRef = useRef(null);
   const scrollRef = useRef(null);
   const jumpRef = useRef(false);
-  // A box that loses and regains its scrolling may be handed its old offset back: the full view opens at the top.
+  // A box that loses and regains its scrolling may be handed its old offset back: the full view opens at the top. The one
+  // exception is a sheet drawn in place of the docked panel for the same place, which opens where that one was.
+  const memory = useContext(CardMemoryContext);
+  const shownRef = useRef(null);
   useLayoutEffect(() => {
-    bodyRef.current.scrollTop = 0;
-    scrollRef.current.scrollTop = 0;
-  }, [expanded, locKey]);
+    const shown = `${locKey}|${expanded}`;
+    if (shownRef.current === shown) return;
+    const top = shownRef.current === null ? memory.read(locKey).scroll ?? 0 : 0;
+    shownRef.current = shown;
+    bodyRef.current.scrollTop = top;
+    scrollRef.current.scrollTop = top;
+  }, [memory, expanded, locKey]);
+  const noteScroll = ({ target }) => memory.write(locKey, { scroll: target.scrollTop });
   // Runs before the card's focus rescue (a MutationObserver) looks for the signpost that has just gone.
   useLayoutEffect(() => {
     if (!expanded || !jumpRef.current || !noteTitle) return;
@@ -41,7 +50,7 @@ export default function SheetBody({
   };
   const words = toggleWords(expanded, signpost);
   return (
-    <div className="wf-callout-body wf-psheet-body" ref={bodyRef} data-testid="map-sheet-body">
+    <div className="wf-callout-body wf-psheet-body" ref={bodyRef} onScrollCapture={noteScroll} data-testid="map-sheet-body">
       <div className="wf-psheet-scroll" ref={scrollRef} data-testid="map-sheet-scroll">
         <div className="wf-psheet-first">
           {parts.lead}

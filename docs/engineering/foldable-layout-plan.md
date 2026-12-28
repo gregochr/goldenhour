@@ -172,6 +172,9 @@ and at least 180px with it. With a walk line and "Before you set off", nothing i
 
 ## 6. F2: unfolding keeps your place
 
+*Built 2026-12-28.* The card memory is a plain object (`utils/cardMemory.js`) rather than React state, and the book panel is
+half the map box (`placePanelWidth(w, true)`), which is the same figure as the CSS width.
+
 Closed → open → closed, and rotation, is a resize that may swap `MapCallout` for `MapPlacePanel`.
 
 - **Must survive:** the selected place, the window, the first or full view, the card's scroll where the content allows, an open

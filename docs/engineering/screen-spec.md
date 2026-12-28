@@ -27,6 +27,15 @@ One screen, read top to bottom in that order. The map is a view opened *from* a 
 or 640px and up lying sideways; 640 to 1023 of those is the tablet band. Where this document says "from 640px", "desktop
 and tablet" or "narrower than 640px" about the screen's layout, read it as this definition.
 
+**A folding phone held open** (*2026-12-28, `foldable-layout-plan.md` F2*).
+- **Upright** (phone layout, 600px and wider): the place sheet's first view is exactly the lower half of the window, its
+  top on the fold; "More about this place" opens a view that is never shorter.
+- **Sideways** (not a phone, landscape, 900 to 1100 wide, 500 to 699 tall): the place panel is the right half of the
+  window, its left edge on the fold.
+- **Closing, opening and rotating keeps the reader's place:** the place, the window, the first or full view, the scroll
+  where the content allows, an open plan page, focus (on the same control, or the card's close button, never the page),
+  and words typed to Ask but not sent. Menus belonging to the layout left are closed. No history entry is added.
+
 | Pattern | Rule |
 |---|---|
 | **Rating** | `★` means stars and nothing else (`4★`, `3★+`). |

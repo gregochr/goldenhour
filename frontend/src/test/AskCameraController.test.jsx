@@ -24,6 +24,8 @@ import { LOCATION, SUNSET_EVENT } from './placePanelKit.jsx';
  * `NaN`, and a `NaN` zoom is a move to nowhere with no error to say so.
  */
 
+import { installViewport, resetViewport } from './askViewport.js';
+
 const LEAFLET_FRAME = { width: 800, height: 400 };
 /** A zoom near the door's own box, so its animated fit is within Leaflet's animation threshold. */
 const DOOR_ZOOM_FROM = 10;
@@ -1284,5 +1286,31 @@ describe('the docked place panel', () => {
     const view = render(controller({ points: EAST_WEST, panelRoom: up }));
     view.rerender(controller({ points: EAST_WEST, panelRoom: up, selection: pick }));
     expect(testMap.latLngToContainerPoint([pick.lat, pick.lng]).x).toBeCloseTo(covered() / 2, -1);
+  });
+});
+
+describe('a folding phone opened or closed', () => {
+  it('drops the last move when a place is open, so the resize does not apply it again', () => {
+    vi.useFakeTimers();
+    const viewport = installViewport(382, 580);
+    const fitBounds = vi.spyOn(testMap, 'fitBounds');
+    const view = render(controller({ placeSelected: true }));
+    act(() => viewport.resize(951, undefined, 585));
+    view.rerender(controller({ placeSelected: true }));
+    act(() => { testMap.fire('resize'); vi.advanceTimersByTime(SETTLE_REFIT_MS + 10); });
+    expect(fitBounds).not.toHaveBeenCalled();
+    resetViewport();
+  });
+
+  it('applies it again after a resize when no place is open', () => {
+    vi.useFakeTimers();
+    const viewport = installViewport(382, 580);
+    const fitBounds = vi.spyOn(testMap, 'fitBounds');
+    const view = render(controller());
+    act(() => viewport.resize(951, undefined, 585));
+    view.rerender(controller());
+    act(() => { testMap.fire('resize'); vi.advanceTimersByTime(SETTLE_REFIT_MS + 10); });
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+    resetViewport();
   });
 });

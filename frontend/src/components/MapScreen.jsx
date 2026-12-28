@@ -194,12 +194,13 @@ function MapScreenControls({
   phone, find, origin, ask, onClose, setWindowSlot,
 }) {
   const closeButton = <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />;
+  // Keyed so the slot, and the window control portalled into it, is moved rather than remounted when the shape changes.
   const windowSlotNode = (
-    <div ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
+    <div key="window" ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
   );
   return phone ? (
     <>
-      <div className="wf-map-screen-actions" data-testid="map-screen-actions">
+      <div key="actions" className="wf-map-screen-actions" data-testid="map-screen-actions">
         {find}
         {closeButton}
       </div>
@@ -208,7 +209,7 @@ function MapScreenControls({
   ) : (
     <>
       {windowSlotNode}
-      <div className="wf-map-screen-tools">
+      <div key="tools" className="wf-map-screen-tools">
         {find}
         {origin}
         {ask}

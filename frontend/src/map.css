@@ -4654,6 +4654,26 @@
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-callout-head { gap: 16px; }
 }
+
+/* ── A folding phone held open (docs/engineering/foldable-layout-plan.md §3, §4) ─────────────────────
+   Split (upright, 600px and up): the sheet's first view is exactly the lower half of the window, its top on the fold; the
+   full view is never shorter. The sheet stands on the peek bar, and the map box pads by `--safe-b`. */
+@media (orientation: portrait) and (min-width: 600px) and (max-width: 759px) {
+  .wf-psheet:has(> .wf-psheet-grab) {
+    height: calc(100dvh - var(--fold-y) - var(--safe-b) - var(--psh, 74px));
+    max-height: calc(100dvh - var(--fold-y) - var(--safe-b) - var(--psh, 74px));
+  }
+  .wf-psheet:has(> .wf-psheet-grab)[data-view='full'] {
+    height: auto;
+    min-height: calc(100dvh - var(--fold-y) - var(--safe-b) - var(--psh, 74px));
+    max-height: max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), calc(100dvh - var(--fold-y) - var(--safe-b) - var(--psh, 74px)));
+  }
+}
+/* Book (landscape, 900 to 1100px wide, 500 to 699 tall): the place panel's left edge is on the fold. */
+@media (orientation: landscape) and (min-width: 900px) and (max-width: 1100px) and (min-height: 500px) and (max-height: 699px) {
+  .wf-map-tab[data-place-panel="open"]:has(.wf-place-host) { --wf-place-w: calc(100vw - var(--fold-x) - var(--wf-map-inset)); }
+  .wf-map-tab .wf-place-host > .wf-place-panel { width: calc(100vw - var(--fold-x) - var(--wf-map-inset)); }
+}
 .wf-callout-title {
   display: flex;
   flex-direction: column;

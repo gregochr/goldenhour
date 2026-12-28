@@ -1,5 +1,5 @@
 import {
-  createContext, useContext, useMemo, useReducer,
+  createContext, useContext, useMemo, useReducer, useState,
 } from 'react';
 import PropTypes from 'prop-types';
 import useAskAllowance from '../hooks/useAskAllowance.js';
@@ -234,6 +234,12 @@ export function AskProvider({ children }) {
   const { mapContext, registerMapContext } = useAskMapContext();
 
   const [conv, dispatch] = useReducer(reduce, INITIAL_CONVERSATION);
+  // The words typed and not yet sent, so closing the sheet or the dock (a phone unfolded) does not lose them. A plain box,
+  // not state: typing must not re-render every consumer.
+  const [draft] = useState(() => {
+    let words = '';
+    return { read: () => words, write: (next) => { words = next; } };
+  });
   const { thread } = conv;
 
   // ⚠️ Call order is effect order: the Ready timer's clean-up, the role clear, then the night fetch.
@@ -296,9 +302,10 @@ export function AskProvider({ children }) {
     retry,
     removeContextWindow,
     restoreContextWindow,
+    draft,
   }), [conv, phase, planPick, pickCards, thread, history, selectedPick, mapContext, removedWindow, allowance,
     typedDisabled, availability, isPro, askTyped, openReady, selectPick, openPlan, backToAnswer,
-    registerMapContext, clear, retry, removeContextWindow, restoreContextWindow]);
+    registerMapContext, clear, retry, removeContextWindow, restoreContextWindow, draft]);
 
   return <AskContext.Provider value={value}>{children}</AskContext.Provider>;
 }

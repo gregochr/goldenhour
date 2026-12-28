@@ -10,6 +10,7 @@ import {
   HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding, showAllFrame,
 } from '../components/map/camera/cameraGeometry.js';
 import { sheetCover } from '../utils/placeSheet.js';
+import { sheetShape } from '../utils/sheetShape.js';
 import { peekRestingHeight } from '../utils/askPeek.js';
 
 /**
@@ -204,7 +205,10 @@ function doorPlaceWriter({
   }
   /** What the phone's place sheet covers of the frame's bottom, peek bar included: measured, else its cap. 0 off the phone. */
   function phoneSheetCover() {
-    return isMobile ? sheetCover(mapFrameHeight(), peekRestingHeight(), placeSheetHeight) : 0;
+    return isMobile ? sheetCover(
+      mapFrameHeight(), peekRestingHeight(), placeSheetHeight,
+      sheetShape(window.innerWidth, window.innerHeight) === 'split' ? window.innerHeight : 0,
+    ) : 0;
   }
 
   return applyDoorPlace;

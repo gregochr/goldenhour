@@ -813,6 +813,10 @@
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
+  /* The fold, for the split and book shapes (docs/engineering/foldable-layout-plan.md), and the map box's right inset. */
+  --fold-x: 50vw;
+  --fold-y: 50dvh;
+  --wf-map-inset: 19px;
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-v: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
   --safe-h: calc(env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px));

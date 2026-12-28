@@ -1,6 +1,6 @@
 /**
  * The suites' one viewport: a `matchMedia` that evaluates the queries the app uses (`(max-width: Npx)`,
- * `(min-width: Npx)`, `(orientation: …)`, joined with `and` and, as the phone layout's is, with a comma) against a window a
+ * `(min-width: Npx)`, the height forms, `(orientation: …)`, joined with `and` and, as the phone layout's is, with a comma) against a window a
  * test sets and moves. A width below 640 is given a phone's portrait height unless a test says otherwise; from 640 a
  * landscape one, so orientation only changes an answer when a test names a height.
  *
@@ -15,14 +15,15 @@ const original = typeof window === 'undefined' ? null : window.matchMedia;
 /** The height a window gets when a test names none. */
 const defaultHeight = (width) => (width < 640 ? 844 : Math.min(768, Math.round(width * 0.6)));
 
-/** Whether one `(min|max-width: Npx)` or `(orientation: …)` clause holds. */
+/** Whether one `(min|max-width|height: Npx)` or `(orientation: …)` clause holds. */
 function clauseMatches(clause, width, height) {
   const orientation = /\(\s*orientation:\s*(portrait|landscape)\s*\)/.exec(clause);
   if (orientation) return (height >= width) === (orientation[1] === 'portrait');
-  const m = /\(\s*(min|max)-width:\s*(\d+(?:\.\d+)?)px\s*\)/.exec(clause);
+  const m = /\(\s*(min|max)-(width|height):\s*(\d+(?:\.\d+)?)px\s*\)/.exec(clause);
   if (!m) return false;
-  const limit = Number(m[2]);
-  return m[1] === 'min' ? width >= limit : width <= limit;
+  const size = m[2] === 'width' ? width : height;
+  const limit = Number(m[3]);
+  return m[1] === 'min' ? size >= limit : size <= limit;
 }
 
 /** Whether a whole query holds in the window: comma-separated alternatives, each clauses joined by `and`. */
