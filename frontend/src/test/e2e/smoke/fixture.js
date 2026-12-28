@@ -28,7 +28,7 @@ const PNG_1X1 = Buffer.from(
   'base64',
 );
 
-const TURNSTILE_STUB = `window.turnstile = {
+export const TURNSTILE_STUB = `window.turnstile = {
   render: function (el, o) { o.callback('e2e-token'); return 'w1'; },
   remove: function () {},
 };`;
