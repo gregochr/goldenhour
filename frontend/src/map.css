@@ -4653,15 +4653,15 @@
    full view is never shorter. The sheet stands on the peek bar, and the map box pads by `--safe-b`. */
 @media (orientation: portrait) and (min-width: 600px) and (max-width: 759px) {
   .wf-psheet:has(> .wf-psheet-grab) {
-    /* The lower half, never under the floor that holds the verdict. */
-    --wf-split-floor: 300px;
+    /* The lower half, never under the floor that holds the verdict (`--wf-psheet-roomy`: index.css). */
+    --wf-split-floor: var(--wf-psheet-roomy, 300px);
     --wf-split-first: max(calc(100dvh - var(--safe-b) - var(--fold-y) - var(--psh, 74px)), var(--wf-split-floor));
     height: var(--wf-split-first);
     max-height: var(--wf-split-first);
   }
   /* A weather warning above the verdict takes more. */
   .wf-psheet:has(> .wf-psheet-grab):has(.wf-psheet-first [data-testid="map-callout-warnings"]) {
-    --wf-split-floor: 340px;
+    --wf-split-floor: var(--wf-psheet-roomy, 340px);
   }
   .wf-psheet:has(> .wf-psheet-grab)[data-view='full'] {
     height: auto;
@@ -4672,7 +4672,7 @@
   .wf-psheet:has(> .wf-psheet-grab):not([data-view='full']):has(.wf-psheet-first [data-testid="map-callout-subregion-action"]) {
     height: auto;
     min-height: var(--wf-split-first);
-    max-height: max(55%, 340px);
+    max-height: max(55%, var(--wf-psheet-roomy, 340px));
   }
 }
 /* ── Compact (docs/engineering/foldable-layout-plan.md §5): the phone under 620px tall. ────────────── */
@@ -4689,18 +4689,22 @@
 .wf-psheet[data-compact][data-view='first'] .wf-psheet-foot:has(> .wf-rate) {
   min-height: 44px;
 }
-/* Tight (compact, or the Pro words above the warning), and a warning is its chip's line: its credit and a hide's "never
-   scored" follow the rest of the first view. */
-.wf-psheet:is([data-compact], :has(.wf-place-words))[data-view='first'] .wf-psheet-first {
+/* Tight (compact, or the Pro words above a warning), and a warning is its chip's line: the card draws its credit after
+   the rest of the first view. */
+.wf-psheet:is([data-compact], :has(.wf-place-words):has([data-testid="map-callout-warnings"]))[data-view='first']
+  .wf-psheet-first {
   gap: 4px;
 }
-.wf-psheet:is([data-compact], :has(.wf-place-words))[data-view='first'] .wf-psheet-first [data-testid="warning-strip"] {
-  display: contents;
-}
-.wf-psheet:is([data-compact], :has(.wf-place-words))[data-view='first']
-  .wf-psheet-first :is([data-testid="warning-footer"], .wf-callout-hide) {
+/* A hide's "never scored" follows the comfort lines in compact. */
+.wf-psheet[data-compact][data-view='first'] .wf-psheet-first .wf-callout-hide {
   flex: none;
   order: 1;
+}
+/* A cut first view always looks cut: its last whole line fades, and nothing is painted from `--wf-cut` (SheetBody) down,
+   so no line is left half drawn. */
+.wf-psheet[data-view='first'] .wf-psheet-first[data-cut] {
+  mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - var(--wf-cut, 0px) - 20px),
+    color-mix(in srgb, var(--color-ink) 45%, transparent) calc(100% - var(--wf-cut, 0px)), transparent 0);
 }
 .wf-psheet[data-view] .wf-psheet-more--icon {
   flex: none;
@@ -4710,10 +4714,6 @@
   padding: 0;
 }
 @media (max-width: 599px) and (max-height: 619px), (min-width: 600px) and (max-width: 639px) and (max-height: 619px) and (orientation: landscape) {
-  /* A short phone cuts the middle mid-line: fade it out, only where it is cut. */
-  .wf-psheet[data-view='first'] .wf-psheet-first[data-cut] {
-    mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - 16px), transparent calc(100% - 4px));
-  }
   .wf-map-screen-box:has(.wf-psheet-grab) > .wf-plan-strip { display: none; }
   /* One header line while a place is open: title and facts, then Find, the pull-down and close. */
   .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) {

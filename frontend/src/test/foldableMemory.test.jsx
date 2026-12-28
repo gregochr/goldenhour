@@ -202,6 +202,9 @@ describe('the shapes in scripts', () => {
     expect(sheetCover(700, 74, 0, 690)).toBe(414);
     // Where the card says it holds no warning, the lower floor.
     expect(sheetCover(700, 74, 0, 690, 300)).toBe(374);
+    // Outside the split the cap's own floor holds under a lower one, and a raised floor raises it.
+    expect(sheetCover(600, 74, 0, 0, 300)).toBe(414);
+    expect(sheetCover(600, 74, 0, 0, 380)).toBe(454);
   });
 
   it('halves the pane for the book panel, past the docked panel’s 384px', () => {

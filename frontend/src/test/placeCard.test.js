@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   bestCellId, buildPlaceCells, cellText, conditionsLine, forecastStamp, mergeTopics, placeRows, skyHeadline,
-  scoresClash, starBreakdown, unratedWordFor, verdictWhen, windowState,
+  hasProWords, scoresClash, starBreakdown, unratedWordFor, verdictWhen, windowState,
 } from '../utils/placeCard.js';
 
 const solar = (date, eventType, extra = {}) => ({
@@ -256,5 +256,19 @@ describe('the words around a window', () => {
     );
     expect(merged.entries).toEqual([{ type: 'KING_TIDE', label: 'King tide', detail: 'HW on the light' }]);
     expect(merged.extraMarks.map((m) => m.type)).toEqual(['MIST']);
+  });
+});
+
+describe('hasProWords', () => {
+  it.each([
+    [{ fiery: 80 }, true],
+    [{ golden: 10 }, true],
+    [{ tide: { good: false } }, true],
+    [{ tide: { fitPhrase: 'high water' } }, false],
+    [{}, false],
+  ])('%j: %s', (figures, expected) => {
+    expect(hasProWords({
+      fiery: null, golden: null, tide: null, ...figures,
+    })).toBe(expected);
   });
 });

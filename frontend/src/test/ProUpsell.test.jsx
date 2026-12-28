@@ -30,7 +30,7 @@ const open = () => fireEvent.click(screen.getByTestId('d-trigger'));
 describe('ProUpsellDoor', () => {
   it('names its trigger with the label and "Pro", and starts closed', () => {
     render(<Door />);
-    const trigger = screen.getByRole('button', { name: 'Scores and the why Pro' });
+    const trigger = screen.getByRole('button', { name: 'The sky and the why Pro' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -46,7 +46,7 @@ describe('ProUpsellDoor', () => {
     render(<Door />);
     open();
     const trigger = screen.getByTestId('d-trigger');
-    const dialog = screen.getByRole('dialog', { name: 'Red Sky and Golden Hour scores' });
+    const dialog = screen.getByRole('dialog', { name: 'Red Sky and Golden Hour' });
     expect(dialog).not.toHaveAttribute('aria-modal');
     expect(dialog).toHaveAccessibleDescription(SCORES_UPSELL_BODY);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');

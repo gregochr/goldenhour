@@ -11,7 +11,7 @@ import { SKY_LABEL, WET_SKIES } from './skyCondition.js';
 import { AWAY_STATE_LABEL } from './windowFirstStrip.js';
 import { NIGHT_RETRY_LINE } from './mapCallout.js';
 import { CONFIDENCE_TIERS } from './confidenceUtils.js';
-import { scoreWord, verdictWord } from './verdictWord.js';
+import { scoreWord, tideWord, verdictWord } from './verdictWord.js';
 import { SCORE_WORDS, VERDICT_WORDS } from './verdictWords.js';
 
 /**
@@ -170,6 +170,16 @@ export function buildPlaceCells(args) {
   });
   const bestId = bestCellId(cells);
   return cells.map((c) => ({ ...c, best: c.row.id === bestId }));
+}
+
+/**
+ * Whether the card has any Pro word to print under its verdict.
+ *
+ * @param {object} figures the two served 0 to 100 scores and the tide fact, each possibly null
+ * @returns {boolean}
+ */
+export function hasProWords({ fiery, golden, tide }) {
+  return [scoreWord(fiery, 'fiery'), scoreWord(golden, 'golden'), tideWord(tide?.good)].some(Boolean);
 }
 
 /**

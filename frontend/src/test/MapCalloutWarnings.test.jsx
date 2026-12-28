@@ -189,6 +189,24 @@ describe('MapCallout warnings', () => {
     expect(screen.queryByTestId('warning-chip')).toBeNull();
   });
 
+  it.each([
+    ['a Pro card with sky words draws the source line after the rest of the first view', 'PRO_USER', true],
+    ['a card with no words keeps the source line under its chips', 'LITE_USER', false],
+  ])('%s', async (_name, userRole, last) => {
+    await mount(response([YELLOW]), {
+      userRole,
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: TODAY, targetType: 'SUNSET', rating: 2, summary: 'Low cloud hides it.', goldenHourPotential: 90,
+      }]),
+    });
+    const footer = screen.getByTestId('warning-footer');
+    expect(screen.getAllByTestId('warning-footer')).toHaveLength(1);
+    expect(screen.getByTestId('warning-strip').contains(footer)).toBe(!last);
+    const first = document.querySelector('.wf-psheet-first');
+    expect(first.lastElementChild.contains(footer)).toBe(true);
+    if (last) expect(first.lastElementChild).toBe(footer);
+  });
+
   it('renders as before outside any provider', async () => {
     await act(async () => {
       render(<MapCallout location={LOCATION} event={EVENT} rating={4} ratingKnown scoresKnown />);

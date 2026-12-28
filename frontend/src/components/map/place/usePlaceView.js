@@ -1,7 +1,7 @@
 import { isCoastalTidalLocation, filterCalloutTopics, regionGlossFor } from '../../../utils/mapCallout.js';
 import { lookupForWindow, slotVerdictOf } from '../../../utils/locationSheet.js';
 import {
-  buildPlaceCells, scoresClash, starBreakdown, unratedWordFor, windowState,
+  buildPlaceCells, hasProWords, scoresClash, starBreakdown, unratedWordFor, windowState,
 } from '../../../utils/placeCard.js';
 import { windowKey } from '../../../utils/windowKeys.js';
 import { appNow } from '../../../utils/rewind.js';
@@ -165,6 +165,7 @@ export function placeView(rawProps) {
     ...entries,
     ...why,
     ...figures,
+    hasWords: hasProWords(figures),
     // Only the place's own summary moves up: a region's gloss says nothing about this place's clash.
     reasonLeads: why.ownReason != null && scoresClash({ ...figures, rating: verdict?.rating }),
     now,
