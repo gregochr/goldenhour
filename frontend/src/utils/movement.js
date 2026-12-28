@@ -3,7 +3,7 @@
  *
  * <p>{@code BriefingRegion.meanRatingDelta} is published only where the same region carried a voting mean in both this
  * serve and the previous briefing build, so a null is "no basis", never "no change". The line prints which way it went
- * and no figure (verdict-words-plan.md, phase 4): a delta that rounds to zero is not a move.
+ * and no figure (verdict-words-plan.md, phase 4): a delta under {@code MIN_MOVE} is not a move.
  *
  * <p>A rising mean is better weather, so up is {@code --color-verdict-4} (the ramp's pale gold, also the MAYBE word and
  * "also good") and down is {@code --color-ink-2}: a fall is information rather than a verdict. Both are small type, so
@@ -16,9 +16,12 @@ export const TONE_UP = 'up';
 /** @see TONE_UP */
 export const TONE_DOWN = 'down';
 
+/** The smallest change, in stars at one decimal place, that is called a move: less is too slight to report (owner). */
+export const MIN_MOVE = 0.5;
+
 /**
- * The move for one delta, or null when there is nothing to state: no basis, or a change that rounds to nothing at one
- * decimal place, where "improving" would claim a direction over no magnitude.
+ * The move for one delta, or null when there is nothing to state: no basis, or a change that, rounded to one decimal
+ * place, is under {@link MIN_MOVE} in either direction.
  *
  * @param {?number} delta the served {@code meanRatingDelta}
  * @returns {?{tone: string, word: string}}
@@ -26,7 +29,7 @@ export const TONE_DOWN = 'down';
 export function movementChip(delta) {
   if (typeof delta !== 'number' || !Number.isFinite(delta)) return null;
   const rounded = Number(delta.toFixed(1));
-  if (rounded === 0) return null;
+  if (Math.abs(rounded) < MIN_MOVE) return null;
   return rounded > 0 ? { tone: TONE_UP, word: MOVEMENT_WORDS.UP } : { tone: TONE_DOWN, word: MOVEMENT_WORDS.DOWN };
 }
 
@@ -37,7 +40,7 @@ export const MAX_MOVERS = 2;
  * The windows worth naming in the change line, biggest absolute move first.
  *
  * <p><b>A window that did not move is not a mover</b>: "Tonight sunset unchanged in Cumbria" is a sentence about
- * nothing. So the line ranks non-zero deltas only, and when none survives it draws nothing.
+ * nothing. So the line ranks moves of at least {@link MIN_MOVE} only, and when none survives it draws nothing.
  *
  * <p>Ties break chronologically, because {@code cards} arrives in the payload's own order and the
  * sort below is stable. That is the strip's only ordering and the line must not introduce a second

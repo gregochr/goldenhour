@@ -1237,7 +1237,7 @@ describe('WindowFirstHeatStrip — the movement channel', () => {
       cards: [
         moved(0.6, 'Northumberland & Tyneside'),
         stripCard({ key: `${TODAY}:SUNRISE`, targetType: 'SUNRISE', sunrise: true, label: 'Today Sunrise', movement: { regionName: 'Cumbria', delta: -0.9 } }),
-        stripCard({ key: '2026-08-05:SUNSET', date: '2026-08-05', label: 'Tomorrow Sunset', movement: { regionName: 'Yorkshire', delta: 0.2 } }),
+        stripCard({ key: '2026-08-05:SUNSET', date: '2026-08-05', label: 'Tomorrow Sunset', movement: { regionName: 'Yorkshire', delta: 0.5 } }),
       ],
     });
 
@@ -1292,10 +1292,10 @@ describe('WindowFirstHeatStrip — the movement channel', () => {
   });
 
   it('withholds the change line entirely when nothing moved', async () => {
-    // `topMovers` drops a measured zero, so two windows that did not move leave nothing to name —
+    // `topMovers` drops anything under half a star, so two windows like that leave nothing to name —
     // and with the per-card chip gone, that is the whole movement channel withdrawing rather than
     // degrading to six flat marks.
-    await renderStrip({ runAge: '52m ago', cards: [moved(0), moved(0)] });
+    await renderStrip({ runAge: '52m ago', cards: [moved(0), moved(-0.4)] });
 
     expect(screen.queryByTestId('wf-heat-change')).toBeNull();
   });
