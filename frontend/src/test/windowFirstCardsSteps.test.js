@@ -13,7 +13,6 @@ import {
   servedPickOf,
   servedVerdictOf,
   spotPopulationsOf,
-  windowTopMeanOf,
   wornVerdictOf,
 } from '../utils/windowFirstCards.js';
 import { VERDICT_WORDS } from '../utils/verdictWords.js';
@@ -357,35 +356,6 @@ describe('servedPickOf', () => {
   });
 });
 
-describe('windowTopMeanOf', () => {
-  const es = summary([region({ regionName: 'High', meanRating: 4.2, slots: [slot(1)] })]);
-
-  it('reads the tier\'s top mean when a scoped headline is held', () => {
-    expect(windowTopMeanOf({ topMeanRating: 3.1 }, region({ meanRating: 5 }), es)).toBe(3.1);
-  });
-
-  it('says null for a tier entry with no top mean, never the served one', () => {
-    expect(windowTopMeanOf({}, null, es)).toBeNull();
-  });
-
-  it('reads the origin region\'s own mean when it is finite', () => {
-    expect(windowTopMeanOf(null, region({ meanRating: 2.5 }), es)).toBe(2.5);
-  });
-
-  it('says null for an origin region whose mean is missing or not finite', () => {
-    expect(windowTopMeanOf(null, region({ meanRating: null }), es)).toBeNull();
-    expect(windowTopMeanOf(null, region({ meanRating: Infinity }), es)).toBeNull();
-  });
-
-  it('reads the window\'s best region mean when nothing is scoped', () => {
-    expect(windowTopMeanOf(null, null, es)).toBe(4.2);
-  });
-
-  it('says null for a window with no region carrying a mean', () => {
-    expect(windowTopMeanOf(null, null, summary([region({ meanRating: null })]))).toBeNull();
-  });
-});
-
 describe('cardMovementOf', () => {
   const es = summary([
     region({ regionName: 'Top', meanRating: 4, meanRatingDelta: -0.4, slots: [slot(1)] }),
@@ -467,10 +437,6 @@ describe('non-finite and non-number means', () => {
 
   it('reports no movement for a string delta', () => {
     expect(cardMovementOf(null, region({ meanRatingDelta: '0.5' }), summary([]))).toBeNull();
-  });
-
-  it('reads no top mean from an origin region whose mean is a string', () => {
-    expect(windowTopMeanOf(null, region({ meanRating: '3.5' }), summary([]))).toBeNull();
   });
 });
 
@@ -618,7 +584,7 @@ describe('whole cards through buildWindowCards', () => {
   };
   const BASE_KEYS = [
     'key', 'date', 'targetType', 'lead', 'kicker', 'when', 'time', 'verdict', 'verdictLabel', 'bestRating',
-    'topMeanRating', 'verdictMean', 'worthItCount', 'placeCount', 'countRegion',
+    'verdictMean', 'worthItCount', 'placeCount', 'countRegion',
     'blankedReason', 'blankedSky', 'movement', 'hotRegionName', 'confidence', 'spots', 'allSpots',
     'eventIso', 'placeIds', 'warningIds', 'reachMeasured', 'reachUnroutableRemoved', 'reachFarRemoved',
     'reachOriginName', 'reachLimitMinutes', 'pool',
@@ -671,7 +637,6 @@ describe('whole cards through buildWindowCards', () => {
       verdict: 'WORTH_IT',
       verdictLabel: VERDICT_WORDS.WORTH_IT,
       bestRating: 4,
-      topMeanRating: 3.5,
       verdictMean: 3.5,
       blankedReason: null,
       blankedSky: null,
@@ -711,7 +676,6 @@ describe('whole cards through buildWindowCards', () => {
       targetType: 'SUNSET',
       displayVerdict: 'MAYBE',
       meanRating: 2.5,
-      topMeanRating: 2.8,
       worthItCount: 8,
       placeCount: 38,
       topRegionName: 'Cumbria',
@@ -739,7 +703,6 @@ describe('whole cards through buildWindowCards', () => {
       verdict: 'MAYBE',
       verdictLabel: VERDICT_WORDS.MAYBE,
       bestRating: 4,
-      topMeanRating: 2.8,
       verdictMean: 2.5,
       worthItCount: 8,
       placeCount: 38,

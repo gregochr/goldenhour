@@ -361,8 +361,8 @@ SheetFoot.propTypes = {
  * header omits its star in exactly that case, so the header loses nothing it could have said.
  *
  * <p>It also removes the one thing here that could contradict the card behind it. That card's
- * {@code best N★} is deliberately NOT re-derived from any filtered set (§5c`:913-918`), so a sheet
- * header repeating it above a list its own rating floor had trimmed would print a star no card in
+ * {@code bestRating} is deliberately NOT re-derived from any filtered set (§5c`:913-918`), so a sheet
+ * header printing it above a list its own rating floor had trimmed would state a rating nothing in
  * view could account for.
  *
  * @param {object}   props

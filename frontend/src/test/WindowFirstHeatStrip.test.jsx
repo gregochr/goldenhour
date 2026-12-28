@@ -3348,13 +3348,12 @@ describe('WindowFirstHeatStrip — the card says why a window was not scored (un
 });
 
 describe('WindowFirstHeatStrip — a word with no rating behind it prints no mean and claims no region (review F1)', () => {
-  // `topMeanRating` is the Order control's key and still non-null for a region the sample gate
-  // withheld the verdict from; the card only PRINTS `verdictMean`, which `buildWindowCards` nulls for
-  // that region. The strip must therefore read `verdictMean` everywhere it claims a rating exists.
+  // `buildWindowCards` nulls `verdictMean` for a region the sample gate withheld the verdict from, even though the
+  // region still has a served mean. The strip must therefore read `verdictMean` everywhere it claims a rating exists.
   const REGION = 'Northumberland & Tyneside';
 
-  it('prints and voices no count when only topMeanRating is set', async () => {
-    await renderStrip({ cards: [stripCard({ topMeanRating: 2.0, verdictMean: null, ...COUNTS })] });
+  it('prints and voices no count when verdictMean is null', async () => {
+    await renderStrip({ cards: [stripCard({ verdictMean: null, ...COUNTS })] });
 
     expect(screen.queryByTestId('wf-heat-count')).toBeNull();
     const nameId = screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby');
@@ -3365,7 +3364,6 @@ describe('WindowFirstHeatStrip — a word with no rating behind it prints no mea
     await renderStrip({ cards: [stripCard({
       pool: [poolSpot({ rating: null, driveMinutes: 20 })],
       bestReach: null,
-      topMeanRating: 3.53,
       verdictMean: null,
       hotRegionName: REGION,
       reachLimitMinutes: 45,

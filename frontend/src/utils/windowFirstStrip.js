@@ -102,14 +102,10 @@ function verdictFields(card, away) {
     // records why at length. So the mark cannot move when the reader touches the reach tier or
     // the rating floor, which would be a quality control silently relabelling the forecast.
     bestRating: card.bestRating ?? null,
-    // The served mean of the region whose verdict WORD this card wears, which gates the face's count beside it
-    // (plan-card-verdict-honesty-plan.md H1). Folded from the card — which
-    // already selected the region in the projector's order and re-pointed it when away — never
-    // re-picked here, so the word and the figure cannot name two regions. Null is silence.
-    topMeanRating: card.topMeanRating ?? null,
-    // The part of that mean the card may PRINT: null unless the top region is verdict-eligible
-    // (review F1) — a triage-fallback word has no mean behind it, and the face, the spoken
-    // sentence and the H2 "beyond the tier" line all read THIS, never `topMeanRating`.
+    // The served mean of the region whose verdict WORD this card wears, and null unless that region is
+    // verdict-eligible (review F1): a triage-fallback word has no mean behind it, so the face and the spoken sentence
+    // say nothing of its strength. Folded from the card, which already selected the region in the projector's order
+    // and re-pointed it when away, never re-picked here. Never printed.
     verdictMean: card.verdictMean ?? null,
     // The served "k of n places worth it" of the same record.
     worthItCount: card.worthItCount ?? null,
