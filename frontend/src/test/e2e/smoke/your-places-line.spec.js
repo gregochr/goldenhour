@@ -60,7 +60,8 @@ async function openWithFive(page) {
 }
 
 test.describe('Your places line, 700px, five bookmarks', () => {
-  test.use({ viewport: { width: 700, height: 900 } });
+  // Landscape: a 700px window held upright is the phone layout.
+  test.use({ viewport: { width: 700, height: 600 } });
 
   test('a wrapped line hangs under the first place, never under the label; no targets overlap', async ({ page }) => {
     test.setTimeout(60_000);
@@ -122,7 +123,7 @@ test.describe('Your places line, 700px, five bookmarks', () => {
 });
 
 test.describe('Your places line, 640px, a long name', () => {
-  test.use({ viewport: { width: 640, height: 900 } });
+  test.use({ viewport: { width: 640, height: 600 } });
 
   test('a long name wraps within its place and the page does not scroll sideways', async ({ page }) => {
     test.setTimeout(60_000);

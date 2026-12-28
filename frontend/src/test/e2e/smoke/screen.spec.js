@@ -187,7 +187,7 @@ test.describe('The ☰ menu and Operations', () => {
 test.describe('The masthead never overflows with the Ask dock open (the field collapses in its own container)', () => {
   for (const [width, dock] of [[640, false], [768, false], [1024, true], [1180, true]]) {
     test(`admin at ${width}px${dock ? ' with the dock open' : ''}: no horizontal scroll and the ☰ button is on screen`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: width < 760 ? 600 : 900 });
       await loginAndWaitForForecast(page, 'admin');
       if (dock) {
         await page.getByTestId('ask-field').click();

@@ -301,7 +301,8 @@ test.describe('An away origin is named in the header and never overflows it', ()
   const LONG = "St Mary's Lighthouse, Whitley Bay";
   for (const width of [640, 768, 1024, 1440]) {
     test(`${width}px: "Today at <long place>" is visible, capped, and the row holds`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      // Landscape under 760px: upright there is the phone layout, which has no wide row.
+      await page.setViewportSize({ width, height: width < 760 ? 600 : 900 });
       await withHome(page);
       await goAway(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
@@ -337,7 +338,7 @@ test.describe('An away origin is named in the header and never overflows it', ()
 test.describe('The 640-809px band keeps the masthead on one line', () => {
   for (const width of [640, 700, 768, 809]) {
     test(`${width}px: the row does not wrap, and the labels are read rather than drawn`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: width < 760 ? 600 : 900 });
       await withHome(page);
       await loginAndWaitForForecast(page, 'pro');
       expect((await page.getByTestId('window-first-mast-row-wide').boundingBox()).height, 'one line').toBeLessThanOrEqual(60);
