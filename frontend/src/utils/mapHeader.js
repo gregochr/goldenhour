@@ -1,5 +1,6 @@
 /** What the map view's header says about the window on screen (mapview-split-plan.md M4). Served figures only. */
 import { ratingFace, saysBest, speaksWords } from './ratingFace.js';
+import { STANDOUT_WORD } from './verdictWords.js';
 import { EVENT_KIND } from './mapEvents.js';
 import { titleDateOf } from './dayNames.js';
 import { lightWindows, lookupForWindow } from './locationSheet.js';
@@ -56,23 +57,22 @@ function lightFacts({ activeMapEvent, headerCard, selectedLoc, scoreIndex }) {
 }
 
 /**
- * What the header prints and speaks of the best place's rating. Where the window speaks words, the place's word is
- * said only when it adds to the verdict beside it; otherwise the line's own stars stand.
+ * The words of the header's Best fact, printed and spoken. A night or past window leads with the stars. Where the
+ * window speaks words, a Standout is named as one and any other word is said only where it is not the verdict's own,
+ * after the name: the line is cut from its end on a narrow screen, and the name is the part to keep.
  *
  * <p>Rewritten here, at the map's edge: {@code bestReachLine} also serves This week, which still speaks stars.
  */
-function bestFigure(bestLine, words, rowWord) {
-  const rating = bestLine?.rating ?? null;
-  const spoken = bestLine?.spoken ?? null;
-  if (rating == null) return { bestFigureShown: null, bestSpoken: spoken };
+function bestHead({ rating, value, spoken }, words, rowWord) {
+  // No rating is the withheld pick, whose value says as much.
+  if (rating == null) return { bestText: `best: ${value}`, bestSpoken: spoken };
   const stars = ratingFace(rating, false);
-  if (!words) return { bestFigureShown: stars.text, bestSpoken: spoken };
-  const says = saysBest(rating, rowWord);
-  const face = ratingFace(rating, true);
-  return {
-    bestFigureShown: says ? `${face.text}:` : null,
-    bestSpoken: spoken.replace(`, ${stars.spoken}`, says ? `, ${face.spoken}` : ''),
-  };
+  if (!words) return { bestText: `best ${stars.text} ${value}`, bestSpoken: spoken };
+  const { word, standout } = ratingFace(rating, true);
+  let bestText = `best: ${value}`;
+  if (standout) bestText = `${STANDOUT_WORD}: ${value}`;
+  else if (saysBest(rating, rowWord)) bestText = `${bestText}, ${word}`;
+  return { bestText, bestSpoken: spoken.replace(`best ${value}, ${stars.spoken}`, bestText) };
 }
 
 /**
@@ -88,10 +88,10 @@ function bestFacts(headerCard, words) {
     ? formatDriveDuration(headerCard.reachLimitMinutes)
     : null;
   const bestWithheld = bestLine != null && !headerCard.bestReach;
-  const bestText = bestLine?.value ?? null;
-  return {
-    bestWithheld, bestWithin, bestText, ...bestFigure(bestLine, words, headerCard?.verdictLabel ?? null),
-  };
+  const head = bestLine
+    ? bestHead(bestLine, words, headerCard.verdictLabel ?? null)
+    : { bestText: null, bestSpoken: null };
+  return { bestWithheld, bestWithin, ...head };
 }
 
 /**

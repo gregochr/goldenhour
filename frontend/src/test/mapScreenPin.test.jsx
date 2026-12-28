@@ -245,7 +245,7 @@ describe('the scrim', () => {
 });
 
 const BEST = {
-  figure: '4★', text: 'Whitby', within: '45 min', spoken: 'Best Whitby', withheld: false,
+  text: 'best 4★ Whitby', within: '45 min', spoken: 'Best Whitby', withheld: false,
 };
 
 describe('the header\'s words', () => {
@@ -272,7 +272,7 @@ describe('the header\'s words', () => {
   });
 
   it('draws a withheld best without its reach', () => {
-    const { facts } = head({ best: { ...BEST, text: 'no clear pick', withheld: true } });
+    const { facts } = head({ best: { ...BEST, text: 'best: no clear pick', withheld: true } });
     expect(facts.firstChild).toHaveClass('wf-map-screen-best', 'wf-map-screen-best-withheld');
     expect(facts.firstChild.textContent).toBe('best: no clear pickBest Whitby');
   });

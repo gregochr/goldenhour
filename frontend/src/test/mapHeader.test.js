@@ -97,21 +97,32 @@ describe('the header light', () => {
 describe('the header best fact', () => {
   it("is the card's own Best line, with no word where the place's matches the window's", () => {
     const got = facts();
-    expect([got.bestText, got.bestFigureShown, got.bestSpoken])
-      .toEqual([bestReachLine(CARD).value, null, 'best Alnwick']);
+    expect([got.bestText, got.bestSpoken]).toEqual(['best: Alnwick', 'best: Alnwick']);
   });
 
   it.each([
-    ['a Standout', 5, 'Worth it', 'Standout:', 'best Alnwick, Worth it, Standout'],
-    ['a word the window does not wear', 4, 'Maybe', 'Worth it:', 'best Alnwick, Worth it'],
-  ])('says the word of %s', (_label, rating, verdictLabel, figure, spoken) => {
+    ['names a Standout as one', 5, 'Worth it', 'Standout: Alnwick'],
+    ['says a word the window does not wear, after the name', 4, 'Maybe', 'best: Alnwick, Worth it'],
+  ])('%s', (_label, rating, verdictLabel, line) => {
     const got = facts({ headerCard: { ...CARD, verdictLabel, bestReach: { ...BEST, rating } } });
-    expect([got.bestFigureShown, got.bestSpoken]).toEqual([figure, spoken]);
+    expect([got.bestText, got.bestSpoken]).toEqual([line, line]);
+  });
+
+  it('keeps the rest of the spoken line after the head', () => {
+    const got = facts({
+      headerCard: { ...CARD, bestReach: { ...BEST, rating: 5, regionName: 'Northumberland', driveMinutes: 45 } },
+    });
+    expect(got.bestSpoken).toBe('Standout: Alnwick, Northumberland, 45 min');
   });
 
   it('keeps the stars on a past window', () => {
     const got = facts({ activeMapEvent: { ...SUNSET, past: true } });
-    expect([got.bestFigureShown, got.bestSpoken]).toEqual(['4★', 'best Alnwick, 4 stars']);
+    expect([got.bestText, got.bestSpoken]).toEqual(['best 4★ Alnwick', 'best Alnwick, 4 stars']);
+  });
+
+  it('says why no place is named', () => {
+    const got = facts({ headerCard: { verdictLabel: 'Worth it', bestReachWithheld: true, reachMeasured: false } });
+    expect(got.bestText).toBe('best: no clear pick');
   });
 
   it('is nothing for a card with no best place', () => {
@@ -120,7 +131,7 @@ describe('the header best fact', () => {
 
   it('is marked withheld where the guard kept a pick back', () => {
     const got = facts({ headerCard: { bestReachWithheld: true } });
-    expect([got.bestWithheld, got.bestText]).toEqual([true, bestReachLine({ bestReachWithheld: true }).value]);
+    expect([got.bestWithheld, got.bestText]).toEqual([true, `best: ${bestReachLine({ bestReachWithheld: true }).value}`]);
   });
 
   it.each([
