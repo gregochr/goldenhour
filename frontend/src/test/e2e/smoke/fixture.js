@@ -216,6 +216,28 @@ export function dialogDepth(page) {
 }
 
 /**
+ * Waits for the dialog-history engine to settle at `depth` (0 when no layer is left), from `<html data-back-depth>`,
+ * which reads `busy` while anything is outstanding. Call it before `reload`, `goto`, `goBack`, `goForward` or a hash
+ * write, above all after closing a layer: the layer leaves the DOM BEFORE its history entry is stepped off (one
+ * asynchronous `history.go`), and a traversal that starts during a reload cancels it (`net::ERR_ABORTED`).
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {number} depth the number of history entries the open layers should own
+ */
+export async function historySettled(page, depth) {
+  await expect
+    .poll(
+      async () => {
+        const value = await page.evaluate(() => document.documentElement.getAttribute('data-back-depth'));
+        // A page that never registered a layer has no attribute at all: that is idle, depth 0.
+        return value === null && depth === 0 ? '0' : value;
+      },
+      { message: `data-back-depth settles at ${depth}` },
+    )
+    .toBe(String(depth));
+}
+
+/**
  * The signed-in reader's bearer token, from the keys the login seeds.
  *
  * @param {import('@playwright/test').Page} page

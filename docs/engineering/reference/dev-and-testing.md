@@ -535,7 +535,9 @@ be automated; they belong to the manual device pass in the plan (a release block
 to report active only after a trusted click or key press (the stub never expires and cannot tell click from pointerdown;
 the Vitest hook test covers that). Before any `goBack`/`goForward`/
 reload, wait for the store to settle by polling `data-back-depth` on `<html>` (a number when idle, `busy` while a
-traversal or reconcile is outstanding).
+traversal or reconcile is outstanding). In the smoke suite use `historySettled(page, depth)` from `fixture.js`; it matters most
+right after a close, because the layer leaves the DOM before its entry is stepped off, and a reload or `goto` issued then
+can be cancelled by that traversal (`net::ERR_ABORTED`).
 
 ### Back (dialog history), tests of the wired consumers
 
