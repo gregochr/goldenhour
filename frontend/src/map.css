@@ -4653,15 +4653,15 @@
    full view is never shorter. The sheet stands on the peek bar, and the map box pads by `--safe-b`. */
 @media (orientation: portrait) and (min-width: 600px) and (max-width: 759px) {
   .wf-psheet:has(> .wf-psheet-grab) {
-    /* The lower half, never under the floor that holds the verdict (`--wf-psheet-roomy`: index.css). */
-    --wf-split-floor: var(--wf-psheet-roomy, 300px);
+    /* The lower half, never under the floor that holds the verdict. */
+    --wf-split-floor: 300px;
     --wf-split-first: max(calc(100dvh - var(--safe-b) - var(--fold-y) - var(--psh, 74px)), var(--wf-split-floor));
     height: var(--wf-split-first);
     max-height: var(--wf-split-first);
   }
   /* A weather warning above the verdict takes more. */
   .wf-psheet:has(> .wf-psheet-grab):has(.wf-psheet-first [data-testid="map-callout-warnings"]) {
-    --wf-split-floor: var(--wf-psheet-roomy, 340px);
+    --wf-split-floor: 340px;
   }
   .wf-psheet:has(> .wf-psheet-grab)[data-view='full'] {
     height: auto;
@@ -4672,7 +4672,7 @@
   .wf-psheet:has(> .wf-psheet-grab):not([data-view='full']):has(.wf-psheet-first [data-testid="map-callout-subregion-action"]) {
     height: auto;
     min-height: var(--wf-split-first);
-    max-height: max(55%, var(--wf-psheet-roomy, 340px));
+    max-height: max(55%, 340px);
   }
 }
 /* ── Compact (docs/engineering/foldable-layout-plan.md §5): the phone under 620px tall. ────────────── */
@@ -4689,10 +4689,11 @@
 .wf-psheet[data-compact][data-view='first'] .wf-psheet-foot:has(> .wf-rate) {
   min-height: 44px;
 }
-/* Tight (compact, or the Pro words above a warning), and a warning is its chip's line: the card draws its credit after
-   the rest of the first view. */
-.wf-psheet:is([data-compact], :has(.wf-place-words):has([data-testid="map-callout-warnings"]))[data-view='first']
-  .wf-psheet-first {
+/* Tight (compact, or the Pro words above a warning or a clashing why), and a warning is its chip's line: the card draws
+   its credit after the rest of the first view. */
+.wf-psheet:is([data-compact], :has(.wf-place-words):has(:where(.wf-psheet-first)
+  :is([data-testid="map-callout-warnings"], [data-testid="map-callout-reason"],
+    [data-testid="map-callout-bestbet"])))[data-view='first'] .wf-psheet-first {
   gap: 4px;
 }
 /* A hide's "never scored" follows the comfort lines in compact. */
@@ -4700,11 +4701,27 @@
   flex: none;
   order: 1;
 }
-/* A cut first view always looks cut: its last whole line fades, and nothing is painted from `--wf-cut` (SheetBody) down,
-   so no line is left half drawn. */
-.wf-psheet[data-view='first'] .wf-psheet-first[data-cut] {
-  mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - var(--wf-cut, 0px) - 20px),
-    color-mix(in srgb, var(--color-ink) 45%, transparent) calc(100% - var(--wf-cut, 0px)), transparent 0);
+/* Cut prose always looks cut: its last whole line fades, and nothing is painted below `--wf-cut-at` (useCutMark), so no
+   line is left half drawn. The verdict, a warning chip and the controls are never faded. */
+.wf-psheet[data-view='first'] .wf-psheet-first [data-cut-prose][data-cut] {
+  mask-image: linear-gradient(to bottom, var(--color-ink) calc(var(--wf-cut-at) - 20px),
+    color-mix(in srgb, var(--color-ink) 45%, transparent) var(--wf-cut-at), transparent 0);
+}
+/* Short of height (`data-tight`: compact, or the split's fixed lower half), the card gives the Pro words their two lines
+   from its own spacing: the map keeps its room above a compact card (foldable.spec.js: 180px, 150px under a warning), and
+   the words keep theirs under the verdict at the split's floor. */
+.wf-psheet[data-tight]:has(.wf-place-words)[data-view='first'] {
+  padding-bottom: 4px;
+}
+.wf-psheet[data-tight]:has(.wf-place-words)[data-view='first'] .wf-psheet-body {
+  margin-top: -4px;
+  gap: 4px;
+}
+.wf-psheet[data-tight]:has(.wf-place-words)[data-view='first'] .wf-psheet-first {
+  gap: 2px;
+}
+.wf-psheet[data-tight]:has(.wf-place-words)[data-view='first'] .wf-place-words {
+  line-height: 1.2;
 }
 .wf-psheet[data-view] .wf-psheet-more--icon {
   flex: none;
