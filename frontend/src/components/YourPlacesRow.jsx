@@ -7,7 +7,8 @@ import useHintLatch from '../hooks/useHintLatch.js';
 import { QUIET_BELOW, placesRows, windowOfRow } from '../utils/placesRows.js';
 import { YOUR_PLACES } from '../utils/favourites.js';
 import BookmarkMark from './shared/BookmarkMark.jsx';
-import StarFigure from './shared/StarFigure.jsx';
+import MarkedRating from './map/MarkedRating.jsx';
+import { NOTHING_BETTER } from '../utils/verdictWords.js';
 import { FavouriteUpsell, upsellEscape, useFavouriteUpsell } from './shared/FavouriteToggle.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 
@@ -26,18 +27,21 @@ const PLACES_HINT_UPSELL_BODY = 'Pro keeps your own list of bookmarked places an
  */
 function lineOf(row) {
   const NOT_RATED = { node: 'not rated yet', quiet: true };
-  const quietLine = { node: <>nothing above <StarFigure n={2} /></>, quiet: true };
+  const quietLine = { node: NOTHING_BETTER, quiet: true };
+  const best = (label, rating) => ({
+    node: <>{`${label}, `}<MarkedRating rating={rating} /></>, quiet: false,
+  });
   if (row.kind === 'area') {
     const { figure } = row;
     if (!figure || (figure.topRating == null && figure.gatedMembers === 0)) return NOT_RATED;
     if (figure.topRating == null) return { node: `${figure.gatedMembers} outside your picks`, quiet: true };
     if (figure.topRating < QUIET_BELOW) return quietLine;
-    return { node: <>{`${figure.label} `}<StarFigure n={figure.topRating} /></>, quiet: false };
+    return best(figure.label, figure.topRating);
   }
   if (row.gated) return { node: 'outside your picks', quiet: true };
   if (!row.top) return NOT_RATED;
   if (row.top.rating < QUIET_BELOW) return quietLine;
-  return { node: <>{`${row.top.label} `}<StarFigure n={row.top.rating} /></>, quiet: false };
+  return best(row.top.label, row.top.rating);
 }
 
 /**
@@ -163,7 +167,7 @@ PlaceNotes.propTypes = {
  *
  * <p><b>The order</b> (a licensed client derivation, architecture-decisions.md "Backend-heavy"): best served rating
  * first, the figure the entry prints; ties by drive minutes, then by name (an area has no drive, so it sorts with a
- * place whose drive is unknown: by name). Quiet rows (nothing above 2★, not rated yet, outside the reader's picks) come
+ * place whose drive is unknown: by name). Quiet rows (nothing better than Poor, not rated yet, outside the reader's picks) come
  * last and read muted ({@code wf-yp-quiet}). It is a sort of the reader's own rows by a served figure, never a
  * verdict, a pick or a re-rank of any rating (screen-spec.md "Honesty"). <b>It sorts only once its figures are in</b>:
  * until the area outlook and the place scores have landed the row keeps its insertion order, areas then places.
@@ -171,8 +175,8 @@ PlaceNotes.propTypes = {
  * <p>Every figure is served. A place's is its own best window (the same walk Find's place row and the area sheet make,
  * {@code topWindowFor}); an area's is the per-reader outlook ({@code GET /api/areas/outlook}) with its window, never
  * "best of the area" as a verdict, and a Lite-style gated member is counted and never rated. One entry per place:
- * {@code Crimdon Beach Fri sunrise 4★}. Below 3★ a place reads quietly ({@code nothing above 2★}); a
- * place or area with nothing rated says so.
+ * {@code Crimdon Beach Fri sunrise, Worth it}. Below 3★ a place reads quietly
+ * ({@code NOTHING_BETTER}); a place or area with nothing rated says so.
  *
  * <p><b>What a tap does.</b> A place with a worthwhile window opens the map view on that window, focused on the place
  * or area ({@code onOpenWindow}). A place with no window to open (quiet, outside the reader's picks, not rated yet)

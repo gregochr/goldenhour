@@ -5,7 +5,6 @@ import {
   cardMovementOf,
   dropOrphanAlsos,
   findEventSummary,
-  formatRegionMean,
   pickTopEligibleRegion,
   leadAndKicker,
   readLensContext,
@@ -462,10 +461,6 @@ describe('dropOrphanAlsos', () => {
 });
 
 describe('non-finite and non-number means', () => {
-  it('does not print a string mean', () => {
-    expect(formatRegionMean('3.5')).toBeNull();
-  });
-
   it('never ranks a region whose mean is a string', () => {
     expect(pickTopEligibleRegion([{ regionName: 'A', meanRating: '3.5' }])).toBeNull();
   });
@@ -623,7 +618,7 @@ describe('whole cards through buildWindowCards', () => {
   };
   const BASE_KEYS = [
     'key', 'date', 'targetType', 'lead', 'kicker', 'when', 'time', 'verdict', 'verdictLabel', 'bestRating',
-    'topMeanRating', 'verdictMean', 'blankedReason', 'blankedSky', 'movement', 'hotRegionName', 'confidence', 'spots', 'allSpots',
+    'topMeanRating', 'verdictMean', 'worthItCount', 'placeCount', 'blankedReason', 'blankedSky', 'movement', 'hotRegionName', 'confidence', 'spots', 'allSpots',
     'eventIso', 'placeIds', 'warningIds', 'reachMeasured', 'reachUnroutableRemoved', 'reachFarRemoved',
     'reachOriginName', 'reachLimitMinutes', 'pool',
   ];
@@ -679,6 +674,8 @@ describe('whole cards through buildWindowCards', () => {
       verdictMean: 3.5,
       blankedReason: null,
       blankedSky: null,
+      worthItCount: null,
+      placeCount: null,
       movement: { regionName: 'Cumbria', delta: 0.5 },
       hotRegionName: 'Cumbria',
       confidence: 'high',
@@ -713,6 +710,8 @@ describe('whole cards through buildWindowCards', () => {
       displayVerdict: 'MAYBE',
       meanRating: 2.5,
       topMeanRating: 2.8,
+      worthItCount: 8,
+      placeCount: 38,
       topRegionName: 'Cumbria',
       confidence: 'low',
       pick: {
@@ -740,6 +739,8 @@ describe('whole cards through buildWindowCards', () => {
       bestRating: 4,
       topMeanRating: 2.8,
       verdictMean: 2.5,
+      worthItCount: 8,
+      placeCount: 38,
       blankedReason: null,
       blankedSky: null,
       movement: null,

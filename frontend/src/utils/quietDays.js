@@ -1,6 +1,6 @@
 /**
  * Quiet days (docs/engineering/screen-spec.md D5): a day on which nothing is worth a trip folds to one line,
- * `Wed 25 · nothing above 2★ ▸`, and opens in place.
+ * `Wed 25 · nothing better than Poor ▸` (every window rated 2 or less), and opens in place.
  *
  * <p>A licensed client derivation (architecture-decisions.md "Backend-heavy"): a threshold over served ratings the
  * reader can already see on the cards, and only a presentation fold, never a verdict, a pick or a re-rank. It
@@ -15,7 +15,7 @@
 /** No quiet day opened yet: one stable empty set, shared by the shell's state and the strip's default prop. */
 export const NO_QUIET_OPEN = new Set();
 
-/** The highest rating a quiet day may reach: "nothing above 2★". */
+/** The highest rating a quiet day may reach: the top of "Poor". */
 export const QUIET_AT_MOST = 2;
 
 /**

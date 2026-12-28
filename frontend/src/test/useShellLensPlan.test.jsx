@@ -93,7 +93,7 @@ describe('useShellLensPlan conflict', () => {
       ratingLens: { ...ratingLens(), floorId: '4', minRating: 4 },
     }).result.current;
     expect(conflict.id).toBe('rating');
-    expect(conflict.line.action).toEqual({ kind: 'rating', id: '3', label: 'Drop to 3★+' });
+    expect(conflict.line.action).toEqual({ kind: 'rating', id: '3', label: 'Drop to Maybe and up' });
   });
 
   it('builds from the exact inputs', () => {

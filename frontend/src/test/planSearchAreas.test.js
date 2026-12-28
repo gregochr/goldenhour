@@ -169,7 +169,7 @@ describe('an area row', () => {
   it('carries the served figure with its window, never a verdict', () => {
     const [row] = rows('hadrian', { areaOutlook: outlook });
 
-    expect(row.figure).toMatchObject({ value: '4★', caption: 'Tue Sunrise' });
+    expect(row.figure).toMatchObject({ rating: 4, caption: 'Tue Sunrise' });
     expect(row.figure.reason).toContain('not a verdict on the area');
     expect(row.sub).toBe('Named area · 3 spots · 3 rated');
     expect(JSON.stringify(row)).not.toMatch(/best of the area/i);

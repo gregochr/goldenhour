@@ -139,7 +139,7 @@ describe('useHeatStripModel: the grid', () => {
     expect(mover).toMatchObject({
       key: `${D4}:SUNSET`, label: `${D4} SUNSET`, regionName: 'Coast', magnitude: 0.9,
     });
-    expect(mover.chip).toMatchObject({ mark: '▼0.9', tone: 'down' });
+    expect(mover.chip).toMatchObject({ word: 'slipping', tone: 'down' });
   });
 
   it('reserves the sky row only while some live card has a sky', () => {
@@ -252,7 +252,7 @@ describe('useHeatStripModel: each card\'s own facts', () => {
     expect(derived.get(`${D4}:SUNSET`)).toMatchObject({
       sky: { sky: 'CLEAR', count: 1, total: 1 }, clearLine: false, topics: [],
     });
-    expect(derived.get(`${D5}:SUNRISE`).best).toMatchObject({ rating: 4, value: 'Crimdon', spoken: 'best Crimdon, 4 stars' });
+    expect(derived.get(`${D5}:SUNRISE`).best).toMatchObject({ rating: 4, value: 'Crimdon', spoken: 'best Crimdon, Worth it' });
     expect(derived.get(`${D5}:SUNRISE`).sky).toBeNull();
   });
 

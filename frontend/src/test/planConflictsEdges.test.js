@@ -237,14 +237,14 @@ describe('planConflicts edges — the ceiling sentence', () => {
     const noPool = { kicker: 'Today', when: 'sunrise', time: '06:10', allSpots: [spot()], spots: [] };
     const outlier = spot({ rating: 3, locationName: 'Outlier Point', neighbourOutlier: true });
     expect(ratingConflict([noPool, lowCard({})]).line.text)
-      .toBe('at 4★+ · best is 3★, Copt Hill, tomorrow sunset 20:41');
+      .toBe('rated Worth it · best is Maybe, Copt Hill, tomorrow sunset 20:41');
     expect(ratingConflict([noPool, lowCard({ pool: [outlier] })]).line.text)
-      .toBe('at 4★+ · best is 3★, tomorrow sunset 20:41');
+      .toBe('rated Worth it · best is Maybe, tomorrow sunset 20:41');
   });
 
   it('skips an empty entry in a pool', () => {
     const message = ratingConflict([lowCard({ pool: [null, spot({ rating: 3, locationName: 'Copt Hill' })] })]);
-    expect(message.line.text).toBe('at 4★+ · best is 3★, Copt Hill, tomorrow sunset 20:41');
+    expect(message.line.text).toBe('rated Worth it · best is Maybe, Copt Hill, tomorrow sunset 20:41');
   });
 
   it('names the earlier window when two windows share the best rating', () => {
@@ -252,7 +252,7 @@ describe('planConflicts edges — the ceiling sentence', () => {
       lowCard({ kicker: 'Today', when: 'sunrise', time: '06:10' }),
       lowCard({ kicker: 'Tomorrow', when: 'sunset', time: '20:41' }),
     ]);
-    expect(message.line.text).toBe('at 4★+ · best is 3★, Copt Hill, today sunrise 06:10');
+    expect(message.line.text).toBe('rated Worth it · best is Maybe, Copt Hill, today sunrise 06:10');
   });
 
   it('finds a non-outlier carrier in a later window and survives an empty pool entry before it', () => {
@@ -262,7 +262,7 @@ describe('planConflicts edges — the ceiling sentence', () => {
       card({ allSpots: [outlier], pool: [outlier], spots: [] }),
       card({ kicker: 'Today', when: 'sunrise', time: '06:10', allSpots: [sound], pool: [null, sound], spots: [] }),
     ]);
-    expect(message.line.text).toBe('at 4★+ · best is 3★, Sound Point, today sunrise 06:10');
+    expect(message.line.text).toBe('rated Worth it · best is Maybe, Sound Point, today sunrise 06:10');
   });
 
   it('names the window of the outlier-only ceiling, not the first window scanned', () => {
@@ -272,18 +272,18 @@ describe('planConflicts edges — the ceiling sentence', () => {
       card({ kicker: 'Today', when: 'sunrise', time: '06:10', allSpots: [modest], pool: [modest], spots: [] }),
       card({ kicker: 'Friday', when: 'sunset', time: '20:41', allSpots: [outlier], pool: [outlier], spots: [] }),
     ]);
-    expect(message.line.text).toBe('at 4★+ · best is 3★, friday sunset 20:41');
+    expect(message.line.text).toBe('rated Worth it · best is Maybe, friday sunset 20:41');
   });
 
   it('leaves out a missing kicker and a missing time instead of padding with spaces', () => {
     const message = ratingConflict([lowCard({ kicker: undefined, time: undefined })]);
-    expect(message.line.text).toBe('at 4★+ · best is 3★, Copt Hill, sunset');
+    expect(message.line.text).toBe('rated Worth it · best is Maybe, Copt Hill, sunset');
   });
 
   it('says nothing has been rated when every pooled spot is unrated', () => {
     const unrated = spot({ rating: null });
     const message = ratingConflict([card({ allSpots: [unrated], pool: [unrated], spots: [] })]);
-    expect(message.line.text).toBe('at 4★+ · nothing rated yet');
+    expect(message.line.text).toBe('rated Worth it · nothing rated yet');
   });
 
   it('names the tier only when a drive time exists somewhere in the scope', () => {
@@ -292,6 +292,6 @@ describe('planConflicts edges — the ceiling sentence', () => {
     const message = ratingConflict([
       card({ allSpots: [measured, unknown], pool: [measured, unknown], spots: [] }),
     ], { tierId: '45', limitMinutes: 45 });
-    expect(message.line.text).toContain('best in reach is 2★');
+    expect(message.line.text).toContain('best in reach is Poor');
   });
 });

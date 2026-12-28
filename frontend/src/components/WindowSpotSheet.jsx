@@ -8,14 +8,14 @@ import { REACH_TIERS, tierById } from '../utils/reachLens.js';
 import { placesOf, spotOrderStatement } from '../utils/windowFirstSpots.js';
 import {
   ANY_TYPE_ID,
-  SHEET_FLOORS,
+  RATING_FLOORS,
   browseCountLine,
   browseEmptyLine,
   browseSpots,
   hasRatings,
   isWidened,
   ratingFloorById,
-  sheetFloorId,
+  floorIdFor,
   spotTypes,
   typeOptionsFor,
 } from '../utils/windowSpotBrowse.js';
@@ -187,7 +187,7 @@ function SheetFilters({ reach, rating, type }) {
           id="window-spot-sheet-rating"
           segClassName="wf-seg-rating"
           label="At least"
-          options={SHEET_FLOORS}
+          options={RATING_FLOORS}
           value={rating.value}
           onSelect={rating.onSelect}
         />
@@ -335,7 +335,7 @@ SheetFoot.propTypes = {
  * changes are local, which is precisely how the reach control here has always worked. Nothing in
  * this component reads or writes storage any more.
  *
- * <p>Its option list is one step longer than the bar's — the 5★ step lives here and nowhere else.
+ * <p>Its options are the bar's.
  * A floor that usually empties the rendered windows at once is no use on a sticky bar; over one window's
  * whole list "show me only the best" is a real question, and it is a browsing choice that dies with
  * the dialog rather than a stored preference the bar could not then draw a pressed chip for.
@@ -390,7 +390,7 @@ export default function WindowSpotSheet({
   const spots = card.allSpots || [];
   // Inherited from the bar, exactly as the tier below is, and local from there on. Type is the one
   // that starts loose rather than inheriting, because the bar has no type control to inherit from.
-  const [ratingFloorId, setRatingFloorId] = useState(() => sheetFloorId(barFloorId));
+  const [ratingFloorId, setRatingFloorId] = useState(() => floorIdFor(barFloorId));
   // The bar's tier — the sheet inherits, which is charge c6's own remedy; a widening is local and dies with the sheet.
   const [tierId, setTierId] = useState(barTierId);
   const [typeId, setTypeId] = useState(ANY_TYPE_ID);

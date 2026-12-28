@@ -46,7 +46,7 @@ describe('the figure column on a location row', () => {
       locations: [{ id: 5, name: 'Lake View', regionName: 'Lake District' }],
       scoreIndex,
     });
-    expect(rowsOf(groups, 'locations')[0].figure).toEqual({ value: '4★', caption: 'Thursday Sunrise' });
+    expect(rowsOf(groups, 'locations')[0].figure).toEqual({ rating: 4, caption: 'Thursday Sunrise' });
   });
 
   it('has no figure at all when the windows list is null, whatever the index would answer', () => {

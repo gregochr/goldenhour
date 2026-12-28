@@ -2,13 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   ANY_RATING_ID,
   ANY_TYPE_ID,
-  SHEET_FLOORS,
   browseCountLine,
   browseEmptyLine,
   browseSpots,
   hasRatings,
-  ratingFloorById,
-  sheetFloorId,
+  floorIdFor,
   spotTypes,
   typeOptionsFor,
 } from '../utils/windowSpotBrowse.js';
@@ -51,32 +49,11 @@ const unfiltered = (spots, typesByName = TYPES) => browseSpots({
 });
 
 describe('windowSpotBrowse', () => {
-  describe('the rating floors', () => {
-    it('offers three floors in words', () => {
-      expect(SHEET_FLOORS).toEqual([
-        { id: 'any', label: 'Any' }, { id: '3', label: 'Maybe and up' }, { id: '4', label: 'Worth it' },
-      ]);
-    });
-
+  describe('the floor the sheet opens on', () => {
     it.each([
       ['any', 'any'], ['1', 'any'], ['2', 'any'], ['3', '3'], ['4', '4'], ['5', '4'], [undefined, 'any'],
     ])('opens on %s as %s', (given, floor) => {
-      expect(sheetFloorId(given)).toBe(floor);
-    });
-
-    it('labels the top step 5★ and never 5★+, because there is no sixth star', () => {
-      expect(ratingFloorById('5').label).toBe('5★');
-      expect(ratingFloorById('4').label).toBe('4★+');
-      expect(ratingFloorById('3').label).toBe('3★+');
-    });
-
-    it('gives the loose tier a null threshold, so no arithmetic runs for it', () => {
-      expect(ratingFloorById(ANY_RATING_ID).min).toBeNull();
-    });
-
-    it('returns null for an id this build does not offer', () => {
-      expect(ratingFloorById('2')).toBeNull();
-      expect(ratingFloorById(undefined)).toBeNull();
+      expect(floorIdFor(given)).toBe(floor);
     });
   });
 
@@ -309,9 +286,9 @@ describe('windowSpotBrowse', () => {
       // This is the whole value of testing each relaxation rather than reading which controls are
       // set. All three are narrowing, and only the floor is worth touching: widening the reach
       // finds the 5★ waterfall, which the SEASCAPE chip then removes; clearing the type restores
-      // the coast, which the 5★ floor then removes. The design's fixed two-control line and a
+      // the coast, which the floor then removes. The design's fixed two-control line and a
       // naive "name whatever is set" would both send the reader to two dead controls.
-      expect(line({ limitMinutes: 45, ratingFloorId: '5', typeId: 'SEASCAPE' }))
+      expect(line({ limitMinutes: 45, ratingFloorId: '4', typeId: 'SEASCAPE' }))
         .toBe('Nothing matches — drop the rating floor.');
     });
 

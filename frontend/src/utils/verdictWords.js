@@ -65,6 +65,17 @@ export function ratedPhrase(word, standout) {
   return standout ? `${word} (${STANDOUT_WORD})` : word;
 }
 
+/** A 5★ place named with its Standout, ahead of its name: the map header's and a This week card's best line. */
+export function standoutLead(name) {
+  return `${STANDOUT_WORD}: ${name}`;
+}
+
+/** Said of a reader's place, or of a day, where nothing reaches "Maybe". */
+export const NOTHING_BETTER = `nothing better than ${STAND_DOWN}`;
+
+/** Which way This week's change line says a window's outlook went. */
+export const MOVEMENT_WORDS = Object.freeze({ UP: 'improving', DOWN: 'slipping' });
+
 /** The star filters' three floors, as words. */
 export const FLOOR_WORDS = Object.freeze({ ANY: 'Any', MAYBE_UP: `${MAYBE} and up`, WORTH_IT });
 
@@ -115,6 +126,11 @@ export function wordUntilLine(word, when) {
 /** "Down from Worth it to Poor last night.", for a change of two stars or more. */
 export function movedFarSentence(up, from, to, day) {
   return `${up ? 'Up' : 'Down'} from ${from} to ${to} ${day}.`;
+}
+
+/** A Standout gained or lost while the word stays. */
+export function standoutMovedSentence(word, gained) {
+  return gained ? `${word}, now a ${STANDOUT_WORD}.` : `still ${word}, no longer a ${STANDOUT_WORD}.`;
 }
 
 /** A one-star change of word a day or more old: "Maybe since yesterday, previously Worth it." */

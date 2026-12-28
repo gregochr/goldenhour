@@ -7,8 +7,7 @@ import { readableInkOn } from '../../../utils/windowFirstSpots.js';
 /**
  * The map's rating pill: the star, or in words the verdict, on the ramp in a readable ink.
  *
- * <p>Its own module because Plan a shoot draws it too: from `PlaceVerdict` it would bring the map's marks, whose
- * styles load only with the map, into a chunk outside it.
+ * <p>Its own module because Plan a shoot draws it too, without the rest of the place card's verdict.
  */
 export default function RatingPill({ rating, words = false }) {
   const fill = rampFor(useTheme()).hex(rating);

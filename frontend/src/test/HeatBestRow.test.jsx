@@ -68,3 +68,11 @@ describe('HeatBestRow', () => {
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^some places stood down$/);
   });
 });
+
+describe('HeatBestRow — a Standout pick', () => {
+  it('names it ahead of the place, behind its mark', () => {
+    const { container } = render(<HeatBestRow best={best({ standout: true, rating: 5 })} />);
+    expect(screen.getByTestId('wf-heat-best').textContent.trim()).toBe('Standout: Place 1');
+    expect(container.querySelector('svg.wf-rmark')).toHaveAttribute('data-mark', 'standout');
+  });
+});

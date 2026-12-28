@@ -505,22 +505,6 @@ function blankedReasonOf(verdict, scoped, scopedRegion, win, es) {
 }
 
 /**
- * The region mean as the card prints it: always ONE decimal (plan-card-verdict-honesty-plan.md H1).
- *
- * <p>{@code BriefingRegion.meanRating} is already rounded to one place server-side, so this adds no
- * precision — it only keeps the place. Always-one-decimal is the point rather than a default: the
- * same card carries {@code bestRating} as a whole star ("best spot 4★"), and "4★" beside "4★" would
- * be two different quantities in one glyph, where "4.0★" is visibly the average. A finite number is
- * required; anything else is silence (null), never a placeholder.
- *
- * @param {?number} mean the served region mean
- * @returns {?string} e.g. {@code "3.5"} / {@code "4.0"}, or null when there is no mean to show
- */
-export function formatRegionMean(mean) {
-  return typeof mean === 'number' && Number.isFinite(mean) ? mean.toFixed(1) : null;
-}
-
-/**
  * The leading region's movement since the previous forecast run — the strip's per-window chip.
  *
  * <p><b>The window's TOP region, not its biggest mover.</b> The chip sits on a thumbnail whose
@@ -1090,10 +1074,15 @@ function headFields(k) {
  */
 function ratingFields(k) {
   const { scoped, scopedRegion, win, es, verdict, served } = k;
+  // The served record the word comes from: the tier window, the origin's region, else the window.
+  const source = scoped ?? scopedRegion ?? win;
   return {
     bestRating: scopedRegion ? (scopedRegion.bestRating ?? null) : (win?.bestRating ?? null),
     topMeanRating: windowTopMeanOf(scoped, scopedRegion, es),
     verdictMean: scoped ? (scoped.meanRating ?? null) : served.verdictMean,
+    // "23 of 38 places": served beside that record's word, over the reader's own places, and never added up here.
+    worthItCount: source?.worthItCount ?? null,
+    placeCount: source?.placeCount ?? null,
     // Why nothing was scored, read off the served record the word comes from (the tier window, the origin's
     // region, else the window). A lookup, never derived.
     blankedReason: blankedReasonOf(verdict, scoped, scopedRegion, win, es),

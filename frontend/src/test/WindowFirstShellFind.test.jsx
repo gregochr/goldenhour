@@ -704,7 +704,7 @@ describe('areas in Find (F2)', () => {
     expect(options[0]).toHaveTextContent("Hadrian's Wall");
     expect(within(options[0]).getByTestId('plan-search-sub').textContent)
       .toBe('Named area2 spots1 rated1 outside your picks');
-    expect(options[0]).toHaveTextContent('4★');
+    expect(options[0].querySelector('[data-rating="4"]')).toHaveTextContent('Worth it');
     expect(options[0]).toHaveTextContent('Tonight Sunset');
     expect(within(options[1]).getByTestId('plan-search-sub').textContent).toBe('Sub-region1 spot');
     expect(screen.getByRole('group', { name: 'Areas' })).toBeInTheDocument();
@@ -765,7 +765,7 @@ describe('areas in Find (F2)', () => {
       expect(spotRows.map((row) => row.textContent)).toEqual([
         expect.stringContaining('Whitby'), expect.stringContaining('Saltburn'),
       ]);
-      expect(spotRows[0]).toHaveTextContent('4★ Tonight Sunset');
+      expect(spotRows[0]).toHaveTextContent('Tonight Sunset, Worth it');
       expect(spotRows[1]).toHaveTextContent('Not rated');
       expectScreen();
 
@@ -987,7 +987,7 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
     expect(screen.getByTestId('further-ahead')).not.toContainElement(section);
     const chips = within(section).getAllByTestId('your-places-chip');
     expect(chips.map((r) => r.dataset.kind)).toEqual(['area', 'place']);
-    expect(within(chips[1]).getByTestId('your-places-detail').textContent).toMatch(/4★/);
+    expect(within(chips[1]).getByTestId('your-places-detail').textContent).toMatch(/,\s+Worth it$/);
   });
 
   /** Presses a Further ahead "See the plan" door with scrollIntoView recorded; returns what it was called on. */
@@ -1170,7 +1170,7 @@ describe('Find rates a place while it is the only thing open (the screen’s sco
     fireEvent.click(findButton());
     await type('whitby');
     const row = screen.getByRole('option', { name: /Whitby/ });
-    expect(row).toHaveTextContent('4★Tonight Sunset');
+    expect(row).toHaveTextContent('Worth itTonight Sunset');
   });
 
   it('⚠️ and a press opens the map on that best window, on the place', async () => {

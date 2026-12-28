@@ -3,6 +3,27 @@ import PropTypes from 'prop-types';
 import TideWave from '../map/TideWave.jsx';
 import SkySymbol from '../shared/SkySymbol.jsx';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
+import RatingMark from '../map/RatingMark.jsx';
+import { standoutLead } from '../../utils/verdictWords.js';
+import { rampFor } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
+
+/** The row's words, a Standout named ahead of its place behind its mark. A stood-down row never is one. */
+function PlaceName({ best }) {
+  const ramp = rampFor(useTheme());
+  if (!best.standout) return best.value;
+  return (
+    <>
+      <RatingMark rating={best.rating} words color={ramp.hex(best.rating)} />
+      {' '}
+      {standoutLead(best.value)}
+    </>
+  );
+}
+
+PlaceName.propTypes = {
+  best: PropTypes.shape({ standout: PropTypes.bool, rating: PropTypes.number, value: PropTypes.node }).isRequired,
+};
 
 /**
  * The place line (strip-back-plan.md SB1): the best place this reader could drive to, or the
@@ -45,7 +66,7 @@ export default function HeatBestRow({
         {bestStarred && !bestStood && <span aria-hidden="true" className="wf-fav-mark" data-testid="wf-heat-best-fav"><BookmarkMark /></span>}
         {bestStood
           ? (stoodUnrated ? 'some places stood down' : 'stood down by the weather')
-          : best.value}
+          : <PlaceName best={best} />}
       </span>
     </span>
   );
@@ -61,6 +82,8 @@ HeatBestRow.propTypes = {
     tideState: PropTypes.string,
     sky: PropTypes.string,
     value: PropTypes.node,
+    standout: PropTypes.bool,
+    rating: PropTypes.number,
   }).isRequired,
   bestStood: PropTypes.bool,
   bestStarred: PropTypes.bool,

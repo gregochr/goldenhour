@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  badgeChannel, buildWindowCards, formatRegionMean, VERDICT_LABEL, SLOT_VERDICT_LABEL, CONFIDENCE_VERDICTS,
+  badgeChannel, buildWindowCards, VERDICT_LABEL, SLOT_VERDICT_LABEL, CONFIDENCE_VERDICTS,
   VERDICT_LABEL_SHORT, shortVerdictLabel,
 } from '../utils/windowFirstCards.js';
 import { bestReachLine } from '../components/WindowFirstHeatStrip.jsx';
@@ -1378,17 +1378,6 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
     });
   });
 
-  describe('formatRegionMean', () => {
-    it('always keeps one decimal and returns null for anything that is not a finite number', () => {
-      expect(formatRegionMean(3.53)).toBe('3.5');
-      expect(formatRegionMean(4)).toBe('4.0');
-      expect(formatRegionMean(null)).toBeNull();
-      expect(formatRegionMean(undefined)).toBeNull();
-      expect(formatRegionMean(Number.NaN)).toBeNull();
-      expect(formatRegionMean('3.5')).toBeNull();
-    });
-  });
-
   it('is null when no region carries a mean, so an unrated window can rank last', () => {
     // Deliberately not 0. A zero would sort an unlooked-at window among the poor ones, and
     // AWAITING is the absence of a forecast rather than a bad one — every ranking in this arm reads
@@ -1928,5 +1917,42 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
     expect(card.topMeanRating).toBe(3.5);
     expect(card.pool.every((s) => s.rating == null)).toBe(true);
     expect(lineOf(card).value).toBe(`Nearest: ${REGION}, beyond 45 min`);
+  });
+});
+
+describe('buildWindowCards — the served worth-it count (R3)', () => {
+  const origin = { id: 2, name: 'Lake District', baseName: 'Keswick' };
+  const days = [day(TODAY, [{
+    targetType: 'SUNSET',
+    regions: [{ regionName: 'Lake District', worthItCount: 5, placeCount: 9, meanRating: 3, sampleSufficient: true }],
+    unregioned: [],
+    window: { verdict: 'WORTH_IT', badges: [], worthItCount: 23, placeCount: 38 },
+  }])];
+  const tier = { date: TODAY, targetType: 'SUNSET', displayVerdict: 'MAYBE', worthItCount: 8, placeCount: 20 };
+  const build = (lens) => buildWindowCards(
+    events([TODAY, 'SUNSET']), days, TODAY, TOMORROW, new Set(), new Map(), lens,
+  )[0];
+  const counts = (card) => [card.worthItCount, card.placeCount];
+
+  it('reads the window\'s own two figures for the whole roster', () => {
+    expect(counts(build({}))).toEqual([23, 38]);
+  });
+
+  it('reads the origin region\'s figures on a page scoped to it', () => {
+    expect(counts(build({ origin }))).toEqual([5, 9]);
+  });
+
+  it('reads the reach tier\'s figures when the tier supplies the verdict', () => {
+    expect(counts(build({
+      limitMinutes: 45, defaultLimitMinutes: 90, reachMeasured: true, reachVerdicts: { 45: [tier] },
+    }))).toEqual([8, 20]);
+  });
+
+  it('is null, never zero, when the record serves none', () => {
+    const bare = [day(TODAY, [{
+      targetType: 'SUNSET', regions: [], unregioned: [], window: { verdict: 'WORTH_IT', badges: [] },
+    }])];
+    const [card] = buildWindowCards(events([TODAY, 'SUNSET']), bare, TODAY, TOMORROW, new Set());
+    expect(counts(card)).toEqual([null, null]);
   });
 });

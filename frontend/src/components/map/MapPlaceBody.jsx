@@ -369,8 +369,8 @@ Rest.propTypes = sectionPropTypes;
  * (docs/engineering/one-place-card-plan.md §5). Between the header and the actions: the row of windows, the verdict,
  * the Pro words, what must show under them, the tide's cost, the topics, the rating block on a past window, then the
  * written why, how the forecast has moved, a Lite reader's Pro door, the light, the conditions, a hide's hourly days,
- * the other places to park and an ADMIN's access note. It positions nothing and keeps no layout state of its
- * own: that lives in `usePlaceBodyState`, called by the parent and passed in as `state`.
+ * the other places to park and an ADMIN's access note. It positions nothing and keeps no layout state of its own: that
+ * lives in `usePlaceBodyState`, called by the parent and passed in as `state`.
  *
  * <p>The phone sheet (`arrange`) splits the blocks between its first view (`lead`), its foot (`rating`) and its full
  * view (`rest`); absent, they are drawn in that order. A block mounted only in the full view fetches only there.
