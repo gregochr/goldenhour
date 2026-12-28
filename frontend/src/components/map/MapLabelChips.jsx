@@ -85,7 +85,7 @@ function pickButton({
       {/* Separators for axe's label-in-name (WCAG 2.5.3), which glues sibling text ("Whitby
           Sat AM"); the chip is inline-flex, so they are not drawn. */}
       {Number.isFinite(pick.rating) && !pick.night && (
-        <RatingMark rating={pick.rating} words color={rampHex(pick.rating)} />
+        <VerdictMark rating={pick.rating} color={rampHex(pick.rating)} />
       )}
       {' '}
       <b className="wf-maplab-chip-n wf-maplab-pick-n" aria-hidden="true">{spot.name}</b>
