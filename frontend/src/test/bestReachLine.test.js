@@ -48,6 +48,7 @@ describe('bestReachLine — a served best place', () => {
       tideGood: false,
       tideState: null,
       spoken: 'best Buttermere, Worth it, Lake District, 40 min, leave 04:30',
+      spokenRest: ['Lake District', '40 min', 'leave 04:30'],
     });
   });
 

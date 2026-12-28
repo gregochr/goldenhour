@@ -109,7 +109,8 @@ function bestFact(best) {
     className: best.withheld ? 'wf-map-screen-best wf-map-screen-best-withheld' : 'wf-map-screen-best',
     content: (
       <>
-        {/* Two parts so the reach gives way first (`useDropWhenTight`) and then the name ellipsises; `spoken` keeps both. */}
+        {/* Two parts so the reach gives way first (`useDropWhenTight`), then the confidence, and only then does the name
+            ellipsise; `spoken` keeps the reach. */}
         <span className="wf-map-screen-best-line" aria-hidden="true">
           <span className="wf-map-screen-best-head" data-tight-head="">
             {best.text}
@@ -133,7 +134,10 @@ function headerFacts(info) {
       key: 'verdict', testId: 'map-screen-verdict', content: info.verdictLabel,
     },
     best && bestFact(best),
-    confidence && { key: 'confidence', testId: 'map-screen-confidence', content: `${confidence.toLowerCase()} confidence` },
+    confidence && {
+      key: 'confidence', testId: 'map-screen-confidence', tightExtra: 'spoken',
+      content: `${confidence.toLowerCase()} confidence`,
+    },
   ].filter(Boolean);
 }
 
@@ -163,7 +167,7 @@ function MapScreenTitle({ titleId, titleRef, info }) {
       </h2>
       <p ref={factsRef} className="wf-map-screen-facts tabular-nums" data-testid="map-screen-facts">
         {facts.map((fact, index) => (
-          <span key={fact.key} data-testid={fact.testId} className={fact.className}>
+          <span key={fact.key} data-testid={fact.testId} className={fact.className} data-tight-extra={fact.tightExtra}>
             {fact.content}
             {/* Spoken separator: the facts are separated by a gap on screen, which a screen reader does not hear. */}
             {index < facts.length - 1 && <span className="sr-only">, </span>}

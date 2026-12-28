@@ -6,9 +6,9 @@
  */
 import { dayName, eventName } from './dayNames.js';
 import { ukDateStr } from './mapDates.js';
-import { isFar, stampWords } from './movedWords.js';
+import { isFar, movedFarSentence, movedSlightlySentence, standoutMovedSentence } from './moveSentences.js';
+import { stampWords } from './dayWords.js';
 import { ratingFace } from './ratingFace.js';
-import { movedFarSentence, movedSlightlySentence, standoutMovedSentence } from './verdictWords.js';
 import { formatInstantUk } from './conversions.js';
 
 const NUMBER_WORDS = ['none', 'one', 'two', 'three', 'four'];

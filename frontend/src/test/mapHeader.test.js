@@ -101,18 +101,18 @@ describe('the header best fact', () => {
   });
 
   it.each([
-    ['names a Standout as one', 5, 'Worth it', 'Standout: Alnwick'],
-    ['says a word the window does not wear, after the name', 4, 'Maybe', 'best: Alnwick, Worth it'],
-  ])('%s', (_label, rating, verdictLabel, line) => {
+    ['names a Standout', 5, 'Worth it', 'best: Alnwick (Standout)', 'best: Alnwick, Worth it, Standout'],
+    ['says a word the window does not wear', 4, 'Maybe', 'best: Alnwick (Worth it)', 'best: Alnwick, Worth it'],
+  ])('%s, after the name', (_label, rating, verdictLabel, line, spoken) => {
     const got = facts({ headerCard: { ...CARD, verdictLabel, bestReach: { ...BEST, rating } } });
-    expect([got.bestText, got.bestSpoken]).toEqual([line, line]);
+    expect([got.bestText, got.bestSpoken]).toEqual([line, spoken]);
   });
 
   it('keeps the rest of the spoken line after the head', () => {
     const got = facts({
       headerCard: { ...CARD, bestReach: { ...BEST, rating: 5, regionName: 'Northumberland', driveMinutes: 45 } },
     });
-    expect(got.bestSpoken).toBe('Standout: Alnwick, Northumberland, 45 min');
+    expect(got.bestSpoken).toBe('best: Alnwick, Worth it, Standout, Northumberland, 45 min');
   });
 
   it('keeps the stars on a past window', () => {

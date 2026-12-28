@@ -51,12 +51,12 @@ describe('MapRegionPanel pins: header and stats', () => {
 
   it('writes the whole stats line', () => {
     panel();
-    expect(text('wf-reg-panel-stats')).toBe('4 of 9 places · nearest 1h 35min');
+    expect(text('wf-reg-panel-stats')).toBe('4 of 9 worth it · nearest 1h 35min');
   });
 
   it('keeps only the count when the region has no drive and no average', () => {
     panel({ region: { ...LAKES, driveLabel: null, meanRating: null } });
-    expect(text('wf-reg-panel-stats')).toBe('4 of 9 places');
+    expect(text('wf-reg-panel-stats')).toBe('4 of 9 worth it');
   });
 
   it('writes the stats of a region with none of the reader places', () => {

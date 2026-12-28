@@ -7,7 +7,7 @@ import { kindWord, spokenWindow } from '../../../utils/placeCard.js';
 import { speaksWords } from '../../../utils/ratingFace.js';
 import { rampFor } from '../../../utils/scoreRamp.js';
 import { useTheme } from '../../../hooks/useTheme.js';
-import RatingMark from '../RatingMark.jsx';
+import VerdictMark from '../VerdictMark.jsx';
 
 /** The sun or moon of a solar cell; a night or high-water cell prints its word instead. */
 function cellMark(row) {
@@ -50,7 +50,7 @@ function Cell({ cell, planned, onPick }) {
         {planned && <span className="wf-plan-tick wf-pw-tick" data-testid="map-callout-planned">{' ✓'}</span>}
       </span>
       <span className={`wf-pw-value${state === 'rating' ? '' : ' quiet'}`} aria-hidden="true">
-        {marked ? <RatingMark rating={rating} words color={ramp.hex(rating)} /> : text}
+        {marked ? <VerdictMark rating={rating} color={ramp.hex(rating)} /> : text}
       </span>
       {best && <i className="wf-pw-dot" data-testid="map-callout-best-dot" aria-hidden="true" />}
     </button>

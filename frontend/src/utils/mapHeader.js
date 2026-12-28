@@ -1,11 +1,10 @@
 /** What the map view's header says about the window on screen (mapview-split-plan.md M4). Served figures only. */
 import { ratingFace, saysBest, speaksWords } from './ratingFace.js';
-import { standoutLead } from './verdictWords.js';
 import { EVENT_KIND } from './mapEvents.js';
 import { titleDateOf } from './dayNames.js';
 import { lightWindows, lookupForWindow } from './locationSheet.js';
 import { formatDriveDuration } from './briefingDisplay.js';
-import { bestReachLine, bestSpokenLead } from './bestReachLine.js';
+import { bestReachLine } from './bestReachLine.js';
 
 /** Whose light the header prints: the selected place, else the header card's best reachable place, else nobody's. */
 function lightPlaceFor(selectedLoc, headerCard) {
@@ -58,18 +57,22 @@ function lightFacts({ activeMapEvent, headerCard, selectedLoc, scoreIndex }) {
 
 /**
  * The words of the header's Best fact, printed and spoken. A night or past window leads with the stars. Where the
- * window speaks words, a Standout is named as one and any other word is said only where it is not the verdict's own,
- * after the name: the line is cut from its end on a narrow screen, and the name is the part to keep.
+ * window speaks words the name comes first, the part to keep on a narrow screen, with the place's word in brackets
+ * only where it adds to the verdict's own.
+ *
+ * <p>Built here, at the map's edge: {@code bestReachLine} also serves This week, which words its line its own way.
  */
-function bestHead({ rating, value, spoken }, words, rowWord) {
+function bestHead({ rating, value, spoken, spokenRest }, words, rowWord) {
   // No rating is the withheld pick, whose value says as much.
   if (rating == null) return { bestText: `best: ${value}`, bestSpoken: spoken };
-  const face = ratingFace(rating, words);
-  if (!words) return { bestText: `best ${face.text} ${value}`, bestSpoken: spoken };
-  let bestText = `best: ${value}`;
-  if (face.standout) bestText = standoutLead(value);
-  else if (saysBest(rating, rowWord)) bestText = `${bestText}, ${face.word}`;
-  return { bestText, bestSpoken: spoken.replace(bestSpokenLead(value, face), bestText) };
+  if (!words) return { bestText: `best ${ratingFace(rating, false).text} ${value}`, bestSpoken: spoken };
+  const face = ratingFace(rating, true);
+  const head = `best: ${value}`;
+  const told = saysBest(rating, rowWord);
+  return {
+    bestText: told ? `${head} (${face.text})` : head,
+    bestSpoken: [head, told ? face.spoken : null, ...spokenRest].filter(Boolean).join(', '),
+  };
 }
 
 /**

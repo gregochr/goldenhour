@@ -164,7 +164,7 @@ export const ON_EVERY_WIDTH = {
   },
   toast: {
     names: words(`
-      briefingScores date eventType isAstroMode isAuroraMode isMobile onFadedChange solarWindowOnScreen
+      briefingScores date eventType isAstroMode isAuroraMode isMobile onFadedChange solarWindowOnScreen words
     `),
     renewed: [],
     unset: [],

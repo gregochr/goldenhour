@@ -3910,7 +3910,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-family: var(--font-sans);
 }
 /* A warning or a clashing why under the Pro words takes more: at 340px a phone 640px tall showed none or one line of
-   them. No higher than 380px, which leaves 129px of map at 320x640. */
+   them. No higher than 380px, which leaves 129px of map at 320x640. Not the split shape, where the fold wins (map.css). */
 .wf-psheet:where(:not([data-compact]):has([data-testid="map-callout-scores"])):has(:where(.wf-psheet-first)
   :is([data-testid="map-callout-warnings"], [data-testid="map-callout-reason"], [data-testid="map-callout-bestbet"])) {
   --wf-psheet-roomy: 380px;
@@ -3939,7 +3939,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   flex: none;
 }
 
-/* The verdict's shape (`RatingMark`), wherever a sunrise or sunset rating is marked. `color` is the ramp's, set
+/* The verdict's shape (`VerdictMark`), wherever a sunrise or sunset rating is marked. `color` is the ramp's, set
    inline; the rim keeps a light 1★ or a slate 3★ findable against either surface, as on the map's swatches. Here and not in
    `map.css` because the plan page draws the Standout mark too, outside the map's chunk. */
 .wf-rmark {
@@ -9316,7 +9316,8 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 }
 .wf-map-screen-title:focus { outline: none; }
 /* Always exactly one line, drawn even with no facts, so nothing under the header moves between windows. The verdict
-   and the confidence never shrink; the Best fact gives way (its reach part first, then the name with an ellipsis). */
+   and the confidence never shrink; the Best fact gives way: its reach part first, then the confidence
+   (`useDropWhenTight`), and last the name with an ellipsis. */
 .wf-map-screen-facts {
   margin: 2px 0 0;
   display: flex;

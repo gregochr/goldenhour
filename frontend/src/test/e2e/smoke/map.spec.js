@@ -1,6 +1,6 @@
 import {
   test, expect, loginAndWaitForForecast, openMapView, visibleChips, chipStars, settledChipStars, fetchForecast, starsOf,
-  activeWindowId, verdictText, CHIP_NAME,
+  activeWindowId, verdictText, readChipName,
 } from './fixture.js';
 import { verdictWord } from '../../../utils/verdictWord.js';
 
@@ -46,7 +46,7 @@ test.describe('Map tab', () => {
 
     // First chip: open, check, close with the button.
     const first = visibleChips(page).first();
-    const [, firstName] = CHIP_NAME.exec(await first.getAttribute('aria-label'));
+    const { name: firstName } = readChipName(await first.getAttribute('aria-label'));
     await first.click();
     await expect(callout).toBeVisible();
     await expect(callout).toContainText(firstName);

@@ -2,7 +2,7 @@
  * The words only the plan page says, apart from {@code tripPlanWords.js} so that they arrive with the page's chunk and
  * not on the first load. The same rules hold: nothing is re-derived, and no "no change" without the facts behind it.
  */
-import { stampWords } from './movedWords.js';
+import { stampWords } from './dayWords.js';
 import {
   aboutWords, changed, changedLine, nameOf, standing,
 } from './tripPlanWords.js';

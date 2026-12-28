@@ -42,8 +42,7 @@ export default function useRatingLens() {
   const [floorId, setFloorId] = useState(() => readStoredRatingFloorId() ?? ANY_RATING_ID);
 
   const selectFloor = useCallback((id) => {
-    // Only an id the control can draw a pressed chip for: anything else would leave the page filtered by a control
-    // that looks untouched.
+    // Never stores an id that is no floor: the page would stay filtered by a control that looks untouched.
     if (!ratingFloorById(id)) return;
     setFloorId(id);
     writeStoredRatingFloorId(id);

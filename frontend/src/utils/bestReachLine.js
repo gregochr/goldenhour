@@ -271,7 +271,7 @@ function leaveWords(best) {
  * @param {{standout: boolean, word: ?string, spoken: string}} face its rating's {@code ratingFace}
  * @returns {string}
  */
-export function bestSpokenLead(name, face) {
+function bestSpokenLead(name, face) {
   return face.standout ? `${standoutLead(name)}, ${face.word}` : `best ${name}, ${face.spoken}`;
 }
 
@@ -306,6 +306,8 @@ function servedBestLine(best, words) {
     else spokenTide.push(tideStateWord ? `${tideStateWord}, right here` : 'the tide is right here');
   }
   const face = ratingFace(best.rating, words);
+  // Kept apart as well, for a reader that words the rating its own way (the map's header).
+  const spokenRest = [...parts, ...spokenTide];
   return {
     rating: best.rating,
     // The card prints the Standout ahead of the name; a lower word is said only, the card's own word being above.
@@ -333,9 +335,8 @@ function servedBestLine(best, words) {
     // the ONLY route the glyph's claim has to a screen reader. It now names the matched water
     // (tide-window-plan.md §4 #21), mirroring `mapTideFit.tideAccessibleClause`'s own match
     // wording, rather than the state-blind "the tide is right here" it used to read.
-    spoken: [bestSpokenLead(best.locationName, face), ...parts,
-      ...spokenTide]
-      .join(', '),
+    spoken: [bestSpokenLead(best.locationName, face), ...spokenRest].join(', '),
+    spokenRest,
   };
 }
 

@@ -116,7 +116,7 @@ describe('MapRegionPanel — the header', () => {
     renderPanel();
 
     expect(screen.getByTestId('wf-reg-panel-stats'))
-      .toHaveTextContent('4 of 9 places · nearest 1h 35min');
+      .toHaveTextContent('4 of 9 worth it · nearest 1h 35min');
     expect(screen.getByTestId('wf-reg-panel-stats').textContent).not.toMatch(/average|★/);
   });
 
@@ -480,7 +480,7 @@ describe('MapRegionPanel — what it announces', () => {
     renderPanel();
 
     const row = screen.getAllByTestId('wf-reg-panel-row')[0];
-    expect(row).toHaveAccessibleName('Ashness Bridge 1h 35min · leave 14:25 Standout, Worth it');
+    expect(row).toHaveAccessibleName('Ashness Bridge 1h 35min · leave 14:25 Worth it, Standout');
   });
 
   it('speaks the tide fact in the row\'s own name, beside the hidden glyph', () => {

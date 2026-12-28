@@ -238,7 +238,7 @@ describe('opening the view', () => {
 
   it('says "no clear pick" in the muted class for a withheld best, with no star', async () => {
     published.best = {
-      rating: null, text: 'best: no clear pick', withheld: true, within: null, spoken: 'Best, no clear pick: the top rating here is well above the places around it',
+      text: 'best: no clear pick', withheld: true, within: null, spoken: 'Best, no clear pick: the top rating here is well above the places around it',
     };
     mount();
     await openView();

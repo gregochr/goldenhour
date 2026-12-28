@@ -31,6 +31,11 @@ describe('MapScoredToast gate', () => {
     expect(screen.getByTestId('photocast-scored-legend')).toHaveTextContent('PhotoCast-scored locations shown');
   });
 
+  it('carries no star on a window that speaks words', () => {
+    render(<MapScoredToast {...props({ words: true })} />);
+    expect(screen.getByTestId('photocast-scored-legend').textContent).toBe('PhotoCast-scored locations shown');
+  });
+
   it('is absent for a window no key carries', () => {
     render(<MapScoredToast {...props({ eventType: 'SUNSET' })} />);
     expect(screen.queryByTestId('photocast-scored-legend')).toBeNull();

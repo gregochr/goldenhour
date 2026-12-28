@@ -111,9 +111,9 @@ describe('MapWindowPanel pins: note, rows and empty line', () => {
   it('writes each row as its accessible name', () => {
     panel({ rows: [LAKES, NORTH, SHAPED_SOME, NONE_PICKED] });
     expect(screen.getAllByTestId('wf-win-panel-row').map((r) => r.textContent)).toEqual([
-      `The Lakes 1h 35min · 4 of 9 places ${VERDICT_WORDS.WORTH_IT} best  Standout, ${VERDICT_WORDS.WORTH_IT}`,
+      `The Lakes 1h 35min · 4 of 9 places ${VERDICT_WORDS.WORTH_IT} best  ${VERDICT_WORDS.WORTH_IT}, Standout`,
       `North East 0 of 3 worth it ${VERDICT_WORDS.MAYBE} not scored`,
-      `Northumberland 4 of 9 places · 3 more outside ${VERDICT_WORDS.WORTH_IT} best  Standout, ${VERDICT_WORDS.WORTH_IT}`,
+      `Northumberland 4 of 9 places · 3 more outside ${VERDICT_WORDS.WORTH_IT} best  ${VERDICT_WORDS.WORTH_IT}, Standout`,
       `The Dales Outside your sub-regions · 2 places ${VERDICT_WORDS.WORTH_IT} Pro`,
     ]);
   });

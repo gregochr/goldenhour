@@ -7,7 +7,8 @@ import { confidenceTreatment } from '../../utils/confidenceUtils.js';
 import { PANEL_STAR_FLOOR } from '../../utils/mapDrilldown.js';
 import BestWord from './BestWord.jsx';
 import { saysBest, speaksWords } from '../../utils/ratingFace.js';
-import { VERDICT_WORDS, worthItCount } from '../../utils/verdictWords.js';
+import { isWorthIt } from '../../utils/tierUtils.js';
+import { worthItCount } from '../../utils/verdictWords.js';
 import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import { PICK_TEXT } from './WindowControl.jsx';
@@ -173,7 +174,7 @@ function BestRating({ region, ramp, words }) {
 /** How many of a row's places are good: the count beside its word, or the star count on a past window. */
 function RowCount({ region, words }) {
   if (words) {
-    return worthItCount(region.atFourPlus, region.placeCount, region.verdictLabel === VERDICT_WORDS.WORTH_IT);
+    return worthItCount(region.atFourPlus, region.placeCount, isWorthIt(region));
   }
   return (
     <>

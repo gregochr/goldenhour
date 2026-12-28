@@ -1,30 +1,23 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { rampFor } from '../../../utils/scoreRamp.js';
-import { useTheme } from '../../../hooks/useTheme.js';
 import { verdictWord } from '../../../utils/verdictWord.js';
 import { kindClass, verdictWhen } from '../../../utils/placeCard.js';
-import { ratingFace, speaksWords } from '../../../utils/ratingFace.js';
-import RatingMark from '../RatingMark.jsx';
+import { speaksWords } from '../../../utils/ratingFace.js';
 import RatingPill from './RatingPill.jsx';
+import WordPill from './WordPill.jsx';
 
 /**
- * A rated window's verdict. In words the pill says it, with the Standout mark beside it at 5; on a night and a past
- * window the pill holds the stars and the word follows, as before.
+ * A rated window's verdict. In words the pill says it, with the Standout beside it at 5; on a night and a past window
+ * the pill holds the stars and the word follows, as before.
  */
 function Rating({ rating, words }) {
-  const color = rampFor(useTheme()).hex(rating);
-  const { standout, text } = ratingFace(rating, words);
   return (
     <span className="wf-place-score" data-testid="map-callout-score">
-      <RatingPill rating={rating} words={words} />
-      {(!words || standout) && (
+      {words ? <WordPill rating={rating} standoutClass="wf-place-score-word" markTestId="map-callout-standout-mark" /> : (
         <>
+          <RatingPill rating={rating} />
           {' '}
-          <b className="wf-place-score-word">
-            {words && <RatingMark rating={rating} words color={color} testId="map-callout-standout-mark" />}
-            {words ? ` ${text}` : verdictWord(rating)}
-          </b>
+          <b className="wf-place-score-word">{verdictWord(rating)}</b>
         </>
       )}
     </span>

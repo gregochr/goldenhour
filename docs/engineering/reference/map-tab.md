@@ -193,7 +193,7 @@ on list rows, leave-by times or verdicts. The Map's drive filter is unchanged.
 `usePlaceBodyState` holds one read of `GET /api/forecast/history` per place and window while the card stays on that place
 (`hooks/useForecastHistory.js`), asked when the card opens, for Pro and Admin only, on a sunrise or sunset of a sky place
 that is not woodland or bluebell, never on a travel day or under Rewind. An answer whose last point disagrees with the
-card's own star is read once more and then drawn nowhere. The first view's `Worth it, slipped slightly since last night` form (`PlaceVerdict`; `4★ until last night` on stars) is drawn
+card's own star is read once more and then drawn nowhere. The first view's `Worth it, slipped slightly since last night` form (`PlaceVerdict`; also `Worth it until last night` and `down from Worth it since last night`) is drawn
 over an unseen copy of the window's name, so the verdict never gets taller. Where the new words would be cut, the name stays instead
 (measured, `PlaceVerdict`). A live window's sentence never compares across a gap (`movedWords.returnAfterGap`). The full view's block is `place/PlaceMoved.jsx`
 and `place/MovedGraph.jsx`; the served `move` and `reason` are computed over rated points, so both can arrive under a gap,
@@ -205,13 +205,19 @@ and `What changed:` is printed only when the last point is a rating under a sent
 The behaviour is in `screen-spec.md`; older passages here that print `N★` for a sunrise or sunset ahead read as the word.
 
 - **One formatter.** `utils/ratingFace.js`: `speaksWords({eventType, past})` decides words or stars from the window's
-  kind, and `ratingFace(rating, words)` gives the mark, the printed text and the spoken text. A shared component is told
-  the kind by its caller; none reads it for itself. The words and sentence builders are `utils/verdictWords.js`.
-- **The mark** is `components/map/RatingMark.jsx` (styled in `map.css`), the key `MarkKey.jsx`, a row's best-place word
+  kind, and `ratingFace(rating, words)` gives the mark, the printed text and the spoken text. A component that holds the
+  window row derives the kind from it (`PlaceWindowRow`, the window menu's rows); one without the row is told. The words
+  are `utils/verdictWords.js`, the sentences built from them `utils/verdictSentences.js` (lazy chunks only) and the day
+  words `utils/dayWords.js`, so the first load carries no sentence. A spoken Standout is always "Worth it, Standout".
+- **The mark** is `components/map/VerdictMark.jsx` (styled in `map.css`), the key `MarkKey.jsx`, a row's best-place word
   `BestWord.jsx`. `place/RatingPill.jsx` is its own module because Plan a shoot draws it outside the map chunk.
 - **The floor** is 1, 3 or 4. `normaliseFloor` runs on every read, set and door of the stored `mapFilterMinStars`.
 - **Format at the map's edge.** `bestReachLine` and `planSearch` also serve This week and still speak stars;
-  `utils/mapHeader.js` rewrites the header's line.
+  `utils/mapHeader.js` builds the header's own line from the served parts: the name, then the word in brackets where it
+  adds to the verdict's ("best: Bamburgh (Standout)"). Where the line is tight the reach goes first, then the confidence
+  (off screen, still spoken), and only then is the name cut (`useDropWhenTight`).
+- **A list opened from the Map shows rated places only**, under Any too (`ratedOnly` through the sheet's scope), as the
+  Map itself does; Find and This week's lists are unchanged.
 
 ## The place panel (map-place-panel-plan.md P1, 2026-11-28)
 
@@ -246,9 +252,8 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   highest-rated upcoming solar window (earliest on a tie, only when more than one is rated). The other cells read
   `getRowRating` in `hooks/useMapRatings.js` (the same `ratingForLocation` the headline uses).
 - **The blocks.** The verdict line (`PlaceVerdict`: pill, word, `sunrise Thu 08:30 · medium confidence`; confidence only
-  for a rated upcoming solar window with a served tier), warnings and notes, the breakdown (`placeCard.starBreakdown`,
-  Pro only, prints only when the printed star equals the slot's own `claudeRating` and is one star from its `skyRating`
-  in the direction the tide fact supports), topics with `TopicIcon` (a selected mark adds its detail to its topic's
+  for a rated upcoming solar window with a served tier), warnings and notes, the Pro sky words (`PlaceScores`) and, where the
+  tide alone changed the word, the tide reason (`placeCard.tideReason`), topics with `TopicIcon` (a selected mark adds its detail to its topic's
   entry; only this window's topics that apply at **this place**, `filterCalloutTopics`: a tide only at a coastal-tidal
   place; a whole-sky type, or an unknown one, everywhere; any other badge is joined to the window's served topics
   (`topicIndex`) by exact type and label, over all matches, and kept only when a match names the place in
@@ -554,18 +559,18 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
   judged with the frame, cover and position of that measure (a `moveend` refreshes the position), so a place the reader
   panned away is left alone. **A late top chrome** (a weather warning answered after the pan) has the pan worked out
   again from where the place was before it, so both arrival orders end alike; only until the reader presses, keys or
-  wheels anywhere in the map view, header included (`MapTouchWatch`), and only while the place is still where the pan left it. In every shape the first view's middle fades at its foot, only while more lies below: `useCutMark` sets `data-cut` and `--wf-cut`, the depth of a half-drawn line, so the last whole line fades and nothing under it is painted (both may only paint, or the mark flips and loops the renders). Where the Pro words sit above a warning, and in compact, the warning's source line is drawn last in the first view, in the DOM as on screen. **Compact** (`COMPACT_QUERY`, `foldable-layout-plan.md` §5): under 620px tall and not split, the header is one line while a place is open, the picker row hidden (`focusPill` falls back to the pane), the pull-down and window menu closed, `.wf-psheet` takes `data-compact` (240px minimum; the Pro words stay under the verdict), the ⌄ sits in the head and topics, notes, outside picks and the score line open the full view. The full view's cap is never less than the first
+  wheels anywhere in the map view, header included (`MapTouchWatch`), and only while the place is still where the pan left it. In every shape cut prose in the first view fades: `useCutMark` marks each element carrying `data-cut-prose` (the Pro words, the why, the best-bet section) whose lines the foot hides with `data-cut` and `--wf-cut-at`, so its last whole line fades and no half line is painted. The verdict, a warning chip and the controls are never masked. Where the Pro words are present, compact and the split tighten the card's own spacing (`map.css`), for the map's room above a compact card and the words' room under the verdict in a fixed lower half. The marks may only paint, or they flip and loop the observers; the hook watches the box, its blocks and arriving content, so reflowed text is judged again. Where the Pro words sit above a warning, and in compact, the warning's source line is drawn last in the first view, in the DOM as on screen. **Compact** (`COMPACT_QUERY`, `foldable-layout-plan.md` §5): under 620px tall and not split, the header is one line while a place is open, the picker row hidden (`focusPill` falls back to the pane), the pull-down and window menu closed, `.wf-psheet` takes `data-compact` (240px minimum; the Pro words stay under the verdict), the ⌄ sits in the head and topics, notes, outside picks and the score line open the full view. The full view's cap is never less than the first
   view's, so "More" cannot shorten the sheet on a short phone with warning rows up.
 - A stood-down window's stamp is "Not evaluated by Claude in the … forecast run, due to …" (the weather above it is
   the slot's, so the row's run time dates only the stand-down). The headline alone says "Not rated in this window" for
-  a served `UNRATED` whose ratings are in; a bluebell location never gets the `N★ sky` line; a step to a window still
+  a served `UNRATED` whose ratings are in; a bluebell location never gets the tide reason; a step to a window still
   loading announces its answer once when it lands.
 - On the card the rising-tide badge is dropped when the card's Tide line carries the served fit phrase; storm surge
   keeps its badge.
 - **Two views** (`data-view`). *First* is capped at `max(55%, 340px)` of the frame (`SHEET_FIRST_VIEW_SHARE` / `_MIN` in
-  `utils/placeSheet.js`; 340px because a 55% sheet clips the go link at 320x568, and at 300px a three-line go link squeezed the verdict row out at 320 and 340 wide; in the **split** shape, upright and 600 to 759 wide, it is instead the lower half of the window, never under 300px, or 340px where it holds a weather warning, `map.css`, and the full view is never shorter; outside the compact shape never under 380px, the full view too, where a warning or a clashing why sits under the Pro words (`--wf-psheet-roomy`, `index.css`)): the head, then the verdict, the Pro words, warnings, a clashing why,
+  `utils/placeSheet.js`; 340px because a 55% sheet clips the go link at 320x568, and at 300px a three-line go link squeezed the verdict row out at 320 and 340 wide; in the **split** shape, upright and 600 to 759 wide, it is instead the lower half of the window, never under 300px, or 340px where it holds a weather warning, `map.css`, and the full view is never shorter; outside the compact and split shapes never under 380px, the full view too, where a warning or a clashing why sits under the Pro words (`--wf-psheet-roomy`, `index.css`)): the head, then the verdict, the Pro words, warnings, a clashing why,
   High-water lead, aurora level, travel day, outside-picks state, a wildlife hide's note and comfort
-  summary (not the hourly table), breakdown and topics, which scroll, under the window row; the foot holds a
+  summary (not the hourly table) and topics, which scroll, under the window row; the foot holds a
   past window's rating block, "More about this place" (with the note's signpost beside it, for an admin) and the go link
   (or "Zoom to it"). *Full* reaches up to the window control and adds the written why or best bet, a Lite reader's Pro door, light
   times, eclipse, conditions, stamp, a hide's hourly tables and the access note; everything above the go link scrolls
@@ -643,7 +648,7 @@ markers, at any scale.
 **Good water** (`tide-water-level-plan.md` P3). The backend serves `tideGood` beside `tideAligned` (Pro only). The client
 takes `tideGood ?? tideAligned` once, where the served fact is read (`locationSheet.buildTideAlignmentIndex`'s `good`,
 `windowFirstSpots`' `tideGood`); null is "unknown, no claim". Good is a match everywhere (`mapTideFit.tierOf`, dim,
-chips, tooltip, region panel, label tiebreak, Ask picks, the card's Best line, the card's star breakdown). `tideAligned`
+chips, tooltip, region panel, label tiebreak, Ask picks, the card's Best line, the card's tide reason). `tideAligned`
 keeps the timing meaning: a good place that is not timed says "Good water at the light" (tooltip heading) and "good water
 here" (accessible clause, Best line), draws the plain wave with no H/M/L letter (`mapTideFit.matchState`), and is never
 "on the light". The place card's lift reads "good water here +1", an Ask pick shows "good water", the strip counts

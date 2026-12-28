@@ -237,6 +237,19 @@ describe('the two views', () => {
     expect(screen.getAllByTestId('map-callout-scores')).toHaveLength(1);
   });
 
+  it('lets only the running text of the first view fade where it is cut', async () => {
+    await mount({
+      rating: 2,
+      userRole: 'PRO_USER',
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: DATE, targetType: 'SUNSET', summary: 'Low cloud hides it.', goldenHourPotential: 90,
+      }]),
+    });
+    const prose = [...document.querySelectorAll('.wf-psheet-first [data-cut-prose]')];
+    expect(prose.map((node) => node.textContent)).toEqual(['Golden Hour Strong', 'Low cloud hides it.']);
+    expect(screen.getByTestId('map-callout-verdict').closest('[data-cut-prose]')).toBeNull();
+  });
+
   it('keeps a Lite reader\'s Pro door out of the first view', async () => {
     await mount({ userRole: 'LITE_USER' });
     const door = () => screen.queryByTestId('map-callout-scores-door');
