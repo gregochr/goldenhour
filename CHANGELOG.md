@@ -5,6 +5,74 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.46.1] - 2026-12-28
+
+### Docs — the places that keep their stars get a second look
+
+- The words-instead-of-stars plan now says to ask again, once this round is complete, whether nights, "How was it?", past windows and the history graph should move to words too.
+
+### Changed — the verdict words live in one file
+
+Worth it, Maybe and Poor, and the sentences built from them, now come from
+`frontend/src/utils/verdictWords.js`, so renaming one is a single edit (phase 1 of
+`docs/engineering/verdict-words-plan.md`). A test fails if the public guide's words differ from it.
+Nothing on screen changes.
+
+### Added — worth-it and place counts beside each region's word (backend only)
+
+The briefing and the reach-tier verdicts now carry `worthItCount` (places rated 4 or 5) and `placeCount` (sky places
+there are to rate) on each region and window, over the same places as the word. A Lite reader's counts cover their own
+places only. They appear only where the region's average may be printed beside its word. Nothing on
+screen reads them yet.
+
+### Changed — a folding phone held open upright gets the phone layout
+
+A window between 640 and 759px wide that is taller than it is wide (a folding phone open upright, an iPad mini upright,
+a tall desktop window that narrow) now lays out as a phone does: the phone masthead, sheets, map controls, Settings
+card, Operations view and plan page. The plan page fills that width instead of floating as a 560px column.
+Everything else is unchanged, except a window exactly 639px wide, where the screen's two halves used to disagree and now
+both use the phone layout. The plan page's own styles now load with the page, which keeps the first load smaller.
+
+### Fixed — no blank screen under Further ahead
+
+Further ahead was stretched to at least the height of the window, so a short list of dates left a large empty space above
+the page footer. It is now as tall as its content. Where the list is too short to fill the window, "Further ahead ↓"
+scrolls as far as the page goes, with the heading in view and focused.
+
+### Added — a folding phone held open shows the map and the place side by side or one above the other
+
+Open and upright, the place card's first view is the lower half of the screen. Open and sideways, the place panel is the
+right half, starting at the fold. Closing, opening or rotating the phone now keeps the place, the time, the open card
+view, focus and anything typed to Ask but not yet sent. Other screen shapes are unchanged.
+The place stays in sight on the map through those changes, and in the sideways shape the Undo notice keeps clear of the
+place panel.
+
+### Added — the plan page in two columns on an open folding phone, and a guide section
+
+Held on its side, the plan page puts the answer on one side of the fold and the places on the other, each scrolling by
+itself. The guide now says how PhotoCast looks on a folding phone and how to keep it on your home screen.
+
+### Changed — short phone screens get a compact place card
+
+On a phone screen under 620px tall (a closed folding phone, a small phone, two apps side by side), opening a place now
+shrinks the map's header to one line and cuts the card's first view to what you decide by: the times, the verdict, any
+weather warning and the buttons. Topics and the other notes are under the ⌄ beside close. Taller screens are unchanged.
+
+### Changed — Berwick is now two places to shoot
+
+"Berwick-Upon-Tweed" is now "Berwick Pier & Lighthouse", on the pier, and keeps its history. A new
+place, "Berwick Bridges", covers the Old Bridge, the Royal Tweed Bridge and the Royal Border Bridge
+for sunrise and sunset. Both sit in Berwick & Holy Island. A database migration (V248) makes the
+change on deploy.
+The pier also joins big seas: on a day when waves are expected to break there at high water, it
+gets the big-seas chip like the other piers and lighthouses.
+
+### Changed — Ask PhotoCast says Worth it, Maybe and Poor
+
+Ask's answers about sunrises and sunsets now use words in place of stars: "Worth it" (with "Standout" for the best),
+"Maybe" or "Poor". Answers about the night sky keep their stars. Ready answers already stored keep their old wording
+until they are next refreshed.
+
 ## [v2.46.0] - 2026-12-28
 
 ### Fixed — a browser test of a saved plan no longer fails when the machine is busy
