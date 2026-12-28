@@ -58,7 +58,7 @@ variant.
 **Surfaces that assumed a narrow phone.** The plan page keeps its `max-width: 560px` at 669 and floats: its phone rule needs
 `max-width: none`. *In the build this is limited to upright 640 to 759 wide (`UPRIGHT_WIDE_PHONE_QUERY`): in the phone
 rule it would also have widened the page on existing windows 561 to 639 wide, which floated already and must not change.*
-Look at every surface that is full-screen on a phone at 669 and 744: sheets, Settings, dialogs, Ask, Find.
+Look at every surface that fills the screen on a phone at 669 and 744: sheets, Settings, dialogs, Ask, Find.
 
 **Guard** (`phoneLayout.guard.test.js`): reads `src/**/*.{css,js,jsx}` outside `src/test`, comments stripped, and fails on any
 639/640 media condition, `max-[639px]:`, `min-[640px]:`, `sm:` or `max-sm:` that is not one of the strings above. Container
@@ -82,7 +82,7 @@ None needed changing: a "narrow" caller only draws its compact form in the new b
 | `shared/UndoToast` | layout | sits above the peek bar and the place sheet |
 | `subregions/SubRegionSettingsSection` | layout | picker as a bottom sheet |
 | `subregions/SubRegionToast` | layout | bottom instead of top |
-| `UserSettingsModal` | layout | full screen |
+| `UserSettingsModal` | layout | an inset card, not full screen |
 | `AuroraBanner` | layout | strip only, no expand toggle |
 | `LiteAuroraBanner` | layout | the wrapped strip and upsell sheet |
 | `ManageView` | layout | phone navigation |
@@ -212,6 +212,8 @@ Closed → open → closed, and rotation, is a resize that may swap `MapCallout`
 4. **E2E smoke:** the four viewports in both themes: no sideways overflow, and in the split and book nothing
    but the map and the seam crosses the fold line. The map header spans the book's fold in the design too, so it is exempt. The smoke is a required check: keep it to one spec with shared sign-in.
 5. **Guide and landing page:** the hand-off's paragraph, line and screenshots. Read `website-editorial-guide.md` first.
+6. **Operations tables in the phone layout from 640px:** the container queries show the table, whose sort headers have a
+   15px hit area. Give them the phone's sort select, or a 44px target.
 
 ## 8. Order and gates
 

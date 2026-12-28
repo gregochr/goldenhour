@@ -1,7 +1,14 @@
 // @vitest-environment node
 // "Phone layout" is one definition, by shape (utils/phoneLayout.js). CSS cannot import a JS string, so this guard holds
-// every written copy to it: any other 639/640/759/760 media condition, or a width-only Tailwind prefix, in `src` fails.
-// Container queries (`@min-[640px]:`, `@max-[640px]:`, `@container`) are about a box, not the window, and are exempt.
+// the written copies to it. In `src` it fails:
+// - a media query (CSS, or a JS string) naming 639, 640, 759 or 760px (fractions and the rem/em spellings of the phone
+//   boundary included) that is not one of the four queries;
+// - a window-width Tailwind variant at 639/640 (`sm`, `max-sm`, `not-sm`, `min-[…]`, `max-[…]`), in a class string,
+//   `@apply`, `@variant` or `@custom-variant`. It does not ban `759px` variants: an unrelated screen has one;
+// - a comparison of `innerWidth` with a literal 639 or 640;
+// - a class list whose outcome the order of `phone:` / `not-phone:` in the build would decide.
+// It reads literals only: a query or class assembled from pieces is not seen. Container queries (`@min-[640px]:`,
+// `@container`) are about a box, not the window, and are exempt.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -14,10 +21,20 @@ import {
 
 const SRC = resolve(process.cwd(), 'src');
 const ALLOWED = [PHONE_QUERY, NOT_PHONE_QUERY, TABLET_QUERY, UPRIGHT_WIDE_PHONE_QUERY];
-/** A window width at the phone boundary, in px or as Tailwind's `sm` in rem. */
-const BOUNDARY = /\b(639|640|759|760)px\b|\b40rem\b/;
+/** A window width at the phone boundary, in px (whole or fractional) or in rem/em (40 is 640px). */
+const BOUNDARY = /\b(?:639|640|759|760)(?:\.\d+)?px\b|\b(?:40|39\.\d+)r?em\b/;
 /** A class token whose variant is about the window's width alone, stacked or not (`hover:sm:x` counts). */
-const WIDTH_ONLY_VARIANT = /(?:^|:)(?:sm|max-sm|(?:max|min)-\[(?:639|640)px\]):/;
+const WIDTH_ONLY_VARIANT =
+  /(?:^|:)(?:(?:not-)?(?:max-)?sm|(?:not-)?(?:max|min)-\[(?:(?:639|640)(?:\.\d+)?px|(?:40|39\.\d+)r?em)\]):/;
+/** `innerWidth` set against the phone boundary, either way round. */
+const comparesBoundary = (node) => {
+  if (node.type !== 'BinaryExpression' || !/^([<>]=?|[=!]==?)$/.test(node.operator)) return false;
+  const isWidth = (n) => (n.type === 'Identifier' && n.name === 'innerWidth')
+    || (n.type === 'MemberExpression' && n.property.name === 'innerWidth');
+  const isBoundary = (n) => n.type === 'Literal' && typeof n.value === 'number' && n.value >= 639 && n.value <= 640;
+  const { left, right } = node;
+  return (isWidth(left) && isBoundary(right)) || (isWidth(right) && isBoundary(left));
+};
 
 /** Every `.css`, `.js` and `.jsx` file under `src`, tests aside. */
 function sourceFiles(dir = SRC) {
@@ -28,44 +45,54 @@ function sourceFiles(dir = SRC) {
   });
 }
 
-/** The strings (and template parts) of a script, comments never among them. */
-function stringsOf(code) {
+/** The strings (and template parts) of a script, comments never among them, and its width comparisons. */
+function readScript(code) {
   const out = [];
+  const comparisons = [];
   const visit = (node) => {
     if (Array.isArray(node)) return node.forEach(visit);
     if (!node || typeof node.type !== 'string') return undefined;
     if (node.type === 'Literal' && typeof node.value === 'string') out.push(node.value);
     if (node.type === 'TemplateElement') out.push(node.value.cooked ?? '');
+    if (comparesBoundary(node)) comparisons.push(`innerWidth ${node.operator}`);
     return Object.values(node).forEach((child) => child && typeof child === 'object' && visit(child));
   };
   visit(espree.parse(code, { ecmaVersion: 'latest', sourceType: 'module', ecmaFeatures: { jsx: true } }));
-  return out;
+  return { strings: out, comparisons };
 }
 
-/** The media conditions and the class lists a file holds. */
+/** The media conditions, class lists and width comparisons a file holds. */
 function readSource(code, isCss) {
   if (!isCss) {
-    const strings = stringsOf(code);
-    return { queries: strings.filter((s) => /\(\s*(min|max)-width|\(\s*width\b/.test(s)), classLists: strings };
+    const { strings, comparisons } = readScript(code);
+    const queries = strings.filter((s) => /\(\s*(min|max)-width|\(\s*width\b|<=?\s*width\b/.test(s));
+    return { queries, classLists: strings, comparisons };
   }
   const queries = [];
   const classLists = [];
   postcss.parse(code).walkAtRules((at) => {
     if (at.name === 'media') queries.push(at.params.trim());
     if (at.name === 'apply') classLists.push(at.params);
+    // `@variant sm { … }` is the class variant written as a rule.
+    if (at.name === 'variant') classLists.push(`${at.params.trim()}:`);
+    // The shorthand `@custom-variant name (@media …)` holds its query in the params; the block form is walked above.
+    if (at.name === 'custom-variant') {
+      const rest = ALLOWED.reduce((params, q) => params.replaceAll(`(@media ${q})`, ''), at.params);
+      if (BOUNDARY.test(rest)) queries.push(at.params.trim());
+    }
   });
-  return { queries, classLists };
+  return { queries, classLists, comparisons: [] };
 }
 
 /** What in `code` breaks the one definition, as short strings. */
 function violations(code, isCss) {
-  const { queries, classLists } = readSource(code, isCss);
+  const { queries, classLists, comparisons } = readSource(code, isCss);
   const badQueries = queries.filter((q) => BOUNDARY.test(q) && !ALLOWED.includes(q)).map((q) => `query ${q}`);
   const badTokens = classLists
     .flatMap((list) => list.split(/\s+/))
     .filter((token) => WIDTH_ONLY_VARIANT.test(token))
     .map((token) => `class ${token}`);
-  return [...badQueries, ...badTokens];
+  return [...badQueries, ...badTokens, ...comparisons];
 }
 
 describe('the one definition of phone layout', () => {
@@ -89,6 +116,22 @@ describe('the one definition of phone layout', () => {
     ["const c = 'hover:sm:underline';", false],
     ['const c = `p-2 ${x} max-[639px]:p-0`;', false],
     ['<div className="sm:hidden" />', false],
+    ["const c = 'not-sm:hidden';", false],
+    ["const c = 'max-[40rem]:p-0';", false],
+    ["const c = 'min-[40em]:flex';", false],
+    ["const c = 'max-[39.9375rem]:p-0';", false],
+    ["const c = 'max-[639.98px]:p-0';", false],
+    ["const q = '(max-width: 639.98px)';", false],
+    ["const q = '(min-width: 40em)';", false],
+    ["const q = '(640px <= width)';", false],
+    ['@media (max-width: 639.98px) { a { color: red; } }', true],
+    ['@media (width < 40em) { a { color: red; } }', true],
+    ['const a = window.innerWidth < 640;', false],
+    ['const a = 639 >= innerWidth;', false],
+    ['a { @variant sm { color: red; } }', true],
+    ['a { @variant max-sm { color: red; } }', true],
+    ['@custom-variant narrow (@media (max-width: 639px));', true],
+    ['@custom-variant narrow { @media (max-width: 639px) { @slot; } }', true],
   ])('fails %s', (code, isCss) => {
     expect(violations(code, isCss)).not.toEqual([]);
   });
@@ -102,6 +145,10 @@ describe('the one definition of phone layout', () => {
     ['/* @media (max-width: 639px) */ a { color: red; }', true],
     ["const c = '@min-[640px]:table-cell @max-[640px]:hidden not-phone:hidden phone:p-0 w-[640px] text-sm';", false],
     ["// was (max-width: 639px) and sm:p-4\nconst a = 1;", false],
+    ['const a = window.innerWidth < 1024;', false],
+    ["const c = '@sm:flex max-[759px]:hidden';", false],
+    [`@custom-variant narrow (@media ${PHONE_QUERY});`, true],
+    ['a { @variant phone { color: red; } }', true],
   ])('passes %s', (code, isCss) => {
     expect(violations(code, isCss)).toEqual([]);
   });
@@ -120,7 +167,8 @@ function built(token) {
   const out = { queries: [], decls: [] };
   const wanted = `.${token.replace(/[^\w-]/g, (c) => `\\${c}`)}`;
   postcss.parse(compiler.build([token])).walkRules((rule) => {
-    if (rule.selector !== wanted) return;
+    // A state variant compiles to the class plus its pseudo-class (`.hover\:x:hover`); an escaped colon is `\:`.
+    if (rule.selector !== wanted && !rule.selector.startsWith(`${wanted}:`)) return;
     for (let node = rule.parent; node; node = node.parent) if (node.name === 'media') out.queries.push(node.params);
     rule.walkAtRules('media', (at) => out.queries.push(at.params));
     rule.walkDecls((decl) => { if (!decl.prop.startsWith('--')) out.decls.push([decl.prop, decl.value]); });
@@ -140,8 +188,9 @@ function longhands(prop) {
 
 /**
  * The properties one class list sets two ways in an order the custom variants get wrong. Tailwind emits `phone:` and
- * `not-phone:` after `lg:` and the container variants, so `not-phone:` beats `lg:` and `phone:` beats `@min-[…]:`, whatever
- * the class list says. A stacked `phone:@max-[…]:` is safe: the two can never both hold.
+ * `not-phone:` after `lg:` and the container variants, so `not-phone:` beats `lg:` and either beats `@min-[…]:`, whatever
+ * the class list says, prefixed (`hover:not-phone:`) or not. A stacked `phone:@max-[…]:` is left alone: it is written as
+ * one condition on top of the other.
  */
 function orderClashes(classList) {
   const tokens = classList.split(/\s+/).filter(Boolean);
@@ -150,9 +199,12 @@ function orderClashes(classList) {
   const clashes = (mine, theirs) => mine.flatMap((a) => theirs
     .filter((b) => a.p === b.p && a.value !== b.value)
     .map((b) => `${a.token} beats ${b.token} (${a.p})`));
+  const has = (name) => (t) => t.split(':').slice(0, -1).includes(name) && !t.includes(':@');
+  const container = setBy((t) => /(^|:)@(min|max)-/.test(t));
   return [
-    ...clashes(setBy((t) => t.startsWith('not-phone:')), setBy((t) => /^(md|lg|xl|2xl):/.test(t))),
-    ...clashes(setBy((t) => t.startsWith('phone:') && !t.includes(':@')), setBy((t) => /^@(min|max)-/.test(t))),
+    ...clashes(setBy(has('not-phone')), setBy((t) => /(^|:)(md|lg|xl|2xl):/.test(t))),
+    ...clashes(setBy(has('not-phone')), container),
+    ...clashes(setBy(has('phone')), container),
   ];
 }
 
@@ -175,6 +227,9 @@ describe('the phone variants', () => {
     'text-[21px] not-phone:text-[25px] lg:text-[28px]',
     'grid-cols-3 phone:grid-cols-2 @min-[600px]:grid-cols-4',
     'phone:p-0 @min-[600px]:pl-4',
+    'not-phone:grid-cols-2 @min-[600px]:grid-cols-4',
+    'hover:not-phone:text-[25px] lg:text-[28px]',
+    'hover:phone:p-0 @min-[600px]:pl-4',
   ])('would catch %s', (classList) => {
     expect(orderClashes(classList)).not.toEqual([]);
   });
