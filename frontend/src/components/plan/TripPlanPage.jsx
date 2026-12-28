@@ -14,6 +14,7 @@ import { useTripPlans } from '../../context/TripPlanContext.jsx';
 import { entryKey } from '../../hooks/useTripPlanView.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { BOOK_QUERY } from '../../utils/phoneLayout.js';
+import { useBookCrossing } from '../../hooks/useBookCrossing.js';
 import '../../planPage.css';
 
 /** The page's ✕: where focus goes when the control the reader pressed is about to leave the page. */
@@ -225,6 +226,7 @@ export default function TripPlanPage({
   const { answer, opened } = view;
   useSeenOpening(plan, Boolean(!onWent && answer && opened));
   const book = useMediaQuery(BOOK_QUERY);
+  const crossing = useBookCrossing(book, closeButton);
   const kind = plan.type === 'SUNRISE' ? 'sunrise' : 'sunset';
   const bestId = answer ? headlineFor({ update: answer, opened, now }).bestId : null;
   const factOf = (id) => answer?.places.find((p) => p.locationId === id) ?? null;
@@ -252,16 +254,16 @@ export default function TripPlanPage({
             <TripPlanAfter entry={entry} onPick={onWent} />
           </div>
         ) : (
-        <div className="wf-plan-body">
+        <div className="wf-plan-body" onScrollCapture={crossing.onScrollCapture}>
           {/* The two halves of the book (a folding phone held open sideways); in every other shape they are not boxes. */}
-          <div className="wf-plan-left" {...(book ? { tabIndex: 0, role: 'group', 'aria-label': 'Your plan' } : {})}>
+          <div className="wf-plan-left" {...crossing.leftProps}>
           <PlanSwitch entries={entries} current={entryKey(entry)} onSelect={onSelect} />
           <TripPlanWarnings plan={plan} places={places} slotIndex={slotIndex} scoreIndex={scoreIndex} />
           <Answer
             answer={answer} failed={view.failed} opened={opened} now={now} opensLine={opensLine} onRetry={view.retry}
           />
           </div>
-          <div className="wf-plan-right">
+          <div className="wf-plan-right" {...crossing.rightProps}>
           <ul className="wf-plan-cards">
             {places.map((place) => (
               <TripPlanCard

@@ -1,6 +1,7 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapView, visibleChips, historySettled,
+  test, expect, loginAndWaitForForecast, openMapView, visibleChips, historySettled, TURNSTILE_STUB,
 } from './fixture.js';
+import { pinnedNow } from './pinned-clock.js';
 import { openPlaceFromFind } from './sheet-helpers.js';
 import { PLACE, servePlans } from './plan-helpers.js';
 
@@ -236,6 +237,15 @@ for (const warned of [false, true]) {
   });
 }
 
+async function findOnMap(page, name) {
+  await page.getByTestId('map-screen-find').click();
+  await page.getByTestId('plan-search-input').fill(name);
+  await page.getByRole('option', { name: new RegExp(name) }).first().click();
+}
+
+/** Ids the plan server holds beside the place added by hand, each drawn as a card. */
+const MORE_PLACES = [9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008];
+
 /** The four windows of a folding phone (plan §1); `fold` is the axis and place its crease takes, where it has one. */
 const POSES = [
   { name: 'closed', size: CLOSED },
@@ -310,27 +320,30 @@ test('the four windows in both themes: nothing sideways, nothing on the crease, 
 
 test('the plan page is a book on the fold, and one column elsewhere', async ({ page }) => {
   test.setTimeout(90_000);
-  await servePlans(page);
+  const served = await servePlans(page);
   await page.setViewportSize(CLOSED);
   await loginAndWaitForForecast(page, 'pro');
   await openMapView(page, 2, { plain: true });
-  await page.getByTestId('map-screen-find').click();
-  await page.getByTestId('plan-search-input').fill(PLACE);
-  await page.getByRole('option', { name: new RegExp(PLACE) }).first().click();
+  await findOnMap(page, PLACE);
   await page.getByTestId('map-callout-plan').click();
   await page.getByTestId('map-screen-close').click();
+  // Enough places that the cards scroll.
+  served.plans[0].locationIds.push(...MORE_PLACES);
+  await page.goto('/'); // the app reads the plans again
   await page.getByTestId('trip-plan-strip').click();
   const dialog = page.getByTestId('trip-plan-page');
-  await expect(dialog.getByTestId('trip-plan-card')).toHaveCount(1);
+  await expect(dialog.getByTestId('trip-plan-card')).toHaveCount(9);
 
   await page.setViewportSize(SIDEWAYS);
   const left = dialog.getByRole('group', { name: 'Your plan' });
   await expect.poll(async () => Math.round((await left.boundingBox()).x + (await left.boundingBox()).width))
     .toBeLessThanOrEqual(Math.ceil(SIDEWAYS.width / 2));
-  expect((await dialog.getByTestId('trip-plan-card').boundingBox()).x).toBeGreaterThanOrEqual(SIDEWAYS.width / 2);
+  expect((await dialog.getByTestId('trip-plan-card').first().boundingBox()).x).toBeGreaterThanOrEqual(SIDEWAYS.width / 2);
   await expect.poll(() => sidewaysOverflow(page)).toBeLessThanOrEqual(0);
   await left.focus();
   await expect(left).toBeFocused();
+  // A Remove right before measuring: the toast lives ten seconds.
+  await dialog.getByTestId('trip-plan-remove').last().click();
   const toast = await page.getByTestId('undo-toast').boundingBox();
   expect(toast.x + toast.width).toBeLessThanOrEqual(SIDEWAYS.width / 2);
   await expect.poll(() => crossing(page, '[data-testid="trip-plan-page"] .wf-plan-body', { axis: 'x', at: SIDEWAYS.width / 2 }))
@@ -338,7 +351,7 @@ test('the plan page is a book on the fold, and one column elsewhere', async ({ p
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(left).toHaveCount(0);
-  const card1 = await dialog.getByTestId('trip-plan-card').boundingBox();
+  const card1 = await dialog.getByTestId('trip-plan-card').first().boundingBox();
   const headline = await dialog.getByTestId('trip-plan-headline').boundingBox();
   expect(card1.y).toBeGreaterThan(headline.y);
 });
@@ -444,4 +457,55 @@ test('with the card capped under a warning, the place rests in the gap; the head
   const hits = await page.evaluate((points) => points.map(([px, py]) => document.elementFromPoint(px, py)
     ?.closest('[data-testid="wf-win-pull"]') != null), [[x - 21.5, y], [x + 21.5, y], [x, y - 21.5], [x, y + 21.5]]);
   expect(hits).toEqual([true, true, true, true]);
+});
+
+test('folding a scrolled plan keeps the card being read, and never drops focus', async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
+  // A touch phone: the pointer is coarse.
+  const context = await browser.newContext({
+    baseURL, viewport: CLOSED, hasTouch: true, isMobile: true,
+  });
+  await context.clock.install({ time: pinnedNow() });
+  await context.route('https://challenges.cloudflare.com/turnstile/v0/api.js', (route) => route.fulfill({
+    status: 200, contentType: 'application/javascript', body: TURNSTILE_STUB,
+  }));
+  const page = await context.newPage();
+  const served = await servePlans(page);
+  await loginAndWaitForForecast(page, 'pro');
+  await openMapView(page, 2, { plain: true });
+  await findOnMap(page, PLACE);
+  await page.getByTestId('map-callout-plan').click();
+  await page.getByTestId('map-screen-close').click();
+  served.plans[0].locationIds.push(...Array.from({ length: 20 }, (_, i) => 9001 + i));
+  await page.goto('/'); // the app reads the plans again
+  await page.getByTestId('trip-plan-strip').click();
+  const dialog = page.getByTestId('trip-plan-page');
+  const cards = dialog.getByTestId('trip-plan-card');
+  await expect(cards).toHaveCount(21);
+  await page.setViewportSize(SIDEWAYS);
+
+  for (const control of ['trip-plan-remove', 'trip-plan-directions', 'trip-plan-map']) {
+    await expect.poll(async () => (await dialog.getByTestId(control).first().boundingBox()).height, { message: control })
+      .toBeGreaterThanOrEqual(44);
+  }
+
+  // Far enough down to be off screen from the top in either shape, with enough after it to reach the top of the pane.
+  const seen = cards.nth(12);
+  // Two frames, so the page has heard the scroll before the window changes.
+  const scrollTo = () => seen.evaluate((node) => new Promise((done) => {
+    node.scrollIntoView({ block: 'start' });
+    window.requestAnimationFrame(() => window.requestAnimationFrame(done));
+  }));
+  for (const size of [UPRIGHT, SIDEWAYS]) {
+    await scrollTo();
+    await page.setViewportSize(size);
+    await expect(seen, `${size.width}x${size.height}`).toBeInViewport();
+  }
+
+  const left = dialog.getByRole('group', { name: 'Your plan' });
+  await left.focus();
+  await expect(left).toBeFocused();
+  await page.setViewportSize(UPRIGHT);
+  await expect(dialog.getByTestId('trip-plan-close')).toBeFocused();
+  await context.close();
 });
