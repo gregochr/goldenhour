@@ -1242,7 +1242,7 @@ describe('MapView heat — the modes it stands down for', () => {
     expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
 
     openLegend();
-    expect(screen.getByTestId('wf-legend-panel')).toHaveTextContent(`1★ ${VERDICT_WORDS.STAND_DOWN.toLowerCase()}`);
+    expect(screen.getByTestId('wf-legend-marks')).toHaveTextContent('Standout');
     expect(screen.getByTestId('wf-legend-panel')).not.toHaveTextContent('aurora rating');
   });
 
@@ -1431,7 +1431,7 @@ describe('MapView heat — which places count', () => {
     await screen.findByTestId('map-heat-layer');
     const before = heatLayerProps.last.points;
     openFilters();
-    fireEvent.click(screen.getByTestId('star-filter-5'));
+    fireEvent.click(screen.getByTestId('star-filter-4'));
     expect(heatLayerProps.last.points).toBe(before);
   });
 });
@@ -1815,15 +1815,15 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
     // North East's nearest is Tynemouth (35 min) — well under the 180 min glance threshold.
     expect(rows[0]).toHaveTextContent('35 min');
     expect(rows[0]).not.toHaveTextContent('beyond your area');
-    expect(rows[0]).toHaveTextContent('5★');
-    expect(rows[0].querySelector('i')).not.toBeNull();
+    expect(rows[0]).toHaveTextContent('Standout');
+    expect(rows[0].querySelector('svg[data-mark="standout"]')).not.toBeNull();
 
     // The Lakes clears the glance threshold (200 > 180) — the suffix fires even though (the next
     // test proves) this region is still inside `heat.areaSpots`: "beyond the glance" and "outside
     // My area" are different axes that happen to agree less often than they disagree.
     expect(rows[1]).toHaveTextContent('3h 20min');
     expect(rows[1]).toHaveTextContent('beyond your area');
-    expect(rows[1]).toHaveTextContent('3★');
+    expect(rows[1]).toHaveTextContent('Maybe');
 
     // The Borders (Kelso) has no reach entry at all — no duration, no "beyond" claim, sorts last —
     // and no served best for this window either.
@@ -2297,7 +2297,7 @@ describe('the window pill\'s verdict — filters must not move it, scope must (d
 
   it('would MOVE if the verdict were computed from a filtered pool — the mutation these guard', async () => {
     // ⚠️ Two of the four filter tests below cannot fail on their own, and that was a review finding:
-    // with every fixture location rated 4 a 4★ floor removes nothing, and the dark-sky filter still
+    // with every fixture location rated 4 the Worth it floor removes nothing, and the dark-sky filter still
     // leaves both regions represented — so against the mutation they exist to catch
     // (`regionsInScope = regionNamesOf(scopedVisibleLocations)`) the region set is IDENTICAL and the
     // pill does not move. They are kept because each states the rule for its own control, but this
@@ -2307,7 +2307,8 @@ describe('the window pill\'s verdict — filters must not move it, scope must (d
     expect(pillVerdict()).toEqual({ word: VERDICT_WORDS.MAYBE, region: 'The Lakes', tier: 'MAYBE' });
 
     openFilters();
-    fireEvent.click(screen.getByTestId('star-filter-5'));
+    // No place in this roster is a waterfall, so the type filter draws nothing.
+    fireEvent.click(screen.getByTestId('location-type-filter-WATERFALL'));
 
     expect(pillVerdict()).toEqual({ word: VERDICT_WORDS.MAYBE, region: 'The Lakes', tier: 'MAYBE' });
   });
@@ -2636,8 +2637,8 @@ describe('the window panel — this window, region by region', () => {
     // The Lakes one location and North East four; the window rates Wastwater 4★, and North East's
     // Bamburgh 5 / Tynemouth 2 / Alnmouth 4 / Coquet 2.
     const rows = screen.getAllByTestId('wf-win-panel-row');
-    expect(within(rows[0]).getByTestId('wf-win-panel-stat')).toHaveTextContent('1 of 1 at 4★+');
-    expect(within(rows[1]).getByTestId('wf-win-panel-stat')).toHaveTextContent('2 of 4 at 4★+');
+    expect(within(rows[0]).getByTestId('wf-win-panel-stat')).toHaveTextContent('1 of 1 place');
+    expect(within(rows[1]).getByTestId('wf-win-panel-stat')).toHaveTextContent('2 of 4 worth it');
   });
 
   it('Escape closes it', async () => {
@@ -2887,10 +2888,10 @@ describe('the region panel — one region, into the place it names', () => {
 
     openRegion('The Lakes');
 
-    // One place in The Lakes in scope (Wastwater), rated 4 — so `1 of 1 at 4★+`, and a 40-minute
+    // One place in The Lakes in scope (Wastwater), rated 4 — so `1 of 1`, and a 40-minute
     // nearest drive. Both are read off the window panel's own row rather than recounted.
-    expect(rowText).toContain('1 of 1 at 4');
-    expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('1 of 1 at 4');
+    expect(rowText).toContain('1 of 1');
+    expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('1 of 1');
     expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('nearest 40 min');
   });
 
@@ -3323,12 +3324,12 @@ describe('the region panel — one region, into the place it names', () => {
     openRegion('The Lakes');
     expect(screen.getByTestId('wf-reg-panel-verdict')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
 
-    // Step to this morning's sunrise, where The Lakes is Maybe with a different average.
+    // Step to this morning's sunrise, where The Lakes is Maybe.
     fireEvent.click(screen.getByTestId('wf-win-prev'));
 
     expect(screen.getByTestId('wf-reg-panel-region')).toHaveTextContent('The Lakes');
     expect(screen.getByTestId('wf-reg-panel-verdict')).toHaveTextContent(VERDICT_WORDS.MAYBE);
-    expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('average 3.1');
+    expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('worth it');
   });
 
   it('zooms to the region it names, and closes the drilldown as a completed navigation', async () => {

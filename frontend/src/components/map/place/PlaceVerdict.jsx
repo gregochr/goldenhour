@@ -3,38 +3,45 @@ import PropTypes from 'prop-types';
 import { rampFor } from '../../../utils/scoreRamp.js';
 import { useTheme } from '../../../hooks/useTheme.js';
 import { verdictWord } from '../../../utils/verdictWord.js';
-import { readableInkOn } from '../../../utils/windowFirstSpots.js';
 import { kindClass, verdictWhen } from '../../../utils/placeCard.js';
+import { ratingFace, speaksWords } from '../../../utils/ratingFace.js';
+import VerdictMark from '../VerdictMark.jsx';
+import RatingPill from './RatingPill.jsx';
 
-/** The map's rating pill: the star on the ramp, in a readable ink. */
-export function RatingPill({ rating }) {
-  const fill = rampFor(useTheme()).hex(rating);
+/**
+ * A rated window's verdict. In words the pill says it, with the Standout mark beside it at 5; on a night and a past
+ * window the pill holds the stars and the word follows, as before.
+ */
+function Rating({ rating, words }) {
+  const color = rampFor(useTheme()).hex(rating);
+  const { standout, text } = ratingFace(rating, words);
   return (
-    <span className="wf-callout-verdict-score" style={{ background: fill, color: readableInkOn(fill) }}>
-      {`${rating}★`}
+    <span className="wf-place-score" data-testid="map-callout-score">
+      <RatingPill rating={rating} words={words} />
+      {(!words || standout) && (
+        <>
+          {' '}
+          <b className="wf-place-score-word">
+            {words && <VerdictMark rating={rating} color={color} testId="map-callout-standout-mark" />}
+            {words ? ` ${text}` : verdictWord(rating)}
+          </b>
+        </>
+      )}
     </span>
   );
 }
 
-RatingPill.propTypes = { rating: PropTypes.number.isRequired };
+Rating.propTypes = { rating: PropTypes.number.isRequired, words: PropTypes.bool.isRequired };
 
-/** The rating pill and its word, or the state that stands in for them. */
-function Score({ verdict }) {
+/** The window's rating, or the state that stands in for it. */
+function Score({ verdict, words }) {
   const { state, rating, word } = verdict;
   if (state === 'hw') {
     return (
       <span className="wf-callout-verdict-score wf-callout-verdict-comfort" data-testid="map-callout-hw-word">{word}</span>
     );
   }
-  if (state === 'rating') {
-    return (
-      <span className="wf-place-score" data-testid="map-callout-score">
-        <RatingPill rating={rating} />
-        {' '}
-        <b className="wf-place-score-word">{verdictWord(rating)}</b>
-      </span>
-    );
-  }
+  if (state === 'rating') return <Rating rating={rating} words={words} />;
   // A wildlife hide's is a permanent label, not the muted line a place still waiting for a score shares.
   const quiet = state === 'comfort' ? 'wf-callout-verdict-comfort' : 'unscored';
   return <span className={`wf-callout-verdict-score ${quiet}`} data-testid="map-callout-score">{word}</span>;
@@ -44,6 +51,7 @@ Score.propTypes = {
   verdict: PropTypes.shape({
     state: PropTypes.string.isRequired, rating: PropTypes.number, word: PropTypes.string,
   }).isRequired,
+  words: PropTypes.bool.isRequired,
 };
 
 /**
@@ -59,7 +67,7 @@ function wordsFit(box, words, confidence) {
 }
 
 /**
- * The quiet line while the forecast has moved: "4★ until last night · medium confidence" in place of the window's name.
+ * The quiet line while the forecast has moved: "slipped slightly since last night · medium confidence" in place of the window's name.
  * The name's own words stay, unseen, to size the line, so the block is never taller than before the answer arrived; the
  * new words are drawn over them, and where they need another line the confidence is the part that goes. Where the new
  * words themselves would be cut, the window's name stays instead.
@@ -126,7 +134,7 @@ MovedLine.propTypes = {
  * @param {object} props.event the window on screen
  * @param {?object} props.slot the briefing slot, for its confidence
  * @param {?string} [props.auroraLevel] the alert level that colours an aurora window's word
- * @param {?string} [props.movedLine] "4★ until last night", which takes the window's name's place while it is set
+ * @param {?string} [props.movedLine] "Worth it until last night", which takes the window's name's place while it is set
  */
 export default function PlaceVerdict({
   verdict, event, slot, auroraLevel = null, movedLine = null,
@@ -134,7 +142,7 @@ export default function PlaceVerdict({
   const { when, confidence } = verdictWhen(event, { rated: verdict.state === 'rating', slot });
   return (
     <div className="wf-place-verdict" data-testid="map-callout-verdict">
-      <Score verdict={verdict} />
+      <Score verdict={verdict} words={speaksWords(event)} />
       <span className={movedLine ? 'wf-place-when wf-place-when--moved' : 'wf-place-when'} data-testid="map-callout-when">
         {movedLine ? (
           <MovedLine when={when} kind={kindClass(event)} confidence={confidence} movedLine={movedLine} />

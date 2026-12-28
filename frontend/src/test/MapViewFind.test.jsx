@@ -259,10 +259,10 @@ describe('a place picked in Find', () => {
 
     expect(h.filters.at(-1).minStars).toBe(1);
     expect(calloutName()).toBe('Weak');
-    expect(note()).toHaveTextContent('Showing Weak: the 3★ floor relaxed for it.');
+    expect(note()).toHaveTextContent('Showing Weak: the Maybe and up filter relaxed for it.');
     // The saved floor is the reader's own and is never written by a pick: a reload brings it back.
     expect(localStorage.getItem('mapFilterMinStars')).toBe('3');
-    expect(screen.getByTestId('map-status')).toHaveTextContent('the 3★ floor relaxed');
+    expect(screen.getByTestId('map-status')).toHaveTextContent('the Maybe and up filter relaxed');
   });
 
   it('relaxes nothing for a place the floor already shows', async () => {
@@ -689,7 +689,7 @@ describe('a pick arriving with other changes reads that moment', () => {
     });
 
     expect(calloutName()).toBe('Extra');
-    expect(note()).toHaveTextContent('Showing Extra: the 4★ floor, dark sky relaxed for it.');
+    expect(note()).toHaveTextContent('Showing Extra: the Worth it filter, dark sky relaxed for it.');
   });
 });
 

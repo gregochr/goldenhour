@@ -8,6 +8,7 @@ const words = (text) => text.split(/\s+/).filter(Boolean);
 const under = (prefix, keys) => keys.map((key) => `${prefix}${key}`);
 
 const FILTERS_KEYS = words(`
+  words
   activeCount activeTypeFilters areaLabel darkSkyFilter darkSkyThreshold doorLens driveLocked
   driveTimeFilter driveUnmeasured filteredCount hasHome hasStandDown hasUnrated heatArea isAstroMode
   isAuroraMode minStars onClearAll onOpenChange onSelectDriveTime onSelectMinStars onSelectScope
@@ -18,6 +19,7 @@ const FILTERS_NEW = words(`
   onClearAll onOpenChange onSelectScope onToggleDarkSky onToggleType
 `);
 const REGIONS_KEYS = words(`
+  words
   activeFavourite activeRegion onOpenChange onReset onSelectFavourite onSelectRegion open resetLabel rows
 `);
 const REGIONS_NEW = words(`
@@ -65,7 +67,7 @@ export const ON_EVERY_WIDTH = {
       labels.chromeTlNonce labels.eventLabel labels.markOnlySpots labels.onSelect labels.onSelectAskPick
       labels.openMapMenu labels.peekTarget labels.plannedNames labels.reachMeasured labels.regionPicks
       labels.selectedName labels.spots labels.standRegions labels.stoodPlaces labels.topicChipsKey
-      labels.warnCovered labels.warnRegions panelShown placePanelOpen ringsEnabled selection.activeMapEvent
+      labels.warnCovered labels.warnRegions labels.words panelShown placePanelOpen ringsEnabled selection.activeMapEvent
       selection.eventType selection.hideDayCard selection.loc selection.sunriseAzimuth selection.sunsetAzimuth
       viewline.eligible viewline.viewline zoom
     `),
@@ -133,7 +135,7 @@ export const ON_EVERY_WIDTH = {
       legend.countsProps.filterActiveCount legend.countsProps.secondLine legend.groundKey
       legend.handoverFraction legend.hasHome legend.onOpenChange legend.onToggleRings legend.open legend.picks
       legend.reachMeasured legend.ringsEnabled legend.seasKey legend.stoodKey legend.unscoredLineShown
-      legend.unscoredLineText legend.variant legend.viewlineShown legend.windowUnscored mapPaneRef topicSky
+      legend.unscoredLineText legend.variant legend.viewlineShown legend.windowUnscored legend.words mapPaneRef topicSky
       viewlineUpsell.onDismiss viewlineUpsell.show
     `),
       ...under('legend.countsProps.counts.', COUNTS),
@@ -162,7 +164,7 @@ export const ON_EVERY_WIDTH = {
   },
   toast: {
     names: words(`
-      briefingScores date eventType isAstroMode isAuroraMode isMobile onFadedChange solarWindowOnScreen
+      briefingScores date eventType isAstroMode isAuroraMode isMobile onFadedChange solarWindowOnScreen words
     `),
     renewed: [],
     unset: [],
@@ -301,7 +303,7 @@ export const ON_A_PHONE_ONLY = {
       activeEvent ask.canShowPick ask.onOpenSettings ask.onSeenError ask.onShowPick ask.rowOn ask.seenError
       ask.setSelectedLocationName askMode layers.bigSeasShown layers.filterActiveCount layers.heatOffered
       layers.isAstroMode layers.isAuroraMode layers.legendPicks layers.stoodPoints layers.unscoredLineShown
-      layers.unscoredLineText layers.windowUnscored onPeekPress openMapMenu refs.askButtonRef refs.askDoorRef
+      layers.unscoredLineText layers.windowUnscored layers.words onPeekPress openMapMenu refs.askButtonRef refs.askDoorRef
       refs.layersPeekBtnRef refs.mapPaneRef refs.tidePeekBtnRef refs.windowsPeekBtnRef section setOpenMapMenu
       tide.locked tide.mode tide.onButtonBlur tide.onButtonFocus tide.onModePress tide.onPulseEnd
       tide.onSelectEv tide.pulse tide.shown tide.sunriseTime tide.sunsetTime windows.auroraAlertLevel

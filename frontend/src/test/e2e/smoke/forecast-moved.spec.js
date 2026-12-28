@@ -1,11 +1,11 @@
 import {
-  test, expect, apiGet, loginAndWaitForForecast, openMapView,
+  test, expect, apiGet, loginAndWaitForForecast, openMapView, fetchForecast, starsOf,
 } from './fixture.js';
 import { pinnedNow } from './pinned-clock.js';
 
 /**
  * How a forecast has moved, on the place card (forecast-moved-plan P2), at the two phone widths and on a desktop. The
- * history is answered by this spec (a one-star move and a gap), held until the card has drawn, so the verdict's height
+ * history is answered by this spec (a change of word and a gap), held until the card has drawn, so the verdict's height
  * can be measured before the answer arrives and after it: the block must not grow. Sideways scroll must stay at none,
  * and a Lite reader must send no request at all.
  */
@@ -16,10 +16,23 @@ const PLACE = 'Coniston Old Man';
 
 const ago = (hours) => new Date(pinnedNow().getTime() - hours * HOUR).toISOString();
 
-/** A one-star move three hours old, after a "not rated" gap, ending on the star the card prints. */
+/**
+ * For each rating the card may print: the star the history moves from, chosen so that the word changes (one star away
+ * where a word line is that near, else two), what the first view's line says of it, and how the block's sentence opens.
+ */
+const CHANGE = {
+  1: { before: 3, line: 'Maybe until', sentence: /^Down from Maybe to Poor / },
+  2: { before: 3, line: 'slipped slightly since', sentence: /^Poor, slipped slightly since / },
+  3: { before: 4, line: 'slipped slightly since', sentence: /^Maybe, slipped slightly since / },
+  4: { before: 3, line: 'improved slightly since', sentence: /^Worth it, improved slightly since / },
+  5: { before: 3, line: 'Maybe until', sentence: /^Up from Maybe to Worth it / },
+};
+
+const rated = (at, stars) => ({ at, state: 'RATED', stars, tooChangeable: false });
+
+/** A change three hours old, after a "not rated" gap, ending on the star the card shows. */
 function history(stars) {
-  const before = stars < 5 ? stars + 1 : stars - 1;
-  const rated = (at, n) => ({ at, state: 'RATED', stars: n, tooChangeable: false });
+  const { before } = CHANGE[stars];
   return {
     points: [
       rated(ago(50), before),
@@ -32,6 +45,13 @@ function history(stars) {
   };
 }
 
+/** The rating the card shows: the served one of the place, in the window the card is on. */
+async function cardRating(page) {
+  const windowId = await page.locator('[data-testid="map-callout-window"][aria-current="true"]')
+    .getAttribute('data-ev-id');
+  return starsOf(await fetchForecast(page), windowId).get(PLACE);
+}
+
 /** Holds every history request until released, then answers it with a history ending on the card's own star. */
 async function holdHistory(page) {
   let release;
@@ -40,8 +60,7 @@ async function holdHistory(page) {
   await page.route('**/api/forecast/history**', async (route) => {
     requests.push(route.request().url());
     await released;
-    const pill = await page.getByTestId('map-callout-score').textContent();
-    await route.fulfill({ json: history(Number.parseInt(pill, 10)) });
+    await route.fulfill({ json: history(await cardRating(page)) });
   });
   return { requests, release };
 }
@@ -91,8 +110,9 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       const before = await verdictHeight(page);
       await expect(page.getByTestId('map-callout-moved-line')).toHaveCount(0);
 
+      const change = CHANGE[await cardRating(page)];
       held.release();
-      await expect(page.getByTestId('map-callout-moved-line')).toContainText(/\d★ until /);
+      await expect(page.getByTestId('map-callout-moved-line')).toContainText(change.line);
       expect(await verdictHeight(page)).toBe(before);
       expect(await sideways(page)).toEqual({ page: 0, card: 0 });
 
@@ -100,7 +120,7 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       const block = page.getByTestId('map-callout-moved');
       await block.scrollIntoViewIfNeeded();
       await expect(page.getByRole('img', { name: /^Rating at each forecast: / })).toBeVisible();
-      await expect(page.getByTestId('map-callout-moved-sentence')).toHaveText(/★ now, \d★ before\. A one-star change is common\./);
+      await expect(page.getByTestId('map-callout-moved-sentence')).toHaveText(change.sentence);
       await expect(page.getByTestId('moved-key')).toHaveText('○ not rated');
       expect(await sideways(page)).toEqual({ page: 0, card: 0 });
       expect(reads()).toBe(1);
@@ -118,7 +138,7 @@ async function dropConfidence(page) {
   });
 }
 
-/** A move made this afternoon, the longest words the line has: "4★ until this afternoon". */
+/** A change made this afternoon, the longest words the line has: "improved slightly since this afternoon". */
 async function serveAfternoonMove(page) {
   const at = new Date(pinnedNow());
   at.setUTCHours(14, 0, 0, 0);
@@ -126,9 +146,8 @@ async function serveAfternoonMove(page) {
   const released = new Promise((resolve) => { release = resolve; });
   await page.route('**/api/forecast/history**', async (route) => {
     await released;
-    const stars = Number.parseInt(await page.getByTestId('map-callout-score').textContent(), 10);
-    const before = stars < 5 ? stars + 1 : stars - 1;
-    const rated = (when, n) => ({ at: when, state: 'RATED', stars: n, tooChangeable: false });
+    const stars = await cardRating(page);
+    const { before } = CHANGE[stars];
     await route.fulfill({
       json: {
         points: [rated(ago(20), before), rated(at.toISOString(), stars)],
@@ -166,7 +185,7 @@ const quietLine = (page) => page.evaluate(() => {
   const room = box.getBoundingClientRect();
   const words = [...box.querySelector('.wf-place-kind').getClientRects()];
   const whole = words.every((r) => (r.top + r.bottom) / 2 <= room.bottom && r.right <= room.right + 0.5);
-  return whole && box.textContent.includes('until this afternoon') ? 'words' : 'cut';
+  return whole && box.textContent.includes('this afternoon') ? 'words' : 'cut';
 });
 
 for (const W of [320, 390]) {
@@ -186,7 +205,7 @@ for (const W of [320, 390]) {
           const before = await verdictHeight(page);
           held.release();
           await expect.poll(() => quietLine(page)).toMatch(big ? /^(words|name)$/ : /^words$/);
-          await expect(page.getByTestId('map-callout-when')).toContainText(confident ? 'confidence' : 'until');
+          await expect(page.getByTestId('map-callout-when')).toContainText(confident ? 'confidence' : 'this afternoon');
           expect(await verdictHeight(page)).toBe(before);
           expect(await sideways(page)).toEqual(expect.objectContaining({ card: 0 }));
         });

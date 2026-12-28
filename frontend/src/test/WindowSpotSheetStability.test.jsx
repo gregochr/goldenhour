@@ -31,14 +31,16 @@ const card = (name) => screen.getByRole('button', { name: new RegExp(name) });
 
 describe('WindowSpotSheet across presses and polls', () => {
   it('keeps the list and its live count as the same nodes, through an empty list and back', () => {
-    render(sheet());
+    // Nothing here is worth it, so that floor empties the list and Maybe and up does not.
+    const maybes = [spot(1, 'Bamburgh', 3), spot(2, 'Craster', 2)];
+    render(sheet({ card: { kicker: 'Tonight', when: 'Sunset', time: '20:41', allSpots: maybes } }));
     const list = screen.getByTestId('window-spot-sheet-list');
     const count = screen.getByRole('status');
-    const four = card('Bamburgh');
+    const kept = card('Bamburgh');
 
-    press('window-spot-sheet-rating', /4/);
-    expect(card('Bamburgh')).toBe(four);
-    press('window-spot-sheet-rating', /5/);
+    press('window-spot-sheet-rating', 'Maybe and up');
+    expect(card('Bamburgh')).toBe(kept);
+    press('window-spot-sheet-rating', 'Worth it');
 
     expect(screen.getByTestId('window-spot-sheet-empty')).toBeInTheDocument();
     expect(screen.getByTestId('window-spot-sheet-list')).toBe(list);
@@ -66,18 +68,18 @@ describe('WindowSpotSheet across presses and polls', () => {
 
   it('keeps the reader\'s own floor when a poll brings a new card', () => {
     const view = render(sheet());
-    press('window-spot-sheet-rating', /4/);
+    press('window-spot-sheet-rating', 'Worth it');
 
     view.rerender(sheet());
 
     expect(names()).toStrictEqual(['4']);
-    expect(within(screen.getByTestId('window-spot-sheet-rating')).getByRole('button', { name: /4/ }))
+    expect(within(screen.getByTestId('window-spot-sheet-rating')).getByRole('button', { name: 'Worth it' }))
       .toHaveAttribute('aria-pressed', 'true');
   });
 
   it('keeps the focus on the pressed chip', () => {
     render(sheet());
-    const chip = within(screen.getByTestId('window-spot-sheet-rating')).getByRole('button', { name: /4/ });
+    const chip = within(screen.getByTestId('window-spot-sheet-rating')).getByRole('button', { name: 'Worth it' });
     chip.focus();
 
     fireEvent.click(chip);
@@ -98,11 +100,11 @@ describe('WindowSpotSheet across presses and polls', () => {
     expect(screen.getAllByTestId('window-spot')[1]).toBe(craster);
   });
 
-  it('names a bookmarked, rated card in one order: place, bookmarked, stars, region, drive, door', () => {
+  it('names a bookmarked, rated card in one order: place, bookmarked, word, region, drive, door', () => {
     render(withFavourites(sheet(), { places: [1] }));
 
     expect(screen.getAllByTestId('window-spot')[0])
-      .toHaveAccessibleName('Bamburgh, bookmarked4★Northumberland🚗 30 min, 21 miOpen on map ›');
+      .toHaveAccessibleName('Bamburgh, bookmarkedWorth itNorthumberland🚗 30 min, 21 miOpen on map ›');
   });
 
   it('names an outside card with where it lies and no stars', () => {

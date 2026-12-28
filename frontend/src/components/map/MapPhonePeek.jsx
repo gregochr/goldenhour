@@ -372,6 +372,7 @@ MapPhonePeek.propTypes = {
     ]),
     isAuroraMode: PropTypes.bool.isRequired,
     isAstroMode: PropTypes.bool.isRequired,
+    words: PropTypes.bool,
     stoodPoints: PropTypes.arrayOf(PropTypes.any).isRequired,
   }).isRequired,
 };

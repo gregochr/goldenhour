@@ -154,3 +154,16 @@ export function isWildlifeOnly(types) {
   const list = Array.isArray(types) ? types : (types == null ? [] : [types]);
   return list.length > 0 && list.every((t) => t === 'WILDLIFE');
 }
+
+/**
+ * Whether a place is ever forecast for an event: the server's own test ({@code supportsTargetType}). No light types,
+ * or ALLDAY, is every event.
+ *
+ * @param {?string|?Array<string>} solarEventType the record's {@code solarEventType}
+ * @param {string} eventType {@code SUNRISE} or {@code SUNSET}
+ * @returns {boolean}
+ */
+export function forecastFor(solarEventType, eventType) {
+  const types = [solarEventType ?? []].flat();
+  return types.length === 0 || types.includes('ALLDAY') || types.includes(eventType);
+}

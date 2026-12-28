@@ -5,6 +5,10 @@ import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { VERDICT_LABEL, eventWord } from '../../utils/windowFirstCards.js';
 import { confidenceTreatment } from '../../utils/confidenceUtils.js';
 import { PANEL_STAR_FLOOR } from '../../utils/mapDrilldown.js';
+import BestWord from './BestWord.jsx';
+import { saysBest, speaksWords } from '../../utils/ratingFace.js';
+import { isWorthIt } from '../../utils/tierUtils.js';
+import { worthItCount } from '../../utils/verdictWords.js';
 import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import { PICK_TEXT } from './WindowControl.jsx';
@@ -16,6 +20,7 @@ import PickMedallion from './PickMedallion.jsx';
 
 /** The EV row this panel is about — `utils/mapEvents.js`'s own shape. */
 const ROW_SHAPE = PropTypes.shape({
+  past: PropTypes.bool,
   kind: PropTypes.string,
   eventType: PropTypes.string,
   label: PropTypes.string,
@@ -136,12 +141,20 @@ function WindowPanelNote({ note, noteStrong }) {
   );
 }
 
-/** A row's last column: the Pro pill, "not scored", or the best rating with its swatch. */
-function BestRating({ region, ramp }) {
+/**
+ * A row's last column: the Pro pill, "not scored", or the best place. Where the window speaks words that place is
+ * named only when it says more than the row's own word.
+ */
+function BestRating({ region, ramp, words }) {
   // An explicit branch (S5a-2, decision 14): a plain Pro pill, a label rather than a door, never "not scored" for a
   // place the reader has no ratings for.
   if (region.shaped && !region.hasPicks) return <span className="wf-lens-pro" data-testid="wf-win-panel-pro">Pro</span>;
   if (region.bestRating == null) return <span className="wf-win-panel-unscored">not scored</span>;
+  if (words) {
+    return saysBest(region.bestRating, region.verdictLabel)
+      ? <BestWord rating={region.bestRating} color={ramp.hex(region.bestRating)} testId="wf-win-panel-swatch" />
+      : null;
+  }
   return (
     <>
       <i
@@ -158,8 +171,26 @@ function BestRating({ region, ramp }) {
   );
 }
 
-/** One region: its name, how many places are good, its verdict word and its best rating. */
-function WindowPanelRow({ region, ramp, rowRef, onSelectRegion }) {
+/** How many of a row's places are good: the count beside its word, or the star count on a past window. */
+function RowCount({ region, words }) {
+  if (words) {
+    return worthItCount(region.atFourPlus, region.placeCount, isWorthIt(region));
+  }
+  return (
+    <>
+      {`${region.atFourPlus} of ${region.placeCount} at ${PANEL_STAR_FLOOR}`}
+      {/* ⚠️ The glyph is hidden and the word is spoken — this app's standing pattern
+          (the retired window popup carried the same
+          note): NVDA at its default symbol level does not speak U+2605, so this sentence
+          announced as "4 of 9 at 4 plus", with the unit stripped and a dangling plus. */}
+      <span aria-hidden="true">★+</span>
+      <span className="sr-only"> stars or better</span>
+    </>
+  );
+}
+
+/** One region: its name, how many places are good, its verdict word and its best place. */
+function WindowPanelRow({ region, words, ramp, rowRef, onSelectRegion }) {
   // ⚠️ **A real button, and never a `disabled` one** — CLAUDE.md's matrix rule ("a travel
   // day is a div, never a button"). L5 shipped these as DIVS because the level below was
   // unbuilt; L6 built it, `onSelectRegion` is now required, and a review lens caught the
@@ -195,13 +226,7 @@ function WindowPanelRow({ region, ramp, rowRef, onSelectRegion }) {
                 drive beside it is the region's own NEAREST measured one, absent where unmeasured
                 rather than shown as zero. */}
             {region.driveLabel ? `${region.driveLabel} · ` : ''}
-            {`${region.atFourPlus} of ${region.placeCount} at ${PANEL_STAR_FLOOR}`}
-            {/* ⚠️ The glyph is hidden and the word is spoken — this app's standing pattern
-                (the retired window popup carried the same
-                note): NVDA at its default symbol level does not speak U+2605, so this sentence
-                announced as "4 of 9 at 4 plus", with the unit stripped and a dangling plus. */}
-            <span aria-hidden="true">★+</span>
-            <span className="sr-only"> stars or better</span>
+            <RowCount region={region} words={words} />
             {region.shaped && region.outsideCount > 0 && (
               <span data-testid="wf-win-panel-more-outside">{` · ${region.outsideCount} more outside`}</span>
             )}
@@ -231,7 +256,7 @@ function WindowPanelRow({ region, ramp, rowRef, onSelectRegion }) {
       </span>
       {' '}
       <span className="wf-win-panel-best" data-testid="wf-win-panel-best">
-        <BestRating region={region} ramp={ramp} />
+        <BestRating region={region} ramp={ramp} words={words} />
       </span>
     </button>
   );
@@ -294,6 +319,7 @@ export default function MapWindowPanel({
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
   const ramp = rampFor(useTheme());
+  const words = speaksWords({ eventType: row?.eventType, past: row?.past });
   const rootRef = useRef(null);
   const returnRef = useRef(null);
   useOutsideDismiss({ open: true, rootRef, onDismiss: onClose });
@@ -362,6 +388,7 @@ export default function MapWindowPanel({
           <WindowPanelRow
             key={region.name}
             region={region}
+            words={words}
             ramp={ramp}
             rowRef={region.name === focusRegion ? returnRef : null}
             onSelectRegion={onSelectRegion}
@@ -399,11 +426,14 @@ WindowPanelMeta.propTypes = { row: ROW_SHAPE };
 WindowPanelVerdict.propTypes = { verdict: VERDICT_SHAPE.isRequired };
 WindowPanelHead.propTypes = { row: ROW_SHAPE, verdict: VERDICT_SHAPE, onClose: PropTypes.func.isRequired };
 BestRating.propTypes = {
+  words: PropTypes.bool.isRequired,
   region: REGION_SHAPE.isRequired,
   ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
 };
 WindowPanelNote.propTypes = { note: PropTypes.string.isRequired, noteStrong: PropTypes.string };
+RowCount.propTypes = { region: REGION_SHAPE.isRequired, words: PropTypes.bool.isRequired };
 WindowPanelRow.propTypes = {
+  words: PropTypes.bool.isRequired,
   region: REGION_SHAPE.isRequired,
   ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
   rowRef: PropTypes.shape({ current: PropTypes.any }),

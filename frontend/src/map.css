@@ -2531,7 +2531,9 @@
   font-size: var(--fs-meta);
   color: var(--color-ink-3);
 }
+/* As wide as its widest rating, "best ◆ Standout", so every rated row starts at one x: each row is its own grid. */
 .wf-win-row-score {
+  min-width: 8.5em;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -3296,8 +3298,39 @@
   height: 5px;
   flex: none;
 }
+/* The verdict's shape (`VerdictMark`), wherever a sunrise or sunset rating is marked. `color` is the ramp's, set
+   inline; the rim keeps a light 1★ or a slate 3★ findable against either surface, as on the swatches below. */
+.wf-rmark {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  vertical-align: -0.5px;
+  fill: currentColor;
+  overflow: visible;
+}
+.wf-rmark-solid,
+.wf-rmark-under {
+  stroke: var(--color-mark-rim);
+  stroke-width: 1;
+  paint-order: stroke;
+}
+.wf-rmark-under {
+  fill: none;
+  stroke-width: 2.8;
+}
+.wf-rmark-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+/* "Poor" is the bottom of the ramp, within 1.5:1 of a chip: its bar is outlined in the muted ink so the shape reads. */
+.wf-rmark[data-mark='poor'] .wf-rmark-solid {
+  stroke: var(--color-ink-2);
+  stroke-width: 1.6;
+}
 /* A place with no rating yet (Fell F3a): a hollow ring in the muted ink, never a filled dot, so it cannot be
-   mistaken for the solid grey dot of a place outside the reader's sub-regions below, and stays visible against
+   mistaken for the grey cross of a place outside the reader's sub-regions below, and stays visible against
    a 3-star slate field that a filled `edge` dot sat at about 1.1:1 on. */
 .wf-maplab-chip-m[data-unrated='true'] {
   box-sizing: border-box;
@@ -3309,11 +3342,13 @@
 }
 /* A place outside the reader's sub-regions (S5a): a small solid grey dot in place of the square (r 1.8),
    no star, and its name label as ever. */
+/* A small cross: a dot would read as a rating, the ring means unrated and a dash is Poor. */
 .wf-maplab-chip-m[data-gated='true'] {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--color-outside-dot);
+  width: 6px;
+  height: 6px;
+  background:
+    linear-gradient(var(--color-outside-dot) 0 0) center / 100% 2px no-repeat,
+    linear-gradient(var(--color-outside-dot) 0 0) center / 2px 100% no-repeat;
 }
 /* The wave glyph (bundle rev 2) — a glyph, not a second number, sitting between the name and the
    star exactly like the design bundle's own chip markup. `currentColor` + `--color-tide` rather
@@ -3686,10 +3721,15 @@
 /* Sizing/colour are set inline per dot (matching the retired drawer's own markup exactly, and
    keeping the admin "? unknown" dot's dashed-transparent pair test-visible as inline style rather
    than a class jsdom cannot resolve) — this class carries only the shape. */
-.wf-seg-btn .wf-filters-dot { margin-right: 5px; }
+.wf-seg-btn .wf-filters-dot,
+.wf-seg-btn .wf-rmark { margin-right: 5px; }
 .wf-filters-dot {
   display: inline-block;
   border-radius: 999px;
+}
+.wf-filters-dot-key {
+  width: 8px;
+  height: 8px;
 }
 /* Ramp swatches on a chip or surface carry a 1px rim of `--color-edge` (Fell F3a review): the lowest stops
    (1★ about 1.25:1, 2★ about 1.5:1 on a chip) would otherwise nearly vanish into the surface, as the legend's own
@@ -3810,6 +3850,7 @@
   opacity: 1;
 }
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-m,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-rmark,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-tw,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-fav-mark,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-bsc-bolt,
@@ -4130,6 +4171,12 @@
   gap: 4px 12px;
   font-size: var(--fs-meta);
   color: var(--color-ink-2);
+}
+/* The four marks' key: two columns, so no word is left alone on a line. */
+.wf-legend-marks {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 4px 20px;
 }
 /* The swatches from the thin-sample spec: 26x13, radius 2, the map plate's fill with the coastline
    ink inset; the hatch swatch rules the same 45 degree mark, brighter than the map's own .18 so it
@@ -5381,6 +5428,10 @@
   font-weight: 700;
   white-space: nowrap;
 }
+.wf-pw-value .wf-rmark {
+  width: 11px;
+  height: 11px;
+}
 .wf-pw-value.quiet {
   font-size: var(--fs-meta);
   font-weight: 500;
@@ -5405,7 +5456,6 @@
   line-height: 1.5;
   color: var(--color-ink-2);
 }
-.wf-place-breakdown b,
 .wf-place-words b,
 .wf-place-light b {
   color: var(--color-ink);

@@ -156,7 +156,7 @@ describe('the mark on a popup spot card', () => {
     const { rerender } = render(withFavourites(<WindowSpotCard spot={SPOT} typeLabels={[]} onOpen={vi.fn()} />, { places: [3] }));
     expect(screen.getByTestId('favourite-mark')).toBeInTheDocument();
     expect(screen.getByTestId('window-spot')).toHaveTextContent('bookmarked');
-    expect(screen.getByTestId('window-spot-rating')).toHaveTextContent('4★');
+    expect(screen.getByTestId('window-spot-rating')).toHaveTextContent('Worth it');
     rerender(withFavourites(<WindowSpotCard spot={SPOT} typeLabels={[]} onOpen={vi.fn()} />, { places: [] }));
     expect(screen.queryByTestId('favourite-mark')).toBeNull();
     expect(screen.getByTestId('window-spot')).not.toHaveTextContent('bookmarked');

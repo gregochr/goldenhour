@@ -160,7 +160,7 @@ describe('MapView filters popover', () => {
   it('shows an active count and styling once a non-default filter is chosen', () => {
     renderMap({ openFilters: false });
     fireEvent.click(chip());
-    fireEvent.click(screen.getByTestId('star-filter-5'));
+    fireEvent.click(screen.getByTestId('star-filter-4'));
     expect(chip()).toHaveTextContent('Filters 1');
     expect(chip().className).toContain('active');
   });
@@ -216,27 +216,30 @@ describe('MapView star filter — localStorage persistence', () => {
     localStorage.clear();
   });
 
+  /** Which of the three floors is pressed. */
+  const pressed = () => [1, 3, 4]
+    .filter((floor) => screen.getByTestId(`star-filter-${floor}`).getAttribute('aria-pressed') === 'true');
+
   describe('initialisation', () => {
-    it('renders all five star buttons', () => {
+    it('offers Any, Maybe and up and Worth it', () => {
       renderMap();
-      for (let s = 1; s <= 5; s++) {
-        expect(screen.getByTestId(`star-filter-${s}`)).toBeInTheDocument();
-      }
+      const group = within(screen.getByRole('group', { name: 'Minimum rating' }));
+      expect(group.getAllByRole('button').map((b) => b.textContent)).toEqual(['Any', 'Maybe and up', 'Worth it']);
     });
 
     it.each([
-      ['defaults to the 3★+ threshold when localStorage is empty (3/4/5 highlighted)', null],
-      ['pre-selects the saved minimum from localStorage on mount — highlights that star and all above', '3'],
-      ['ignores invalid localStorage values and falls back to the default 3★+ threshold', 'banana'],
-      ['ignores out-of-range localStorage values and falls back to the default 3★+ threshold', '9'],
-    ])('%s', (_name, stored) => {
+      ['nothing saved', null, 3],
+      ['a saved 1', '1', 1],
+      ['a saved 2, which is Any now', '2', 1],
+      ['a saved 3', '3', 3],
+      ['a saved 4', '4', 4],
+      ['a saved 5, which is Worth it now', '5', 4],
+      ['an unreadable value', 'banana', 3],
+      ['an out-of-range value', '9', 3],
+    ])('presses one floor for %s', (_name, stored, floor) => {
       if (stored !== null) localStorage.setItem('mapFilterMinStars', stored);
       renderMap();
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
+      expect(pressed()).toEqual([floor]);
     });
 
     // These three `useState` initialisers (min stars, stand-down, advanced-open) run during the
@@ -250,7 +253,7 @@ describe('MapView star filter — localStorage persistence', () => {
         throw new DOMException('The operation is insecure.', 'SecurityError');
       });
       expect(() => renderMap()).not.toThrow();
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
+      expect(pressed()).toEqual([3]);
       getItemSpy.mockRestore();
     });
 
@@ -262,50 +265,33 @@ describe('MapView star filter — localStorage persistence', () => {
       });
       renderMap();
       expect(() => fireEvent.click(screen.getByTestId('star-filter-4'))).not.toThrow();
-      expect(screen.getByTestId('star-filter-3').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
+      expect(pressed()).toEqual([4]);
       setItemSpy.mockRestore();
     });
   });
 
-  describe('clicking star buttons', () => {
-    it('marks the clicked star and all stars above it as active', () => {
-      renderMap();
-      fireEvent.click(screen.getByTestId('star-filter-3'));
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-    });
-
-    it('saves the clicked star to localStorage', () => {
+  describe('choosing a floor', () => {
+    it('presses the chosen floor alone and saves it', () => {
       renderMap();
       fireEvent.click(screen.getByTestId('star-filter-4'));
+      expect(pressed()).toEqual([4]);
       expect(localStorage.getItem('mapFilterMinStars')).toBe('4');
     });
 
-    it('replaces an existing minimum when a different star is clicked', () => {
+    it('replaces an existing floor when another is chosen', () => {
       renderMap();
-      fireEvent.click(screen.getByTestId('star-filter-2'));
-      fireEvent.click(screen.getByTestId('star-filter-5'));
-      expect(localStorage.getItem('mapFilterMinStars')).toBe('5');
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-      // 1–4 should no longer be highlighted when minimum is 5
-      for (let s = 1; s <= 4; s++) {
-        expect(screen.getByTestId(`star-filter-${s}`).className).not.toMatch(/\bon\b/);
-      }
+      fireEvent.click(screen.getByTestId('star-filter-4'));
+      fireEvent.click(screen.getByTestId('star-filter-1'));
+      expect(pressed()).toEqual([1]);
+      expect(localStorage.getItem('mapFilterMinStars')).toBe('1');
     });
 
-    it('keeps the minimum when the same star is clicked again (threshold no longer toggles off)', () => {
+    it('keeps the floor when it is chosen again (it never toggles off)', () => {
       renderMap();
       fireEvent.click(screen.getByTestId('star-filter-4'));
       fireEvent.click(screen.getByTestId('star-filter-4'));
-      // Threshold stays at 4 — still persisted and still highlighted (4 and above).
+      expect(pressed()).toEqual([4]);
       expect(localStorage.getItem('mapFilterMinStars')).toBe('4');
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).not.toMatch(/\bon\b/);
     });
   });
 
@@ -316,28 +302,23 @@ describe('MapView star filter — localStorage persistence', () => {
       expect(screen.queryByTestId('clear-all-filters')).not.toBeInTheDocument();
     });
 
-    it('appears when a non-default star threshold is active', () => {
+    it('appears when a non-default floor is active', () => {
       renderMap();
-      fireEvent.click(screen.getByTestId('star-filter-5'));
+      fireEvent.click(screen.getByTestId('star-filter-4'));
       expect(screen.getByTestId('clear-all-filters')).toBeInTheDocument();
     });
 
-    it('resets the threshold back to the default 3★+ on click', () => {
+    it('puts the default floor back on click', () => {
       renderMap();
-      fireEvent.click(screen.getByTestId('star-filter-5'));
+      fireEvent.click(screen.getByTestId('star-filter-4'));
       fireEvent.click(screen.getByTestId('clear-all-filters'));
-      // Back to the default 3★+ threshold — 3/4/5 highlighted, 1/2 not.
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
+      expect(pressed()).toEqual([3]);
     });
 
     it('removes mapFilterMinStars from localStorage on click', () => {
       renderMap();
       // Select a non-default threshold so the Clear button appears, then clear it.
-      fireEvent.click(screen.getByTestId('star-filter-5'));
+      fireEvent.click(screen.getByTestId('star-filter-4'));
       fireEvent.click(screen.getByTestId('clear-all-filters'));
       expect(localStorage.getItem('mapFilterMinStars')).toBeNull();
     });
@@ -352,7 +333,7 @@ describe('MapView star filter — localStorage persistence', () => {
       expect(localStorage.getItem('mapFilterMinStars')).toBeNull();
     });
 
-    it('puts the page on the 3★+ default too, not only the saved value', () => {
+    it('puts the page on the Maybe and up default too, not only the saved value', () => {
       // ⚠️ A storage check passes for a floor with no value as well, so this one reads the page. The
       // reset that ran when aurora became unavailable wrote a null floor, and no test read the floor
       // it left (`MapViewAuroraUnavailableFloor.test.jsx` covers that route now). What this pins — an
@@ -370,11 +351,9 @@ describe('MapView star filter — localStorage persistence', () => {
       expect(chip).toHaveAccessibleName('Filters');
       fireEvent.click(chip);
 
-      // The buttons either side of the floor, so this holds whichever pressed contract the group
-      // settles on: every star at or above the floor, or the floor's own star alone.
       const floor = within(screen.getByRole('group', { name: 'Minimum rating' }));
-      expect(floor.getByRole('button', { name: '2★+' })).toHaveAttribute('aria-pressed', 'false');
-      expect(floor.getByRole('button', { name: '3★+' })).toHaveAttribute('aria-pressed', 'true');
+      // The switch landed on a sunrise, so the floors are still words.
+      expect(floor.getByRole('button', { name: 'Maybe and up' })).toHaveAttribute('aria-pressed', 'true');
     });
   });
 });
@@ -462,28 +441,29 @@ describe('MapView stand-down filter pill', () => {
   });
 });
 
-// The exact rgb each pill must render: the score ramp's own colour at that whole star (the star-filter swatch is one of
-// the map surfaces that paints from the ramp). JSDOM normalises hex to "rgb(r, g, b)" in element.style.backgroundColor,
-// so these assertions catch colour swaps; the ramp owns the values, so a palette change does not touch this file.
-const EXPECTED_DOT_RGB = Object.fromEntries([1, 2, 3, 4, 5].map((star) => [star, cssRgb(rampFor('dark').hex(star))]));
-
+// The exact rgb each mark must render: the score ramp's own colour at that floor (the filter's mark is one of the map
+// surfaces that paints from the ramp). JSDOM normalises hex to "rgb(r, g, b)", so this catches colour swaps; the ramp
+// owns the values, so a palette change does not touch this file.
 function getDot(pill) {
   return pill.querySelector('span[aria-hidden="true"]');
 }
 
-describe('MapView rating pill coloured dots — exact ramp colours', () => {
+describe('MapView rating floor marks — shape and exact ramp colour', () => {
   beforeEach(() => {
     mockRole = 'ADMIN';
     localStorage.clear();
   });
 
-  it.each([1, 2, 3, 4, 5])('star pill %s has exact ramp dot colour', (star) => {
+  it.each([[3, 'maybe'], [4, 'worth-it']])('floor %s wears the %s mark in its ramp colour', (floor, mark) => {
     renderMap();
-    const dot = getDot(screen.getByTestId(`star-filter-${star}`));
-    expect(dot).not.toBeNull();
-    expect(dot.style.backgroundColor).toBe(EXPECTED_DOT_RGB[star]);
-    expect(dot.style.width).toBe('8px');
-    expect(dot.style.height).toBe('8px');
+    const drawn = screen.getByTestId(`star-filter-${floor}`).querySelector('svg');
+    expect(drawn).toHaveAttribute('data-mark', mark);
+    expect(drawn.style.color).toBe(cssRgb(rampFor('dark').hex(floor)));
+  });
+
+  it('gives Any no mark', () => {
+    renderMap();
+    expect(screen.getByTestId('star-filter-1').querySelector('svg')).toBeNull();
   });
 
   it('stand-down pill is keyed with the Legend panel\'s hatch swatch, not a per-location colour dot', () => {
@@ -511,13 +491,6 @@ describe('MapView rating pill coloured dots — exact ramp colours', () => {
     // React serialises border shorthand into one inline style; assert it contains dashed
     const style = dot.getAttribute('style') ?? '';
     expect(style).toMatch(/1px dashed/);
-  });
-
-  it('star pill label text is the star number followed by ★', () => {
-    renderMap();
-    for (let s = 1; s <= 5; s++) {
-      expect(screen.getByTestId(`star-filter-${s}`).textContent).toContain(`${s}★`);
-    }
   });
 
   it('stand-down pill text is "— stand-down" (em dash + word)', () => {

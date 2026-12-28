@@ -2,7 +2,7 @@
 import { heatSpotKey } from './heatSpots.js';
 import { isDarkSkyLocation } from './locationPredicates.js';
 import { ANY_TIER_ID, tierById } from './reachLens.js';
-import { ANY_TYPE_ID, browseSpots } from './windowSpotBrowse.js';
+import { ANY_TYPE_ID, browseSpots, listedSpots } from './windowSpotBrowse.js';
 import { placesOf } from './windowFirstSpots.js';
 import { foreignModalOver } from './mapForeignModal.js';
 
@@ -40,7 +40,7 @@ function mapListSpotCount(args) {
   const { selectedCard, minStars, effectiveDriveTimeFilter } = args;
   if (!selectedCard) return 0;
   const keys = mapListScopeKeys(args);
-  const inScope = (selectedCard.allSpots || []).filter((spot) => keys.has(
+  const inScope = listedSpots(selectedCard, true).filter((spot) => keys.has(
     heatSpotKey({ id: spot.locationId, name: spot.locationName }),
   ));
   return placesOf(browseSpots({
@@ -71,8 +71,9 @@ function pressMapList(args) {
     spotKeys: mapListScopeKeys(args),
     // The places inside the picked-out warning, so the list can put them first under their own heading.
     warnIds: warnApplies ? (warnCoverage?.ids ?? null) : null,
-    // The Map's minimum is 1 to 5 stars, passed exactly: the sheet resolves '1' and '2' as well as its own steps.
+    // The stored floor, already one of the filters' three; the sheet reads Any's '1' as no floor.
     floorId: String(minStars),
+    ratedOnly: true,
     tierId: mapListTierId(effectiveDriveTimeFilter),
     onPick: (spot) => selectMapLocation(askPlaceName(spot.locationId, spot.locationName)),
   });

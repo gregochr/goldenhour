@@ -40,6 +40,7 @@ instead of leaving him to translate a score. The app already has the three words
   last night". Stronger wording is for two stars or more.
 - **R9.** The last change of word is worked out from the whole served history, not the last change of star. Otherwise
   3★ to 5★ to 4★ would hide the move from Maybe to Worth it.
+  A slide one star at a time of two stars or more names where it began ("Poor, down from Worth it since last night").
 
 ### Order and filters
 - **R10.** Lists and map labels keep today's order: hidden rating first, then drive time. Nearest first was rejected (§5).
@@ -54,7 +55,8 @@ instead of leaving him to translate a score. The app already has the three words
 aurora and astro nights, "How was it?", past windows and the history graph should move to words too. Do not change them before.
 
 ### Throughout
-- **R14.** Every word lives in one frontend file, with any sentence built from it, so "Worth it" can become "Go" in one edit.
+- **R14.** Every word lives in one frontend file, with the sentences built from it beside it (`utils/verdictSentences.js`,
+  apart so that the first load does not carry them), so "Worth it" can become "Go" in one edit.
   Not a runtime setting. Tests read the words from that file, and one test fails if the guide's words differ from it.
   The words of R2, R4 and R5 (Standout; Strong, Moderate, Weak; Good, Off) belong in the same file,
   `utils/verdictWords.js`.

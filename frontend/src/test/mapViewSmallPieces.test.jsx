@@ -371,7 +371,7 @@ describe('MapScreen\'s Best fact giving way', () => {
   }
 
   const BEST = {
-    rating: 4, text: 'Infinity Bridge', withheld: false, within: '2h 30min', spoken: 'best Infinity Bridge, within 2h 30min',
+    text: 'best 4★ Infinity Bridge', withheld: false, within: '2h 30min', spoken: 'best Infinity Bridge, within 2h 30min',
   };
   const within = () => document.querySelector('[data-tight-extra]');
   const headWidths = (scroll, client) => {
@@ -449,7 +449,7 @@ describe('MapScreen\'s Best fact giving way', () => {
   it('has no reach part for a withheld pick', () => {
     render(
       <MapScreen open {...props()}>
-        <Publisher best={{ text: 'no clear pick', withheld: true, within: '45 min', spoken: 'Best, no clear pick' }} />
+        <Publisher best={{ text: 'best: no clear pick', withheld: true, within: '45 min', spoken: 'Best, no clear pick' }} />
       </MapScreen>,
     );
     expect(document.querySelector('[data-tight-head]').textContent).toBe('best: no clear pick');

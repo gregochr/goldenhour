@@ -137,9 +137,9 @@ describe('who asks', () => {
 });
 
 describe('the first view', () => {
-  it('gives the window\'s name up to "4★ until last night", keeping the confidence', async () => {
+  it('gives the window\'s name up to "slipped slightly since last night", keeping the confidence', async () => {
     await mount(panel());
-    expect(line()).toHaveTextContent('4★ until last night · medium confidence');
+    expect(line()).toHaveTextContent('slipped slightly since last night · medium confidence');
     // The window's name stays for a screen reader, read before the new words.
     expect(line().querySelector('.sr-only').textContent).toBe('sunset Mon 21:10, ');
   });
@@ -213,7 +213,7 @@ describe('the full view', () => {
     await mount(panel());
     expect(screen.getByRole('heading', { name: 'How it\'s changed' })).toBeInTheDocument();
     expect(screen.getByTestId('map-callout-moved-sentence').textContent)
-      .toBe('3★ now, 4★ before. A one-star change is common.');
+      .toBe('Maybe, slipped slightly since last night.');
     expect(screen.getByRole('img', { name: /^Rating at each forecast: 4★ on Fri at 13:00, 3★ last night at 02:00\.$/ }))
       .toBeInTheDocument();
     expect(screen.getByTestId('map-callout-moved-why').textContent)
@@ -310,7 +310,7 @@ describe('when the pill and the last point disagree', () => {
     fetchForecastHistory.mockResolvedValueOnce({ points: [rated(AT, 4)], move: null, reason: null });
     await mount(panel());
     expect(fetchForecastHistory).toHaveBeenCalledTimes(2);
-    expect(screen.getByTestId('map-callout-moved-sentence')).toHaveTextContent('3★ now');
+    expect(screen.getByTestId('map-callout-moved-sentence')).toHaveTextContent('Maybe, slipped slightly');
   });
 
   it('draws nothing, and stops asking, when it still disagrees', async () => {

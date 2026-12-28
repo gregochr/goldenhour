@@ -157,19 +157,33 @@ describe('MapWindowPanel — the region rows', () => {
     const rows = screen.getAllByTestId('wf-win-panel-row');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('The Lakes');
-    expect(within(rows[0]).getByTestId('wf-win-panel-stat')).toHaveTextContent('1h 35min · 4 of 9 at 4★+');
-    // ⚠️ …and the star has a spoken alternative, because NVDA at its default symbol level does not
-    // speak U+2605 — "4 of 9 at 4 plus" strips the unit and leaves a dangling plus.
-    expect(within(rows[0]).getByTestId('wf-win-panel-stat').textContent).toContain('stars or better');
+    expect(within(rows[0]).getByTestId('wf-win-panel-stat')).toHaveTextContent('1h 35min · 4 of 9 places');
     expect(within(rows[0]).getByTestId('wf-win-panel-word')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
-    expect(within(rows[0]).getByTestId('wf-win-panel-best')).toHaveTextContent('5★ best');
+    expect(within(rows[0]).getByTestId('wf-win-panel-best')).toHaveTextContent('best Worth it, Standout');
+  });
+
+  it('counts "worth it" by name beside any other word, and names a best only where it adds to that word', () => {
+    renderPanel({ rows: [{ ...REGIONS[0], tier: 'MAYBE', verdictLabel: 'Maybe', bestRating: 3 }] });
+
+    expect(screen.getByTestId('wf-win-panel-stat')).toHaveTextContent('4 of 9 worth it');
+    expect(screen.getByTestId('wf-win-panel-best').textContent).toBe('');
+  });
+
+  it('keeps stars, the star count and its spoken unit on a past window', () => {
+    renderPanel({ row: { ...ROW, past: true } });
+
+    const [first] = screen.getAllByTestId('wf-win-panel-row');
+    // NVDA at its default symbol level does not speak U+2605, so the unit is spoken beside the glyph.
+    expect(within(first).getByTestId('wf-win-panel-stat').textContent)
+      .toBe('1h 35min · 4 of 9 at 4★+ stars or better');
+    expect(within(first).getByTestId('wf-win-panel-best')).toHaveTextContent('5★ best');
   });
 
   it('omits the drive entirely where none is measured — never a zero', () => {
     renderPanel();
 
     const stat = within(screen.getAllByTestId('wf-win-panel-row')[1]).getByTestId('wf-win-panel-stat');
-    expect(stat).toHaveTextContent('0 of 3 at 4★+');
+    expect(stat).toHaveTextContent('0 of 3 worth it');
     expect(stat.textContent).not.toMatch(/·/);
   });
 

@@ -60,7 +60,7 @@ const mounts = { count: 0, unmounts: 0 };
 
 /** The best star the stub publishes is 4★ while the window's own best would be 5★: the header must read the former. */
 const BEST_NAMED = {
-  rating: 4, text: 'Sycamore Gap', withheld: false, within: '45 min', spoken: 'best Sycamore Gap, 4 stars, within 45 min',
+  text: 'best 4★ Sycamore Gap', withheld: false, within: '45 min', spoken: 'best Sycamore Gap, 4 stars, within 45 min',
 };
 /** What the stub publishes this test; reset in `beforeEach`. */
 const published = {
@@ -238,7 +238,7 @@ describe('opening the view', () => {
 
   it('says "no clear pick" in the muted class for a withheld best, with no star', async () => {
     published.best = {
-      rating: null, text: 'no clear pick', withheld: true, within: null, spoken: 'Best, no clear pick: the top rating here is well above the places around it',
+      text: 'best: no clear pick', withheld: true, within: null, spoken: 'Best, no clear pick: the top rating here is well above the places around it',
     };
     mount();
     await openView();
@@ -257,7 +257,7 @@ describe('opening the view', () => {
 
   it('a Lite reader\'s best names their own sub-region place with no reach clause', async () => {
     published.best = {
-      rating: 3, text: 'Bamburgh', withheld: false, within: null, spoken: 'best Bamburgh, 3 stars',
+      text: 'best 3★ Bamburgh', withheld: false, within: null, spoken: 'best Bamburgh, 3 stars',
     };
     mount();
     await openView();

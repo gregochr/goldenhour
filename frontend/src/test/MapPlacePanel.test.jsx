@@ -240,7 +240,7 @@ describe('MapPlacePanel, the verdict line (K3, section 6 #5)', () => {
     const verdict = screen.getByTestId('map-callout-verdict');
     expect(verdict).toHaveClass('wf-place-verdict');
     expect(verdict.style.background).toBe('');
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`4★ ${VERDICT_WORDS.WORTH_IT}`);
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
     expect(screen.getByTestId('map-callout-when')).toHaveTextContent(/^sunset Mon 21:10$/);
     // The badge comes first, the context word after it.
     expect(verdict.firstElementChild).toBe(screen.getByTestId('map-callout-score'));

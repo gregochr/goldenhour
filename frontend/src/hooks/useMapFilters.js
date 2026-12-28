@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { readMapFilter, writeMapFilter, clearMapFilter } from '../utils/mapFilterStorage.js';
+import { normaliseFloor } from '../utils/ratingFace.js';
 
 const MIN_STARS_KEY = 'mapFilterMinStars';
 const SHOW_STAND_DOWN_KEY = 'mapFilterShowStandDown';
@@ -10,12 +11,12 @@ export const DEFAULT_MIN_STARS = 3;
 function readInitialMinStars() {
   const saved = readMapFilter(MIN_STARS_KEY);
   const n = saved !== null ? Number.parseInt(saved, 10) : Number.NaN;
-  return Number.isFinite(n) && n >= 1 && n <= 5 ? n : DEFAULT_MIN_STARS;
+  return Number.isFinite(n) && n >= 1 && n <= 5 ? normaliseFloor(n) : DEFAULT_MIN_STARS;
 }
 
 /**
  * The map's reader filters and the two of them that persist: the place-type set, the rating floor
- * (`mapFilterMinStars`, a true "this and above" control that always holds a value), the unrated
+ * (`mapFilterMinStars`, one of the three "this and above" floors, `ratingFace.FLOORS`), the unrated
  * switch, the admin stand-down lens (`mapFilterShowStandDown`, '1' when on) and the dark-sky toggle.
  * Owns the state and the storage; the derived memos that read the values stay in `MapView`.
  *
@@ -29,15 +30,16 @@ export function useMapFilters() {
   const [showStandDown, setShowStandDown] = useState(() => readMapFilter(SHOW_STAND_DOWN_KEY) === '1');
   const [darkSkyFilter, setDarkSkyFilter] = useState(false);
 
-  /** Sets the floor and persists it. */
+  /** Sets the floor and persists it. Every way in goes through {@link normaliseFloor}, so a door cannot set a 2 or a 5. */
   const setMinStarsPersisted = useCallback((n) => {
-    setMinStars(n);
-    writeMapFilter(MIN_STARS_KEY, String(n));
+    const floor = normaliseFloor(n);
+    setMinStars(floor);
+    writeMapFilter(MIN_STARS_KEY, String(floor));
   }, []);
 
   /** Sets the floor for this session only; storage is untouched. */
   const setMinStarsInMemory = useCallback((n) => {
-    setMinStars(n);
+    setMinStars(normaliseFloor(n));
   }, []);
 
   /** Back to the default floor, and forgets the saved one. */

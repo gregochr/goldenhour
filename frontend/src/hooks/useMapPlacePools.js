@@ -7,10 +7,12 @@ import { isDarkSkyLocation } from '../utils/locationPredicates.js';
 import { isWildlifeOnly } from '../utils/locationTypes.js';
 import { HIGH_WATER } from '../utils/mapEvents.js';
 import { isGatedIn } from '../utils/pickScope.js';
+import { WORTH_IT_FLOOR } from '../utils/ratingFace.js';
 
 /** The places of the chosen types, and whether any is stood down or unrated. */
 function useTypeFiltered({
   activeTypeFilters, locations, eventType, isStandDownLocation, getRatingForLocation, getTideOnLightForLocation,
+  minStars,
 }) {
   // Filter logic: type filters and rating filters are both AND-ed.
   // Within each filter group, any match passes (OR).
@@ -26,13 +28,14 @@ function useTypeFiltered({
   const hasStandDown = typeFiltered.some((loc) => isStandDownLocation(loc));
   // ⚠️ Excludes a coastal location with a served tide fact (tide-window-plan.md §3 T4 item 1): it
   // is not "unknown" — it carries a served miss — so it must not make the admin "unknown" toggle
-  // read as actionable, nor be the thing that toggle's title claims exists to reveal. `visibleLocations` below already lets it through the rating stage
-  // unconditionally; this just stops it also being counted as the OTHER kind of absence.
+  // read as actionable, nor be the thing that toggle's title claims exists to reveal. `visibleLocations` below already
+  // lets it through the rating stage (below the Worth it floor); this just stops it also being counted as the OTHER
+  // kind of absence. Under Worth it such a place is hidden, so the toggle does reveal it.
   // False on the daylight High-water row: every place is unrated there by design, so the admin "unknown"
   // toggle would look actionable and reveal nothing.
   const hasUnrated = eventType !== HIGH_WATER && typeFiltered.some((loc) => (
     !isStandDownLocation(loc) && getRatingForLocation(loc) == null
-    && !getTideOnLightForLocation(loc)
+    && !(minStars < WORTH_IT_FLOOR && getTideOnLightForLocation(loc))
   ));
 
   return {
@@ -64,7 +67,8 @@ function useVisibleLocations({
       // Tide-window increment (T4, tide-window-plan.md §3 T4 item 1): a coastal slot with a
       // served tide fact — aligned or not, or RATED (the weather-stood-down-then-rated
       // path, §1 #3, which can land a real 1–2★) — passes the rating stage WHATEVER that rating
-      // is, before either the null-rating branch below or the ordinary star floor at the foot of
+      // is (except under Worth it, where a place must earn it on its rating: the filter would otherwise show
+      // Poor places), before either the null-rating branch below or the ordinary star floor at the foot of
       // this callback. It is withheld or answered for a STATED reason, never "nothing scored
       // yet"; type, drive, dark-sky, scope and `focus` (below and in the caller) still narrow it
       // like anything else (plan §5 #9).
@@ -89,7 +93,7 @@ function useVisibleLocations({
       // not itself the tide gate (e.g. a still-rated-elsewhere miss that happens to read null
       // for this window). Reading `.gated` here would leave such a slot behind the "unknown"
       // toggle regardless, which is the exact defect this item exists to fix.
-      if (getTideOnLightForLocation(loc)) return true;
+      if (minStars < WORTH_IT_FLOOR && getTideOnLightForLocation(loc)) return true;
       const types = loc.locationType ?? [];
       const isPureWildlife = isWildlifeOnly(types);
       const rating = getRatingForLocation(loc);
@@ -261,6 +265,7 @@ export function useMapPlacePools({
     typeFiltered, hasStandDown, hasUnrated,
   } = useTypeFiltered({
     activeTypeFilters, locations, eventType, isStandDownLocation, getRatingForLocation, getTideOnLightForLocation,
+    minStars,
   });
   const visibleLocations = useVisibleLocations({
     typeFiltered, focusLensNames, activeStates, isStandDownLocation, showStandDown, getTideOnLightForLocation,

@@ -29,16 +29,12 @@ const EVERY_ROW = [
   `    div.wf-filters-row`,
   `      span.wf-filters-key ["Minimum rating"]`,
   `      div.wf-seg [role=group aria-label=Minimum rating]`,
-  `        button.wf-seg-btn [data-testid=star-filter-1 type=button aria-pressed=false title=Show 1★ and above] ["1","★","+"]`,
-  `          span.wf-filters-dot [aria-hidden=true style=width: 8px; height: 8px; background-color: rgb(43, 58, 75);]`,
-  `        button.wf-seg-btn [data-testid=star-filter-2 type=button aria-pressed=false title=Show 2★ and above] ["2","★","+"]`,
-  `          span.wf-filters-dot [aria-hidden=true style=width: 8px; height: 8px; background-color: rgb(51, 71, 92);]`,
-  `        button.wf-seg-btn.on [data-testid=star-filter-3 type=button aria-pressed=true title=Show 3★ and above] ["3","★","+"]`,
-  `          span.wf-filters-dot [aria-hidden=true style=width: 8px; height: 8px; background-color: rgb(196, 136, 58);]`,
-  `        button.wf-seg-btn.on [data-testid=star-filter-4 type=button aria-pressed=true title=Show 4★ and above] ["4","★","+"]`,
-  `          span.wf-filters-dot [aria-hidden=true style=width: 8px; height: 8px; background-color: rgb(255, 165, 68);]`,
-  `        button.wf-seg-btn.on [data-testid=star-filter-5 type=button aria-pressed=true title=Show 5★ and above] ["5","★"]`,
-  `          span.wf-filters-dot [aria-hidden=true style=width: 8px; height: 8px; background-color: rgb(255, 210, 122);]`,
+  `        button.wf-seg-btn [data-testid=star-filter-1 type=button aria-pressed=false] ["1★+"]`,
+  `          i.wf-filters-dot.wf-filters-dot-key [aria-hidden=true style=background: rgb(43, 58, 75);]`,
+  `        button.wf-seg-btn.on [data-testid=star-filter-3 type=button aria-pressed=true] ["3★+"]`,
+  `          i.wf-filters-dot.wf-filters-dot-key [aria-hidden=true style=background: rgb(196, 136, 58);]`,
+  `        button.wf-seg-btn [data-testid=star-filter-4 type=button aria-pressed=false] ["4★+"]`,
+  `          i.wf-filters-dot.wf-filters-dot-key [aria-hidden=true style=background: rgb(255, 165, 68);]`,
   `      div.wf-filters-admin-row`,
   `        span.wf-filters-admin-tag ["Admin"]`,
   `        button.wf-filters-chip-btn [data-testid=star-filter-standdown type=button title=Show stand-down locations] ["— stand-down"]`,
@@ -202,11 +198,11 @@ describe('FiltersPopover — rows by role and state', () => {
     expect(screen.getByTestId('drive-time-filter-group').className).toBe('wf-seg');
   });
 
-  it.each([1, 2, 3, 4, 5])('presses every star from %i up', (min) => {
+  it.each([1, 3, 4])('presses the floor of %i alone', (min) => {
     show({ minStars: min });
 
     expect(row('Minimum rating').map((b) => b.split('|').slice(2).join('|'))).toEqual(
-      [1, 2, 3, 4, 5].map((s) => (s >= min ? 'true|enabled|on' : 'false|enabled|off')),
+      [1, 3, 4].map((floor) => (floor === min ? 'true|enabled|on' : 'false|enabled|off')),
     );
   });
 
@@ -326,7 +322,7 @@ describe('FiltersPopover — what each control calls', () => {
     });
     render(<FiltersPopover {...props} />);
 
-    [1, 5].forEach((star) => press(`star-filter-${star}`));
+    [1, 4].forEach((floor) => press(`star-filter-${floor}`));
     press('star-filter-standdown');
     press('star-filter-unrated');
     press('location-type-filter-WOODLAND');
@@ -340,7 +336,7 @@ describe('FiltersPopover — what each control calls', () => {
     press('wf-filters-door-lens-clear');
     press('clear-all-filters');
 
-    expect(props.onSelectMinStars.mock.calls).toEqual([[1], [5]]);
+    expect(props.onSelectMinStars.mock.calls).toEqual([[1], [4]]);
     expect(props.onToggleStandDown).toHaveBeenCalledTimes(1);
     expect(props.onToggleUnrated).toHaveBeenCalledTimes(1);
     expect(props.onToggleType.mock.calls).toEqual([['WOODLAND'], ['BLUEBELL']]);

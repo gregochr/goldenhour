@@ -159,6 +159,7 @@ FiltersPopover.propTypes = {
   onOpenChange: PropTypes.func.isRequired,
   minStars: PropTypes.number.isRequired,
   onSelectMinStars: PropTypes.func.isRequired,
+  words: PropTypes.bool,
   activeTypeFilters: PropTypes.instanceOf(Set).isRequired,
   onToggleType: PropTypes.func.isRequired,
   subjectChips: PropTypes.arrayOf(PropTypes.array).isRequired,

@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
 import { pinnedNow, pinnedUkToday } from './pinned-clock.js';
+import { verdictWord } from '../../../utils/verdictWord.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../../../utils/verdictWords.js';
 
 /**
  * The smoke suite's shared fixture (docs/engineering/engineering-gaps-plan.md, Phases 2 and 3a.1).
@@ -173,8 +175,19 @@ export const test = base.extend({
 // Helpers shared by the seeded journeys
 // ---------------------------------------------------------------------------------------------------------
 
-/** A chip's accessible name is "{name}, {n} star" plus an optional ", ..." clause. Seeded names carry no ", ". */
-export const CHIP_NAME = /^(.+?), (\d) star(?:,|$)/;
+/**
+ * A chip's accessible name is "{name}, {its rating}" plus optional ", ..." clauses: the verdict word on a sunrise or
+ * sunset still to come, "{n} star" on a night or a past window. Seeded names carry no ", ".
+ */
+const CHIP_NAME = new RegExp(`^(.+?), (${Object.values(VERDICT_WORDS).join('|')}|\\d star)(?:,|$)`);
+
+/** The name and the spoken rating in a chip's accessible name; throws, naming the label, where it is not one. */
+export function readChipName(label) {
+  const match = CHIP_NAME.exec(label);
+  if (!match) throw new Error(`Not a map chip's rated name: ${JSON.stringify(label)}`);
+  const [, name, said] = match;
+  return { name, said };
+}
 
 /** A Lite reader's chip for a place outside their picks: "{name}, outside your sub-regions" (no star). */
 export const OUTSIDE_CHIP = /^(.+?), outside your sub-regions$/;
@@ -303,6 +316,16 @@ export function starsOf(rows, evId) {
 }
 
 /**
+ * What the place card prints for a sunrise or sunset still to come that the server rated {@code rating}.
+ *
+ * @param {number} rating 1 to 5
+ * @returns {string}
+ */
+export function verdictText(rating) {
+  return rating === 5 ? `${verdictWord(rating)} ${STANDOUT_WORD}` : verdictWord(rating);
+}
+
+/**
  * Opens the ☰ menu and waits for its rows. The menu is one mount at every width (one-screen-plan.md D9, D14).
  *
  * @param {import('@playwright/test').Page} page
@@ -390,9 +413,12 @@ export async function stubGuideFrame(page, hygiene) {
   });
 }
 
-/** The chips a reader can see now (hidden and culled chips stay in the DOM but not in the role tree). */
+/**
+ * The rated chips a reader can see now (hidden and culled chips stay in the DOM but not in the role tree). Scoped to
+ * chips: a "Your places" button under the view is named "{name}, {its word}" too.
+ */
 export function visibleChips(page) {
-  return page.getByRole('button', { name: CHIP_NAME });
+  return page.getByTestId('map-label-chip').and(page.getByRole('button', { name: CHIP_NAME }));
 }
 
 /**
@@ -445,16 +471,17 @@ export async function closeMapView(page) {
 }
 
 /**
- * Every visible chip as `{name, star}`.
+ * Every visible chip as `{name, star, said}`: the star is the chip's `data-rating`, `said` the rating its name speaks.
  *
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<Array<{name: string, star: number}>>}
+ * @returns {Promise<Array<{name: string, star: number, said: string}>>}
  */
 export async function chipStars(page) {
-  const labels = await visibleChips(page).evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
-  return labels.map((label) => {
-    const [, name, star] = CHIP_NAME.exec(label);
-    return { name, star: Number(star) };
+  const chips = await visibleChips(page).evaluateAll((els) => els.map((el) => (
+    [el.getAttribute('aria-label'), el.getAttribute('data-rating')])));
+  return chips.map(([label, rating]) => {
+    const { name, said } = readChipName(label);
+    return { name, star: Number(rating), said };
   });
 }
 

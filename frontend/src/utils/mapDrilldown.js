@@ -6,9 +6,11 @@ import { formatDriveDuration } from './briefingDisplay.js';
 import { eventInstantOf, lookupForWindow } from './locationSheet.js';
 import { calloutLeaveBy } from './mapCallout.js';
 import { tierOf } from './mapTideFit.js';
+import { forecastFor } from './locationTypes.js';
 import { shapedTierRank } from './mapVerdict.js';
 import { compareNames } from './pickGeography.js';
-import { everyRegionPoorSentence, NO_NIGHT_VERDICT_SENTENCE, regionsPoorSentence } from './verdictWords.js';
+import { everyRegionPoorSentence, NO_NIGHT_VERDICT_SENTENCE, regionsPoorSentence } from './verdictSentences.js';
+import { worthItCount } from './verdictWords.js';
 
 /**
  * The Map tab's drilldown — window → regions (map-landing-plan.md §3 L5,
@@ -150,7 +152,12 @@ export function buildPanelRegionRows({
   // <p>`=== false` rather than `!skySubject`: `skySubject` is set on every spot `buildHeatSpots`
   // emits, so an absent field means a shape this function has not seen, and counting it keeps the
   // pre-existing behaviour rather than silently emptying a region.
-  const scoreable = (Array.isArray(spots) ? spots : []).filter((s) => s?.skySubject !== false);
+  //
+  // A place never forecast for this event (sunset-only, in a sunrise window) is left out too: it can never be
+  // worth it here, and the server's own place count leaves it out.
+  const scoreable = (Array.isArray(spots) ? spots : []).filter(
+    (s) => s?.skySubject !== false && forecastFor(s?.solarEventType, targetType),
+  );
 
   // ⚠️ No pre-filter on region. A review lens measured that one was a dead guard: this map is keyed
   // by region name and read only at `minutes.get(name)` for names already in scope, so out-of-scope
@@ -159,7 +166,7 @@ export function buildPanelRegionRows({
   const minutes = regionDriveMinutes(scoreable, driveMap);
 
   const places = countPlaces(scoreable, inScope);
-  const strong = countStrong(points, inScope);
+  const strong = countStrong(points, inScope, new Set(scoreable.map((s) => s?.id)));
 
   const rows = [];
   if (!index || !date || !targetType) return rows;
@@ -192,13 +199,13 @@ function countPlaces(scoreable, inScope) {
 /**
  * The window's own scores at {@link PANEL_STAR_FLOOR} or better, bucketed by the region name the points already
  * carry ({@code rid} and {@code regionName} are set from one value in {@code heatSpots.js}; the points keep only
- * {@code rid}).
+ * {@code rid}). Only places in {@code scoreableIds} count, so the figure never exceeds the places it is out of.
  */
-function countStrong(points, inScope) {
+function countStrong(points, inScope, scoreableIds) {
   const strong = new Map();
   for (const point of Array.isArray(points) ? points : []) {
     const name = point?.rid;
-    if (!name || !inScope.has(name)) continue;
+    if (!name || !inScope.has(name) || !scoreableIds.has(point.id)) continue;
     const score = finite(point.r?.[0]);
     if (score != null && score >= PANEL_STAR_FLOOR) strong.set(name, (strong.get(name) ?? 0) + 1);
   }
@@ -560,7 +567,8 @@ export function buildRegionLocationRows({
 }
 
 /**
- * The region panel's stats line, as segments — `N of M at 4★+ · nearest <drive> · average N★`
+ * The region panel's stats line, as segments — the count, then `nearest <drive>`. Where the window speaks words the
+ * count is {@link worthItCount} and there is no average; a past window keeps `N of M at 4★+ · … · average N★`
  * (map-landing-plan.md §3 L6 step 1).
  *
  * <p><b>Segments rather than one string</b>, for two reasons that are both already this file's
@@ -580,18 +588,24 @@ export function buildRegionLocationRows({
  * number as well as forbidden (map-landing-plan.md §4 #25).
  *
  * @param {?object} row one row from {@link buildPanelRegionRows}
+ * @param {boolean} words whether the window speaks words
  * @returns {Array<{key: string, text: string, glyph: ?string, spoken: ?string}>}
  */
-export function regionStatSegments(row) {
+export function regionStatSegments(row, words) {
   if (!row) return [];
-  const segments = [{
-    key: 'hits',
-    text: `${row.atFourPlus ?? 0} of ${row.placeCount ?? 0} at ${PANEL_STAR_FLOOR}`,
-    glyph: '★+',
-    spoken: ' stars or better',
-  }];
+  const count = row.atFourPlus ?? 0;
+  const total = row.placeCount ?? 0;
+  const segments = [words
+    ? {
+      key: 'hits',
+      // Never "of N places": the region's word is not beside this line.
+      text: worthItCount(count, total, false),
+      glyph: null,
+      spoken: null,
+    }
+    : { key: 'hits', text: `${count} of ${total} at ${PANEL_STAR_FLOOR}`, glyph: '★+', spoken: ' stars or better' }];
   if (row.driveLabel) segments.push({ key: 'near', text: `nearest ${row.driveLabel}`, glyph: null, spoken: null });
-  const mean = finite(row.meanRating);
+  const mean = words ? null : finite(row.meanRating);
   if (mean != null) {
     segments.push({
       key: 'mean',

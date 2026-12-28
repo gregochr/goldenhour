@@ -175,15 +175,15 @@ describe('MapCallout — header and verdict', () => {
 
   it('shows the rounded rating and the SERVED-threshold verdict word, never re-deriving it', async () => {
     await mount({ rating: 4 });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`4★ ${VERDICT_WORDS.WORTH_IT}`);
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
   });
 
   it('reads "Maybe" and "Poor" at the documented thresholds', async () => {
     const { unmount } = await mount({ rating: 3 });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`3★ ${VERDICT_WORDS.MAYBE}`);
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.MAYBE}$`));
     unmount();
     await mount({ rating: 2 });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`2★ ${VERDICT_WORDS.STAND_DOWN}`);
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.STAND_DOWN}$`));
   });
 
   it('shows an honest "Not scored yet" badge once the rating\'s own source has answered', async () => {
@@ -353,7 +353,7 @@ describe('MapCallout — header and verdict', () => {
         rating: 4, ratingKnown: true, scoresKnown: true,
         scoreIndex: buildScoreIndex([scoreRow({ rating: 4, displayVerdict: 'WORTH_IT' })]),
       });
-      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`4★ ${VERDICT_WORDS.WORTH_IT}`);
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
     });
   });
 
@@ -775,7 +775,7 @@ describe('MapCallout — a wildlife hide shows its comfort forecast, not "Not sc
 
   it('⚠️ leaves a rated sky location\'s verdict path alone even when rows are handed in', async () => {
     await mount({ rating: 4, hourlyRows: HOURS });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`4★ ${VERDICT_WORDS.WORTH_IT}`);
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
     expect(screen.queryByTestId('map-callout-comfort')).toBeNull();
   });
 
@@ -928,7 +928,7 @@ describe('MapCallout — a wildlife hide: night windows, the rest of today, the 
       await mount({
         now: new Date('2026-06-12T09:00:00Z'), location: HIDE, rating: 3, ratingKnown: true, hourlyRows: DAY_ROWS,
       });
-      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`3★ ${VERDICT_WORDS.MAYBE}`);
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.MAYBE}$`));
       expect(screen.queryByText('Comfort only')).toBeNull();
       expect(screen.queryByTestId('map-callout-hide-note')).toBeNull();
       expect(screen.getAllByTestId('map-callout-comfort-line').length).toBeGreaterThan(0);

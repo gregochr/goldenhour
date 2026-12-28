@@ -10,6 +10,7 @@
 
 import { RING_MIN_PX, RING_TIERS } from './reachRings.js';
 import { compareText } from './compareText.js';
+import { ratingFace } from './ratingFace.js';
 import {
   chipBudget, chipCandidates, fallbackChipSpots, hasRatedBadge, homeLabelItems, regionLabelItems,
   ringLabelItems, selectedBigSeasFirst, standDownRegionItems, stoodPlaceCandidates, verdictWord,
@@ -467,13 +468,13 @@ export function warnName(label, name, warnCovered) {
  * The attributes of an ordinary location chip and the words a screen reader hears for it.
  *
  * @param {object} args {@code spot}, the selection, whether an answer's picks are on the map, the warning
- *   lens set, and whether the reader bookmarked the place
+ *   lens set, whether the reader bookmarked the place, and {@code words} (the window speaks words)
  * @returns {object} {@code hasRating}, {@code outside}, {@code tideTier}, {@code ariaLabel} and the
  *   {@code data-*} values
  */
 export function placeChipModel(args) {
   const {
-    spot, selectedName, askActive, warnCovered, bookmarked, planned,
+    spot, selectedName, askActive, warnCovered, bookmarked, planned, words,
   } = args;
   const hasRating = Number.isFinite(spot.rating);
   // Outside the reader's sub-regions (the server's `gated`, S5a): a grey dot and the name, no star.
@@ -484,7 +485,8 @@ export function placeChipModel(args) {
   const base = outside
     ? `${spot.name}, ${OUTSIDE_PICKS_WORDS}`
     : [
-      hasRating ? `${spot.name}, ${spot.rating} star` : spot.name,
+      // The word sits straight after the name, where the visible label ends (label in name, WCAG 2.5.3).
+      hasRating ? `${spot.name}, ${words ? ratingFace(spot.rating, true).spoken : `${spot.rating} star`}` : spot.name,
       tideAccessibleClause(tideTier, spot.tideShortfall, spot.tideState, spot.tideTimed),
       bookmarked ? 'bookmarked' : null,
       planned ? 'in your plan' : null,
@@ -589,18 +591,23 @@ export function regionLabelModel(item, view) {
   };
 }
 
+/** A hovered place's rating: its word, or on a night or a past window its stars with the word for that number. */
+function tipRating(rating, words) {
+  if (!Number.isFinite(rating)) return null;
+  return words ? ratingFace(rating, true).spoken : `${rating}★ ${verdictWord(rating)}`;
+}
+
 /**
- * The tooltip's second line: the event, then the place's rating word, or "Outside your sub-regions".
+ * The tooltip's second line: the event, then the place's rating, or "Outside your sub-regions".
  *
  * @param {object} hover the hovered spot
  * @param {string} eventLabel the active event's label
+ * @param {boolean} words whether the window speaks words
  * @returns {string} the line
  */
-export function tipRatingLine(hover, eventLabel) {
-  if (hover.gated === true) return [eventLabel, 'Outside your sub-regions'].filter(Boolean).join(' · ');
-  return [eventLabel, Number.isFinite(hover.rating)
-    ? `${hover.rating}★ ${verdictWord(hover.rating) ?? ''}`.trim() : null]
-    .filter(Boolean).join(' · ');
+export function tipRatingLine(hover, eventLabel, words) {
+  const said = hover.gated === true ? 'Outside your sub-regions' : tipRating(hover.rating, words);
+  return [eventLabel, said].filter(Boolean).join(' · ');
 }
 
 /**

@@ -3,6 +3,10 @@ import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { regionStatSegments, PANEL_STAR_FLOOR } from '../../utils/mapDrilldown.js';
+import RatingText from './RatingText.jsx';
+import VerdictMark from './VerdictMark.jsx';
+import { speaksWords } from '../../utils/ratingFace.js';
+import { VERDICT_WORDS } from '../../utils/verdictWords.js';
 import { glossLead } from '../../utils/regionGloss.js';
 import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
@@ -21,6 +25,7 @@ const OUTSIDE_VISIBLE_WHEN_COLLAPSED = 3;
 
 /** The EV row this panel is about — `utils/mapEvents.js`'s own shape. */
 const ROW_SHAPE = PropTypes.shape({
+  past: PropTypes.bool,
   eventType: PropTypes.string,
   label: PropTypes.string,
   time: PropTypes.string,
@@ -157,9 +162,9 @@ function RegionPanelHead({ row, region, onBack, onClose }) {
 }
 
 /** The stats line: the served segments, or, for a shaped body, what the reader's picks cover. */
-function RegionStats({ region, picks }) {
+function RegionStats({ region, picks, words }) {
   const { shapedNone, shapedSome } = shapeOf(picks);
-  const stats = picks == null ? regionStatSegments(region) : [];
+  const stats = picks == null ? regionStatSegments(region, words) : [];
   return (
     <p className="wf-win-panel-note" data-testid="wf-reg-panel-stats">
       {shapedNone && (
@@ -169,9 +174,14 @@ function RegionStats({ region, picks }) {
       )}
       {shapedSome && (
         <span data-testid="wf-reg-panel-stats-picked">
-          {`${picks.pickedNames.join(', ')} · ${countWord(picks.allowedPlaces, 'place', 'places')} · ${region.atFourPlus} at ${PANEL_STAR_FLOOR}`}
-          <span aria-hidden="true">★+</span>
-          <span className="sr-only"> stars or better</span>
+          {`${picks.pickedNames.join(', ')} · ${countWord(picks.allowedPlaces, 'place', 'places')} · ${region.atFourPlus} `}
+          {words ? VERDICT_WORDS.WORTH_IT.toLowerCase() : (
+            <>
+              {`at ${PANEL_STAR_FLOOR}`}
+              <span aria-hidden="true">★+</span>
+              <span className="sr-only"> stars or better</span>
+            </>
+          )}
         </span>
       )}
       {stats.map((segment, i) => (
@@ -213,8 +223,28 @@ function SubRegionIntro({ regionName, picks, outsideSlot }) {
   );
 }
 
-/** One place, with its drive, departure, tide and stars. A press selects it on the map. */
-function RegionPlaceRow({ spot, ramp, onSelectLocation }) {
+/** A place row's rating: its mark and word, or on a past window its swatch and stars. */
+function PlaceRating({ rating, words, ramp }) {
+  const color = ramp.hex(rating);
+  return (
+    <span className="wf-win-panel-best wf-reg-stars" data-testid="wf-reg-panel-stars">
+      {words ? <VerdictMark rating={rating} color={color} testId="wf-reg-panel-swatch" /> : (
+        <i aria-hidden="true" data-testid="wf-reg-panel-swatch" className="wf-win-panel-swatch" style={{ background: color }} />
+      )}
+      {' '}
+      {words ? <RatingText rating={rating} /> : (
+        <>
+          {rating}
+          <span aria-hidden="true">★</span>
+          <span className="sr-only"> stars</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** One place, with its drive, departure, tide and rating. A press selects it on the map. */
+function RegionPlaceRow({ spot, words, ramp, onSelectLocation }) {
   return (
     <button
       type="button"
@@ -257,18 +287,7 @@ function RegionPlaceRow({ spot, ramp, onSelectLocation }) {
         {spot.leaveTime && spot.leaveDayWord ? ` (${spot.leaveDayWord})` : ''}
       </span>
       {' '}
-      <span className="wf-win-panel-best wf-reg-stars" data-testid="wf-reg-panel-stars">
-        <i
-          aria-hidden="true"
-          data-testid="wf-reg-panel-swatch"
-          className="wf-win-panel-swatch"
-          style={{ background: ramp.hex(spot.rating) }}
-        />
-        {' '}
-        {spot.rating}
-        <span aria-hidden="true">★</span>
-        <span className="sr-only"> stars</span>
-      </span>
+      <PlaceRating rating={spot.rating} words={words} ramp={ramp} />
     </button>
   );
 }
@@ -395,6 +414,7 @@ export default function MapRegionPanel({
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
   const ramp = rampFor(useTheme());
+  const words = speaksWords({ eventType: row?.eventType, past: row?.past });
   const rootRef = useRef(null);
   const [showAllOutside, setShowAllOutside] = useState(false);
   useOutsideDismiss({ open: true, rootRef, onDismiss: onClose });
@@ -446,13 +466,13 @@ export default function MapRegionPanel({
     >
       <RegionPanelHead row={row} region={region} onBack={onBack} onClose={onClose} />
 
-      <RegionStats region={region} picks={picks} />
+      <RegionStats region={region} picks={picks} words={words} />
 
       {shapedNone && <SubRegionIntro regionName={region.name} picks={picks} outsideSlot={outsideSlot} />}
 
       <div className="wf-win-panel-rows">
         {locations.map((spot) => (
-          <RegionPlaceRow key={spot.id ?? spot.name} spot={spot} ramp={ramp} onSelectLocation={onSelectLocation} />
+          <RegionPlaceRow key={spot.id ?? spot.name} spot={spot} words={words} ramp={ramp} onSelectLocation={onSelectLocation} />
         ))}
       </div>
 
@@ -516,13 +536,19 @@ RegionPanelHead.propTypes = {
   onBack: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
 };
-RegionStats.propTypes = { region: REGION_SHAPE.isRequired, picks: PICKS_SHAPE };
+RegionStats.propTypes = { region: REGION_SHAPE.isRequired, picks: PICKS_SHAPE, words: PropTypes.bool.isRequired };
+PlaceRating.propTypes = {
+  rating: PropTypes.number.isRequired,
+  words: PropTypes.bool.isRequired,
+  ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
+};
 SubRegionIntro.propTypes = {
   regionName: PropTypes.string.isRequired,
   picks: PICKS_SHAPE.isRequired,
   outsideSlot: PropTypes.node,
 };
 RegionPlaceRow.propTypes = {
+  words: PropTypes.bool.isRequired,
   spot: SPOT_SHAPE.isRequired,
   ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
   onSelectLocation: PropTypes.func.isRequired,

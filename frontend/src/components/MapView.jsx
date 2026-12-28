@@ -107,6 +107,7 @@ import { useMapField } from '../hooks/useMapField.js';
 import { useMapPlacePools } from '../hooks/useMapPlacePools.js';
 import { useMapRatings } from '../hooks/useMapRatings.js';
 import { useMapHeader } from '../hooks/useMapHeader.js';
+import { speaksWords } from '../utils/ratingFace.js';
 import { useMapViewDoors } from '../hooks/useMapViewDoors.js';
 import { useMapClockTicks, usePastnessTimer } from '../hooks/useMapClockTicks.js';
 import {
@@ -381,6 +382,8 @@ function MapView(props) {
   // `theme`. `MapSurfaceThemeContext` carries it to the painters; `data-map-surface` scopes the CSS-drawn chrome's block.
   const mapSurfaceTheme = isAuroraMode ? 'dark' : theme;
   const isAstroMode = eventType === 'ASTRO';
+  // Sunrise and sunset speak words; a night and a past window keep their stars. One answer, passed to every surface.
+  const ratingWords = speaksWords({ eventType, past: activeWindowPast });
 
   // The heat field's model: the window it paints, its points and whether anything there is rated.
   const field = useMapField({
@@ -618,6 +621,7 @@ function MapView(props) {
     focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
     setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
     getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
+    ratingWords,
   });
 
   // A door that names a night is followed once its row arrives.
@@ -886,7 +890,7 @@ function MapView(props) {
   });
   // What the door narrowed the map by, in words, with the one Clear that lifts it (`buildDoorLens`).
   const { doorLens, doorLensStanding, liftDoorLens } = buildDoorLens({
-    planDoor, dropPlanDoor, filters, clearDoorLens,
+    planDoor, dropPlanDoor, filters, words: ratingWords, clearDoorLens,
     drive: { effectiveDriveTimeFilter, setDriveTimeFilter },
     scope: { jumpFitOverride, resetToMyArea },
     spots: { focusLensNames, findAreaShown, visibleLocations, locations, getRatingForLocation },
@@ -993,7 +997,7 @@ function MapView(props) {
 
   const regionsJumpProps = buildRegionsJumpProps({
     openMapMenu, setOpenMapMenu, jumpRows, jumpToRegion, applyAreaLens, findAreaShown, jumpFitOverride, jumpResetLabel,
-    clearRegionJump,
+    clearRegionJump, ratingWords,
   });
   const filtersPopoverProps = buildFiltersPopoverProps({
     openMapMenu, setOpenMapMenu, minStars, handleMinStarsClick: filters.setMinStarsPersisted, activeTypeFilters,
@@ -1003,6 +1007,7 @@ function MapView(props) {
     isAuroraMode, isAstroMode, showStandDown, toggleShowStandDown: filters.toggleShowStandDown, hasStandDown,
     showUnrated, toggleShowUnrated: filters.toggleShowUnrated,
     hasUnrated, filterActiveCountWithDoor, isMobile, doorLens, scopedOwnCount, scopeOwnCount, clearAllMapFilters,
+    ratingWords,
   });
   const windowControlProps = buildWindowControlProps({
     shaped, auroraAlertNight, auroraAlertLevel, mapEvents, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
@@ -1027,7 +1032,7 @@ function MapView(props) {
     field, night, marks, ratings, camera, frame, tideUpsell, selectionActions, isAuroraMode, isAstroMode, isMobile,
     askActive, panelShown, placePanelOpen, homeGeo, ringsEnabled, zoom, jumpFitOverride, keepViewMark,
     tideUpsellMoveClocks, heat, planHandoff, tappedMark, bounds, activeWindowTier, mapReachMeasured,
-    selectedLocationName, onSelectAskPick, handleSelectAskPick, mapEventLabel, bigSeasChips, chromeTlNonce,
+    selectedLocationName, onSelectAskPick, handleSelectAskPick, mapEventLabel, ratingWords, bigSeasChips, chromeTlNonce,
     // A faded scored toast is no longer an obstacle: the labels are placed again when it goes.
     chromeBlNonce: `${chromeBlNonce}${toastFaded ? 'f' : ''}`,
     openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget, plannedNames,
@@ -1065,11 +1070,12 @@ function MapView(props) {
     shaped, night, nextTwo, noSolarEvent, mapEvents, evVerdicts, openDrilldown, onOpenList, selectedCard,
     mapListSpotCount, pressMapList, canLoadOlder, olderDayNames, loadOlderFromPeek, ratedCounts, auroraDoor,
     filterActiveCountWithDoor, field, unscoredLineShown, unscoredLineText, bigSeasShown, legendPicks, isAuroraMode,
-    isAstroMode,
+    isAstroMode, ratingWords,
   }) : null;
   const bottomLeftProps = buildBottomLeftChromeProps({
     isMobile, chromeBlRef, mapPaneRef, field, skyChips, night, selectedLoc, openMapMenu, setOpenMapMenu,
-    ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode, isAstroMode, bigSeasShown,
+    ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode, isAstroMode, ratingWords,
+    bigSeasShown,
     legendPicks, unscoredLineShown, unscoredLineText, legendCountsProps,
   });
   /* eslint-enable react-hooks/refs */
@@ -1294,6 +1300,7 @@ function MapView(props) {
           isAstroMode={isAstroMode}
           solarWindowOnScreen={solarWindowOnScreen}
           onFadedChange={setToastFaded}
+          words={ratingWords}
         />
 
         {/* The counts moved into the legend popover's footer (Fell F5f). The phone has no popover, so it keeps the

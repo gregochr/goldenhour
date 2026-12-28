@@ -460,9 +460,9 @@ describe('MapView — the lens note carries the retired breadcrumb\'s clauses (o
 
   it('states the rating floor the door carried, and the clause goes when the reader moves the floor (a live claim)', async () => {
     await renderTab({ planHandoff: { ...DOOR_BASE, minRating: 4, nonce: 1 } });
-    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Carrying 4★+');
-    await act(async () => { filtersPopoverCalls.at(-1).onSelectMinStars(5); });
-    expect(filtersPopoverCalls.at(-1).minStars).toBe(5);
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Carrying Worth it');
+    await act(async () => { filtersPopoverCalls.at(-1).onSelectMinStars(3); });
+    expect(filtersPopoverCalls.at(-1).minStars).toBe(3);
     expect(screen.queryByTestId('map-lens-note')).toBeNull();
   });
 
@@ -589,7 +589,7 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
     });
     // The 1★ spot is named by the door but the 4★ floor still decides the pool; the crumb counts
     // the pool actually drawn, so "showing 1 spot" can never outrun the filters.
-    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Carrying 4★+ · showing 1 spot');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Carrying Worth it · showing 1 spot');
     expect(screen.getByTestId('map-lens-note')).not.toHaveTextContent('showing 1 spots');
   });
 

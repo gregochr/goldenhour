@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   ANY_RATING_ID,
-  lensRatingFloorById,
+  ratingFloorById,
   readStoredRatingFloorId,
   writeStoredRatingFloorId,
 } from '../utils/ratingLens.js';
@@ -42,17 +42,14 @@ export default function useRatingLens() {
   const [floorId, setFloorId] = useState(() => readStoredRatingFloorId() ?? ANY_RATING_ID);
 
   const selectFloor = useCallback((id) => {
-    // Validated against what the BAR offers, not the whole vocabulary. The drill-down's 5★ is a
-    // legitimate floor there and one this control cannot draw a pressed chip for, so storing it
-    // would leave the page filtered by a control that looks untouched. The read side rejects it too,
-    // because an older build could have written one.
-    if (!lensRatingFloorById(id)) return;
+    // Never stores an id that is no floor: the page would stay filtered by a control that looks untouched.
+    if (!ratingFloorById(id)) return;
     setFloorId(id);
     writeStoredRatingFloorId(id);
   }, []);
 
   return useMemo(() => {
-    const floor = lensRatingFloorById(floorId);
+    const floor = ratingFloorById(floorId);
     return { floor, floorId, minRating: floor?.min ?? null, selectFloor };
   }, [floorId, selectFloor]);
 }

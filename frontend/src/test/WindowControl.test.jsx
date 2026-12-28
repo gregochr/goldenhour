@@ -262,7 +262,7 @@ describe('WindowControl — the dropdown', () => {
     expect(rows[0]).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('states a scored row\'s best rating with a whole-star swatch, coloured to the SAME whole star', () => {
+  it('states a scored row\'s best place as a word, its mark coloured to that whole star', () => {
     // Adversarial review, minor #9: the swatch's own colour was never asserted, only that some
     // `<i>` existed — a swatch painted the wrong colour (an interpolated pool-mean, say, rather
     // than the whole-star fill the README's labelled-fill rule requires) would have passed.
@@ -270,10 +270,17 @@ describe('WindowControl — the dropdown', () => {
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     const rows = screen.getAllByTestId('wf-win-row');
     // EVENTS[1] — SUNSET, bestRating 4, scored.
-    expect(rows[1]).toHaveTextContent('4★ best');
-    const swatch = rows[1].querySelector('i');
-    expect(swatch).toBeTruthy();
-    expect(swatch.style.background).toBe(hexToRgb(rampHex(4)));
+    expect(rows[1]).toHaveTextContent('best Worth it');
+    const mark = rows[1].querySelector('svg[data-mark]');
+    expect(mark).toHaveAttribute('data-mark', 'worth-it');
+    expect(mark.style.color).toBe(hexToRgb(rampHex(4)));
+  });
+
+  it('keeps a night\'s best as stars', () => {
+    renderControl({ events: [{ ...EVENTS[1], kind: 'astro', eventType: 'ASTRO' }] });
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+
+    expect(screen.getAllByTestId('wf-win-row')[0]).toHaveTextContent('4★ best');
   });
 
   it('shows an unscored row with no star figure', () => {

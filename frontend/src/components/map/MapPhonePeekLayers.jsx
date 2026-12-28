@@ -4,7 +4,8 @@ import TopicIcon from './TopicIcon.jsx';
 import { GuideWhy } from '../guide/GuideLink.jsx';
 import { picksNoteText } from '../../utils/pickGeography.js';
 import { SubRegionActionButton } from '../subregions/SubRegionActions.jsx';
-import { TIDE_AUTO_HINT } from '../../utils/verdictWords.js';
+import MarkKey from './MarkKey.jsx';
+import { TIDE_AUTO_HINT } from '../../utils/verdictSentences.js';
 
 const TIDE_MODES = [['auto', 'Auto'], ['always', 'Always'], ['off', 'Off']];
 
@@ -260,7 +261,7 @@ function LayersBigSeas() {
  *
  * @param {object} props
  * @param {object} props.layers the keys' own inputs (`filterActiveCount`, `heatOffered`, the unscored line, the
- *   colour key, `bigSeasShown`, `legendPicks`, the mode flags, `stoodPoints`)
+ *   colour key, `bigSeasShown`, `legendPicks`, the mode flags, `words`, `stoodPoints`)
  * @param {{locked: boolean, mode: string, onModePress: Function}} props.tide the Tide mode row
  * @param {Function} props.setOpenMapMenu opens the Regions (`'jump'`) or Filters (`'filters'`) sheet
  */
@@ -284,6 +285,7 @@ export default function MapPhonePeekLayers({ layers, tide, setOpenMapMenu }) {
         windowUnscored={windowUnscored}
         colourKey={layers.colourKey}
       />
+      {layers.words && <MarkKey />}
       {layers.bigSeasShown && <LayersBigSeas />}
       {picksShown && <LayersPicks legendPicks={legendPicks} />}
       {groundShown && (
@@ -309,6 +311,7 @@ MapPhonePeekLayers.propTypes = {
     ]),
     isAuroraMode: PropTypes.bool.isRequired,
     isAstroMode: PropTypes.bool.isRequired,
+    words: PropTypes.bool,
     stoodPoints: PropTypes.arrayOf(PropTypes.any).isRequired,
   }).isRequired,
   tide: PropTypes.shape(TIDE_ROW_PROP_TYPES).isRequired,

@@ -1,7 +1,7 @@
 /**
  * The map place card's view-model helpers (docs/engineering/one-place-card-plan.md §5). Pure functions over served
  * data: nothing here re-derives a rating or a verdict. The derivations they do make (the row of windows, the amber
- * "best here" dot, the star breakdown, the conditions line) are licensed in architecture-decisions.md "Backend-heavy".
+ * "best here" dot, the tide's cost, the conditions line) are licensed in architecture-decisions.md "Backend-heavy".
  */
 import { lookupForWindow, shortDow, slotVerdictOf, unratedSlotWord } from './locationSheet.js';
 import { formatTemperature, formatWind } from './hourlyComfort.js';
@@ -11,7 +11,9 @@ import { SKY_LABEL, WET_SKIES } from './skyCondition.js';
 import { AWAY_STATE_LABEL } from './windowFirstStrip.js';
 import { NIGHT_RETRY_LINE } from './mapCallout.js';
 import { CONFIDENCE_TIERS } from './confidenceUtils.js';
+import { ratingFace, speaksWords } from './ratingFace.js';
 import { scoreWord, tideWord, verdictWord } from './verdictWord.js';
+import { tideCostSentence } from './verdictSentences.js';
 import { SCORE_WORDS, VERDICT_WORDS } from './verdictWords.js';
 
 /**
@@ -78,9 +80,17 @@ export function windowState({
   return awaiting(retrying);
 }
 
-/** What a cell prints for a state, and what a screen reader hears. */
-export function cellText({ state, rating, word }) {
-  if (state === 'rating') return { text: `${rating}★`, spoken: `${rating} ${rating === 1 ? 'star' : 'stars'}` };
+/**
+ * What a cell says for a state, printed and aloud.
+ *
+ * @param {object} state {@code windowState}'s answer
+ * @param {boolean} [words] {@code speaksWords} of the cell's window; a rated cell then draws a mark, so has no text
+ */
+export function cellText({ state, rating, word }, words = false) {
+  if (state === 'rating') {
+    const { text, spoken } = ratingFace(rating, words);
+    return words ? { spoken } : { text, spoken };
+  }
   if (state === 'comfort' || state === 'outside') return { text: '—', spoken: word.toLowerCase() };
   if (state === 'loading' || state === 'retry') return { text: '…', spoken: word.replace('…', '').toLowerCase() };
   return { text: word, spoken: word.toLowerCase() };
@@ -159,14 +169,14 @@ export function bestCellId(cells) {
 /**
  * The window row's cells. `current` is the headline's own state, restated in the cell for the window on screen.
  *
- * @returns {Array<{row: object, state: string, rating: ?number, text: string, spoken: string, current: boolean,
+ * @returns {Array<{row: object, state: string, rating: ?number, text: (string|undefined), spoken: string, current: boolean,
  *          best: boolean}>}
  */
 export function buildPlaceCells(args) {
   const { event, current } = args;
   const cells = placeRows({ ...args, currentId: event.id }).map((row) => {
     const state = row.id === event.id ? current : otherCellState(row, args);
-    return { row, current: row.id === event.id, ...state, ...cellText(state) };
+    return { row, current: row.id === event.id, ...state, ...cellText(state, speaksWords(row)) };
   });
   const bestId = bestCellId(cells);
   return cells.map((c) => ({ ...c, best: c.row.id === bestId }));
@@ -196,34 +206,23 @@ export function scoresClash({ rating, fiery, golden }) {
   return verdict === VERDICT_WORDS.WORTH_IT && words.every((word) => word === SCORE_WORDS.WEAK);
 }
 
-/** What lifted the star: water that is good but not timed to the light makes no claim about the light. */
-function liftWords(fact) {
-  if (fact.aligned !== true) return 'good water here';
-  return fact.onTheLight ? 'tide on the light' : 'the tide it wants';
-}
-
 /**
- * The "4★ sky · tide on the light +1" line, only when it is provably true (plan item 5): a coastal place that is not a
- * bluebell one (bluebells can move its stars too), the slot's
- * own combined rating equal to the one printed (so two payloads a generation apart print nothing), the sky score one
- * star away, and the tide fact agreeing with the direction.
+ * The tide as the reason for the word, only when it provably changed it (verdict-words-plan.md R6): a coastal place that
+ * is not a bluebell one (bluebells can move its stars too), the slot's own combined rating equal to the one printed (so
+ * two payloads a generation apart print nothing), one star below the sky's, the tide served as missing, and the sky's
+ * word not the place's. A lift can only turn 4★ into 5★, which changes no word, so it has no line.
  *
- * @returns {?{sky: number, detail: string}}
+ * @returns {?string} "Maybe · Worth it sky, tide badly timed"
  */
-export function starBreakdown({
+export function tideReason({
   rating, fact, coastal, locationType = [],
 }) {
   if (!coastal || locationType.includes('BLUEBELL') || !fact || !Number.isFinite(rating) || !Number.isFinite(fact.skyRating)) return null;
   const printed = Math.round(rating);
-  if (fact.slotRating !== printed) return null;
-  const difference = printed - fact.skyRating;
-  if (difference === 1 && fact.good === true && fact.skyRating >= 4) {
-    return { sky: fact.skyRating, detail: `${liftWords(fact)} +1` };
-  }
-  if (difference === -1 && fact.good === false) {
-    return { sky: fact.skyRating, detail: 'tide badly timed −1' };
-  }
-  return null;
+  if (fact.slotRating !== printed || fact.skyRating - printed !== 1 || fact.good !== false) return null;
+  const word = verdictWord(printed);
+  const skyWord = verdictWord(fact.skyRating);
+  return word === skyWord ? null : tideCostSentence(word, skyWord);
 }
 
 /** "medium confidence", or null when the slot serves no known tier. */

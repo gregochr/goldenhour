@@ -150,7 +150,7 @@ describe('the panel\'s Met Office warning chips', () => {
     expect(verdict.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('warning-chip')).toHaveTextContent('Yellow warning of wind');
     expect(screen.getByTestId('warning-attribution')).toHaveTextContent(ATTRIBUTION);
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`4★ ${VERDICT_WORDS.WORTH_IT}`);
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
   });
 
   it('draws none on a window already gone', async () => {

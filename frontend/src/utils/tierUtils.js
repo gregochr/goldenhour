@@ -17,3 +17,8 @@ export function resolveRegionDisplay(region) {
   }
 }
 
+
+/** Whether a row's served tier is Worth it. */
+export function isWorthIt(row) {
+  return row?.tier === 'WORTH_IT';
+}

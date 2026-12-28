@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
 import { departureWithDay } from '../utils/locationSheet.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
+import RatingText from './map/RatingText.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { FavouriteMark, useIsStarredPlace } from './shared/FavouriteToggle.jsx';
@@ -36,7 +37,8 @@ function SpotHead({
           className="flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
           style={badge}
         >
-          {`${spot.rating}★`}
+          {/* The sheet lists a sunrise or sunset window, so its rating is always a word. */}
+          <RatingText rating={spot.rating} />
         </span>
       )}
     </span>
