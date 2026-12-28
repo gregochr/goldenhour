@@ -117,7 +117,9 @@ describe('the night pick card', () => {
     await askTyped('Clear skies tonight?');
     await screen.findByTestId('ask-pick-1');
 
-    expect(screen.getByTestId('ask-pick-1')).not.toHaveTextContent(new RegExp(`${VERDICT_WORDS.WORTH_IT}|${VERDICT_WORDS.MAYBE}|${VERDICT_WORDS.STAND_DOWN}|not scored`, 'i'));
+    // A trailing boundary only: textContent glues neighbouring spans, so a leading one could never match.
+    const words = Object.values(VERDICT_WORDS).join('|');
+    expect(screen.getByTestId('ask-pick-1')).not.toHaveTextContent(new RegExp(`(?:${words})(?![a-z])|[Nn]ot scored`));
     expect(screen.queryByTestId('ask-pick-tide-1')).toBeNull();
   });
 

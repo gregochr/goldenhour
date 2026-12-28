@@ -1,7 +1,10 @@
 /**
- * The verdict words, the place card's sky and tide words, and every sentence built from them (docs/engineering/verdict-words-plan.md, R14), so
- * that renaming a word is one edit here. The public guide repeats the words; `landingGuideKeys.test.js` fails when
- * the two differ.
+ * The overall verdict words and the sentences that type them, with the place card's sky and tide words
+ * (docs/engineering/verdict-words-plan.md, R14), so that renaming a word is one edit here. The public guide repeats
+ * the words; `landingGuideKeys.test.js` fails when the two differ.
+ *
+ * <p>Three sentences elsewhere take a word as a variable, so read them when renaming one:
+ * `shapedWindowPanelNote` and `sharedNote` in `mapDrilldown.js`, and `beyondLeads` in `bestReachLine.js`.
  *
  * <p>Imports nothing, and must stay that way: `verdictWord.js` reads it and may not reach `d3-geo`.
  */
@@ -22,14 +25,10 @@ export const VERDICT_WORDS = Object.freeze({
 const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
 
 /** The accessible name of the heat field's colour key. */
-export function fieldKeyLabel() {
-  return `Colour key: the field runs from ${STAND_DOWN} to ${WORTH_IT}`;
-}
+export const FIELD_KEY_LABEL = `Colour key: the field runs from ${STAND_DOWN} to ${WORTH_IT}`;
 
 /** What the tide overlay's Auto mode waits for. */
-export function tideAutoHint() {
-  return `Auto: shown when the light is ${MAYBE} or better and the coast is in view.`;
-}
+export const TIDE_AUTO_HINT = `Auto: shown when the light is ${MAYBE} or better and the coast is in view.`;
 
 /**
  * @param {number} regionCount every region in scope
@@ -49,6 +48,5 @@ export function regionsPoorSentence(regionCount, qualifier) {
 }
 
 /** Why a night window wears none of the words. */
-export function noNightVerdictSentence() {
-  return `It has no ${WORTH_IT} / ${MAYBE} / ${STAND_DOWN} of its own and cannot be the week’s Best bet.`;
-}
+export const NO_NIGHT_VERDICT_SENTENCE = `It has no ${WORTH_IT} / ${MAYBE} / ${STAND_DOWN} of its own and `
+  + 'cannot be the week’s Best bet.';
