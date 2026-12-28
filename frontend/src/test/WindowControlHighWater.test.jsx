@@ -49,7 +49,7 @@ describe('WindowControl: the High-water pill', () => {
     // Even if a verdict were keyed to the row, the neutral cell never carries a tier or the verdict cell.
     expect(word).not.toHaveAttribute('data-tier');
     expect(within(pill).queryByTestId('wf-win-verdict')).toBeNull();
-    expect(pill.textContent).not.toMatch(new RegExp(`★|${VERDICT_WORDS.WORTH_IT}|Not scored`, 'i'));
+    expect(pill.textContent).not.toMatch(new RegExp(`★|${VERDICT_WORDS.WORTH_IT}(?![a-z])|[Nn]ot scored`));
   });
 
   it('its accessible name is its content: no "not scored yet" claim of the night rows', () => {
@@ -127,7 +127,7 @@ describe('MapPeekWindowsSection: the phone list row', () => {
     expect(cell.querySelector('[aria-hidden="true"]')).not.toBeNull();
     expect(hwRow.querySelector('.sr-only').textContent).toBe(', big seas');
     expect(hwRow).toHaveAccessibleName(/High water\s*Tomorrow, big seas/);
-    expect(hwRow.textContent).not.toMatch(new RegExp(`★ best|${VERDICT_WORDS.WORTH_IT}`));
+    expect(hwRow.textContent).not.toMatch(new RegExp(`★ best|${VERDICT_WORDS.WORTH_IT}(?![a-z])`));
   });
 });
 

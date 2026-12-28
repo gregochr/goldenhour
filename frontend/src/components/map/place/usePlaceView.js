@@ -1,7 +1,7 @@
 import { isCoastalTidalLocation, filterCalloutTopics, regionGlossFor } from '../../../utils/mapCallout.js';
 import { lookupForWindow, slotVerdictOf } from '../../../utils/locationSheet.js';
 import {
-  buildPlaceCells, starBreakdown, unratedWordFor, windowState,
+  buildPlaceCells, scoresClash, starBreakdown, unratedWordFor, windowState,
 } from '../../../utils/placeCard.js';
 import { windowKey } from '../../../utils/windowKeys.js';
 import { appNow } from '../../../utils/rewind.js';
@@ -96,7 +96,7 @@ function cellsFor(props, verdict, isHide) {
   });
 }
 
-/** The Pro figures of a window: the two score bars and the tide fact, and the breakdown when it is provably true. */
+/** The Pro figures of a window: the two sky scores and the tide fact, and the breakdown when it is provably true. */
 function proFigures(props, gates, { scoreEntry, verdict, coastal }) {
   const locationType = props.location.locationType ?? [];
   const tide = gates.scores ? props.tideOnLight : null;
@@ -159,11 +159,14 @@ export function placeView(rawProps) {
   const gates = proGates(props, { isHide, away });
   const coastal = isCoastalTidalLocation(location);
   const why = isHide ? NO_REASONS : reasons(props, entries.scoreEntry);
+  const figures = proFigures(props, gates, { scoreEntry: entries.scoreEntry, verdict, coastal });
   const now = props.now ?? appNow();
   return {
     ...entries,
     ...why,
-    ...proFigures(props, gates, { scoreEntry: entries.scoreEntry, verdict, coastal }),
+    ...figures,
+    // Only the place's own summary moves up: a region's gloss says nothing about this place's clash.
+    reasonLeads: why.ownReason != null && scoresClash({ ...figures, rating: verdict?.rating }),
     now,
     movedLine: firstViewLine(props.state.moved?.history, { past: Boolean(event?.past), now }),
     isHide,

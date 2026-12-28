@@ -53,6 +53,8 @@ instead of leaving him to translate a score. The app already has the three words
 ### Throughout
 - **R14.** Every word lives in one frontend file, with any sentence built from it, so "Worth it" can become "Go" in one edit.
   Not a runtime setting. Tests read the words from that file, and one test fails if the guide's words differ from it.
+  The words of R2, R4 and R5 (Standout; Strong, Moderate, Weak; Good, Off) belong in the same file,
+  `utils/verdictWords.js`.
 - **R15.** The heat map stays blended, slate to gold. No red to green.
 - **R16.** No verdict is told by colour alone.
 - **R17.** Backend ratings, scores, averages, history and the rating prompts do not change.
@@ -67,7 +69,7 @@ One PR each, on the usual process: Sonnet builds, adversarial review of the diff
 | 2 | Red Sky, Golden Hour and Tide as words (R4, R5, R7), with their guide section | Words in place of three bars |
 | 3 | The whole map view together: card, labels, region and window panels, region jump, filter, key (R1-R3, R6, R8-R13) | No forecast stars on the map for sunrise and sunset |
 | 4 | This week, its bar and full list, and Plan a shoot (R1-R3, R8, R11) | Words everywhere but Ask |
-| 5 | Ask PhotoCast (backend answers and prompt wording), guide, FAQs, landing page. Delete star code nothing uses | Finished |
+| 5 | Ask PhotoCast (backend answers and prompt wording), guide (`landing/guide/`: reading-the-forecast, getting-started, map, this-week, planning, night-sky, finding-places; text and image alt text), FAQs, landing page. Delete star code nothing uses | Finished |
 
 **Before phase 2:** count, on stored forecasts, how often R7's clashes happen. If they are common, revisit R4's words.
 
@@ -100,7 +102,9 @@ reverted.
 
 **Shared code**
 1. `utils/verdictWords.js` holds the words and pure sentence builders and imports nothing. `utils/verdictWord.js` keeps the
-   thresholds and imports it. Nothing may import `windowFirstCards.js` or `mapLabels.js` for a word (`mapLabels` pulls d3-geo).
+   thresholds and imports it. No new import of `windowFirstCards.js` for one of the three words, and nothing imports
+   `mapLabels.js` for a word (it pulls d3-geo). The unrated words ("Too few rated", "Not scored") stay in
+   `VERDICT_LABEL`, because the served states own them.
 2. Nights share `spot.rating`, the chips, cells, tooltip, region jump, window menu and peek sheet with sunrise and sunset. One
    formatter takes the rating **and the window's kind**: words for solar, stars for aurora and astro.
 3. `RatingPill` keeps its star form for past windows and, until phase 4, for Plan a shoot. Phase 3 adds a word form beside it.

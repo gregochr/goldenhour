@@ -3,7 +3,7 @@ import {
   installDialogDepthObserver, dialogDepth, fetchBriefing,
 } from './fixture.js';
 import {
-  servedRow, servedSlot, mapWindowKey, regionPanelFirstPlace, pickPlaceFromRegionPanel,
+  servedRow, servedSlot, mapWindowKey, expectSkyWords, regionPanelFirstPlace, pickPlaceFromRegionPanel,
 } from './sheet-helpers.js';
 
 /**
@@ -35,8 +35,7 @@ test.describe('Forecast drill-down from the Map', () => {
     await expect(callout).toContainText(name);
     const key = await mapWindowKey(page);
     const served = servedRow(forecast, name, key);
-    await expect(callout.getByTestId('map-callout-scores')).toContainText(`Red Sky${served.fierySkyPotential}`);
-    await expect(callout.getByTestId('map-callout-scores')).toContainText(`Golden Hour${served.goldenHourPotential}`);
+    await expectSkyWords(callout, served);
     await expect(callout.getByTestId('map-callout-weather'))
       .toContainText(`${Math.round(servedSlot(briefing, name, key).temperatureCelsius)}°C`);
 

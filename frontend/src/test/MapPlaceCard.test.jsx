@@ -13,7 +13,9 @@ import {
 import {
   act, fireEvent, render, screen, within,
 } from '@testing-library/react';
+import { buildRegionGlossIndex } from '../utils/mapCallout.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
+import { SCORE_WORDS, TIDE_WORDS } from '../utils/verdictWords.js';
 import { OFF_TRIP_PLANS, TripPlanContext } from '../context/TripPlanContext.jsx';
 import {
   LOCATION, SUNSET_EVENT, TODAY, makeMap, scoreRow,
@@ -40,7 +42,7 @@ const ROWS = [SUNSET_EVENT, SUNRISE, LATER];
 const RATINGS = { [SUNSET_EVENT.id]: 4, [SUNRISE.id]: 2, [LATER.id]: 5 };
 
 const TIDE = {
-  state: 'HIGH', aligned: true, good: true, onTheLight: true, tideMatch: 82, skyRating: 4, slotRating: 5,
+  state: 'HIGH', aligned: true, good: true, onTheLight: true, skyRating: 4, slotRating: 5,
   fitPhrase: 'high water · HW 21:00 · 10m before sunset',
 };
 
@@ -153,15 +155,17 @@ describe('the window row', () => {
 describe('the Pro figures', () => {
   const scoreIndex = buildScoreIndex([scoreRow()]);
 
-  it('gives Pro the two scores, the tide match with its served phrase, and the breakdown', async () => {
+  it('gives Pro the two scores and the tide as words, with the served phrase and the breakdown', async () => {
     await mount({
       rating: 5, scoreIndex, tideOnLight: TIDE, location: { ...LOCATION, tideType: ['HIGH'] },
     });
     const scores = screen.getByTestId('map-callout-scores');
-    expect(within(scores).getByTestId('map-callout-fiery')).toHaveTextContent('70');
-    expect(within(scores).getByTestId('map-callout-golden')).toHaveTextContent('65');
-    expect(within(scores).getByTestId('map-callout-tide-match')).toHaveTextContent('82');
+    expect(within(scores).getByTestId('map-callout-fiery').textContent).toBe(`Red Sky ${SCORE_WORDS.MODERATE}`);
+    expect(within(scores).getByTestId('map-callout-golden').textContent).toBe(`Golden Hour ${SCORE_WORDS.MODERATE}`);
+    expect(within(scores).getByTestId('map-callout-tide').textContent).toBe(`Tide ${TIDE_WORDS.GOOD}`);
     expect(screen.getByTestId('map-callout-tide-fit')).toHaveTextContent(TIDE.fitPhrase);
+    // Words only: no score out of 100 survives.
+    expect(scores).not.toHaveTextContent(/\b(70|65)\b/);
     expect(screen.getByTestId('map-callout-breakdown')).toHaveTextContent('4★ sky · tide on the light +1');
     expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();
   });
@@ -174,6 +178,32 @@ describe('the Pro figures', () => {
     expect(screen.queryByTestId('map-callout-scores')).toBeNull();
     expect(screen.queryByTestId('map-callout-breakdown')).toBeNull();
     expect(screen.queryByText(TIDE.fitPhrase)).toBeNull();
+  });
+
+  it.each([
+    ['good water, timed or not', { good: true, onTheLight: false }, TIDE_WORDS.GOOD],
+    ['water that is not good', { good: false }, TIDE_WORDS.OFF],
+    ['no tide verdict', { good: null }, null],
+  ])('words the tide from the served verdict alone: %s', async (_, fact, word) => {
+    await mount({ scoreIndex, tideOnLight: { ...TIDE, ...fact } });
+    expect(screen.queryByTestId('map-callout-tide')?.textContent ?? null).toBe(word && `Tide ${word}`);
+    expect(screen.queryByText(TIDE.fitPhrase) != null).toBe(word != null);
+  });
+
+  it('prints the word alone where no phrase was served', async () => {
+    await mount({ scoreIndex, tideOnLight: { ...TIDE, fitPhrase: null } });
+    expect(screen.getByTestId('map-callout-tide').textContent).toBe(`Tide ${TIDE_WORDS.GOOD}`);
+    expect(screen.queryByTestId('map-callout-tide-fit')).toBeNull();
+  });
+
+  it.each([
+    ['neither score', { fierySkyPotential: null, goldenHourPotential: null }, []],
+    ['only Golden Hour', { fierySkyPotential: null }, [`Golden Hour ${SCORE_WORDS.MODERATE}`]],
+  ])('prints nothing for a score that was not served: %s', async (_, row, printed) => {
+    await mount({ scoreIndex: buildScoreIndex([scoreRow(row)]) });
+    const words = [...document.querySelectorAll('.wf-place-word')].map((el) => el.textContent);
+    expect(words).toEqual(printed);
+    expect(screen.queryByTestId('map-callout-scores') != null).toBe(printed.length > 0);
   });
 
   it.each([
@@ -208,6 +238,43 @@ describe('the Pro figures', () => {
   });
 });
 
+describe('a written why the sky words make necessary', () => {
+  const strong = scoreRow({ rating: 2, fierySkyPotential: 20, goldenHourPotential: 80 });
+  const summary = () => screen.queryAllByTestId('map-callout-reason');
+  const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('moves up under the verdict and is printed once', async () => {
+    await mount({ rating: 2, scoreIndex: buildScoreIndex([strong]) });
+    expect(summary()).toHaveLength(1);
+    expect(follows(summary()[0], screen.getByTestId('map-callout-topics'))).toBe(true);
+    expect(follows(screen.getByTestId('map-callout-verdict'), summary()[0])).toBe(true);
+  });
+
+  it.each([
+    ['the words agree', { rating: 4 }, strong],
+    ['the reader is Lite', { rating: 2, userRole: 'LITE_USER' }, strong],
+  ])('stays in its usual place when %s', async (_, props, row) => {
+    await mount({ ...props, scoreIndex: buildScoreIndex([row]) });
+    expect(summary()).toHaveLength(1);
+    expect(follows(screen.getByTestId('map-callout-topics'), summary()[0])).toBe(true);
+  });
+
+  it('never lifts the region\'s gloss, which says nothing about this place', async () => {
+    const regionGlossIndex = buildRegionGlossIndex([{
+      date: TODAY,
+      eventSummaries: [{
+        targetType: 'SUNSET',
+        regions: [{ regionName: LOCATION.regionName, glossHeadline: 'Clear', glossDetail: 'A settled coastal evening.' }],
+      }],
+    }]);
+    await mount({
+      rating: 2, scoreIndex: buildScoreIndex([{ ...strong, summary: null }]), regionGlossIndex,
+    });
+    expect(summary()[0]).toHaveTextContent('A settled coastal evening.');
+    expect(follows(screen.getByTestId('map-callout-topics'), summary()[0])).toBe(true);
+  });
+});
+
 describe('one tide statement on the card', () => {
   const coast = {
     ...LOCATION,
@@ -216,8 +283,10 @@ describe('one tide statement on the card', () => {
   };
 
   it.each([
-    ['the Tide match subline is shown: no rising-tide badge', TIDE, false],
-    ['there is no tide match (an old briefing): the badge stays', { ...TIDE, tideMatch: undefined }, true],
+    ['the tide line carries the phrase: no rising-tide badge', TIDE, false],
+    ['the water is Off, with its phrase: no rising-tide badge', { ...TIDE, good: false }, false],
+    ['the tide is unknown: the badge stays', { ...TIDE, good: null }, true],
+    ['no phrase was served: the badge stays', { ...TIDE, fitPhrase: null }, true],
   ])('%s', async (_, tideOnLight, badged) => {
     await mount({ location: coast, tideOnLight });
     await act(async () => { await Promise.resolve(); });
