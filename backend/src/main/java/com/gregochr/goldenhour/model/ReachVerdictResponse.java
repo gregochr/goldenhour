@@ -77,6 +77,9 @@ public record ReachVerdictResponse(
      *                       own verdict (the Map pill, R3); away, the origin region alone
      * @param earlyPromise   TRUE when the region whose word the window wears has an early, thin "Worth it"
      *                       ({@link BriefingRegion#earlyPromise}); null otherwise
+     * @param worthItCount   the in-reach places of that region rated 4 or 5 ({@link BriefingRegion#worthItCount}),
+     *                       null wherever {@code meanRating} is, and for a woods-only region
+     * @param placeCount     the in-reach places of that region, null exactly when {@code worthItCount} is
      */
     public record Window(
             LocalDate date,
@@ -94,7 +97,9 @@ public record ReachVerdictResponse(
             @JsonInclude(JsonInclude.Include.NON_NULL) SkyCondition sky,
             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean changeable,
             List<RegionVerdict> regions,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean earlyPromise) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean earlyPromise,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer worthItCount,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer placeCount) {
 
         /**
          * Canonical constructor: takes an immutable copy of {@code regions}; null reads as empty.
@@ -128,7 +133,7 @@ public record ReachVerdictResponse(
                 BriefingWindow.Pick pick, String pickRegion, CoverageReason coverageReason, Boolean fog,
                 SkyCondition sky, Boolean changeable, List<RegionVerdict> regions) {
             this(date, targetType, displayVerdict, meanRating, topMeanRating, confidence, topRegionName, blanked,
-                    pick, pickRegion, coverageReason, fog, sky, changeable, regions, null);
+                    pick, pickRegion, coverageReason, fog, sky, changeable, regions, null, null, null);
         }
 
         /**
@@ -191,10 +196,15 @@ public record ReachVerdictResponse(
      * @param regionName     the region's name, as the briefing names it
      * @param displayVerdict the region's verdict over its in-reach places
      * @param meanRating     the region's mean over them, or null when it carries none
+     * @param worthItCount   how many of its in-reach places are rated 4 or 5; null on the same terms as
+     *                       {@link BriefingRegion#worthItCount}, so it can be null beside a served mean
+     * @param placeCount     how many in-reach places it has, null exactly when {@code worthItCount} is
      */
     public record RegionVerdict(
             String regionName,
             DisplayVerdict displayVerdict,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Double meanRating) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Double meanRating,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer worthItCount,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer placeCount) {
     }
 }

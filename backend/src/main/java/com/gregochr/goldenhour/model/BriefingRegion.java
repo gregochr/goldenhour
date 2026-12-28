@@ -276,6 +276,15 @@ import java.util.List;
  *                                     (changeable-plan 2). Set ONLY by {@code BriefingHonestyFilter}'s rewrite;
  *                                     {@code null} (absent from the JSON) on every other region. Serve-time, never
  *                                     persisted. Every {@code with...} method carries it
+ * @param worthItCount                how many of the region's places are rated 4 or 5, over the same slots as
+ *                                     {@code displayVerdict} and {@code meanRating}. On a response shaped by a Lite
+ *                                     reader's picks, over the allowed places only. {@code null} (absent from the
+ *                                     JSON) wherever the mean may not be printed beside the word (neither
+ *                                     {@link #verdictEligible} nor {@code UNRATED}), where no counted place is rated,
+ *                                     on a woods-only region, and on a payload cached before the field existed
+ * @param placeCount                  how many places the region holds for this window, rated or not: the
+ *                                     denominator of {@code worthItCount}, null exactly when it is. The voting slots
+ *                                     ({@link BriefingSlot#votingSlots}); a Lite reader's allowed ones when shaped
  */
 @JsonIgnoreProperties(value = "earlyPromise", allowGetters = true, ignoreUnknown = true)
 public record BriefingRegion(
@@ -303,7 +312,9 @@ public record BriefingRegion(
         @JsonInclude(JsonInclude.Include.NON_NULL) Integer picksBestRating,
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fog,
         @JsonInclude(JsonInclude.Include.NON_NULL) SkyCondition sky,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean changeable) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean changeable,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer worthItCount,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer placeCount) {
 
     /**
      * Canonical constructor: takes immutable copies of {@code tideHighlights} and {@code slots}, so
@@ -358,7 +369,8 @@ public record BriefingRegion(
                 regionTemperatureCelsius, regionApparentTemperatureCelsius,
                 regionWindSpeedMs, regionWeatherCode, glossHeadline, glossDetail,
                 displayVerdict, scoredLocationCount, verdictLabel, confidence, meanRating, bestRating,
-                meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating, fog, sky, null);
+                meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating, fog, sky, null,
+                null, null);
     }
 
     /**
@@ -675,7 +687,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, newMeanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable);
+                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
     }
 
     /**
@@ -694,7 +706,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 newBestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable);
+                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
     }
 
     /**
@@ -713,7 +725,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, newMeanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable);
+                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
     }
 
     /**
@@ -734,7 +746,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, newSampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable);
+                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
     }
 
     /**
@@ -753,7 +765,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, newForcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable);
+                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
     }
 
     /**
@@ -769,7 +781,23 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                newPicksBestRating, fog, sky, changeable);
+                newPicksBestRating, fog, sky, changeable, worthItCount, placeCount);
+    }
+
+    /**
+     * Returns a copy of this region with the two place counts replaced.
+     *
+     * @param newWorthItCount the places rated 4 or 5, or null
+     * @param newPlaceCount   the places the window could rate, or null
+     * @return a new region, every other field unchanged
+     */
+    public BriefingRegion withPlaceCounts(Integer newWorthItCount, Integer newPlaceCount) {
+        return new BriefingRegion(regionName, verdict, summary, tideHighlights, slots,
+                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
+                regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
+                scoredLocationCount, verdictLabel, confidence, meanRating,
+                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
+                picksBestRating, fog, sky, changeable, newWorthItCount, newPlaceCount);
     }
 
     /**
@@ -898,7 +926,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, newConfidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable);
+                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
     }
 
     /**
@@ -917,7 +945,7 @@ public record BriefingRegion(
                 regionWeatherCode, newGlossHeadline, newGlossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable);
+                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
     }
 
     /**
@@ -938,7 +966,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable);
+                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
     }
 
     /**

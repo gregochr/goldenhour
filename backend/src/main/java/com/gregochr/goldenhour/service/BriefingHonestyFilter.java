@@ -405,7 +405,9 @@ final class BriefingHonestyFilter {
                 reason == CoverageReason.STOOD_DOWN
                         ? SkyCondition.commonOf(r.slots().stream().filter(BriefingSlot::couldCarryRating).toList())
                         : null,
-                changeable ? Boolean.TRUE : null);
+                changeable ? Boolean.TRUE : null,
+                null,
+                null);
     }
 
     /**
