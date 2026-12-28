@@ -51,8 +51,8 @@ instead of leaving him to translate a score. The app already has the three words
 - **R12.** Aurora and astro nights, which have their own scales.
 - **R13.** "How was it?", past windows, and the history graph, so a forecast and the reader's rating can be compared.
 
-**To revisit (owner, 2026-12-28):** R12 and R13 hold for this round only. Once it is complete, ask the owner again whether
-aurora and astro nights, "How was it?", past windows and the history graph should move to words too. Do not change them before.
+**Revisited (owner, 2026-12-28, after this round):** nights move to words too, so R12 is replaced by `night-words-plan.md`.
+R13 stands: "How was it?", past windows and the history graph keep their stars.
 
 ### Throughout
 - **R14.** Every word lives in one frontend file, with the sentences built from it beside it (`utils/verdictSentences.js`,
