@@ -1,50 +1,68 @@
 import { useLayoutEffect, useRef } from 'react';
 
-/**
- * How far up from the foot of a clipped box its first half-drawn line of text starts, px; 0 when the box's edge falls
- * between lines.
- */
-function cutLineDepth(box) {
-  const edge = box.getBoundingClientRect().bottom;
+/** What may fade: running text. A verdict, a warning chip or a control is clipped by its box and never faded. */
+const PROSE = '[data-cut-prose]';
+
+/** The boxes of the lines of text in an element, screen-reader text (1px) aside. */
+function textLines(element) {
   const range = document.createRange();
-  const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-  let top = edge;
+  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const lines = [];
   for (let node = texts.nextNode(); node; node = texts.nextNode()) {
     range.selectNodeContents(node);
-    for (const line of range.getClientRects?.() ?? []) {
-      // Half a pixel of rounding is not a cut, and a 1px box is screen-reader text.
-      if (line.height > 1 && line.top < top && line.bottom > edge + 0.5) top = line.top;
-    }
+    lines.push(...Array.from(range.getClientRects?.() ?? []).filter((line) => line.height > 1));
   }
-  return Math.ceil(edge - top);
+  return lines;
 }
 
 /**
- * Marks a scrolling box `data-cut` while there is more of it below, and states in `--wf-cut` how much of its foot holds
- * a half-drawn line, so that the stylesheet can fade the last whole line and paint nothing under it.
+ * Marks a piece of prose `data-cut` where the box's foot hides any of its lines, with the height down to which it may be
+ * painted (`--wf-cut-at`): the top of the first line that is not whole.
+ */
+function markProse(element, edge) {
+  // Half a pixel of rounding is not a cut.
+  const hidden = textLines(element).filter((line) => line.bottom > edge + 0.5);
+  element.toggleAttribute('data-cut', hidden.length > 0);
+  if (hidden.length === 0) {
+    element.style.removeProperty('--wf-cut-at');
+    return;
+  }
+  const paintedTo = Math.min(edge, ...hidden.map((line) => line.top));
+  element.style.setProperty('--wf-cut-at', `${Math.floor(paintedTo - element.getBoundingClientRect().top)}px`);
+}
+
+/**
+ * Keeps the prose in a clipping box marked ({@link markProse}), so that the stylesheet can fade its last whole line and
+ * paint no half line under it. It looks again on a scroll, when the box or anything in it changes size (text that
+ * reflows under a box already at its cap changes no size of the box's own) and when content arrives.
  *
- * <p>⚠️ The mark and the property may only paint: a rule that changed the box's size would flip the mark back and loop
- * the renders.
+ * <p>⚠️ The marks may only paint: a rule that changed a size would flip a mark back and loop the observers.
  *
- * @returns {{current: ?HTMLElement}} the ref for the scrolling box
+ * @returns {{current: ?HTMLElement}} the ref for the clipping box
  */
 export function useCutMark() {
   const ref = useRef(null);
   useLayoutEffect(() => {
-    const node = ref.current;
+    const box = ref.current;
     const mark = () => {
-      // Past a few px: a hit area overhanging the last line is not a cut.
-      const cut = node.scrollHeight - node.scrollTop - node.clientHeight > 4;
-      node.toggleAttribute('data-cut', cut);
-      node.style.setProperty('--wf-cut', `${cut ? cutLineDepth(node) : 0}px`);
+      const edge = box.getBoundingClientRect().bottom;
+      box.querySelectorAll(PROSE).forEach((element) => markProse(element, edge));
     };
+    const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(mark) : null;
+    const watch = () => [box, ...box.children].forEach((element) => sizes?.observe(element));
+    // Content that arrives without this component rendering (a warning answered late) is watched too.
+    const content = new MutationObserver(() => {
+      watch();
+      mark();
+    });
+    content.observe(box, { childList: true, subtree: true, characterData: true });
+    watch();
     mark();
-    node.addEventListener('scroll', mark);
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(mark) : null;
-    observer?.observe(node);
+    box.addEventListener('scroll', mark);
     return () => {
-      node.removeEventListener('scroll', mark);
-      observer?.disconnect();
+      box.removeEventListener('scroll', mark);
+      sizes?.disconnect();
+      content.disconnect();
     };
   });
   return ref;

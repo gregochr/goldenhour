@@ -74,6 +74,12 @@ describe('the phone place sheet\'s two views (one-place-card-plan.md section 4)'
     ]]);
   });
 
+  it('leaves the split shape\'s floors alone: there the fold wins', () => {
+    const floors = RULES.filter((r) => /--wf-split-floor:/.test(r.body))
+      .map((r) => /--wf-split-floor:\s*([^;]+);/.exec(r.body)[1]);
+    expect(floors).toEqual(['300px', `${SHEET_FIRST_VIEW_MIN}px`]);
+  });
+
   it('puts the squeeze on the body alone, which is always rendered', () => {
     expect(declared('.wf-psheet > :not(.wf-callout-body)', 'flex')).toBe('none');
     expect(declared('.wf-callout-body', 'overflow-y')).toBe('auto');

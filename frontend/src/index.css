@@ -3891,7 +3891,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-family: var(--font-sans);
 }
 /* A warning or a clashing why under the Pro words takes more: at 340px a phone 640px tall showed none or one line of
-   them. No higher than 380px, which leaves 129px of map at 320x640. */
+   them. No higher than 380px, which leaves 129px of map at 320x640. Not the split shape, where the fold wins (map.css). */
 .wf-psheet:where(:not([data-compact]):has([data-testid="map-callout-scores"])):has(:where(.wf-psheet-first)
   :is([data-testid="map-callout-warnings"], [data-testid="map-callout-reason"], [data-testid="map-callout-bestbet"])) {
   --wf-psheet-roomy: 380px;
