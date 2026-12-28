@@ -80,3 +80,38 @@ export function worthItCount(count, total, besideWorthIt) {
 export function tideCostSentence(word, skyWord) {
   return `${word} · ${skyWord} sky, tide badly timed`;
 }
+
+/** A change of one star is told gently (R8). */
+function slightly(up) {
+  return `${up ? 'improved' : 'slipped'} slightly`;
+}
+
+/** The place card's first line after a one-star change of word: "slipped slightly since last night". */
+export function movedSlightlyLine(up, since) {
+  return `${slightly(up)} since ${since}`;
+}
+
+/** The same change as "How it's changed" tells it: "Maybe, slipped slightly since last night." */
+export function movedSlightlySentence(word, up, since) {
+  return `${word}, ${movedSlightlyLine(up, since)}.`;
+}
+
+/** The place card's first line after a change of two stars or more: "Worth it until last night". */
+export function wordUntilLine(word, when) {
+  return `${word} until ${when}`;
+}
+
+/** "Down from Worth it to Poor last night.", for a change of two stars or more. */
+export function movedFarSentence(up, from, to, day) {
+  return `${up ? 'Up' : 'Down'} from ${from} to ${to} ${day}.`;
+}
+
+/** A one-star change of word a day or more old: "Maybe since yesterday, previously Worth it." */
+export function movedSinceSentence(word, since, previous) {
+  return `${word} since ${since}, previously ${previous}.`;
+}
+
+/** "Steady at Worth it since Thu." */
+export function steadyWordSentence(word, since) {
+  return `Steady at ${word} since ${since}.`;
+}

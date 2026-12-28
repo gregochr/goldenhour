@@ -79,7 +79,7 @@ function wordsFit(box, words, confidence) {
 }
 
 /**
- * The quiet line while the forecast has moved: "4★ until last night · medium confidence" in place of the window's name.
+ * The quiet line while the forecast has moved: "slipped slightly since last night · medium confidence" in place of the window's name.
  * The name's own words stay, unseen, to size the line, so the block is never taller than before the answer arrived; the
  * new words are drawn over them, and where they need another line the confidence is the part that goes. Where the new
  * words themselves would be cut, the window's name stays instead.
@@ -146,7 +146,7 @@ MovedLine.propTypes = {
  * @param {object} props.event the window on screen
  * @param {?object} props.slot the briefing slot, for its confidence
  * @param {?string} [props.auroraLevel] the alert level that colours an aurora window's word
- * @param {?string} [props.movedLine] "4★ until last night", which takes the window's name's place while it is set
+ * @param {?string} [props.movedLine] "Worth it until last night", which takes the window's name's place while it is set
  */
 export default function PlaceVerdict({
   verdict, event, slot, auroraLevel = null, movedLine = null,

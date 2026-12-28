@@ -1,11 +1,17 @@
 /**
- * The words of "How it's changed" (docs/engineering/forecast-moved-plan.md §4). Pure functions over the served history:
- * the server decides the move and the reason, and nothing here re-derives either. Every day word is on the UK civil
+ * The words of "How it's changed" (docs/engineering/forecast-moved-plan.md §4). Pure functions over the served history.
+ * A window still to come is told in verdict words, and reports only a change of word, which is worked out here from the
+ * served points (verdict-words-plan.md R8, R9; licensed in architecture-decisions.md "Backend-heavy"). A past window
+ * keeps stars and the served move (R13). The reason is always the served one. Every day word is on the UK civil
  * calendar; the caller hands in {@code now} ({@code appNow()}).
  */
 import { parseUtcInstant, formatInstantUk } from './conversions.js';
 import { ukDateStr } from './mapDates.js';
 import { shortDow } from './locationSheet.js';
+import { verdictWord } from './verdictWord.js';
+import {
+  movedFarSentence, movedSinceSentence, movedSlightlyLine, movedSlightlySentence, steadyWordSentence, wordUntilLine,
+} from './verdictWords.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -64,22 +70,52 @@ export function agreesWithCard(history, cardStars) {
 }
 
 /**
- * The first view's line, "4★ until last night", or null where the window's name stays: only for a move under a day old,
- * not across a gap, on a window that has not passed, whose last point is a rating.
+ * The last change of word over the rated points (R9): the star before the word the history ends on, the star it began
+ * with, and whether a gap lies between the two. Null where every rating had the same word.
+ *
+ * @param {object[]} points the served history, oldest first
+ * @returns {?{from: number, to: number, at: string, acrossGap: boolean}}
+ */
+export function wordMove(points) {
+  const rated = points.filter((p) => p.state === 'RATED');
+  const word = verdictWord(rated.at(-1)?.stars);
+  const other = rated.findLastIndex((p) => verdictWord(p.stars) !== word);
+  if (other < 0) return null;
+  const [before, first] = [rated[other], rated[other + 1]];
+  return {
+    from: before.stars, to: first.stars, at: first.at, acrossGap: points.indexOf(first) - points.indexOf(before) > 1,
+  };
+}
+
+/** A move of two stars or more may be worded plainly; one star is usually the rating wobbling (R8). */
+function isFar({ from, to }) {
+  return Math.abs(to - from) >= 2;
+}
+
+/**
+ * The first view's line, "Worth it until last night" or "slipped slightly since last night", or null where the window's
+ * name stays: only for a change of word under a day old, not across a gap, on a window that has not passed, whose last
+ * point is a rating.
  *
  * @param {?object} history the served answer
  * @param {{past: boolean, now: Date}} context
  * @returns {?string}
  */
 export function firstViewLine(history, { past, now }) {
-  const move = history?.move;
-  if (!move || move.acrossGap || past || history.points.at(-1)?.state !== 'RATED') return null;
-  if (now.getTime() - parseUtcInstant(move.at).getTime() >= DAY_MS) return null;
-  return `${move.from}★ until ${dayWord(move.at, now).word}`;
+  if (past || history?.points.at(-1)?.state !== 'RATED') return null;
+  const move = wordMove(history.points);
+  if (!move || move.acrossGap || now.getTime() - parseUtcInstant(move.at).getTime() >= DAY_MS) return null;
+  const { word } = dayWord(move.at, now);
+  return isFar(move) ? wordUntilLine(verdictWord(move.from), word) : movedSlightlyLine(move.to > move.from, word);
 }
 
-/** The sentence for a last point that is a gap, and the star before it where there was one. */
-function gapSentence(points, now) {
+/** A past window's rating, as stars. */
+function starsLabel(stars) {
+  return `${stars}★`;
+}
+
+/** The sentence for a last point that is a gap, and the rating before it where there was one. */
+function gapSentence(points, now, label) {
   const last = points.at(-1);
   const stamp = stampWords(last.at, now);
   let opening = `Stood down at ${stamp}: the weather looked poor.`;
@@ -87,47 +123,46 @@ function gapSentence(points, now) {
     opening = last.tooChangeable ? `Not rated at ${stamp}: the weather was too changeable.` : `Not rated at ${stamp}.`;
   }
   const before = points.findLast((p) => p.state === 'RATED');
-  return before ? `${opening} ${before.stars}★ before that.` : opening;
+  return before ? `${opening} ${label(before.stars)} before that.` : opening;
 }
 
 /**
- * Where the unbroken run of ratings the history ends on began, when a gap comes just before it and its star is the same
+ * Where the unbroken run of ratings the history ends on began, when a gap comes just before it and its word is the same
  * all through; null otherwise. No sentence may compare across such a gap.
  */
 function returnAfterGap(points) {
   const last = points.at(-1);
   if (last.state !== 'RATED') return null;
   const start = points.findLastIndex((p) => p.state !== 'RATED') + 1;
-  return start > 0 && points.slice(start).every((p) => p.stars === last.stars) ? start : null;
+  const word = verdictWord(last.stars);
+  return start > 0 && points.slice(start).every((p) => verdictWord(p.stars) === word) ? start : null;
 }
 
-/** The sentence for a rating that came back after a gap: when it began, what the gap was, and the star before it. */
+/** The sentence for a rating that came back after a gap: when it began, what the gap was, and the word before it. */
 function returnSentence(points, start, now) {
   const first = points[start];
-  const opening = `Rated ${first.stars}★ ${onDay(first.at, now)}`;
+  const opening = `Rated ${verdictWord(first.stars)} ${onDay(first.at, now)}`;
   const sentence = points[start - 1].state === 'STOOD_DOWN'
     ? `${opening}, after being stood down.`
     : `${opening}, after a period without a rating.`;
   const before = points.slice(0, start).findLast((p) => p.state === 'RATED');
-  return before ? `${sentence} Previously ${before.stars}★.` : sentence;
+  return before ? `${sentence} Previously ${verdictWord(before.stars)}.` : sentence;
 }
 
-/** The sentence for a rating that changed: how big it was, and how long ago. */
+/** The sentence for a change of word: how big it was, and how long ago. */
 function moveSentence(move, now) {
   const { from, to, at } = move;
-  if (Math.abs(to - from) >= 2) {
-    return `${to > from ? 'Up' : 'Down'} from ${from}★ to ${to}★ ${onDay(at, now)}.`;
-  }
-  if (now.getTime() - parseUtcInstant(at).getTime() >= DAY_MS) {
-    return `${to}★ since ${dayWord(at, now).word}, previously ${from}★.`;
-  }
-  return `${to}★ now, ${from}★ before. A one-star change is common.`;
+  const [before, after] = [verdictWord(from), verdictWord(to)];
+  if (isFar(move)) return movedFarSentence(to > from, before, after, onDay(at, now));
+  const since = dayWord(at, now).word;
+  if (now.getTime() - parseUtcInstant(at).getTime() >= DAY_MS) return movedSinceSentence(after, since, before);
+  return movedSlightlySentence(after, to > from, since);
 }
 
-/** The sentence for a star that has not moved, with no gap just before its run: steady since its first point. */
+/** The sentence for a word that has never changed, with no gap just before its run: steady since its first point. */
 function steadySentence(points, now) {
   const first = points.find((p) => p.state === 'RATED');
-  return `Steady at ${first.stars}★ since ${dayWord(first.at, now).word}.`;
+  return steadyWordSentence(verdictWord(first.stars), dayWord(first.at, now).word);
 }
 
 /**
@@ -147,7 +182,7 @@ export function movedSentence({
   const { points, move } = history;
   const last = points.at(-1);
   const gaveIt = past && mine != null ? ` You gave it ${mine}★.` : '';
-  if (last.state !== 'RATED') return `${gapSentence(points, now)}${gaveIt}`;
+  if (last.state !== 'RATED') return `${gapSentence(points, now, past ? starsLabel : verdictWord)}${gaveIt}`;
   if (past) {
     const previously = move ? `, previously ${move.from}★` : '';
     return `The final forecast was ${last.stars}★${previously}.${gaveIt}`;
@@ -157,18 +192,20 @@ export function movedSentence({
   }
   const returned = returnAfterGap(points);
   if (returned != null) return returnSentence(points, returned, now);
-  return move ? moveSentence(move, now) : steadySentence(points, now);
+  const changed = wordMove(points);
+  return changed ? moveSentence(changed, now) : steadySentence(points, now);
 }
 
 /**
- * "What changed: more low cloud expected on the horizon.", or null. The server computes the move and its reason over rated points
- * alone, so both can arrive under a sentence that describes no move: a last point that is a gap, or (on a live window) a
- * rating that has only come back after one. The line is drawn under neither.
+ * "What changed: more low cloud expected on the horizon.", or null. The server computes the move and its reason over
+ * rated points alone, so both can arrive under a sentence that describes no move: a last point that is a gap, or (on a
+ * live window) a rating that has only come back after one. On a live window the reason is also about the last change of
+ * star, so it is drawn only where that is the change of word the sentence tells.
  */
 export function reasonLine(history, { past = false } = {}) {
   const { points, move, reason } = history;
   if (!reason || !move || points.length < 2 || points.at(-1).state !== 'RATED') return null;
-  if (!past && returnAfterGap(points) != null) return null;
+  if (!past && (returnAfterGap(points) != null || wordMove(points)?.at !== move.at)) return null;
   return `What changed: ${reason.replace(/\.$/, '')}.`;
 }
 
