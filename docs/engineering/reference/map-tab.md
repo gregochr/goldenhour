@@ -193,12 +193,25 @@ on list rows, leave-by times or verdicts. The Map's drive filter is unchanged.
 `usePlaceBodyState` holds one read of `GET /api/forecast/history` per place and window while the card stays on that place
 (`hooks/useForecastHistory.js`), asked when the card opens, for Pro and Admin only, on a sunrise or sunset of a sky place
 that is not woodland or bluebell, never on a travel day or under Rewind. An answer whose last point disagrees with the
-card's own star is read once more and then drawn nowhere. The first view's `4★ until last night` (`PlaceVerdict`) is drawn
+card's own star is read once more and then drawn nowhere. The first view's `Worth it, slipped slightly since last night` form (`PlaceVerdict`; `4★ until last night` on stars) is drawn
 over an unseen copy of the window's name, so the verdict never gets taller. Where the new words would be cut, the name stays instead
 (measured, `PlaceVerdict`). A live window's sentence never compares across a gap (`movedWords.returnAfterGap`). The full view's block is `place/PlaceMoved.jsx`
 and `place/MovedGraph.jsx`; the served `move` and `reason` are computed over rated points, so both can arrive under a gap,
 and `What changed:` is printed only when the last point is a rating under a sentence that describes the move. The words are `utils/movedWords.js` and the geometry `utils/movedGraph.js`. In tests
 `src/test/setup.js` answers the read with no points unless a suite mocks it itself.
+
+## Words instead of stars (verdict-words-plan phase 3, 2026-12-28)
+
+The behaviour is in `screen-spec.md`; older passages here that print `N★` for a sunrise or sunset ahead read as the word.
+
+- **One formatter.** `utils/ratingFace.js`: `speaksWords({eventType, past})` decides words or stars from the window's
+  kind, and `ratingFace(rating, words)` gives the mark, the printed text and the spoken text. A shared component is told
+  the kind by its caller; none reads it for itself. The words and sentence builders are `utils/verdictWords.js`.
+- **The mark** is `components/map/RatingMark.jsx` (styled in `map.css`), the key `MarkKey.jsx`, a row's best-place word
+  `BestWord.jsx`. `place/RatingPill.jsx` is its own module because Plan a shoot draws it outside the map chunk.
+- **The floor** is 1, 3 or 4. `normaliseFloor` runs on every read, set and door of the stored `mapFilterMinStars`.
+- **Format at the map's edge.** `bestReachLine` and `planSearch` also serve This week and still speak stars;
+  `utils/mapHeader.js` rewrites the header's line.
 
 ## The place panel (map-place-panel-plan.md P1, 2026-11-28)
 
