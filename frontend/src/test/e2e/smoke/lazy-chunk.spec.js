@@ -1,4 +1,4 @@
-import { test, expect, loginAndWaitForForecast } from './fixture.js';
+import { test, expect, loginAndWaitForForecast, historySettled } from './fixture.js';
 
 /**
  * A lazy chunk that does not arrive (a stale tab after a deploy, poor signal) takes down only the surface that wanted
@@ -39,6 +39,8 @@ test('Find\'s chunk aborted: Find says so and the screen stays', async ({ page, 
   await expect(page.getByTestId('plan-error')).toHaveCount(0);
 
   await find.click();
+  await expect(dialog).toBeVisible();
+  await historySettled(page, 1);
   await page.goBack();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('this-week')).toBeVisible();
