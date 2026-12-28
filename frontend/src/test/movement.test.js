@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  MAX_MOVERS, TONE_DOWN, TONE_UP, movementChip, topMovers,
+  MAX_MOVERS, MIN_MOVE, TONE_DOWN, TONE_UP, movementChip, topMovers,
 } from '../utils/movement.js';
 
 /**
@@ -10,21 +10,29 @@ import {
 describe('movementChip — a direction, or nothing', () => {
   it('says improving for a rise and slipping for a fall, with no figure', () => {
     expect(movementChip(0.6)).toEqual({ tone: TONE_UP, word: 'improving' });
-    expect(movementChip(-0.3)).toEqual({ tone: TONE_DOWN, word: 'slipping' });
+    expect(movementChip(-0.8)).toEqual({ tone: TONE_DOWN, word: 'slipping' });
   });
 
   it('gives the two directions different tones', () => {
     expect(TONE_UP).not.toBe(TONE_DOWN);
   });
 
-  it('says nothing for a measured zero, or a delta that rounds to zero', () => {
-    expect(movementChip(0)).toBeNull();
-    expect(movementChip(0.04)).toBeNull();
-    expect(movementChip(-0.04)).toBeNull();
+  it('takes half a star as the smallest move', () => {
+    expect(MIN_MOVE).toBe(0.5);
   });
 
-  it('counts the half-way boundary as a move', () => {
-    expect(movementChip(0.05)).toEqual({ tone: TONE_UP, word: 'improving' });
+  it.each([
+    [0.5, { tone: TONE_UP, word: 'improving' }],
+    [-0.5, { tone: TONE_DOWN, word: 'slipping' }],
+    // Compared at one decimal place, so 0.45 is a half.
+    [0.45, { tone: TONE_UP, word: 'improving' }],
+    [-0.45, { tone: TONE_DOWN, word: 'slipping' }],
+  ])('counts %s as a move', (delta, chip) => {
+    expect(movementChip(delta)).toEqual(chip);
+  });
+
+  it.each([0, 0.1, -0.1, 0.4, -0.4, 0.44, -0.44])('says nothing for %s, under half a star', (delta) => {
+    expect(movementChip(delta)).toBeNull();
   });
 
   it('says nothing when there is no delta at all', () => {
@@ -44,9 +52,9 @@ describe('topMovers — what the change line names', () => {
 
   it('ranks by the SIZE of the move, not by its direction or its position', () => {
     const movers = topMovers([
-      card('a', 'Tonight Sunset', 'Cumbria', 0.2),
+      card('a', 'Tonight Sunset', 'Cumbria', 0.5),
       card('b', 'Tomorrow Sunrise', 'North East', -0.9),
-      card('c', 'Tomorrow Sunset', 'Yorkshire', 0.5),
+      card('c', 'Tomorrow Sunset', 'Yorkshire', 0.6),
     ]);
     expect(movers.map((m) => m.key)).toEqual(['b', 'c']);
     expect(movers[0].chip.word).toBe('slipping');
@@ -65,6 +73,11 @@ describe('topMovers — what the change line names', () => {
     expect(topMovers([card('a', 'Tonight Sunset', 'Cumbria', 0)])).toEqual([]);
   });
 
+  it('excludes a window that moved by less than half a star', () => {
+    expect(topMovers([card('a', 'Tonight Sunset', 'Cumbria', 0.4), card('b', 'Tomorrow Sunrise', 'North East', -0.4)]))
+      .toEqual([]);
+  });
+
   it('excludes a window with no delta at all', () => {
     expect(topMovers([card('a', 'Tonight Sunset', 'Cumbria', null)])).toEqual([]);
   });
@@ -73,8 +86,8 @@ describe('topMovers — what the change line names', () => {
     // The sort is stable and `cards` arrives in payload order, so two equal moves keep the order
     // the thumbnails are drawn in. A second ordering on this surface is what §4.7 forbids.
     const movers = topMovers([
-      card('a', 'Tonight Sunset', 'Cumbria', 0.4),
-      card('b', 'Tomorrow Sunrise', 'North East', -0.4),
+      card('a', 'Tonight Sunset', 'Cumbria', 0.5),
+      card('b', 'Tomorrow Sunrise', 'North East', -0.5),
     ]);
     expect(movers.map((m) => m.key)).toEqual(['a', 'b']);
   });
