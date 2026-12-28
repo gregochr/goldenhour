@@ -6,7 +6,7 @@ import DayName from '../shared/DayName.jsx';
 
 /**
  * The ONE persistent button of a quiet day, the same element folded and open (so focus stays on it): its words say
- * the day, that nothing is above 2★ and, on a phone, how many topics sit inside; the glyph is decoration and the
+ * the day, that nothing is better than Poor and, on a phone, how many topics sit inside; the glyph is decoration and the
  * state is `aria-expanded`. It controls the day's body, which stays mounted and `hidden` while folded.
  *
  * @param {object} props
