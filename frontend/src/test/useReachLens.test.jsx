@@ -114,7 +114,7 @@ describe('useReachLens — persistence', () => {
     // derived, so a stamp that stops matching simply stops applying. The provider re-renders on
     // its ten-minute poll, which is what supplies the new date.
     const { rerender } = render(<Lens todayStr={MONDAY} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Any' }));
+    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
     expect(pressed()).toEqual(['Any']);
 
     rerender(<Lens todayStr={TUESDAY} />);
@@ -171,7 +171,7 @@ describe('useReachLens — persistence', () => {
 
   it('persists a reset, so the default cannot be undone by a stale entry', () => {
     render(<Lens todayStr={TUESDAY} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Any' }));
+    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
     fireEvent.click(screen.getByRole('button', { name: 'Back to 45 min' }));
 
     expect(pressed()).toEqual(['45 min']);
