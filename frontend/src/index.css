@@ -9316,8 +9316,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 }
 .wf-map-screen-title:focus { outline: none; }
 /* Always exactly one line, drawn even with no facts, so nothing under the header moves between windows. The verdict
-   and the confidence never shrink; the Best fact gives way: its reach part first, then the confidence
-   (`useDropWhenTight`), and last the name with an ellipsis. */
+   and the confidence never shrink; the Best fact gives way (its reach part first, then the name with an ellipsis). */
 .wf-map-screen-facts {
   margin: 2px 0 0;
   display: flex;
