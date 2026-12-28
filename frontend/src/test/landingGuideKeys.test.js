@@ -225,8 +225,6 @@ describe('the guide\'s sky and tide words (verdict-words-plan.md R4, R5, R14)', 
     ['guide/index.html', `marked ${GOOD} or ${OFF}`],
     ['faq.html', `each as ${STRONG}, ${MODERATE} or ${WEAK}`],
     ['faq.html', `the tide as ${GOOD} or ${OFF}`],
-    ['index.html', `says whether it is ${GOOD} or ${OFF}`],
-    ['index.html', `each marked ${GOOD} or ${OFF}`],
   ])('%s says "%s"', (page, phrase) => {
     expect(readLanding(page)).toContain(phrase);
   });

@@ -50,6 +50,9 @@ instead of leaving him to translate a score. The app already has the three words
 - **R12.** Aurora and astro nights, which have their own scales.
 - **R13.** "How was it?", past windows, and the history graph, so a forecast and the reader's rating can be compared.
 
+**To revisit (owner, 2026-12-28):** R12 and R13 hold for this round only. Once it is complete, ask the owner again whether
+aurora and astro nights, "How was it?", past windows and the history graph should move to words too. Do not change them before.
+
 ### Throughout
 - **R14.** Every word lives in one frontend file, with any sentence built from it, so "Worth it" can become "Go" in one edit.
   Not a runtime setting. Tests read the words from that file, and one test fails if the guide's words differ from it.

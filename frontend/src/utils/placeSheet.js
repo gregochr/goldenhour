@@ -27,14 +27,14 @@ export const SHEET_DRAG_PX = 40;
  * @param {number} [measured] the first view's measured height, when a sheet is already up
  * @param {number} [splitHeight] the window's height when it is the split shape (`sheetShape`), whose first view reaches
  *        the middle of the window; 0 otherwise
- * @param {number} [splitFloor] that view's least height, where the card can be asked; the larger figure before it is drawn
+ * @param {number} [floor] the first view's least height, where the card can be asked; the larger figure before it is drawn
  * @returns {number} px, or 0 for a frame with no height
  */
-export function sheetCover(frameHeight, psh, measured = 0, splitHeight = 0, splitFloor = SHEET_FIRST_VIEW_MIN) {
+export function sheetCover(frameHeight, psh, measured = 0, splitHeight = 0, floor = SHEET_FIRST_VIEW_MIN) {
   if (!(frameHeight > 0)) return 0;
   if (measured > 0) return psh + measured;
-  if (splitHeight > 0) return Math.max(Math.round(splitHeight / 2), psh + splitFloor);
-  return psh + Math.max(Math.round(frameHeight * SHEET_FIRST_VIEW_SHARE), SHEET_FIRST_VIEW_MIN);
+  if (splitHeight > 0) return Math.max(Math.round(splitHeight / 2), psh + floor);
+  return psh + Math.max(Math.round(frameHeight * SHEET_FIRST_VIEW_SHARE), SHEET_FIRST_VIEW_MIN, floor);
 }
 
 /**

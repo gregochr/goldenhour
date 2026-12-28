@@ -646,7 +646,7 @@ describe('buildScoreIndex', () => {
   });
 
   /**
-   * Location-sheet superset plan, Phase 1: the two score bars ride the same index as `rating`, so
+   * Location-sheet superset plan, Phase 1: the two sky scores ride the same index as `rating`, so
    * they take the same discard rule — an out-of-range or non-integer value never reaches
    * the card, which would otherwise word a reading nothing produced.
    */

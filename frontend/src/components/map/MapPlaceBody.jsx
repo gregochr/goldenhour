@@ -5,7 +5,7 @@ import OutcomeRatingBlock from './OutcomeRatingBlock.jsx';
 import EclipseSpotLine from './EclipseSpotLine.jsx';
 import PlaceAccessNote from './place/PlaceAccessNote.jsx';
 import PlaceParking from './place/PlaceParking.jsx';
-import WarningStrip from '../WarningStrip.jsx';
+import WarningStrip, { WarningCredit } from '../WarningStrip.jsx';
 import PlaceWindowRow from './place/PlaceWindowRow.jsx';
 import PlaceVerdict from './place/PlaceVerdict.jsx';
 import PlaceTopics from './place/PlaceTopics.jsx';
@@ -25,14 +25,15 @@ const ALERT_LEVEL_WORDS = {
 };
 
 /** The window's weather warnings, their own line: a warning never changes a rating. Solar windows not past only. */
-function Warnings({ event, state }) {
+function Warnings({ event, state, credit }) {
   if (event?.kind !== 'solar' || event.past) return null;
-  return <WarningStrip warnings={state.windowWarnings} testId="map-callout-warnings" />;
+  return <WarningStrip warnings={state.windowWarnings} testId="map-callout-warnings" credit={credit} />;
 }
 
 Warnings.propTypes = {
   event: PropTypes.shape({ kind: PropTypes.string, past: PropTypes.bool }),
   state: PropTypes.object.isRequired,
+  credit: PropTypes.bool.isRequired,
 };
 
 /** The notes a window carries under its verdict: the high-water lead, the aurora level, the travel day. */
@@ -149,9 +150,15 @@ function Extras({
  * The card's first view: the window row, the verdict and what must show; then, except in the compact shape (where they
  * open the full view), the outside picks, the notes, the tide's cost and the topics. Both shapes keep the Pro words under
  * the verdict, the warnings, and a written why that those words make necessary.
+ *
+ * <p>Where the phone sheet is tight (compact, or the Pro words above a warning), the warning's source line is drawn last,
+ * so that the chip and what it sits beside come first, in the order a keyboard meets them too.
  */
 function Lead(props) {
-  const { view } = props;
+  const {
+    view, event, state, compact, arrange,
+  } = props;
+  const creditLast = Boolean(arrange) && (compact || view.hasWords);
   const head = (
     <>
       <Head {...props} />
@@ -160,16 +167,18 @@ function Lead(props) {
   );
   const mustShow = (
     <>
-      <Warnings event={props.event} state={props.state} />
+      <Warnings event={event} state={state} credit={!creditLast} />
       <Reason view={view} lead />
     </>
   );
-  if (props.compact) {
+  const credit = creditLast && event?.kind === 'solar' && !event.past && <WarningCredit warnings={state.windowWarnings} />;
+  if (compact) {
     return (
       <>
         {head}
         {mustShow}
         <Comfort {...props} />
+        {credit}
       </>
     );
   }
@@ -177,6 +186,7 @@ function Lead(props) {
     <>
       {head}
       <Extras {...props} mustShow={mustShow} comfort={<Comfort {...props} />} />
+      {credit}
     </>
   );
 }
@@ -190,7 +200,7 @@ const sectionPropTypes = {
   compact: PropTypes.bool,
 };
 
-Lead.propTypes = sectionPropTypes;
+Lead.propTypes = { ...sectionPropTypes, arrange: PropTypes.func };
 Head.propTypes = sectionPropTypes;
 Comfort.propTypes = sectionPropTypes;
 Extras.propTypes = {
@@ -309,8 +319,8 @@ function Moved(props) {
 Moved.propTypes = { compact: PropTypes.bool };
 
 /**
- * The full view: the written why, how the forecast has moved, a Lite reader's Pro door, the light and conditions, a hide's hourly
- * days, the other places to park, and last an ADMIN's access note.
+ * The full view: the written why, how the forecast has moved, a Lite reader's Pro door, the light and conditions, a
+ * hide's hourly days, the other places to park, and last an ADMIN's access note.
  */
 function Rest(props) {
   const {
