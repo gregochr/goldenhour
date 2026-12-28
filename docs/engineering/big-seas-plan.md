@@ -655,6 +655,12 @@ have a non-empty tide type:
 Not structures: Whitby Town (62) and Whitby Abbey (76), which have no tide type. Eyemouth is absent.
 The decoy in B1's migration test should be `Whitby Abbey`, a real near-miss name.
 
+**An eighth structure, added by V248 (owner, 2026-12-28): `Berwick Pier & Lighthouse`, PIER, 45°,
+"Berwick Pier".** The 45° is an estimate of the direction the sea comes from when it breaks over the
+pier: the line from the pier point (55.7656, -1.9888) to the lighthouse (55.7649, -1.9852) runs about
+109°, so the north flank faces about 19°; V60's shore normal for Berwick is 65°; 45° lies between and
+matches Roker. Tune it with the thresholds from `marine_high_water`.
+
 Tide check (production, 2026-10-22): all seven have stored future high waters, 178–180 each,
 running to 23 Jan 2027. B1 needs no tide fix.
 
