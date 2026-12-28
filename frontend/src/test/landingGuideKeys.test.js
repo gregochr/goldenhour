@@ -120,17 +120,39 @@ describe('the site tokens that mirror the app', () => {
   });
 });
 
-describe('the guide\'s verdict words (verdict-words-plan.md R14)', () => {
-  const guide = readLanding('guide/reading-the-forecast.html');
-  const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
-  const [worthIt, poor] = [WORTH_IT, STAND_DOWN].map((w) => w.toLowerCase());
+const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
+const [worthIt, poor] = [WORTH_IT, STAND_DOWN].map((w) => w.toLowerCase());
+const chip = (tone, word) => `<span class="v ${tone}">${word}</span>`;
+const CHIPS = [chip('go', WORTH_IT), chip('maybe', MAYBE), chip('poor', STAND_DOWN)];
+const LEGEND_ENDS = `<span class="ui">${STAND_DOWN}</span> to <span class="ui">${WORTH_IT}</span>`;
 
-  it('defines the three verdicts with the app\'s words', () => {
-    const chips = [...guide.matchAll(/<span class="v (go|maybe|poor)">([^<]*)<\/span>/g)].map((m) => [m[1], m[2]]);
-    expect(chips).toEqual([['go', WORTH_IT], ['maybe', MAYBE], ['poor', STAND_DOWN]]);
-  });
-
-  it.each([
+/** Every place a guide page types a verdict word, visible text and image alt text alike. */
+const GUIDE_PHRASES = {
+  'finding-places': [`${WORTH_IT} with 5 stars in reach`, `tomorrow's sunset, ${STAND_DOWN} with 2 stars`],
+  'getting-started': [
+    ...CHIPS,
+    `limit "${WORTH_IT}" to locations`,
+    `Tap a ${WORTH_IT} or ${MAYBE} card`,
+  ],
+  map: [
+    `sunrise or sunset is ${poor} and a nearby one is better`,
+    `Best bet, ${WORTH_IT} for the Lake District`,
+    `showing ${WORTH_IT} for the Yorkshire Dales`,
+    `running from ${STAND_DOWN} to ${WORTH_IT}.`,
+    `${LEGEND_ENDS} on the legend bar`,
+    `never marked ${poor} for it`,
+    `5 star ${WORTH_IT} rating`,
+    `shows the colour scale from ${LEGEND_ENDS}`,
+    `3 star ${MAYBE} rating`,
+  ],
+  'night-sky': [`the same ${STAND_DOWN} to ${WORTH_IT} colours`],
+  planning: [
+    `a ${WORTH_IT} sunrise marked Best this week and a ${STAND_DOWN} sunset`,
+    `only the ones marked ${WORTH_IT} or ${MAYBE}`,
+    `A hot topic on a ${WORTH_IT} sunrise`,
+  ],
+  'reading-the-forecast': [
+    ...CHIPS,
     `<b>${STAND_DOWN} is about photography, not the weather.</b>`,
     `A ${STAND_DOWN} sunrise is often a perfectly clear one`,
     `which kind of ${STAND_DOWN} it is`,
@@ -140,7 +162,20 @@ describe('the guide\'s verdict words (verdict-words-plan.md R14)', () => {
     `<span>5★ ${worthIt}</span>`,
     `<dt>Colours, ${poor} to ${worthIt}</dt>`,
     `from 1★ ${poor} to 5★ ${worthIt}`,
-  ])('words its prose and keys the same way: %s', (phrase) => {
-    expect(guide).toContain(phrase);
+  ],
+  'this-week': [
+    `The first, a ${STAND_DOWN} sunrise`,
+    `${WORTH_IT}, ${MAYBE} or ${STAND_DOWN}, or a short note`,
+    `A ${STAND_DOWN} sunrise can be a clear one, so when a ${STAND_DOWN} card's places`,
+    `never appears on a ${MAYBE} or ${WORTH_IT} card`,
+  ],
+};
+
+describe('the guide\'s verdict words (verdict-words-plan.md R14)', () => {
+  const rows = Object.entries(GUIDE_PHRASES).flatMap(([page, phrases]) => phrases.map((phrase) => [page, phrase]));
+
+  it.each(rows)('%s words it as the app does: %s', (page, phrase) => {
+    // Source lines wrap, so a phrase is matched across the break.
+    expect(readLanding(`guide/${page}.html`).replace(/\s+/g, ' ')).toContain(phrase);
   });
 });

@@ -8,7 +8,7 @@ import { calloutLeaveBy } from './mapCallout.js';
 import { tierOf } from './mapTideFit.js';
 import { shapedTierRank } from './mapVerdict.js';
 import { compareNames } from './pickGeography.js';
-import { everyRegionPoorSentence, noNightVerdictSentence, regionsPoorSentence } from './verdictWords.js';
+import { everyRegionPoorSentence, NO_NIGHT_VERDICT_SENTENCE, regionsPoorSentence } from './verdictWords.js';
 
 /**
  * The Map tab's drilldown — window → regions (map-landing-plan.md §3 L5,
@@ -432,7 +432,7 @@ const UNRATED_LONE_NOTE = 'Too few rated to call: the regions here passed the we
 
 /** A night window has no solar verdict of its own, and cannot be a pick. */
 const NIGHT_NOTE = 'A night event, scored from darkness, clarity and Kp rather than the solar '
-  + `forecast. ${noNightVerdictSentence()}`;
+  + `forecast. ${NO_NIGHT_VERDICT_SENTENCE}`;
 
 /**
  * How many locations the region panel names (map-landing-plan.md §3 L6 step 1, "top four
