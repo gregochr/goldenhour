@@ -9,6 +9,9 @@ export const SHEET_FIRST_VIEW_SHARE = 0.55;
 /** The cap's floor, px: on a short phone a 55% sheet would clip the go link and squeeze out the verdict row (the stylesheet states it too). */
 export const SHEET_FIRST_VIEW_MIN = 340;
 
+/** The split's floor, px, where the first view holds no weather warning (with one it is {@link SHEET_FIRST_VIEW_MIN}). */
+export const SPLIT_FIRST_VIEW_MIN = 300;
+
 /** How far a place keeps from the sheet's top, the frame's sides and the top chrome, px (its ring is 17px of radius). */
 const CLEAR_MARGIN = 26;
 
@@ -23,13 +26,14 @@ export const SHEET_DRAG_PX = 40;
  * @param {number} psh the peek bar's resting height, which the sheet stands on
  * @param {number} [measured] the first view's measured height, when a sheet is already up
  * @param {number} [splitHeight] the window's height when it is the split shape (`sheetShape`), whose first view reaches
- *        the middle of the window, and is never under {@link SHEET_FIRST_VIEW_MIN}; 0 otherwise
+ *        the middle of the window; 0 otherwise
+ * @param {number} [splitFloor] that view's least height, where the card can be asked; the larger figure before it is drawn
  * @returns {number} px, or 0 for a frame with no height
  */
-export function sheetCover(frameHeight, psh, measured = 0, splitHeight = 0) {
+export function sheetCover(frameHeight, psh, measured = 0, splitHeight = 0, splitFloor = SHEET_FIRST_VIEW_MIN) {
   if (!(frameHeight > 0)) return 0;
   if (measured > 0) return psh + measured;
-  if (splitHeight > 0) return Math.max(Math.round(splitHeight / 2), psh + SHEET_FIRST_VIEW_MIN);
+  if (splitHeight > 0) return Math.max(Math.round(splitHeight / 2), psh + splitFloor);
   return psh + Math.max(Math.round(frameHeight * SHEET_FIRST_VIEW_SHARE), SHEET_FIRST_VIEW_MIN);
 }
 

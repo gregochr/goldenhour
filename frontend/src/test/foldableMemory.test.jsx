@@ -200,6 +200,8 @@ describe('the shapes in scripts', () => {
     expect(sheetCover(700, 74, 0, 100)).toBe(414);
     // A shorter split keeps the 340px floor, the figure the stylesheet uses.
     expect(sheetCover(700, 74, 0, 690)).toBe(414);
+    // Where the card says it holds no warning, the lower floor.
+    expect(sheetCover(700, 74, 0, 690, 300)).toBe(374);
   });
 
   it('halves the pane for the book panel, past the docked panel’s 384px', () => {

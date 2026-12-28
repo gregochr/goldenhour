@@ -128,6 +128,19 @@ describe('across a change of shape', () => {
     expect(held.map.panBy).not.toHaveBeenCalled();
   });
 
+  it('never pulls back a place panned away during the settle, at the next fold either', () => {
+    draw();
+    resize(669, 867);
+    act(() => { held.map.fire('dragstart'); });
+    held.map.point = { x: -80, y: 100 };
+    act(() => { held.map.fire('moveend'); });
+    settle();
+    resize(951, 585);
+    card({ variant: 'panel', left: 200 });
+    settle();
+    expect(held.map.panBy).not.toHaveBeenCalled();
+  });
+
   it('moves nothing on an ordinary resize, or with no place or no card', () => {
     const view = draw();
     resize(382, 540);

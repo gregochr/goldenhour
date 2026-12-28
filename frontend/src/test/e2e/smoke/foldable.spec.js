@@ -61,8 +61,8 @@ test('the split is the lower half and the book panel starts on the fold', async 
     await page.evaluate((value) => document.documentElement.style.setProperty('--safe-b', value), inset);
     for (const size of [UPRIGHT, { width: 744, height: 1133 }]) {
       await page.setViewportSize(size);
-      // Where the lower half is under 340px (669x867 with the inset), the floor wins and the top sits above the fold.
-      const top = Math.min(size.height / 2, size.height - Number.parseInt(inset, 10) - 74 - 340);
+      // No warning on these: the floor is 300px, so the half holds at 669x867 even with the inset.
+      const top = Math.min(size.height / 2, size.height - Number.parseInt(inset, 10) - 74 - 300);
       await expect.poll(async () => Math.abs((await card(page).boundingBox()).y - top),
         { message: `${size.width}x${size.height} with --safe-b ${inset}` }).toBeLessThanOrEqual(1);
     }
@@ -123,18 +123,69 @@ test('the place stays on the clear map through every change of shape', async ({ 
   await expect(card(page).getByRole('button', { name: /^Bookmark / })).toBeVisible();
 });
 
-test('a shorter split keeps the first view at 340px', async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 673, height: 690 });
-  await loginAndWaitForForecast(page, 'pro');
-  await openMapView(page, 0, { plain: true });
-  await visibleChips(page).first().click();
-  for (const size of [{ width: 673, height: 690 }, { width: 605, height: 640 }]) {
-    await page.setViewportSize(size);
-    await expect.poll(async () => (await card(page).boundingBox()).height, { message: `${size.width}x${size.height}` })
-      .toBeGreaterThanOrEqual(339);
-  }
-});
+/** The verdict row is inside the first view, not cut off under "More". */
+async function expectVerdictWhole(page, at) {
+  await expect.poll(async () => {
+    const verdict = await card(page).getByTestId('map-callout-verdict').first().boundingBox();
+    const more = await page.getByTestId('map-sheet-more').boundingBox();
+    return verdict.y + verdict.height - more.y;
+  }, { message: at }).toBeLessThanOrEqual(1);
+}
+
+/** Every place under one Yellow warning that covers the whole served fortnight. */
+async function serveWarning(page) {
+  await page.route('**/api/warnings', async (route) => {
+    const served = await (await route.fetch()).json();
+    return route.fulfill({
+      json: {
+        ...served,
+        enabled: true,
+        warnings: [{
+          warningId: 'w-example',
+          warningVersion: '1.0',
+          level: 'YELLOW',
+          weatherTypes: ['WIND'],
+          likelihood: 3,
+          impact: 2,
+          validFrom: '2000-01-01T00:00:00Z',
+          validTo: '2100-01-01T00:00:00Z',
+          headline: 'Strong winds',
+          whatToExpect: [],
+          updated: false,
+          affectedAreas: ['NE'],
+          // Every id the roster could hold.
+          locationIds: Array.from({ length: 2000 }, (_, i) => i + 1),
+        }],
+      },
+    });
+  });
+}
+
+for (const warned of [false, true]) {
+  test(`a shorter split keeps the verdict whole, ${warned ? 'with' : 'without'} a warning`, async ({ page }) => {
+    test.setTimeout(90_000);
+    if (warned) await serveWarning(page);
+    await page.setViewportSize({ width: 673, height: 690 });
+    await loginAndWaitForForecast(page, 'pro');
+    await openMapView(page, 0, { plain: true });
+    await visibleChips(page).first().click();
+    await expect(card(page).getByTestId('map-callout-warnings')).toHaveCount(warned ? 1 : 0);
+    const floor = warned ? 340 : 300;
+    for (const size of [{ width: 673, height: 690 }, { width: 605, height: 640 }]) {
+      await page.setViewportSize(size);
+      await expect.poll(async () => Math.abs((await card(page).boundingBox()).height - floor),
+        { message: `${size.width}x${size.height}` }).toBeLessThanOrEqual(1);
+      await expectVerdictWhole(page, `${size.width}x${size.height}`);
+    }
+    if (!warned) {
+      await page.evaluate(() => document.documentElement.style.setProperty('--safe-b', '34px'));
+      await page.setViewportSize(UPRIGHT);
+      await expect.poll(async () => Math.abs((await card(page).boundingBox()).y - UPRIGHT.height / 2))
+        .toBeLessThanOrEqual(1);
+      await expectVerdictWhole(page, '669x867 with a 34px inset');
+    }
+  });
+}
 
 test('a Lite reader reaches the sub-region button in the split without opening More', async ({ page }) => {
   test.setTimeout(90_000);

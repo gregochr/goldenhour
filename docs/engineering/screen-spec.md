@@ -29,7 +29,8 @@ and tablet" or "narrower than 640px" about the screen's layout, read it as this 
 
 **A folding phone held open** (*2026-12-28, `foldable-layout-plan.md` F2*).
 - **Upright** (phone layout, 600px and wider): the place sheet's first view is the lower half of the window, its top on
-  the fold, but never under 340px (on a short split the floor wins and the top sits above the middle); "More about this
+  the fold, but never under 300px, or 340px where it holds a weather warning (on a short split the floor wins and the top sits above
+  the middle); "More about this
   place" opens a view that is never shorter. Where a "Change your sub-regions" button is in the first view, the sheet
   grows to hold it, from that height up to max(55%, 340px).
 - **Sideways** (not a phone, landscape, 900 to 1100 wide, 500 to 699 tall): the place panel is the right half of the

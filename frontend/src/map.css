@@ -4660,10 +4660,15 @@
    full view is never shorter. The sheet stands on the peek bar, and the map box pads by `--safe-b`. */
 @media (orientation: portrait) and (min-width: 600px) and (max-width: 759px) {
   .wf-psheet:has(> .wf-psheet-grab) {
-    /* The lower half, never under the 340px that holds the verdict and a warning. */
-    --wf-split-first: max(calc(100dvh - var(--safe-b) - var(--fold-y) - var(--psh, 74px)), 340px);
+    /* The lower half, never under the floor that holds the verdict. */
+    --wf-split-floor: 300px;
+    --wf-split-first: max(calc(100dvh - var(--safe-b) - var(--fold-y) - var(--psh, 74px)), var(--wf-split-floor));
     height: var(--wf-split-first);
     max-height: var(--wf-split-first);
+  }
+  /* A weather warning above the verdict takes more. */
+  .wf-psheet:has(> .wf-psheet-grab):has(.wf-psheet-first [data-testid="map-callout-warnings"]) {
+    --wf-split-floor: 340px;
   }
   .wf-psheet:has(> .wf-psheet-grab)[data-view='full'] {
     height: auto;

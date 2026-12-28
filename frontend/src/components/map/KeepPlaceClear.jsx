@@ -5,7 +5,9 @@ import { chromeBottom, restingPeek } from '../../hooks/useSheetPan.js';
 import { isBookShape, sheetShape } from '../../utils/sheetShape.js';
 import { PHONE_QUERY } from '../../utils/phoneLayout.js';
 import { matchesNow } from '../../hooks/useMediaQuery.js';
-import { placeSheetPan, sheetCover } from '../../utils/placeSheet.js';
+import {
+  placeSheetPan, sheetCover, SHEET_FIRST_VIEW_MIN, SPLIT_FIRST_VIEW_MIN,
+} from '../../utils/placeSheet.js';
 
 /** How long after the last window resize the new layout is taken to have settled, ms. */
 export const SHAPE_SETTLE_MS = 400;
@@ -34,7 +36,8 @@ function panToClear(map, place) {
   if (card.getAttribute('data-variant') === 'panel') clear.x = box.left - frame.left;
   else if (card.getAttribute('data-view') === 'full') {
     const split = sheetShape(window.innerWidth, window.innerHeight) === 'split' ? window.innerHeight : 0;
-    clear.y = size.y - sheetCover(size.y, restingPeek(container), 0, split);
+    const floor = card.querySelector('[data-testid="map-callout-warnings"]') ? SHEET_FIRST_VIEW_MIN : SPLIT_FIRST_VIEW_MIN;
+    clear.y = size.y - sheetCover(size.y, restingPeek(container), 0, split, floor);
   } else clear.y = box.top - frame.top;
   return placeSheetPan({
     point: map.latLngToContainerPoint([place.lat, place.lon]), size: clear, cover: 0, top: chromeBottom(container),
@@ -97,6 +100,8 @@ export default function KeepPlaceClear({ place = null, onMove = null }) {
       clearTimeout(timer);
       timer = 0;
       crossed = false;
+      size = sizeKey();
+      shape = shapeKey();
     };
     const onResize = () => {
       if (shapeKey() !== shape) crossed = true;

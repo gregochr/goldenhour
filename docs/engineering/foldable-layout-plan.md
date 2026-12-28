@@ -129,10 +129,11 @@ edge is at `--fold-y`.
 Limit: `50dvh` is the middle of the **page**, and Safari's bars mean that is not exactly the crease. Added to the home screen
 it is closer. Check on the device.
 
-*Amended 2026-12-28 (browser review of F2).* The first view is **max(the lower half, 340px)**, F1's floor, because a
-shorter split lost the verdict and a warning; it is still exactly half at 669x867 and 744x1133 (with a 34px bottom inset
-at 669x867 the floor wins and the top sits 14px above the fold). `sheetCover` uses the same figure. Where the first view
-holds a sub-region button, the sheet grows to its content: that height at least, max(55%, 340px) at most.
+*Amended 2026-12-28 (browser review of F2).* The first view is **max(the lower half, 300px)**, or **max(the lower half,
+340px)** where it holds a weather warning (`:has` on the warning chips), because a shorter split lost the verdict. Without
+a warning the half holds at 669x867 even with a 34px bottom inset (the home-screen case). `sheetCover` uses 340 before the
+card is drawn, which only pans a little further. Where the first view holds a sub-region button, the sheet grows to its
+content: that height at least, max(55%, 340px) at most.
 
 ## 4. F2: open sideways, a book
 
