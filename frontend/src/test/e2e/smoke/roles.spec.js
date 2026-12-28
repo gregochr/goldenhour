@@ -1,6 +1,6 @@
 import {
   test, expect, loginAndWaitForForecast, openMapView, visibleChips, fetchForecast, starsOf, activeWindowId,
-  stepIntoPastDay, clickMiddleChip, apiGet, USERS, CHIP_NAME, OUTSIDE_CHIP,
+  stepIntoPastDay, clickMiddleChip, apiGet, USERS, readChipName, OUTSIDE_CHIP,
 } from './fixture.js';
 
 /**
@@ -204,7 +204,7 @@ test.describe('LITE reader', () => {
       el.getAttribute('data-gated'), el.getAttribute('data-rating')]));
     expect(rated.length, 'rated chips are visible too').toBeGreaterThan(0);
     for (const [label, gated, star] of rated) {
-      const [, name] = CHIP_NAME.exec(label);
+      const { name } = readChipName(label);
       expect(gated, `${name} is not gated`).toBeNull();
       expect(gatedNames.has(name), `${name} is inside the picks`).toBe(false);
       expect(Number(star), `${name} carries its served star`).toBe(stars.get(name));
