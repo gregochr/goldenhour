@@ -4682,6 +4682,24 @@
 .wf-psheet[data-compact] .wf-psheet-foot {
   min-height: 0;
 }
+/* The window row and the verdict are whole: a past window's rating block scrolls below them instead. */
+.wf-psheet[data-compact][data-view='first'] .wf-psheet-first:has(+ .wf-psheet-foot > .wf-rate) {
+  flex-shrink: 0;
+}
+.wf-psheet[data-compact][data-view='first'] .wf-psheet-foot:has(> .wf-rate) {
+  min-height: 44px;
+}
+/* Tight, and a warning is its chip's line: its credit and a hide's "never scored" follow the comfort lines. */
+.wf-psheet[data-compact][data-view='first'] .wf-psheet-first {
+  gap: 4px;
+}
+.wf-psheet[data-compact][data-view='first'] .wf-psheet-first [data-testid="warning-strip"] {
+  display: contents;
+}
+.wf-psheet[data-compact][data-view='first'] .wf-psheet-first :is([data-testid="warning-footer"], .wf-callout-hide) {
+  flex: none;
+  order: 1;
+}
 .wf-psheet[data-view] .wf-psheet-more--icon {
   flex: none;
   justify-content: center;
@@ -4720,6 +4738,12 @@
     display: none;
   }
   .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-win-pulldown { right: 8px; left: 8px; width: auto; }
+  /* A 44px target round the 36 by 40 ⌄, with nothing moved. */
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-win-pull::after {
+    content: '';
+    position: absolute;
+    inset: -3px -5px;
+  }
 }
 /* Book (landscape, 900 to 1100px wide, 500 to 699 tall): the place panel's left edge is on the fold. */
 @media (orientation: landscape) and (min-width: 900px) and (max-width: 1100px) and (min-height: 500px) and (max-height: 699px) {

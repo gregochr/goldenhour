@@ -38,7 +38,10 @@ and tablet" or "narrower than 640px" about the screen's layout, read it as this 
   windows). The card's first view is the head, any weather warning, the window row, the verdict, what applies of the
   wildlife comfort line, a past window's rating and the bookmark offer, and the actions, between 240 and 340px tall.
   Topics, travel, high-water and aurora notes, outside picks and the score line open the full view. "More about this
-  place" is a 44x44 ⌄ beside ✕; "Before you set off" keeps its own row. The plan strip hides while a place is open.
+  place" is a 44x44 ⌄ beside ✕; "Before you set off" keeps its own row. The plan strip hides while a place is open. The
+  window row and the verdict are never cut: a past window's rating block scrolls below them. A warning is its chip's
+  line, with its credit (and a hide's "never scored") after the comfort lines. Where the map's own warning strip leaves
+  only a sliver above the card, the place rests in the middle of it. The header's ⌄ takes a 44px press.
 - **Upright** (phone layout, 600px and wider): the place sheet's first view is the lower half of the window, its top on
   the fold, but never under 300px, or 340px where it holds a weather warning (on a short split the floor wins and the top sits above
   the middle); "More about this
