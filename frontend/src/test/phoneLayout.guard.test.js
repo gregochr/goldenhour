@@ -16,11 +16,11 @@ import postcss from 'postcss';
 import * as espree from 'espree';
 import { compile } from '@tailwindcss/node';
 import {
-  PHONE_QUERY, NOT_PHONE_QUERY, TABLET_QUERY, UPRIGHT_WIDE_PHONE_QUERY, SPLIT_SHEET_QUERY,
+  PHONE_QUERY, NOT_PHONE_QUERY, TABLET_QUERY, UPRIGHT_WIDE_PHONE_QUERY, SPLIT_SHEET_QUERY, COMPACT_QUERY,
 } from '../utils/phoneLayout.js';
 
 const SRC = resolve(process.cwd(), 'src');
-const ALLOWED = [PHONE_QUERY, NOT_PHONE_QUERY, TABLET_QUERY, UPRIGHT_WIDE_PHONE_QUERY, SPLIT_SHEET_QUERY];
+const ALLOWED = [PHONE_QUERY, NOT_PHONE_QUERY, TABLET_QUERY, UPRIGHT_WIDE_PHONE_QUERY, SPLIT_SHEET_QUERY, COMPACT_QUERY];
 /** A window width at the phone boundary, in px (whole or fractional) or in rem/em (40 is 640px). */
 const BOUNDARY = /\b(?:639|640|759|760)(?:\.\d+)?px\b|\b(?:40|39\.\d+)r?em\b/;
 /** A class token whose variant is about the window's width alone, stacked or not (`hover:sm:x` counts). */
@@ -142,6 +142,7 @@ describe('the one definition of phone layout', () => {
     [`@media ${TABLET_QUERY} { a { color: red; } }`, true],
     [`@media ${UPRIGHT_WIDE_PHONE_QUERY} { a { color: red; } }`, true],
     [`@media ${SPLIT_SHEET_QUERY} { a { color: red; } }`, true],
+    [`@media ${COMPACT_QUERY} { a { color: red; } }`, true],
     ['@container (min-width: 640px) { a { color: red; } }', true],
     ['/* @media (max-width: 639px) */ a { color: red; }', true],
     ["const c = '@min-[640px]:table-cell @max-[640px]:hidden not-phone:hidden phone:p-0 w-[640px] text-sm';", false],

@@ -537,7 +537,7 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
   judged with the frame, cover and position of that measure (a `moveend` refreshes the position), so a place the reader
   panned away is left alone. **A late top chrome** (a weather warning answered after the pan) has the pan worked out
   again from where the place was before it, so both arrival orders end alike; only until the reader presses, keys or
-  wheels anywhere in the map view, header included (`MapTouchWatch`), and only while the place is still where the pan left it. Under `max-height: 600px` the first view's middle fades at its foot. The full view's cap is never less than the first
+  wheels anywhere in the map view, header included (`MapTouchWatch`), and only while the place is still where the pan left it. In the compact shape the first view's middle fades at its foot, only while more lies below (`data-cut`, set by `SheetBody`; the rule may only paint, or the mark flips and loops the renders). **Compact** (`COMPACT_QUERY`, `foldable-layout-plan.md` §5): under 620px tall and not split, the header is one line while a place is open, the picker row hidden (`focusPill` falls back to the pane), the pull-down and window menu closed, `.wf-psheet` takes `data-compact` (240px minimum), the ⌄ sits in the head and topics, notes, outside picks and the score line open the full view. The full view's cap is never less than the first
   view's, so "More" cannot shorten the sheet on a short phone with warning rows up.
 - A stood-down window's stamp is "Not evaluated by Claude in the … forecast run, due to …" (the weather above it is
   the slot's, so the row's run time dates only the stand-down). The headline alone says "Not rated in this window" for

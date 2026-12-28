@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { useMap } from 'react-leaflet';
 import { chromeBottom, restingPeek } from '../../hooks/useSheetPan.js';
 import { isBookShape, sheetShape } from '../../utils/sheetShape.js';
-import { PHONE_QUERY } from '../../utils/phoneLayout.js';
+import { COMPACT_QUERY, PHONE_QUERY } from '../../utils/phoneLayout.js';
 import { matchesNow } from '../../hooks/useMediaQuery.js';
 import {
   placeSheetPan, sheetCover, SHEET_FIRST_VIEW_MIN, SPLIT_FIRST_VIEW_MIN,
@@ -17,7 +17,7 @@ const sizeKey = () => `${window.innerWidth}x${window.innerHeight}`;
 /** The window's shape and orientation as one string: a change of it moves the place card. */
 function shapeKey() {
   const { innerWidth: width, innerHeight: height } = window;
-  return `${matchesNow(PHONE_QUERY)}|${sheetShape(width, height) === 'split'}|${isBookShape(width, height)}|${height >= width}`;
+  return `${matchesNow(PHONE_QUERY)}|${sheetShape(width, height) === 'split'}|${isBookShape(width, height)}|${matchesNow(COMPACT_QUERY)}|${height >= width}`;
 }
 
 /**

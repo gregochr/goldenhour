@@ -23,17 +23,24 @@ const ALERT_LEVEL_WORDS = {
   QUIET: 'Quiet', MINOR: 'Minor', MODERATE: 'Moderate', STRONG: 'Strong',
 };
 
-/** The notes a window carries under its verdict: warnings, the high-water lead, the aurora level, the travel day. */
+/** The window's weather warnings, their own line: a warning never changes a rating. Solar windows not past only. */
+function Warnings({ event, state }) {
+  if (event?.kind !== 'solar' || event.past) return null;
+  return <WarningStrip warnings={state.windowWarnings} testId="map-callout-warnings" />;
+}
+
+Warnings.propTypes = {
+  event: PropTypes.shape({ kind: PropTypes.string, past: PropTypes.bool }),
+  state: PropTypes.object.isRequired,
+};
+
+/** The notes a window carries under its verdict: the high-water lead, the aurora level, the travel day. */
 function Notes({
-  event, isDay, windowWarnings, highWaterLead, auroraAlertLevel, away,
+  event, isDay, highWaterLead, auroraAlertLevel, away,
 }) {
   const alertWord = ALERT_LEVEL_WORDS[auroraAlertLevel] ?? null;
   return (
     <>
-      {/* A warning never changes a rating, and the two must not read as one claim: its own line, solar only. */}
-      {event?.kind === 'solar' && !event.past && (
-        <WarningStrip warnings={windowWarnings} testId="map-callout-warnings" />
-      )}
       {!isDay && event?.kind === 'hw' && highWaterLead && (
         <p className="wf-callout-note" data-testid="map-callout-hw-lead">{highWaterLead}</p>
       )}
@@ -53,64 +60,104 @@ function Notes({
 Notes.propTypes = {
   event: PropTypes.shape({ kind: PropTypes.string, past: PropTypes.bool }),
   isDay: PropTypes.bool,
-  windowWarnings: PropTypes.array,
   highWaterLead: PropTypes.string,
   auroraAlertLevel: PropTypes.string,
   away: PropTypes.bool,
 };
 
-/** The card's first view: the window row, the verdict, what must show, the breakdown and the topics. */
-function Lead({
-  view, event, location, isDay, closeRef, onSelectEv, state, outsidePicks, chipAlertNight, chipAlertLevel,
-  highWaterLead, auroraAlertLevel, hourlyRows, topicMarks,
+/** The window row and the verdict: what every first view opens with. */
+function Head({
+  view, event, location, isDay, closeRef, onSelectEv, chipAlertNight, chipAlertLevel,
 }) {
-  const { verdict, breakdown, slotEntry } = view;
+  const { verdict, slotEntry } = view;
+  // Day mode has no window: no row of windows, and no verdict to state.
+  if (isDay) return null;
   return (
     <>
-      {!isDay && (
-        <PlaceWindowRow
-          cells={view.cells}
-          locationId={location.id}
-          fallbackRef={closeRef}
-          onPick={(row) => onSelectEv?.(row, { keepFilters: true })}
-        />
-      )}
-      {/* No verdict row in day mode: there is no window whose verdict it could state. */}
-      {!isDay && (
-        <PlaceVerdict
-          verdict={verdict}
-          event={event}
-          slot={slotEntry}
-          auroraLevel={auroraChipLevel(event, chipAlertNight, chipAlertLevel)}
-          movedLine={view.movedLine}
-        />
-      )}
+      <PlaceWindowRow
+        cells={view.cells}
+        locationId={location.id}
+        fallbackRef={closeRef}
+        onPick={(row) => onSelectEv?.(row, { keepFilters: true })}
+      />
+      <PlaceVerdict
+        verdict={verdict}
+        event={event}
+        slot={slotEntry}
+        auroraLevel={auroraChipLevel(event, chipAlertNight, chipAlertLevel)}
+        movedLine={view.movedLine}
+      />
+    </>
+  );
+}
+
+/** A wildlife hide's comfort line, where the day has one. */
+function Comfort({
+  view, event, location, isDay, hourlyRows,
+}) {
+  if (!view.comfortDay) return null;
+  return (
+    <ComfortSummary
+      location={location}
+      isDay={isDay}
+      event={event}
+      hourlyRows={hourlyRows}
+      now={view.now}
+      unrated={view.verdict?.state !== 'rating'}
+    />
+  );
+}
+
+/** The outside-picks line and its button, the notes, the score breakdown and the topics, in the order each view takes. */
+function Extras({
+  view, event, location, isDay, outsidePicks, highWaterLead, auroraAlertLevel, topicMarks, topicsFirst = false,
+  warnings = null, comfort = null,
+}) {
+  const { breakdown } = view;
+  const topics = <PlaceTopics badges={view.badges} marks={topicMarks} />;
+  return (
+    <>
+      {topicsFirst && topics}
       {outsidePicks && <PlaceOutside location={location} hide={view.isHide} />}
+      {warnings}
       <Notes
         event={event}
         isDay={isDay}
-        windowWarnings={state.windowWarnings}
         highWaterLead={highWaterLead}
         auroraAlertLevel={auroraAlertLevel}
         away={view.away && !isDay}
       />
-      {view.comfortDay && (
-        <ComfortSummary
-          location={location}
-          isDay={isDay}
-          event={event}
-          hourlyRows={hourlyRows}
-          now={view.now}
-          unrated={verdict?.state !== 'rating'}
-        />
-      )}
+      {comfort}
       {breakdown && (
         <p className="wf-place-breakdown" data-testid="map-callout-breakdown">
           <b>{`${breakdown.sky}★ sky`}</b>
           {` · ${breakdown.detail}`}
         </p>
       )}
-      <PlaceTopics badges={view.badges} marks={topicMarks} />
+      {!topicsFirst && topics}
+    </>
+  );
+}
+
+/**
+ * The card's first view: the window row, the verdict and what must show; then, except in the compact shape (where they
+ * open the full view), the outside picks, the notes, the breakdown and the topics. Warnings stay in both.
+ */
+function Lead(props) {
+  const warnings = <Warnings event={props.event} state={props.state} />;
+  if (props.compact) {
+    return (
+      <>
+        <Head {...props} />
+        {warnings}
+        <Comfort {...props} />
+      </>
+    );
+  }
+  return (
+    <>
+      <Head {...props} />
+      <Extras {...props} warnings={warnings} comfort={<Comfort {...props} />} />
     </>
   );
 }
@@ -121,9 +168,15 @@ const sectionPropTypes = {
   isDay: PropTypes.bool,
   closeRef: PropTypes.shape({ current: PropTypes.any }),
   view: PropTypes.object.isRequired,
+  compact: PropTypes.bool,
 };
 
 Lead.propTypes = sectionPropTypes;
+Head.propTypes = sectionPropTypes;
+Comfort.propTypes = sectionPropTypes;
+Extras.propTypes = {
+  ...sectionPropTypes, topicsFirst: PropTypes.bool, warnings: PropTypes.node, comfort: PropTypes.node,
+};
 
 /** "How was it?" for a past window, keyed on the selection so a new place or window starts a fresh block. */
 function RatingSection({
@@ -229,16 +282,25 @@ MovedSection.propTypes = {
   state: PropTypes.object.isRequired,
 };
 
+/** In the compact shape, what left the first view, at the head of the full one. */
+function Moved(props) {
+  return props.compact ? <Extras {...props} topicsFirst /> : null;
+}
+
+Moved.propTypes = { compact: PropTypes.bool };
+
 /**
  * The full view: the written why, how the forecast has moved, the Pro figures, the light and conditions, a hide's hourly
  * days, the other places to park, and last an ADMIN's access note.
  */
-function Rest({
-  view, event, location, isDay, eclipseSight, state,
-}) {
+function Rest(props) {
+  const {
+    view, event, location, isDay, eclipseSight, state,
+  } = props;
   const rated = view.verdict?.state === 'rating';
   return (
     <>
+      <Moved {...props} />
       {!view.isHide && (
         <PlaceReason
           ownReason={view.ownReason}
@@ -317,6 +379,8 @@ MapPlaceBody.propTypes = {
   state: PropTypes.object.isRequired,
   isDay: PropTypes.bool,
   closeRef: PropTypes.shape({ current: PropTypes.any }),
+  /** The phone's compact shape: the first view holds only what a reader decides by. */
+  compact: PropTypes.bool,
   /** Given the named blocks, draws them (the phone sheet); absent, they are drawn in order. */
   arrange: PropTypes.func,
 };

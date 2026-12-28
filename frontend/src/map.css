@@ -4611,13 +4611,6 @@
 .wf-psheet[data-view='first'] .wf-psheet-foot:has(> .wf-psheet-morerow:only-child) {
   flex-shrink: 0;
 }
-/* A short phone cuts the middle mid-line: fade it out instead. The padding lets its last line scroll clear of the fade. */
-@media (max-height: 600px) {
-  .wf-psheet[data-view='first'] .wf-psheet-first {
-    padding-bottom: 16px;
-    mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - 16px), transparent calc(100% - 4px));
-  }
-}
 .wf-psheet-morerow {
   display: flex;
   align-items: stretch;
@@ -4681,6 +4674,52 @@
     min-height: var(--wf-split-first);
     max-height: max(55%, 340px);
   }
+}
+/* ── Compact (docs/engineering/foldable-layout-plan.md §5): the phone under 620px tall. ────────────── */
+.wf-psheet[data-compact][data-view='first']:has(> .wf-psheet-grab) {
+  min-height: 240px;
+}
+.wf-psheet[data-compact] .wf-psheet-foot {
+  min-height: 0;
+}
+.wf-psheet[data-view] .wf-psheet-more--icon {
+  flex: none;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+@media (max-width: 599px) and (max-height: 619px), (min-width: 600px) and (max-width: 639px) and (max-height: 619px) and (orientation: landscape) {
+  /* A short phone cuts the middle mid-line: fade it out, only where it is cut. */
+  .wf-psheet[data-view='first'] .wf-psheet-first[data-cut] {
+    mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - 16px), transparent calc(100% - 4px));
+  }
+  .wf-map-screen-box:has(.wf-psheet-grab) > .wf-plan-strip { display: none; }
+  /* One header line while a place is open: title and facts, then Find, the pull-down and close. */
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-map-screen-titleblock {
+    flex: 1 1 0;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-map-screen-title { flex: 0 100 auto; min-width: 3em; }
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-map-screen-facts { flex: 0 1 auto; min-width: 0; margin: 0; }
+  /* The quiet line is the verdict: the card says the confidence, and the best place is a different one. */
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-map-screen-facts > span:not([data-testid="map-screen-verdict"]) {
+    display: none;
+  }
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-map-screen-actions { display: contents; }
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) [data-testid="map-screen-close"] { order: 2; }
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-map-screen-window { flex: none; order: 1; }
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-win-control { position: static; width: auto; }
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-win-control > :not(.wf-win-pull, .wf-win-pulldown, .sr-only) {
+    display: none;
+  }
+  .wf-map-screen-head:has(~ .wf-map-screen-body .wf-psheet-grab) .wf-win-pulldown { right: 8px; left: 8px; width: auto; }
 }
 /* Book (landscape, 900 to 1100px wide, 500 to 699 tall): the place panel's left edge is on the fold. */
 @media (orientation: landscape) and (min-width: 900px) and (max-width: 1100px) and (min-height: 500px) and (max-height: 699px) {

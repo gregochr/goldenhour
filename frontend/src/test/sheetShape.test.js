@@ -4,17 +4,17 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { sheetShape, isBookShape } from '../utils/sheetShape.js';
-import { SPLIT_SHEET_QUERY, BOOK_QUERY } from '../utils/phoneLayout.js';
+import { SPLIT_SHEET_QUERY, BOOK_QUERY, COMPACT_QUERY } from '../utils/phoneLayout.js';
 
-/** Whether a `(a) and (b)` query holds for a window: the only forms these two use. */
+/** Whether a query holds for a window: comma-separated `(a) and (b)`, the only forms these use. */
 function matches(query, width, height) {
-  return query.split(' and ').every((part) => {
+  return query.split(', ').some((one) => one.split(' and ').every((part) => {
     const orientation = /orientation: (\w+)/.exec(part);
     if (orientation) return orientation[1] === (width > height ? 'landscape' : 'portrait');
     const [, bound, side, px] = /(min|max)-(width|height): (\d+)px/.exec(part);
     const value = side === 'width' ? width : height;
     return bound === 'min' ? value >= Number(px) : value <= Number(px);
-  });
+  }));
 }
 
 const WIDTHS = [320, 390, 599, 600, 639, 640, 669, 744, 759, 760, 899, 900, 956, 1024, 1100, 1101, 1280];
@@ -32,6 +32,11 @@ describe('sheetShape and the split and book queries', () => {
     expect(disagree).toEqual([]);
   });
 
+  it('is compact exactly where the stylesheet query holds', () => {
+    const disagree = SIZES.filter(([w, h]) => (sheetShape(w, h) === 'compact') !== matches(COMPACT_QUERY, w, h));
+    expect(disagree).toEqual([]);
+  });
+
   it.each([
     [669, 867, 'split'], [600, 900, 'split'], [599, 900, 'plain'], [382, 580, 'compact'], [390, 664, 'plain'],
     [390, 844, 'plain'], [956, 440, 'plain'], [1280, 800, 'plain'], [640, 500, 'plain'], [375, 619, 'compact'],
@@ -46,9 +51,10 @@ describe('sheetShape and the split and book queries', () => {
     expect(isBookShape(width, height)).toBe(book);
   });
 
-  it('writes both queries in map.css', () => {
+  it('writes each query in map.css', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/map.css'), 'utf8');
     expect(css).toContain(`@media ${SPLIT_SHEET_QUERY} {`);
     expect(css).toContain(`@media ${BOOK_QUERY} {`);
+    expect(css).toContain(`@media ${COMPACT_QUERY} {`);
   });
 });

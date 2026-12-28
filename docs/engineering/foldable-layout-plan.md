@@ -176,6 +176,11 @@ Phone layout and under 620 tall. This also reaches an iPhone SE and any phone wi
 from shows neither the ＋ Plan button nor the bookmark. So F3 measures first: at least 200px of map for a card without ＋ Plan
 and at least 180px with it. With a walk line and "Before you set off", nothing is clipped. Not applied at 390 × 664 or 390 × 844.
 
+*Amended 2026-12-28 (F3 as built).* The quiet line beside the title is the verdict alone: with the confidence and Best
+the title was cut to "Toni…" at 382 wide, and the card states the confidence itself. No separate compact estimate in
+`sheetCover`: its existing 340px floor is the compact card's cap. At 382 × 580 a walk line with "Before you set off"
+gives a 323px card with nothing cut; adding a weather warning reaches the 340 cap and the middle scrolls (32px).
+
 ## 6. F2: unfolding keeps your place
 
 *Built 2026-12-28.* The card memory is a plain object (`utils/cardMemory.js`) rather than React state, and the book panel is

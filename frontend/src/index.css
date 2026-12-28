@@ -9458,10 +9458,11 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-plan-strip-go { flex: none; font-size: var(--fs-title); color: var(--color-ink-2); }
 .wf-map-screen-box > .wf-plan-strip { flex: none; width: auto; margin: 6px 12px; }
 /* In the map view the strip is one line per strip line (the whole text stays in its name), and on a short screen it gives
-   way to an open place card. This week's may wrap. */
+   way to an open place card in the compact shape (map.css). This week's may wrap. */
 .wf-map-screen-box > .wf-plan-strip .wf-plan-strip-text { flex: 1; }
 .wf-map-screen-box > .wf-plan-strip .wf-plan-strip-1,
 .wf-map-screen-box > .wf-plan-strip .wf-plan-strip-2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* A short window that is not compact (map.css): the strip still gives way to an open place card. */
 @media (max-height: 600px) {
   .wf-map-screen-box:has([data-testid="map-callout"]) > .wf-plan-strip { display: none; }
 }

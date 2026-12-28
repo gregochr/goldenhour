@@ -200,3 +200,37 @@ test('a Lite reader reaches the sub-region button in the split without opening M
     return b.y + b.height - m.y;
   }).toBeLessThanOrEqual(0);
 });
+
+// A warning is the case that once looped the renders in the compact shape (the fade's mark changed the box's size).
+for (const warned of [false, true]) {
+  test(`a short phone gets one header line and a card with its buttons, ${warned ? 'with' : 'without'} a warning`, async ({ page }) => {
+    test.setTimeout(90_000);
+    if (warned) await serveWarning(page);
+    await page.setViewportSize(CLOSED);
+    await loginAndWaitForForecast(page, 'pro');
+    await openMapView(page, 0, { plain: true });
+    await visibleChips(page).first().click();
+    await expect(card(page).getByTestId('map-callout-warnings')).toHaveCount(warned ? 1 : 0);
+    const header = page.getByTestId('map-screen-header');
+    await expect.poll(async () => (await header.boundingBox()).height).toBeLessThanOrEqual(64);
+    await expect(page.getByTestId('wf-win-control').getByTestId('wf-win-next')).toBeHidden();
+    // The verdict sits wholly above the buttons (the ⌄ is in the head here, so it is no floor to measure to).
+    const [verdict, buttons] = [
+      await card(page).getByTestId('map-callout-verdict').boundingBox(), await card(page).locator('.wf-callout-actions').boundingBox(),
+    ];
+    expect(verdict.y + verdict.height).toBeLessThanOrEqual(buttons.y);
+    await expect(card(page).getByTestId('map-callout-go')).toBeInViewport({ ratio: 1 });
+    const more = page.getByTestId('map-sheet-more');
+    const square = await more.boundingBox();
+    expect([Math.round(square.width), Math.round(square.height)]).toEqual([44, 44]);
+    // 200px of map for a card without + Plan, 180 with it (plan §5, acceptance).
+    const [head, sheet] = [await header.boundingBox(), await card(page).boundingBox()];
+    expect(sheet.y - (head.y + head.height)).toBeGreaterThanOrEqual(warned ? 150 : 180);
+    await page.getByTestId('wf-win-pull').click();
+    await expect(page.getByTestId('wf-win-pulldown')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    // Closing the card gives the picker row back.
+    await page.getByTestId('map-callout-close').click();
+    await expect(page.getByTestId('wf-win-next')).toBeVisible();
+  });
+}
