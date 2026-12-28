@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
 import { pinnedNow, pinnedUkToday } from './pinned-clock.js';
+import { verdictWord } from '../../../utils/verdictWord.js';
+import { STANDOUT_WORD } from '../../../utils/verdictWords.js';
 
 /**
  * The smoke suite's shared fixture (docs/engineering/engineering-gaps-plan.md, Phases 2 and 3a.1).
@@ -173,8 +175,11 @@ export const test = base.extend({
 // Helpers shared by the seeded journeys
 // ---------------------------------------------------------------------------------------------------------
 
-/** A chip's accessible name is "{name}, {n} star" plus an optional ", ..." clause. Seeded names carry no ", ". */
-export const CHIP_NAME = /^(.+?), (\d) star(?:,|$)/;
+/**
+ * A chip's accessible name is "{name}, {its rating}" plus optional ", ..." clauses: the verdict word on a sunrise or
+ * sunset still to come, "{n} star" on a night or a past window. Seeded names carry no ", ".
+ */
+export const CHIP_NAME = /^(.+?), (Worth it|Maybe|Poor|\d star)(?:,|$)/;
 
 /** A Lite reader's chip for a place outside their picks: "{name}, outside your sub-regions" (no star). */
 export const OUTSIDE_CHIP = /^(.+?), outside your sub-regions$/;
@@ -300,6 +305,16 @@ export function starsOf(rows, evId) {
     if (row.rating != null) stars.set(row.locationName, row.rating);
   }
   return stars;
+}
+
+/**
+ * What the place card prints for a sunrise or sunset still to come that the server rated {@code rating}.
+ *
+ * @param {number} rating 1 to 5
+ * @returns {string}
+ */
+export function verdictText(rating) {
+  return rating === 5 ? `${verdictWord(rating)} ${STANDOUT_WORD}` : verdictWord(rating);
 }
 
 /**
@@ -445,16 +460,17 @@ export async function closeMapView(page) {
 }
 
 /**
- * Every visible chip as `{name, star}`.
+ * Every visible chip as `{name, star, said}`: the star is the chip's `data-rating`, `said` the rating its name speaks.
  *
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<Array<{name: string, star: number}>>}
+ * @returns {Promise<Array<{name: string, star: number, said: string}>>}
  */
 export async function chipStars(page) {
-  const labels = await visibleChips(page).evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
-  return labels.map((label) => {
-    const [, name, star] = CHIP_NAME.exec(label);
-    return { name, star: Number(star) };
+  const chips = await visibleChips(page).evaluateAll((els) => els.map((el) => (
+    [el.getAttribute('aria-label'), el.getAttribute('data-rating')])));
+  return chips.map(([label, rating]) => {
+    const [, name, said] = CHIP_NAME.exec(label);
+    return { name, star: Number(rating), said };
   });
 }
 
