@@ -258,6 +258,41 @@ describe('a slide made one star at a time', () => {
     expect(sentence(slide(...stars))).toBe(full);
   });
 
+  const lastNight = '2026-06-14T18:00:00Z';
+  const morning = '2026-06-15T07:00:00Z';
+  const afternoon = '2026-06-15T12:00:00Z';
+
+  it.each([
+    [
+      '4, 3, 2', [rated(lastNight, 4), rated(morning, 3), rated(afternoon, 2)],
+      'down from Worth it since this morning', 'Poor',
+    ],
+    [
+      '4, 4, 3, 2', [rated('2026-06-13T12:00:00Z', 4), rated(lastNight, 4), rated(morning, 3), rated(afternoon, 2)],
+      'down from Worth it since this morning', 'Poor',
+    ],
+    [
+      '5, 4, 3, 2', [rated(lastNight, 5), rated('2026-06-15T01:00:00Z', 4), rated(morning, 3), rated(afternoon, 2)],
+      'down from Worth it since this morning', 'Poor',
+    ],
+    [
+      '2, 3, 4', [rated(lastNight, 2), rated(morning, 3), rated(afternoon, 4)],
+      'up from Poor since this morning', 'Worth it',
+    ],
+    [
+      'a slide begun two days ago', [rated('2026-06-11T12:00:00Z', 4), rated('2026-06-13T12:00:00Z', 3), rated(morning, 2)],
+      'down from Worth it since Sat', 'Poor',
+    ],
+    [
+      'a slide begun yesterday, over a day ago', [rated('2026-06-13T12:00:00Z', 4), rated('2026-06-14T12:00:00Z', 3), rated(morning, 2)],
+      'down from Worth it since Sun', 'Poor',
+    ],
+  ])('dates %s from when the starting word was left', (_name, points, line, word) => {
+    const now = new Date('2026-06-15T13:00:00Z');
+    expect(firstViewLine(history(points), { past: false, now })).toBe(line);
+    expect(sentence(history(points), { now })).toBe(`${word}, ${line}.`);
+  });
+
   it('leaves a single two-star step as a plain move', () => {
     expect(firstViewLine(slide(4, 4, 2), { past: false, now: NOW })).toBe('Worth it until last night');
   });
