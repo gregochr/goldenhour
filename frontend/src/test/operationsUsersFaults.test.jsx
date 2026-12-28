@@ -506,7 +506,7 @@ describe('the notices', () => {
   // A reader far down a long list must still see it, and a phone's back bar must not cover it.
   it.each([
     ['at the head of the screen', false, []],
-    ['below a phone\'s back bar while a reader is open', true, ['max-[639px]:top-[60px]']],
+    ['below a phone\'s back bar while a reader is open', true, ['phone:top-[60px]']],
   ])('is pinned %s', async (_where, open, extra) => {
     keep();
     await renderList([makeUser()]);

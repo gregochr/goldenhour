@@ -24,7 +24,7 @@ describe('PanelShell', () => {
     expect(screen.getByRole('heading', { name: 'Ada' }).className).toContain('font-extrabold');
     const close = screen.getByRole('button', { name: 'Close Ada' });
     expect(close).toHaveClass('wf-close');
-    expect(close.parentElement.className).toContain('max-[639px]:hidden');
+    expect(close.parentElement.className).toContain('phone:hidden');
   });
 
   it('draws the body and the footer, and no meta when there is none', () => {
@@ -48,8 +48,8 @@ describe('PanelShell', () => {
 
   it('sticks the footer to the foot of the screen on the phone page', () => {
     render(<PanelShell title="Ada" onClose={vi.fn()} testIdPrefix="p" footer={<p>foot</p>}>body</PanelShell>);
-    expect(screen.getByTestId('p-footer').className).toContain('max-[639px]:sticky');
-    expect(screen.getByTestId('p-footer').className).toContain('max-[639px]:bottom-0');
+    expect(screen.getByTestId('p-footer').className).toContain('phone:sticky');
+    expect(screen.getByTestId('p-footer').className).toContain('phone:bottom-0');
   });
 
   it('draws no footer box when there is no footer', () => {
@@ -83,7 +83,7 @@ describe('PanelSection', () => {
     const cls = screen.getByTestId('s').className;
     expect(cls).toContain('px-[18px]');
     expect(cls).toContain('py-[14px]');
-    expect(cls).toContain('max-[639px]:px-4');
+    expect(cls).toContain('phone:px-4');
   });
 });
 
@@ -138,14 +138,14 @@ describe('DataTools', () => {
     render(<DataTools testId="tools"><span>x</span></DataTools>);
     const cls = screen.getByTestId('tools').className;
     expect(cls).toContain('flex-wrap');
-    expect(cls).toContain('max-[639px]:flex-col');
+    expect(cls).toContain('phone:flex-col');
   });
 
   it('draws the search box at 280px, full width on a phone, and clears it', () => {
     const onChange = vi.fn();
     render(<DataSearch value="ali" onChange={onChange} placeholder="Search email" testId="q" />);
     expect(screen.getByRole('searchbox', { name: 'Search email' }).parentElement.className).toContain('w-[280px]');
-    expect(screen.getByRole('searchbox', { name: 'Search email' }).parentElement.className).toContain('max-[639px]:w-full');
+    expect(screen.getByRole('searchbox', { name: 'Search email' }).parentElement.className).toContain('phone:w-full');
     fireEvent.change(screen.getByTestId('q'), { target: { value: 'bo' } });
     expect(onChange).toHaveBeenLastCalledWith('bo');
     fireEvent.click(screen.getByTestId('q-clear'));
@@ -178,8 +178,8 @@ describe('Chips', () => {
 
   it('is 44px tall (the touch-target rule) and does not shrink on a phone', () => {
     render(<Chip label="A" on={false} onClick={vi.fn()} testId="c" />);
-    expect(screen.getByTestId('c').className).toContain('max-[639px]:min-h-11');
-    expect(screen.getByTestId('c').className).toContain('max-[639px]:shrink-0');
+    expect(screen.getByTestId('c').className).toContain('phone:min-h-11');
+    expect(screen.getByTestId('c').className).toContain('phone:shrink-0');
   });
 
   it('groups chips, wraps the row on a phone rather than scrolling it, and divides groups', () => {
@@ -194,8 +194,8 @@ describe('Chips', () => {
     expect(row).toHaveClass('flex-wrap');
     expect(row.className).not.toContain('overflow-x-auto');
     expect(row.className).not.toContain('flex-nowrap');
-    expect(screen.getByRole('group', { name: 'Status' })).toHaveClass('max-[639px]:flex-wrap');
-    expect(row.querySelector('[aria-hidden="true"]')).toHaveClass('max-[639px]:hidden');
+    expect(screen.getByRole('group', { name: 'Status' })).toHaveClass('phone:flex-wrap');
+    expect(row.querySelector('[aria-hidden="true"]')).toHaveClass('phone:hidden');
   });
 
   it('keeps a long select inside the card on a phone: no wrapping column, truncated text, wrapper at its own width', () => {
@@ -205,10 +205,10 @@ describe('Chips', () => {
         <SortChip options={[{ key: 'name', label: 'Name' }]} sortKey="name" sortDir="asc" onChange={vi.fn()} testId="sort" />
       </DataTools>,
     );
-    expect(screen.getByTestId('tools')).toHaveClass('max-[639px]:flex-nowrap');
-    expect(screen.getByTestId('sel')).toHaveClass('max-[639px]:truncate', 'max-[639px]:max-w-full');
-    expect(screen.getByTestId('sel').parentElement).toHaveClass('max-[639px]:self-start', 'max-[639px]:max-w-full');
-    expect(screen.getByTestId('sort').parentElement).toHaveClass('max-[639px]:self-start');
+    expect(screen.getByTestId('tools')).toHaveClass('phone:flex-nowrap');
+    expect(screen.getByTestId('sel')).toHaveClass('phone:truncate', 'phone:max-w-full');
+    expect(screen.getByTestId('sel').parentElement).toHaveClass('phone:self-start', 'phone:max-w-full');
+    expect(screen.getByTestId('sort').parentElement).toHaveClass('phone:self-start');
   });
 
   it('draws a select as a chip that reports the chosen value', () => {

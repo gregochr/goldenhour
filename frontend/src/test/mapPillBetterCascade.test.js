@@ -9,7 +9,7 @@ import { readCssNoComments } from './cssTestKit.js';
  * the line is paid out of, a one-frame join with the pill, the tuning that keeps the verdict word on the
  * pill), plus one absence: ⚠️ <b>there is no `@media` rule hiding the line</b>. The owner chose "show only
  * if it fits" (2026-10-25): the clip was content-driven at every width and the Map frame is not the
- * viewport (`<main>`'s `sm:px-4`, the 1080px cap, the Ask dock), so `WindowControl` withholds the line by
+ * viewport (`<main>`'s `not-phone:px-4`, the 1080px cap, the Ask dock), so `WindowControl` withholds the line by
  * measuring (`WindowControlBetter.test.jsx`), and a width query would only paper over that.
  */
 

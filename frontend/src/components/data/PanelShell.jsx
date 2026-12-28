@@ -36,7 +36,7 @@ export default function PanelShell({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid={testId ?? testIdPrefix}>
-      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-[18px] pb-4 pt-[18px] max-[639px]:px-4">
+      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-[18px] pb-4 pt-[18px] phone:px-4">
         <div className="min-w-0">
           <h2
             className={`${titleClassName} focus:outline-hidden`}
@@ -56,7 +56,7 @@ export default function PanelShell({
         {headerAction}
         {/* Wrapped, because the phone has no ✕ here (its own Back and the sheet close it) and an unlayered `.wf-close`
             display would beat a utility `hidden` on the button itself. */}
-        <span className="flex max-[639px]:hidden">
+        <span className="flex phone:hidden">
           <CloseButton escape={false} label={`Close ${title}`} testId={`${testIdPrefix}-close`} onClick={onClose} />
         </span>
         </div>
@@ -64,7 +64,7 @@ export default function PanelShell({
       <div className="min-h-0 flex-1 overflow-y-auto" data-testid={`${testIdPrefix}-body`}>{children}</div>
       {footer && (
         <div
-          className="shrink-0 border-t border-line bg-surface max-[639px]:sticky max-[639px]:bottom-0"
+          className="shrink-0 border-t border-line bg-surface phone:sticky phone:bottom-0"
           data-testid={`${testIdPrefix}-footer`}
         >
           {footer}

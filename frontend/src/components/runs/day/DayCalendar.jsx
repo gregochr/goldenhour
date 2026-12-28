@@ -16,7 +16,7 @@ const HEADS = [
 
 const NAV_BUTTON = 'size-7 rounded-md text-read text-ink-2 transition-colors enabled:cursor-pointer '
   + 'enabled:hover:bg-wash/8 enabled:hover:text-ink disabled:opacity-30 focus-visible:outline-2 '
-  + 'focus-visible:outline-focus max-[639px]:size-11';
+  + 'focus-visible:outline-focus phone:size-11';
 
 /** A month as the {@code YYYY-MM} the server asks for. */
 function monthKey({ year, month0 }) {
@@ -264,7 +264,7 @@ function CalendarFoot({ onJumpToday }) {
       </span>
       <button
         type="button"
-        className="rounded-sm px-1 text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+        className="rounded-sm px-1 text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
         onClick={onJumpToday}
         data-testid="runs-cal-jump-today"
       >
@@ -421,7 +421,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
       id={id}
       role="region"
       aria-label="Choose a day"
-      className="rounded-xl border border-line bg-surface p-3 shadow-[0_12px_32px_color-mix(in_srgb,var(--color-shade)_50%,transparent)] max-[639px]:shadow-none max-[639px]:w-full max-[639px]:basis-full min-[640px]:absolute min-[640px]:left-0 min-[640px]:top-full min-[640px]:z-20 min-[640px]:mt-2 min-[640px]:w-[330px]"
+      className="rounded-xl border border-line bg-surface p-3 shadow-[0_12px_32px_color-mix(in_srgb,var(--color-shade)_50%,transparent)] phone:shadow-none phone:w-full phone:basis-full not-phone:absolute not-phone:left-0 not-phone:top-full not-phone:z-20 not-phone:mt-2 not-phone:w-[330px]"
       data-testid="runs-calendar"
     >
       <MonthNav

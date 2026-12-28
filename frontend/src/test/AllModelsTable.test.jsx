@@ -144,7 +144,7 @@ describe('AllModelsTable', () => {
     expect(within(r).getByTestId('sky-eval-model-far').className).not.toContain('hidden');
     expect(screen.getByText('Last tested').className).toContain('max-[899px]:hidden');
     expect(screen.getByText('Misses ↓/↑').className).toContain('max-[899px]:hidden');
-    expect(screen.getByText('Output tokens per rating').className).toContain('max-[639px]:hidden');
+    expect(screen.getByText('Output tokens per rating').className).toContain('phone:hidden');
     expect(screen.getByText('Near-term a month').className).not.toContain('hidden');
   });
 

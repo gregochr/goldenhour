@@ -106,7 +106,7 @@ ProgressNote.propTypes = { progress: PropTypes.node };
 /** The served note under the title, tinted by its tone, beside the run's status. */
 function NoteBox({ note, tone, status }) {
   return (
-    <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4" data-testid="job-run-note">
+    <div className="border-b border-line px-[18px] py-3 phone:px-4" data-testid="job-run-note">
       <p className={`flex items-center gap-2 text-ctl ${noteToneClass(tone)}`}>
         <StatusDot tone={status.tone} halo={status.halo}>{status.label}</StatusDot>
         <span className="min-w-0 break-words [overflow-wrap:anywhere]">{note}</span>

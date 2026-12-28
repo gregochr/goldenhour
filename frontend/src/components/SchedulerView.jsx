@@ -213,7 +213,7 @@ export default function SchedulerView() {
   ) : null;
 
   const list = (
-    <div className="flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="scheduler-list-pane">
+    <div className="flex flex-col gap-4 p-4 phone:px-[14px] phone:py-3" data-testid="scheduler-list-pane">
       <SchedulerHeading jobs={jobs} summary={summary} loaded={loaded} />
 
       <SchedulerTabs
@@ -267,7 +267,7 @@ export default function SchedulerView() {
   return (
     <div
       ref={rootRef}
-      className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible"
+      className="-m-4 overflow-clip rounded-xl phone:m-0 phone:overflow-visible"
       data-testid="scheduler-view"
     >
       <DataSplitLayout

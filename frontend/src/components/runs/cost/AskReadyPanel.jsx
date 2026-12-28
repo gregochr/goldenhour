@@ -3,7 +3,7 @@ import { ViewError, ViewStaleNote } from '../RunsViewState.jsx';
 import { ASK_METRICS_DAYS } from '../../../hooks/useRunsServed.js';
 import { formatGbp } from '../../../utils/runsDay.js';
 
-const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 phone:px-3';
 const COUNT_HEAD = 'w-11 py-1.5 pl-2 text-right font-semibold';
 const COUNT_CELL = 'py-1.5 pl-2 text-right align-top tabular-nums text-ink';
 

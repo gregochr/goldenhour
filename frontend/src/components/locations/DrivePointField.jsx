@@ -238,7 +238,7 @@ function DrivePointPaste({ value, onChange, onUse, invalid, describedBy, testIdP
   return (
     <div className="mt-2">
       <p className="mb-1 text-xs text-ink-3">Or paste coordinates</p>
-      <div className="flex gap-2 max-[639px]:flex-col">
+      <div className="flex gap-2 phone:flex-col">
         <label htmlFor={`${testIdPrefix}-paste-name`} className="sr-only">Name of the pasted point</label>
         <input
           id={`${testIdPrefix}-paste-name`}

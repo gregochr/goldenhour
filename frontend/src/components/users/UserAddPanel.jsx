@@ -154,7 +154,7 @@ export default function UserAddPanel({ onClose, onCreated }) {
 
   return (
     <PanelShell title="Add user" onClose={onClose} testIdPrefix="user-panel" testId="user-add-panel">
-      <div className="flex flex-col gap-4 px-[18px] py-4 max-[639px]:px-4">
+      <div className="flex flex-col gap-4 px-[18px] py-4 phone:px-4">
         <AccountFields
           username={username}
           onUsernameChange={setUsername}
@@ -178,13 +178,13 @@ export default function UserAddPanel({ onClose, onCreated }) {
         <div className="flex items-center justify-end gap-3">
           <button
             type="button"
-            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
             onClick={onClose}
             disabled={saving}
           >
             Cancel
           </button>
-          <button type="button" className="btn-primary max-[639px]:min-h-11" onClick={handleCreate} disabled={saving} data-testid="create-user">
+          <button type="button" className="btn-primary phone:min-h-11" onClick={handleCreate} disabled={saving} data-testid="create-user">
             {saving ? 'Saving...' : 'Create user'}
           </button>
         </div>

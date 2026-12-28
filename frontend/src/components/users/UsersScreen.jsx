@@ -7,7 +7,7 @@ export default function UsersScreen({
   loading, loadError, onRetry, panelOpen = false, children,
 }) {
   return (
-    <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="user-management">
+    <div className="-m-4 overflow-clip rounded-xl phone:m-0 phone:overflow-visible" data-testid="user-management">
       <UserNotices underBackBar={panelOpen} />
       {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading users...</p>}
       <RetryError

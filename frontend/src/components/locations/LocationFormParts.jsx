@@ -14,7 +14,7 @@ export function heldFieldClass(base, held) {
 }
 
 /** A toggle button's shared box: 44px tall on a phone (the touch-target rule). */
-const TOGGLE_BASE = 'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-ctl transition-colors focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-default aria-disabled:opacity-80';
+const TOGGLE_BASE = 'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-ctl transition-colors focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-default aria-disabled:opacity-80';
 
 /** Selected looks per variant: a segment is filled ink on dark text; a tint is the tide colour with a tick. */
 const TOGGLE_ON = {
@@ -214,9 +214,9 @@ export function CheckRow({ label, checked, onChange, testId, hint = null, held =
   const hintId = `${testId}-hint`;
   return (
     <div>
-      <label className={`flex items-start gap-2 text-ctl text-ink max-[639px]:min-h-11 max-[639px]:items-center ${held ? 'cursor-default opacity-80' : 'cursor-pointer'}`}>
+      <label className={`flex items-start gap-2 text-ctl text-ink phone:min-h-11 phone:items-center ${held ? 'cursor-default opacity-80' : 'cursor-pointer'}`}>
         <input
-          className="mt-0.5 shrink-0 max-[639px]:mt-0 max-[639px]:size-5"
+          className="mt-0.5 shrink-0 phone:mt-0 phone:size-5"
           type="checkbox"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
@@ -241,4 +241,4 @@ CheckRow.propTypes = {
 };
 
 /** A small secondary button inside a form (Suggest, Clear), 44px on a phone. */
-export const miniButtonClass = 'rounded-md border border-edge bg-chip px-2.5 py-1 text-xs text-ink-2 hover:border-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 max-[639px]:min-h-11';
+export const miniButtonClass = 'rounded-md border border-edge bg-chip px-2.5 py-1 text-xs text-ink-2 hover:border-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 phone:min-h-11';

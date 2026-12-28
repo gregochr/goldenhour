@@ -21,7 +21,7 @@ function DayToggles({ jobKey, days, disabled, onToggle }) {
             aria-pressed={on}
             disabled={disabled}
             onClick={() => onToggle(code)}
-            className={`cursor-pointer rounded border px-2.5 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 max-[639px]:min-w-11 ${
+            className={`cursor-pointer rounded border px-2.5 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-60 phone:min-h-11 phone:min-w-11 ${
               on ? 'border-on bg-on/10 text-ink' : 'border-edge text-ink-2 hover:text-ink'
             }`}
             data-testid={`cron-day-${jobKey}-${code.toLowerCase()}`}

@@ -33,7 +33,7 @@ function NoteFormActions({ busy = null, onSave, onCancel, onRemove = null }) {
       </button>
       <button
         type="button"
-        className={`btn-primary text-sm max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
+        className={`btn-primary text-sm phone:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
         onClick={() => { if (!held) onSave(); }}
         aria-disabled={held || undefined}
         data-testid="location-note-save"

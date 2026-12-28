@@ -537,7 +537,7 @@ describe('Coming up range bars — what the rules resolve to', () => {
     );
     expect(css).toMatch(/--wf-cu-label-block: 0px;/);
     // Nothing outside the min-width block aligns the ranged row (the phone stack is unchanged).
-    expect(css.replace(/@media \(min-width: 640px\) \{[\s\S]*?\n\}\n/, '')).not.toMatch(
+    expect(css.replace(/@media \(min-width: 760px\), \(min-width: 640px\) and \(orientation: landscape\) \{[\s\S]*?\n\}\n/, '')).not.toMatch(
       /\.wf-cu-days\[data-ranged="true"\][^{]*\{[^}]*align-items/,
     );
     const { container } = draw(entry());
@@ -558,7 +558,7 @@ describe('Coming up range bars — what the rules resolve to', () => {
     expect(css).toMatch(/\.wf-cu-day \{[^}]*\n {2}width: 40px;/);
     expect(css).toMatch(/\.wf-cu-day-col \{\s*width: 40px;/);
     expect(css).toMatch(
-      /@media \(max-width: 639px\) \{[^@]*\.wf-cu-day \{ width: 38px; \}\s*\.wf-cu-day-col \{ width: 38px; \}/,
+      /@media \(max-width: 639px\), \(orientation: portrait\) and \(max-width: 759px\) \{[^@]*\.wf-cu-day \{ width: 38px; \}\s*\.wf-cu-day-col \{ width: 38px; \}/,
     );
   });
 
@@ -625,7 +625,7 @@ describe('Coming up range bars — what the rules resolve to', () => {
 
   it('makes a ranged lead a full-width heading above the row from 640px; no centring rules remain', () => {
     expect(css).toMatch(
-      /@media \(min-width: 640px\) \{\s*\.wf-cu-days\[data-ranged="true"\] > \.wf-cu-days-lead \{ flex-basis: 100%; padding: 0; display: block; \}/,
+      /@media \(min-width: 760px\), \(min-width: 640px\) and \(orientation: landscape\) \{\s*\.wf-cu-days\[data-ranged="true"\] > \.wf-cu-days-lead \{ flex-basis: 100%; padding: 0; display: block; \}/,
     );
     expect(css).not.toMatch(/max-width: 899px\) \{\s*\.wf-cu-days/);
     expect(css).not.toMatch(/\[data-ranged="true"\] > \.wf-cu-days-note/);
@@ -645,6 +645,6 @@ describe('Coming up range bars — what the rules resolve to', () => {
 
   it('shows the axis only from 640px', () => {
     expect(css).toMatch(/\.wf-cu-days-axis \{ display: none; \}/);
-    expect(css).toMatch(/@media \(min-width: 640px\) \{[\s\S]*?\.wf-cu-days-axis \{\s*display: block;/);
+    expect(css).toMatch(/@media \(min-width: 760px\), \(min-width: 640px\) and \(orientation: landscape\) \{[\s\S]*?\.wf-cu-days-axis \{\s*display: block;/);
   });
 });

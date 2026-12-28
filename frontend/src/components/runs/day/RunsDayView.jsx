@@ -72,7 +72,7 @@ function DayError({ error, onRetry }) {
   return (
     <div className="rounded-xl border border-danger bg-danger/10 p-4" data-testid="runs-day-error">
       <p className="text-sm text-danger">{error}</p>
-      <button type="button" className="btn-secondary mt-2 text-xs max-[639px]:min-h-11" onClick={onRetry} data-testid="runs-day-retry">
+      <button type="button" className="btn-secondary mt-2 text-xs phone:min-h-11" onClick={onRetry} data-testid="runs-day-retry">
         Retry
       </button>
     </div>

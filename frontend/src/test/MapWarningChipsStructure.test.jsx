@@ -77,7 +77,7 @@ describe('MapWarningChips Where row on a laptop', () => {
     await mount(response([RAIN]), { onToggleLens: vi.fn(), hiddenById: new Map([['rain', 2]]) });
     const where = screen.getByTestId('map-warning-where');
     expect(where.getAttribute('class'))
-      .toBe('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 max-sm:min-h-11 ');
+      .toBe('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 phone:min-h-11 ');
     expect(where.getAttribute('data-pressed')).toBeNull();
     expect(shape(where).map(([tag, id]) => [tag, id])).toEqual([
       ['SPAN', 'map-warning-regions'],
@@ -101,7 +101,7 @@ describe('MapWarningChips Where row on a laptop', () => {
     const where = screen.getByTestId('map-warning-where');
     expect(where.getAttribute('data-pressed')).toBe('true');
     expect(where.getAttribute('class'))
-      .toBe('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 max-sm:min-h-11 bg-chip');
+      .toBe('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 phone:min-h-11 bg-chip');
   });
 
   it('leaves out the names and the spoken sentence for a warning with no region, and the toggle when none is handed down', async () => {

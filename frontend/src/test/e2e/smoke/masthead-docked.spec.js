@@ -17,6 +17,8 @@ import {
 const WIDTHS = [1024, 1100, 1180, 1280];
 // 695/696, 835/836 and 995/996 straddle row widths of 620, 760 and 920px (a row is the viewport less 76px).
 const UNDOCKED_WIDTHS = [640, 695, 696, 768, 835, 836, 995, 996, 1023, 1024, 1440];
+/** Under 760px an upright window is the phone layout (`utils/phoneLayout.js`), so the wide row is read landscape. */
+const heightFor = (width) => (width < 760 ? 600 : 900);
 /** Each dock's own width by band (under 1180px, then from it), and what the row is short of the viewport when wide. */
 const DOCKS = {
   Ask: { selector: '.wf-ask-dock', widths: [360, 380], rowAt1024: 588, rowShortOfViewport: 456 },
@@ -165,7 +167,7 @@ for (const role of ['admin', 'pro', 'lite']) {
       if (role === 'admin') await expect(pill).toContainText(VERSION);
 
       for (const width of UNDOCKED_WIDTHS) {
-        await page.setViewportSize({ width, height: 900 });
+        await page.setViewportSize({ width, height: heightFor(width) });
         await expectClean(page, role, `undocked at ${width}px`);
       }
 
@@ -255,12 +257,12 @@ for (const { status, threshold } of [{ status: 'UP', threshold: 312 }, { status:
 
     // Below a 760px row the strip is one width, so the tools cluster grows 1px for each 1px of viewport: the viewport
     // that leaves it exactly the threshold is found from one reading of it.
-    await page.setViewportSize({ width: 700, height: 900 });
+    await page.setViewportSize({ width: 700, height: heightFor(700) });
     const tools = page.locator('.wf-mast-tools');
     const room = () => tools.evaluate((el) => el.getBoundingClientRect().width);
     const atThreshold = Math.floor(700 + threshold - (await room()));
     for (const [width, drawn] of [[atThreshold, false], [atThreshold + 1, true]]) {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: heightFor(width) });
       if (drawn) {
         expect(await room()).toBeGreaterThan(threshold);
         await expect.poll(() => drawnWidth(word)).toBeGreaterThan(10);

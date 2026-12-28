@@ -427,10 +427,13 @@ function measureWindow(page) {
 // wide window: each is where the title block was once squeezed until the confidence was clipped.
 // 1366 with a home is a common laptop: the header must still be one row beside the widest origin chip.
 for (const [W, H, extra] of [
-  [1390, 800], [1366, 768, 'home'], [1100, 800, 'dock'], [1026, 768], [1024, 768], [720, 800], [390, 844], [320, 640],
+  [1390, 800], [1366, 768, 'home'], [1100, 800, 'dock'], [1026, 768], [1024, 768], [720, 600], [720, 800], [390, 844], [320, 640],
 ]) {
   const titled = { dock: ' with the Ask dock open', home: ' with a home' }[extra] ?? '';
-  test.describe(`The map header while stepping windows at ${W}${titled}`, () => {
+  // The phone layout is a shape (`utils/phoneLayout.js`): under 640px, or upright under 760px.
+  const phone = W < 640 || (H >= W && W < 760);
+  const shape = W === 720 ? ` x ${H}` : '';
+  test.describe(`The map header while stepping windows at ${W}${shape}${titled}`, () => {
     test.use({ viewport: { width: W, height: H } });
 
     test('keeps one height, and the card below it does not move', async ({ page }) => {
@@ -474,8 +477,8 @@ for (const [W, H, extra] of [
         if (W >= 390 && s.headWidth != null) expect(s.headWidth, `best width at ${s.id}`).toBeGreaterThanOrEqual(60);
         // The docked panel hangs from the header; the phone's sheet stands on the peek bar, so its row is read
         // against the sheet's own top.
-        const rowTop = W < 640 ? s.row - s.card : s.row;
-        const firstTop = W < 640 ? seen[0].row - seen[0].card : seen[0].row;
+        const rowTop = phone ? s.row - s.card : s.row;
+        const firstTop = phone ? seen[0].row - seen[0].card : seen[0].row;
         expect(Math.abs(rowTop - firstTop), `card row top at ${s.id}`).toBeLessThanOrEqual(0.5);
       }
       // The fixture really alternates: a long best name with confidence, and windows with none.

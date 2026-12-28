@@ -13,7 +13,7 @@ import useClearOfNotices from '../../hooks/useClearOfNotices.js';
  * @param {boolean} [props.underBackBar] a panel is open, which on a phone pins a back bar to the top
  */
 export default function PinnedNotices({ notices, testId, underBackBar = false }) {
-  const top = underBackBar ? 'top-2 max-[639px]:top-[60px]' : 'top-2';
+  const top = underBackBar ? 'top-2 phone:top-[60px]' : 'top-2';
   const [stack, setStack] = useState(null);
   useClearOfNotices(stack, top);
   return (

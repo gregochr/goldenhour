@@ -298,7 +298,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
   const selectionKey = selectionKeyOf(adding, selected);
 
   return (
-    <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="location-management">
+    <div className="-m-4 overflow-clip rounded-xl phone:m-0 phone:overflow-visible" data-testid="location-management">
       {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading locations...</p>}
       <ErrorBanner message={loadError ? "Couldn't load locations." : ''} className="m-4" data-testid="locations-load-error" />
       <PlaceNotices underBackBar={panelOpen} />

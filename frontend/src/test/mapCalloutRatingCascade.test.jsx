@@ -59,11 +59,11 @@ function expectNoRawColour(selectors) {
   }
 }
 
-/** The CSS inside `@media (max-width: 639px) { … }` blocks, concatenated. */
+/** The CSS inside `@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) { … }` blocks, concatenated. */
 function phoneMedia() {
   const source = css();
   const out = [];
-  const re = /@media \(max-width: 639px\)\s*\{/g;
+  const re = /@media \(max-width: 639px\), \(orientation: portrait\) and \(max-width: 759px\)\s*\{/g;
   while (re.exec(source) !== null) {
     let depth = 1;
     let i = re.lastIndex;

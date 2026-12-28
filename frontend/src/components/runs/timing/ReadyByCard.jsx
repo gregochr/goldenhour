@@ -3,7 +3,7 @@ import { formatClockUk } from '../../../utils/runsView.js';
 import { SCHEDULER_HREF, formatMinutes } from '../../../utils/runsTiming.js';
 import { isCycleType } from '../../../utils/runsDay.js';
 
-const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 phone:px-3';
 
 /** The card's note: small, quiet. */
 function Note({ children, testId }) {
@@ -35,7 +35,7 @@ function AfternoonCard({ timing }) {
           : `${typeLabel} has no sun-relative trigger, so there is nothing to plan around.`}{' '}
         Switch it to a sunset trigger in the Scheduler to use the planner.
       </Note>
-      <a href={SCHEDULER_HREF} className="btn-secondary mt-3 inline-flex items-center text-xs max-[639px]:min-h-11" data-testid="runs-ready-scheduler">
+      <a href={SCHEDULER_HREF} className="btn-secondary mt-3 inline-flex items-center text-xs phone:min-h-11" data-testid="runs-ready-scheduler">
         Open in Scheduler
       </a>
     </section>

@@ -12,6 +12,7 @@ import { headlineFor, planEventName, planTitle } from '../../utils/tripPlanWords
 import { changeLines, opensByItselfWords } from '../../utils/tripPlanPageWords.js';
 import { useTripPlans } from '../../context/TripPlanContext.jsx';
 import { entryKey } from '../../hooks/useTripPlanView.js';
+import '../../planPage.css';
 
 /** The page's ✕: where focus goes when the control the reader pressed is about to leave the page. */
 const closeButton = () => document.querySelector('[data-testid="trip-plan-close"]');

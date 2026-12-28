@@ -42,7 +42,7 @@ function renderShell(props = {}) {
 }
 
 describe('P14 responsive hooks — shell chrome', () => {
-  // Each of these carries a `@media (max-width: 639px)` rule in index.css. The class IS the hook;
+  // Each of these carries a `@media (max-width: 639px), (orientation: portrait) and (max-width: 759px)` rule in index.css. The class IS the hook;
   // renaming one in the JSX without the stylesheet silently drops that element's phone layout, and
   // nothing else in the suite would notice.
   it.each([

@@ -15,12 +15,12 @@ function body(selector, scope = CSS) {
 }
 
 describe('the map card head on a phone', () => {
-  const phone = /@media \(max-width: 639px\)\s*\{\s*\.wf-callout-head\s*\{([^}]*)\}/.exec(CSS);
+  const phone = /@media \(max-width: 639px\), \(orientation: portrait\) and \(max-width: 759px\)\s*\{\s*\.wf-callout-head\s*\{([^}]*)\}/.exec(CSS);
 
   it('keeps the bookmark at least as far from the \u2715 as the corner target grows left', () => {
     expect(phone).not.toBeNull();
     const gap = Number(/gap:\s*(\d+)px/.exec(phone[1])[1]);
-    const phoneBlock = /@media \(max-width: 639px\)\s*\{[^@]*?\.wf-close--corner::after\s*\{\s*inset:\s*0 0 -(\d+)px -(\d+)px/.exec(CSS);
+    const phoneBlock = /@media \(max-width: 639px\), \(orientation: portrait\) and \(max-width: 759px\)\s*\{[^@]*?\.wf-close--corner::after\s*\{\s*inset:\s*0 0 -(\d+)px -(\d+)px/.exec(CSS);
     expect(phoneBlock).not.toBeNull();
     expect(gap).toBeGreaterThanOrEqual(Number(phoneBlock[2]));
   });

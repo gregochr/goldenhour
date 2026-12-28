@@ -112,7 +112,7 @@ export default function TravelDaysCalendar({
   }
 
   return (
-    <div className="max-w-[520px] max-[639px]:max-w-none" data-testid="travel-calendar">
+    <div className="max-w-[520px] phone:max-w-none" data-testid="travel-calendar">
       <CalendarHeader viewMonth={viewMonth} today={today} onViewMonthChange={onViewMonthChange} onCursor={setFocusDate} />
       <CalendarGrid
         gridRef={gridRef}

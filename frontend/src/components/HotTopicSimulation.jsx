@@ -9,8 +9,8 @@ function TopicRow({
   topic, enabled, failure, onToggle,
 }) {
   return (
-    <div className="flex items-center gap-2.5 max-[639px]:min-h-11" data-testid={`simulation-type-${topic.type}`}>
-      <label className="flex items-center gap-2.5 cursor-pointer group max-[639px]:min-h-11">
+    <div className="flex items-center gap-2.5 phone:min-h-11" data-testid={`simulation-type-${topic.type}`}>
+      <label className="flex items-center gap-2.5 cursor-pointer group phone:min-h-11">
         <input
           type="checkbox"
           checked={topic.active}
@@ -18,7 +18,7 @@ function TopicRow({
           tabIndex={enabled ? undefined : -1}
           aria-disabled={!enabled || undefined}
           onChange={() => { if (enabled) void onToggle(topic.type); }}
-          className="accent-on max-[639px]:size-5"
+          className="accent-on phone:size-5"
           data-testid={`simulation-checkbox-${topic.type}`}
           aria-describedby={failure ? `simulation-failure-${topic.type}` : undefined}
         />
@@ -83,7 +83,7 @@ export default function HotTopicSimulation() {
         <button
           data-testid="simulation-master-toggle"
           onClick={toggleEnabled}
-          className={`px-4 py-1.5 rounded text-xs font-semibold transition-colors max-[639px]:min-h-11 ${
+          className={`px-4 py-1.5 rounded text-xs font-semibold transition-colors phone:min-h-11 ${
             state.enabled
               ? 'bg-on text-bg hover:bg-on/80'
               : 'bg-surface border border-edge text-ink-3 hover:text-ink'

@@ -202,7 +202,7 @@ and `What changed:` is printed only when the last point is a rating under a sent
 
 ## The place panel (map-place-panel-plan.md P1, 2026-11-28)
 
-On every width that is not the phone (`useIsMobile()` false, 640px and up) the place card is **`MapPlacePanel`**, docked to
+Outside the phone layout (`useIsMobile()` false; `utils/phoneLayout.js`) the place card is **`MapPlacePanel`**, docked to
 the map's right edge: full height of the map pane, `width: min(384px, 50%)`, a fixed head (name wrapping, the **icon**
 bookmark, ✕), one scrolling body, fixed actions (the go button, or Zoom to it alone on a past window; `--side-ctl-h` tall, 44px, or 34px on a fine pointer with no coarse one, radius 9). It is **not modal** and
 not a Back layer (`role="group"`, `aria-label "<name>, selected"`, `data-testid="map-callout"`, `data-variant="panel"`).
@@ -527,7 +527,7 @@ outside the card, ends the record. A control that can no longer take focus falls
 
 ## The phone's place sheet (one-place-card-plan.md phase 2, 2026-12-23)
 
-On a phone (`useIsMobile()`, under 640px) a selected place is a sheet (`MapCallout`, `.wf-psheet`, `data-testid="map-callout"`)
+On a phone (`useIsMobile()`; `utils/phoneLayout.js`) a selected place is a sheet (`MapCallout`, `.wf-psheet`, `data-testid="map-callout"`)
 the full width of the map, standing on the peek bar (`bottom: var(--psh)`, z 1350). It is **not a dialog**: no backdrop, no
 Back entry, `role="group"`. A peek press still clears the selection, so an open peek section and the sheet never coexist
 (D-7). Opening a place on the phone also closes an open drilldown or Best bet reason, which the sheet would cover.

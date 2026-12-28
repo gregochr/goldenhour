@@ -236,7 +236,7 @@ function Disclosure({ id, label, count, children }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-9 w-full cursor-pointer items-center gap-2 py-2 text-left text-ctl text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+        className="flex min-h-9 w-full cursor-pointer items-center gap-2 py-2 text-left text-ctl text-ink focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
         data-testid={`diagnostics-${id}-toggle`}
       >
         <span className="min-w-0 flex-1">{label}</span>
@@ -302,7 +302,7 @@ function CacheDiagnostics({ calls }) {
           <li
             key={call.id ?? call.customId}
             data-testid="cache-diagnostics-row"
-            className="flex items-center justify-between gap-2 rounded-sm border border-line bg-surface px-2 py-1 max-[639px]:flex-wrap"
+            className="flex items-center justify-between gap-2 rounded-sm border border-line bg-surface px-2 py-1 phone:flex-wrap"
           >
             <span className="min-w-0 break-all tabular-nums text-xs text-ink">
               {call.customId ?? `${call.targetDate ?? ''} ${call.targetType ?? ''}`.trim()}
@@ -347,7 +347,7 @@ function FallbackParses({ calls }) {
                 onClick={() => toggle(key)}
                 aria-expanded={isOpen}
                 data-testid="fallback-parse-toggle"
-                className="flex w-full items-center justify-between px-2 py-1 text-left max-[639px]:min-h-11"
+                className="flex w-full items-center justify-between px-2 py-1 text-left phone:min-h-11"
               >
                 <span className="min-w-0 break-all tabular-nums text-xs text-ink">{call.customId}</span>
                 <Chevron open={isOpen} variant="tree" className="text-ink-3" />

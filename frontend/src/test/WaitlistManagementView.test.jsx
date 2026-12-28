@@ -409,15 +409,15 @@ describe('WaitlistManagementView', () => {
       useIsMobile.mockReturnValue(true);
       await renderLoaded();
       for (const id of ['waitlist-copy', 'waitlist-csv', 'waitlist-search']) {
-        expect(screen.getByTestId(id).className).toContain('max-[639px]:min-h-11');
+        expect(screen.getByTestId(id).className).toContain('phone:min-h-11');
       }
       fireEvent.click(screen.getByTestId('waitlist-row-42'));
       expect(screen.getByTestId('waitlist-split-back').className).toContain('min-h-[44px]');
-      expect(screen.getByTestId('waitlist-invite').className).toContain('max-[639px]:min-h-11');
-      expect(screen.getByTestId('waitlist-remove').className).toContain('max-[639px]:min-h-11');
+      expect(screen.getByTestId('waitlist-invite').className).toContain('phone:min-h-11');
+      expect(screen.getByTestId('waitlist-remove').className).toContain('phone:min-h-11');
       fireEvent.click(screen.getByTestId('waitlist-remove'));
-      expect(screen.getByTestId('waitlist-remove-confirm').className).toContain('max-[639px]:min-h-11');
-      expect(screen.getByTestId('waitlist-remove-cancel').className).toContain('max-[639px]:min-h-11');
+      expect(screen.getByTestId('waitlist-remove-confirm').className).toContain('phone:min-h-11');
+      expect(screen.getByTestId('waitlist-remove-cancel').className).toContain('phone:min-h-11');
     });
 
     it('makes a row a two-line card in a narrow list, with the 60px minimum, by class', async () => {

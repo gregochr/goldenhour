@@ -48,7 +48,7 @@ export default function DraftBar({ span, text, overlaps, saving, error, onClear,
         <button
           ref={addRef}
           type="button"
-          className={`btn-secondary max-[639px]:min-h-11 ${BUSY_BUTTON_SECONDARY}`}
+          className={`btn-secondary phone:min-h-11 ${BUSY_BUTTON_SECONDARY}`}
           disabled={overlaps}
           aria-disabled={saving ? 'true' : undefined}
           onClick={onAdd}

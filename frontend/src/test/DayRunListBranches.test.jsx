@@ -105,10 +105,10 @@ describe('DayRunList phone layout', () => {
   it('narrows the grid columns on a phone and lets the name drop under the chip', () => {
     render(<DayRunList {...baseProps({ day: dayResponse([cycleDayRow()]) })} />);
     const row = screen.getByTestId('runs-day-row-cycle-412');
-    expect(row).toHaveClass('max-[639px]:grid-cols-[44px_minmax(0,1fr)_76px]', 'max-[639px]:gap-x-2');
+    expect(row).toHaveClass('phone:@max-[600px]:grid-cols-[44px_minmax(0,1fr)_76px]', 'phone:gap-x-2');
     const name = screen.getByTestId('runs-day-name-cycle-412');
-    expect(name).toHaveClass('max-[639px]:min-w-0', 'max-[639px]:max-w-full');
-    expect(name.parentElement).toHaveClass('max-[639px]:flex-wrap');
+    expect(name).toHaveClass('phone:min-w-0', 'phone:max-w-full');
+    expect(name.parentElement).toHaveClass('phone:flex-wrap');
   });
 });
 
@@ -187,7 +187,7 @@ describe('DayRunList expanded rows', () => {
     const { rerender } = render(<DayRunList {...baseProps({ day: dayResponse(rows), openId: 'eval-5' })} />);
     expect(screen.queryByTestId('runs-row-eval-5')).toBeNull();
     expect(within(screen.getByTestId('runs-day-detail-eval-5')).getByTestId('runs-calls-unlogged')).toBeInTheDocument();
-    expect(screen.getByTestId('runs-day-detail-eval-5')).toHaveClass('@max-[480px]:pl-3', 'max-[639px]:pl-3');
+    expect(screen.getByTestId('runs-day-detail-eval-5')).toHaveClass('@max-[480px]:pl-3', 'phone:pl-3');
     rerender(<DayRunList {...baseProps({ day: dayResponse(rows), openId: 'cycle-x' })} />);
     expect(screen.queryByTestId('runs-row-cycle-x')).toBeNull();
     rerender(<DayRunList {...baseProps({ day: dayResponse(rows), openId: 'job-x' })} />);

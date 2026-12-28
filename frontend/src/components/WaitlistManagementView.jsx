@@ -95,7 +95,7 @@ function RemoveConfirm({ busy, keepButtonRef, onRemove, onKeep }) {
     <>
       <button
         type="button"
-        className={`${textButtonClass} text-xs max-[639px]:min-h-11`}
+        className={`${textButtonClass} text-xs phone:min-h-11`}
         ref={keepButtonRef}
         disabled={busy}
         onClick={onKeep}
@@ -105,7 +105,7 @@ function RemoveConfirm({ busy, keepButtonRef, onRemove, onKeep }) {
       </button>
       <button
         type="button"
-        className="ml-4 min-h-9 text-xs text-danger hover:underline max-[639px]:min-h-11"
+        className="ml-4 min-h-9 text-xs text-danger hover:underline phone:min-h-11"
         disabled={busy}
         onClick={onRemove}
         data-testid="waitlist-remove-confirm"
@@ -177,7 +177,7 @@ function WaitlistPanel({ entry, total, pending, onClose, onInvite, onRemove, onL
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            className="btn-secondary text-xs max-[639px]:min-h-11"
+            className="btn-secondary text-xs phone:min-h-11"
             disabled={busy}
             onClick={invite}
             data-testid="waitlist-invite"
@@ -189,7 +189,7 @@ function WaitlistPanel({ entry, total, pending, onClose, onInvite, onRemove, onL
           ) : (
             <button
               type="button"
-              className={`${textButtonClass} text-xs hover:text-danger max-[639px]:min-h-11`}
+              className={`${textButtonClass} text-xs hover:text-danger phone:min-h-11`}
               ref={removeButtonRef}
               disabled={busy}
               onClick={askToRemove}
@@ -369,10 +369,10 @@ function WaitlistHeader({ total, onCopy, onDownload }) {
         </span>
       </h2>
       {total > 0 && (
-        <div className="flex items-center gap-2 max-[639px]:flex-wrap">
+        <div className="flex items-center gap-2 phone:flex-wrap">
           <button
             type="button"
-            className="btn-secondary text-xs max-[639px]:min-h-11"
+            className="btn-secondary text-xs phone:min-h-11"
             onClick={onCopy}
             data-testid="waitlist-copy"
           >
@@ -380,7 +380,7 @@ function WaitlistHeader({ total, onCopy, onDownload }) {
           </button>
           <button
             type="button"
-            className="btn-secondary text-xs max-[639px]:min-h-11"
+            className="btn-secondary text-xs phone:min-h-11"
             onClick={onDownload}
             data-testid="waitlist-csv"
           >
@@ -465,7 +465,7 @@ function WaitlistListPane({ entries, queue, selectedId, onSelect, onCopied }) {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="waitlist-list-pane">
+    <div className="flex flex-col gap-4 p-4 phone:px-[14px] phone:py-3" data-testid="waitlist-list-pane">
       <WaitlistHeader total={entries.length} onCopy={copyEmails} onDownload={downloadCsv} />
       {copyError && (
         <p className="text-xs text-danger" role="alert" data-testid="waitlist-copy-error">{copyError}</p>
@@ -532,7 +532,7 @@ export default function WaitlistManagementView({ onCountChange }) {
   }
 
   return (
-    <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="waitlist-management">
+    <div className="-m-4 overflow-clip rounded-xl phone:m-0 phone:overflow-visible" data-testid="waitlist-management">
       <DataSplitLayout
         list={(
           <WaitlistListPane

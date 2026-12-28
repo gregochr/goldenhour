@@ -750,7 +750,7 @@ describe('tooltips: their life', () => {
     const tip = await screen.findByRole('tooltip');
     // 120 scrolled, 8 in, 12 beside the anchor.
     expect(tip.style.getPropertyValue('--tip-x')).toBe('140px');
-    expect(tip.className).toContain('max-[639px]:max-w-(--tip-w)');
+    expect(tip.className).toContain('phone:max-w-(--tip-w)');
   });
 
   it('anchors it at the plot\'s left edge when nothing is scrolled', async () => {
@@ -940,10 +940,10 @@ describe('on a phone, and on the desktop it must leave alone', () => {
     useIsMobile.mockReturnValue(true);
     mount();
     const chip = await screen.findByTestId('scheduler-arrows-chip');
-    expect(chip.className).toContain('max-[639px]:min-h-11');
+    expect(chip.className).toContain('phone:min-h-11');
     expect(screen.getByTestId('scheduler-day-legend')).toHaveClass('flex-wrap');
-    expect(screen.getByTestId('scheduler-day-zoom-day').className).toContain('max-[639px]:min-h-11');
-    expect(screen.getByTestId('scheduler-day-zoom-closeup').className).toContain('max-[639px]:min-h-11');
+    expect(screen.getByTestId('scheduler-day-zoom-day').className).toContain('phone:min-h-11');
+    expect(screen.getByTestId('scheduler-day-zoom-closeup').className).toContain('phone:min-h-11');
     // Both sections of rows are 44px tall and live in the one scroller with the sticky label column.
     const scroller = screen.getByTestId('scheduler-day-scroller');
     expect(scroller).toContainElement(screen.getByTestId('scheduler-day-repeating-divider'));

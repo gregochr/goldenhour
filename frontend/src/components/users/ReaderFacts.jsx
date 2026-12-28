@@ -56,7 +56,7 @@ export function PreferencesSection({ user, onOptOut, optingOut }) {
               type="button"
               // The button goes once they are opted out.
               ref={focusHandoff(landOnPanelTitle)}
-              className={`${textButtonClass} ml-3 max-[639px]:min-h-11 ${busyClasses}`}
+              className={`${textButtonClass} ml-3 phone:min-h-11 ${busyClasses}`}
               onClick={onOptOut}
               aria-disabled={optingOut || undefined}
               data-testid={`marketing-opt-out-${user.id}`}

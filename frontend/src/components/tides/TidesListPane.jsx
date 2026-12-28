@@ -251,7 +251,7 @@ export default function TidesListPane({ rows, filters, locationsFailed, selected
   }
 
   return (
-    <div className="@container flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="tides-list-pane">
+    <div className="@container flex flex-col gap-4 p-4 phone:px-[14px] phone:py-3" data-testid="tides-list-pane">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold text-ink">Tides</h2>
         <span className="tabular-nums text-meta text-ink-3" data-testid="tides-total">

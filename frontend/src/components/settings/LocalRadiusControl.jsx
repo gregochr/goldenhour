@@ -67,7 +67,7 @@ export default function LocalRadiusControl({
           data-testid="settings-radius-slider"
         />
         <span
-          className="tabular-nums text-sm text-ink w-16 text-right max-[639px]:w-[5.5rem] max-[639px]:whitespace-nowrap"
+          className="tabular-nums text-sm text-ink w-16 text-right phone:w-[5.5rem] phone:whitespace-nowrap"
           data-testid="settings-radius-value"
         >
           {radius ?? DEFAULT_RADIUS_MILES} miles

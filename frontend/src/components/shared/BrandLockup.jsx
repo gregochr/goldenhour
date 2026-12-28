@@ -46,7 +46,7 @@ export default function BrandLockup({ variant = 'masthead' }) {
       <h1
         className={`font-extrabold text-ink leading-none ${
           isMasthead
-            ? 'tracking-[-0.015em] text-[21px] sm:text-[25px] lg:text-[28px]'
+            ? 'tracking-[-0.015em] text-[25px] phone:text-[21px] lg:text-[28px]'
             : 'tracking-[-0.015em]'
         } ${isCompact ? 'text-[20px]' : ''} ${!isCompact && !isMasthead ? 'mt-[7px]' : ''} ${
           variant === 'auth' ? 'text-[34px]' : ''

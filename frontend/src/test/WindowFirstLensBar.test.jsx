@@ -7,6 +7,7 @@ import useReachLens from '../hooks/useReachLens.js';
 import { PLAN_REACH_KEY } from '../utils/reachLens.js';
 import { PLAN_RATING_KEY } from '../utils/ratingLens.js';
 import { mockOpenGuide } from './guideContextMock.js';
+import { installViewport, resetViewport } from './askViewport.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -61,16 +62,7 @@ const pressed = () => tiers().filter((b) => b.getAttribute('aria-pressed') === '
  * is rendered and which readout variant. The CSS half — the stacking, the 40px targets, the verdict
  * line's own row — is evaluated by no test in this repository and is browser-measured instead.
  */
-const asPhone = () => vi.stubGlobal('matchMedia', (query) => ({
-  matches: query === '(max-width: 639px)',
-  media: query,
-  onchange: null,
-  addEventListener() {},
-  removeEventListener() {},
-  addListener() {},
-  removeListener() {},
-  dispatchEvent() { return false; },
-}));
+const asPhone = () => installViewport(390);
 
 const floors = () => within(screen.getByTestId('window-first-lens-floors')).getAllByRole('button');
 const flooredOn = () => floors().filter((b) => b.getAttribute('aria-pressed') === 'true')
@@ -381,7 +373,7 @@ describe('WindowFirstLensBar — the phone branch', () => {
   beforeEach(() => localStorage.clear());
   // `stubGlobal` is restored globally rather than inline, so an assertion that throws first cannot
   // leave every later file in this run believing it is on a phone.
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => resetViewport());
 
   it('draws Drive and Rating as two disclosure buttons carrying their values, and no segmented group until opened', () => {
     // The phone's two chip rows became one row (Fell F5d): a one-of-N that does not fit is a disclosure button.
@@ -536,7 +528,7 @@ describe('WindowFirstLensBar — the phone branch', () => {
     const pill = screen.getByTestId('window-first-lens-temporary');
     expect(floorsGroup.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     unmount();
-    vi.unstubAllGlobals();
+    resetViewport();
 
     render(<Lens />);
     fireEvent.click(screen.getByRole('button', { name: 'Any' }));
@@ -586,7 +578,7 @@ describe('WindowFirstLensBar — guide doors (G3)', () => {
     expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
     expect(within(screen.getByTestId('window-first-lens-rating')).getByTestId('guide-link')).toBeInTheDocument();
     expect(screen.getAllByTestId('guide-link')).toHaveLength(1);
-    vi.unstubAllGlobals();
+    resetViewport();
   });
 
   it('shows "What does this do?" beside the Pro pill only while the drive row is locked (LITE vs PRO)', () => {

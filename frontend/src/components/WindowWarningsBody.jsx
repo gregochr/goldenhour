@@ -50,7 +50,7 @@ export function WarningDetail({
       data-testid="window-warning"
       data-level={warning.level}
       data-warning-id={warning.warningId}
-      className={`flex flex-wrap items-start gap-x-4 gap-y-2 max-sm:flex-col ${frame}`}
+      className={`flex flex-wrap items-start gap-x-4 gap-y-2 phone:flex-col ${frame}`}
     >
       <div className={`flex ${bare ? 'min-w-[9.5rem]' : 'min-w-[14rem]'} flex-1 flex-col gap-2`}>
         {showChip && <div><WarningChip warning={warning} /></div>}

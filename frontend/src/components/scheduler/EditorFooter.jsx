@@ -34,7 +34,7 @@ export default function EditorFooter({ jobKey, error = null, saveDisabled = fals
           onClick={onSave}
           disabled={saveDisabled && !saving}
           aria-disabled={saving || undefined}
-          className={`btn-primary text-xs disabled:opacity-50 max-[639px]:min-h-11 ${HELD}`}
+          className={`btn-primary text-xs disabled:opacity-50 phone:min-h-11 ${HELD}`}
           data-testid={`save-btn-${jobKey}`}
         >
           Save

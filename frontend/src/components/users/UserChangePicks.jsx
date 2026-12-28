@@ -73,14 +73,14 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
 
   const overLimit = value.length > state.limit;
   const footer = (
-    <div className="flex flex-col gap-3 px-[18px] py-4 max-[639px]:px-4">
+    <div className="flex flex-col gap-3 px-[18px] py-4 phone:px-4">
       <p className="text-xs text-ink-2">
         Saving also clears their lock, so they can change their picks again straight away.
       </p>
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          className="rounded-sm px-1 py-0.5 text-sm text-danger hover:text-danger-2 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40 max-[639px]:min-h-11"
+          className="rounded-sm px-1 py-0.5 text-sm text-danger hover:text-danger-2 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40 phone:min-h-11"
           onClick={handleClearAll}
           disabled={saving || state.picks.length === 0}
           data-testid="clear-all-picks"
@@ -90,7 +90,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
             onClick={onCancel}
             disabled={saving}
             data-testid="change-picks-cancel"
@@ -99,7 +99,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
           </button>
           <button
             type="button"
-            className="btn-primary max-[639px]:min-h-11"
+            className="btn-primary phone:min-h-11"
             onClick={() => persist(value, `Saved ${user.username}'s picks. Their lock is cleared.`)}
             disabled={saving || value.length === 0 || overLimit}
             data-testid="save-picks"
@@ -121,7 +121,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
         testId="user-change-picks"
         footer={footer}
       >
-        <div className="flex flex-col gap-3 px-[18px] py-4 max-[639px]:px-4">
+        <div className="flex flex-col gap-3 px-[18px] py-4 phone:px-4">
           {error && (
             <div role="alert">
               <ErrorBanner message={error} data-testid="change-picks-error" />

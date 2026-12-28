@@ -69,7 +69,7 @@ function WhatItDoes({ job }) {
   }
   return (
     job.description && (
-      <p className="border-b border-line px-[18px] py-3 text-ctl text-ink-2 max-[639px]:px-4">
+      <p className="border-b border-line px-[18px] py-3 text-ctl text-ink-2 phone:px-4">
         {job.description}
       </p>
     )

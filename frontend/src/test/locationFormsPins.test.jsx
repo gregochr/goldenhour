@@ -212,14 +212,14 @@ describe('the Add location form as it is drawn', () => {
     expect(byId('manual-name-input')).toHaveAttribute('autocomplete', 'off');
     expect(byId('manual-lat-input').className).toContain('tabular-nums');
     const blocks = [...panel.querySelector('[data-panel-edit-form]').children].map((el) => el.className);
-    const block = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
+    const block = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 phone:px-4';
     expect(blocks).toEqual([block, block, block, `${block} border-b-0`]);
     expect(byId('manual-toggles-panel').className).toBe('flex flex-col');
     expect(byId('location-add-cancel').parentElement.className)
-      .toBe('flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4');
+      .toBe('flex items-center justify-end gap-3 px-[18px] py-3 phone:px-4');
     expect(byId('location-add-cancel').className).toMatch(/disabled:opacity-50$/);
     expect(byId('location-add-submit').className)
-      .toBe('btn-primary max-[639px]:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on');
+      .toBe('btn-primary phone:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on');
     expect(byId('location-add-submit')).toHaveTextContent('Add location');
     expect(byId('location-add-cancel')).toHaveTextContent('Cancel');
   });
@@ -266,13 +266,13 @@ describe('the Edit location form as it is drawn', () => {
 
   it('keeps the classes of each block and the footer', async () => {
     const panel = await edit();
-    const block = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
+    const block = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 phone:px-4';
     const blocks = [...panel.querySelector('[data-panel-edit-form]').children].slice(0, 3).map((el) => el.className);
     expect(blocks).toEqual([block, block, block]);
     expect(byId('location-edit-save').parentElement.className)
-      .toBe('flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4');
+      .toBe('flex items-center justify-end gap-3 px-[18px] py-3 phone:px-4');
     expect(byId('location-edit-save').className)
-      .toBe('btn-primary max-[639px]:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on');
+      .toBe('btn-primary phone:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on');
     expect(byId('location-edit-save')).toHaveTextContent('Save changes');
     expect(byId('location-edit-name')).toHaveAttribute('autocomplete', 'off');
     expect(byId('location-edit-lat')).toHaveAttribute('step', 'any');
@@ -529,7 +529,7 @@ describe('the Edit form errors and late answers', () => {
     const node = expectError('location-edit-error', 'No.');
     expect(node).toBe(node.closest('[data-panel-edit-form]').lastElementChild);
     expect(node.className).toBe(
-      'px-[18px] pb-4 text-xs text-danger max-[639px]:px-4 max-[639px]:scroll-mb-24 max-[639px]:scroll-mt-16',
+      'px-[18px] pb-4 text-xs text-danger phone:px-4 phone:scroll-mb-24 phone:scroll-mt-16',
     );
     await waitFor(() => expect(scrolled()).toEqual([['location-edit-error', 'No.', { block: 'nearest' }]]));
     type('location-edit-name', '  ');

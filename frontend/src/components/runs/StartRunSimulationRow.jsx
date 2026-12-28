@@ -10,7 +10,7 @@ import { sectionLabelClass } from '../users/userFormClasses.js';
  */
 export default function StartRunSimulationRow({ simulated = false, onSimulate }) {
   return (
-    <section className="px-[18px] py-[14px] max-[639px]:px-4" data-testid="start-group-testing">
+    <section className="px-[18px] py-[14px] phone:px-4" data-testid="start-group-testing">
       <h3 className={`${sectionLabelClass} mb-2.5`}>Testing</h3>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
@@ -27,7 +27,7 @@ export default function StartRunSimulationRow({ simulated = false, onSimulate })
         </div>
         <button
           type="button"
-          className="btn-secondary shrink-0 text-sm max-[639px]:min-h-11"
+          className="btn-secondary shrink-0 text-sm phone:min-h-11"
           onClick={onSimulate}
           title={simulated ? 'Simulation active — click to manage' : 'Inject fake NOAA data for UI testing'}
           data-testid="aurora-simulate-btn"

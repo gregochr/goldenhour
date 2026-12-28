@@ -16,7 +16,7 @@ import TideManagementView from '../TideManagementView.jsx';
 import WaitlistManagementView from '../WaitlistManagementView.jsx';
 
 /** Phone (639px and under): the card is edge to edge, with no border, background or padding of its own. */
-const EDGE_CARD_CLASSES = 'card max-[639px]:rounded-none max-[639px]:border-0 max-[639px]:bg-transparent max-[639px]:p-0';
+const EDGE_CARD_CLASSES = 'card phone:rounded-none phone:border-0 phone:bg-transparent phone:p-0';
 
 /** A tab's view in the plain card. */
 function card(view) {

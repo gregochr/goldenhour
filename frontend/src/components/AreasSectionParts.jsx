@@ -5,7 +5,7 @@ import {
   placesLabel, readonlyMemberName, uncoveredMore, uncoveredNames, uncoveredNoun,
 } from './areasSectionModel.js';
 
-const inputClass = 'w-full bg-chip border border-edge rounded px-2 py-1 text-xs text-ink placeholder-ink-3 focus:outline-hidden focus:ring-1 focus:ring-focus max-[639px]:min-h-11';
+const inputClass = 'w-full bg-chip border border-edge rounded px-2 py-1 text-xs text-ink placeholder-ink-3 focus:outline-hidden focus:ring-1 focus:ring-focus phone:min-h-11';
 
 const areaShape = PropTypes.shape({
   id: PropTypes.number,
@@ -29,7 +29,7 @@ export function AreasHeader({ loadError, busy, onAdd }) {
       {!loadError && (
       <button
         type="button"
-        className="btn-secondary text-xs shrink-0 max-[639px]:min-h-11"
+        className="btn-secondary text-xs shrink-0 phone:min-h-11"
         onClick={onAdd}
         disabled={busy}
         data-testid="add-area-btn"
@@ -126,12 +126,12 @@ export function CreateForm({
       />
       {error && <p className="text-xs text-danger" data-testid="area-error">{error.message}</p>}
       <div className="flex gap-2 justify-end">
-        <button type="button" className="btn-secondary text-xs max-[639px]:min-h-11" onClick={onCancel} disabled={busy}>
+        <button type="button" className="btn-secondary text-xs phone:min-h-11" onClick={onCancel} disabled={busy}>
           Cancel
         </button>
         <button
           type="button"
-          className="btn-primary text-xs max-[639px]:min-h-11"
+          className="btn-primary text-xs phone:min-h-11"
           onClick={onCreate}
           disabled={busy}
           data-testid="area-create-btn"
@@ -176,7 +176,7 @@ export function AreaSummary({
       <div className="flex gap-2 shrink-0">
         <button
           type="button"
-          className="btn-secondary text-xs max-[639px]:min-h-11"
+          className="btn-secondary text-xs phone:min-h-11"
           onClick={onToggleEdit}
           disabled={busy}
           data-testid={`area-edit-${area.id}`}
@@ -185,7 +185,7 @@ export function AreaSummary({
         </button>
         <button
           type="button"
-          className="btn-secondary text-xs max-[639px]:min-h-11"
+          className="btn-secondary text-xs phone:min-h-11"
           onClick={onAskDelete}
           disabled={busy}
           data-testid={`area-delete-${area.id}`}
@@ -216,7 +216,7 @@ export function DeleteConfirm({
       </span>
       <button
         type="button"
-        className="btn-secondary text-xs max-[639px]:min-h-11"
+        className="btn-secondary text-xs phone:min-h-11"
         onClick={onKeep}
         disabled={busy}
       >
@@ -224,7 +224,7 @@ export function DeleteConfirm({
       </button>
       <button
         type="button"
-        className="btn-primary text-xs max-[639px]:min-h-11"
+        className="btn-primary text-xs phone:min-h-11"
         onClick={onConfirm}
         disabled={busy}
         data-testid={`area-delete-yes-${area.id}`}
@@ -300,10 +300,10 @@ export function MemberPicker({
       <ul className="max-h-48 overflow-y-auto border border-line rounded p-1" data-testid="area-member-list">
         {shownLocations.map((loc) => (
           <li key={loc.id}>
-            <label className="flex items-center gap-2 text-xs text-ink cursor-pointer py-0.5 max-[639px]:min-h-11 max-[639px]:py-0">
+            <label className="flex items-center gap-2 text-xs text-ink cursor-pointer py-0.5 phone:min-h-11 phone:py-0">
               <input
                 type="checkbox"
-                className="max-[639px]:size-5"
+                className="phone:size-5"
                 checked={members.has(loc.id)}
                 onChange={() => onToggle(loc.id)}
                 data-testid={`area-member-${loc.id}`}
@@ -352,7 +352,7 @@ export function AreaEditor({
       <div className="flex justify-end">
         <button
           type="button"
-          className="btn-primary text-xs max-[639px]:min-h-11"
+          className="btn-primary text-xs phone:min-h-11"
           onClick={onSaveNames}
           disabled={busy}
           data-testid="area-save-names"
@@ -379,7 +379,7 @@ export function AreaEditor({
           <div className="flex justify-end">
             <button
               type="button"
-              className="btn-primary text-xs max-[639px]:min-h-11"
+              className="btn-primary text-xs phone:min-h-11"
               onClick={onSaveMembers}
               disabled={busy}
               data-testid="area-save-members"

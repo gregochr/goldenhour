@@ -7,7 +7,7 @@ import {
 import { toggleType } from '../../../utils/runsQuery.js';
 import { formatGbp, formatUsd, typeStyle } from '../../../utils/runsDay.js';
 
-const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 phone:px-3';
 /**
  * The row grid: Type, Last, Prior, Change, Why, Daily. Under 900px of the list column (a container query) the
  * right-hand columns (Prior, Why, Daily) go and only Type, Last and Change stay.
@@ -247,7 +247,7 @@ function TypeRow({ row, grid, picked, selected, onSelect, children }) {
         <button
           type="button"
           aria-pressed={on}
-          className="min-w-0 cursor-pointer text-left font-semibold text-ink after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+          className="min-w-0 cursor-pointer text-left font-semibold text-ink after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
           onClick={() => onSelect(toggleType(selected, row.type))}
           data-testid={`runs-cost-row-${key}-toggle`}
         >

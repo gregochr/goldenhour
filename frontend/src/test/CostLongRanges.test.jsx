@@ -281,7 +281,7 @@ describe('on a narrow card', () => {
 
   it('gives the period buttons less side padding on a phone', () => {
     render(<DailySpendChart {...props()} />);
-    expect(screen.getByTestId('runs-cost-range-all')).toHaveClass('max-[639px]:px-2');
+    expect(screen.getByTestId('runs-cost-range-all')).toHaveClass('phone:px-2');
   });
 });
 
