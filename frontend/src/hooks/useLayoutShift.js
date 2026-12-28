@@ -22,11 +22,11 @@ export function useLayoutShift({
 }) {
   const [cardMemory] = useState(createCardMemory);
   const book = useMediaQuery(BOOK_QUERY);
-  // The last control of the map view to hold focus: a change of layout may take it away with no card to answer for it.
+  // The last control of the map view (its own sheets are portalled out of it) to hold focus: a change of layout may take it away with no card to answer for it.
   const focused = useRef(null);
   useEffect(() => {
     const note = ({ target }) => {
-      focused.current = target.closest?.('.wf-map-screen') ? target : null;
+      focused.current = target.closest?.('.wf-map-screen, [data-testid="bottom-sheet-root"]') ? target : null;
     };
     document.addEventListener('focusin', note, true);
     return () => document.removeEventListener('focusin', note, true);

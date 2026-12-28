@@ -163,6 +163,19 @@ describe('a change of layout', () => {
     expect(document.activeElement).toBe(screen.getByTestId('keep'));
   });
 
+  it('rescues focus from a sheet of the map’s own that is drawn outside the view', async () => {
+    const sheetRoot = document.createElement('div');
+    sheetRoot.setAttribute('data-testid', 'bottom-sheet-root');
+    sheetRoot.innerHTML = '<button type="button">Done</button>';
+    document.body.appendChild(sheetRoot);
+    const view = render(<Shift isMobile place="a" setMenu={() => {}} />);
+    sheetRoot.firstChild.focus();
+    sheetRoot.remove();
+    view.rerender(<Shift isMobile={false} place="a" setMenu={() => {}} />);
+    await act(() => new Promise((done) => { requestAnimationFrame(done); }));
+    expect(document.activeElement).toBe(screen.getByTestId('pane'));
+  });
+
   it('forgets the card when no place is selected', () => {
     const view = render(<Shift isMobile place="a" setMenu={() => {}} />);
     fireEvent.click(screen.getByTestId('keep'));
@@ -181,10 +194,12 @@ describe('the shapes in scripts', () => {
     expect(result.current).toBe(false);
   });
 
-  it('covers to the middle of the window in the split, until the sheet is measured', () => {
+  it('covers to the middle of the window in the split, never less than the floor, until the sheet is measured', () => {
     expect(sheetCover(700, 74, 0, 867)).toBe(434);
     expect(sheetCover(700, 74, 200, 867)).toBe(274);
-    expect(sheetCover(700, 74, 0, 100)).toBe(74);
+    expect(sheetCover(700, 74, 0, 100)).toBe(414);
+    // A shorter split keeps the 340px floor, the figure the stylesheet uses.
+    expect(sheetCover(700, 74, 0, 690)).toBe(414);
   });
 
   it('halves the pane for the book panel, past the docked panel’s 384px', () => {

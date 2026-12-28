@@ -4,7 +4,7 @@ import L from 'leaflet';
 import { useMap } from 'react-leaflet';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
-import { SPLIT_SHEET_QUERY } from '../../utils/phoneLayout.js';
+import { BOOK_QUERY, SPLIT_SHEET_QUERY } from '../../utils/phoneLayout.js';
 import {
   ASK_FIT_MAX_ZOOM, ASK_SELECT_ZOOM, chromeHeightOf, fitPadding, NO_INSET, prefersReducedMotion, selectOffset,
 } from '../../utils/askCamera.js';
@@ -131,7 +131,8 @@ export default function AskCameraController({
   // The window's shape: a change of it moves the place card, so the last move no longer clears it.
   const isPhone = useIsMobile();
   const isSplit = useMediaQuery(SPLIT_SHEET_QUERY);
-  const shape = `${isPhone}|${isSplit}`;
+  const isBook = useMediaQuery(BOOK_QUERY);
+  const shape = `${isPhone}|${isSplit}|${isBook}`;
   /** The answer already fitted — never fitted twice. */
   const fittedFor = useRef(null);
   /** The selection already flown to, by nonce. */

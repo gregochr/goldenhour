@@ -1302,6 +1302,18 @@ describe('a folding phone opened or closed', () => {
     resetViewport();
   });
 
+  it('counts opening into the book as a change of shape', () => {
+    vi.useFakeTimers();
+    const viewport = installViewport(820, 600);
+    const fitBounds = vi.spyOn(testMap, 'fitBounds');
+    const view = render(controller({ placeSelected: true }));
+    act(() => viewport.resize(951, undefined, 585));
+    view.rerender(controller({ placeSelected: true }));
+    act(() => { testMap.fire('resize'); vi.advanceTimersByTime(SETTLE_REFIT_MS + 10); });
+    expect(fitBounds).not.toHaveBeenCalled();
+    resetViewport();
+  });
+
   it('applies it again after a resize when no place is open', () => {
     vi.useFakeTimers();
     const viewport = installViewport(382, 580);

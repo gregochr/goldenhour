@@ -1,5 +1,5 @@
 import {
-  createContext, useContext, useMemo, useReducer, useState,
+  createContext, useContext, useMemo, useReducer, useState, useCallback,
 } from 'react';
 import PropTypes from 'prop-types';
 import useAskAllowance from '../hooks/useAskAllowance.js';
@@ -246,10 +246,15 @@ export function AskProvider({ children }) {
   // `useAskAllowance` (above) stays first of all: one commit can trigger both an allowance re-read and a
   // night fetch, and the two GETs go out in that order.
   const {
-    send, openReady, clear, serverOff, blocked,
+    send, openReady, clear: clearConversation, serverOff, blocked,
   } = useAskSend({
     dispatch, thread, isPro, refetchAllowance, applyServed,
   });
+  // Unsent words go with the conversation: a lost role must never leave them for another account.
+  const clear = useCallback(() => {
+    draft.write('');
+    clearConversation();
+  }, [draft, clearConversation]);
   const {
     removedWindow, askTyped, retry, removeContextWindow, restoreContextWindow,
   } = useAskRequests({

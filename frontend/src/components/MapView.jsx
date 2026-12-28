@@ -40,6 +40,7 @@ import { otherWindow } from '../utils/mapPeek.js';
 import MapLensLine from './map/MapLensLine.jsx';
 import MapLegendCounts from './map/MapLegendCounts.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
+import KeepPlaceClear from './map/KeepPlaceClear.jsx';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
 import MapLayerNote from './map/MapLayerNote.jsx';
 import { useLayerFailures } from '../hooks/useLayerFailures.js';
@@ -1172,6 +1173,7 @@ function MapView(props) {
           <MapLayerFailureContext.Provider value={layerFailures.report}>
             <CardMemoryContext.Provider value={cardMemory}>
               <MapCanvasLayers {...canvasProps} />
+              <KeepPlaceClear place={selectedLoc} onMove={camera.stampOwnCameraMove} />
             </CardMemoryContext.Provider>
           </MapLayerFailureContext.Provider>
         </MapContainer>

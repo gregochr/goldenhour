@@ -37,7 +37,11 @@ export default function SheetBody({
     bodyRef.current.scrollTop = top;
     scrollRef.current.scrollTop = top;
   }, [memory, expanded, locKey]);
-  const noteScroll = ({ target }) => memory.write(locKey, { scroll: target.scrollTop });
+  // Only the body's own scrolling: the window row and other boxes inside it scroll too.
+  const noteScroll = ({ target }) => {
+    if (target !== scrollRef.current && target !== bodyRef.current) return;
+    memory.write(locKey, { scroll: target.scrollTop });
+  };
   // Runs before the card's focus rescue (a MutationObserver) looks for the signpost that has just gone.
   useLayoutEffect(() => {
     if (!expanded || !jumpRef.current || !noteTitle) return;

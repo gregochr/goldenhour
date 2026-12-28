@@ -25,6 +25,9 @@ const EVENT = {
 };
 const NEXT = { ...EVENT, id: `solar:${DATE}:SUNRISE`, eventType: 'SUNRISE', label: 'Sunrise', time: '04:30' };
 /** `latLngToContainerPoint` below puts this at (130, 40): clear of any sheet that leaves 66px above it. */
+import { createCardMemory } from '../utils/cardMemory.js';
+import { CardMemoryContext } from '../context/CardMemoryContext.js';
+
 const LOCATION = {
   id: 7, name: 'Bamburgh', lat: 55.6, lon: -1.7, regionName: 'North East', locationType: ['SEASCAPE'],
 };
@@ -515,5 +518,19 @@ describe('one tree in both views (getting-there-placement-plan.md §3)', () => {
     fireEvent.click(more());
     fireEvent.click(more());
     expect(scroller().scrollTop).toBe(0);
+  });
+});
+
+describe('the scroll a sheet remembers for the card that replaces it', () => {
+  it('is the body’s own, never that of a box inside it that scrolls sideways', async () => {
+    const memory = createCardMemory();
+    const write = vi.spyOn(memory, 'write');
+    await act(async () => { render(<CardMemoryContext.Provider value={memory}>{element()}</CardMemoryContext.Provider>); });
+    write.mockClear();
+    fireEvent.scroll(screen.getByTestId('map-sheet-scroll'), { target: { scrollTop: 40 } });
+    expect(write).toHaveBeenLastCalledWith(expect.anything(), { scroll: 40 });
+    write.mockClear();
+    fireEvent.scroll(screen.getByTestId('map-sheet-scroll').querySelector('[data-testid="map-callout-window"]').parentElement);
+    expect(write).not.toHaveBeenCalled();
   });
 });

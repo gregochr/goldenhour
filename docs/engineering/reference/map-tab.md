@@ -546,7 +546,7 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
 - On the card the rising-tide badge is dropped when the Tide match subline is shown; storm surge
   keeps its badge.
 - **Two views** (`data-view`). *First* is capped at `max(55%, 340px)` of the frame (`SHEET_FIRST_VIEW_SHARE` / `_MIN` in
-  `utils/placeSheet.js`; 340px because a 55% sheet clips the go link at 320x568, and at 300px a three-line go link squeezed the verdict row out at 320 and 340 wide; in the **split** shape, upright and 600 to 759 wide, it is instead the lower half of the window, `map.css`, and the full view is never shorter): the head, then the verdict, warnings,
+  `utils/placeSheet.js`; 340px because a 55% sheet clips the go link at 320x568, and at 300px a three-line go link squeezed the verdict row out at 320 and 340 wide; in the **split** shape, upright and 600 to 759 wide, it is instead the lower half of the window, never under 340px, `map.css`, and the full view is never shorter): the head, then the verdict, warnings,
   High-water lead, aurora level, travel day, outside-picks state, a wildlife hide's note and comfort
   summary (not the hourly table), breakdown and topics, which scroll, under the window row; the foot holds a
   past window's rating block, "More about this place" (with the note's signpost beside it, for an admin) and the go link
