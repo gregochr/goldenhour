@@ -106,7 +106,11 @@ describe('the aurora banner stylesheet', () => {
 
     it('never clips the edge: a clip-path would clip its own glow, which was the B1 defect', () => {
       expect(ruleBody('.wf-aurora-strip::after')).not.toMatch(/clip-path/);
-      expect(block).not.toMatch(/clip-path/);
+      // The one clip in the block hides a word from sight; it is on no plate or edge.
+      const clipping = [...block.matchAll(/([^{}]+)\{[^{}]*clip-path[^{}]*\}/g)].map((m) => m[1].trim());
+      expect(clipping).toEqual([
+        '.wf-aurora-strip-l2 .wf-aurora-rating:not(.wf-aurora-rating-poor) .wf-aurora-word',
+      ]);
     });
 
     it('stretches the ramp back across the whole strip, once, so a narrower edge is not a squeezed gradient', () => {
@@ -170,7 +174,9 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(ruleBody('.wf-aurora-strip-text'), 'container', 'wf-aurorastrip / inline-size')).toBe(true);
       const css = readAppCss();
       const narrow = css.slice(css.indexOf('@container wf-aurorastrip (max-width: 19em)'));
-      expect(narrow).toMatch(/\.wf-aurora-strip-l2 \.wf-aurora-word \{[^}]*position: absolute;[^}]*width: 1px;/);
+      expect(narrow).toMatch(
+        /\.wf-aurora-rating:not\(\.wf-aurora-rating-poor\) \.wf-aurora-word \{[^}]*position: absolute;[^}]*width: 1px;/,
+      );
       // Hidden from sight only: `display: none` would take the word from a screen reader too.
       expect(narrow.slice(0, narrow.indexOf('@container wf-aurorastrip (max-width: 11em)'))).not.toContain('display');
     });

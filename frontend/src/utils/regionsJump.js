@@ -44,7 +44,7 @@ import { windowsOf } from './windowKeys.js';
  *
  * <p>Adjudicated ruling (map-tab-v2-plan.md §3 P11, recorded for P13's licensed-member ledger):
  * {@link buildNightRegionBest} reduces to {@code mapEvents.bestOfNight} — the ALREADY-licensed client
- * max the window dropdown's own "N★ best" column takes over a night's served per-location stars,
+ * max the window dropdown's own best column takes over a night's served per-location stars,
  * because no server-owned per-region figure exists for a night at all. Grouping those same served
  * rows by region before taking the max is a finer KEY on an operation already licensed, not a new
  * re-derivation — so a night row is no longer a bare em dash the way an unscored solar row is; it

@@ -1076,6 +1076,15 @@ describe('AuroraBanner', () => {
       expect(flat(best())).toContain(`Best: Kielder, ${VERDICT_WORDS.STAND_DOWN}`);
     });
 
+    it.each([
+      [1, true], [2, true], [3, false], [5, false],
+    ])('marks a best of %i as one whose word is always drawn: %s (N6)', (rating, poor) => {
+      scored(rated(1, 'Kielder', rating));
+      renderBanner(FORECAST);
+      // The strip hides the word where it is narrow, except under this class (index.css).
+      expect(best().querySelector('.wf-aurora-rating').classList.contains('wf-aurora-rating-poor')).toBe(poor);
+    });
+
     it('stops asking for scores once the banner is dismissed, and asks again on escalation', () => {
       const view = renderBanner(FORECAST);
       expect(useAuroraScores).toHaveBeenLastCalledWith(FORECAST);

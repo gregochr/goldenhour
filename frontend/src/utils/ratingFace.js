@@ -11,13 +11,6 @@ import { FLOOR_WORDS, STANDOUT_WORD, VERDICT_WORDS } from './verdictWords.js';
 /** The one rating that is Standout as well as Worth it (R2). */
 const STANDOUT_RATING = 5;
 
-/**
- * Whether a night kind has a Standout, the one place that says. A sunrise or sunset always does, and so does aurora. A
- * dark-sky (astro) night never does (owner, night-words-plan.md N10): any clear, moonless night scores 5, so whole
- * regions would turn Standout at once. A 5 there is an ordinary "Worth it", and still sorts above a 4.
- */
-const NIGHT_STANDOUT = Object.freeze({ [NIGHT_TYPE.AURORA]: true, [NIGHT_TYPE.ASTRO]: false });
-
 /** The shape each word is drawn as ({@code VerdictMark}). */
 const MARK_BY_WORD = Object.freeze({
   [VERDICT_WORDS.WORTH_IT]: 'worth-it',
@@ -34,13 +27,14 @@ const MARK_KEY = Object.freeze([
 ]);
 
 /**
- * Whether a window of this kind marks a 5 as Standout.
+ * Whether a window of this kind marks a 5 as Standout: every kind but an astro night, where any clear, moonless night
+ * rates 5 and whole regions would be Standout at once (night-words-plan.md N10, owner).
  *
  * @param {?string} [eventType] as {@link speaksWords}'; absent reads as sunrise or sunset
  * @returns {boolean}
  */
 export function usesStandout(eventType) {
-  return NIGHT_STANDOUT[eventType] ?? true;
+  return eventType !== NIGHT_TYPE.ASTRO;
 }
 
 /**

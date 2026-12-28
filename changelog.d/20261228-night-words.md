@@ -4,7 +4,8 @@
   menu, the Regions menu, the place card, the filter and the legend, as sunrise and sunset already do. An aurora 5 is
   also Standout; an astro night never is, because any clear, moonless night rates 5.
 - The aurora banner names the best place with its mark and word. On a narrow phone it draws the mark alone and still
-  speaks the word, and at 320px the place name takes a line of its own so that it can be read.
+  speaks the word (Poor is always printed), and at 320px the place name takes a line of its own so that it can be read.
+- The phone's "Other windows" button names a night's kind ("Aurora Tonight"), and the legend uses the plain words.
 - Past sunrises and sunsets, "How was it?" and the history graph keep their stars. No rating or threshold changed.
 - Ask PhotoCast says night ratings in words too: in its summary and reasons, on its night cards and on its map picks,
   where an aurora pick's mark keeps the aurora colours whatever the map is showing. The prompt now says that a rating is

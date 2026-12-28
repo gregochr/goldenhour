@@ -4061,10 +4061,7 @@
   font-size: 10px;
   color: var(--color-ink-2);
   margin-top: 4px;
-  /* The aurora ends say what the words mean there, long enough to meet the middle one: keep them apart, wrapping. */
-  gap: 10px;
 }
-.wf-legend-ramp-row > :last-child { text-align: right; }
 .wf-legend-hand {
   display: flex;
   align-items: center;

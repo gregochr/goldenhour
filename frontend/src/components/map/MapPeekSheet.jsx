@@ -14,8 +14,7 @@ import {
   showEarlierHeader, splitWindowRows, tideButtonGate, verdictScopeLines, windowsSectionDefaults,
 } from './mapPeekSheetModel.js';
 import BestWord from './BestWord.jsx';
-import { rampForKind } from '../../utils/kindRamp.js';
-import { useTheme } from '../../hooks/useTheme.js';
+import { kindText } from './windowControlModel.js';
 
 /**
  * The Map tab's phone peek sheet — map-mobile-sheet-plan.md §3 M2,
@@ -295,7 +294,7 @@ MapPeekSheet.propTypes = {
 
 /**
  * The peek row's "Other windows" value — `{dayLabel} {AM|PM}` plus the verdict word for a solar
- * row, or `{dayLabel}` plus the licensed `bestOfNight` place's mark and word for a night row (plan §4 #3: a night
+ * row, or `{kind} {dayLabel}` plus the licensed `bestOfNight` place's mark and word for a night row (plan §4 #3: a night
  * carries no per-region rollup, so this is the best place's own rating, never a window verdict).
  *
  * <p>The day text truncates (`min-width: 0`, CSS); the verdict clause never does
@@ -306,20 +305,21 @@ MapPeekSheet.propTypes = {
  * @param {?{tier: string}} props.verdict the row's own verdict, solar rows only
  */
 export function OtherWindowValue({ row, verdict = null }) {
-  const theme = useTheme();
   if (!row) return <span className="wf-map-peek-v-empty" data-testid="wf-map-peek-other-empty">&mdash;</span>;
-  const ramp = rampForKind(row.eventType, theme);
   const night = isNightRow(row);
   return (
     <>
       <span className="wf-map-peek-v-day">
+        {/* A night names its kind ahead of the day: "Tonight best Worth it" reads as tonight's sunset. First, so the
+            day is what the ellipsis cuts. */}
+        {night && `${kindText(row)} `}
         {row.dayLabel ?? row.label}
         {!night && ` ${meridiemOf(row.eventType)}`}
       </span>
       {night ? (
         row.scored && row.bestRating != null ? (
           <b className="wf-map-peek-v-verdict" data-testid="wf-map-peek-other-best">
-            <BestWord rating={row.bestRating} color={ramp.hex(row.bestRating)} eventType={row.eventType} />
+            <BestWord rating={row.bestRating} eventType={row.eventType} />
           </b>
         ) : null
       ) : (

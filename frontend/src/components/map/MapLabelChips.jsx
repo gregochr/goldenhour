@@ -154,8 +154,8 @@ export function PlannedMark() {
 }
 
 /**
- * An ordinary location chip: the rating's mark, the bookmark mark, the name, the tide glyph, the star rating on a
- * night or a past window and, on a past window the reader rated, the rated badge.
+ * An ordinary location chip: the rating's mark, the bookmark mark, the name, the tide glyph and, on a past window, the
+ * star rating and the rated badge for a place the reader rated.
  *
  * @param {object} props
  * @param {object} props.spot the place

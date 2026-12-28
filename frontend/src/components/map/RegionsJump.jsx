@@ -6,7 +6,7 @@ import BestWord from './BestWord.jsx';
 import { saysBest } from '../../utils/ratingFace.js';
 import { isWorthIt } from '../../utils/tierUtils.js';
 import { worthItCount } from '../../utils/verdictWords.js';
-import { rampForKind } from '../../utils/kindRamp.js';
+import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import { formatDriveDuration } from '../../utils/briefingDisplay.js';
 import BottomSheet from '../BottomSheet.jsx';
@@ -155,7 +155,7 @@ function scoreCell(row, ramp, words, eventType) {
   if (row.bestRating == null) return <span className="wf-jump-unscored">&mdash;</span>;
   if (words) {
     return saysBest(row.bestRating, row.verdictLabel, eventType)
-      ? <BestWord rating={row.bestRating} color={ramp.hex(row.bestRating)} eventType={eventType} />
+      ? <BestWord rating={row.bestRating} eventType={eventType} />
       : null;
   }
   return (
@@ -302,7 +302,7 @@ const chipOf = (root) => root?.querySelector('[data-testid="wf-jump-chip"]') ?? 
  *        not drawn. The entries are a separate labelled section, never a rank position among the regions
  * @param {?string} [props.activeFavourite] the entry key whose frame is in force
  * @param {boolean} [props.words] whether the window on screen speaks words ({@code speaksWords})
- * @param {string} [props.eventType] the window on screen's kind: its marks' ramp, and whether it has a Standout
+ * @param {string} [props.eventType] the window on screen's kind: its marks' ramp and whether it has a Standout
  */
 export default function RegionsJump({
   open, onOpenChange, rows, onSelectRegion, words = false, eventType,
@@ -310,7 +310,7 @@ export default function RegionsJump({
   chipHidden = false, restoreFallback = null, onSelectFavourite = null, activeFavourite = null,
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
-  const ramp = rampForKind(eventType, useTheme());
+  const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
   const favourites = useFavourites();
   const favouriteUpsell = useFavouriteUpsell();

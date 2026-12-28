@@ -316,12 +316,13 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   });
 
   it('words the label, ends and note for an aurora night', () => {
-    render(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" />);
+    render(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" words eventType="AURORA" />);
     const panel = screen.getByTestId('wf-legend-panel');
     expect(panel).toHaveTextContent('Colour = aurora rating');
-    expect(panel).toHaveTextContent(`${VERDICT_WORDS.STAND_DOWN}: dark sky, no show`);
-    expect(panel).toHaveTextContent(VERDICT_WORDS.MAYBE);
-    expect(panel).toHaveTextContent(`${VERDICT_WORDS.WORTH_IT}: bright aurora`);
+    // The plain words, as on any window: a cloudy or moonlit Poor and a clear-sky 4 make no claim about the aurora.
+    expect([...screen.getByTestId('wf-legend-ramp').nextSibling.children].map((end) => end.textContent)).toEqual([
+      VERDICT_WORDS.STAND_DOWN, VERDICT_WORDS.MAYBE, VERDICT_WORDS.WORTH_IT,
+    ]);
     expect(panel).not.toHaveTextContent('\u2605');
     // No viewline, so no note at all (the old "Rating, not Kp." sentence is gone).
     expect(screen.queryByTestId('wf-legend-note')).toBeNull();

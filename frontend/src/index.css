@@ -3939,9 +3939,10 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   flex: none;
 }
 
-/* The verdict's shape (`VerdictMark`), wherever a sunrise or sunset rating is marked. `color` is the ramp's, set
-   inline; the rim keeps a light 1★ or a slate 3★ findable against either surface, as on the map's swatches. Here and not in
-   `map.css` because the plan page draws the Standout mark too, outside the map's chunk. */
+/* The verdict's shape (`VerdictMark`), wherever a rating is marked beside its word: a sunrise or sunset to come, and
+   any night. `color` is the window kind's ramp, set inline; the rim keeps a pale or a slate mark findable against either
+   surface, as on the map's swatches. Here and not in `map.css` because the plan page and the aurora banner draw it too,
+   outside the map's chunk. */
 .wf-rmark {
   display: inline-block;
   width: 9px;
@@ -7074,15 +7075,17 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
 /* A flex line draws no whitespace between its parts, so "Kp 7" and "best" need their gap said here. */
 .wf-aurora-strip-l2-best > b { margin-right: 0.3em; }
 /* Night words N6, read off the room the two lines get, in ems so it follows the text size. Too narrow for a readable
-   name beside the word: the rating draws its mark alone, and the word is still spoken. Narrower still (a 320px phone,
-   82px of it) the name takes a line of its own, mark beside it, so neither "Kp" nor "best" has to go to make room. */
+   name beside the word: the rating draws its mark alone, and the word is still spoken. A Poor best keeps its word at
+   every width. Narrower still (a 320px phone, 82px of it) the name takes a line of its own, mark beside it, so neither
+   "Kp" nor "best" has to go to make room; a "Poor" that does not fit beside the name takes the line after. */
 .wf-aurora-strip-text { container: wf-aurorastrip / inline-size; font-size: var(--fs-meta); }
 @container wf-aurorastrip (max-width: 19em) {
-  .wf-aurora-strip-l2 .wf-aurora-word {
+  .wf-aurora-strip-l2 .wf-aurora-rating:not(.wf-aurora-rating-poor) .wf-aurora-word {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 }

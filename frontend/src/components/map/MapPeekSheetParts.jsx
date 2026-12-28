@@ -3,8 +3,6 @@ import { KindChip, RatedCell } from './WindowControl.jsx';
 import TopicIcon from './TopicIcon.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
 import Chevron from '../shared/Chevron.jsx';
-import { rampForKind } from '../../utils/kindRamp.js';
-import { useTheme } from '../../hooks/useTheme.js';
 import RowClock from './RowClock.jsx';
 import {
   isHighWaterRow, laterCellKind, laterRowView, listDoorLabel, pastDayHeading,
@@ -310,13 +308,11 @@ PeekPastDay.propTypes = {
  * @param {boolean} props.shaped whether the body was shaped by the reader's picks
  */
 export function PeekLaterCell({ row, night, verdict, shaped }) {
-  // The row's kind's ramp (F4a): a theme change re-renders this and re-colours the mark.
-  const ramp = rampForKind(row.eventType, useTheme());
   const kind = laterCellKind(row, night, verdict, shaped);
   if (kind === 'best') {
     return (
       <b className="wf-map-peek-wr-verdict" data-testid="wf-map-peek-wr-best-of-night">
-        <BestWord rating={row.bestRating} color={ramp.hex(row.bestRating)} eventType={row.eventType} />
+        <BestWord rating={row.bestRating} eventType={row.eventType} />
       </b>
     );
   }

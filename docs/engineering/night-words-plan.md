@@ -30,7 +30,7 @@ Reviewed once before any code (2026-12-28); this is the corrected version.
 - **N4.** The place card's pill reads the word, exactly as at sunset, without repeating it beside the pill.
 - **N5.** The filter and the legend read the words on a night. Stored values do not change.
 - **N6.** The aurora strip and card name the best place with mark and word. Where the strip is too narrow for a readable place
-  name beside the word (measured at 320 and 390), it prints the mark alone and speaks the word; the card always prints it.
+  name beside the word (measured at 320 and 390), it prints the mark alone and speaks the word, unless the word is Poor, which is always printed; the card always prints it.
   A live alert whose best place is a 1 or 2 reads "Best: <place>, Poor": pinned by a test. No other aurora fact changes.
 - **N7.** Ask writes a night rating in words in the summary, every "why", its cards and its map picks. Follow-up questions are
   sunrise and sunset only and do not change. An aurora pick's mark uses the aurora ramp whatever window the map shows.
