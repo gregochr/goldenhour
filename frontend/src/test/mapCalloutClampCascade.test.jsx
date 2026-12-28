@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { SHEET_FIRST_VIEW_MIN, SHEET_FIRST_VIEW_SHARE } from '../utils/placeSheet.js';
 import { readAppCss } from './appCss.js';
+import { RULES } from './cssRuleKit.js';
 
 /**
  * The place card's written why and the phone sheet's two views, asserted against the REAL `index.css`.
@@ -49,18 +50,28 @@ describe('the written why is never clamped (one-place-card-plan.md section 5)', 
 });
 
 describe('the phone place sheet\'s two views (one-place-card-plan.md section 4)', () => {
+  const floor = `var(--wf-psheet-roomy, ${SHEET_FIRST_VIEW_MIN}px)`;
+  const share = `${Math.round(SHEET_FIRST_VIEW_SHARE * 100)}%`;
+
   it('caps the first view at the share utils/placeSheet.js states, and the full view under the window control', () => {
-    expect(declared('.wf-psheet', 'max-height')).toBe(`max(${Math.round(SHEET_FIRST_VIEW_SHARE * 100)}%, ${SHEET_FIRST_VIEW_MIN}px)`);
+    expect(declared('.wf-psheet', 'max-height')).toBe(`max(${share}, ${floor})`);
     expect(declared('.wf-psheet[data-view=\'full\']', 'max-height'))
-      .toBe(`max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), ${Math.round(SHEET_FIRST_VIEW_SHARE * 100)}%, ${
-        SHEET_FIRST_VIEW_MIN}px)`);
+      .toBe(`max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), ${share}, ${floor})`);
     expect(declared('.wf-psheet', 'bottom')).toBe('var(--psh, 74px)');
   });
 
-  it('gives the first view more height only where a warning sits under the Pro words', () => {
-    const roomier = '.wf-psheet:where(:not([data-view=\'full\'], [data-compact]):has([data-testid="map-callout-scores"]))'
-      + ':has([data-testid="map-callout-warnings"])';
-    expect(declared(roomier, 'max-height')).toBe(`max(${Math.round(SHEET_FIRST_VIEW_SHARE * 100)}%, 380px)`);
+  it('never caps the full view under the first: every cap the first view has, the full view has too', () => {
+    const caps = declared('.wf-psheet', 'max-height').slice('max('.length, -1);
+    expect(declared('.wf-psheet[data-view=\'full\']', 'max-height').endsWith(`, ${caps})`)).toBe(true);
+  });
+
+  it('raises the floor, in both views, only where a warning or a why sits under the Pro words', () => {
+    const rules = RULES.filter((r) => /--wf-psheet-roomy:/.test(r.body));
+    expect(rules.map((r) => [r.selector, r.body.trim(), r.media])).toEqual([[
+      '.wf-psheet:where(:not([data-compact]):has([data-testid="map-callout-scores"])):has(:where(.wf-psheet-first) '
+        + ':is([data-testid="map-callout-warnings"], [data-testid="map-callout-reason"], [data-testid="map-callout-bestbet"]))',
+      '--wf-psheet-roomy: 380px;', [],
+    ]]);
   });
 
   it('puts the squeeze on the body alone, which is always rendered', () => {
