@@ -81,7 +81,7 @@ describe('the phone place sheet\'s two views (one-place-card-plan.md section 4)'
   });
 
   it('tightens a short sheet whatever its window holds, so the window row stays put between windows', () => {
-    const tight = RULES.filter((r) => r.selector.includes('.wf-psheet[data-tight]'));
+    const tight = RULES.filter((r) => r.selector.includes('.wf-psheet-tight'));
     expect(tight.length).toBeGreaterThan(0);
     expect(tight.filter((r) => r.selector.includes(':has('))).toEqual([]);
     // Without `:has` they are light, so the content-keyed gap they follow must weigh nothing to lose to them.

@@ -112,7 +112,7 @@ describe('the sheet short of height', () => {
     ['a taller phone', 390, 844, false],
   ])('says so for %s: %i x %i', async (_name, width, height, tight) => {
     await mount(width, height);
-    expect(card().hasAttribute('data-tight')).toBe(tight);
+    expect(card().classList.contains('wf-psheet-tight')).toBe(tight);
   });
 });
 
