@@ -144,8 +144,9 @@ public class AskPromptBuilder {
     static final String RATING_WORDS_RULE = """
             - Tool results rate places from 1 to 5. In everything you write about a sunrise or sunset, give a \
             rating in words, never as a star or a number: 5 is "%s", 4 is "%s", 3 is "%s", 1 and 2 are "%s". \
-            That holds for the summary and every "why", even when the question uses stars. Only a night figure \
-            (astroStars, auroraStars) is written with stars, as 4★.
+            That holds for the summary and every "why", even when the question or an earlier answer uses stars. \
+            Counts of places and the Red Sky and Golden Hour figures are not ratings: keep those as figures. Only \
+            a night figure (astroStars, auroraStars) is written with stars, as 4★.
             """.formatted(AskVerdictWords.phrase(5), AskVerdictWords.phrase(4), AskVerdictWords.phrase(3),
                     AskVerdictWords.phrase(1));
 

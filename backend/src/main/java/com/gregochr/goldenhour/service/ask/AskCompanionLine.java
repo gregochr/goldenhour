@@ -26,6 +26,14 @@ final class AskCompanionLine {
     private static final Pattern SAME_WORDS = Pattern.compile("\\b(same|equal|tie|also|both|as well)",
             Pattern.CASE_INSENSITIVE);
 
+    /** "Both" before the companion's name says a tie too ("Both Amble and Bamburgh are ..."). */
+    private static final Pattern BOTH = Pattern.compile("\\bboth\\b", Pattern.CASE_INSENSITIVE);
+
+    /** Refuses a "Worth it" that the Standout mark follows, however it is punctuated: that is a 5, not a 4. */
+    private static final String NOT_A_STANDOUT =
+            "(?![\\s,:(\\[\\u2013\\u2014-]*(?:(?:and|with)\\s+)?(?:(?:a|an|the)\\s+)?"
+                    + AskVerdictWords.STANDOUT + "\\b)";
+
     /** Whitespace runs, for counting words. */
     private static final Pattern SPACES = Pattern.compile("\\s+");
 
@@ -88,11 +96,11 @@ final class AskCompanionLine {
     static String sentence(CompanionPairing pairing) {
         SpotInfo companion = pairing.companion();
         String name = companion.name();
-        String rated = "rated " + AskVerdictWords.phrase(companion.rating());
+        String rating = AskVerdictWords.phrase(companion.rating());
         return switch (pairing.companionKind()) {
-            case YOUR_FAVOURITE -> name + ", your favourite, is " + rated + ".";
-            case TIED -> name + " is also " + rated + ", the same as " + pairing.lead().name() + ".";
-            case HIGHER_ELSEWHERE -> name + " scores higher and is " + rated + ".";
+            case YOUR_FAVOURITE -> name + ", your favourite, is rated " + rating + ".";
+            case TIED -> name + " is also rated " + rating + ", the same as " + pairing.lead().name() + ".";
+            case HIGHER_ELSEWHERE -> name + " scores higher: " + rating + ".";
         };
     }
 
@@ -116,7 +124,7 @@ final class AskCompanionLine {
             int stop = end.find(nameEnd) ? end.end() : summary.length();
             String sentence = summary.substring(at, stop);
             if (rated.matcher(sentence).find() && (pairing.companionKind() != AskTools.CompanionKind.TIED
-                    || SAME_WORDS.matcher(sentence).find())) {
+                    || saysTied(summary, at, sentence))) {
                 return true;
             }
             from = nameEnd;
@@ -124,12 +132,32 @@ final class AskCompanionLine {
     }
 
     /**
-     * What counts as a summary having given this rating: its word (for a 5 the Standout mark, since "Worth it"
-     * alone says no more than a 4), or the star figure, which the model is told not to write but may.
+     * Whether a tie is said: by a same-words clause from the name on, or by "Both" earlier in the name's sentence.
+     *
+     * @param nameAt   where the companion's name starts in the summary
+     * @param fromName the rest of that sentence, from the name
+     */
+    private static boolean saysTied(String summary, int nameAt, String fromName) {
+        Matcher end = SENTENCE_END.matcher(summary).region(0, nameAt);
+        int start = 0;
+        while (end.find()) {
+            start = end.end();
+        }
+        return SAME_WORDS.matcher(fromName).find() || BOTH.matcher(summary.substring(start, nameAt)).find();
+    }
+
+    /**
+     * What counts as a summary having given this rating: its word, or the star figure, which the model is told not
+     * to write but may. A 5 needs the Standout mark, and a 4 is "Worth it" without it. "Maybe" and "Poor" count
+     * only as capitalised, since "maybe an hour away" is ordinary English and not a rating.
      */
     private static Pattern ratingGiven(int rating) {
-        String word = rating == 5 ? AskVerdictWords.STANDOUT : AskVerdictWords.phrase(rating);
-        return Pattern.compile("\\b" + word + "\\b|(?<!\\d)" + rating + "\\s?★", Pattern.CASE_INSENSITIVE);
+        String word = switch (rating) {
+            case 5 -> "(?i:" + AskVerdictWords.STANDOUT + ")";
+            case 4 -> "(?i:" + AskVerdictWords.WORTH_IT + NOT_A_STANDOUT + ")";
+            default -> AskVerdictWords.phrase(rating);
+        };
+        return Pattern.compile("\\b" + word + "\\b|(?<!\\d)" + rating + "\\s?★");
     }
 
     private static boolean endsSentence(String text) {

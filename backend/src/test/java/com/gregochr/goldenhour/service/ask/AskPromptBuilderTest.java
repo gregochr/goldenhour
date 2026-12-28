@@ -489,6 +489,9 @@ class AskPromptBuilderTest {
             assertThat(flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, hasUser)))
                     .contains("give a rating in words, never as a star or a number: 5 is \"Worth it (Standout)\", "
                             + "4 is \"Worth it\", 3 is \"Maybe\", 1 and 2 are \"Poor\".")
+                    .contains("even when the question or an earlier answer uses stars.")
+                    .contains("Counts of places and the Red Sky and Golden Hour figures are not ratings: keep those "
+                            + "as figures.")
                     .contains("Only a night figure (astroStars, auroraStars) is written with stars");
         }
     }

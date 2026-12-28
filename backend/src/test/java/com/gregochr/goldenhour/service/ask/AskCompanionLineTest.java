@@ -72,7 +72,7 @@ class AskCompanionLineTest {
                 pairing(CompanionKind.HIGHER_ELSEWHERE, "Bamburgh", 5));
 
         assertThat(out).isEqualTo(
-                "Your best is Mary's, Worth it. Bamburgh scores higher and is rated Worth it (Standout).");
+                "Your best is Mary's, Worth it. Bamburgh scores higher: Worth it (Standout).");
     }
 
     @ParameterizedTest(name = "{0}, lead {1}, companion {2}")
@@ -86,9 +86,9 @@ class AskCompanionLineTest {
             TIED             | 3 | 3 | Amble is also rated Maybe, the same as Bamburgh.
             TIED             | 4 | 4 | Amble is also rated Worth it, the same as Bamburgh.
             TIED             | 5 | 5 | Amble is also rated Worth it (Standout), the same as Bamburgh.
-            HIGHER_ELSEWHERE | 3 | 4 | Amble scores higher and is rated Worth it.
-            HIGHER_ELSEWHERE | 3 | 5 | Amble scores higher and is rated Worth it (Standout).
-            HIGHER_ELSEWHERE | 4 | 5 | Amble scores higher and is rated Worth it (Standout).
+            HIGHER_ELSEWHERE | 3 | 4 | Amble scores higher: Worth it.
+            HIGHER_ELSEWHERE | 3 | 5 | Amble scores higher: Worth it (Standout).
+            HIGHER_ELSEWHERE | 4 | 5 | Amble scores higher: Worth it (Standout).
             """)
     @DisplayName("every pairing rank_spots can make (places rated 3 to 5) has its sentence")
     void sentenceForEveryPairing(CompanionKind kind, int lead, int companion, String expected) {
@@ -105,6 +105,9 @@ class AskCompanionLineTest {
             4 | MARY'S LIGHTHOUSE is worth it.
             5 | Mary's Lighthouse is a Standout.
             5 | Mary's Lighthouse is Worth it (Standout).
+            4 | Mary's Lighthouse is Worth it, and Bamburgh a Standout.
+            4 | Mary's Lighthouse is Worth it but not a Standout.
+            2 | Mary's Lighthouse is Poor.
             4 | Mary's Lighthouse is 4★.
             4 | Mary's Lighthouse is 4 ★.
             """)
@@ -124,9 +127,17 @@ class AskCompanionLineTest {
             4 | Mary's Lighthouse is lower.
             5 | Mary's Lighthouse is Worth it.
             4 | Mary's Lighthouse is 14★.
+            4 | Mary's Lighthouse is a step below Bamburgh, which is Worth it (Standout).
+            4 | Mary's Lighthouse is Worth it (Standout).
+            4 | Mary's Lighthouse is Worth it, a standout.
+            4 | Mary's Lighthouse is worth it - a Standout.
+            4 | Mary's Lighthouse is Worth it and a Standout.
+            4 | Mary's Lighthouse is Worth it with a Standout mark.
+            3 | Mary's Lighthouse is maybe an hour away.
+            2 | Mary's Lighthouse has poor parking.
             """)
-    @DisplayName("named without its own rating (a 5 called only Worth it has not been given its Standout): the "
-            + "sentence is appended")
+    @DisplayName("named without its own rating (a 5 called only Worth it, a 4 called a Standout, or a lower case "
+            + "maybe or poor): the sentence is appended")
     void namedWithoutItsOwnRatingIsAppended(int rating, String sentence) {
         String summary = "Bamburgh is a Standout. " + sentence;
 
@@ -153,6 +164,21 @@ class AskCompanionLineTest {
                 .endsWith(" Amble is also rated Worth it, the same as Bamburgh.");
         String named = "Bamburgh is Worth it and Amble is Worth it as well.";
         assertThat(AskCompanionLine.apply(named, leadPicks(), tie)).isEqualTo(named);
+    }
+
+    @Test
+    @DisplayName("Both before the companion's name says the tie, but only in the name's own sentence and only "
+            + "with the companion's own rating")
+    void bothBeforeTheNameSaysTheTie() {
+        CompanionPairing tie = pairing(CompanionKind.TIED, "Amble", 4);
+        String sentence = " Amble is also rated Worth it, the same as Bamburgh.";
+
+        String named = "The sky is clear. Both Amble and Bamburgh are Worth it.";
+        assertThat(AskCompanionLine.apply(named, leadPicks(), tie)).isEqualTo(named);
+        String elsewhere = "Both mornings look clear. Amble is Worth it.";
+        assertThat(AskCompanionLine.apply(elsewhere, leadPicks(), tie)).isEqualTo(elsewhere + sentence);
+        String standout = "Both Amble and Bamburgh are Worth it (Standout).";
+        assertThat(AskCompanionLine.apply(standout, leadPicks(), tie)).isEqualTo(standout + sentence);
     }
 
     @Test
@@ -189,7 +215,7 @@ class AskCompanionLineTest {
                 pairing(CompanionKind.HIGHER_ELSEWHERE, "Amble", 5));
 
         assertThat(out).isEqualTo(
-                "Bamburgh is a Standout tonight. Amble scores higher and is rated Worth it (Standout).");
+                "Bamburgh is a Standout tonight. Amble scores higher: Worth it (Standout).");
     }
 
     @Test

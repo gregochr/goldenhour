@@ -62,9 +62,10 @@ public final class AskQuestionSanitiser {
     /**
      * The punctuation a typed question may contain (plan §2.5 step 2), besides letters, digits and
      * spaces: {@code ? ! ' ’ , . - : / & ( ) * ★ ☆}. The apostrophe's typographic twin is U+2019. The
-     * stars are there because PhotoCast rates in stars and readers ask about them ("why is Alnmouth
-     * 4* on Saturday?"): {@code *} is how a keyboard types one, and ★ (U+2605) and ☆ (U+2606) are what
-     * the app itself shows and a reader pastes back. They are text symbols, not emoji. The
+     * stars are there because places are rated 1 to 5 stars and readers ask in them ("why is Alnmouth
+     * 4* on Saturday?"), even though a sunrise or sunset answer is written in words: {@code *} is how a
+     * keyboard types one, and ★ (U+2605) and ☆ (U+2606) are what a reader pastes back, from a night
+     * answer or an older one. They are text symbols, not emoji. The
      * {@linkplain #normalise normalised} form reads a run of them as the rating it draws ("★★★★☆" is
      * "4star"), unless a digit stands just before it ("4*"), when the run is a plain word break.
      */
