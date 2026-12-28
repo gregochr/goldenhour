@@ -105,7 +105,7 @@ describe('DayRunList phone layout', () => {
   it('narrows the grid columns on a phone and lets the name drop under the chip', () => {
     render(<DayRunList {...baseProps({ day: dayResponse([cycleDayRow()]) })} />);
     const row = screen.getByTestId('runs-day-row-cycle-412');
-    expect(row).toHaveClass('phone:grid-cols-[44px_minmax(0,1fr)_76px]', 'phone:gap-x-2');
+    expect(row).toHaveClass('phone:@max-[600px]:grid-cols-[44px_minmax(0,1fr)_76px]', 'phone:gap-x-2');
     const name = screen.getByTestId('runs-day-name-cycle-412');
     expect(name).toHaveClass('phone:min-w-0', 'phone:max-w-full');
     expect(name.parentElement).toHaveClass('phone:flex-wrap');
