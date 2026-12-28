@@ -136,6 +136,14 @@
 .wf-plan-card-name { font-size: var(--fs-ctl); font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .wf-plan-card-state,
 .wf-plan-card-at { font-size: var(--fs-row); color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.wf-plan-card-steady,
+.wf-plan-card-caption { margin: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+.wf-plan-card-steady { font-size: var(--fs-row); }
+/* The verdict word as text, coloured as the map's peek sheet colours it; Poor keeps the line's ink. */
+.wf-plan-card-steady-word { font-weight: 600; }
+.wf-plan-card-steady-word[data-tier="WORTH_IT"] { color: var(--color-verdict-5); }
+.wf-plan-card-steady-word[data-tier="MAYBE"] { color: var(--color-verdict-4); }
+.wf-plan-card-caption { margin-bottom: 4px; font-size: var(--fs-meta); }
 .wf-plan-card-rating { display: inline-flex; align-items: center; gap: 6px; }
 .wf-plan-card-standout { font-size: var(--fs-row); font-weight: 600; white-space: nowrap; }
 .wf-plan-go { display: flex; flex-direction: column; gap: 8px; }

@@ -11,7 +11,7 @@ import usePlannedNames from '../hooks/usePlannedNames.js';
 import { SCORES_UPSELL_BODY } from '../components/shared/ProUpsell.jsx';
 import { askWindow } from '../utils/tripPlanTime.js';
 import { howWasWords } from '../utils/tripPlanWords.js';
-import { opensByItselfWords } from '../utils/tripPlanPageWords.js';
+import { checkBackWords } from '../utils/tripPlanPageWords.js';
 
 const cell = (date, eventType, current = false) => ({
   row: { id: `solar:${date}:${eventType}`, kind: 'solar', date, eventType },
@@ -115,11 +115,16 @@ describe('the map labels', () => {
 });
 
 describe('the words and times', () => {
-  it('says when it opens by itself, with the day where it is not the event\'s', () => {
-    expect(opensByItselfWords(Date.parse('2026-05-10T04:10:00Z'), '2026-05-10'))
-      .toBe('Your plan opens by itself from about 05:10.');
-    expect(opensByItselfWords(Date.parse('2026-05-09T19:40:00Z'), '2026-05-10'))
-      .toBe('Your plan opens by itself from about 20:40 (Sat).');
+  it.each([
+    ['today', '2026-05-10T12:45:00Z', '2026-05-10T08:00:00Z', '13:45 today'],
+    ['tomorrow', '2026-05-10T04:10:00Z', '2026-05-09T12:00:00Z', '05:10 tomorrow'],
+    ['a later day', '2026-05-13T12:45:00Z', '2026-05-10T08:00:00Z', '13:45 on Wed'],
+    ['the evening before the event', '2026-05-09T19:40:00Z', '2026-05-07T12:00:00Z', '20:40 on Sat'],
+    ['BST past midnight, still the day before in UTC', '2026-05-10T23:30:00Z', '2026-05-10T12:00:00Z', '00:30 tomorrow'],
+    ['now past UK midnight in BST', '2026-05-10T04:10:00Z', '2026-05-09T23:30:00Z', '05:10 today'],
+  ])('says when to check back, naming %s', (_, at, now, when) => {
+    expect(checkBackWords(Date.parse(at), new Date(now)))
+      .toBe(`Check back from about ${when} for the latest forecast before you set off.`);
   });
 
   it('asks in the words of the event', () => {

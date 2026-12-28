@@ -7,8 +7,12 @@ export const PLACE = 'Coniston Old Man';
 export const SECOND = 'Bamburgh Beach';
 const NAMES = [PLACE, SECOND];
 
-/** The plan server, held in memory: PUT and DELETE change it, and the update answers for whatever it holds. */
-export async function servePlans(page, { plans = [], opened = false } = {}) {
+/**
+ * The plan server, held in memory: PUT and DELETE change it, and the update answers for whatever it holds. {@code history}
+ * gives each place's forecast points by name, as {@code [hoursAgo, stars]} pairs oldest first, {@code null} stars for a
+ * stood-down one.
+ */
+export async function servePlans(page, { plans = [], opened = false, history = {} } = {}) {
   const calls = [];
   const names = new Map();
   await page.route('**/api/user/plans**', async (route) => {
@@ -37,7 +41,7 @@ export async function servePlans(page, { plans = [], opened = false } = {}) {
       const plan = plans.find((p) => p.date === date && p.type === type);
       const now = await page.evaluate(() => new Date().toISOString());
       const places = (plan?.locationIds ?? []).map((each) => [each, names.get(each) ?? PLACE]);
-      return route.fulfill({ json: update(date, type, places, now, opened) });
+      return route.fulfill({ json: update(date, type, places, now, { opened, history }) });
     }
     if (leaf === 'opened' || leaf === 'outcome-done') {
       const plan = plans.find((p) => p.date === date && p.type === type);
@@ -49,7 +53,13 @@ export async function servePlans(page, { plans = [], opened = false } = {}) {
 }
 
 /** The first place is the best, rated 4; the others stand at 3. */
-function update(date, type, places, now, opened) {
+function update(date, type, places, now, { opened, history }) {
+  const pointsOf = (name) => (history[name] ?? []).map(([hoursAgo, stars]) => ({
+    at: new Date(Date.parse(now) - hoursAgo * 3_600_000).toISOString(),
+    state: stars == null ? 'STOOD_DOWN' : 'RATED',
+    stars,
+    tooChangeable: false,
+  }));
   const best = places.slice(0, 1).map(([locationId]) => locationId);
   return {
     date,
@@ -69,7 +79,7 @@ function update(date, type, places, now, opened) {
         reason: null,
         latestAt: now,
         fresh: opened,
-        history: { points: [] },
+        history: { points: pointsOf(name) },
       };
     }),
     best,

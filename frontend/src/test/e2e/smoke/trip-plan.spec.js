@@ -1,5 +1,5 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapView, fetchForecast, historySettled,
+  test, expect, loginAndWaitForForecast, openMapView, fetchForecast, historySettled, apiGet,
 } from './fixture.js';
 import { pinnedNow } from './pinned-clock.js';
 import { PLACE, SECOND, servePlans } from './plan-helpers.js';
@@ -198,6 +198,52 @@ test.describe('A plan that has opened', () => {
     expect(await labelCut(page, 'trip-plan-go')).toBe(false);
     // The dialog's own body; the page behind is `large-text-width.spec.js`'s.
     expect(await dialog.locator('.wf-plan-body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe('A plan with a long history', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test('draws all twelve forecasts clear of the row labels at 200% text', async ({ page }) => {
+    test.setTimeout(60_000);
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' })
+      .format(new Date(pinnedNow().getTime() + 24 * 3_600_000));
+    await loginAndWaitForForecast(page, 'pro');
+    const locations = await (await apiGet(page, '/api/locations')).json();
+    const { id } = locations.find((l) => l.name === PLACE);
+    // Twelve is the server's most; most of them crowd into the last few hours.
+    const points = [[48, 1], [44, 5], [30, 4], [9, 3], [8, 2], [7, 5], [6, 1], [5, 4], [4, 3], [3, 4], [2, 3], [1, 4]];
+    await servePlans(page, {
+      history: { [PLACE]: points },
+      plans: [{
+        date, type: 'SUNRISE', locationIds: [id], openedAt: null, outcomeDoneAt: null,
+      }],
+    });
+    await page.reload();
+    const strip = page.getByTestId('trip-plan-strip');
+    await expect(strip).toBeVisible();
+    // Before the page opens, so the graph measures the large text as it mounts.
+    await enlargeText(page);
+    await strip.click();
+    const card = page.getByTestId('trip-plan-card');
+    await expect(card.getByTestId('moved-point')).toHaveCount(12);
+
+    const drawn = await card.locator('.wf-moved-graph svg').evaluate((svg) => ({
+      labels: [...svg.querySelectorAll('.wf-moved-label')].filter((n) => n.textContent.endsWith('★'))
+        .map((n) => n.getBoundingClientRect().right),
+      points: [...svg.querySelectorAll('[data-testid="moved-point"]')].map((n) => n.getBoundingClientRect())
+        .map((box) => ({ left: box.left, right: box.right, centre: box.left + box.width / 2 })),
+      fontSize: Number.parseFloat(window.getComputedStyle(svg.querySelector('.wf-moved-label')).fontSize),
+      edge: svg.closest('li').getBoundingClientRect().right,
+    }));
+    expect(drawn.fontSize, 'the graph\'s text grew').toBe(22);
+    expect(drawn.labels).toHaveLength(5);
+    expect(Math.min(...drawn.points.map((p) => p.left))).toBeGreaterThan(Math.max(...drawn.labels));
+    expect(Math.max(...drawn.points.map((p) => p.right))).toBeLessThanOrEqual(drawn.edge);
+    const centres = drawn.points.map((p) => p.centre);
+    expect(centres).toEqual([...centres].sort((a, b) => a - b));
+    expect(await sideways(page)).toBe(0);
+    expect(await page.locator('.wf-plan-body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 });
 

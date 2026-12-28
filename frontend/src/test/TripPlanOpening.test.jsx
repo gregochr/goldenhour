@@ -469,7 +469,9 @@ describe('when the strip and page say it opens by itself', () => {
     expect(strip()).toHaveTextContent('Opens by itself from about 04:00');
     await act(async () => { fireEvent.click(strip()); });
     await flush();
-    expect(screen.getByTestId('trip-plan-opens')).toHaveTextContent('Your plan opens by itself from about 04:00.');
+    expect(screen.getByTestId('trip-plan-opens')).toHaveTextContent(
+      'Check back from about 04:00 today for the latest forecast before you set off.',
+    );
   });
 
   it('names the day of a time the evening before', async () => {
