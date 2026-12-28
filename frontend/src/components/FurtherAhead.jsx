@@ -126,6 +126,10 @@ export default function FurtherAhead({
       aria-labelledby={headingId}
       className="wf-sec wf-further-ahead"
       data-testid="further-ahead"
+      // Only while the feed is still to arrive does the section keep a screen-tall floor (index.css), so a jump pressed
+      // before it lands has room to scroll. `ready` and `error` are as tall as their content. A background refetch
+      // stays `ready`.
+      data-pending={status === 'idle' || status === 'loading' ? 'true' : undefined}
       // Not drawn while This week's first drawing is held (it would sit under the loading line and then jump far down).
       // Hidden, not unmounted: its fetch starts at boot, and a hidden heading is never "seen".
       hidden={hidden}
