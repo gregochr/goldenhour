@@ -1,10 +1,7 @@
 import PropTypes from 'prop-types';
-import RatingMark from '../map/RatingMark.jsx';
-import RatingText from '../map/RatingText.jsx';
+import MarkedRating from '../map/MarkedRating.jsx';
 import TideWave from '../map/TideWave.jsx';
-import { useTheme } from '../../hooks/useTheme.js';
 import { ratingFace } from '../../utils/ratingFace.js';
-import { rampFor } from '../../utils/scoreRamp.js';
 import { sentenceStart } from '../../utils/sentenceStart.js';
 import { matchState } from '../../utils/mapTideFit.js';
 import { STATE_WORD } from '../../utils/windowFirstRows.js';
@@ -97,7 +94,7 @@ export function nightKindWord(card) {
 
 /**
  * A sunrise or sunset pick's verdict, in the score pill: the word's mark and the word, "Standout" at 5 with "Worth it"
- * spoken ahead of it. A place with no rating prints its served word ("Not rated", "Not scored") with no mark.
+ * spoken after it. A place with no rating prints its served word ("Not rated", "Not scored") with no mark.
  *
  * @param {object} props
  * @param {object} props.card a card of {@code buildPickCards}
@@ -105,19 +102,13 @@ export function nightKindWord(card) {
  * @param {string} [props.className] extra classes after the pill's own {@code wf-ask-sc}
  */
 export function PickScore({ card, testId, className = undefined }) {
-  const ramp = rampFor(useTheme());
   return (
     <span
       className={className ? `wf-ask-sc ${className}` : 'wf-ask-sc'}
       data-tier={card.verdict}
       data-testid={testId}
     >
-      {card.rating == null ? card.verdictLabel : (
-        <>
-          <RatingMark rating={card.rating} words color={ramp.hex(card.rating)} />
-          <RatingText rating={card.rating} />
-        </>
-      )}
+      {card.rating == null ? card.verdictLabel : <MarkedRating rating={card.rating} />}
     </span>
   );
 }

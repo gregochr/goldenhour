@@ -31,7 +31,7 @@ const PICK = (rank, over = {}) => ({
   shortWindow: 'Sat AM',
   rating: 4,
   verdict: 'WORTH_IT',
-  label: `Pick ${rank}, Whitby, Sat AM, 4 stars, Saturday sunrise`,
+  label: `Pick ${rank}, Whitby, Sat AM, Worth it, Saturday sunrise`,
   selected: false,
   ...over,
 });
@@ -61,12 +61,12 @@ describe('a pick chip — built from the pick\'s own window', () => {
     expect(chip.textContent).not.toContain('★');
   });
 
-  it('names itself for a screen reader the way the card does: "Pick 1, Whitby, Sat AM, 4 stars, Saturday sunrise"', async () => {
+  it('names itself for a screen reader the way the card does: "Pick 1, Whitby, Sat AM, Worth it, Saturday sunrise"', async () => {
     h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1) }] });
 
-    expect(screen.getByRole('button', { name: 'Pick 1, Whitby, Sat AM, 4 stars, Saturday sunrise' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pick 1, Whitby, Sat AM, Worth it, Saturday sunrise' })).toBeInTheDocument();
   });
 
   it('⚠️ carries no tide glyph, no tide attribute and no tooltip, even on a coastal spot with a served tide fact', async () => {
@@ -303,7 +303,7 @@ describe('a place that won more than one pick (a ranking follow-up)', () => {
   const TWO = (over = {}) => PICK(1, {
     ranks: [1, 2],
     selectedRank: null,
-    label: 'Ask picks 1 and 2: Pick 1, Whitby, Saturday sunrise, 4 stars; Pick 2, Whitby, Saturday sunset, 3 stars',
+    label: 'Ask picks 1 and 2: Pick 1, Whitby, Saturday sunrise, Worth it; Pick 2, Whitby, Saturday sunset, Maybe',
     ...over,
   });
 

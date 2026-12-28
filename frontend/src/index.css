@@ -7576,7 +7576,6 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   white-space: nowrap;
   color: var(--color-ink-2);
 }
-.wf-ask-sc .wf-rmark { margin-right: 5px; }
 .wf-ask-sc[data-tier="WORTH_IT"] { color: var(--color-verdict-5); }
 .wf-ask-sc[data-tier="MAYBE"] { color: var(--color-verdict-4); }
 .wf-ask-sc[data-tier="STAND_DOWN"] { color: var(--color-ink-3); }

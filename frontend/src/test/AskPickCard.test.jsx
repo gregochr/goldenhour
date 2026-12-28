@@ -19,7 +19,7 @@ describe('AskPickCard — the three lines', () => {
     expect(screen.getByTestId('ask-pick-name-1')).toHaveTextContent('Whitby');
     const score = screen.getByTestId('ask-pick-score-1');
     expect(score).toHaveAttribute('data-tier', 'WORTH_IT');
-    expect(score.textContent).toBe(`${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}`);
+    expect(score.textContent).toBe(` ${STANDOUT_WORD}, ${VERDICT_WORDS.WORTH_IT}`);
     expect(score.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
   });
 
@@ -104,11 +104,11 @@ describe('AskPickCard — accessibility', () => {
       .toHaveTextContent('1');
   });
 
-  it('says "Worth it" to a screen reader ahead of the printed Standout', () => {
+  it('says "Worth it" to a screen reader after the printed Standout', () => {
     renderCard(cardFor());
 
     expect(screen.getByTestId('ask-pick-score-1').querySelector('.sr-only'))
-      .toHaveTextContent(`${VERDICT_WORDS.WORTH_IT},`);
+      .toHaveTextContent(`, ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   it('is one button, whose state says whether the pick is the current one — not a toggle', () => {

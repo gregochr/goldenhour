@@ -406,7 +406,7 @@ describe('the four figures and the note, as the view prints them', () => {
     expect(screen.getByTestId('ask-plan-when')).toHaveTextContent('Mon 18:41');
     const score = screen.getByTestId('ask-plan-score');
     expect(score).toHaveAttribute('data-tier', 'WORTH_IT');
-    expect(score).toHaveTextContent(`${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}`);
+    expect(score).toHaveTextContent(`${STANDOUT_WORD}, ${VERDICT_WORDS.WORTH_IT}`);
     expect(score.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
   });
 

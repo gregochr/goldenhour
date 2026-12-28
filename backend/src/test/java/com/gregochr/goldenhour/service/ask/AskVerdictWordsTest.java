@@ -55,10 +55,10 @@ class AskVerdictWordsTest {
     }
 
     @Test
-    @DisplayName("once the frontend file declares a Standout word, it is this one")
-    void matchesTheFrontendStandoutWordWhenItHasOne() throws IOException {
+    @DisplayName("the Standout word is the frontend's")
+    void matchesTheFrontendStandoutWord() throws IOException {
         assertThat(standoutWords(Files.readString(FRONTEND_WORDS)))
-                .allMatch(AskVerdictWords.STANDOUT::equals);
+                .containsExactly(AskVerdictWords.STANDOUT);
     }
 
     @ParameterizedTest

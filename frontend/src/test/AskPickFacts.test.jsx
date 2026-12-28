@@ -39,17 +39,17 @@ describe('PickScore', () => {
     const score = screen.getByTestId('score');
     expect(score).toHaveAttribute('data-tier', verdict);
     expect(score).toHaveClass('wf-ask-sc');
-    expect(score.textContent).toBe(word);
+    expect(score.textContent).toBe(` ${word}`);
     expect(mark()).toHaveAttribute('data-mark', shape);
     expect(mark()).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('says a 5 as Standout, with "Worth it" spoken ahead of it and the Standout mark', () => {
+  it('says a 5 as Standout, with "Worth it" spoken after it and the Standout mark', () => {
     render(<PickScore card={card()} testId="score" />);
 
     const score = screen.getByTestId('score');
-    expect(score.textContent).toBe('Worth it, Standout');
-    expect(score.querySelector('.sr-only')).toHaveTextContent(/^Worth it,$/);
+    expect(score.textContent).toBe(' Standout, Worth it');
+    expect(score.querySelector('.sr-only')).toHaveTextContent(/^, Worth it$/);
     expect(mark()).toHaveAttribute('data-mark', 'standout');
   });
 
