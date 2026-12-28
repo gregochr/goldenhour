@@ -55,6 +55,8 @@ The two `map-phone.webp` images show the map with no place open, so this change 
 
 ## Guide screenshots likely from local builds (confirm, replace when convenient)
 
+`map-book` (guide and home page) and `map-split` were captured from the local seeded build on 2026-12-28.
+
 Committed with the one-screen and screen-spec series (2026-11-24/25) and probably captured
 locally: `ask-on-map`, `further-ahead-filters`, `further-ahead-list`, `further-ahead-tide`,
 `map-hot-topics`, `map-sunset`, `map-tide`, `map-window`, `open-map`, `quiet-days`,

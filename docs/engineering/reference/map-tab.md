@@ -547,7 +547,7 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
   the slot's, so the row's run time dates only the stand-down). The headline alone says "Not rated in this window" for
   a served `UNRATED` whose ratings are in; a bluebell location never gets the `N★ sky` line; a step to a window still
   loading announces its answer once when it lands.
-- On the card the rising-tide badge is dropped when the Tide match subline is shown; storm surge
+- On the card the rising-tide badge is dropped when the card's Tide line carries the served fit phrase; storm surge
   keeps its badge.
 - **Two views** (`data-view`). *First* is capped at `max(55%, 340px)` of the frame (`SHEET_FIRST_VIEW_SHARE` / `_MIN` in
   `utils/placeSheet.js`; 340px because a 55% sheet clips the go link at 320x568, and at 300px a three-line go link squeezed the verdict row out at 320 and 340 wide; in the **split** shape, upright and 600 to 759 wide, it is instead the lower half of the window, never under 300px, or 340px where it holds a weather warning, `map.css`, and the full view is never shorter; elsewhere outside the compact shape never under 380px where a warning sits under the Pro words): the head, then the verdict, the Pro words, warnings, a clashing why,

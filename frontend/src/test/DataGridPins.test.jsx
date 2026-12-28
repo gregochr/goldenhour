@@ -29,7 +29,7 @@ const ROW_BASE = `${ROW_GRID} border-b border-line/60 px-3 py-2.5 text-ctl last:
 const OPENABLE = 'cursor-pointer transition-colors hover:bg-[color-mix(in_srgb,var(--color-ink)_3%,transparent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 const SELECTED = 'bg-[color-mix(in_srgb,var(--color-ink)_6%,transparent)] shadow-[inset_2px_0_0_var(--color-ink)]';
 const LABEL = 'text-kicker font-semibold ';
-const SORT_BUTTON = 'cursor-pointer whitespace-nowrap hover:text-ink focus-visible:outline-2 focus-visible:outline-focus';
+const SORT_BUTTON = 'cursor-pointer whitespace-nowrap phone:min-h-11 phone:min-w-11 phone:text-left hover:text-ink focus-visible:outline-2 focus-visible:outline-focus';
 const HEADING_CLASS = 'flex min-h-9 w-full items-baseline gap-2 border-b border-line/60 px-3 py-2 text-kicker text-ink-3 @max-[540px]:px-1 font-semibold';
 const TOGGLE_CLASS = 'flex min-h-9 w-full cursor-pointer items-center gap-2 border-b border-line/60 px-3 py-2 text-left text-kicker text-ink-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus @max-[540px]:min-h-11 @max-[540px]:px-1 font-semibold';
 
