@@ -43,8 +43,9 @@ class ReachVerdictsControllerTest extends AbstractControllerTest {
                 new BriefingWindow.Pick(BriefingWindow.PickKind.BEST, "Northumberland", "Fiery", null, 4.0,
                         "Bamburgh", 7L),
                 "Northumberland", null, null,
-                List.of(new ReachVerdictResponse.RegionVerdict("Northumberland", DisplayVerdict.WORTH_IT, 4.0),
-                        new ReachVerdictResponse.RegionVerdict("Lakes", DisplayVerdict.STAND_DOWN, null)));
+                List.of(new ReachVerdictResponse.RegionVerdict("Northumberland", DisplayVerdict.WORTH_IT, 4.0,
+                null, null),
+                        new ReachVerdictResponse.RegionVerdict("Lakes", DisplayVerdict.STAND_DOWN, null, null, null)));
         ReachVerdictResponse.Window poor = new ReachVerdictResponse.Window(
                 LocalDate.of(2026, 10, 1), TargetType.SUNSET, DisplayVerdict.AWAITING, null, null, null,
                 null, false, null, null, CoverageReason.NOT_ATTEMPTED, null, List.of());

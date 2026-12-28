@@ -47,7 +47,7 @@ class ReachWindowBodyTest {
     private static BriefingRegion changeableRegion(String name) {
         return new BriefingRegion(name, Verdict.GO, "s", List.of(), List.of(), null, null, null, null, null, null,
                 DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null, null,
-                CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE);
+                CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE, null, null);
     }
 
     private static BriefingWindow window(DisplayVerdict verdict, BriefingWindow.Pick pick) {
@@ -107,8 +107,8 @@ class ReachWindowBodyTest {
 
         assertThat(body).isEqualTo(new ReachVerdictResponse.Window(DATE, TargetType.SUNSET,
                 DisplayVerdict.WORTH_IT, 4.25, 4.25, Confidence.HIGH, "Lakes", false, pick, "North", null, null,
-                List.of(new ReachVerdictResponse.RegionVerdict("Lakes", DisplayVerdict.WORTH_IT, 4.25),
-                        new ReachVerdictResponse.RegionVerdict("North", DisplayVerdict.MAYBE, 2.5))));
+                List.of(new ReachVerdictResponse.RegionVerdict("Lakes", DisplayVerdict.WORTH_IT, 4.25, null, null),
+                        new ReachVerdictResponse.RegionVerdict("North", DisplayVerdict.MAYBE, 2.5, null, null))));
     }
 
     @Test
@@ -241,7 +241,7 @@ class ReachWindowBodyTest {
 
         assertThat(body).isEqualTo(new ReachVerdictResponse.Window(DATE, TargetType.SUNSET, DisplayVerdict.MAYBE,
                 3.0, 3.0, Confidence.HIGH, "Wood", false, null, null, null, null,
-                List.of(new ReachVerdictResponse.RegionVerdict("Wood", DisplayVerdict.MAYBE, 3.0))));
+                List.of(new ReachVerdictResponse.RegionVerdict("Wood", DisplayVerdict.MAYBE, 3.0, null, null))));
     }
 
     @Test
@@ -272,7 +272,8 @@ class ReachWindowBodyTest {
         assertThat(body.topRegionName()).isEqualTo("Wood");
         assertThat(body.meanRating()).isNull();
         assertThat(body.topMeanRating()).isEqualTo(3.0);
-        assertThat(body.regions()).containsExactly(new ReachVerdictResponse.RegionVerdict("Wood", null, 3.0));
+        assertThat(body.regions()).containsExactly(new ReachVerdictResponse.RegionVerdict("Wood", null, 3.0,
+                null, null));
     }
 
     @Test

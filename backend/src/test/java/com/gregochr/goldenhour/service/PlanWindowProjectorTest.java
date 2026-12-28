@@ -1727,7 +1727,7 @@ class PlanWindowProjectorTest {
     private static BriefingRegion changeableRegion(String name) {
         return new BriefingRegion(name, Verdict.GO, "summary", List.of(), List.of(), 14.0, 13.0, 4.5, 3, null, null,
                 DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null, null, CoverageReason.NOT_ATTEMPTED,
-                null, null, null, Boolean.TRUE);
+                null, null, null, Boolean.TRUE, null, null);
     }
 
     /** A forced, thin "Worth it" with a place still to rate (so early), or the same region on a sufficient sample. */
@@ -1748,6 +1748,41 @@ class PlanWindowProjectorTest {
     @DisplayName("a window with no region carries no early promise")
     void noRegionNoEarlyPromise() {
         assertThat(projectOne().earlyPromise()).isNull();
+    }
+
+    @Test
+    @DisplayName("counts: the window carries the figures of the region whose word it wears, not the next one's")
+    void windowCarriesTheTopRegionsCounts() {
+        BriefingWindow window = projectOne(region("A", 4, 4, 3).withMeanRating(3.7).withPlaceCounts(2, 3),
+                region("B", 3, 3, 2).withMeanRating(2.7).withPlaceCounts(0, 9));
+
+        assertThat(window.worthItCount()).isEqualTo(2);
+        assertThat(window.placeCount()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("counts: a thin region's UNRATED word prints its mean, so its figures too")
+    void unratedWindowCarriesCounts() {
+        BriefingWindow window = projectOne(thin(DisplayVerdict.UNRATED));
+
+        assertThat(window.worthItCount()).isEqualTo(1);
+        assertThat(window.placeCount()).isEqualTo(8);
+    }
+
+    @Test
+    @DisplayName("counts: a word that may not print the region's mean carries no figures either")
+    void ineligibleWordCarriesNoCounts() {
+        BriefingWindow window = projectOne(thin(DisplayVerdict.STAND_DOWN));
+
+        assertThat(window.verdict()).isEqualTo(DisplayVerdict.STAND_DOWN);
+        assertThat(window.worthItCount()).isNull();
+        assertThat(window.placeCount()).isNull();
+    }
+
+    /** A region below the sample gate, with one of eight places rated 4, wearing {@code verdict}. */
+    private static BriefingRegion thin(DisplayVerdict verdict) {
+        return regionWithSlots("Thin", ratedSlots(4), verdict, Confidence.LOW, "h")
+                .withMeanRating(4.0).withSampleSufficient(false).withPlaceCounts(1, 8);
     }
 
     private static BriefingWindow windowOf(BriefingRegion... regions) {
@@ -1826,7 +1861,7 @@ class PlanWindowProjectorTest {
         BriefingRegion rated = new BriefingRegion("Rated", Verdict.GO, "summary", List.of(),
                 List.of(unratedSlot("Bamburgh")), 14.0, 13.0, 4.5, 3, HEADLINE, DETAIL,
                 DisplayVerdict.WORTH_IT, 1, null, Confidence.HIGH, 4.0, 4, null, true, null,
-                CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE);
+                CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE, null, null);
 
         assertThat(windowOf(rated).changeable()).isNull();
     }

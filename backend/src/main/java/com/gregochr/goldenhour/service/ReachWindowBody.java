@@ -163,17 +163,18 @@ final class ReachWindowBody {
             Boolean fog, SkyCondition sky, Boolean changeable) {
         BriefingRegion region = card.region();
         BriefingWindow.Pick pick = card.pick();
+        PlaceCounts counts = PlaceCounts.besideWord(region, card.verdict());
         return new ReachVerdictResponse.Window(key.date(), key.targetType(), card.verdict(),
                 printableMean(region, card.verdict()), region == null ? null : region.meanRating(),
                 region == null ? null : region.confidence(), region == null ? null : region.regionName(),
                 standDownWithNoPlaces(card.verdict(), region),
                 pick, pick == null ? null : pick.regionName(), reason, fog, sky, changeable, card.regions(),
-                region == null ? null : region.earlyPromise());
+                region == null ? null : region.earlyPromise(), counts.worthIt(), counts.places());
     }
 
     static ReachVerdictResponse.RegionVerdict regionVerdict(BriefingRegion region) {
         return new ReachVerdictResponse.RegionVerdict(region.regionName(), region.displayVerdict(),
-                region.meanRating());
+                region.meanRating(), region.worthItCount(), region.placeCount());
     }
 
     /**

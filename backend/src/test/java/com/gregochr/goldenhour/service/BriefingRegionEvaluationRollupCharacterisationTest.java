@@ -120,6 +120,56 @@ class BriefingRegionEvaluationRollupCharacterisationTest {
     }
 
     @Test
+    @DisplayName("counts: 4 and 5 are worth it and 3 is not, over every sky place")
+    void countsPlacesRatedFourOrFive() {
+        BriefingRegion region = enriched(sky(12), Verdict.GO,
+                resolving(ratings(4, 4, 4, 3, 5, 4, 3, 4, 4, 5, 4, 3)));
+
+        assertThat(region.worthItCount()).isEqualTo(9);
+        assertThat(region.placeCount()).isEqualTo(12);
+    }
+
+    @Test
+    @DisplayName("counts: places not rated are still places the window could rate")
+    void unratedPlacesStayInTheCount() {
+        BriefingRegion region = enriched(sky(10), Verdict.GO, resolving(ratings(5, 5, 4)));
+
+        assertThat(region.worthItCount()).isEqualTo(3);
+        assertThat(region.placeCount()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("counts: a wood beside sky places is in neither figure, whatever it is rated")
+    void woodIsNotASkyPlace() {
+        BriefingRegion region = enriched(List.of(slot(0, false), slot(1, false), slot(2, true)), Verdict.GO,
+                resolving(ratings(4, 2, 5)));
+
+        assertThat(region.worthItCount()).isEqualTo(1);
+        assertThat(region.placeCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("counts: a woods-only region has a mean but no sky place, so no figures")
+    void woodsOnlyRegionHasNoCounts() {
+        BriefingRegion region = enriched(List.of(slot(0, true), slot(1, true)), Verdict.GO,
+                resolving(ratings(4, 4)));
+
+        assertThat(region.meanRating()).isEqualTo(4.0);
+        assertThat(region.worthItCount()).isNull();
+        assertThat(region.placeCount()).isNull();
+    }
+
+    @Test
+    @DisplayName("counts: nothing rated means no mean and no figures, not 0 of 3")
+    void nothingRatedHasNoCounts() {
+        BriefingRegion region = enriched(sky(3), Verdict.GO, resolving(ratings()));
+
+        assertThat(region.meanRating()).isNull();
+        assertThat(region.worthItCount()).isNull();
+        assertThat(region.placeCount()).isNull();
+    }
+
+    @Test
     @DisplayName("a tight cluster (12 rated, all 3 or 4): Worth it at HIGH, since nothing downgrades it")
     void tightClusterIsHigh() {
         BriefingRegion region = enriched(sky(12), Verdict.GO,

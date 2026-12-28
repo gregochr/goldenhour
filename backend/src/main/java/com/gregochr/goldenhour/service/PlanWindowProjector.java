@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -417,7 +418,8 @@ public final class PlanWindowProjector {
                 blanked == null ? null : blanked.fog(),
                 blanked == null ? null : blanked.sky(),
                 blanked == null ? null : blanked.changeable(),
-                region == null ? null : region.earlyPromise());
+                region == null ? null : region.earlyPromise(),
+                PlaceCounts.besideWord(region, verdict(top)));
     }
 
     /**
@@ -589,6 +591,17 @@ public final class PlanWindowProjector {
             return top.region().displayVerdict();
         }
         return DisplayVerdict.AWAITING;
+    }
+
+    /**
+     * The region whose word an event's window wears: the first of its ranked regions.
+     *
+     * @param date    the window's date
+     * @param summary the event, its regions as projected
+     * @return the region, or empty when the window has none
+     */
+    static Optional<BriefingRegion> wornRegion(LocalDate date, BriefingEventSummary summary) {
+        return rank(date, summary, canopyCounts(summary)).stream().findFirst().map(RankedRegion::region);
     }
 
     /**
@@ -926,13 +939,14 @@ public final class PlanWindowProjector {
             Boolean fog,
             SkyCondition sky,
             Boolean changeable,
-            Boolean earlyPromise) {
+            Boolean earlyPromise,
+            PlaceCounts counts) {
 
         BriefingWindow toWindow(BriefingWindow.Pick awarded, BriefingWindowTide tide,
                 List<LocationTideFact> tideFacts) {
             return new BriefingWindow(eventTime, verdict, bestRating, confidence,
                     awarded, badges, tide, tideFacts, null, null, coverageReason, fog, sky, changeable,
-                    earlyPromise);
+                    earlyPromise, counts.worthIt(), counts.places());
         }
     }
 

@@ -271,6 +271,7 @@ public class BriefingRegionEvaluationRollup implements BriefingScoreEnricher {
         String glossDetail = verdictChanged ? null : region.glossDetail();
         Confidence confidence = BriefingRegionJudgement.confidenceOf(
                 date, today, coverageStats, votingStats, sufficientForVerdict, roster);
+        PlaceCounts counts = PlaceCounts.of(votingSlotList, votingStats);
         return new BriefingRegion(
                 region.regionName(), region.verdict(), region.summary(),
                 region.tideHighlights(), enrichedSlots,
@@ -310,7 +311,9 @@ public class BriefingRegionEvaluationRollup implements BriefingScoreEnricher {
                 // own javadoc on BriefingRegion. Computed fresh here on both the build
                 // and serve paths, exactly like confidence/meanRating/bestRating above.
                 .withSampleSufficient(rawSufficient)
-                .withForcedSample(forcedSample);
+                .withForcedSample(forcedSample)
+                // "23 of 38 places", from the same voting slots and statistics as the word and the mean.
+                .withPlaceCounts(counts.worthIt(), counts.places());
     }
 
     /**

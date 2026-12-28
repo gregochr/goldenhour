@@ -44,6 +44,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -230,6 +231,8 @@ class ReachVerdictServiceTest {
                     assertThat(actual.confidence()).isEqualTo(expected.confidence());
                     assertThat(actual.pick()).isEqualTo(expected.pick());
                     assertThat(actual.meanRating()).isEqualTo(4.0);
+                    assertThat(actual.worthItCount()).isEqualTo(expected.worthItCount()).isEqualTo(6);
+                    assertThat(actual.placeCount()).isEqualTo(expected.placeCount()).isEqualTo(6);
                     assertThat(actual.regions()).extracting(ReachVerdictResponse.RegionVerdict::regionName)
                             .containsExactly(NORTH, LAKES);
                 }
@@ -316,6 +319,29 @@ class ReachVerdictServiceTest {
         ReachVerdictResponse.Window at150 = window(response, 150, TODAY, TargetType.SUNRISE);
         assertThat(at150.displayVerdict()).isEqualTo(servedWindow(served, TODAY, TargetType.SUNRISE).verdict());
         assertThat(at150.regions().get(1).meanRating()).isEqualTo(3.5);
+    }
+
+    @Test
+    @DisplayName("counts: each tier counts only the places inside it, on the window and on every region row")
+    void tierCountsOnlyThePlacesInReach() {
+        home(served(ratings()), reach(20, 120, 60, DriveStatus.MEASURED));
+
+        ReachVerdictResponse response = service.compute(auth, null);
+
+        ReachVerdictResponse.Window at45 = window(response, 45, TODAY, TargetType.SUNRISE);
+        assertThat(at45.worthItCount()).isZero();
+        assertThat(at45.placeCount()).isEqualTo(6);
+        ReachVerdictResponse.Window at90 = window(response, 90, TODAY, TargetType.SUNRISE);
+        assertThat(at90.worthItCount()).isEqualTo(6);
+        assertThat(at90.placeCount()).isEqualTo(6);
+        assertThat(at90.regions())
+                .extracting(ReachVerdictResponse.RegionVerdict::worthItCount,
+                        ReachVerdictResponse.RegionVerdict::placeCount)
+                .containsExactly(tuple(6, 6), tuple(0, 6));
+        assertThat(window(response, 150, TODAY, TargetType.SUNRISE).regions())
+                .extracting(ReachVerdictResponse.RegionVerdict::worthItCount,
+                        ReachVerdictResponse.RegionVerdict::placeCount)
+                .containsExactly(tuple(6, 6), tuple(6, 12));
     }
 
     @Test
@@ -803,6 +829,8 @@ class ReachVerdictServiceTest {
         assertThat(window.displayVerdict()).isEqualTo(DisplayVerdict.STAND_DOWN);
         assertThat(window.blanked()).isTrue();
         assertThat(window.meanRating()).isNull();
+        assertThat(window.worthItCount()).isNull();
+        assertThat(window.placeCount()).isNull();
         assertThat(window.topRegionName()).isEqualTo("Mixed");
     }
 
@@ -838,7 +866,7 @@ class ReachVerdictServiceTest {
                 : DisplayVerdict.AWAITING;
         return new BriefingRegion(name, Verdict.STANDDOWN, "s", List.of(), List.of(), null, null, null, null, null,
                 "detail", verdict, 0, "label", null, null, null, null, null, null, reason, null, null, null,
-                changeable);
+                changeable, null, null);
     }
 
     /** A served briefing of one window on {@code date}, its slots stamped with {@code dispositions} by place name. */

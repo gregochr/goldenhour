@@ -29,6 +29,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -54,7 +55,8 @@ import java.util.List;
  *
  * <p><b>What stays free (§9 Q5, Q6).</b> Region- and window-level verdicts, confidences, labels and prose;
  * hot-topic labels, location names, facts and counts. Only the per-location stars, the region and window best
- * and mean stars, and the ratings embedded in a hot topic go.
+ * and mean stars, and the ratings embedded in a hot topic go. The region and window "k of m places" counts are
+ * recomputed over the allowed places.
  *
  * <p><b>Caching (§5.3, Q8).</b> A shaped body reveals the reader's picks, so it is served
  * {@code Cache-Control: no-store}: {@link #respond} for a {@code ResponseEntity}, {@link #markNoStore} for a
@@ -189,10 +191,10 @@ public class LitePickShaper {
 
     private static BriefingDay shapeDay(BriefingDay day, PickScope scope) {
         return day.withEventSummaries(day.eventSummaries().stream()
-                .map(es -> shapeEvent(es, scope)).toList());
+                .map(es -> shapeEvent(es, day.date(), scope)).toList());
     }
 
-    private static BriefingEventSummary shapeEvent(BriefingEventSummary es, PickScope scope) {
+    private static BriefingEventSummary shapeEvent(BriefingEventSummary es, LocalDate date, PickScope scope) {
         // The lead is chosen from the UNSHAPED regions (their verdict tiers are free, Q5) and by tier alone.
         String lead = shapedLeadRegion(es.regions());
         List<BriefingRegion> regions = es.regions().stream().map(region -> shapeRegion(region, scope)).toList();
@@ -201,7 +203,25 @@ public class LitePickShaper {
         BriefingEventSummary shaped = es.withRegions(regions).withUnregioned(unregioned)
                 .withShapedLeadRegion(lead);
         // The window's verdict and confidence stay free (Q5); its best star is taken from every place.
-        return shaped.window() == null ? shaped : shaped.withWindow(shapeWindow(shaped.window()));
+        if (shaped.window() == null) {
+            return shaped;
+        }
+        return shaped.withWindow(withOwnCounts(shapeWindow(shaped.window()), date, es, regions));
+    }
+
+    /**
+     * Swaps the window's counts, taken over every place, for the reader's own in the same region. A window that
+     * carried none keeps none: the region's figure may not be printed beside that word at all.
+     */
+    private static BriefingWindow withOwnCounts(BriefingWindow window, LocalDate date, BriefingEventSummary unshaped,
+            List<BriefingRegion> shapedRegions) {
+        if (window.placeCount() == null) {
+            return window;
+        }
+        PlaceCounts own = PlanWindowProjector.wornRegion(date, unshaped)
+                .map(worn -> PlaceCounts.carriedBy(shapedRegions.get(unshaped.regions().indexOf(worn))))
+                .orElse(PlaceCounts.NONE);
+        return window.withPlaceCounts(own.worthIt(), own.places());
     }
 
     private static BriefingWindow shapeWindow(BriefingWindow window) {
@@ -221,19 +241,17 @@ public class LitePickShaper {
                 .map(slot -> scope.allowsId(slot.locationId()) ? slot : slot.forGated()).toList();
         // The best, the mean and the delta are rebuildable from (or are) an unpicked place's star, so they go
         // from the whole region whatever the picks (§4.2); the verdict, label and prose stay (Q5).
-        // picksBestRating is last: the one star the reader may see, over the region's own voting slots (the
-        // canopy rule is applied to the FULL slot list, before any place is gated) restricted to allowed ids.
-        return region.withSlots(slots).withBestRating(null).withMeanRating(null).withMeanRatingDelta(null)
-                .withPicksBestRating(picksBestRating(region, scope));
-    }
-
-    private static Integer picksBestRating(BriefingRegion region, PickScope scope) {
-        List<BriefingRatingStats.Entry> entries = BriefingSlot.votingSlots(region.slots()).stream()
+        // Last, the only figures taken from stars that the reader may see: over the region's own voting slots
+        // (the canopy rule is applied to the FULL slot list, before any place is gated) restricted to allowed ids.
+        List<BriefingSlot> own = BriefingSlot.votingSlots(region.slots()).stream()
                 .filter(slot -> scope.allowsId(slot.locationId()))
-                .map(slot -> new BriefingRatingStats.Entry(slot.locationName(), slot.claudeRating()))
                 .toList();
-        BriefingRatingStats.Stats stats = BriefingRatingStats.compute(entries, region.regionName(), null, null);
-        return stats.isEmpty() ? null : stats.maxRating();
+        BriefingRatingStats.Stats stats =
+                BriefingRegionEvaluationRollup.ratingStatsOf(own, region.regionName(), null, null);
+        PlaceCounts counts = PlaceCounts.of(own, stats);
+        return region.withSlots(slots).withBestRating(null).withMeanRating(null).withMeanRatingDelta(null)
+                .withPicksBestRating(stats.isEmpty() ? null : stats.maxRating())
+                .withPlaceCounts(counts.worthIt(), counts.places());
     }
 
     /**
