@@ -909,8 +909,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
     });
 
     it('is null when the leading region carries no delta', () => {
-      // Silence, never a zero. `movement.js` renders null as nothing at all and 0 as `—`, and the
-      // two are different claims.
+      // Silence, never a zero: null is "no basis" and 0 is "did not move", two different claims.
       expect(build(withRegions([{ regionName: 'A', meanRating: 4.6 }]))[0].movement).toBeNull();
     });
 
@@ -1928,24 +1927,26 @@ describe('buildWindowCards — the served worth-it count (R3)', () => {
     unregioned: [],
     window: { verdict: 'WORTH_IT', badges: [], worthItCount: 23, placeCount: 38 },
   }])];
-  const tier = { date: TODAY, targetType: 'SUNSET', displayVerdict: 'MAYBE', worthItCount: 8, placeCount: 20 };
+  const tier = {
+    date: TODAY, targetType: 'SUNSET', displayVerdict: 'MAYBE', worthItCount: 8, placeCount: 20, topRegionName: 'Northumberland',
+  };
   const build = (lens) => buildWindowCards(
     events([TODAY, 'SUNSET']), days, TODAY, TOMORROW, new Set(), new Map(), lens,
   )[0];
-  const counts = (card) => [card.worthItCount, card.placeCount];
+  const counts = (card) => [card.worthItCount, card.placeCount, card.countRegion];
 
   it('reads the window\'s own two figures for the whole roster', () => {
-    expect(counts(build({}))).toEqual([23, 38]);
+    expect(counts(build({}))).toEqual([23, 38, 'Lake District']);
   });
 
   it('reads the origin region\'s figures on a page scoped to it', () => {
-    expect(counts(build({ origin }))).toEqual([5, 9]);
+    expect(counts(build({ origin }))).toEqual([5, 9, 'Lake District']);
   });
 
   it('reads the reach tier\'s figures when the tier supplies the verdict', () => {
     expect(counts(build({
       limitMinutes: 45, defaultLimitMinutes: 90, reachMeasured: true, reachVerdicts: { 45: [tier] },
-    }))).toEqual([8, 20]);
+    }))).toEqual([8, 20, 'Northumberland']);
   });
 
   it('is null, never zero, when the record serves none', () => {
@@ -1953,6 +1954,36 @@ describe('buildWindowCards — the served worth-it count (R3)', () => {
       targetType: 'SUNSET', regions: [], unregioned: [], window: { verdict: 'WORTH_IT', badges: [] },
     }])];
     const [card] = buildWindowCards(events([TODAY, 'SUNSET']), bare, TODAY, TOMORROW, new Set());
-    expect(counts(card)).toEqual([null, null]);
+    expect(counts(card)).toEqual([null, null, null]);
+  });
+
+  // The server's window counts are its leading region's alone, while the best place is picked from every region.
+  it('names the leading region beside the window\'s count, though the best place is in another', () => {
+    const slot = (locationId, locationName, claudeRating) => ({
+      locationId, locationName, claudeRating, canopy: false, solarEventTime: `${TODAY}T17:41:00`,
+    });
+    const region = (regionName, meanRating, slots) => ({
+      regionName, meanRating, slots, sampleSufficient: true, worthItCount: 0, placeCount: slots.length,
+    });
+    const two = [day(TODAY, [{
+      targetType: 'SUNSET',
+      regions: [
+        region('Northumberland', 3, [slot(1, 'Bamburgh', 3)]),
+        region('Lake District', 2.5, [slot(2, 'Castlerigg', 5), slot(3, 'Derwentwater', 1)]),
+      ],
+      unregioned: [],
+      window: { verdict: 'MAYBE', badges: [], worthItCount: 0, placeCount: 1 },
+    }])];
+    const [card] = buildWindowCards(events([TODAY, 'SUNSET']), two, TODAY, TOMORROW, new Set());
+    expect(counts(card)).toEqual([0, 1, 'Northumberland']);
+    expect(card.bestReach).toMatchObject({ locationName: 'Castlerigg', regionName: 'Lake District' });
+  });
+
+  it('names the region a shaped body says it leads with', () => {
+    const shaped = [day(TODAY, [{
+      ...days[0].eventSummaries[0], shapedLeadRegion: 'North York Moors',
+    }])];
+    const [card] = buildWindowCards(events([TODAY, 'SUNSET']), shaped, TODAY, TOMORROW, new Set());
+    expect(card.countRegion).toBe('North York Moors');
   });
 });

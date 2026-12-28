@@ -618,7 +618,8 @@ describe('whole cards through buildWindowCards', () => {
   };
   const BASE_KEYS = [
     'key', 'date', 'targetType', 'lead', 'kicker', 'when', 'time', 'verdict', 'verdictLabel', 'bestRating',
-    'topMeanRating', 'verdictMean', 'worthItCount', 'placeCount', 'blankedReason', 'blankedSky', 'movement', 'hotRegionName', 'confidence', 'spots', 'allSpots',
+    'topMeanRating', 'verdictMean', 'worthItCount', 'placeCount', 'countRegion',
+    'blankedReason', 'blankedSky', 'movement', 'hotRegionName', 'confidence', 'spots', 'allSpots',
     'eventIso', 'placeIds', 'warningIds', 'reachMeasured', 'reachUnroutableRemoved', 'reachFarRemoved',
     'reachOriginName', 'reachLimitMinutes', 'pool',
   ];
@@ -676,6 +677,7 @@ describe('whole cards through buildWindowCards', () => {
       blankedSky: null,
       worthItCount: null,
       placeCount: null,
+      countRegion: 'Cumbria',
       movement: { regionName: 'Cumbria', delta: 0.5 },
       hotRegionName: 'Cumbria',
       confidence: 'high',
@@ -741,6 +743,7 @@ describe('whole cards through buildWindowCards', () => {
       verdictMean: 2.5,
       worthItCount: 8,
       placeCount: 38,
+      countRegion: 'Cumbria',
       blankedReason: null,
       blankedSky: null,
       movement: null,

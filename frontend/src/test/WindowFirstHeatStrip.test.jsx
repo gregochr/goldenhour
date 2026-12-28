@@ -3080,36 +3080,23 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
     expect(rule).toContain('flex: none;');
   });
 
-  it('swaps the full count for the short one on a narrow card', () => {
-    const css = readCss().replace(/\s+/g, ' ');
-    expect(css).toContain('.wf-hc-count-short { display: none; }');
-    const narrow = css.slice(css.indexOf('@container wf-card (max-width: 179px) { .wf-hc-count-full'));
-    expect(narrow).toContain('.wf-hc-count-full, .wf-hc-count > [aria-hidden] { display: none; } .wf-hc-count-short { display: inline; }');
-  });
-
-  it('drops a count that does not fit a narrow row, rather than clipping the word or growing the row', () => {
+  it('swaps the count for its short forms as the card narrows', () => {
     const css = readCss().replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
-    // One row's height, with each wrapped line that tall too: the second line is never drawn.
-    expect(css).toContain('.wf-hc-pv:has(.wf-hc-count-short) { flex-wrap: wrap; align-content: flex-start; height: 20px; line-height: 20px; }');
+    expect(css).toContain('.wf-hc-count-brief, .wf-hc-count-short { display: none; }');
+    expect(css).toContain('@container wf-card (max-width: 311px) { .wf-hc-count-full { display: none; } .wf-hc-count-brief { display: inline; } }');
+    expect(css).toContain('@container wf-card (max-width: 234px) { .wf-hc-count-brief, .wf-hc-count-wide, .wf-hc-count > [aria-hidden] { display: none; } .wf-hc-count-short { display: inline; } }');
   });
 
-  it('has NO rule that lets the verdict row wrap — for any verdict — so Spread and Best never move (U2, review F2)', () => {
-    // The first cut wrapped the mean under the full word and the review measured +11.5px on the row:
-    // that card's Spread and Best rows then sat lower than its neighbours'. The fix is the short
-    // form, and the guard is the ABSENCE of a wrap rule (jsdom measures nothing, so the geometry is
-    // pinned the only way it can be: the base row is `nowrap` and no selector on `.wf-hc-pv` says
-    // otherwise).
+  it('lets the verdict row wrap only for a count, at one row\'s height, so Spread and Best never move', () => {
+    // jsdom measures nothing, so the geometry is pinned on the rules: the one selector that wraps the row also fixes
+    // its height and line height, so what wraps is not drawn and the rows below stay where they were (U2, review F2).
     const css = readCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toMatch(/\.wf-hc-pv\[data-verdict/);
-    const wrappingPvRules = [...css.matchAll(/\n(\.wf-hc-pv[^{]*)\{([^}]*)\}/g)]
-      .filter(([, , body]) => /flex-wrap:\s*wrap/.test(body))
-      .map(([, selector]) => selector.trim());
-    expect(wrappingPvRules).toEqual([]);
-    expect(flatRule('.wf-hc-pv')).toContain('flex-wrap: nowrap;');
-    // The count stays flex: none / nowrap, so it never wraps or shrinks; the WORD ellipsises instead.
-    expect(flatRule('.wf-hc-count')).toContain('white-space: nowrap;');
-    expect(flatRule('.wf-hc-count')).toContain('flex: none;');
-    expect(flatRule('.wf-hc-vd')).toContain('text-overflow: ellipsis;');
+    const wrapping = [...css.matchAll(/\n\s*(\.wf-hc-pv(?![\w-])[^{}]*)\{([^}]*)\}/g)]
+      .filter(([, , body]) => /flex-wrap:\s*wrap/.test(body));
+    expect(wrapping.map(([, selector]) => selector.trim())).toEqual(['.wf-hc-pv:has(.wf-hc-count-full)']);
+    expect(wrapping[0][2]).toMatch(/[^-]height: 20px;/);
+    expect(wrapping[0][2]).toContain('line-height: 20px;');
   });
 
   it('gives the verdict word an explicit neutral UNRATED arm, never a verdict hue', () => {
@@ -3175,7 +3162,7 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
 });
 
 /** A card's served count of the places worth it. */
-const COUNTS = Object.freeze({ worthItCount: 23, placeCount: 38 });
+const COUNTS = Object.freeze({ worthItCount: 23, placeCount: 38, countRegion: 'Northumberland' });
 
 describe('WindowFirstHeatStrip — the count behind the verdict word (verdict-words-plan.md R3)', () => {
   // The served `worthItCount` of `placeCount`, shown where the average used to be: only where `verdictMean` is.
@@ -3186,7 +3173,8 @@ describe('WindowFirstHeatStrip — the count behind the verdict word (verdict-wo
   it('shows the count beside the verdict word, as a sibling inside the same value cell', async () => {
     await renderStrip({ cards: [stripCard({ verdictMean: 3.5, ...COUNTS })] });
 
-    expect(full()).toBe('23 of 38 places');
+    expect(full()).toBe('23 of 38 places in Northumberland');
+    expect(count().querySelector('.wf-hc-count-brief').textContent).toBe('23 of 38 places in Northumb.');
     expect(short()).toBe('23/38');
     const verdict = screen.getByTestId('wf-heat-verdict');
     expect(verdict).toHaveTextContent(/^Worth it$/);
@@ -3196,9 +3184,11 @@ describe('WindowFirstHeatStrip — the count behind the verdict word (verdict-wo
 
   it('names what is counted under any other word', async () => {
     await renderStrip({ cards: [stripCard({
-      verdict: 'MAYBE', verdictLabel: 'Maybe', verdictMean: 3, worthItCount: 8, placeCount: 38,
+      verdict: 'MAYBE', verdictLabel: 'Maybe', verdictMean: 3, ...COUNTS, worthItCount: 8,
     })] });
-    expect(full()).toBe('8 of 38 worth it');
+    expect(full()).toBe('8 of 38 worth it in Northumberland');
+    expect(count().querySelector('.wf-hc-count-short')).toBeNull();
+    expect(count()).toHaveClass('wf-hc-count-wide');
   });
 
   it.each([
@@ -3216,7 +3206,7 @@ describe('WindowFirstHeatStrip — the count behind the verdict word (verdict-wo
   it('says the count in words straight after the verdict, and says nothing when there is none', async () => {
     await renderStrip({ cards: [stripCard({ verdictMean: 3.5, ...COUNTS })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, 23 of 38 places, best, nothing in reach',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, 23 of 38 places in Northumberland, best, nothing in reach',
     })).toBeInTheDocument();
     expect(screen.getByTestId('wf-heat-value-grid')).toHaveAttribute('aria-hidden', 'true');
 
@@ -3401,6 +3391,7 @@ describe('WindowFirstHeatStrip — whose verdict it is when nothing in reach is 
     verdictMean: 3.53,
     ...COUNTS,
     hotRegionName: REGION,
+    countRegion: REGION,
     reachLimitMinutes: 45,
     reachMeasured: true,
     ...overrides,
@@ -3432,7 +3423,7 @@ describe('WindowFirstHeatStrip — whose verdict it is when nothing in reach is 
     await renderStrip({ cards: [beyondCard()] });
 
     expect(screen.getByRole('button', {
-      name: `Open Tonight Sunset on the map, 21:11, Worth it, 23 of 38 places, nearest ${REGION}, beyond 45 min`,
+      name: `Open Tonight Sunset on the map, 21:11, Worth it, 23 of 38 places in ${REGION}, nearest ${REGION}, beyond 45 min`,
     })).toBeInTheDocument();
     const nameId = screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby');
     expect(document.getElementById(nameId).textContent).not.toMatch(/not scored yet/);
@@ -3498,7 +3489,8 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
   // gate failed. The server now says UNRATED instead of borrowing the weather's "Worth it".
   const unratedCard = (overrides = {}) => stripCard({
     verdict: 'UNRATED', verdictLabel: 'Too few rated', verdictMean: 3.6, confidence: null,
-    worthItCount: 3, placeCount: 38, hotRegionName: 'Northumberland & Tyneside', ...overrides,
+    worthItCount: 3, placeCount: 38, countRegion: 'Northumberland & Tyneside', hotRegionName: 'Northumberland & Tyneside',
+    ...overrides,
   });
 
   it('prints the SHORT word "Too few" and the count as siblings in one value row, with no hook on the row (F2)', async () => {
@@ -3509,7 +3501,7 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
     // docked 1024, "Too few rated" beside a count is wider still); the FULL word is in the spoken sentence below.
     expect(word).toHaveTextContent(/^Too few$/);
     expect(word).toHaveAttribute('data-verdict', 'UNRATED');
-    expect(screen.getByTestId('wf-heat-count').querySelector('.wf-hc-count-full').textContent).toBe('3 of 38 worth it');
+    expect(screen.getByTestId('wf-heat-count').querySelector('.wf-hc-count-full').textContent).toBe('3 of 38 worth it in Northumberland & Tyneside');
     expect(word.parentElement).toHaveClass('wf-hc-pv');
     // No `data-verdict` on the row: the wrap rule it existed for is gone (see the stylesheet pin).
     expect(word.parentElement).not.toHaveAttribute('data-verdict');
@@ -3540,7 +3532,7 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
   it('voices word and count in the sentence', async () => {
     await renderStrip({ cards: [unratedCard()] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Too few rated, 3 of 38 worth it, best, nothing in reach',
+      name: 'Open Tonight Sunset on the map, 21:11, Too few rated, 3 of 38 worth it in Northumberland & Tyneside, best, nothing in reach',
     })).toBeInTheDocument();
   });
 
@@ -3582,7 +3574,7 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
     const word = screen.getByTestId('wf-heat-verdict');
     expect(word).toHaveTextContent(/^Worth it$/);
     expect(word.parentElement).not.toHaveAttribute('data-verdict');
-    expect(screen.getByTestId('wf-heat-count').querySelector('.wf-hc-count-full').textContent).toBe('23 of 38 places');
+    expect(screen.getByTestId('wf-heat-count').querySelector('.wf-hc-count-full').textContent).toBe('23 of 38 places in Northumberland');
     // Same DOM order as before: word, then mean, in one `.wf-hc-pv`.
     expect([...word.parentElement.children].map((el) => el.dataset.testid))
       .toEqual(['wf-heat-verdict', 'wf-heat-count']);
@@ -3931,6 +3923,7 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
     verdictMean: 2.0,
     worthItCount: 0,
     placeCount: 4,
+    countRegion: REGION,
     verdictScope: { tierMinutes: 45 },
     regionVerdict: 'WORTH_IT',
     regionVerdictMean: 3.9,

@@ -33,6 +33,7 @@ const FULL_CARD = {
   verdictMean: 3.4,
   worthItCount: 23,
   placeCount: 38,
+  countRegion: 'North',
   blankedReason: 'CLOUD',
   blankedSky: 'OVERCAST',
   pick: {
@@ -80,6 +81,7 @@ const FULL = {
   verdictMean: 3.4,
   worthItCount: 23,
   placeCount: 38,
+  countRegion: 'North',
   blankedReason: 'CLOUD',
   blankedSky: 'OVERCAST',
   pickKind: 'BEST',
@@ -122,6 +124,7 @@ const EMPTY_FIELDS = {
   verdictMean: null,
   worthItCount: null,
   placeCount: null,
+  countRegion: null,
   blankedReason: null,
   blankedSky: null,
   pickKind: null,

@@ -1,5 +1,6 @@
 import { BLANKED_REASON_WORDS } from './windowFirstCards.js';
-import { VERDICT_WORDS, worthItCount } from './verdictWords.js';
+import { areaLabel } from './heatAreaLabel.js';
+import { worthItCount } from './verdictWords.js';
 import { chipClock } from './windowFirstTopics.js';
 import { stoodPhrase } from './mapStandDown.js';
 import { clearLineSpoken, skyPhrase } from './skyCondition.js';
@@ -41,20 +42,25 @@ export function verdictWordTone(verdict) {
 }
 
 /**
- * How strong the card's word is, "23 of 38 places" or "8 of 38 worth it", with the short form a narrow card prints.
+ * How strong the card's word is, "23 of 38 places in Northumberland" or "8 of 38 worth it in Northumberland": in full
+ * (also the spoken form), with the region's short name, and as the "23/38" a narrow card prints. The short form names
+ * no region, so it is printed only beside "Worth it" and only where the best place under it is in the region counted.
  * Shown only beside a word that has a printable mean behind it (plan-card-verdict-honesty-plan.md H1): a triage
  * fallback, an unrated window and an away cell say nothing.
  *
  * @param {object} card the thumbnail descriptor
  * @param {boolean} rated whether the word has ratings behind it
- * @returns {?{full: string, short: string}} the count, or null
+ * @returns {?{full: string, brief: string, short: ?string}} the count, or null
  */
 function strengthOf(card, rated) {
-  const { worthItCount: count, placeCount: total } = card;
-  if (!rated || count == null || total == null) return null;
+  const { worthItCount: count, placeCount: total, countRegion: region } = card;
+  if (!rated || count == null || total == null || !region) return null;
+  const worthIt = card.verdict === 'WORTH_IT';
+  const bestElsewhere = card.bestReach?.regionName != null && card.bestReach.regionName !== region;
   return {
-    full: worthItCount(count, total, card.verdictLabel === VERDICT_WORDS.WORTH_IT),
-    short: `${count}/${total}`,
+    full: worthItCount(count, total, worthIt, region),
+    brief: worthItCount(count, total, worthIt, areaLabel(region, true)),
+    short: worthIt && !bestElsewhere ? `${count}/${total}` : null,
   };
 }
 

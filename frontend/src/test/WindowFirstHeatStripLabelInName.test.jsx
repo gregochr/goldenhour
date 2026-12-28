@@ -113,6 +113,9 @@ async function renderStrip(cards, props = {}) {
   return view;
 }
 
+/** A card's served count of the places worth it, and the region it covers. */
+const COUNTS = Object.freeze({ worthItCount: 23, placeCount: 38, countRegion: 'North York Moors & Coast' });
+
 /** The variants the plan names: a rated card, both picks, an unscored card and an Ask-highlighted one. */
 const VARIANTS = [
   ['a rated card', [card(TODAY, 'SUNSET')], {}],
@@ -164,6 +167,10 @@ const VARIANTS = [
     verdict: 'STAND_DOWN', verdictLabel: 'Poor', blankedReason: 'STOOD_DOWN', blankedSky: 'RAIN', verdictMean: null,
     pool: [], bestRating: null,
   })], {}],
+  ['a counted Worth it card', [card(TODAY, 'SUNSET', { ...COUNTS, verdictMean: 4 })], {}],
+  ['a counted Maybe card', [card(TODAY, 'SUNSET', {
+    ...COUNTS, verdict: 'MAYBE', verdictLabel: 'Maybe', verdictMean: 3,
+  })], {}],
 ];
 
 describe('WCAG 2.5.3, by axe\'s own rule (label-content-name-mismatch)', () => {
@@ -186,11 +193,15 @@ describe('WCAG 2.5.3, by the words (the rule is inapplicable in a browser, so th
     // The colon in "Nearest: X, beyond 45 min" is punctuation, not speech: the name says "nearest X, beyond 45 min".
     const words = (el) => el.textContent.trim().toLowerCase().replace(/[.]$/, '').replace(/★/g, '').replace(/\s+/g, ' ').trim();
     const visible = ['wf-heat-time', 'wf-heat-verdict', 'wf-heat-sun', 'wf-heat-legend', 'wf-heat-blanked', 'wf-heat-ask-rank',
-      'wf-heat-sky-word', 'wf-heat-sky-share', 'wf-heat-clear-line', 'wf-heat-mean', 'wf-heat-best']
+      'wf-heat-sky-word', 'wf-heat-sky-share', 'wf-heat-clear-line', 'wf-heat-count', 'wf-heat-best']
       .map((id) => [id, screen.queryByTestId(id)])
       .filter(([, el]) => el)
+      // The count's full form is the one the name says; its other spans are the same figures, shortened by width.
+      .map(([id, el]) => [id, id === 'wf-heat-count' ? el.querySelector('.wf-hc-count-full') : el])
       // Trailing punctuation is not spoken (the friendly line's full stop).
       .map(([id, el]) => (id === 'wf-heat-best' ? words(el).replace(/:/g, '') : words(el)));
+    // A counted card draws its count, so a renamed id fails here rather than dropping out of the list above.
+    expect(screen.queryByTestId('wf-heat-count') != null).toBe(cards.some((c) => c.worthItCount != null));
     const spoken = name;
     // The time, the verdict word and the sun word are on EVERY card; the pick word only on a pick.
     expect(visible.length).toBeGreaterThanOrEqual(3);

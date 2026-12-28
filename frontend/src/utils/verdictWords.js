@@ -76,10 +76,11 @@ export const FLOOR_WORDS = Object.freeze({ ANY: 'Any', MAYBE_UP: `${MAYBE} and u
  * @param {number} count the places worth it
  * @param {number} total every place counted
  * @param {boolean} besideWorthIt whether the word beside it is "Worth it"
+ * @param {string} [region] the region counted, where the row does not already name it
  */
-export function worthItCount(count, total, besideWorthIt) {
-  if (!besideWorthIt) return `${count} of ${total} ${WORTH_IT.toLowerCase()}`;
-  return `${count} of ${total} ${total === 1 ? 'place' : 'places'}`;
+export function worthItCount(count, total, besideWorthIt, region) {
+  const counted = besideWorthIt ? (total === 1 ? 'place' : 'places') : WORTH_IT.toLowerCase();
+  return `${count} of ${total} ${counted}${region ? ` in ${region}` : ''}`;
 }
 
 /**

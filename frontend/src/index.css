@@ -1425,7 +1425,7 @@
        lens is 41px at rest (one row, 5px padding twice, 1px border) and the override's marks (`today only`, `Back to X`) add
        a row of their own only when they do not fit beside the buttons. Measured at 390x844 on the seeded stack (Pro; Lite
        is the same, its Pro pill lives inside the Drive button): 41px at rest, 61.5-64px with a non-default tier (the marks
-       row); the tallest state the query can see is 320px, where "Drive 1h 30min" and "Rated Any rating" no longer share a
+       row); the tallest state the query can see is 320px, where "Drive 1h 30min" and "Rated Any" no longer share a
        row AND the marks wrap: lens 95.5px, with the 29px This week bar and the 6px ring = 131px. `--wf-bar-h` is the lens
        alone (96px). The measured heights overwrite these literals within a frame. The plan-conflict verdict could not be
        reached (the seed has no drive times), so it is unmeasured: it owns a row below and may wrap, the one case allowed
@@ -2104,7 +2104,7 @@
   }
 }
 /* Quiet days (screen-spec.md D5; filled, with a topic-count chip, Fell F5i §C): a day with nothing better than Poor folds to ONE persistent button, `Wed 25 · nothing
-   above 2★ ▸`. The body (lanes and cards) is always mounted and `hidden` while folded; `display: contents` keeps the
+   better than Poor ▸`. The body (lanes and cards) is always mounted and `hidden` while folded; `display: contents` keeps the
    cards the grid items they were (the phone grid, and the desktop's flex column of two card rows). `[hidden]` must beat
    that, so it is restated. */
 .wf-day-body { display: contents; }
@@ -2770,13 +2770,17 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    too thinly") and a future divergence should be one edit here, not an un-grouping. It must never
    take a verdict hue — green was the defect this verdict exists to remove. */
 .wf-hc-vd[data-verdict="UNRATED"] { color: var(--color-ink-2); }
-/* How many places are worth it, beside the verdict word (verdict-words-plan.md R3): "· 23 of 38 places" where the card
-   has room, "23/38" where it has not (the `wf-card` query below). It QUALIFIES the word and must not compete with it:
-   a size down (10px), regular weight, SECONDARY ink, which clears AA on all six card grounds. It takes no verdict hue,
-   so the word stays the only coloured thing in the row. ⚠️ ONE LINE: the row keeps one row's height, or every row
-   below it falls out of alignment across the card grid. Value column measured in Chromium: 73.6px (320), 93.6 (360),
-   108.6 (390), 138.3 (docked 1024), 231.6 (640), 256.3 (1024) and 285.6 (1440); "Worth it" is 40.9px, "23/38" 28.8
-   and "112/204" 41.3. */
+/* How many places are worth it, beside the verdict word (verdict-words-plan.md R3). The count is the window's leading
+   region's, so it names the region: "· 23 of 38 places in Northumberland" where the card has room, the region's short
+   name where it has less, and "23/38" where it has least (the `wf-card` queries below). "23/38" names no region, so it
+   is printed only beside "Worth it" and where the best place under it is in that region (heatCardView `strengthOf`). It
+   QUALIFIES the word and must not compete with it: a size down (10px), regular weight, SECONDARY ink, which clears AA on
+   all six card grounds. It takes no verdict hue, so the word stays the only coloured thing in the row. ⚠️ ONE LINE: the
+   row keeps one row's height, or every row below it falls out of alignment across the card grid; a count that does not
+   fit ("112/204" at 320) wraps out of that height and is not drawn, rather than clipping the word, and the spoken
+   sentence keeps it. Measured in Chromium: the value column is 73.6px (320), 108.6 (390), 138.3 (docked 1024), 231.6
+   (640), 256.3 (1024) and 285.6 (1440); "Worth it" is 40.9px, "23/38" 28.8, "23 of 38 places in Northumb." 131.7 and
+   "23 of 38 places in Northumberland & Tyneside" 208.6. */
 .wf-hc-count {
   flex: none;
   display: flex;
@@ -2788,30 +2792,36 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-2);
 }
+.wf-hc-count-brief,
 .wf-hc-count-short { display: none; }
-@container wf-card (max-width: 179px) {
-  .wf-hc-count-full,
+/* Each line is the row's height, so a count that wraps is wholly outside it. */
+.wf-hc-pv:has(.wf-hc-count-full) {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: 20px;
+  line-height: 20px;
+}
+@container wf-card (max-width: 311px) {
+  .wf-hc-count-full { display: none; }
+  .wf-hc-count-brief { display: inline; }
+}
+@container wf-card (max-width: 234px) {
+  .wf-hc-count-brief,
+  .wf-hc-count-wide,
   .wf-hc-count > [aria-hidden] { display: none; }
   .wf-hc-count-short { display: inline; }
+}
+@container wf-card (max-width: 179px) {
   /* 3px less between the time, the word and the count: at 320 "Worth it" + "23/38" needs 72.7px of value column. */
   .wf-hc-pls { column-gap: 4px; }
   .wf-hc-count:not(.wf-hc-note) { margin-left: -3px; }
-  /* A count that still does not fit ("112/204" at 320) wraps out of the one-line row and is not drawn, rather than
-     clipping the word. Each line is the row's height, so nothing moves; the spoken sentence keeps the count. */
-  .wf-hc-pv:has(.wf-hc-count-short) {
-    flex-wrap: wrap;
-    align-content: flex-start;
-    height: 20px;
-    line-height: 20px;
-  }
 }
-/* `unsettled` beside a blanked STAND_DOWN "Poor" (plan-card-verdict-honesty-plan.md H4): the mean's
-   own slot, ink and size, so no new colour. Unlike the figure it is TEXT: "unsettled" at 10px is
-   42.4px (Figtree, Fell F1), and what is left of the value column once "Poor" (23.2px at 11px/600) and the 4px
-   gap are taken off is 43.1px at a 320px viewport (column 70.3px), 63.1px at 360 (90.3), 70.6px at
-   375 (97.8) and 52.1px at 640 (79.3). So it fits at every width measured. It is the part that gives way when it does not fit: it shrinks and ellipsises, and the
-   verdict word beside it does not ("Poor" is the claim being qualified). The full phrase, "too
-   unsettled to forecast", is the element's title and the card's spoken sentence. */
+/* `unsettled` beside a blanked STAND_DOWN "Poor" (plan-card-verdict-honesty-plan.md H4): the count's
+   own slot, ink and size, so no new colour. It is TEXT: "unsettled" at 10px is 42.4px (Figtree, Fell F1),
+   and beside "Poor" (23.2px at 11px/600) and the 4px gap it fits the narrowest value column (73.6px at
+   320). It is the part that gives way when it does not fit: it shrinks and ellipsises, and the verdict
+   word beside it does not ("Poor" is the claim being qualified). The full phrase, "too unsettled to
+   forecast", is the element's title and the card's spoken sentence. */
 .wf-hc-count.wf-hc-note {
   display: block;
   flex: 0 1 auto;
