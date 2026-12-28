@@ -28,6 +28,13 @@ or 640px and up lying sideways; 640 to 1023 of those is the tablet band. Where t
 and tablet" or "narrower than 640px" about the screen's layout, read it as this definition.
 
 **A folding phone held open** (*2026-12-28, `foldable-layout-plan.md` F2*).
+- **The plan page as a book** (same shape as the sideways book): the page fills the window; the switch, warnings and
+  answer are left of the fold and the places, directions and "See on the map" right of it, each scrolling by itself, with
+  the Undo notice kept to the left. "How was it?" stays the 560px column. Folding or unfolding keeps the
+  topmost visible card in view and moves focus off a half that stops being focusable (to ✕). On a touch screen the
+  book's controls are 44px.
+- **Added to a home screen.** The app has a standalone manifest. It keeps its own storage, so a reader signs in once more
+  there; emailed links open in the browser, finish there, and the reader then signs in inside the app.
 - **Compact** (phone layout under 620px tall and not the upright split): while a place is open the map's header is one
   line (title and the verdict only, then Find, ⌄ and ✕; the picker row is hidden and the card's own row steps the
   windows). The card's first view is the head, any weather warning, the window row, the verdict, what applies of the

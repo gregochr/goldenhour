@@ -383,6 +383,13 @@ export const SHOTS = {
     await page.waitForTimeout(3500);
     await ctx.save(page, 'map-sunset', { x: 0, y: 0, width: 1000, height: 615 });
   },
+  // A folding phone's open screen (foldable-layout-plan.md §7.5): sideways as a book, upright split at the fold.
+  async 'map-book'(ctx) {
+    await openPlaceAt(ctx, 'map-book', 951, 585);
+  },
+  async 'map-split'(ctx) {
+    await openPlaceAt(ctx, 'map-split', 669, 867);
+  },
   async 'ask-on-map'(ctx) {
     const page = await std(ctx, { w: 1280, h: 786 });
     await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
@@ -403,6 +410,33 @@ export const SHOTS = {
     await ctx.save(page, 'map-place-panel', { x: 0, y: 0, width: 1564, height: 845 });
   },
 };
+
+/**
+ * Today's sunrise from its card (the window `map-sunset` shows: no weather warning), with the 5★ place open, at a folding
+ * phone's size. The write-up and the two earlier forecasts are made up to agree with that rating.
+ */
+async function openPlaceAt(ctx, name, width, height) {
+  const summaries = {
+    'Coniston Old Man': 'Clear horizon at first light with thin high cloud over the fells, so the colour should build. '
+      + 'The sky looks likely to warm well before the sun is up and to hold its colour for a while afterwards.',
+  };
+  const rated = (daysAgo, stars) => ({
+    at: new Date(Date.parse(ctx.M.NOW) - daysAgo * 86400000).toISOString(), state: 'RATED', stars, tooChangeable: false,
+  });
+  const history = () => ({
+    points: [rated(2, 3), rated(1, 4), rated(0.02, 5)],
+    move: { from: 4, to: 5, at: rated(0.02, 5).at, acrossGap: false },
+    reason: null,
+  });
+  const page = await std(ctx, {
+    w: width, h: height, briefing: { summaries }, extraReplace: { '/forecast/history': history },
+  });
+  await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
+  await page.waitForTimeout(6000);
+  await page.getByTestId('map-label-chip').filter({ hasText: 'Coniston Old Man' }).first().click({ force: true });
+  await page.waitForTimeout(3000);
+  await ctx.save(page, name, { x: 0, y: 0, width, height });
+}
 
 /** The briefing with the illustrative king tide and supermoon, and high water on today's sunset. */
 function topicBriefing() {

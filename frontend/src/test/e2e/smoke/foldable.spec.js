@@ -1,7 +1,9 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapView, visibleChips, historySettled,
+  test, expect, loginAndWaitForForecast, openMapView, visibleChips, historySettled, TURNSTILE_STUB,
 } from './fixture.js';
+import { pinnedNow } from './pinned-clock.js';
 import { openPlaceFromFind } from './sheet-helpers.js';
+import { PLACE, servePlans } from './plan-helpers.js';
 
 /**
  * A folding phone held open (docs/engineering/foldable-layout-plan.md §3, §4, §6): the place sheet's first view is the
@@ -235,6 +237,125 @@ for (const warned of [false, true]) {
   });
 }
 
+async function findOnMap(page, name) {
+  await page.getByTestId('map-screen-find').click();
+  await page.getByTestId('plan-search-input').fill(name);
+  await page.getByRole('option', { name: new RegExp(name) }).first().click();
+}
+
+/** Ids the plan server holds beside the place added by hand, each drawn as a card. */
+const MORE_PLACES = [9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008];
+
+/** The four windows of a folding phone (plan §1); `fold` is the axis and place its crease takes, where it has one. */
+const POSES = [
+  { name: 'closed', size: CLOSED },
+  { name: 'two apps', size: { width: 385, height: 590 } },
+  { name: 'split', size: UPRIGHT, fold: { axis: 'y', at: UPRIGHT.height / 2 } },
+  { name: 'book', size: SIDEWAYS, fold: { axis: 'x', at: SIDEWAYS.width / 2 } },
+];
+
+/**
+ * The controls and words that cross the fold inside `root`. The map (and what is drawn over it on the map) may cross, and
+ * so may the map's header, which spans the book's fold in the design too.
+ */
+const crossing = (page, root, { axis, at }) => page.locator(root).evaluate((node, fold) => [...node.querySelectorAll('button, a, input, select, p, h2, h3')]
+  .filter((el) => !el.closest('.leaflet-container, .wf-map-screen-head, .sr-only') && el.checkVisibility())
+  .filter((el) => {
+    const r = el.getBoundingClientRect();
+    const [from, to] = fold.axis === 'x' ? [r.left, r.right] : [r.top, r.bottom];
+    return r.width > 1 && from < fold.at - 1 && to > fold.at + 1;
+  })
+  .map((el) => `${el.tagName} ${el.getAttribute('data-testid') ?? el.textContent.slice(0, 30)}`), { axis, at });
+
+/** Every control drawn inside `root` that reaches past `right` or off the left edge, less what scrolls sideways. */
+const offEdge = (page, root, right) => page.locator(root).evaluate((node, edge) => [...node.querySelectorAll('button, a')]
+  .filter((el) => !el.closest('.leaflet-container, .sr-only') && el.checkVisibility())
+  .filter((el) => {
+    for (let up = el.parentElement; up && up !== node; up = up.parentElement) {
+      if (['auto', 'scroll'].includes(window.getComputedStyle(up).overflowX) && up.scrollWidth > up.clientWidth) return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && (r.right > edge + 0.5 || r.left < -0.5);
+  })
+  .map((el) => `${el.getAttribute('data-testid') ?? el.textContent.slice(0, 30)} ${Math.round(el.getBoundingClientRect().right)}`), right);
+
+const sidewaysOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test('the four windows in both themes: nothing sideways, nothing on the crease, nothing past the right edge', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize(CLOSED);
+  await loginAndWaitForForecast(page, 'pro');
+  const check = async (root, pose, at) => {
+    await expect.poll(() => sidewaysOverflow(page), { message: at }).toBeLessThanOrEqual(0);
+    await expect.poll(() => offEdge(page, root, pose.size.width), { message: at }).toEqual([]);
+  };
+  const eachPose = async (run) => {
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+      for (const pose of POSES) {
+        await page.setViewportSize(pose.size);
+        await run(pose, `${pose.name}, ${theme}`);
+      }
+    }
+  };
+  await eachPose((pose, at) => check('[data-testid="window-first-shell"]', pose, `This week, ${at}`));
+
+  await page.setViewportSize(CLOSED);
+  await openMapView(page, 0, { plain: true });
+  await visibleChips(page).first().click();
+  await expect(card(page)).toBeVisible();
+  await eachPose(async (pose, at) => {
+    await expect(card(page)).toHaveAttribute('data-variant', pose.name === 'book' ? 'panel' : 'card');
+    await check('[data-testid="map-screen"]', pose, `map, ${at}`);
+    if (pose.fold) {
+      await expect.poll(() => crossing(page, '[data-testid="map-screen"]', pose.fold), { message: `map, ${at}` }).toEqual([]);
+    }
+  });
+
+  // A phone browser's side column on the right (a non-zero safe area): the right-edge controls keep inside it.
+  await page.setViewportSize(CLOSED);
+  await page.evaluate(() => document.documentElement.style.setProperty('--safe-r', '34px'));
+  await expect.poll(() => offEdge(page, '[data-testid="map-screen"]', CLOSED.width - 34)).toEqual([]);
+});
+
+test('the plan page is a book on the fold, and one column elsewhere', async ({ page }) => {
+  test.setTimeout(90_000);
+  const served = await servePlans(page);
+  await page.setViewportSize(CLOSED);
+  await loginAndWaitForForecast(page, 'pro');
+  await openMapView(page, 2, { plain: true });
+  await findOnMap(page, PLACE);
+  await page.getByTestId('map-callout-plan').click();
+  await page.getByTestId('map-screen-close').click();
+  // Enough places that the cards scroll.
+  served.plans[0].locationIds.push(...MORE_PLACES);
+  await page.goto('/'); // the app reads the plans again
+  await page.getByTestId('trip-plan-strip').click();
+  const dialog = page.getByTestId('trip-plan-page');
+  await expect(dialog.getByTestId('trip-plan-card')).toHaveCount(9);
+
+  await page.setViewportSize(SIDEWAYS);
+  const left = dialog.getByRole('group', { name: 'Your plan' });
+  await expect.poll(async () => Math.round((await left.boundingBox()).x + (await left.boundingBox()).width))
+    .toBeLessThanOrEqual(Math.ceil(SIDEWAYS.width / 2));
+  expect((await dialog.getByTestId('trip-plan-card').first().boundingBox()).x).toBeGreaterThanOrEqual(SIDEWAYS.width / 2);
+  await expect.poll(() => sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+  await left.focus();
+  await expect(left).toBeFocused();
+  // A Remove right before measuring: the toast lives ten seconds.
+  await dialog.getByTestId('trip-plan-remove').last().click();
+  const toast = await page.getByTestId('undo-toast').boundingBox();
+  expect(toast.x + toast.width).toBeLessThanOrEqual(SIDEWAYS.width / 2);
+  await expect.poll(() => crossing(page, '[data-testid="trip-plan-page"] .wf-plan-body', { axis: 'x', at: SIDEWAYS.width / 2 }))
+    .toEqual([]);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(left).toHaveCount(0);
+  const card1 = await dialog.getByTestId('trip-plan-card').first().boundingBox();
+  const headline = await dialog.getByTestId('trip-plan-headline').boundingBox();
+  expect(card1.y).toBeGreaterThan(headline.y);
+});
+
 const SMALLEST = { width: 320, height: 568 };
 
 /** The window row and the verdict are inside the first view's middle, not cut off or faded. */
@@ -336,4 +457,55 @@ test('with the card capped under a warning, the place rests in the gap; the head
   const hits = await page.evaluate((points) => points.map(([px, py]) => document.elementFromPoint(px, py)
     ?.closest('[data-testid="wf-win-pull"]') != null), [[x - 21.5, y], [x + 21.5, y], [x, y - 21.5], [x, y + 21.5]]);
   expect(hits).toEqual([true, true, true, true]);
+});
+
+test('folding a scrolled plan keeps the card being read, and never drops focus', async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
+  // A touch phone: the pointer is coarse.
+  const context = await browser.newContext({
+    baseURL, viewport: CLOSED, hasTouch: true, isMobile: true,
+  });
+  await context.clock.install({ time: pinnedNow() });
+  await context.route('https://challenges.cloudflare.com/turnstile/v0/api.js', (route) => route.fulfill({
+    status: 200, contentType: 'application/javascript', body: TURNSTILE_STUB,
+  }));
+  const page = await context.newPage();
+  const served = await servePlans(page);
+  await loginAndWaitForForecast(page, 'pro');
+  await openMapView(page, 2, { plain: true });
+  await findOnMap(page, PLACE);
+  await page.getByTestId('map-callout-plan').click();
+  await page.getByTestId('map-screen-close').click();
+  served.plans[0].locationIds.push(...Array.from({ length: 20 }, (_, i) => 9001 + i));
+  await page.goto('/'); // the app reads the plans again
+  await page.getByTestId('trip-plan-strip').click();
+  const dialog = page.getByTestId('trip-plan-page');
+  const cards = dialog.getByTestId('trip-plan-card');
+  await expect(cards).toHaveCount(21);
+  await page.setViewportSize(SIDEWAYS);
+
+  for (const control of ['trip-plan-remove', 'trip-plan-directions', 'trip-plan-map']) {
+    await expect.poll(async () => (await dialog.getByTestId(control).first().boundingBox()).height, { message: control })
+      .toBeGreaterThanOrEqual(44);
+  }
+
+  // Far enough down to be off screen from the top in either shape, with enough after it to reach the top of the pane.
+  const seen = cards.nth(12);
+  // Two frames, so the page has heard the scroll before the window changes.
+  const scrollTo = () => seen.evaluate((node) => new Promise((done) => {
+    node.scrollIntoView({ block: 'start' });
+    window.requestAnimationFrame(() => window.requestAnimationFrame(done));
+  }));
+  for (const size of [UPRIGHT, SIDEWAYS]) {
+    await scrollTo();
+    await page.setViewportSize(size);
+    await expect(seen, `${size.width}x${size.height}`).toBeInViewport();
+  }
+
+  const left = dialog.getByRole('group', { name: 'Your plan' });
+  await left.focus();
+  await expect(left).toBeFocused();
+  await page.setViewportSize(UPRIGHT);
+  await expect(dialog.getByTestId('trip-plan-close')).toBeFocused();
+  await context.close();
 });

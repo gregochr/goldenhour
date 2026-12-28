@@ -144,6 +144,7 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 .sw-ff9900{background:#ff9900}
 .sw-ffe923{background:#ffe923}
 .shot.phone{max-width:300px}
+#shot-map-split{max-width:440px}
 @media (max-width:639px){.ui{white-space:normal}}
 
 /* The bookmark mark (screen-spec.md D1): lilac, decorative, inline in the text. */
