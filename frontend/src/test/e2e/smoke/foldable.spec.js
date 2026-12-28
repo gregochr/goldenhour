@@ -329,6 +329,7 @@ test('the plan page is a book on the fold, and one column elsewhere', async ({ p
   await page.getByTestId('map-screen-close').click();
   // Enough places that the cards scroll.
   served.plans[0].locationIds.push(...MORE_PLACES);
+  await historySettled(page, 0); // the closed map's entry is stepped off before the load, or the step cancels it
   await page.goto('/'); // the app reads the plans again
   await page.getByTestId('trip-plan-strip').click();
   const dialog = page.getByTestId('trip-plan-page');
@@ -477,6 +478,7 @@ test('folding a scrolled plan keeps the card being read, and never drops focus',
   await page.getByTestId('map-callout-plan').click();
   await page.getByTestId('map-screen-close').click();
   served.plans[0].locationIds.push(...Array.from({ length: 20 }, (_, i) => 9001 + i));
+  await historySettled(page, 0); // the closed map's entry is stepped off before the load, or the step cancels it
   await page.goto('/'); // the app reads the plans again
   await page.getByTestId('trip-plan-strip').click();
   const dialog = page.getByTestId('trip-plan-page');
