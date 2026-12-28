@@ -229,6 +229,11 @@ Closed → open → closed, and rotation, is a resize that may swap `MapCallout`
 6. **Operations tables in the phone layout from 640px:** the container queries show the table, whose sort headers have a
    15px hit area. Give them the phone's sort select, or a 44px target.
 
+*Built 2026-12-28 (F4).* 1-4 and 6 as planned; the Operations headers take a 44px target (`DataGrid`) rather than the
+sort select. The manifest check is `scripts/manifestCheck.mjs`, run by `check:entry`. Only an iPhone can show the
+home-screen storage split and where an emailed link opens. The guide and landing pictures are `map-book` and
+`map-split` from `scripts/guide-shots`, dark only, like the guide's other shots.
+
 ## 8. Order and gates
 
 | PR | Holds |

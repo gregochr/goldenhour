@@ -383,6 +383,13 @@ export const SHOTS = {
     await page.waitForTimeout(3500);
     await ctx.save(page, 'map-sunset', { x: 0, y: 0, width: 1000, height: 615 });
   },
+  // A folding phone's open screen (foldable-layout-plan.md §7.5): sideways as a book, upright split at the fold.
+  async 'map-book'(ctx) {
+    await openPlaceAt(ctx, 'map-book', 951, 585);
+  },
+  async 'map-split'(ctx) {
+    await openPlaceAt(ctx, 'map-split', 669, 867);
+  },
   async 'ask-on-map'(ctx) {
     const page = await std(ctx, { w: 1280, h: 786 });
     await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
@@ -403,6 +410,16 @@ export const SHOTS = {
     await ctx.save(page, 'map-place-panel', { x: 0, y: 0, width: 1564, height: 845 });
   },
 };
+
+/** Tomorrow's sunset from its card, with its place open, at a folding phone's size. */
+async function openPlaceAt(ctx, name, width, height) {
+  const page = await std(ctx, { w: width, h: height, briefing: { summaries: ctx.M.SUMMARIES, verdicts: ctx.M.VERDICT_PLAN } });
+  await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
+  await page.waitForTimeout(6000);
+  await page.getByTestId('map-label-chip').filter({ hasText: 'Coniston Old Man' }).first().click({ force: true });
+  await page.waitForTimeout(3000);
+  await ctx.save(page, name, { x: 0, y: 0, width, height });
+}
 
 /** The briefing with the illustrative king tide and supermoon, and high water on today's sunset. */
 function topicBriefing() {

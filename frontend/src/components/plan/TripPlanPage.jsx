@@ -12,6 +12,8 @@ import { headlineFor, planEventName, planTitle } from '../../utils/tripPlanWords
 import { changeLines, opensByItselfWords } from '../../utils/tripPlanPageWords.js';
 import { useTripPlans } from '../../context/TripPlanContext.jsx';
 import { entryKey } from '../../hooks/useTripPlanView.js';
+import { useMediaQuery } from '../../hooks/useMediaQuery.js';
+import { BOOK_QUERY } from '../../utils/phoneLayout.js';
 import '../../planPage.css';
 
 /** The page's ✕: where focus goes when the control the reader pressed is about to leave the page. */
@@ -222,6 +224,7 @@ export default function TripPlanPage({
   const { plan, places } = entry;
   const { answer, opened } = view;
   useSeenOpening(plan, Boolean(!onWent && answer && opened));
+  const book = useMediaQuery(BOOK_QUERY);
   const kind = plan.type === 'SUNRISE' ? 'sunrise' : 'sunset';
   const bestId = answer ? headlineFor({ update: answer, opened, now }).bestId : null;
   const factOf = (id) => answer?.places.find((p) => p.locationId === id) ?? null;
@@ -250,11 +253,15 @@ export default function TripPlanPage({
           </div>
         ) : (
         <div className="wf-plan-body">
+          {/* The two halves of the book (a folding phone held open sideways); in every other shape they are not boxes. */}
+          <div className="wf-plan-left" {...(book ? { tabIndex: 0, role: 'group', 'aria-label': 'Your plan' } : {})}>
           <PlanSwitch entries={entries} current={entryKey(entry)} onSelect={onSelect} />
           <TripPlanWarnings plan={plan} places={places} slotIndex={slotIndex} scoreIndex={scoreIndex} />
           <Answer
             answer={answer} failed={view.failed} opened={opened} now={now} opensLine={opensLine} onRetry={view.retry}
           />
+          </div>
+          <div className="wf-plan-right">
           <ul className="wf-plan-cards">
             {places.map((place) => (
               <TripPlanCard
@@ -275,6 +282,7 @@ export default function TripPlanPage({
               See on the map
             </button>
           )}
+          </div>
         </div>
         )}
       </div>
