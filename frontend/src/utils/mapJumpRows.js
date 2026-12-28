@@ -24,7 +24,7 @@ export function buildRegionJumpRows({
    * <p><b>The best-score join is served for a SOLAR active event, and the SAME licence at a finer
    * key for a night one</b> (adjudicated ruling, map-tab-v2-plan.md §3 P11). Solar reads the served
    * `BriefingRegion.bestRating`, name-keyed. Astro/aurora carry no per-region rollup on the wire at
-   * all, but the window dropdown's own "N★ best" column ALREADY takes a licensed client max over
+   * all, but the window dropdown's own best column ALREADY takes a licensed client max over
    * that night's served per-location stars (`mapEvents.bestOfNight` — no server-owned figure exists
    * for a night, which is precisely why that max is licensed there). `utils/regionsJump.
    * buildNightRegionBest` groups those SAME served rows by region — via `heat.spots`' own

@@ -33,9 +33,9 @@ export function regionsPoorSentence(regionCount, qualifier) {
     + 'nothing there is worth the drive.';
 }
 
-/** Why a night window wears none of the words. */
-export const NO_NIGHT_VERDICT_SENTENCE = `It has no ${WORTH_IT} / ${MAYBE} / ${STAND_DOWN} of its own and `
-  + 'cannot be the week’s Best bet.';
+/** Why a night window has no word of its own, though each of its places has one. */
+export const NO_NIGHT_VERDICT_SENTENCE = 'Each place is rated, but a night has no overall verdict and cannot be '
+  + 'the week’s Best bet.';
 
 /**
  * The tide given as the reason for a word it lowered (R6).

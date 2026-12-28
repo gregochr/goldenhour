@@ -1,6 +1,8 @@
 import PropTypes from 'prop-types';
-import RampMark from '../../shared/RampMark.jsx';
+import VerdictMark from '../VerdictMark.jsx';
 import RatingPill from './RatingPill.jsx';
+import { rampForKind } from '../../../utils/kindRamp.js';
+import { useTheme } from '../../../hooks/useTheme.js';
 import { ratingFace } from '../../../utils/ratingFace.js';
 
 /**
@@ -17,6 +19,7 @@ export default function WordPill({
   rating, standoutClass, standoutTestId, markTestId, eventType,
 }) {
   const { standout, text } = ratingFace(rating, true, eventType);
+  const color = rampForKind(eventType, useTheme()).hex(rating);
   return (
     <>
       <RatingPill rating={rating} words />
@@ -24,7 +27,7 @@ export default function WordPill({
         <>
           {' '}
           <b className={standoutClass} data-testid={standoutTestId}>
-            <RampMark rating={rating} testId={markTestId} eventType={eventType} />
+            <VerdictMark rating={rating} color={color} testId={markTestId} eventType={eventType} />
             {` ${text}`}
           </b>
         </>

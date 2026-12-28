@@ -90,16 +90,7 @@ function LegendBarContent({
 }
 
 /** The words under the popover's ramp bar, or on a past window the whole-star labels. */
-function LegendRampLabels({ aurora, words }) {
-  if (aurora) {
-    return (
-      <>
-        <span>{`${VERDICT_WORDS.STAND_DOWN}: dark sky, no show`}</span>
-        <span>{VERDICT_WORDS.MAYBE}</span>
-        <span>{`${VERDICT_WORDS.WORTH_IT}: bright aurora`}</span>
-      </>
-    );
-  }
+function LegendRampLabels({ words }) {
   if (words) {
     return (
       <>
@@ -143,7 +134,7 @@ function LegendRampKey({
         style={{ background: aurora ? AURORA_RAMP.gradientCss() : ramp.gradientCss }}
       />
       <div className="wf-legend-ramp-row">
-        <LegendRampLabels aurora={aurora} words={words} />
+        <LegendRampLabels words={words} />
       </div>
       {words && <MarkKey eventType={eventType} />}
     </>

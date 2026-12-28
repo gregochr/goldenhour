@@ -1,7 +1,5 @@
 import { useMemo } from 'react';
 import { auroraChipLevel } from '../../utils/auroraChipLevel.js';
-import { rampForKind } from '../../utils/kindRamp.js';
-import { useTheme } from '../../hooks/useTheme.js';
 import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeShort, verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import TopicIcon from './TopicIcon.jsx';
@@ -235,13 +233,11 @@ WindowRowMain.propTypes = WindowRowMainPropTypes;
  * a night draws it (a past one is a {@code PastWindowRow}), so it always speaks words.
  */
 function WindowRowScore({ row, shaped, verdict = null }) {
-  // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
-  const ramp = rampForKind(row.eventType, useTheme());
   const cell = scoreCellKind(row, shaped, verdict);
   return (
     <span className="wf-win-row-score">
       {cell === 'scored' && (
-        <BestWord rating={row.bestRating} color={ramp.hex(row.bestRating)} eventType={row.eventType} />
+        <BestWord rating={row.bestRating} eventType={row.eventType} />
       )}
       {/* A shaped body (S5a-2) carries no served best star for a window (the server strips it), so a dash
           here would claim "unscored" of a window that HAS a verdict, or of a night: nothing is drawn. The

@@ -20,7 +20,8 @@ const SHAPES = Object.freeze({
 });
 
 /**
- * The shape of a rating's word, on a window that speaks words; a past window keeps its caller's plain swatch. Decorative: every caller says the rating in words beside it.
+ * The shape of a rating's word, on a window that speaks words; a past window keeps its caller's plain swatch.
+ * Decorative: every caller says the rating in words beside it.
  *
  * @param {object} props
  * @param {number} props.rating 1 to 5

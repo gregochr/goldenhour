@@ -534,7 +534,7 @@ describe('OtherWindowValue', () => {
     render(
       <OtherWindowValue
         row={{
-          kind: 'astro', dayLabel: 'Friday', label: 'Friday night', scored: true, bestRating: 4,
+          kind: 'astro', eventType: 'ASTRO', dayLabel: 'Friday', label: 'Friday night', scored: true, bestRating: 4,
         }}
         verdict={null}
       />,
@@ -543,12 +543,24 @@ describe('OtherWindowValue', () => {
     expect(screen.queryByTestId('wf-map-peek-other-verdict')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['ASTRO', 'astro', 'Astro'], ['AURORA', 'aur', 'Aurora'],
+  ])('names a %s night\'s kind ahead of the day, so "Tonight" is not read as the sunset', (eventType, kind, word) => {
+    const { container } = render(
+      <OtherWindowValue row={{ kind, eventType, dayLabel: 'Tonight', label: 'Tonight', scored: true, bestRating: 4 }} />,
+    );
+    // Ahead of the day inside the part that truncates, so the ellipsis takes the day first. One text, printed and spoken.
+    expect(container.querySelector('.wf-map-peek-v-day').textContent).toBe(`${word} Tonight`);
+  });
+
   it('an unscored night row renders no verdict/star clause at all — no AM/PM either', () => {
     render(
-      <OtherWindowValue row={{ kind: 'aur', dayLabel: 'Saturday', label: 'Saturday night', scored: false }} />,
+      <OtherWindowValue
+        row={{ kind: 'aur', eventType: 'AURORA', dayLabel: 'Saturday', label: 'Saturday night', scored: false }}
+      />,
     );
     expect(screen.queryByTestId('wf-map-peek-other-best')).not.toBeInTheDocument();
-    expect(screen.getByText('Saturday')).toBeInTheDocument();
+    expect(screen.getByText('Aurora Saturday')).toBeInTheDocument();
     expect(screen.queryByText(/AM|PM/)).not.toBeInTheDocument();
   });
 });

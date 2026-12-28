@@ -10,9 +10,9 @@ import {
 } from '../utils/auroraBannerModel.js';
 
 /**
- * The strip's second line: Kp, then the best site (name that ellipsises, rating that never does; its word is
- * spoken but not drawn where the line is too narrow for both) or the one text run, or nothing when there is none of them. A plain function returning an element,
- * never a component.
+ * The strip's second line: Kp, then the best site (name that ellipsises, rating that never does; where the line is
+ * too narrow for both, its word is spoken but not drawn, unless it is Poor) or the one text run, or nothing when there
+ * is none of them. A plain function returning an element, never a component.
  *
  * @param {object} m the presentation model
  * @returns {?React.ReactElement|false|null}
