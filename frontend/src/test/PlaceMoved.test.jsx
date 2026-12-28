@@ -222,7 +222,7 @@ describe('the full view', () => {
     expect(screen.queryByTestId('moved-key')).toBeNull();
   });
 
-  it('comes after the written why and before the scores', async () => {
+  it('comes after the scores and the written why', async () => {
     const scoreIndex = {
       byId: new Map([[`7|${TODAY}|SUNSET`, { summary: 'A clear slot.', fierySky: 50, goldenHour: 40 }]]), byName: new Map(),
     };
@@ -231,7 +231,7 @@ describe('the full view', () => {
     const moved = block();
     const scores = screen.getByTestId('map-callout-scores');
     expect(reason.compareDocumentPosition(moved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(moved.compareDocumentPosition(scores) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(scores.compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('keys only the gap marks on the graph, and draws one mark for each', async () => {

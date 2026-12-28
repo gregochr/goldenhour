@@ -162,7 +162,8 @@ Phone layout and under 620 tall. This also reaches an iPhone SE and any phone wi
 2. **Topics** move to the full view, first in it.
 3. **"More about this place"** becomes a 44 × 44 ⌄ beside ×, same accessible name and `aria-expanded`. "Before you set off"
    keeps its own row when it applies.
-4. **What the first view holds.** Always: head, any weather warning, the window row, the verdict, the actions. Kept when they
+4. **What the first view holds.** Always: head, any weather warning, the window row, the verdict, the actions, and
+   under the verdict the Pro words and a why they make necessary (`verdict-words-plan.md`, 2026-12-28). Kept when they
    apply: the wildlife hide's comfort line, the past window's rating block, the bookmark offer. Full view only: topics, travel,
    high-water and aurora notes, outside picks, the score breakdown.
 5. **Height.** The hand-off asks for a floor of 240; #2750 raised it to 340 because a three-line directions button (a walk to say)
