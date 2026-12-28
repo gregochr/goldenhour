@@ -574,4 +574,12 @@ describe('words typed and not sent', () => {
 
     expect(ctx.current.draft.read()).toBe('');
   });
+
+  it('keeps the words typed and not sent through "New conversation"', async () => {
+    auth.role = 'PRO_USER';
+    await mountApp();
+    type('half a question');
+    act(() => { ctx.current.clear(); });
+    expect(ctx.current.draft.read()).toBe('half a question');
+  });
 });

@@ -39,9 +39,12 @@ function panToClear(map, place) {
     const floor = card.querySelector('[data-testid="map-callout-warnings"]') ? SHEET_FIRST_VIEW_MIN : SPLIT_FIRST_VIEW_MIN;
     clear.y = size.y - sheetCover(size.y, restingPeek(container), 0, split, floor);
   } else clear.y = box.top - frame.top;
-  return placeSheetPan({
+  const by = placeSheetPan({
     point: map.latLngToContainerPoint([place.lat, place.lon]), size: clear, cover: 0, top: chromeBottom(container),
   });
+  // The map pans by whole pixels, so a place it has brought in can rest a fraction of one out. Where little room is left
+  // the clear area is a single line, and that fraction would read as covered: never panned back after the next fold.
+  return by && Math.abs(by[0]) < 1 && Math.abs(by[1]) < 1 ? null : by;
 }
 
 /**
