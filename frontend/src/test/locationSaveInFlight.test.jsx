@@ -374,7 +374,7 @@ describe('the message under a form', () => {
     press('location-add-submit');
     await settle('reject', REFUSAL);
     const message = await screen.findByTestId('location-add-error');
-    expect(message).toHaveClass('max-[639px]:scroll-mb-24', 'max-[639px]:scroll-mt-16');
+    expect(message).toHaveClass('phone:scroll-mb-24', 'phone:scroll-mt-16');
     expect(scrolled).toHaveBeenCalledWith('location-add-error');
   });
 
@@ -600,6 +600,6 @@ describe('the rest of the page', () => {
     open();
     const stack = (await screen.findByTestId('place-notice')).closest('[data-notices]');
     expect(stack).toHaveClass('sticky', 'top-2', 'z-30', 'max-h-[33dvh]', 'overflow-y-auto');
-    expect(stack.classList.contains('max-[639px]:top-[60px]')).toBe(underBar);
+    expect(stack.classList.contains('phone:top-[60px]')).toBe(underBar);
   });
 });

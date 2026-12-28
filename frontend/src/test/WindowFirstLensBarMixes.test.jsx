@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import WindowFirstLensBar from '../components/WindowFirstLensBar.jsx';
 import useRatingLens from '../hooks/useRatingLens.js';
 import useReachLens from '../hooks/useReachLens.js';
+import { installViewport, resetViewport } from './askViewport.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -19,23 +20,10 @@ const VERDICT = {
   announce: 'Nothing at 4 stars or better this week.',
 };
 
-/** A matchMedia the test can flip, as a resize or a rotation does. */
-let phone = false;
-let listeners = new Set();
-const viewport = (isPhone) => {
-  phone = isPhone;
-  listeners = new Set();
-  vi.stubGlobal('matchMedia', (query) => ({
-    get matches() { return phone && query === '(max-width: 639px)'; },
-    media: query,
-    addEventListener(type, fn) { listeners.add(fn); },
-    removeEventListener(type, fn) { listeners.delete(fn); },
-  }));
-};
-const resizeTo = (isPhone) => act(() => {
-  phone = isPhone;
-  listeners.forEach((fn) => fn({ matches: isPhone }));
-});
+/** The window the test can resize, as a resize or a rotation does. */
+let handle;
+const viewport = (isPhone) => { handle = installViewport(isPhone ? 390 : 1280); };
+const resizeTo = (isPhone) => act(() => handle.resize(isPhone ? 390 : 1280));
 
 function Bar({ locked = false, verdict = null, ...rest }) {
   const lens = useReachLens('2026-08-04', locked);
@@ -131,7 +119,10 @@ const MIXES = [
 ];
 
 beforeEach(() => localStorage.clear());
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  resetViewport();
+});
 
 describe.each(MIXES)('WindowFirstLensBar — phone $isPhone, locked $locked, verdict $verdict.lead', (mix) => {
   beforeEach(() => viewport(mix.isPhone));

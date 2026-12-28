@@ -13,9 +13,9 @@ import { readAppCss } from './appCss.js';
  * <h2>Why this slicer is not the sibling files' slicer</h2>
  *
  * <p>The existing brace-depth scanner only ever inspects TOP-LEVEL blocks: for a rule nested
- * inside `@media (max-width: 639px) { .foo { ... } }`, the depth-0→1→0 transition it tracks fires
+ * inside `@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) { .foo { ... } }`, the depth-0→1→0 transition it tracks fires
  * on the `@media` block's OWN braces, and the "selector" it reads back is the literal text
- * `@media (max-width: 639px)` — which never contains a class needle, so the whole block (and every
+ * `@media (max-width: 639px), (orientation: portrait) and (max-width: 759px)` — which never contains a class needle, so the whole block (and every
  * rule inside it) is silently skipped. That is fine for the sibling files, which slice rules that
  * live at the top level. Every rule this file cares about lives one level deeper.
  *

@@ -294,7 +294,7 @@ describe('ManageView shell: requests and effects in order', () => {
   }
 
   const AFTER_CHILDREN = [
-    'media:(max-width: 639px)',
+    'media:(max-width: 639px), (orientation: portrait) and (max-width: 759px)',
     'media:(min-width: 1280px)',
     'get:runs',
     'listen:visibilitychange',

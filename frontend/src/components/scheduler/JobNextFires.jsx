@@ -255,7 +255,7 @@ export function SunTimingNotes({ jobKey }) {
   const [open, setOpen] = useState(false);
   const bodyId = `solar-notes-body-${jobKey}`;
   return (
-    <section className="border-b border-line px-[18px] py-1 max-[639px]:px-4" data-testid="scheduler-panel-timing">
+    <section className="border-b border-line px-[18px] py-1 phone:px-4" data-testid="scheduler-panel-timing">
       <button
         type="button"
         aria-expanded={open}

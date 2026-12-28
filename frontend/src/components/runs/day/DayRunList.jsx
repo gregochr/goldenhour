@@ -10,7 +10,7 @@ import {
 } from '../../../utils/runsDay.js';
 
 /** The row's grid: start, run, [duration, [cost,]] status, widening with the list column (container queries, F9). */
-const ROW_GRID = 'grid grid-cols-[52px_minmax(0,1fr)_92px] items-start gap-x-3 max-[639px]:grid-cols-[44px_minmax(0,1fr)_76px] max-[639px]:gap-x-2 @min-[600px]:grid-cols-[62px_minmax(0,1fr)_110px_92px] @min-[900px]:grid-cols-[62px_minmax(0,1fr)_110px_72px_92px]';
+const ROW_GRID = 'grid grid-cols-[52px_minmax(0,1fr)_92px] items-start gap-x-3 phone:@max-[600px]:grid-cols-[44px_minmax(0,1fr)_76px] phone:gap-x-2 @min-[600px]:grid-cols-[62px_minmax(0,1fr)_110px_92px] @min-[900px]:grid-cols-[62px_minmax(0,1fr)_110px_72px_92px]';
 
 /** A row of the facts line: a label and its mono value. */
 function Fact({ label, children, testId }) {
@@ -76,7 +76,7 @@ function RowName({ row, duration, cost }) {
   const dim = scheduled ? 'text-ink-2' : 'text-ink';
   return (
     <span className="min-w-0">
-      <span className="flex min-w-0 items-center gap-2 max-[639px]:flex-wrap">
+      <span className="flex min-w-0 items-center gap-2 phone:flex-wrap">
         <span className={`size-2 shrink-0 rounded-[2px] ${typeStyle(row.type).swatch}`} aria-hidden="true" />
         {isCycleType(row.type) && (
           <span
@@ -87,7 +87,7 @@ function RowName({ row, duration, cost }) {
           </span>
         )}
         <span
-          className={`truncate max-[639px]:min-w-0 max-[639px]:max-w-full ${scheduled ? 'font-normal' : 'font-medium'} ${dim}`}
+          className={`truncate phone:min-w-0 phone:max-w-full ${scheduled ? 'font-normal' : 'font-medium'} ${dim}`}
           title={row.name}
           data-testid={`runs-day-name-${row.id}`}
         >
@@ -130,7 +130,7 @@ function RowDetail({ row, onOpenDetail }) {
       id={`runs-day-detail-${row.id}`}
       role="region"
       aria-labelledby={`runs-day-row-btn-${row.id}`}
-      className="flex flex-col gap-2 px-3 pb-3 pl-[76px] max-[639px]:pl-3 @max-[480px]:pl-3"
+      className="flex flex-col gap-2 px-3 pb-3 pl-[76px] phone:pl-3 @max-[480px]:pl-3"
       data-testid={`runs-day-detail-${row.id}`}
     >
       <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
@@ -138,7 +138,7 @@ function RowDetail({ row, onOpenDetail }) {
         {target && (
           <a
             href={target.href}
-            className="ml-auto text-row text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:flex max-[639px]:min-h-11 max-[639px]:items-center"
+            className="ml-auto text-row text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus phone:flex phone:min-h-11 phone:items-center"
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.button > 0) return;
               event.preventDefault();
@@ -170,7 +170,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
       <button
         type="button"
         id={`runs-day-row-btn-${row.id}`}
-        className={`${ROW_GRID} w-full cursor-pointer px-3 py-2.5 text-left transition-colors hover:bg-wash/4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[639px]:min-h-11`}
+        className={`${ROW_GRID} w-full cursor-pointer px-3 py-2.5 text-left transition-colors hover:bg-wash/4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus phone:min-h-11`}
         aria-expanded={open}
         aria-controls={`runs-day-detail-${row.id}`}
         aria-current={selected ? 'true' : undefined}
@@ -374,7 +374,7 @@ export default function DayRunList({ day, filter, onFilterChange, openId, onTogg
   }
 
   return (
-    <section className="@container rounded-xl border border-line bg-surface p-4 max-[639px]:px-3" data-testid="runs-day-list">
+    <section className="@container rounded-xl border border-line bg-surface p-4 phone:px-3" data-testid="runs-day-list">
       <DayFilterChips counts={counts} filter={filter} onFilterChange={onFilterChange} />
       <ColumnHeader />
       {body}

@@ -576,7 +576,7 @@
 .wf-map-counts-flag {
   color: var(--color-close-to-home-light);
 }
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-map-tab .wf-map-chrome-tl {
     left: 8px;
     right: 8px;
@@ -1352,7 +1352,7 @@
   padding: 1px 5px;
   font-weight: 600;
 }
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-win-step { width: 36px; height: 40px; }
   /* map-tab-v2-plan.md §3 P12, README "Responsive": the window control goes full-width across the
      top. `.wf-map-chrome-tl` (below) supplies the full-width BOX (`left`/`right` both set on an
@@ -2226,7 +2226,7 @@
   color: var(--color-ink-2);
 }
 /* Phone only: a long sub-region name is never cut. The count stacks under the name and the name wraps. */
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-reg-sub {
     flex-direction: column;
     align-items: flex-start;
@@ -2256,7 +2256,7 @@
 .wf-reg-outside-count { letter-spacing: 0.02em; text-align: right; }
 .wf-reg-outside-row { grid-template-columns: minmax(0, 1fr); }
 /* Phone only: "Outside your sub-regions · n places" wraps rather than losing its first words to an ellipsis. */
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-win-panel-stat[data-outside='true'] {
     white-space: normal;
     overflow: visible;
@@ -2325,7 +2325,7 @@
 /* The long one takes the slack, and forces the wrap when it cannot have 240px. */
 .wf-reg-actions .wf-reg-action-wide { flex: 2 1 240px; }
 /* Phone: one row, so the sticky footer stays a single 44px band; the long name ellipses in its span instead of the row wrapping. */
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-reg-actions { flex-wrap: nowrap; }
   .wf-reg-actions .wf-btn { min-width: 0; }
   .wf-reg-actions .wf-reg-action-primary { flex: 0 0 auto; }
@@ -2337,7 +2337,7 @@
    exactly 16px narrower than the full-width control it hangs from at 639/430/390/375/320 — a visible
    right-edge jump on the one interaction that swaps the dropdown for the panel. `max-height` uses
    the lifted-stack reckoning (top 54 + 140). */
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-win-panel {
     /* The phone control is 40px tall: 8 + 40 + 6. `--wf-chrome-tl-h` replaces the 40 while the
        big-seas line shows (big-seas plan F1); `max-height` keeps its 140px bottom reckoning. */
@@ -2446,7 +2446,7 @@
    ⚠️ `max-width: none` is load-bearing, not decoration — review finding: the base rule's own
    `max-width: calc(100vw - 32px)` survives `width: auto` untouched (a different property) and
    still capped the dropdown short of the full-width pill above it. */
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-win-menu { right: 0; width: auto; max-width: none; }
 }
 .wf-win-day {
@@ -2647,7 +2647,7 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-big-seas { max-width: none; }
   /* A touch target taller than its text, without growing the row (the negative margin gives the
      room back). */
@@ -2813,7 +2813,7 @@
 /* On the phone the lines join the bottom-left stack, which has no row below them to space them from. */
 .wf-map-chrome-bl .wf-topics-sky-stack { margin-bottom: 0; max-width: calc(100vw - 16px); }
 /* The phone's topic column is showing: the top-left chrome (its warning rows reach the right edge) gives up the column's width. */
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-map-tab[data-topic-column='true'] .wf-map-chrome-tl { right: 52px; }
 }
 
@@ -2896,7 +2896,7 @@
 .wf-pd-origin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 /* Phone only: the stepper's pull-down button, the same 36 x 40 footprint as the arrows beside it. */
 .wf-win-pulldown { max-height: min(70vh, 460px); }
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-pd-also .wf-big-seas-hw-t { min-height: 32px; }
 }
 
@@ -3455,7 +3455,7 @@
   padding-left: 5px;
   border-left: 1px solid color-mix(in srgb, var(--color-tide) 45%, transparent);
 }
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-maplab-chip.wf-bsc {
     font-size: 10px;
   }
@@ -3573,7 +3573,7 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-filters-chip { min-height: 40px; }
 }
 /* The count badge (Fell F5f): the number of active filters as a small pill inside the chip (the chip text keeps
@@ -4260,7 +4260,7 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-jump-chip { min-height: 40px; }
 }
 /* The Map's "Best bet · why" pill and its body (glance-to-map-plan.md G1): a row of its own under the window control,
@@ -4287,7 +4287,7 @@
 }
 .wf-bestbet-pill:hover { color: var(--color-ink); }
 .wf-bestbet-pill:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-bestbet-pill { min-height: 44px; }
   /* The reason panel on a phone spans the frame under the group, as the window panel does. */
   .wf-bestbet-panel {
@@ -4651,7 +4651,7 @@
 }
 /* Phone: the ✕'s 44px target grows 16px left of its box (`.wf-close--corner`), so the gap to the bookmark must be at
    least that, or the target steals taps from the bookmark's edge, however long the name is. */
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-callout-head { gap: 16px; }
 }
 .wf-callout-title {
@@ -4825,7 +4825,7 @@
    glyphs go (the visible column headers already name each column, and the glyphs are `aria-hidden`
    repeats of them) and the type and gutters tighten, measured in the browser at 320px and 375px
    rather than derived. */
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-hourly-days .wf-hourly { font-size: 10px; }
   .wf-hourly-days .wf-hourly th,
   .wf-hourly-days .wf-hourly td { padding-right: 6px; }
@@ -5177,7 +5177,7 @@
   padding: 6px 10px;
   border-top: 1px solid var(--color-line);
 }
-@media (max-width: 639px) {
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-rate-grid {
     gap: 4px;
   }

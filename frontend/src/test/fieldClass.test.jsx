@@ -49,7 +49,7 @@ const textInputs = (container) => [...container.querySelectorAll('input')]
 /**
  * `.field` REPLACES an input's class string. These three utilities are the ones that would beat it:
  * Tailwind 4's `utilities` layer outranks `components`, so a leftover `text-sm` wins over
- * `text-base sm:text-sm` (the iOS focus-zoom fix) and the other two repaint the old input.
+ * `text-base not-phone:text-sm` (the iOS focus-zoom fix) and the other two repaint the old input.
  */
 function expectOnlyTheSharedFieldStyle(input) {
   const label = `${input.id || input.name || input.type} (${input.className})`;
@@ -215,7 +215,7 @@ describe('the .field rules in index.css', () => {
   it('.field is the spec utility list, with 16px text below sm and 14px from sm', () => {
     const block = rule('.field');
     ['w-full', 'bg-bg', 'border', 'border-line', 'rounded-lg', 'px-3', 'py-2', 'text-base',
-      'sm:text-sm', 'text-ink', 'placeholder:text-ink-3', 'focus:outline-hidden',
+      'not-phone:text-sm', 'text-ink', 'placeholder:text-ink-3', 'focus:outline-hidden',
       'focus:ring-1', 'focus:ring-focus'].forEach((u) => {
       expect(block, u).toMatch(new RegExp(`(^|\\s)${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|;)`));
     });

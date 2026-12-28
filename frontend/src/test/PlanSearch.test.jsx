@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import React from 'react';
 import PlanSearch from '../components/PlanSearch.jsx';
+import { installViewport, resetViewport } from './askViewport.js';
 
 /**
  * The search dialog (plan §4.8).
@@ -490,10 +491,7 @@ describe('PlanSearch', () => {
     });
 
     it('on a phone anchors to the masthead\'s brand row, whether or not a wide row is drawn', () => {
-      const realMatchMedia = window.matchMedia;
-      window.matchMedia = (query) => ({
-        matches: query === '(max-width: 639px)', media: query, addEventListener() {}, removeEventListener() {},
-      });
+      installViewport(390);
       const row = document.createElement('div');
       row.className = 'wf-mast-row';
       row.getBoundingClientRect = () => ({ top: 8, bottom: 42, left: 14, width: 362, height: 34 });
@@ -509,7 +507,7 @@ describe('PlanSearch', () => {
         setup();
         expect(screen.getByTestId('plan-search-panel').style.top).toBe('8px');
       } finally {
-        window.matchMedia = realMatchMedia;
+        resetViewport();
         row.remove();
         tick.remove();
       }

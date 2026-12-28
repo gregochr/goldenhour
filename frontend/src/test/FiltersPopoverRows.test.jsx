@@ -71,7 +71,7 @@ const EVERY_ROW = [
   `      div.wf-filters-chips`,
   `        button.wf-filters-chip-btn.wf-filters-chip-btn--dark [data-testid=dark-sky-filter-toggle type=button title=Show only locations with a light pollution rating of 4 or lower — suitable for aurora, astrophotography, and stargazing.] ["🔭 Dark sky only"]`,
   `        span.relative.inline-flex.items-center.`,
-  `          button.relative.inline-flex.items-center.justify-center.w-4.h-4.rounded-full.text-kicker.leading-none.font-bold.border.border-current.transition-opacity.cursor-pointer.before:content-[''].before:absolute.before:-inset-1.max-[639px]:before:-inset-y-[15px].opacity-50.hover:opacity-80 [data-testid=infotip-trigger type=button aria-label=More info] ["i"]`,
+  `          button.relative.inline-flex.items-center.justify-center.w-4.h-4.rounded-full.text-kicker.leading-none.font-bold.border.border-current.transition-opacity.cursor-pointer.before:content-[''].before:absolute.before:-inset-1.phone:before:-inset-y-[15px].opacity-50.hover:opacity-80 [data-testid=infotip-trigger type=button aria-label=More info] ["i"]`,
   `    div.wf-filters-row [data-testid=wf-filters-picks-scope]`,
   `      span.wf-filters-key ["Scope"]`,
   `      div.wf-seg [role=group aria-label=Map area]`,

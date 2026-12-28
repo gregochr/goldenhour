@@ -5,8 +5,9 @@
  * modules mention, or the rule would be missing for a reader who has not opened the map.
  */
 import { readFileSync, existsSync, statSync } from 'node:fs';
-import { dirname, resolve, extname } from 'node:path';
+import { dirname, resolve, extname, relative } from 'node:path';
 import * as espree from 'espree';
+import postcss from 'postcss';
 
 const EXTENSIONS = ['.js', '.jsx', '.mjs'];
 
@@ -212,4 +213,25 @@ function closingParen(selector, start) {
 function sharedClasses(list) {
   const [first, ...others] = splitTopLevel(list).map(requiredClasses);
   return others.reduce((all, one) => all.filter((c) => one.includes(c)), first);
+}
+
+/** Every selector of every style rule in `text`, keyframe steps aside. */
+export function selectorsOf(text) {
+  const out = [];
+  postcss.parse(text).walkRules((rule) => {
+    if (rule.parent.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
+    out.push(...splitTopLevel(rule.selector));
+  });
+  return out;
+}
+
+/** Why `selector` may not live in a sheet that loads with a chunk (`app` with it, `outside` without), or null. */
+export function chunkSheetOffence(app, outside, selector) {
+  const classes = requiredClasses(selector);
+  if (classes.some((c) => isMapOnly(app, outside, c))) return null;
+  const used = classes
+    .map((c) => [c, mentionedBy(outside, c)])
+    .filter(([, file]) => file)
+    .map(([c, file]) => `.${c} is used by ${relative(process.cwd(), file)}`);
+  return `${selector}: ${used.join('; ') || 'no module mentions any class it needs'}`;
 }

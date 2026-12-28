@@ -449,9 +449,9 @@ describe('LocationManagementView — the view panel', () => {
       renderView();
       await openPanel(1);
 
-      expect(screen.getByTestId('edit-location-1')).toHaveClass('max-[639px]:min-h-11');
-      expect(await screen.findByTestId('location-full-tide-stats')).toHaveClass('max-[639px]:min-h-11');
-      expect(screen.getByTestId('toggle-enabled-1')).toHaveClass('max-[639px]:min-h-11');
+      expect(screen.getByTestId('edit-location-1')).toHaveClass('phone:min-h-11');
+      expect(await screen.findByTestId('location-full-tide-stats')).toHaveClass('phone:min-h-11');
+      expect(screen.getByTestId('toggle-enabled-1')).toHaveClass('phone:min-h-11');
     });
   });
 

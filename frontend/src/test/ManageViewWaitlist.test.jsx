@@ -204,11 +204,11 @@ describe('ManageView — Waitlist tab', () => {
     render(<ManageView onComplete={vi.fn()} />);
 
     const card = (await screen.findByTestId('waitlist-management')).parentElement;
-    for (const cls of ['max-[639px]:border-0', 'max-[639px]:bg-transparent', 'max-[639px]:p-0', 'max-[639px]:rounded-none']) {
+    for (const cls of ['phone:border-0', 'phone:bg-transparent', 'phone:p-0', 'phone:rounded-none']) {
       expect(card.className).toContain(cls);
     }
     // Desktop keeps the card: the phone rules are the only additions.
-    expect(card.className.split(' ').filter((c) => !c.startsWith('max-[639px]:'))).toEqual(['card']);
+    expect(card.className.split(' ').filter((c) => !c.startsWith('phone:'))).toEqual(['card']);
   });
 
   it('removing the last entry clears both badges', async () => {

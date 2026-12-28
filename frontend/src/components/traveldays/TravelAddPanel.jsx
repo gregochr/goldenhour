@@ -33,14 +33,14 @@ AddSummary.propTypes = {
 /** Cancel and Add range; the submit looks busy while its own save, or an earlier view's add, is out. */
 function AddFooter({ saving, held, onClose }) {
   return (
-    <div className="flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4">
+    <div className="flex items-center justify-end gap-3 px-[18px] py-3 phone:px-4">
       <button type="button" className={textButtonClass} onClick={onClose} disabled={saving} data-testid="travel-add-cancel">
         Cancel
       </button>
       <button
         type="submit"
         form="travel-day-form"
-        className={`btn-primary max-[639px]:min-h-11 ${BUSY_BUTTON}`}
+        className={`btn-primary phone:min-h-11 ${BUSY_BUTTON}`}
         disabled={saving}
         aria-disabled={held && !saving ? 'true' : undefined}
         data-testid="travel-day-add"
@@ -118,7 +118,7 @@ export default function TravelAddPanel({
       testId="travel-add-panel"
       footer={<AddFooter saving={saving} held={held} onClose={onClose} />}
     >
-      <div className="flex flex-col gap-4 px-[18px] py-4 max-[639px]:px-4" {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
+      <div className="flex flex-col gap-4 px-[18px] py-4 phone:px-4" {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
         <TravelRangeForm idPrefix="travel-day" form={form} errors={errors} onChange={set} onSubmit={handleAdd} disabled={saving} />
         {valid && <AddSummary startDate={form.startDate} endDate={form.endDate} now={now} />}
         {formError && (

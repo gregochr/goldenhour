@@ -48,9 +48,9 @@ describe('RewindView', () => {
 
   it('makes the event buttons, the date input and Rewind 44px tap targets on a phone', async () => {
     render(<RewindView />);
-    expect(await screen.findByTestId('rewind-to-2026-10-04-SUNRISE')).toHaveClass('max-[639px]:min-h-11');
-    expect(screen.getByTestId('rewind-custom')).toHaveClass('max-[639px]:min-h-11');
-    expect(screen.getByTestId('rewind-custom-go')).toHaveClass('max-[639px]:min-h-11');
+    expect(await screen.findByTestId('rewind-to-2026-10-04-SUNRISE')).toHaveClass('phone:min-h-11');
+    expect(screen.getByTestId('rewind-custom')).toHaveClass('phone:min-h-11');
+    expect(screen.getByTestId('rewind-custom-go')).toHaveClass('phone:min-h-11');
   });
 
   it('one location is "1 location"', async () => {

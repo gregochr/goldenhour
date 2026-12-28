@@ -435,10 +435,10 @@ describe('LocationManagementView — the edit form', () => {
     it('gives both forms a 44px Cancel', async () => {
       renderView();
       await openEdit(1);
-      expect(screen.getByTestId('location-edit-cancel')).toHaveClass('max-[639px]:min-h-11');
+      expect(screen.getByTestId('location-edit-cancel')).toHaveClass('phone:min-h-11');
 
       fireEvent.click(screen.getByTestId('add-location-btn'));
-      expect(await screen.findByTestId('location-add-cancel')).toHaveClass('max-[639px]:min-h-11');
+      expect(await screen.findByTestId('location-add-cancel')).toHaveClass('phone:min-h-11');
     });
   });
 

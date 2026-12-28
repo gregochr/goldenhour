@@ -508,7 +508,7 @@ describe('the legend line under the strip', () => {
   it('puts the swatches and the note in one group that takes its own line on a phone', () => {
     const css = readAppCss();
 
-    expect(css).toMatch(/@media \(max-width: 639px\)\s*\{\s*\.wf-hstrip-picks \{ flex: 0 0 100%; \}/);
+    expect(css).toMatch(/@media \(max-width: 639px\), \(orientation: portrait\) and \(max-width: 759px\)\s*\{\s*\.wf-hstrip-picks \{ flex: 0 0 100%; \}/);
     expect(css).toMatch(/\.wf-hstrip-picks-note \{[^}]*overflow-wrap: anywhere/);
   });
 

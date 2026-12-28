@@ -214,7 +214,7 @@ describe('safe areas', () => {
 
     it('from 640px it centres and the top padding is the inset alone', () => {
       const css = decls(readAppCss());
-      const media = css.indexOf('@media (min-width: 640px)', css.indexOf('.auth-shell {'));
+      const media = css.indexOf('@media (min-width: 760px), (min-width: 640px) and (orientation: landscape)', css.indexOf('.auth-shell {'));
       expect(media, 'the 640px override must follow the base rule').toBeGreaterThan(-1);
       const inner = css.slice(css.indexOf('.auth-shell {', media), css.indexOf('}', css.indexOf('.auth-shell {', media)));
 

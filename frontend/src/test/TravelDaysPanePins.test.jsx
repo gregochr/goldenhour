@@ -211,7 +211,7 @@ describe('cellClasses: the exact strings', () => {
     away: false, selected: false, draft: false, today: false, past: false, outside: false,
     joinLeft: false, joinRight: false, cursor: false,
   };
-  const BASE = 'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row max-[639px]:min-h-11 '
+  const BASE = 'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row phone:min-h-11 '
     + 'rounded-l-ctl rounded-r-ctl';
 
   it.each([

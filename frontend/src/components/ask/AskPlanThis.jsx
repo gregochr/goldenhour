@@ -198,8 +198,8 @@ const AskPlanThis = forwardRef(function AskPlanThis({ card, onBack, actions = nu
           onClick={setPostcode}
         >
           <span aria-hidden="true">
-            <span className="hidden sm:inline">{SET_POSTCODE_LONG}</span>
-            <span className="sm:hidden">{SET_POSTCODE_SHORT}</span>
+            <span className="hidden not-phone:inline">{SET_POSTCODE_LONG}</span>
+            <span className="not-phone:hidden">{SET_POSTCODE_SHORT}</span>
           </span>
         </button>
       )}

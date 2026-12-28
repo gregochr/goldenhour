@@ -196,7 +196,7 @@ describe('SkyEvalView: lane cards', () => {
     const near = screen.getByTestId('sky-eval-lane-change-model-BATCH_NEAR_TERM');
     expect(near).toHaveAttribute('href', '#manage/models/BATCH_NEAR_TERM');
     expect(near).toHaveAccessibleName('Change the T and T+1 forecasts model in Model Config');
-    expect(near.className).toContain('max-[639px]:min-h-11');
+    expect(near.className).toContain('phone:min-h-11');
     const far = screen.getByTestId('sky-eval-lane-change-model-BATCH_FAR_TERM');
     expect(far).toHaveAttribute('href', '#manage/models/BATCH_FAR_TERM');
     expect(far).toHaveAccessibleName(/^Change the .+ model in Model Config$/);

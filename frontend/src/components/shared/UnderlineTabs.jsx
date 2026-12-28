@@ -51,7 +51,7 @@ export default function UnderlineTabs({ label, testId, tabs, view, onChange, tab
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={handleKeyDown}
-            className={`-mb-px cursor-pointer border-b-2 pb-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 ${
+            className={`-mb-px cursor-pointer border-b-2 pb-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11 ${
               on ? 'border-ink text-ink' : 'border-transparent text-ink-2 hover:text-ink'
             }`}
             data-testid={tabId(tab.key)}

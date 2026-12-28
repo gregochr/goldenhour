@@ -13,7 +13,7 @@ import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 import { locationMeta } from '../../utils/locationAdmin.js';
 import useShownError, { ERROR_SCROLL_MARGIN } from '../../hooks/useShownError.js';
 
-const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
+const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 phone:px-4';
 const MONO_INPUT = `${inputClass} tabular-nums`;
 
 /** The error of one field, when the form's current error belongs to it. */
@@ -187,7 +187,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
     >
       <button
         type="button"
-        className={`btn-primary max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
+        className={`btn-primary phone:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
         onClick={editor.save}
         disabled={v.floorBusy === true}
         aria-disabled={held || undefined}
@@ -230,7 +230,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
         <LocationEditMore editor={editor} aliasesFailed={aliasesFailed} />
 
         {unplaced && (
-          <p className={`px-[18px] pb-4 text-xs text-danger max-[639px]:px-4 ${ERROR_SCROLL_MARGIN}`} role="alert" data-testid="location-edit-error">
+          <p className={`px-[18px] pb-4 text-xs text-danger phone:px-4 ${ERROR_SCROLL_MARGIN}`} role="alert" data-testid="location-edit-error">
             {unplaced}
           </p>
         )}

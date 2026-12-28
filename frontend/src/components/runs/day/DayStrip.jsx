@@ -308,7 +308,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
   const title = day.isToday ? 'Today so far, and what’s still to come' : 'The day at a glance';
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 max-[639px]:px-3" data-testid="runs-strip">
+    <section className="rounded-xl border border-line bg-surface p-4 phone:px-3" data-testid="runs-strip">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="text-ctl font-semibold text-ink" data-testid="runs-strip-title">{title}</h3>
         <span className="tabular-nums text-meta text-ink-2" data-testid="runs-strip-meta">

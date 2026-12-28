@@ -145,12 +145,12 @@ describe('toggleClassName', () => {
   });
 
   it('is a pill under the row', () => {
-    expect(toggleClassName(false)).toBe('pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-edge px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg max-sm:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
+    expect(toggleClassName(false)).toBe('pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-edge px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg phone:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
   });
 });
 
 describe('whereRowClassName', () => {
-  const base = 'flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 max-sm:min-h-11 ';
+  const base = 'flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 phone:min-h-11 ';
 
   it('is shaded while the lens is on', () => {
     expect(whereRowClassName(true)).toBe(`${base}bg-chip`);

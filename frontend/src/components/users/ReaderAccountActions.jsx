@@ -34,7 +34,7 @@ export default function ReaderAccountActions({ user, awaiting, actions }) {
         <ActionRow title="Reset password" hint="Emails a temporary password. They set a new one at sign-in.">
           <button
             type="button"
-            className={`btn-secondary text-xs shrink-0 max-[639px]:min-h-11 ${busyClasses}`}
+            className={`btn-secondary text-xs shrink-0 phone:min-h-11 ${busyClasses}`}
             onClick={actions.resetPassword}
             aria-disabled={actions.busy.has('reset') || undefined}
             data-testid={`reset-password-${user.id}`}
@@ -47,7 +47,7 @@ export default function ReaderAccountActions({ user, awaiting, actions }) {
         <ActionRow title="Disable account" hint="They can't sign in until it's enabled again.">
           <button
             type="button"
-            className={`btn-secondary text-xs shrink-0 max-[639px]:min-h-11 ${busyClasses}`}
+            className={`btn-secondary text-xs shrink-0 phone:min-h-11 ${busyClasses}`}
             onClick={actions.disable}
             aria-disabled={actions.busy.has('disable') || undefined}
             data-testid={`disable-user-${user.id}`}
@@ -59,7 +59,7 @@ export default function ReaderAccountActions({ user, awaiting, actions }) {
         <ActionRow title="Enable account" hint="They can sign in again.">
           <button
             type="button"
-            className={`btn-secondary text-xs shrink-0 max-[639px]:min-h-11 ${busyClasses}`}
+            className={`btn-secondary text-xs shrink-0 phone:min-h-11 ${busyClasses}`}
             onClick={actions.enable}
             aria-disabled={actions.busy.has('enable') || undefined}
             data-testid={`enable-user-${user.id}`}
@@ -71,7 +71,7 @@ export default function ReaderAccountActions({ user, awaiting, actions }) {
       <ActionRow title="Delete account" hint="Permanent. They get an email saying so.">
         <button
           type="button"
-          className="shrink-0 rounded-lg border border-danger px-3 py-1.5 max-[639px]:min-h-11 text-xs font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-50 aria-disabled:cursor-default"
+          className="shrink-0 rounded-lg border border-danger px-3 py-1.5 phone:min-h-11 text-xs font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-50 aria-disabled:cursor-default"
           onClick={actions.deleteAccount}
           aria-disabled={actions.busy.has('delete') || undefined}
           data-testid={`delete-user-${user.id}`}

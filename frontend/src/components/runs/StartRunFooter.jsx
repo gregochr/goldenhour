@@ -30,7 +30,7 @@ export default function StartRunFooter({ selected, coverage, disabled, onCancel,
   const { startLabel } = startOption(selected);
   return (
     <div
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 px-[18px] py-3 max-[639px]:px-4"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 px-[18px] py-3 phone:px-4"
       data-testid="start-run-footer"
     >
       <p className="min-w-0 flex-1 text-xs text-ink-3" data-testid="start-run-scope">
@@ -42,7 +42,7 @@ export default function StartRunFooter({ selected, coverage, disabled, onCancel,
       {/* aria-disabled, not disabled: pressing Start must not drop the focus to the page while the run is sent. */}
       <button
         type="button"
-        className="btn-primary text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-on max-[639px]:min-h-11"
+        className="btn-primary text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-on phone:min-h-11"
         onClick={onStart}
         onKeyDown={ignoreHeldKey}
         aria-disabled={disabled}

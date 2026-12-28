@@ -215,7 +215,7 @@ describe('UserSettingsModal', () => {
 
       await screen.findByRole('slider', { name: 'Local radius' });
 
-      expect(screen.getByTestId('settings-radius-value')).toHaveClass('max-[639px]:w-[5.5rem]', 'max-[639px]:whitespace-nowrap');
+      expect(screen.getByTestId('settings-radius-value')).toHaveClass('phone:w-[5.5rem]', 'phone:whitespace-nowrap');
     });
 
     it('separates the radius label\'s words in its own text, not only in the slider\'s name', async () => {
@@ -1368,7 +1368,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
       const classes = input.className.split(/\s+/).filter(Boolean);
 
       expect(classes).toContain('field');
-      // `text-sm` would beat `text-base sm:text-sm` and put the iOS focus-zoom back.
+      // `text-sm` would beat `text-base not-phone:text-sm` and put the iOS focus-zoom back.
       expect(classes).not.toContain('text-sm');
       expect(classes).not.toContain('bg-chip');
       expect(classes).not.toContain('rounded');

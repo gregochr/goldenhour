@@ -27,7 +27,7 @@ export default function SimulateWarningForm({
         Inserts a half-degree square around a point. It is shown here only: no reader, whatever their role, sees a
         simulated warning anywhere else.
       </p>
-      <form onSubmit={onSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="warnings-simulate-form" noValidate>
+      <form onSubmit={onSubmit} className="grid grid-cols-1 gap-3 not-phone:grid-cols-2" data-testid="warnings-simulate-form" noValidate>
         <div>
           <label htmlFor="warnings-sim-level" className={labelClass}>Level</label>
           <select id="warnings-sim-level" className={selectClass} value={form.level} onChange={setField('level')}>
@@ -54,7 +54,7 @@ export default function SimulateWarningForm({
           <label htmlFor="warnings-sim-headline" className={labelClass}>Headline (optional)</label>
           <input id="warnings-sim-headline" className={inputClass} value={form.headline} onChange={setField('headline')} />
         </div>
-        <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+        <div className="not-phone:col-span-2 flex flex-wrap items-center gap-3">
           {/* aria-disabled, not `disabled`, which drops the focus of the button just pressed (`utils/busyButton.js`). */}
           <button
             type="submit"

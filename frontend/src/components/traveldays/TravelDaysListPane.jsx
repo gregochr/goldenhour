@@ -157,7 +157,7 @@ export default function TravelDaysListPane({
   }
 
   return (
-    <div className="@container flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="travel-list-pane">
+    <div className="@container flex flex-col gap-4 p-4 phone:px-[14px] phone:py-3" data-testid="travel-list-pane">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2
@@ -174,7 +174,7 @@ export default function TravelDaysListPane({
         </div>
         <button
           type="button"
-          className="btn-secondary max-[639px]:min-h-11"
+          className="btn-secondary phone:min-h-11"
           onClick={onAdd}
           data-testid="travel-day-add-open"
         >

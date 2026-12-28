@@ -158,7 +158,7 @@ export function CronField({ jobKey, cron, disabled, onChange }) {
         value={cron}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className={`${INPUT_CLASSES} tabular-nums w-full max-w-xs max-[639px]:min-h-11`}
+        className={`${INPUT_CLASSES} tabular-nums w-full max-w-xs phone:min-h-11`}
         data-testid={`solar-edit-${jobKey}-cron`}
       />
     </label>
@@ -190,7 +190,7 @@ export function EditActions({ jobKey, saveDisabled, saving = false, onSave, onCa
         onClick={onSave}
         disabled={saveDisabled && !saving}
         aria-disabled={saving || undefined}
-        className={`text-xs text-ok hover:underline disabled:opacity-50 max-[639px]:min-h-11 ${HELD}`}
+        className={`text-xs text-ok hover:underline disabled:opacity-50 phone:min-h-11 ${HELD}`}
         data-testid={`save-btn-${jobKey}`}
       >
         Save
@@ -199,7 +199,7 @@ export function EditActions({ jobKey, saveDisabled, saving = false, onSave, onCa
         type="button"
         onClick={() => { if (!saving) onCancel(); }}
         aria-disabled={saving || undefined}
-        className={`text-xs text-ink-2 hover:text-ink max-[639px]:min-h-11 ${HELD}`}
+        className={`text-xs text-ink-2 hover:text-ink phone:min-h-11 ${HELD}`}
         data-testid={`cancel-btn-${jobKey}`}
       >
         Cancel

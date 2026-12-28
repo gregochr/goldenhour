@@ -406,8 +406,8 @@ describe('Day view: the date bar', () => {
   it('has 44px phone targets and hides the keyboard hint on a phone', async () => {
     renderView();
     await loaded();
-    expect(screen.getByTestId('runs-day-prev').className).toContain('max-[639px]:size-11');
-    expect(screen.getByTestId('runs-day-hint').className).toContain('max-[639px]:hidden');
+    expect(screen.getByTestId('runs-day-prev').className).toContain('phone:size-11');
+    expect(screen.getByTestId('runs-day-hint').className).toContain('phone:hidden');
   });
 });
 
@@ -666,9 +666,9 @@ describe('Day view: the calendar disclosure (F2)', () => {
   it('renders inline and full width on a phone (no popover positioning), with 44px targets', async () => {
     useIsMobile.mockReturnValue(true);
     const region = await openCalendar();
-    expect(region.className).toContain('min-[640px]:absolute');
+    expect(region.className).toContain('not-phone:absolute');
     expect(region.className).not.toContain(' absolute ');
-    expect(screen.getByTestId('runs-cal-prev').className).toContain('max-[639px]:size-11');
+    expect(screen.getByTestId('runs-cal-prev').className).toContain('phone:size-11');
   });
 });
 
@@ -694,8 +694,8 @@ describe('Day view: review fixes', () => {
     await loaded();
     fireEvent.click(screen.getByTestId('runs-day-date'));
     const region = await screen.findByTestId('runs-calendar');
-    expect(region.className).toContain('max-[639px]:w-full');
-    expect(region.className).toContain('max-[639px]:basis-full');
+    expect(region.className).toContain('phone:w-full');
+    expect(region.className).toContain('phone:basis-full');
   });
 
   it('puts focus on the date button when Next, Today or Previous disable themselves', async () => {

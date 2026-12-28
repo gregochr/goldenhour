@@ -3,11 +3,12 @@ import {
 } from 'vitest';
 import { blocksText, flattenRules, readCssNoComments } from './cssTestKit.js';
 import { readAppCss } from './appCss.js';
+import { PHONE_QUERY } from '../utils/phoneLayout.js';
 
 /**
  * The phone masthead chrome (map-mobile-compact-plan.md C1, README §1–§3 and §6), asserted against the
  * REAL `index.css` with the slicer `mapPhoneChromeCascade.test.jsx` documents — a rule inside
- * `@media (max-width: 639px)` is lifted out with its wrapper stripped, which is "what wins once the
+ * `@media (max-width: 639px), (orientation: portrait) and (max-width: 759px)` is lifted out with its wrapper stripped, which is "what wins once the
  * query matches". jsdom evaluates no media query, so the PHONE slice and the BASE slice (top-level
  * rules only) are injected separately: what the phone changes is the difference, and what desktop
  * keeps is the base alone.
@@ -21,10 +22,10 @@ import { readAppCss } from './appCss.js';
  *
  * @param {string[]} needles substrings, any one of which selects a rule
  * @param {'phone'|'base'} arm `base` keeps top-level rules only; `phone` adds the rules of every
- *        `@media (max-width: 639px)` block (wrapper stripped), at their source position
+ *        `@media (max-width: 639px), (orientation: portrait) and (max-width: 759px)` block (wrapper stripped), at their source position
  */
 function rules(needles, arm) {
-  const phone = (header) => arm === 'phone' && header.startsWith('@media') && header.includes('(max-width: 639px)');
+  const phone = (header) => arm === 'phone' && header === `@media ${PHONE_QUERY}`;
   return blocksText(flattenRules(readCssNoComments(), phone)
     .filter((b) => needles.some((n) => b.selector.includes(n))));
 }

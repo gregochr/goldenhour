@@ -44,7 +44,7 @@ function RowButton({ label, name, onClick, off = false, held, testId }) {
   return (
     <button
       type="button"
-      className={`${miniButtonClass} max-[639px]:min-w-11`}
+      className={`${miniButtonClass} phone:min-w-11`}
       onClick={() => { if (!off && !held) onClick(); }}
       aria-disabled={off || held || undefined}
       aria-label={name}
@@ -75,7 +75,7 @@ function SpotRow({ row, index, count, onChange, onMove, onMakeMain, onRemove, he
   return (
     <li className="rounded-md border border-line p-3" data-testid={`${ids.prefix}-spot-${index}`}>
       <div role="group" aria-label={`Parking spot ${index + 1}`}>
-      <div className="grid grid-cols-2 items-end gap-3 max-[639px]:grid-cols-1">
+      <div className="grid grid-cols-2 items-end gap-3 phone:grid-cols-1">
         <RowInput id={id('name')} label="Name" value={row.name} onChange={set('name')} held={held} errorId={describes('name')} maxLength={MAX_SPOT_NAME} />
         <RowInput id={id('coords')} label="Coordinates" value={row.coords} onChange={set('coords')} held={held} errorId={describes('coords')} mono placeholder="55.1234, -1.5678" />
         <RowInput id={id('when')} label="When to use (optional, shown to everyone)" value={row.whenToUse} onChange={set('whenToUse')} held={held} errorId={describes('when')} maxLength={MAX_WHEN_TO_USE} />

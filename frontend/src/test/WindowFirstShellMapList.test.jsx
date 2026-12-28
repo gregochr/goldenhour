@@ -10,6 +10,7 @@ import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { useMapList } from '../context/MapListContext.jsx';
 import { foreignModalOver, MAP_PANE_SELECTOR } from '../utils/mapForeignModal.js';
 import { shellContext } from './shellContextFixtures.js';
+import { installViewport, resetViewport } from './askViewport.js';
 
 /**
  * The Map's List door, at the shell (glance-to-map-plan.md G1): the ranked spot list is the SHELL's own dialog, opened
@@ -111,22 +112,14 @@ const renderShell = (request, extraProps = {}) => {
 
 const press = () => act(async () => { fireEvent.click(screen.getByTestId('probe-open')); });
 
-let mobile = false;
 beforeEach(() => {
-  mobile = false;
   localStorage.clear();
-  window.matchMedia = (query) => ({
-    matches: mobile && query.includes('639'),
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    onchange: null,
-    dispatchEvent: () => false,
-  });
+  installViewport(1280);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  resetViewport();
+});
 
 describe('WindowFirstShell: the Map List door', () => {
   it('opens the shell-owned list, a foreign modal to the Map pane while it is open', async () => {
@@ -241,7 +234,7 @@ describe('WindowFirstShell: the Map List door', () => {
   });
 
   it('is a bottom sheet on a phone, the same card in a different frame', async () => {
-    mobile = true;
+    installViewport(390);
     renderShell(baseRequest());
     await press();
     const sheet = screen.getByTestId('window-spot-sheet');

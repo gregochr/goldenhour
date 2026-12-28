@@ -143,7 +143,7 @@ describe('Coming up day marks — what the rules resolve to', () => {
 
   it('lets a coincidence line’s facts sit under its name on a phone', () => {
     expect(rawCss).toMatch(
-      /@media \(max-width: 639px\) \{\s*\.wf-cu-coin-facts \{ margin-left: 0; flex-basis: 100%; \}/,
+      /@media \(max-width: 639px\), \(orientation: portrait\) and \(max-width: 759px\) \{\s*\.wf-cu-coin-facts \{ margin-left: 0; flex-basis: 100%; \}/,
     );
   });
 

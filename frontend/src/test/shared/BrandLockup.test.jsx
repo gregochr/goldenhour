@@ -72,8 +72,9 @@ describe('BrandLockup', () => {
       render(<BrandLockup variant="masthead" />);
       const wordmark = screen.getByRole('heading', { level: 1 });
 
-      expect(wordmark.className).toContain('text-[21px]');
-      expect(wordmark.className).toContain('sm:text-[25px]');
+      // 21px is stacked under `phone:` over a 25px base, because a custom variant would otherwise beat `lg:`.
+      expect(wordmark.className).toContain('phone:text-[21px]');
+      expect(wordmark.className).toContain('text-[25px]');
       expect(wordmark.className).toContain('lg:text-[28px]');
       expect(wordmark.className).not.toContain('text-[20px]');
 

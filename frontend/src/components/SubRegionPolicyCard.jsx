@@ -194,12 +194,12 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
             value={draft}
             onChange={handleChange}
             disabled={saving}
-            className="w-full bg-chip border border-edge rounded px-3 py-1.5 text-sm text-ink focus:outline-hidden focus:ring-1 focus:ring-focus max-[639px]:min-h-11"
+            className="w-full bg-chip border border-edge rounded px-3 py-1.5 text-sm text-ink focus:outline-hidden focus:ring-1 focus:ring-focus phone:min-h-11"
           />
         </div>
         <button
           type="button"
-          className="btn-primary text-sm disabled:opacity-50 disabled:cursor-not-allowed max-[639px]:min-h-11"
+          className="btn-primary text-sm disabled:opacity-50 disabled:cursor-not-allowed phone:min-h-11"
           onClick={handleSave}
           disabled={!changed || saving || preview.state !== 'ready'}
         >

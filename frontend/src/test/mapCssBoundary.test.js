@@ -3,9 +3,9 @@
 // selector that needs no class of the map's own: reusing a map class on This week or in Operations turns it red.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { resolve, relative } from 'node:path';
+import { resolve } from 'node:path';
 import postcss from 'postcss';
-import { isMapOnly, mentionedBy, moduleGraph, requiredClasses, splitTopLevel } from './mapCssSplitKit.js';
+import { chunkSheetOffence, moduleGraph, selectorsOf } from './mapCssSplitKit.js';
 
 const src = (path) => resolve(process.cwd(), 'src', path);
 const PANE = src('components/WindowFirstMapPane.jsx');
@@ -13,26 +13,7 @@ const PANE = src('components/WindowFirstMapPane.jsx');
 const app = moduleGraph(src('main.jsx'));
 const outsideMap = moduleGraph(src('main.jsx'), [PANE]);
 
-/** Every selector of every style rule in `text`, keyframe steps aside. */
-function selectorsOf(text) {
-  const out = [];
-  postcss.parse(text).walkRules((rule) => {
-    if (rule.parent.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
-    out.push(...splitTopLevel(rule.selector));
-  });
-  return out;
-}
-
-/** Why `selector` may not live in `map.css`, or null. */
-function offence(selector) {
-  const classes = requiredClasses(selector);
-  if (classes.some((c) => isMapOnly(app, outsideMap, c))) return null;
-  const used = classes
-    .map((c) => [c, mentionedBy(outsideMap, c)])
-    .filter(([, file]) => file)
-    .map(([c, file]) => `.${c} is used by ${relative(process.cwd(), file)}`);
-  return `${selector}: ${used.join('; ') || 'no module mentions any class it needs'}`;
-}
+const offence = (selector) => chunkSheetOffence(app, outsideMap, selector);
 
 describe('map.css holds only the map view\'s own rules', () => {
   const selectors = selectorsOf(readFileSync(src('map.css'), 'utf8'));

@@ -777,7 +777,7 @@ describe('on a phone, and on the desktop it must leave alone', () => {
     // The controls and legend wrap, and the nav buttons are 44px.
     expect(screen.getByTestId('scheduler-day-nav')).toHaveClass('flex-wrap');
     expect(screen.getByTestId('scheduler-day-legend')).toHaveClass('flex-wrap');
-    expect(screen.getByTestId('scheduler-day-prev').className).toContain('max-[639px]:size-11');
+    expect(screen.getByTestId('scheduler-day-prev').className).toContain('phone:size-11');
     // The rows still open the panel.
     fireEvent.keyDown(screen.getByTestId(`scheduler-row-${NIGHTLY}`), { key: 'Enter' });
     expect(await screen.findByTestId('scheduler-panel')).toBeInTheDocument();

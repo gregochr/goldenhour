@@ -21,7 +21,7 @@ const MEASURES = [
 /** One cell of the stat strip: a label, a mono value and a sub-line. */
 function Cell({ label, value, sub = '', valueClass = 'text-ink', className = '', testId }) {
   return (
-    <div className={`min-w-0 bg-surface px-4 py-3 max-[639px]:px-3 ${className}`} data-testid={testId}>
+    <div className={`min-w-0 bg-surface px-4 py-3 phone:px-3 ${className}`} data-testid={testId}>
       <p className="text-row text-ink-2">{label}</p>
       <p className={`mt-0.5 tabular-nums text-[20px] leading-tight ${valueClass}`} data-testid={`${testId}-value`}>{value}</p>
       <p className="mt-0.5 min-h-4 text-row text-ink-2" data-testid={`${testId}-sub`}>{sub}</p>

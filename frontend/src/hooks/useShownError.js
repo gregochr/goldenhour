@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
  * Room a message keeps around itself when scrolled into view on a phone: the pinned footer covers the foot of the
  * screen and the back bar its head.
  */
-export const ERROR_SCROLL_MARGIN = 'max-[639px]:scroll-mb-24 max-[639px]:scroll-mt-16';
+export const ERROR_SCROLL_MARGIN = 'phone:scroll-mb-24 phone:scroll-mt-16';
 
 /**
  * A panel form's message may arrive out of sight (below the fold, or behind the pinned footer): bring it in.

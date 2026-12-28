@@ -64,7 +64,7 @@ function OptionRadio({
       disabled={disabled}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      className="flex w-full cursor-pointer items-start gap-3 rounded-[inherit] px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 max-[639px]:min-h-11"
+      className="flex w-full cursor-pointer items-start gap-3 rounded-[inherit] px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 phone:min-h-11"
       data-testid={`start-option-${option.key}`}
     >
       <span className="min-w-0 flex-1">
@@ -173,7 +173,7 @@ export default function StartRunOptions({ selected, onSelect, disabled, coverage
             key={group.id}
             role="group"
             aria-labelledby={headingId}
-            className="border-b border-line px-[18px] py-[14px] max-[639px]:px-4"
+            className="border-b border-line px-[18px] py-[14px] phone:px-4"
             data-testid={`start-group-${group.id}`}
           >
             <h3 id={headingId} className={`${sectionLabelClass} mb-2.5`}>{group.label}</h3>

@@ -81,8 +81,8 @@ describe('the map view\'s rules', () => {
   });
 
   it('is the whole dynamic viewport on a phone, with no scrim and no inset', () => {
-    const phone = /@media \(max-width: 639px\)\s*\{\s*\/\* The phone: the whole dynamic viewport[\s\S]*?\n\}/.exec(SOURCE)
-      ?? /@media \(max-width: 639px\)\s*\{\s*\.wf-map-screen \{[\s\S]*?\n\}/.exec(SOURCE);
+    const phone = /@media \(max-width: 639px\), \(orientation: portrait\) and \(max-width: 759px\)\s*\{\s*\/\* The phone: the whole dynamic viewport[\s\S]*?\n\}/.exec(SOURCE)
+      ?? /@media \(max-width: 639px\), \(orientation: portrait\) and \(max-width: 759px\)\s*\{\s*\.wf-map-screen \{[\s\S]*?\n\}/.exec(SOURCE);
     expect(phone).not.toBeNull();
     expect(phone[0]).toMatch(/\.wf-map-screen\s*\{[^}]*height:\s*100dvh/);
     expect(phone[0]).toMatch(/\.wf-map-screen-scrim\s*\{[^}]*display:\s*none/);

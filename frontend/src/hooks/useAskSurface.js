@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { PHONE_QUERY } from '../utils/phoneLayout.js';
 
-const PHONE_QUERY = '(max-width: 639px)';
 const TABLET_QUERY = '(max-width: 1023px)';
 const WIDE_QUERY = '(min-width: 1180px)';
 
@@ -21,8 +21,8 @@ function currentBand() {
 
 /**
  * Which of Ask PhotoCast's four width bands the viewport is in (plan §2.6's surface table):
- * {@code 'phone'} below 640px — the same query as {@code useIsMobile}'s, so the two agree about
- * where the phone ends — {@code 'tablet'} from 640 to 1023px, {@code 'desktop'} from
+ * {@code 'phone'} for the phone layout — the same query as {@code useIsMobile}'s, so the two agree about
+ * where the phone ends — {@code 'tablet'} from there to 1023px, {@code 'desktop'} from
  * 1024 to 1179px (a 360px dock beside a 260px field) and {@code 'wide'} from 1180px (a 380px dock
  * beside a 340px field with the {@code /} key hint).
  *

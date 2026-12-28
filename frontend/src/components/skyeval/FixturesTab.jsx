@@ -9,7 +9,7 @@ import FixtureHistory from './FixtureHistory.jsx';
 import { CARD_CLASS, Swatch } from './parts.jsx';
 
 const COLUMN_WIDTH = CELL.border + CELL.width + CELL.gap;
-const HEADER_CLASS = 'w-[300px] flex-none max-[639px]:w-[150px]';
+const HEADER_CLASS = 'w-[300px] flex-none phone:w-[150px]';
 const SEG_BASE =
   'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2';
 // The focus ring is inset and `on-ink` on the pressed (light) fill, where `focus` would be 1.8:1.
@@ -125,12 +125,12 @@ function FixtureRow({ fixture, pct, open, onToggle, columns, model, versions }) 
           type="button"
           aria-expanded={open}
           onClick={onToggle}
-          className={`${HEADER_CLASS} sticky left-0 z-10 flex min-w-0 cursor-pointer items-center gap-2 py-1 pr-2 text-left hover:bg-chip focus-visible:outline-2 focus-visible:outline-focus max-[639px]:flex-col max-[639px]:items-start max-[639px]:gap-0 ${
+          className={`${HEADER_CLASS} sticky left-0 z-10 flex min-w-0 cursor-pointer items-center gap-2 py-1 pr-2 text-left hover:bg-chip focus-visible:outline-2 focus-visible:outline-focus phone:flex-col phone:items-start phone:gap-0 ${
             open ? 'bg-chip' : 'bg-surface'
           }`}
           data-testid={`sky-eval-fixture-toggle-${fixture.name}`}
         >
-          <span className="min-w-0 flex-1 truncate tabular-nums text-row max-[639px]:w-full max-[639px]:flex-none" title={fixture.name}>{fixture.name}</span>
+          <span className="min-w-0 flex-1 truncate tabular-nums text-row phone:w-full phone:flex-none" title={fixture.name}>{fixture.name}</span>
           <span className="flex-none tabular-nums text-meta text-ink-3">band {fixture.bandLo}{'–'}{fixture.bandHi}</span>
         </button>
         {columns.map((c) => <Cell key={c.runId} fixture={fixture} column={c} />)}

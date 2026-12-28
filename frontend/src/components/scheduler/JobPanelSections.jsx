@@ -12,7 +12,7 @@ import { formatRunStarted, formatSeconds } from '../../utils/runsView.js';
 import { isCycleJob } from '../../utils/schedulerSolar.js';
 
 /** The link look the panel uses for a route elsewhere ("Latest run in Runs →"). */
-const LINK_CLASS = 'flex items-center text-ctl text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11';
+const LINK_CLASS = 'flex items-center text-ctl text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11';
 
 /** A Runs list item's address in the Runs tab: a cycle opens its cycle panel, a job run its job-run panel. */
 function runHref(item) {
@@ -305,7 +305,7 @@ export function ConnectedJobsSection({ catalogue, jobs, onSelectJob }) {
                     type="button"
                     onClick={() => onSelectJob(key)}
                     aria-label={`${label}: ${name}, open its panel`}
-                    className="cursor-pointer text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+                    className="cursor-pointer text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
                     data-testid={`scheduler-connected-${key}`}
                   >
                     {name}

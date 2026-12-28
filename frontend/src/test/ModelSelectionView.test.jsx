@@ -298,8 +298,8 @@ describe('ModelSelectionView', () => {
 
     expect(screen.getByTestId('config-tab-AURORA_EVALUATION')).toHaveClass('text-on');
     // The tab buttons and the model switches are 44px tap targets on a phone.
-    expect(screen.getByTestId('config-tab-AURORA_EVALUATION')).toHaveClass('max-[639px]:min-h-11');
-    expect(screen.getByTestId('switch-AURORA_EVALUATION-SONNET')).toHaveClass('max-[639px]:min-h-11');
+    expect(screen.getByTestId('config-tab-AURORA_EVALUATION')).toHaveClass('phone:min-h-11');
+    expect(screen.getByTestId('switch-AURORA_EVALUATION-SONNET')).toHaveClass('phone:min-h-11');
     expect(screen.getByTestId('cost-table')).toBeInTheDocument();
     expect(screen.getByTestId('cost-table-summary')).toHaveTextContent(
       '2.3 runs a day, 1 call per run, last 30 days',

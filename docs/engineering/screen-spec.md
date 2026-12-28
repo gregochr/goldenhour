@@ -20,6 +20,13 @@ One screen, read top to bottom in that order. The map is a view opened *from* a 
 - **Phone first:** every decision is made at 390 × 844 first, then checked on desktop.
 
 ## 3. Shared patterns (one of each)
+
+**Layouts by shape** (*2026-12-28, `foldable-layout-plan.md` F1*). The window's shape picks the layout, never the device.
+**Phone layout:** narrower than 640px, or upright and narrower than 760px (a folding phone held open upright, about
+669 wide; so also an iPad mini upright, 744, and a tall desktop window 640 to 759 wide). **Not a phone:** 760px and up,
+or 640px and up lying sideways; 640 to 1023 of those is the tablet band. Where this document says "from 640px", "desktop
+and tablet" or "narrower than 640px" about the screen's layout, read it as this definition.
+
 | Pattern | Rule |
 |---|---|
 | **Rating** | `★` means stars and nothing else (`4★`, `3★+`). |
@@ -37,7 +44,7 @@ One screen, read top to bottom in that order. The map is a view opened *from* a 
 
 ### Controls (C1–C8)
 
-One of each control, owner request 2026-11-28. The plan, the audit and the visual reference are in `docs/engineering/ui-controls-plan.md` and `docs/design/ui-controls/`; the guard is `frontend/src/test/controlsStandard.test.js`. "Phone" always means `max-width: 639px`, never `pointer: coarse`.
+One of each control, owner request 2026-11-28. The plan, the audit and the visual reference are in `docs/engineering/ui-controls-plan.md` and `docs/design/ui-controls/`; the guard is `frontend/src/test/controlsStandard.test.js`. "Phone" always means the phone layout (§3, Layouts by shape), never `pointer: coarse`.
 
 | | Rule |
 |---|---|

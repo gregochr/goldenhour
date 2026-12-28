@@ -61,7 +61,7 @@ export default function RewindEventRow({ event, briefingGeneratedAt = null }) {
         disabled={!offerable}
         aria-label={`Rewind to ${formatEventTimeUk(event.rewindTo)}, before the ${(EVENT_WORD[event.eventType] ?? event.eventType).toLowerCase()} of ${dayLabel(event.date)}`}
         onClick={rewindToEvent}
-        className="rounded bg-surface border border-edge px-3 py-1 text-xs font-semibold text-ink hover:border-on disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
+        className="rounded bg-surface border border-edge px-3 py-1 text-xs font-semibold text-ink hover:border-on disabled:cursor-not-allowed disabled:opacity-40 phone:min-h-11"
       >
         Rewind to {formatEventTimeUk(event.rewindTo)}
       </button>

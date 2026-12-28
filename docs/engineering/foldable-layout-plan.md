@@ -31,9 +31,9 @@ The figures are approximate; code to the ranges.
 |---|---|---|
 | `useIsMobile` | 1 | the exported constant `PHONE_QUERY` in `utils/phoneLayout.js`; the hook keeps its name |
 | Literal queries in `PlanSearch.jsx:74`, `useAskSurface.js:3` | 2 | the same constants |
-| `@media` in `index.css` and `map.css` | 55 | the compound query written out |
+| `@media` in `index.css` and `map.css` | 55 (38 and 17; the tablet band is two of them) | the compound query written out |
 | Tailwind `max-[639px]:` | 317 | `phone:` |
-| Tailwind `sm:`, `max-sm:`, `min-[640px]:` (`DayCalendar.jsx:424`), and the `@apply … sm:text-sm` at `index.css:986` | about 27 | `not-phone:` and `phone:` |
+| Tailwind `sm:`, `max-sm:`, `min-[640px]:` (`DayCalendar.jsx:424`), and the `@apply … sm:text-sm` at `index.css:986` | 21 (8 `sm:` sites outside comments, 4 `max-sm:`, 6 `min-[640px]:`, plus those in two comments) | `not-phone:` and `phone:` |
 
 The hand-off counted only the first three rows. Without the rest, Operations in the 640–759 upright band would get the
 phone's navigation (it follows the hook) with desktop padding and small targets.
@@ -48,22 +48,52 @@ broken CSS with only a warning, and the automatic `not-phone:` emits nothing. `m
 rule wins. Known cases:
 
 - `BrandLockup.jsx:49`: `text-[25px] phone:text-[21px] lg:text-[28px]`, or the wordmark drops from 28 to 25px at 1280.
-- `runs/day/DayRunList.jsx:13`: the grid and gap use `@max-[599px]:` instead, or rows wrap in the new band.
+- `runs/day/DayRunList.jsx:13`: the grid is stacked, `phone:@max-[600px]:`, or rows wrap in the new band. *Changed from the
+  plan's `@max-[599px]:` in the build:* unstacked it would also narrow a desktop list column under 600px, and `@max-[599px]`
+  compiles to `width < 599px`, which misses a 599px container. The gap stays `phone:` (no container gap competes).
 
 A test fails when one class list sets the same property under `not-phone:` and `md:`/`lg:`, or under `phone:` and a container
 variant.
 
 **Surfaces that assumed a narrow phone.** The plan page keeps its `max-width: 560px` at 669 and floats: its phone rule needs
-`max-width: none`. Look at every surface that is full-screen on a phone at 669 and 744: sheets, Settings, dialogs, Ask, Find.
+`max-width: none`. *In the build this is limited to upright 640 to 759 wide (`UPRIGHT_WIDE_PHONE_QUERY`): in the phone
+rule it would also have widened the page on existing windows 561 to 639 wide, which floated already and must not change.*
+Look at every surface that is full-screen on a phone at 669 and 744: sheets, Settings, dialogs, Ask, Find.
 
 **Guard** (`phoneLayout.guard.test.js`): reads `src/**/*.{css,js,jsx}` outside `src/test`, comments stripped, and fails on any
 639/640 media condition, `max-[639px]:`, `min-[640px]:`, `sm:` or `max-sm:` that is not one of the strings above. Container
 forms (`@min-[640px]:`, `@max-[640px]:`) are right and exempt. It compiles one utility of each variant and checks its query
 against `PHONE_QUERY`. Show it failing on each form.
 
-**Hook audit.** Every caller of `useIsMobile()` gets a line here in F1: whether it means "phone layout" or "narrow". The
-charts (`DayPicture`, `DayStrip`, `SlowerScatter`, `DailySpendChart`, `AccuracyChart`) are the likely narrow kind; in the new band
-they only draw their compact form, which is acceptable.
+**Hook audit** (F1, all 24 callers). "Layout" means the phone layout; "narrow" means the code wants a small width.
+None needed changing: a "narrow" caller only draws its compact form in the new band, which is acceptable.
+
+| Caller | Means | Why |
+|---|---|---|
+| `WindowFirstShell` | layout | masthead, Ask, strip and lens choices |
+| `MapView` | layout | sheet instead of docked panel, peek bar, no legend bar or toolbar |
+| `map/WindowControl` | layout | phone menu, no fit-to-frame |
+| `map/FiltersPopover` | layout | bottom sheet instead of popover |
+| `map/RegionsJump` | layout | bottom sheet instead of popover |
+| `map/MapWarningChips` | layout | the phone's collapsed warning box |
+| `WindowFirstLensBar` | layout | two disclosure buttons |
+| `WindowFirstHeatStrip` | layout | one day per row, its own quiet fold |
+| `shared/FavouriteToggle` | layout | the word is read, not drawn, on a phone's place rows |
+| `shared/UndoToast` | layout | sits above the peek bar and the place sheet |
+| `subregions/SubRegionSettingsSection` | layout | picker as a bottom sheet |
+| `subregions/SubRegionToast` | layout | bottom instead of top |
+| `UserSettingsModal` | layout | full screen |
+| `AuroraBanner` | layout | strip only, no expand toggle |
+| `LiteAuroraBanner` | layout | the wrapped strip and upsell sheet |
+| `ManageView` | layout | phone navigation |
+| `UserManagementView` | layout | a back bar instead of a split |
+| `data/DataSplitLayout` | layout | full-page panel, focus moves and scroll restore |
+| `runs/JobRunPanel` | layout | the layout's back bar replaces its own |
+| `scheduler/day/DayPicture` | narrow | wider scrolling picture, compact rows |
+| `runs/day/DayStrip` | narrow | wider scrolling timeline |
+| `runs/timing/SlowerScatter` | narrow | larger touch dots |
+| `runs/cost/DailySpendChart` | narrow | short header |
+| `skyeval/AccuracyChart` | narrow | fewer range options |
 
 **Tests to change.** `src/test/askViewport.js` becomes the one shared helper: given a width and height it answers
 `orientation` too. Mocks that match the exact old string fall silently to desktop (`WindowFirstLensBar`, `…LensBarVerdict`,

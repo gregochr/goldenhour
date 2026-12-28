@@ -10,7 +10,7 @@ import { formatClockUk, formatSeconds } from '../../../utils/runsView.js';
 import { durationAxis, rollingMedian } from '../../../utils/runsTiming.js';
 import { formatDay, formatDayMonth } from '../../../utils/travelDays.js';
 
-const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 phone:px-3';
 const VIEW_W_FALLBACK = 420;
 const HEIGHT = 200;
 const LEFT = 52;

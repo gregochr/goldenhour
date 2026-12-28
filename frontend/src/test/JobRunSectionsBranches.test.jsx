@@ -186,7 +186,7 @@ describe('DiagnosticsSection branches', () => {
     }];
     render(<DiagnosticsSection apiCalls={calls} />);
     fireEvent.click(screen.getByTestId('diagnostics-cache-toggle'));
-    expect(screen.getByTestId('cache-diagnostics-row')).toHaveClass('max-[639px]:flex-wrap');
+    expect(screen.getByTestId('cache-diagnostics-row')).toHaveClass('phone:flex-wrap');
     expect(screen.getByTestId('cache-badge')).toHaveClass('min-w-0', 'break-words', '[overflow-wrap:anywhere]');
   });
 

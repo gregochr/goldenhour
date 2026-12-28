@@ -4,6 +4,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import WindowFirstLensBar from '../components/WindowFirstLensBar.jsx';
 import useRatingLens from '../hooks/useRatingLens.js';
 import useReachLens from '../hooks/useReachLens.js';
+import { installViewport, resetViewport } from './askViewport.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -39,20 +40,11 @@ function Lens({ verdict = null, onVerdictAction = vi.fn() }) {
   );
 }
 
-const asPhone = () => vi.stubGlobal('matchMedia', (query) => ({
-  matches: query === '(max-width: 639px)',
-  media: query,
-  onchange: null,
-  addEventListener() {},
-  removeEventListener() {},
-  addListener() {},
-  removeListener() {},
-  dispatchEvent() { return false; },
-}));
+const asPhone = () => installViewport(390);
 
 describe('WindowFirstLensBar — the verdict line', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => resetViewport());
 
   it('desktop: the readout becomes the verdict, the button is a SIBLING of the ellipsising span', () => {
     render(<Lens verdict={VERDICT} />);
@@ -138,7 +130,7 @@ describe('WindowFirstLensBar — the verdict line', () => {
 
 describe('WindowFirstLensBar — the verdict line for assistive tech', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => resetViewport());
 
   it('speaks "stars" for every glyph, hides the glyph and the separators, and names the button by its words', () => {
     render(<Lens verdict={VERDICT} />);

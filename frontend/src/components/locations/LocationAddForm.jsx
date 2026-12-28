@@ -15,7 +15,7 @@ import { bortleBlurb } from '../../utils/locationAdmin.js';
 import { pastePending } from '../../utils/parkingSpots.js';
 import useShownError from '../../hooks/useShownError.js';
 
-const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
+const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 phone:px-4';
 const MONO_INPUT = `${inputClass} tabular-nums`;
 
 /** A found value, or an em dash. */
@@ -81,7 +81,7 @@ function lookupFields(add, held) {
           />
           <button
             type="button"
-            className={`btn-secondary shrink-0 text-xs max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-chip`}
+            className={`btn-secondary shrink-0 text-xs phone:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-chip`}
             // `aria-disabled` while looking up, not `disabled`, which would drop keyboard focus.
             onClick={() => { if (!add.geocoding) add.geocode(); }}
             aria-disabled={held || add.geocoding || undefined}
@@ -283,7 +283,7 @@ function AddRegionFields({ add, regions, subRegions, held, unplaced }) {
   const { form } = add;
   return (
     <div className={`${BLOCK} border-b-0`}>
-      <div className="grid grid-cols-2 gap-3 max-[639px]:grid-cols-1">
+      <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
         <Field label="Region" htmlFor="add-region">
           <RegionSelect
             id="add-region"
@@ -359,7 +359,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
     >
       <button
         type="button"
-        className={`btn-primary max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
+        className={`btn-primary phone:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
         onClick={onSubmit}
         disabled={!add.canSubmit && !held}
         aria-disabled={busy || undefined}

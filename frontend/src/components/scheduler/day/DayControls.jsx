@@ -4,7 +4,7 @@ import StatusDot from '../../data/StatusDot.jsx';
 import { runsDayHref } from '../../../utils/runsQuery.js';
 import { dayDateLabel, dayWord, runsLinkLabel } from '../../../utils/schedulerDay.js';
 
-const NAV_BUTTON = 'flex size-8 cursor-pointer items-center justify-center rounded-lg border border-edge text-ink hover:bg-chip disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-focus max-[639px]:size-11';
+const NAV_BUTTON = 'flex size-8 cursor-pointer items-center justify-center rounded-lg border border-edge text-ink hover:bg-chip disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-focus phone:size-11';
 
 /**
  * The day navigation: previous, the viewed day ("Today Mon 2 Nov"), next, and a Today button. Bounded by the served
@@ -46,7 +46,7 @@ export function DayNav({ date, today, canPrev, canNext, onPrev, onNext, onToday 
         {'‹'}
       </button>
       <div
-        className="flex min-w-[140px] items-baseline focus-visible:outline-2 focus-visible:outline-focus justify-center gap-2 rounded-lg border border-edge px-3 py-1 text-sm max-[639px]:min-h-11 max-[639px]:items-center"
+        className="flex min-w-[140px] items-baseline focus-visible:outline-2 focus-visible:outline-focus justify-center gap-2 rounded-lg border border-edge px-3 py-1 text-sm phone:min-h-11 phone:items-center"
         ref={labelRef}
         tabIndex={-1}
         aria-live="polite"
@@ -66,7 +66,7 @@ export function DayNav({ date, today, canPrev, canNext, onPrev, onNext, onToday 
       </button>
       <button
         type="button"
-        className="cursor-pointer rounded-lg border border-edge px-3 py-1 text-sm text-ink hover:bg-chip disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+        className="cursor-pointer rounded-lg border border-edge px-3 py-1 text-sm text-ink hover:bg-chip disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
         {...track}
         onClick={onToday}
         disabled={date === today}
@@ -149,7 +149,7 @@ export function DaySummaryBar({ counts, tally, date, today }) {
       {linkLabel != null && (
         <a
           href={runsDayHref(date)}
-          className="flex items-center text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus sm:ml-auto max-[639px]:min-h-11"
+          className="flex items-center text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus not-phone:ml-auto phone:min-h-11"
           data-testid="scheduler-day-runs-link"
         >
           {`Open ${linkLabel} in Runs ›`}
@@ -211,12 +211,12 @@ export function DayLegend({ arrows, onToggleArrows }) {
           {item.label}
         </li>
       ))}
-      <li className="sm:ml-auto">
+      <li className="not-phone:ml-auto">
         <button
           type="button"
           aria-pressed={arrows}
           onClick={onToggleArrows}
-          className={`cursor-pointer rounded-full border px-3 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 ${
+          className={`cursor-pointer rounded-full border px-3 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11 ${
             arrows
               ? 'border-skyeval-version/50 bg-skyeval-version/10 text-skyeval-version'
               : 'border-edge text-ink-2 hover:text-ink'

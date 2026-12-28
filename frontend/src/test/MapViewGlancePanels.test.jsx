@@ -143,7 +143,7 @@ describe('the Map warning row (map-warning-row-plan.md M1-M2)', () => {
     expect(screen.getByTestId('wf-map-chrome-tl').contains(region)).toBe(true);
     expect(region).toHaveAttribute('role', 'region');
     expect(region).toHaveTextContent('UK time');
-    expect(region).toHaveClass('max-h-[300px]', 'max-sm:max-h-[44vh]', 'overflow-y-auto');
+    expect(region).toHaveClass('max-h-[300px]', 'phone:max-h-[44vh]', 'overflow-y-auto');
     expect(row.parentElement).toContainElement(region);
     expect(region).toHaveAccessibleName(/Amber warning of snow/);
     expect(region).toHaveTextContent('Strong winds');

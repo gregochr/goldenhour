@@ -442,7 +442,7 @@ describe('the stylesheet half, which jsdom cannot evaluate', () => {
     // override's marks wrap, a 95.5px lens, plus the 29px This week bar and the ring) — the state a returning reader gets on the FIRST paint, since `useReachLens`
     // restores the tier from `localStorage` in a lazy initialiser.
     const css = readCss();
-    const at = css.indexOf('@media (max-width: 639px) {');
+    const at = css.indexOf('@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {');
     expect(at, 'the phone media query must exist').toBeGreaterThan(-1);
     const phoneShell = css.slice(at, css.indexOf('\n  }', at));
     expect(phoneShell).toContain('--wf-lens-reserve: 131px');

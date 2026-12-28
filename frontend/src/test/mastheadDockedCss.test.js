@@ -7,9 +7,9 @@ import { declared, RULES } from './cssRuleKit.js';
  * `e2e/smoke/masthead-docked.spec.js` measures the boxes.
  */
 
-const WIDE = '@media (min-width: 640px)';
+const WIDE = '@media (min-width: 760px), (min-width: 640px) and (orientation: landscape)';
 const DESKTOP = '@media (min-width: 1024px)';
-const TABLET = '@media (min-width: 640px) and (max-width: 1023px)';
+const TABLET = '@media (min-width: 760px) and (max-width: 1023px), (min-width: 640px) and (max-width: 1023px) and (orientation: landscape)';
 const AWAY = '@container wf-mastrow (width > 759px) and (max-width: 919px)';
 const NARROW = '@container wf-mastrow (max-width: 619px)';
 const tools = (px) => `@container wf-masttools (max-width: ${px}px)`;

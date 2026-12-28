@@ -62,7 +62,7 @@ describe('the big-seas chip stylesheet', () => {
   });
 
   it('is 10px on a phone, and only there', () => {
-    const phone = mediaBlock('(max-width: 639px)', chipStart);
+    const phone = mediaBlock('(max-width: 639px), (orientation: portrait) and (max-width: 759px)', chipStart);
     expect(phone).toContain(`${CHIP} {`);
     expect(phone).toContain('font-size: 10px');
   });

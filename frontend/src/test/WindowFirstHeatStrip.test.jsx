@@ -3038,7 +3038,7 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
 
   /**
    * The specific 639px media block that holds the phone transpose — there are several
-   * `@media (max-width: 639px)` blocks in the file, so the header text alone does not pick one
+   * `@media (max-width: 639px), (orientation: portrait) and (max-width: 759px)` blocks in the file, so the header text alone does not pick one
    * out; anchoring on the block's own comment (unique in the file) and walking backward to its
    * enclosing `@media` keeps this pinned to the right block even if another 639px block is added
    * above it later.
@@ -3047,8 +3047,8 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
     const css = readCss();
     const marker = css.indexOf('The phone transpose (plan-matrix §6 M1 task 5)');
     expect(marker, 'the phone transpose block must exist').toBeGreaterThan(-1);
-    const at = css.lastIndexOf('@media (max-width: 639px)', marker);
-    expect(at, 'its enclosing @media (max-width: 639px) must exist').toBeGreaterThan(-1);
+    const at = css.lastIndexOf('@media (max-width: 639px), (orientation: portrait) and (max-width: 759px)', marker);
+    expect(at, 'its enclosing @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) must exist').toBeGreaterThan(-1);
     const openBrace = css.indexOf('{', at);
     const close = matchingClose(css, openBrace);
     return css.slice(at, close + 1);

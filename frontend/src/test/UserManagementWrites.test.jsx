@@ -973,7 +973,7 @@ describe('the panel\'s names and buttons', () => {
     expect(back()).toHaveAccessibleName('Back to Users');
     const edit = within(byTestId('user-backbar')).getByRole('button', { name: 'Edit' });
     expect(edit.outerHTML).toBe('<button type="button" class="text-sm text-ink-2 hover:text-ink rounded-sm px-1 py-0.5 '
-      + 'focus-visible:outline-2 focus-visible:outline-focus cursor-pointer max-[639px]:min-h-11 min-h-[44px] px-3 '
+      + 'focus-visible:outline-2 focus-visible:outline-focus cursor-pointer phone:min-h-11 min-h-[44px] px-3 '
       + 'font-medium" data-testid="edit-user-1">Edit</button>');
 
     fireEvent.click(edit);

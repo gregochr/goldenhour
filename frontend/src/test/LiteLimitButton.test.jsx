@@ -29,9 +29,9 @@ describe('LiteLimitButton', () => {
   it('keeps the trigger and the Close button at 44px on a phone', async () => {
     render(<LiteLimitButton />);
     const trigger = await screen.findByTestId('lite-limit-btn');
-    expect(trigger).toHaveClass('max-[639px]:min-h-11');
+    expect(trigger).toHaveClass('phone:min-h-11');
     fireEvent.click(trigger);
-    expect(await screen.findByTestId('lite-limit-close')).toHaveClass('max-[639px]:min-h-11');
+    expect(await screen.findByTestId('lite-limit-close')).toHaveClass('phone:min-h-11');
   });
 
   it('shows an ellipsis while loading', async () => {

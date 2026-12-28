@@ -13,7 +13,7 @@ import { readAppCss } from './appCss.js';
  *       {@code .wf-dhrow} — and never takes the {@code grid-column: var(--c)} rule, because on a lane {@code --c}
  *       is the colour;</li>
  *   <li>the fade lives on a {@code ::before} layer, so it can never mask the text or the focus ring;</li>
- *   <li>the phone rules live in {@code @media (max-width: 639px)} only (CLAUDE.md "phone-only work stays
+ *   <li>the phone rules live in {@code @media (max-width: 639px), (orientation: portrait) and (max-width: 759px)} only (CLAUDE.md "phone-only work stays
  *       phone-only"), and the empty-slot rules are scoped to the desktop card rows;</li>
  *   <li>forced colours keep a real edge, a swatch border and a focus outline.</li>
  * </ul>
@@ -44,7 +44,7 @@ const mediaBlock = (query, from = 0) => {
 const lanesStart = css.indexOf('/* The day lanes (days-ahead-lanes-plan.md');
 const lanesEnd = css.indexOf('/* An empty cell says why it is empty', lanesStart);
 const lanesCss = css.slice(lanesStart, lanesEnd);
-const phone = mediaBlock('(max-width: 639px)', lanesStart);
+const phone = mediaBlock('(max-width: 639px), (orientation: portrait) and (max-width: 759px)', lanesStart);
 const forced = mediaBlock('(forced-colors: active)', lanesStart);
 const outsidePhone = lanesCss.replace(phone, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -190,7 +190,7 @@ describe('the slim empty slots', () => {
   it('drops the empty slot\'s 110px minimum on the phone only, so it takes its partner card\'s height', () => {
     // The phone's day grid is the `.wf-hstrip` that holds "The phone transpose"; find that block, not the first one.
     const transpose = css.indexOf('The phone transpose');
-    const block = mediaBlock('(max-width: 639px)', css.lastIndexOf('@media', transpose));
+    const block = mediaBlock('(max-width: 639px), (orientation: portrait) and (max-width: 759px)', css.lastIndexOf('@media', transpose));
     expect(block).toContain('The phone transpose');
     expect(block).toContain('.wf-hstrip > .wf-hgap { min-height: 0; }');
     // Stretch is the point: the slot must not be top-aligned on the phone.
@@ -219,8 +219,8 @@ describe('the slim empty slots', () => {
     expect(ruleBody('.wf-hstrip-rows .wf-hcards > .wf-hc-away')).toContain('align-self: start;');
     // Desktop / tablet only: it is declared in no phone block.
     let from = 0;
-    while (css.indexOf('@media (max-width: 639px) {', from) !== -1) {
-      const block = mediaBlock('(max-width: 639px)', from);
+    while (css.indexOf('@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {', from) !== -1) {
+      const block = mediaBlock('(max-width: 639px), (orientation: portrait) and (max-width: 759px)', from);
       expect(block).not.toContain(selector);
       from = css.indexOf(block, from) + block.length;
     }

@@ -142,7 +142,7 @@ export default function DayTooltip({ tip, width, height, compact = false, clip =
       ref={ref}
       id={DAY_TOOLTIP_ID}
       role="tooltip"
-      className="pointer-events-none absolute left-(--tip-x) top-(--tip-y) z-20 w-max max-w-[260px] max-[639px]:max-w-(--tip-w) rounded-lg border border-line bg-surface px-3 py-2 text-row leading-4 text-ink shadow-lg"
+      className="pointer-events-none absolute left-(--tip-x) top-(--tip-y) z-20 w-max max-w-[260px] phone:max-w-(--tip-w) rounded-lg border border-line bg-surface px-3 py-2 text-row leading-4 text-ink shadow-lg"
       data-testid="scheduler-day-tooltip"
     >
       <div className="font-medium" data-testid="scheduler-tip-name">{content.name}</div>

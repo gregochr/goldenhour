@@ -479,6 +479,6 @@ describe('spot rows for keyboard and screen reader users', () => {
   it('give the row buttons a 44px minimum width on a phone', async () => {
     await edit();
 
-    expect(byId('location-edit-parking-spot-0-up').className).toContain('max-[639px]:min-w-11');
+    expect(byId('location-edit-parking-spot-0-up').className).toContain('phone:min-w-11');
   });
 });

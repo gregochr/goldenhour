@@ -21,8 +21,8 @@ describe('ConfirmDialog', () => {
 
   it('gives both buttons a 44px minimum height on a phone only', () => {
     render(<ConfirmDialog {...defaults} />);
-    expect(screen.getByTestId('confirm-dialog-cancel')).toHaveClass('max-[639px]:min-h-11');
-    expect(screen.getByTestId('confirm-dialog-confirm')).toHaveClass('max-[639px]:min-h-11');
+    expect(screen.getByTestId('confirm-dialog-cancel')).toHaveClass('phone:min-h-11');
+    expect(screen.getByTestId('confirm-dialog-confirm')).toHaveClass('phone:min-h-11');
   });
 
   it('renders children between message and buttons', () => {
