@@ -5,6 +5,66 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.47.0] - 2026-12-28
+
+### Changed — the window cards no longer carry a ranking mean that nothing read
+
+The This week cards still carried the region mean for an ordering control that had been removed. It and its helpers are
+gone, and comments that quoted star wording the screen no longer prints are corrected. Nothing on screen changes.
+
+### Changed — This week, Find and Plan a shoot speak words instead of stars
+
+This week's cards no longer print a region average. Beside the word they say how many places are worth it in the region
+counted, "23 of 38 places in Northumberland", or "23/38" beside "Worth it" on a narrow card. The best place, the week's best, Your places, watched dates, the area sheet and
+Find say Standout, Worth it, Maybe or Poor, each with its mark. A quiet day reads "nothing better than Poor", the line
+of what changed says "improving" or "slipping", and the rating filter offers Any, Maybe and up, and Worth it.
+
+Plan a shoot now compares the word, not the number: a move from 1 to 2 stars is no change, gaining or losing Standout is
+one, and a reason is given only when the word itself changed. Aurora and dark-sky nights, past days, your own ratings
+and the change graph keep stars.
+
+### Changed — the Terms say "ratings" and "readings", not "star ratings" and "scores"
+
+Owner-approved wording in the website's Terms, matching the app's move to Worth it, Maybe and Poor: "ratings" for
+"star ratings", and "Red Sky and Golden Hour readings" for "scores". No term changes.
+
+### Changed — Red Sky, Golden Hour and the tide are words on the place card
+
+The place card no longer draws Red Sky, Golden Hour and Tide match as bars with a number out of 100. Red Sky and Golden
+Hour read Strong, Moderate or Weak, cut where the map's colour scale turns to 4 and 3, and the tide reads Good or Off
+beside its usual phrase, whenever the tide at that place is known. The two lines sit directly under the verdict, in the
+phone sheet's first view too. Where they seem to disagree with the rating (a poor place with a strong sky word, or a good
+one with two weak ones), the written summary comes up beside them. The guide, FAQ and home page say the same.
+
+### Changed — This week only calls a move of half a star or more
+
+The line under This week's cards said a region was "improving" or "slipping" for any change that did not round to zero,
+down to 0.1 of a star. A change now has to be at least half a star either way (at one decimal place), and when nothing
+has moved that far there is no line. The guide's sentence about it says where it is and when it appears.
+
+### Changed — the map speaks words instead of stars for sunrise and sunset
+
+On the map, a sunrise or sunset ahead now reads Standout, Worth it, Maybe or Poor, each with its own mark that differs
+by shape as well as colour: on the place labels, the place card, its row of days, the region and window lists, the
+header and the List. The rating filter offers Any, Maybe and up, and Worth it. The card names the tide when it cost a
+place its word, and "How it's changed" reports a change of word, gently for a single step. Aurora and dark-sky nights,
+past days and the change graph keep stars.
+
+The header names the best place first ("best: Bamburgh (Standout)"), a slide of one star at a time names where it began
+("down from Worth it since last night"), and a list opened from the map holds only the places the map can show.
+
+A place that is only photographed at sunset is no longer counted among a region's places at sunrise.
+
+### Fixed — a smoke test that could fail on timing
+
+The browser test for the plan page on a folding phone now waits for the closed map to finish with the browser history before it reloads the page. A release deploy failed once on that race.
+
+### Changed — Ask's pick cards and the public guide say Worth it, Maybe and Poor
+
+Ask's picks for a sunrise or sunset now show a mark and a word instead of stars, on the card, on the map and to a screen
+reader, and the follow-up questions ask in the same words. Night-sky picks keep their stars. The guide, FAQ and home page
+now describe ratings in words, explain Standout, and say where stars remain.
+
 ## [v2.46.1] - 2026-12-28
 
 ### Docs — the places that keep their stars get a second look
