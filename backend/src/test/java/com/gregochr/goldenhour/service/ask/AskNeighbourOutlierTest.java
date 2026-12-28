@@ -164,7 +164,7 @@ class AskNeighbourOutlierTest {
 
     @Test
     @DisplayName("the thread rules permit one explanation of a held-back place and forbid calling it low, "
-            + "poor or unreliable or quoting its star - and a fresh question's prompt never carries them")
+            + "poor or unreliable or quoting its rating - and a fresh question's prompt never carries them")
     void promptRule_namesHeldBack() {
         String rules = AskPromptBuilder.THREAD_RULES.replaceAll("\\s+", " ");
         AskPromptBuilder builder = new AskPromptBuilder();
@@ -172,7 +172,7 @@ class AskNeighbourOutlierTest {
         assertThat(rules)
                 .contains("say only that a held-back place is not being suggested because its rating is "
                         + "out of line with the places beside it")
-                .contains("never call it low, poor or unreliable, and do not quote its star");
+                .contains("never call it low, poor or unreliable, and do not quote its rating");
         assertThat(builder.systemPrompt(TODAY, AskScope.ALL, null, true, false))
                 .doesNotContain("held back").doesNotContain("held-back");
         assertThat(builder.systemPrompt(TODAY, AskScope.ALL, null, true, true))

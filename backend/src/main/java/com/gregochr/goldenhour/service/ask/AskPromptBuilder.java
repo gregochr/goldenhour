@@ -117,7 +117,8 @@ public class AskPromptBuilder {
             not rank them. The figures are for the places returned only: never call one the fieriest, or \
             the whole window fiery or soft. A pick's why may quote Red Sky N as its sky fact. Leave the \
             figures out of a where-question ("best place for golden hour?"). To compare earlier picks' \
-            light in a follow-up, call rank_spots again.
+            light in a follow-up, call rank_spots again. Red Sky and Golden Hour are not ratings: keep \
+            them as figures.
             - For a tide question about a named place (is the tide right, aligned, correct, good, does it \
             work), call look_up_place, then in the same turn get_hot_topics with types KING_TIDE and \
             SPRING_TIDE and limit 2. Lead with whether the tide suits: it suits only when tideAligned is \
@@ -145,7 +146,7 @@ public class AskPromptBuilder {
             - Tool results rate places from 1 to 5. In everything you write about a sunrise or sunset, give a \
             rating in words, never as a star or a number: 5 is "%s", 4 is "%s", 3 is "%s", 1 and 2 are "%s". \
             That holds for the summary and every "why", even when the question or an earlier answer uses stars. \
-            Counts of places and the Red Sky and Golden Hour figures are not ratings: keep those as figures. Only \
+            Counts of places are not ratings: keep those as figures. Only \
             a night figure (astroStars, auroraStars) is written with stars, as 4★.
             """.formatted(AskVerdictWords.phrase(5), AskVerdictWords.phrase(4), AskVerdictWords.phrase(3),
                     AskVerdictWords.phrase(1));
