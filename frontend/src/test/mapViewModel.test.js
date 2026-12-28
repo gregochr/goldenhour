@@ -557,12 +557,18 @@ describe('addAskPickSpots', () => {
     });
   });
 
-  it('marks a night pick\'s chip as a night, and names a multi-rank one in stars', () => {
+  it('tells a chip the shown pick\'s own kind, and words a multi-rank name by it', () => {
     const spots = [];
-    const askPicks = [pick(1, { night: true }), pick(2, { night: true })];
+    const astro = { targetType: 'ASTRO', night: true, rating: 5 };
+    const askPicks = [pick(1, astro), pick(2, { targetType: 'AURORA', night: true, rating: 5 })];
     addAskPickSpots(spots, { askPicks, askSelectedRank: null, locations: askLocations, spotOf });
-    expect(spots[0].askPick.night).toBe(true);
-    expect(spots[0].askPick.label).toBe('Ask picks 1, 2, Alnwick, win1, 2 stars: label1; label2');
+    expect(spots[0].askPick.eventType).toBe('ASTRO');
+    expect(spots[0].askPick.label).toBe('Ask picks 1, 2, Alnwick, win1, Worth it: label1; label2');
+
+    const chosen = [];
+    addAskPickSpots(chosen, { askPicks, askSelectedRank: 2, locations: askLocations, spotOf });
+    expect(chosen[0].askPick.eventType).toBe('AURORA');
+    expect(chosen[0].askPick.label).toBe('Ask picks 1, 2, Alnwick, win1, Worth it, Standout: label1; label2');
   });
 
   it('draws one chip per place for picks that name different places', () => {
