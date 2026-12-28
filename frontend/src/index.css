@@ -2773,8 +2773,10 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 /* How many places are worth it, beside the verdict word (verdict-words-plan.md R3): "· 23 of 38 places" where the card
    has room, "23/38" where it has not (the `wf-card` query below). It QUALIFIES the word and must not compete with it:
    a size down (10px), regular weight, SECONDARY ink, which clears AA on all six card grounds. It takes no verdict hue,
-   so the word stays the only coloured thing in the row. ⚠️ ONE LINE: `flex: none`, so if anything gives it is the
-   word, which ellipsises; a wrapped row would push every row below it out of alignment across the card grid. */
+   so the word stays the only coloured thing in the row. ⚠️ ONE LINE: the row keeps one row's height, or every row
+   below it falls out of alignment across the card grid. Value column measured in Chromium: 73.6px (320), 93.6 (360),
+   108.6 (390), 138.3 (docked 1024), 231.6 (640), 256.3 (1024) and 285.6 (1440); "Worth it" is 40.9px, "23/38" 28.8
+   and "112/204" 41.3. */
 .wf-hc-count {
   flex: none;
   display: flex;
