@@ -34,14 +34,14 @@ function row(phrase) {
 /** Bullet prefix on the landing card -> distinctive phrases of every hub table row the bullet advertises. */
 const LITE_MAP = {
   'Sunrise and sunset forecasts': ['verdicts and the forecast map'],
-  'Star ratings for up to 3': ['Star ratings (Lite'],
+  'Ratings for up to 3': ['Ratings (Lite'],
   'Compare the coming days': ['This week:'],
   'Plan around notable events': ['Further ahead:'],
   'Mist, cloud inversions': ['Hot topics:'],
   'Met Office weather warnings': ['Met Office weather warnings'],
 };
 const PRO_MAP = {
-  'Full regional coverage': ['Star ratings (Lite', 'Best-bet recommendations'],
+  'Full regional coverage': ['Ratings (Lite', 'Best-bet recommendations'],
   'Red Sky and Golden Hour': ['Red Sky and Golden Hour'],
   'See how a forecast has changed': ['How a forecast has changed'],
   'Preferred tides matched': ['Tide at the light'],
@@ -50,7 +50,7 @@ const PRO_MAP = {
   'Ask PhotoCast': ['Ask PhotoCast'],
   'Aurora forecasts': ['Aurora forecasts'],
 };
-const STAR_RATINGS = 'Star ratings (Lite';
+const RATINGS = 'Ratings (Lite';
 
 function phrasesFor(bullet, map) {
   const key = Object.keys(map).find((k) => bullet.startsWith(k));
@@ -67,17 +67,17 @@ describe('landing pricing cards against the guide hub table', () => {
       phrasesFor(b, LITE_MAP).forEach((p) => {
         const r = row(p);
         expect(r.lite, `${b} -> ${p}`).toBe('✓');
-        if (p === STAR_RATINGS) expect(r.feature).toContain('up to three');
+        if (p === RATINGS) expect(r.feature).toContain('up to three');
       });
     });
   });
 
-  it('matches every Pro bullet to rows whose Pro cell is a tick, Lite a dash bar the star ratings', () => {
+  it('matches every Pro bullet to rows whose Pro cell is a tick, Lite a dash bar the ratings', () => {
     pro.forEach((b) => {
       phrasesFor(b, PRO_MAP).forEach((p) => {
         const r = row(p);
         expect(r.pro, `${b} -> ${p}`).toBe('✓');
-        if (p === STAR_RATINGS) {
+        if (p === RATINGS) {
           expect(r.lite, b).toBe('✓');
           expect(r.feature).toContain('up to three');
         } else {
