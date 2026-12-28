@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import { focusPill } from '../../utils/focusPill.js';
 import { MapBestBetPanel } from './MapBestBetWhy.jsx';
 import MapRegionPanel from './MapRegionPanel.jsx';
 import MapWindowPanel from './MapWindowPanel.jsx';
@@ -88,7 +89,7 @@ function RegionLevel({ activeMapEvent, region }) {
       // and the sheet handoff missed it: `jumpToRegion` ends with `setOpenMapMenu(null)`,
       // so the pressed button goes with the panel and focus falls to `<body>`. Same
       // survivor, same reason.
-      onZoomToRegion={(name) => { region.winPillRef.current?.focus(); region.onJumpToRegion(name); }}
+      onZoomToRegion={(name) => { focusPill(region.winPillRef.current); region.onJumpToRegion(name); }}
       onSelectLocation={region.onSelectLocation}
     />
   );

@@ -200,3 +200,140 @@ test('a Lite reader reaches the sub-region button in the split without opening M
     return b.y + b.height - m.y;
   }).toBeLessThanOrEqual(0);
 });
+
+// A warning is the case that once looped the renders in the compact shape (the fade's mark changed the box's size).
+for (const warned of [false, true]) {
+  test(`a short phone gets one header line and a card with its buttons, ${warned ? 'with' : 'without'} a warning`, async ({ page }) => {
+    test.setTimeout(90_000);
+    if (warned) await serveWarning(page);
+    await page.setViewportSize(CLOSED);
+    await loginAndWaitForForecast(page, 'pro');
+    await openMapView(page, 0, { plain: true });
+    await visibleChips(page).first().click();
+    await expect(card(page).getByTestId('map-callout-warnings')).toHaveCount(warned ? 1 : 0);
+    const header = page.getByTestId('map-screen-header');
+    await expect.poll(async () => (await header.boundingBox()).height).toBeLessThanOrEqual(64);
+    await expect(page.getByTestId('wf-win-control').getByTestId('wf-win-next')).toBeHidden();
+    // The verdict sits wholly above the buttons (the ⌄ is in the head here, so it is no floor to measure to).
+    const [verdict, buttons] = [
+      await card(page).getByTestId('map-callout-verdict').boundingBox(), await card(page).locator('.wf-callout-actions').boundingBox(),
+    ];
+    expect(verdict.y + verdict.height).toBeLessThanOrEqual(buttons.y);
+    await expect(card(page).getByTestId('map-callout-go')).toBeInViewport({ ratio: 1 });
+    const more = page.getByTestId('map-sheet-more');
+    const square = await more.boundingBox();
+    expect([Math.round(square.width), Math.round(square.height)]).toEqual([44, 44]);
+    // 200px of map for a card without + Plan, 180 with it (plan §5, acceptance).
+    const [head, sheet] = [await header.boundingBox(), await card(page).boundingBox()];
+    expect(sheet.y - (head.y + head.height)).toBeGreaterThanOrEqual(warned ? 150 : 180);
+    await page.getByTestId('wf-win-pull').click();
+    await expect(page.getByTestId('wf-win-pulldown')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    // Closing the card gives the picker row back.
+    await page.getByTestId('map-callout-close').click();
+    await expect(page.getByTestId('wf-win-next')).toBeVisible();
+  });
+}
+
+const SMALLEST = { width: 320, height: 568 };
+
+/** The window row and the verdict are inside the first view's middle, not cut off or faded. */
+async function expectHeadWhole(page, at) {
+  await expect.poll(async () => {
+    const middle = await card(page).locator('.wf-psheet-first').boundingBox();
+    const verdict = await card(page).getByTestId('map-callout-verdict').boundingBox();
+    return verdict.y + verdict.height - (middle.y + middle.height);
+  }, { message: at }).toBeLessThanOrEqual(0.5);
+}
+
+// A past window: the rating block takes the squeeze. The admin's is taller (the list of everyone's ratings).
+for (const who of ['pro', 'admin']) {
+  test(`a short phone keeps a past window's verdict whole above "How was it?", ${who}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize(CLOSED);
+    await loginAndWaitForForecast(page, who);
+    await openMapView(page, 0, { plain: true });
+    await visibleChips(page).first().click();
+    const rating = card(page).getByTestId('outcome-rating-block');
+    for (let i = 0; i < 4 && !(await rating.count()); i += 1) {
+      await card(page).getByTestId('map-callout-window-prev').click();
+    }
+    await expect(rating).toBeAttached();
+    for (const size of [CLOSED, SMALLEST]) {
+      await page.setViewportSize(size);
+      await expectHeadWhole(page, `${size.width}x${size.height}`);
+    }
+  });
+}
+
+/** Coniston Old Man as an unrated wildlife hide with a day's hourly comfort rows. */
+async function serveHide(page) {
+  const hide = (name) => name?.startsWith('Coniston');
+  await page.route('**/api/locations', async (route) => {
+    const served = await (await route.fetch()).json();
+    return route.fulfill({ json: served.map((l) => (hide(l.name) ? { ...l, locationType: ['WILDLIFE'] } : l)) });
+  });
+  await page.route('**/api/forecast**', async (route) => {
+    const rows = await (await route.fetch()).json();
+    if (!Array.isArray(rows)) return route.fulfill({ json: rows });
+    const days = new Map(rows.filter((r) => hide(r.locationName)).map((r) => [r.targetDate, r]));
+    const hourly = [...days.values()].flatMap((r) => Array.from({ length: 16 }, (_, h) => ({
+      ...r,
+      targetType: 'HOURLY',
+      rating: null,
+      solarEventTime: `${r.targetDate}T${String(h + 7).padStart(2, '0')}:00:00`,
+      temperatureCelsius: 5,
+      apparentTemperatureCelsius: 2,
+      windSpeed: 6,
+      windDirection: 270,
+      precipitationProbabilityPercent: 40,
+    })));
+    const unrated = rows.map((r) => (hide(r.locationName) ? { ...r, rating: null, summary: null } : r));
+    return route.fulfill({ json: [...unrated, ...hourly] });
+  });
+  await page.route('**/api/briefing/evaluate/scores**', async (route) => {
+    const served = await (await route.fetch()).json();
+    return route.fulfill({ json: served.filter((r) => !hide(r.locationName)) });
+  });
+}
+
+test('a warned wildlife hide on a short phone shows the warning on one line and a comfort line', async ({ page }) => {
+  test.setTimeout(90_000);
+  await serveWarning(page);
+  await serveHide(page);
+  await page.setViewportSize(CLOSED);
+  await loginAndWaitForForecast(page, 'pro');
+  await openPlaceFromFind(page, 'Coniston Old Man');
+  await expect(card(page).getByTestId('map-callout-hide-note')).toBeAttached();
+  for (const size of [CLOSED, SMALLEST]) {
+    await page.setViewportSize(size);
+    await expect.poll(async () => {
+      const middle = await card(page).locator('.wf-psheet-first').boundingBox();
+      const line = await card(page).getByTestId('map-callout-comfort-line').first().boundingBox();
+      return line.y + line.height - (middle.y + middle.height);
+    }, { message: `${size.width}x${size.height}` }).toBeLessThanOrEqual(0.5);
+  }
+});
+
+test('with the card capped under a warning, the place rests in the gap; the header ⌄ takes a 44px press', async ({ page }) => {
+  test.setTimeout(90_000);
+  await serveWarning(page);
+  await page.setViewportSize(CLOSED);
+  await loginAndWaitForForecast(page, 'pro');
+  await openMapView(page, 0, { plain: true });
+  await visibleChips(page).first().click();
+  await expect(card(page).getByTestId('map-callout-warnings')).toHaveCount(1);
+  const strip = page.getByTestId('wf-map-chrome-tl').getByTestId('warning-footer');
+  await expect.poll(async () => {
+    const ring = await page.locator('.wf-selmk').boundingBox();
+    const above = await strip.boundingBox();
+    const sheet = await card(page).boundingBox();
+    const middle = ring.y + ring.height / 2;
+    return middle > above.y + above.height && middle < sheet.y ? 'clear' : `ring ${middle}, ${above.y + above.height} to ${sheet.y}`;
+  }).toBe('clear');
+  const pull = await page.getByTestId('wf-win-pull').boundingBox();
+  const [x, y] = [pull.x + pull.width / 2, pull.y + pull.height / 2];
+  const hits = await page.evaluate((points) => points.map(([px, py]) => document.elementFromPoint(px, py)
+    ?.closest('[data-testid="wf-win-pull"]') != null), [[x - 21.5, y], [x + 21.5, y], [x, y - 21.5], [x, y + 21.5]]);
+  expect(hits).toEqual([true, true, true, true]);
+});
