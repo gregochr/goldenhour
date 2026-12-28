@@ -99,7 +99,7 @@ class AskThreadContextStepsTest {
 
         assertThat(lines(snapshot, ASTRO)).containsExactly(
                 "1. Whitby (Coast) · locationId 1 · windowId " + ASTRO
-                        + " · tonight astro · 5★ · Bortle 2 · Clear skies · 30 min from home");
+                        + " · tonight astro · rated 5 · Bortle 2 · Clear skies · 30 min from home");
     }
 
     @Test
@@ -109,7 +109,7 @@ class AskThreadContextStepsTest {
         AskSnapshot snapshot = nightsOnly(null, astroNight(TONIGHT, spot(null, longLine, null, null, null)));
 
         assertThat(lines(snapshot, ASTRO)).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + ASTRO + " · tonight astro · 5★ · "
+                "1. Whitby (Coast) · locationId 1 · windowId " + ASTRO + " · tonight astro · rated 5 · "
                         + AskTools.cap(longLine, AskTools.CLEAR_SKY_CAP));
         assertThat(lines(snapshot, ASTRO).getFirst()).doesNotContain(longLine);
     }
@@ -120,7 +120,7 @@ class AskThreadContextStepsTest {
         AskSnapshot snapshot = nightsOnly(null, auroraNight(TONIGHT, spot(null, "Clear skies", null, null, null)));
 
         assertThat(lines(snapshot, AURORA)).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + AURORA + " · tonight aurora · 4★");
+                "1. Whitby (Coast) · locationId 1 · windowId " + AURORA + " · tonight aurora · rated 4");
     }
 
     @Test
@@ -129,7 +129,7 @@ class AskThreadContextStepsTest {
         AskSnapshot snapshot = nightsOnly(null, auroraNight(TONIGHT, spot(null, null, null, "SEVERE", null)));
 
         assertThat(lines(snapshot, AURORA)).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + AURORA + " · tonight aurora · 4★ · alert severe");
+                "1. Whitby (Coast) · locationId 1 · windowId " + AURORA + " · tonight aurora · rated 4 · alert severe");
     }
 
     @Test
@@ -138,7 +138,7 @@ class AskThreadContextStepsTest {
         AskSnapshot snapshot = nightsOnly(null, auroraNight(TONIGHT, spot(null, null, null, null, 5.25)));
 
         assertThat(lines(snapshot, AURORA)).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + AURORA + " · tonight aurora · 4★ · max Kp 5.3");
+                "1. Whitby (Coast) · locationId 1 · windowId " + AURORA + " · tonight aurora · rated 4 · max Kp 5.3");
     }
 
     @Test
@@ -149,10 +149,10 @@ class AskThreadContextStepsTest {
         AskSnapshot everything = nightsOnly(null, auroraNight(TONIGHT, spot(4, null, "Bright", "MODERATE", 6.0)));
 
         assertThat(lines(summaryOnly, AURORA)).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + AURORA + " · tonight aurora · 4★ · "
+                "1. Whitby (Coast) · locationId 1 · windowId " + AURORA + " · tonight aurora · rated 4 · "
                         + AskTools.cap(longSummary, AskTools.NIGHT_SUMMARY_CAP));
         assertThat(lines(everything, AURORA)).containsExactly(
                 "1. Whitby (Coast) · locationId 1 · windowId " + AURORA
-                        + " · tonight aurora · 4★ · Bortle 4 · alert moderate · max Kp 6.0 · Bright");
+                        + " · tonight aurora · rated 4 · Bortle 4 · alert moderate · max Kp 6.0 · Bright");
     }
 }

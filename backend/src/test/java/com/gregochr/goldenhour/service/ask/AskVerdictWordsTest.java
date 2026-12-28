@@ -76,6 +76,22 @@ class AskVerdictWordsTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"ASTRO, 5, Worth it", "ASTRO, 4, Worth it", "ASTRO, 3, Maybe", "ASTRO, 2, Poor",
+        "AURORA, 5, Worth it (Standout)", "AURORA, 4, Worth it", "SUNRISE, 5, Worth it (Standout)",
+        "SUNSET, 5, Worth it (Standout)"})
+    @DisplayName("a rating is phrased by its kind of window: only an astro 5 loses Standout")
+    void phrasesByKind(AskWindowKind kind, int rating, String phrase) {
+        assertThat(AskVerdictWords.phrase(rating, kind)).isEqualTo(phrase);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 6})
+    @DisplayName("a rating off the scale is refused, for an astro night too")
+    void refusesARatingOffTheScaleByKind(int rating) {
+        assertThatIllegalArgumentException().isThrownBy(() -> AskVerdictWords.phrase(rating, AskWindowKind.ASTRO));
+    }
+
+    @ParameterizedTest
     @ValueSource(ints = {0, 6})
     @DisplayName("a rating off the scale is refused")
     void refusesARatingOffTheScale(int rating) {

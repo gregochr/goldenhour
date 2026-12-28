@@ -139,17 +139,17 @@ public class AskPromptBuilder {
             """;
 
     /**
-     * How an answer writes a sunrise or sunset rating. The model still reasons over the numbers the tools return;
-     * only what the reader is shown is in words. Night figures keep their stars.
+     * How an answer writes a rating, by day or night. The model still reasons over the numbers the tools return;
+     * only what the reader is shown is in words. An astro 5 is never Standout.
      */
     static final String RATING_WORDS_RULE = """
-            - Tool results rate places from 1 to 5. In everything you write about a sunrise or sunset, give a \
-            rating in words, never as a star or a number: 5 is "%s", 4 is "%s", 3 is "%s", 1 and 2 are "%s". \
-            That holds for the summary and every "why", even when the question or an earlier answer uses stars. \
-            Counts of places are not ratings: keep those as figures. Only \
-            a night figure (astroStars, auroraStars) is written with stars, as 4★.
+            - Tool results rate places from 1 to 5. In everything you write about a sunrise, a sunset or a night, \
+            give a rating in words, never as a star or a number: 5 is "%s", 4 is "%s", 3 is "%s", 1 and 2 are \
+            "%s". An astroStars rating of 5 is only "%s", never Standout. That holds for the summary and every \
+            "why", even when the question or an earlier answer uses stars. Counts of places are not ratings: \
+            keep those as figures.
             """.formatted(AskVerdictWords.phrase(5), AskVerdictWords.phrase(4), AskVerdictWords.phrase(3),
-                    AskVerdictWords.phrase(1));
+                    AskVerdictWords.phrase(1), AskVerdictWords.phrase(5, AskWindowKind.ASTRO));
 
     /** The rules every conversation runs under. */
     static final String RULES = """
@@ -215,7 +215,8 @@ public class AskPromptBuilder {
             aurora is visible without an auroraStars figure for that place and night. When a result \
             says aurora ratings are a Pro feature, say so in one clause. A night pick's "why" quotes \
             the clearSky and Bortle facts the tool returned, and the pick is at the window id of the \
-            figure it cites: astroWindowId for the sky, auroraWindowId for the northern lights.
+            figure it cites: astroWindowId for the sky, auroraWindowId for the northern lights. A rating says how \
+            good a place would be, never that aurora will be seen.
             - For a general "best" question lead with the window list_windows marks bestBet, when \
             it is in scope: its pick comes first, named as the forecast's pick even when that window \
             is a stay-home one, and any exceptions worth going to on other windows follow as exceptions. If \
@@ -289,7 +290,7 @@ public class AskPromptBuilder {
             to rank earlier options, submit them as the picks, best first, as many as three.
             A follow-up about the windows themselves ("so is it a stay-home weekend?", "how does \
             Sunday look?") calls list_windows again.
-            Never use emoji or symbols in the summary, apart from the ★ of a night figure.
+            Never use emoji or symbols in the summary.
             An earlier place the message lists as no longer in the forecast, or outside the area, \
             cannot be a pick: say so in the summary when it bears on the question. An earlier \
             place the message lists as held back is not offered: if it bears on the question, say only \
