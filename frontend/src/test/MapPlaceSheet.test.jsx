@@ -223,6 +223,28 @@ describe('the two views', () => {
     expect(screen.getAllByTestId('map-callout-reason')).toHaveLength(1);
   });
 
+  it('prints the Pro words in the first view, once, through both views', async () => {
+    await mount({
+      userRole: 'PRO_USER',
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: DATE, targetType: 'SUNSET', goldenHourPotential: 90,
+      }]),
+    });
+    const words = () => screen.getByTestId('map-callout-scores');
+    expect(words()).toHaveTextContent('Golden Hour Strong');
+    fireEvent.click(more());
+    expect(rest()).not.toContainElement(words());
+    expect(screen.getAllByTestId('map-callout-scores')).toHaveLength(1);
+  });
+
+  it('keeps a Lite reader\'s Pro door out of the first view', async () => {
+    await mount({ userRole: 'LITE_USER' });
+    const door = () => screen.queryByTestId('map-callout-scores-door');
+    expect(door()).toBeNull();
+    fireEvent.click(more());
+    expect(rest()).toContainElement(door());
+  });
+
   it('moves focus from inside the rest to the grabber when it collapses', async () => {
     await mount();
     fireEvent.click(more());

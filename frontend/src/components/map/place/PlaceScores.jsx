@@ -21,32 +21,30 @@ Word.propTypes = {
   testId: PropTypes.string.isRequired,
 };
 
+/** What a Lite reader gets where Pro reads the words: one door, never a blur. */
+export function PlaceScoresDoor() {
+  return (
+    <div className="wf-place-scores" data-testid="map-callout-scores-door">
+      <ProUpsellDoor
+        label={SCORES_UPSELL_LABEL}
+        heading={SCORES_UPSELL_HEADING}
+        body={SCORES_UPSELL_BODY}
+        testIdPrefix="wf-scores-upsell"
+        guide={{ section: 'fiery' }}
+      />
+    </div>
+  );
+}
+
 /**
- * The Pro block of the card, in words: Red Sky and Golden Hour, and on the coast the tide with its served fit phrase.
- * A Lite reader gets one Pro door in their place, never a blur.
+ * The Pro words, under the verdict: Red Sky and Golden Hour, and on the coast the tide with its served fit phrase.
  *
  * @param {object} props
  * @param {?number} [props.fiery] the served Red Sky score, 0 to 100
  * @param {?number} [props.golden] the served Golden Hour score, 0 to 100
  * @param {?object} [props.tide] the tide-alignment fact, or null
- * @param {boolean} [props.locked] offer the Lite door instead
  */
-export default function PlaceScores({
-  fiery = null, golden = null, tide = null, locked = false,
-}) {
-  if (locked) {
-    return (
-      <div className="wf-place-scores" data-testid="map-callout-scores-door">
-        <ProUpsellDoor
-          label={SCORES_UPSELL_LABEL}
-          heading={SCORES_UPSELL_HEADING}
-          body={SCORES_UPSELL_BODY}
-          testIdPrefix="wf-scores-upsell"
-          guide={{ section: 'fiery' }}
-        />
-      </div>
-    );
-  }
+export default function PlaceScores({ fiery = null, golden = null, tide = null }) {
   const sky = [
     { label: 'Red Sky', word: scoreWord(fiery, 'fiery'), testId: 'map-callout-fiery' },
     { label: 'Golden Hour', word: scoreWord(golden, 'golden'), testId: 'map-callout-golden' },
@@ -84,5 +82,4 @@ PlaceScores.propTypes = {
   fiery: PropTypes.number,
   golden: PropTypes.number,
   tide: PropTypes.shape({ good: PropTypes.bool, fitPhrase: PropTypes.string }),
-  locked: PropTypes.bool,
 };

@@ -4732,14 +4732,16 @@
 .wf-psheet[data-compact][data-view='first'] .wf-psheet-foot:has(> .wf-rate) {
   min-height: 44px;
 }
-/* Tight, and a warning is its chip's line: its credit and a hide's "never scored" follow the comfort lines. */
-.wf-psheet[data-compact][data-view='first'] .wf-psheet-first {
+/* Tight (compact, or the Pro words above the warning), and a warning is its chip's line: its credit and a hide's "never
+   scored" follow the rest of the first view. */
+.wf-psheet:is([data-compact], :has(.wf-place-words))[data-view='first'] .wf-psheet-first {
   gap: 4px;
 }
-.wf-psheet[data-compact][data-view='first'] .wf-psheet-first [data-testid="warning-strip"] {
+.wf-psheet:is([data-compact], :has(.wf-place-words))[data-view='first'] .wf-psheet-first [data-testid="warning-strip"] {
   display: contents;
 }
-.wf-psheet[data-compact][data-view='first'] .wf-psheet-first :is([data-testid="warning-footer"], .wf-callout-hide) {
+.wf-psheet:is([data-compact], :has(.wf-place-words))[data-view='first']
+  .wf-psheet-first :is([data-testid="warning-footer"], .wf-callout-hide) {
   flex: none;
   order: 1;
 }
@@ -5459,7 +5461,6 @@
 .wf-place-scores {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 .wf-place-cond {
   display: flex;

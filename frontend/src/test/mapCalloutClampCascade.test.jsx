@@ -57,6 +57,12 @@ describe('the phone place sheet\'s two views (one-place-card-plan.md section 4)'
     expect(declared('.wf-psheet', 'bottom')).toBe('var(--psh, 74px)');
   });
 
+  it('gives the first view more height only where a warning sits under the Pro words', () => {
+    const roomier = '.wf-psheet:where(:not([data-view=\'full\'], [data-compact]):has([data-testid="map-callout-scores"]))'
+      + ':has([data-testid="map-callout-warnings"])';
+    expect(declared(roomier, 'max-height')).toBe(`max(${Math.round(SHEET_FIRST_VIEW_SHARE * 100)}%, 380px)`);
+  });
+
   it('puts the squeeze on the body alone, which is always rendered', () => {
     expect(declared('.wf-psheet > :not(.wf-callout-body)', 'flex')).toBe('none');
     expect(declared('.wf-callout-body', 'overflow-y')).toBe('auto');

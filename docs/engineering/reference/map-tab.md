@@ -241,11 +241,11 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   (`topicIndex`) by exact type and label, over all matches, and kept only when a match names the place in
   `locationNames`, or when there is no match or a match lists no places. Place, not region: two places in one region
   can differ. Accepted: the backend narrows inversion (the day's strongest tier) and bluebell (the top two regions)
-  lists, so a lesser qualifying place loses that topic on its card, as in the map's topic marks), the written why as a paragraph or the best-bet section, the Pro words (`PlaceScores`, no bars or numbers,
+  lists, so a lesser qualifying place loses that topic on its card, as in the map's topic marks), the written why as a paragraph or the best-bet section. The Pro words (`PlaceScores`, directly under the verdict in both parents and in the sheet's first view at every size, no bars or numbers,
   `verdict-words-plan.md` R4, R5: one line `Red Sky Strong · Golden Hour Moderate`, cut at 4 and 3 on the colour
   scale by `scoreWord`, and one `Tide Good`/`Off` from the served `tideGood` with the served `fitPhrase` whole on it,
-  nothing where unknown; Lite gets one `ProUpsellDoor`). Where `scoresClash` holds (a Poor place with a Strong word,
-  a Worth it place with both Weak) the place's own summary is drawn in the first view instead, directly after any
+  nothing where unknown; a Lite reader gets one `ProUpsellDoor`, `PlaceScoresDoor`, after the written why, never in the first view). Where `scoresClash` holds (a Poor place with a Strong word,
+  a Worth it place with both Weak) the place's own summary is drawn under the words instead, directly after any
   warning, and nowhere else (R7; never the region's gloss, and a Lite reader has no words to clash). Then light times, the eclipse
   line, one conditions box (the sky symbol and word only for rain, showers, drizzle, sleet, snow, thunder, fog or mist,
   then one weather line from the slot and the served detail badges; the detail is fetched
@@ -541,20 +541,20 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
   judged with the frame, cover and position of that measure (a `moveend` refreshes the position), so a place the reader
   panned away is left alone. **A late top chrome** (a weather warning answered after the pan) has the pan worked out
   again from where the place was before it, so both arrival orders end alike; only until the reader presses, keys or
-  wheels anywhere in the map view, header included (`MapTouchWatch`), and only while the place is still where the pan left it. In the compact shape the first view's middle fades at its foot, only while more lies below (`data-cut`, set by `SheetBody`; the rule may only paint, or the mark flips and loops the renders). **Compact** (`COMPACT_QUERY`, `foldable-layout-plan.md` §5): under 620px tall and not split, the header is one line while a place is open, the picker row hidden (`focusPill` falls back to the pane), the pull-down and window menu closed, `.wf-psheet` takes `data-compact` (240px minimum), the ⌄ sits in the head and topics, notes, outside picks and the score line open the full view. The full view's cap is never less than the first
+  wheels anywhere in the map view, header included (`MapTouchWatch`), and only while the place is still where the pan left it. In the compact shape the first view's middle fades at its foot, only while more lies below (`data-cut`, set by `SheetBody`; the rule may only paint, or the mark flips and loops the renders). **Compact** (`COMPACT_QUERY`, `foldable-layout-plan.md` §5): under 620px tall and not split, the header is one line while a place is open, the picker row hidden (`focusPill` falls back to the pane), the pull-down and window menu closed, `.wf-psheet` takes `data-compact` (240px minimum; the Pro words stay under the verdict), the ⌄ sits in the head and topics, notes, outside picks and the score line open the full view. The full view's cap is never less than the first
   view's, so "More" cannot shorten the sheet on a short phone with warning rows up.
 - A stood-down window's stamp is "Not evaluated by Claude in the … forecast run, due to …" (the weather above it is
   the slot's, so the row's run time dates only the stand-down). The headline alone says "Not rated in this window" for
   a served `UNRATED` whose ratings are in; a bluebell location never gets the `N★ sky` line; a step to a window still
   loading announces its answer once when it lands.
-- On the card the rising-tide badge is dropped when the Tide match subline is shown; storm surge
+- On the card the rising-tide badge is dropped when the card's Tide line carries the served fit phrase; storm surge
   keeps its badge.
 - **Two views** (`data-view`). *First* is capped at `max(55%, 340px)` of the frame (`SHEET_FIRST_VIEW_SHARE` / `_MIN` in
-  `utils/placeSheet.js`; 340px because a 55% sheet clips the go link at 320x568, and at 300px a three-line go link squeezed the verdict row out at 320 and 340 wide; in the **split** shape, upright and 600 to 759 wide, it is instead the lower half of the window, never under 300px, or 340px where it holds a weather warning, `map.css`, and the full view is never shorter): the head, then the verdict, warnings,
+  `utils/placeSheet.js`; 340px because a 55% sheet clips the go link at 320x568, and at 300px a three-line go link squeezed the verdict row out at 320 and 340 wide; in the **split** shape, upright and 600 to 759 wide, it is instead the lower half of the window, never under 300px, or 340px where it holds a weather warning, `map.css`, and the full view is never shorter; elsewhere outside the compact shape never under 380px where a warning sits under the Pro words): the head, then the verdict, the Pro words, warnings, a clashing why,
   High-water lead, aurora level, travel day, outside-picks state, a wildlife hide's note and comfort
   summary (not the hourly table), breakdown and topics, which scroll, under the window row; the foot holds a
   past window's rating block, "More about this place" (with the note's signpost beside it, for an admin) and the go link
-  (or "Zoom to it"). *Full* reaches up to the window control and adds the written why or best bet, the Pro bars, light
+  (or "Zoom to it"). *Full* reaches up to the window control and adds the written why or best bet, a Lite reader's Pro door, light
   times, eclipse, conditions, stamp, a hide's hourly tables and the access note; everything above the go link scrolls
   together and the go link is pinned. The rest is unmounted while collapsed. Both views are **one tree**
   (`.wf-psheet-scroll` is `display: contents` in the first view, the scroller in the full view), so the toggle and the

@@ -162,7 +162,8 @@ Phone layout and under 620 tall. This also reaches an iPhone SE and any phone wi
 2. **Topics** move to the full view, first in it.
 3. **"More about this place"** becomes a 44 × 44 ⌄ beside ×, same accessible name and `aria-expanded`. "Before you set off"
    keeps its own row when it applies.
-4. **What the first view holds.** Always: head, any weather warning, the window row, the verdict, the actions. Kept when they
+4. **What the first view holds.** Always: head, any weather warning, the window row, the verdict, the actions, and
+   under the verdict the Pro words and a why they make necessary (`verdict-words-plan.md`, 2026-12-28). Kept when they
    apply: the wildlife hide's comfort line, the past window's rating block, the bookmark offer. Full view only: topics, travel,
    high-water and aurora notes, outside picks, the score breakdown.
 5. **Height.** The hand-off asks for a floor of 240; #2750 raised it to 340 because a three-line directions button (a walk to say)
@@ -234,6 +235,11 @@ Closed → open → closed, and rotation, is a resize that may swap `MapCallout`
 5. **Guide and landing page:** the hand-off's paragraph, line and screenshots. Read `website-editorial-guide.md` first.
 6. **Operations tables in the phone layout from 640px:** the container queries show the table, whose sort headers have a
    15px hit area. Give them the phone's sort select, or a 44px target.
+
+*Built 2026-12-28 (F4).* 1-4 and 6 as planned; the Operations headers take a 44px target (`DataGrid`) rather than the
+sort select. The manifest check is `scripts/manifestCheck.mjs`, run by `check:entry`. Only an iPhone can show the
+home-screen storage split and where an emailed link opens. The guide and landing pictures are `map-book` and
+`map-split` from `scripts/guide-shots`, dark only, like the guide's other shots.
 
 ## 8. Order and gates
 

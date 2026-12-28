@@ -10,7 +10,7 @@ import PlaceWindowRow from './place/PlaceWindowRow.jsx';
 import PlaceVerdict from './place/PlaceVerdict.jsx';
 import PlaceTopics from './place/PlaceTopics.jsx';
 import PlaceReason from './place/PlaceReason.jsx';
-import PlaceScores from './place/PlaceScores.jsx';
+import PlaceScores, { PlaceScoresDoor } from './place/PlaceScores.jsx';
 import PlaceMoved from './place/PlaceMoved.jsx';
 import PlaceConditions, { PlaceLight } from './place/PlaceConditions.jsx';
 import PlaceOutside from './place/PlaceOutside.jsx';
@@ -66,15 +66,15 @@ Notes.propTypes = {
   away: PropTypes.bool,
 };
 
-/** The written why, in whichever of the two views holds it (`view.reasonLeads`). */
-function Reason({ view }) {
-  if (view.isHide) return null;
+/** The written why, asked for by both views and drawn by the one `view.reasonLeads` picks. */
+function Reason({ view, lead = false }) {
+  if (view.isHide || view.reasonLeads !== lead) return null;
   return (
     <PlaceReason ownReason={view.ownReason} regionReason={view.regionReason} region={view.region} pick={view.pick} />
   );
 }
 
-Reason.propTypes = { view: PropTypes.object.isRequired };
+Reason.propTypes = { view: PropTypes.object.isRequired, lead: PropTypes.bool };
 
 /** The window row and the verdict: what every first view opens with. */
 function Head({
@@ -147,20 +147,27 @@ function Extras({
 
 /**
  * The card's first view: the window row, the verdict and what must show; then, except in the compact shape (where they
- * open the full view), the outside picks, the notes, the tide's cost and the topics. Warnings stay in both, and so does a
- * written why that the Pro words make necessary.
+ * open the full view), the outside picks, the notes, the tide's cost and the topics. Both shapes keep the Pro words under
+ * the verdict, the warnings, and a written why that those words make necessary.
  */
 function Lead(props) {
+  const { view } = props;
+  const head = (
+    <>
+      <Head {...props} />
+      <PlaceScores fiery={view.fiery} golden={view.golden} tide={view.tide} />
+    </>
+  );
   const mustShow = (
     <>
       <Warnings event={props.event} state={props.state} />
-      {props.view.reasonLeads && <Reason view={props.view} />}
+      <Reason view={view} lead />
     </>
   );
   if (props.compact) {
     return (
       <>
-        <Head {...props} />
+        {head}
         {mustShow}
         <Comfort {...props} />
       </>
@@ -168,7 +175,7 @@ function Lead(props) {
   }
   return (
     <>
-      <Head {...props} />
+      {head}
       <Extras {...props} mustShow={mustShow} comfort={<Comfort {...props} />} />
     </>
   );
@@ -302,7 +309,7 @@ function Moved(props) {
 Moved.propTypes = { compact: PropTypes.bool };
 
 /**
- * The full view: the written why, how the forecast has moved, the Pro figures, the light and conditions, a hide's hourly
+ * The full view: the written why, how the forecast has moved, a Lite reader's Pro door, the light and conditions, a hide's hourly
  * days, the other places to park, and last an ADMIN's access note.
  */
 function Rest(props) {
@@ -313,9 +320,9 @@ function Rest(props) {
   return (
     <>
       <Moved {...props} />
-      {!view.reasonLeads && <Reason view={view} />}
+      <Reason view={view} />
       <MovedSection event={event} state={state} />
-      <PlaceScores fiery={view.fiery} golden={view.golden} tide={view.tide} locked={view.scoresLocked} />
+      {view.scoresLocked && <PlaceScoresDoor />}
       {view.showLight && <PlaceLight scoreEntry={view.scoreEntry} eventType={event.eventType} />}
       {/* The eclipse spot line. */}
       <EclipseSpotLine sight={eclipseSight} />
@@ -350,8 +357,9 @@ Rest.propTypes = sectionPropTypes;
 /**
  * The place card's CONTENT, shared by the phone's `MapCallout` sheet and the docked `MapPlacePanel`
  * (docs/engineering/one-place-card-plan.md §5). Between the header and the actions: the row of windows, the verdict,
- * what must show under it, the tide's cost, the topics, the rating block on a past window, then the written why, how the
- * forecast has moved, the Pro figures, the light, the conditions, a hide's hourly days, the other places to park and an ADMIN's access note. It positions nothing and keeps no layout state of its
+ * the Pro words, what must show under them, the tide's cost, the topics, the rating block on a past window, then the
+ * written why, how the forecast has moved, a Lite reader's Pro door, the light, the conditions, a hide's hourly days,
+ * the other places to park and an ADMIN's access note. It positions nothing and keeps no layout state of its
  * own: that lives in `usePlaceBodyState`, called by the parent and passed in as `state`.
  *
  * <p>The phone sheet (`arrange`) splits the blocks between its first view (`lead`), its foot (`rating`) and its full

@@ -3,13 +3,15 @@
 // (the entry script, its modulepreloads and its stylesheets) pulls in Leaflet, its CSS, or the
 // lazy-only chart/geo/heat-field chunks or the map view's sheet, if that sheet was not built or precached, if any
 // closure file (or AuthPages) is missing from the service worker's precache list, or if the gzip total of the files
-// index.html references passes its ceiling (entryBudget.mjs). Prints each closure file with raw and gzip sizes.
+// index.html references passes its ceiling (entryBudget.mjs), or if the home-screen manifest is not linked, not
+// standalone or names a missing icon (manifestCheck.mjs). Prints each closure file with raw and gzip sizes.
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ENTRY_CEILINGS, overCeiling, totalsByKind } from './entryBudget.mjs';
+import { manifestViolations } from './manifestCheck.mjs';
 import { AUTH_PAGES_RE, MAP_SHEET_RE, requiredPrecache } from './precacheClosure.mjs';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -87,6 +89,10 @@ for (const url of required) {
   if (!precached.has(url)) violations.push(`/${url} (in the entry or AuthPages static closure, not in the sw.js precache)`);
 }
 console.log(`precache entries: ${precached.size}`);
+violations.push(...manifestViolations(html, (path) => {
+  const file = join(dist, path);
+  return existsSync(file) ? readFileSync(file, 'utf8') : null;
+}));
 
 const kb = (bytes) => `${(bytes / 1024).toFixed(2)} KB (${bytes} B)`;
 for (const { kind, size, ceiling, over, largest } of overCeiling(sized, ENTRY_CEILINGS)) {

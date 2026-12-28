@@ -85,6 +85,7 @@ section{padding:104px 0 0}
 .plan-more{margin-top:24px;font-size:14.5px}
 .plan-grid{display:block}
 .plan-grid>.fig{margin:40px 0 0}
+#plan .wrap>.fig{max-width:760px;margin-left:auto;margin-right:auto}
 @media(min-width:821px){.plan-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px;align-items:start}.plan-grid>.fig{margin:44px 0 0}}
 .zoom{display:block;cursor:zoom-in;text-decoration:none}
 .zoom:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:12px}
