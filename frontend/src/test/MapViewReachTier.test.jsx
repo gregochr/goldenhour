@@ -26,6 +26,7 @@ const drawnNames = () => mapLabelsCalls.at(-1)?.spots?.map((s) => s.name).sort()
 import MapView from '../components/MapView.jsx';
 import { buildReachVerdictIndex, buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { reachLensStub } from './reachLensStub.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const NE = 'North East';
 const LAKES = 'The Lakes';
@@ -120,7 +121,7 @@ describe('the pill follows the shared drive tier', () => {
   it('with no reach answer it is exactly the served verdict, and prints no scope words', async () => {
     await renderTab({ reachLens: reachLensStub(45), reachMeasured: true, reachScope: null });
 
-    expect(word()).toBe('Worth it');
+    expect(word()).toBe(VERDICT_WORDS.WORTH_IT);
     expect(regionLine()).toBe('North East');
     expect(screen.queryByTestId('wf-win-verdict-scope')).toBeNull();
   });
@@ -132,7 +133,7 @@ describe('the pill follows the shared drive tier', () => {
       reachScope: scopeOf(45, [rv(NE, 'STAND_DOWN', 2.0)]),
     });
 
-    expect(word()).toBe('Poor');
+    expect(word()).toBe(VERDICT_WORDS.STAND_DOWN);
     expect(regionLine()).toBe('North East');
     expect(screen.getByTestId('wf-win-verdict-scope')).toHaveTextContent('within 45m');
     expect(screen.getByTestId('wf-win-pill').textContent).toContain('within 45 min');
@@ -147,7 +148,7 @@ describe('the pill follows the shared drive tier', () => {
       reachScope: scopeOf(90, [rv(LAKES, 'WORTH_IT', 4.6), rv(NE, 'MAYBE', 3.0)]),
     });
 
-    expect(word()).toBe('Maybe');
+    expect(word()).toBe(VERDICT_WORDS.MAYBE);
     expect(regionLine()).toBe('North East');
   });
 
@@ -160,7 +161,7 @@ describe('the pill follows the shared drive tier', () => {
       reachScope: scopeOf(150, [rv(LAKES, 'WORTH_IT', 4.6), rv(NE, 'MAYBE', 3.0)]),
     });
 
-    expect(word()).toBe('Maybe');
+    expect(word()).toBe(VERDICT_WORDS.MAYBE);
     expect(regionLine()).toBe('North East');
   });
 
@@ -186,7 +187,7 @@ describe('a place the drive run could not route to', () => {
       reachScope: scopeOf(45, [rv(LAKES, 'WORTH_IT', 4.6), rv(NE, 'MAYBE', 3.0)]),
     });
 
-    expect(word()).toBe('Maybe');
+    expect(word()).toBe(VERDICT_WORDS.MAYBE);
     expect(regionLine()).toBe('North East');
   });
 });
@@ -228,7 +229,7 @@ describe('an away origin', () => {
   it('My area (the origin region): the scoped verdict, with a rated count over the origin\'s in-reach places only', async () => {
     await renderTab(awayProps());
 
-    expect(word()).toBe('Maybe');
+    expect(word()).toBe(VERDICT_WORDS.MAYBE);
     expect(screen.getByTestId('wf-win-verdict-scope')).toHaveTextContent('within 1h30');
     // 3 rated places are in the map, but only Near (20 min) is the origin's AND inside 90: the count is 1.
     expect(screen.getByTestId('wf-win-verdict-count')).toHaveTextContent('1 rated');
@@ -240,7 +241,7 @@ describe('an away origin', () => {
     fireEvent.click(screen.getByTestId('wf-filters-scope-all'));
 
     // The served index has the North East Worth it (4.4): not the origin-only "Maybe within 1h30".
-    expect(word()).toBe('Worth it');
+    expect(word()).toBe(VERDICT_WORDS.WORTH_IT);
     expect(screen.queryByTestId('wf-win-verdict-scope')).toBeNull();
     // The count is the scope pool's (all three rated places), not the origin's in-reach one.
     expect(screen.getByTestId('wf-win-verdict-count')).toHaveTextContent('3 rated');
@@ -251,7 +252,7 @@ describe('an away origin', () => {
     fireEvent.click(screen.getByTestId('wf-filters-chip'));
     fireEvent.click(screen.getByTestId('wf-filters-scope-all'));
 
-    expect(word()).toBe('Worth it');
+    expect(word()).toBe(VERDICT_WORDS.WORTH_IT);
   });
 });
 

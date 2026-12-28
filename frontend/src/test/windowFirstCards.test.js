@@ -5,6 +5,7 @@ import {
 } from '../utils/windowFirstCards.js';
 import { bestReachLine } from '../components/WindowFirstHeatStrip.jsx';
 import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const TODAY = '2026-08-04';
 const TOMORROW = '2026-08-05';
@@ -141,9 +142,9 @@ describe('buildWindowCards', () => {
 
   describe('the verdict', () => {
     it.each([
-      ['WORTH_IT', 'Worth it'],
-      ['MAYBE', 'Maybe'],
-      ['STAND_DOWN', 'Poor'],
+      ['WORTH_IT', VERDICT_WORDS.WORTH_IT],
+      ['MAYBE', VERDICT_WORDS.MAYBE],
+      ['STAND_DOWN', VERDICT_WORDS.STAND_DOWN],
       ['UNRATED', 'Too few rated'],
       ['AWAITING', 'Not scored'],
     ])('labels %s as "%s"', (verdict, label) => {
@@ -1704,7 +1705,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
     expect(home.hotRegionName).toBe('Northumberland');
 
     expect(away.verdict).toBe('MAYBE');
-    expect(away.verdictLabel).toBe('Maybe');
+    expect(away.verdictLabel).toBe(VERDICT_WORDS.MAYBE);
     expect(away.bestRating).toBe(4);
     expect(away.topMeanRating).toBe(3.2);
     expect(away.confidence).toBe('low');

@@ -7,6 +7,7 @@ import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { auroraRampHex } from '../utils/auroraRamp.js';
 import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 const rampHex = rampFor('dark').hex;
@@ -573,7 +574,7 @@ describe('MapPeekWindowsSection', () => {
   it('a solar row shows its verdict word; a night row shows the licensed best-of-night figure', () => {
     render(<MapPeekWindowsSection heading="H" rows={ROWS} verdicts={VERDICTS} onSelect={() => {}} />);
     const rows = screen.getAllByTestId('wf-map-peek-win-row');
-    expect(rows[0]).toHaveTextContent('Worth it');
+    expect(rows[0]).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
     expect(screen.getByTestId('wf-map-peek-wr-best-of-night')).toHaveTextContent('3★ best');
   });
 
@@ -585,7 +586,7 @@ describe('MapPeekWindowsSection', () => {
     );
     const row = screen.getByTestId('wf-map-peek-win-row');
     expect(row).toHaveTextContent('Too few rated');
-    expect(row.textContent).not.toMatch(/Worth it|Maybe|Poor/);
+    expect(row.textContent).not.toMatch(new RegExp(`${VERDICT_WORDS.WORTH_IT}|${VERDICT_WORDS.MAYBE}|${VERDICT_WORDS.STAND_DOWN}`));
   });
 
   it('swatches an aurora row on the aurora ramp, an astro row on the shared ramp (aurora heat A3)', () => {
@@ -772,9 +773,9 @@ describe('MapPeekWindowsSection — the EARLIER group', () => {
     expect(rows.map((r) => r.getAttribute('data-ev-id'))).toEqual(ROWS.map((r) => r.id));
     expect(rows[0]).toHaveAttribute('data-past', 'true');
     expect(within(rows[0]).getByTestId('wf-map-peek-wr-past')).toHaveTextContent('Past');
-    expect(rows[0].textContent).not.toMatch(/Worth it|Maybe|Poor|—/);
+    expect(rows[0].textContent).not.toMatch(new RegExp(`${VERDICT_WORDS.WORTH_IT}|${VERDICT_WORDS.MAYBE}|${VERDICT_WORDS.STAND_DOWN}|—`));
     // The served row beside them keeps its verdict and no tag.
-    expect(rows[3]).toHaveTextContent('Worth it');
+    expect(rows[3]).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
     expect(within(rows[3]).queryByTestId('wf-map-peek-wr-past')).not.toBeInTheDocument();
   });
 
@@ -824,7 +825,7 @@ describe('MapPeekWindowsSection — the EARLIER group', () => {
       renderSection({ ratedCounts: new Map([[LIVE.id, 4]]) });
       const live = screen.getAllByTestId('wf-map-peek-win-row')[3];
       expect(within(live).queryByTestId('wf-win-rated')).not.toBeInTheDocument();
-      expect(live).toHaveTextContent('Worth it');
+      expect(live).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
     });
   });
 });

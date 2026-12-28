@@ -6,6 +6,7 @@ import {
   ringRadii, storeRef, stoodLabelText, tipPlaceLine, tipRatingLine, tipTideLine, visibleSpots, warnName, warnOf,
 } from '../utils/mapLabelLayout.js';
 import { NO_BIG_SEAS_CHIPS } from '../utils/mapLabels.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /**
  * The label layer's pure steps, one case per branch (code-quality-plan.md §4.1). Expected values are written out
@@ -616,12 +617,12 @@ describe('regionLabelModel', () => {
 
 describe('the tooltip lines', () => {
   it('reads the event and the rating word', () => {
-    expect(tipRatingLine(spot('A', { rating: 4 }), 'Sunset · Tonight 19:58')).toBe('Sunset · Tonight 19:58 · 4★ Worth it');
-    expect(tipRatingLine(spot('A', { rating: 2 }), 'Sunset')).toBe('Sunset · 2★ Poor');
+    expect(tipRatingLine(spot('A', { rating: 4 }), 'Sunset · Tonight 19:58')).toBe(`Sunset · Tonight 19:58 · 4★ ${VERDICT_WORDS.WORTH_IT}`);
+    expect(tipRatingLine(spot('A', { rating: 2 }), 'Sunset')).toBe(`Sunset · 2★ ${VERDICT_WORDS.STAND_DOWN}`);
   });
 
   it('reads the rating alone with no event, and the event alone with no rating', () => {
-    expect(tipRatingLine(spot('A', { rating: 3 }), '')).toBe('3★ Maybe');
+    expect(tipRatingLine(spot('A', { rating: 3 }), '')).toBe(`3★ ${VERDICT_WORDS.MAYBE}`);
     expect(tipRatingLine(spot('A', { rating: null }), 'Sunset')).toBe('Sunset');
     expect(tipRatingLine(spot('A', { rating: null }), '')).toBe('');
   });

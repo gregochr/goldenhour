@@ -13,6 +13,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import WindowControl from '../components/map/WindowControl.jsx';
 import { readAppCss } from './appCss.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 function row(overrides = {}) {
   return {
@@ -115,7 +116,7 @@ describe('WindowControl — steppers beside a past window', () => {
 
   it('names a served next neighbour by its verdict as before', () => {
     renderControl({ activeIndex: 1 });
-    expect(screen.getByTestId('wf-win-next')).toHaveAccessibleName('Next event, Worth it');
+    expect(screen.getByTestId('wf-win-next')).toHaveAccessibleName(`Next event, ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   it('names a past NEXT neighbour "past" too', () => {

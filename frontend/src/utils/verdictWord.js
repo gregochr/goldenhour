@@ -1,5 +1,7 @@
+import { VERDICT_WORDS } from './verdictWords.js';
+
 /**
- * The per-location star's client-side verdict word — a true leaf module, deliberately split out of
+ * The per-location star's client-side verdict word — a near-leaf module, deliberately split out of
  * `utils/mapLabels.js` (map-tab-v2-plan.md §3 P9) so a caller that needs only this can import it
  * without also pulling in `d3-geo`.
  *
@@ -21,8 +23,9 @@
  * `lazy()` calls for the measurement and the full account.
  *
  * <p>The fix is this file: {@link verdictWord} now lives somewhere that cannot reach `heatField.js`
- * even by accident, because there is nothing else in the module for a future addition to sit next
- * to that would create that edge. `MapCallout.jsx` imports directly from here.
+ * even by accident, because its one import, `verdictWords.js`, itself imports nothing, and there is
+ * nothing else in the module for a future addition to sit next to that would create that edge.
+ * `MapCallout.jsx` imports directly from here.
  * `utils/mapLabels.js` re-exports the same three bindings so `MapLabels.jsx` (which
  * already pay for `d3-geo` for the heat-kernel/labelling code they DO use) need no import-path
  * change.
@@ -50,11 +53,11 @@ export const MAYBE_THRESHOLD = 2.8;
  * shared constant exists to prevent.
  *
  * @param {?number} rating 1–5, or null/non-finite for "not scored"
- * @returns {?string} {@code 'Worth it'|'Maybe'|'Poor'}, or null when there is no rating to judge
+ * @returns {?string} one of {@link VERDICT_WORDS}, or null when there is no rating to judge
  */
 export function verdictWord(rating) {
   if (rating == null || !Number.isFinite(rating)) return null;
-  if (rating >= WORTH_IT_THRESHOLD) return 'Worth it';
-  if (rating >= MAYBE_THRESHOLD) return 'Maybe';
-  return 'Poor';
+  if (rating >= WORTH_IT_THRESHOLD) return VERDICT_WORDS.WORTH_IT;
+  if (rating >= MAYBE_THRESHOLD) return VERDICT_WORDS.MAYBE;
+  return VERDICT_WORDS.STAND_DOWN;
 }

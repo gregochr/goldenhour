@@ -14,6 +14,7 @@ import { picksNoteText } from '../../utils/pickGeography.js';
 import { SubRegionActionButton } from '../subregions/SubRegionActions.jsx';
 import Caret from '../shared/Caret.jsx';
 import MapLegendCounts from './MapLegendCounts.jsx';
+import { VERDICT_WORDS } from '../../utils/verdictWords.js';
 
 /** Below this handover fraction the field is still whole — README §8's first zoom state. */
 const HANDOVER_FIELD_MAX = 0.05;
@@ -115,9 +116,9 @@ function LegendRampKey({ aurora, unscored, unscoredText, ramp }) {
           </>
         ) : (
           <>
-            <span>1&#9733; poor</span>
+            <span>1&#9733; {VERDICT_WORDS.STAND_DOWN.toLowerCase()}</span>
             <span>3&#9733;</span>
-            <span>5&#9733; worth it</span>
+            <span>5&#9733; {VERDICT_WORDS.WORTH_IT.toLowerCase()}</span>
           </>
         )}
       </div>

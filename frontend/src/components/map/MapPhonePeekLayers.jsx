@@ -4,6 +4,7 @@ import TopicIcon from './TopicIcon.jsx';
 import { GuideWhy } from '../guide/GuideLink.jsx';
 import { picksNoteText } from '../../utils/pickGeography.js';
 import { SubRegionActionButton } from '../subregions/SubRegionActions.jsx';
+import { TIDE_AUTO_HINT } from '../../utils/verdictWords.js';
 
 const TIDE_MODES = [['auto', 'Auto'], ['always', 'Always'], ['off', 'Off']];
 
@@ -107,7 +108,7 @@ function LayersTide({ locked, mode, onModePress }) {
       </div>
       {!locked && (
         <p data-testid="wf-map-peek-tide-hint" className="wf-map-peek-tide-hint">
-          Auto: shown when the light is Maybe or better and the coast is in view.
+          {TIDE_AUTO_HINT}
         </p>
       )}
     </>

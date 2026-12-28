@@ -14,6 +14,7 @@ import {
 } from '@testing-library/react';
 import WindowControl from '../components/map/WindowControl.jsx';
 import { RatedCell, WindowRow } from '../components/map/WindowControlParts.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 function solar(id, eventType, date, dayLabel, fields) {
   return {
@@ -369,7 +370,7 @@ describe('the pill and menu markup', () => {
   it('draws the line with no verdicts at all, untinted', () => {
     render(controlElement({ betterNext: BETTER, verdicts: null }));
     expect(line()).not.toHaveAttribute('data-tier');
-    expect(screen.getByTestId('wf-win-better-why')).toHaveTextContent('Worth it');
+    expect(screen.getByTestId('wf-win-better-why')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
   });
 
   it('closes the menu and calls out when the drilldown row is pressed', () => {
