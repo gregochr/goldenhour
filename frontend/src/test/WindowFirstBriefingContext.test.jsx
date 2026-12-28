@@ -21,6 +21,7 @@ import { clearSwrCache, storageKey, writeSwrCache } from '../utils/swrCache.js';
 import { setRewind } from '../utils/rewind.js';
 import { PLAN_RATING_KEY } from '../utils/ratingLens.js';
 import { PLAN_REACH_KEY } from '../utils/reachLens.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const CACHE_KEY = 'briefing:PRO_USER';
 
@@ -345,9 +346,9 @@ describe('WindowFirstBriefingProvider', () => {
     // Waited on the thumbnail's own verdict word, which exists only once the response has been
     // folded in — the strip reads the WINDOW's verdict, so it is the same word the card carries
     // rather than the retired rail's separately rolled-up day peak.
-    expect(await screen.findByText('Worth it')).toBeInTheDocument();
+    expect(await screen.findByText(VERDICT_WORDS.WORTH_IT)).toBeInTheDocument();
     expect(screen.getByTestId('strip-days')).toHaveTextContent('1');
-    expect(screen.getByTestId('strip-verdicts')).toHaveTextContent('Worth it');
+    expect(screen.getByTestId('strip-verdicts')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
     expect(getDailyBriefing).toHaveBeenCalledTimes(1);
   });
 
@@ -376,7 +377,7 @@ describe('WindowFirstBriefingProvider', () => {
       expect(screen.getByTestId('loading')).toHaveTextContent('true');
       expect(screen.getByTestId('strip-days')).toHaveTextContent('0');
 
-      await screen.findByText('Worth it');
+      await screen.findByText(VERDICT_WORDS.WORTH_IT);
       expect(screen.getByTestId('loading')).toHaveTextContent('false');
       expect(screen.getByTestId('generated')).toHaveTextContent('2026-10-04T04:00:00'); // the rewound answer landed
       // Not written: the live entry is untouched.
@@ -453,7 +454,7 @@ describe('WindowFirstBriefingProvider', () => {
     fetchTravelDayRanges.mockRejectedValue(new Error('nope'));
     renderProvider();
 
-    expect(await screen.findByText('Worth it')).toBeInTheDocument();
+    expect(await screen.findByText(VERDICT_WORDS.WORTH_IT)).toBeInTheDocument();
   });
 
   it('re-fetches on window focus, so a laptop reopened at dawn is not showing last night', async () => {
@@ -577,13 +578,13 @@ describe('WindowFirstBriefingProvider', () => {
     getDailyBriefing.mockResolvedValueOnce(payloadFor(TODAY, { generatedAt: `${TODAY}T12:00:00` }));
     renderProvider();
     await act(async () => {});
-    expect(screen.getByTestId('strip-verdicts')).toHaveTextContent('Worth it');
+    expect(screen.getByTestId('strip-verdicts')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
 
     // SAME build, re-derived content.
     getDailyBriefing.mockResolvedValue(reserved(TODAY, `${TODAY}T12:00:00`, 'MAYBE'));
 
     await act(async () => { focusPastGap(); });
-    expect(screen.getByTestId('strip-verdicts')).toHaveTextContent('Maybe');
+    expect(screen.getByTestId('strip-verdicts')).toHaveTextContent(VERDICT_WORDS.MAYBE);
   });
 
   it('picks up a genuinely newer forecast', async () => {
@@ -594,7 +595,7 @@ describe('WindowFirstBriefingProvider', () => {
     getDailyBriefing.mockResolvedValue(reserved(TODAY, `${TODAY}T18:00:00`, 'MAYBE'));
 
     await act(async () => { focusPastGap(); });
-    expect(screen.getByTestId('strip-verdicts')).toHaveTextContent('Maybe');
+    expect(screen.getByTestId('strip-verdicts')).toHaveTextContent(VERDICT_WORDS.MAYBE);
   });
 
   describe('which events reach the strip', () => {
@@ -735,8 +736,8 @@ describe('WindowFirstBriefingProvider', () => {
       // cards saying "Worth it" — one screen, two answers. The strip takes each window's own
       // verdict from the projection the card reads, so the two cannot diverge at all, which is
       // exactly the improvement §1.1 claims for it.
-      expect(screen.getByTestId('strip-verdicts')).toHaveTextContent('Worth it');
-      expect(screen.getByTestId('strip-verdicts').textContent).not.toMatch(/poor|awaiting/i);
+      expect(screen.getByTestId('strip-verdicts')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
+      expect(screen.getByTestId('strip-verdicts').textContent).not.toMatch(new RegExp(`${VERDICT_WORDS.STAND_DOWN}|awaiting`, 'i'));
     });
 
     it('draws nothing when the backend published an empty list', async () => {
@@ -838,7 +839,7 @@ describe('WindowFirstBriefingProvider', () => {
       getAllEvaluationScores.mockRejectedValue(new Error('nope'));
       renderProvider();
 
-      expect(await screen.findByText('Worth it')).toBeInTheDocument();
+      expect(await screen.findByText(VERDICT_WORDS.WORTH_IT)).toBeInTheDocument();
     });
   });
 
@@ -1197,7 +1198,7 @@ describe('WindowFirstBriefingProvider', () => {
       getAllEvaluationScores.mockResolvedValue([scoreRow(7, 'Bamburgh', 4)]);
       renderProvider();
 
-      expect(await screen.findByText('Worth it')).toBeInTheDocument();
+      expect(await screen.findByText(VERDICT_WORDS.WORTH_IT)).toBeInTheDocument();
       expect(screen.getByTestId('heat-spots')).toHaveTextContent('none');
       expect(screen.getByTestId('cards')).toHaveTextContent('1');
     });
@@ -1210,7 +1211,7 @@ describe('WindowFirstBriefingProvider', () => {
       getAllEvaluationScores.mockRejectedValue(new Error('502'));
       renderProviderWithLocations(ROSTER);
 
-      expect(await screen.findByText('Worth it')).toBeInTheDocument();
+      expect(await screen.findByText(VERDICT_WORDS.WORTH_IT)).toBeInTheDocument();
       // The rejection leaves no trace in the rendered output, so waiting on the briefing proves
       // nothing about it: flush the microtask queue and assert the request was actually made,
       // or this test passes identically with the whole scores effect deleted.
@@ -1253,13 +1254,13 @@ describe('WindowFirstBriefingProvider', () => {
       getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
       getAllEvaluationScores.mockReturnValue(new Promise(() => {}));
       renderProviderWithLocations(ROSTER);
-      expect(await screen.findByText('Worth it')).toBeInTheDocument();
+      expect(await screen.findByText(VERDICT_WORDS.WORTH_IT)).toBeInTheDocument();
       expect(screen.getByTestId(testId).textContent).toBe('none');
 
       cleanup();
       getAllEvaluationScores.mockRejectedValue(new Error('502'));
       renderProviderWithLocations(ROSTER);
-      expect(await screen.findByText('Worth it')).toBeInTheDocument();
+      expect(await screen.findByText(VERDICT_WORDS.WORTH_IT)).toBeInTheDocument();
       await act(async () => {});
       expect(getAllEvaluationScores).toHaveBeenCalled();
       expect(screen.getByTestId(testId).textContent).toBe('none');
@@ -1271,7 +1272,7 @@ describe('WindowFirstBriefingProvider', () => {
       getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
       getAllEvaluationScores.mockResolvedValue([]);
       renderProviderWithLocations(ROSTER);
-      expect(await screen.findByText('Worth it')).toBeInTheDocument();
+      expect(await screen.findByText(VERDICT_WORDS.WORTH_IT)).toBeInTheDocument();
       await act(async () => {});
       expect(getAllEvaluationScores).toHaveBeenCalled();
       expect(screen.getByTestId('heat-unrated').textContent).toBe(`${TODAY}:SUNSET=-`);

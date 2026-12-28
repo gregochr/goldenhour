@@ -8,6 +8,7 @@ import { calloutLeaveBy } from './mapCallout.js';
 import { tierOf } from './mapTideFit.js';
 import { shapedTierRank } from './mapVerdict.js';
 import { compareNames } from './pickGeography.js';
+import { everyRegionPoorSentence, noNightVerdictSentence, regionsPoorSentence } from './verdictWords.js';
 
 /**
  * The Map tab's drilldown — window → regions (map-landing-plan.md §3 L5,
@@ -353,9 +354,7 @@ export function windowPanelNote({
     : RANKING_NOTE;
   if (verdict.allInScope && verdict.tier === 'STAND_DOWN') {
     const area = scopeIsArea ? ' in your area' : '';
-    return `Poor in all ${verdict.scopedRegionCount} regions${area}${drive} — nothing here is worth the `
-      + 'drive on this window. Rows are ranked by average, best first; a region too thinly '
-      + 'rated for a verdict ranks last.';
+    return `${everyRegionPoorSentence(verdict.scopedRegionCount, `${area}${drive}`)} ${POOR_ROWS}`;
   }
   if (verdict.tier === 'UNRATED') return unratedNote(verdict, drive, scopeIsArea);
   const sharing = verdict.sharingCount + 1;
@@ -403,8 +402,7 @@ function sharedNote(verdict, sharing, drive, ranking) {
   // independently. The design's condition was `all AND Poor`; its stated REASON is "there is no
   // choice to make between N write-offs", and the reason is the part to implement.
   if (verdict.tier === 'STAND_DOWN') {
-    return `${sharing} regions are poor for this window${drive} — nothing there is worth the drive. `
-      + 'Rows are ranked by average, best first; a region too thinly rated for a verdict ranks last.';
+    return `${regionsPoorSentence(sharing, drive)} ${POOR_ROWS}`;
   }
   const word = (VERDICT_LABEL[verdict.tier] || VERDICT_LABEL.AWAITING).toLowerCase();
   return `${sharing} regions are ${word} for this window${drive}, so the choice between them is drive `
@@ -420,6 +418,9 @@ function driveWords(scope) {
 const WHOLE_REGION_ROWS = 'The rows below show each region as a whole, ranked on its average, best first; a region '
   + 'too thinly rated for a verdict ranks last.';
 
+/** The ranking rule as the two all-write-off notes state it. */
+const POOR_ROWS = 'Rows are ranked by average, best first; a region too thinly rated for a verdict ranks last.';
+
 /** Why the rows are in the order they are in — the answer the ranking itself provokes. */
 const RANKING_NOTE = 'Verdict is the strongest region’s average. Regions rank on that average, '
   + 'not on their ceiling, and a region too thinly rated for a verdict ranks last — the reach '
@@ -431,7 +432,7 @@ const UNRATED_LONE_NOTE = 'Too few rated to call: the regions here passed the we
 
 /** A night window has no solar verdict of its own, and cannot be a pick. */
 const NIGHT_NOTE = 'A night event, scored from darkness, clarity and Kp rather than the solar '
-  + 'forecast. It has no Worth it / Maybe / Poor of its own and cannot be the week’s Best bet.';
+  + `forecast. ${noNightVerdictSentence()}`;
 
 /**
  * How many locations the region panel names (map-landing-plan.md §3 L6 step 1, "top four

@@ -21,6 +21,7 @@ import { getAstroConditions } from '../api/astroApi.js';
 
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const TODAY = '2026-01-15';
 const KEY = `${TODAY}:SUNSET`;
@@ -364,7 +365,7 @@ describe('MapView, shaped — the pill keeps its verdict word', () => {
     await renderMap({ heat: shapedHeat() });
 
     const pill = screen.getByTestId('wf-win-pill');
-    expect(within(pill).getByTestId('wf-win-verdict-word')).toHaveTextContent(/worth it/i);
+    expect(within(pill).getByTestId('wf-win-verdict-word')).toHaveTextContent(new RegExp(VERDICT_WORDS.WORTH_IT, 'i'));
     expect(within(pill).getByTestId('wf-win-verdict-region')).toHaveTextContent('North East');
   });
 

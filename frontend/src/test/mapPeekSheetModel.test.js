@@ -6,6 +6,7 @@ import {
   verdictScopeLines, verdictWord, windowsSectionDefaults,
 } from '../components/map/mapPeekSheetModel.js';
 import { rampFor } from '../utils/scoreRamp.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 describe('peekSheetDefaults / windowsSectionDefaults', () => {
   it('stands each optional sheet prop in as null, false or the off ask mode', () => {
@@ -328,9 +329,9 @@ describe('colours and words', () => {
   });
 
   it('words each verdict tier', () => {
-    expect(verdictWord('WORTH_IT')).toBe('Worth it');
-    expect(verdictWord('MAYBE')).toBe('Maybe');
-    expect(verdictWord('STAND_DOWN')).toBe('Poor');
+    expect(verdictWord('WORTH_IT')).toBe(VERDICT_WORDS.WORTH_IT);
+    expect(verdictWord('MAYBE')).toBe(VERDICT_WORDS.MAYBE);
+    expect(verdictWord('STAND_DOWN')).toBe(VERDICT_WORDS.STAND_DOWN);
   });
 
   it('words an unknown or missing tier as the not-scored word', () => {

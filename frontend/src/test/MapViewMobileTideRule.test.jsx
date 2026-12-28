@@ -39,6 +39,7 @@ vi.mock('../components/BottomSheet.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
 import { readAppCss } from './appCss.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 function mapElement(props = {}) {
   return (
@@ -223,7 +224,7 @@ describe('MapView (phone) — the Layers Tide mode segment (map-mobile-sheet-pla
     expect(screen.getByTestId('wf-map-peek-tide-mode-always')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('wf-map-peek-tide-mode-auto')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('wf-map-peek-tide-hint')).toHaveTextContent(
-      'Auto: shown when the light is Maybe or better and the coast is in view.',
+      `Auto: shown when the light is ${VERDICT_WORDS.MAYBE} or better and the coast is in view.`,
     );
   });
 

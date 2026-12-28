@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { declarations, parseRules, readLanding, siteTokens } from './landingCss.js';
 import { AURORA_RAMP_STOPS, STOPS_DARK, STOPS_LIGHT } from '../utils/palette.js';
 import { hexToken } from './themeCss.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /**
  * The guide's colour keys follow the app, in both themes (Fell F6, docs/engineering/fell-restyle-plan.md amendment 2): `.ramp` draws
@@ -116,5 +117,30 @@ describe('the site tokens that mirror the app', () => {
     const t = siteTokens('dark');
     expect(t.get('--wash-5')).toContain('var(--heat-5)');
     expect(t.get('--wash-4')).toContain('var(--heat-4)');
+  });
+});
+
+describe('the guide\'s verdict words (verdict-words-plan.md R14)', () => {
+  const guide = readLanding('guide/reading-the-forecast.html');
+  const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
+  const [worthIt, poor] = [WORTH_IT, STAND_DOWN].map((w) => w.toLowerCase());
+
+  it('defines the three verdicts with the app\'s words', () => {
+    const chips = [...guide.matchAll(/<span class="v (go|maybe|poor)">([^<]*)<\/span>/g)].map((m) => [m[1], m[2]]);
+    expect(chips).toEqual([['go', WORTH_IT], ['maybe', MAYBE], ['poor', STAND_DOWN]]);
+  });
+
+  it.each([
+    `<b>${STAND_DOWN} is about photography, not the weather.</b>`,
+    `A ${STAND_DOWN} sunrise is often a perfectly clear one`,
+    `which kind of ${STAND_DOWN} it is`,
+    `When a ${STAND_DOWN} card's places are clear and dry`,
+    `never appears on a ${MAYBE} or ${WORTH_IT} card`,
+    `<span>1★ ${poor}</span>`,
+    `<span>5★ ${worthIt}</span>`,
+    `<dt>Colours, ${poor} to ${worthIt}</dt>`,
+    `from 1★ ${poor} to 5★ ${worthIt}`,
+  ])('words its prose and keys the same way: %s', (phrase) => {
+    expect(guide).toContain(phrase);
   });
 });

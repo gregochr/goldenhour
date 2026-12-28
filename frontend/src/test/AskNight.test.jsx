@@ -33,6 +33,7 @@ import { getAuroraForecastResults } from '../api/auroraApi.js';
 
 import { AskProvider } from '../context/AskContext.jsx';
 import { CaptureAsk as Capture, latestAsk as conv } from './askProbe.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const TODAY = '2026-10-05';
 const TOMORROW = '2026-10-06';
@@ -116,7 +117,7 @@ describe('the night pick card', () => {
     await askTyped('Clear skies tonight?');
     await screen.findByTestId('ask-pick-1');
 
-    expect(screen.getByTestId('ask-pick-1')).not.toHaveTextContent(/worth it|maybe|poor|not scored/i);
+    expect(screen.getByTestId('ask-pick-1')).not.toHaveTextContent(new RegExp(`${VERDICT_WORDS.WORTH_IT}|${VERDICT_WORDS.MAYBE}|${VERDICT_WORDS.STAND_DOWN}|not scored`, 'i'));
     expect(screen.queryByTestId('ask-pick-tide-1')).toBeNull();
   });
 

@@ -23,6 +23,7 @@ import { openFullView } from './sheetKit.js';
 import { makeCalloutMap } from './calloutMapKit.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
 import { withMeasuredLayout } from './measuredLayoutKit.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const YESTERDAY = '2026-06-14';
 
@@ -102,7 +103,7 @@ async function mount(props = {}) {
 describe('MapCallout — a past window', () => {
   it('keeps the forecast star in the verdict strip', async () => {
     await mount({ rating: 2 });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('2★ Poor');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`2★ ${VERDICT_WORDS.STAND_DOWN}`);
     expect(screen.getByTestId('map-callout-verdict')).toHaveTextContent(/sunset \w{3} 21:10/);
   });
 

@@ -64,6 +64,7 @@ const baseCtx = () => ({
 
 import { AskProvider } from '../context/AskContext.jsx';
 import { CaptureAsk as Capture, latestAsk as conv } from './askProbe.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const planActions = () => ({ showOnMap: vi.fn(), canShow: () => true, setPostcode: vi.fn() });
 
@@ -405,7 +406,7 @@ describe('the four figures and the note, as the view prints them', () => {
     expect(screen.getByTestId('ask-plan-when')).toHaveTextContent('Mon 18:41');
     const score = screen.getByTestId('ask-plan-score');
     expect(score).toHaveAttribute('data-tier', 'WORTH_IT');
-    expect(score).toHaveTextContent('Worth it 5★');
+    expect(score).toHaveTextContent(`${VERDICT_WORDS.WORTH_IT} 5★`);
     expect(score).toHaveTextContent('5 stars');
   });
 

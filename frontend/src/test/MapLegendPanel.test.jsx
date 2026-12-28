@@ -10,6 +10,7 @@ import MapLegendPanel, { handoverPhase } from '../components/map/MapLegendPanel.
 import { rampFor } from '../utils/scoreRamp.js';
 import { AURORA_RAMP } from '../utils/auroraRamp.js';
 import { mockOpenGuide } from './guideContextMock.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -196,9 +197,9 @@ describe('MapLegendPanel — the ramp bar (map-tab-v2-plan.md §4.5: never the b
   it('states the whole-star labels: 1★ poor / 3★ / 5★ worth it', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} />);
     const panel = screen.getByTestId('wf-legend-panel');
-    expect(panel).toHaveTextContent('1★ poor');
+    expect(panel).toHaveTextContent(`1★ ${VERDICT_WORDS.STAND_DOWN.toLowerCase()}`);
     expect(panel).toHaveTextContent('3★');
-    expect(panel).toHaveTextContent('5★ worth it');
+    expect(panel).toHaveTextContent(`5★ ${VERDICT_WORDS.WORTH_IT.toLowerCase()}`);
   });
 });
 
@@ -292,7 +293,7 @@ describe('MapLegendPanel — the confidence note', () => {
  * plain-ground swatches) on purpose; nothing else moved. The ramp's inline gradient is written the way
  * jsdom 31 serialises it (`0%`, not `0.0%`): the markup is the same, only the serialiser trims the zero.
  */
-const SOLAR_BASELINE_HTML = '<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-bar" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel">Legend<svg class="wf-caret wf-caret--up" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(43, 58, 75) 0%, rgb(52, 73, 95) 30%, rgb(79, 97, 119) 45%, rgb(196, 136, 58) 50%, rgb(207, 140, 54) 55%, rgb(255, 159, 64) 72.5%, rgb(255, 182, 80) 82.5%, rgb(255, 210, 122) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ poor</span><span>3★</span><span>5★ worth it</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i><i aria-hidden="true" class="wf-legend-ring" data-testid="wf-legend-unrated-ring"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.</div></div></div>';
+const SOLAR_BASELINE_HTML = `<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-bar" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel">Legend<svg class="wf-caret wf-caret--up" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(43, 58, 75) 0%, rgb(52, 73, 95) 30%, rgb(79, 97, 119) 45%, rgb(196, 136, 58) 50%, rgb(207, 140, 54) 55%, rgb(255, 159, 64) 72.5%, rgb(255, 182, 80) 82.5%, rgb(255, 210, 122) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ ${VERDICT_WORDS.STAND_DOWN.toLowerCase()}</span><span>3★</span><span>5★ ${VERDICT_WORDS.WORTH_IT.toLowerCase()}</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i><i aria-hidden="true" class="wf-legend-ring" data-testid="wf-legend-unrated-ring"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.</div></div></div>`;
 
 describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   afterEach(() => {
@@ -321,8 +322,8 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
     expect(panel).toHaveTextContent('1\u2605 dark sky, no show');
     expect(panel).toHaveTextContent('3\u2605');
     expect(panel).toHaveTextContent('5\u2605 bright aurora');
-    expect(panel).not.toHaveTextContent('poor');
-    expect(panel).not.toHaveTextContent('worth it');
+    expect(panel).not.toHaveTextContent(VERDICT_WORDS.STAND_DOWN.toLowerCase());
+    expect(panel).not.toHaveTextContent(VERDICT_WORDS.WORTH_IT.toLowerCase());
     // No viewline, so no note at all (the old "Rating, not Kp." sentence is gone).
     expect(screen.queryByTestId('wf-legend-note')).toBeNull();
     expect(panel).not.toHaveTextContent('Rating, not Kp');

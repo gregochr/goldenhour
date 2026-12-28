@@ -3,6 +3,7 @@ import { buildWindowCards, VERDICT_LABEL } from '../utils/windowFirstCards.js';
 import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
 import { buildSearchGroups } from '../utils/planSearch.js';
 import { verdictScopeSpoken, verdictScopeText } from '../utils/reachLens.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /**
  * The reach-scoped Plan headline on the card builder (reach-scoped-card-plan R2 steps 8 and 10).
@@ -91,7 +92,7 @@ describe('buildWindowCards — the reach-scoped headline', () => {
     const card = cardWith({ reachVerdicts: TIERS });
 
     expect(card.verdict).toBe('STAND_DOWN');
-    expect(card.verdictLabel).toBe('Poor');
+    expect(card.verdictLabel).toBe(VERDICT_WORDS.STAND_DOWN);
     expect(card.verdictMean).toBe(2.0);
     expect(card.topMeanRating).toBe(2.0);
     // STAND_DOWN carries no haze: the served tier is not borrowed.
@@ -263,7 +264,7 @@ describe('the scope fold and the surfaces that print it', () => {
     const strip = fold({ reachVerdicts: TIERS });
 
     expect(strip.verdict).toBe('STAND_DOWN');
-    expect(strip.verdictLabel).toBe('Poor');
+    expect(strip.verdictLabel).toBe(VERDICT_WORDS.STAND_DOWN);
     expect(strip.verdictScope).toEqual({ tierMinutes: 45 });
     expect(strip.regionVerdict).toBe('WORTH_IT');
     expect(strip.regionVerdictMean).toBe(3.9);
@@ -305,9 +306,9 @@ describe('the scope fold and the surfaces that print it', () => {
       .find((group) => group.id === 'windows').rows[0];
 
     expect(scoped.time).not.toBe('');
-    expect(rowOf(scoped).sub).toBe(`${scoped.time} · Poor · within 45m`);
-    expect(rowOf(scoped).subParts.map((part) => part.text)).toEqual([scoped.time, 'Poor', 'within 45m']);
-    expect(rowOf(plain).sub).toBe(`${plain.time} · Worth it`);
+    expect(rowOf(scoped).sub).toBe(`${scoped.time} · ${VERDICT_WORDS.STAND_DOWN} · within 45m`);
+    expect(rowOf(scoped).subParts.map((part) => part.text)).toEqual([scoped.time, VERDICT_WORDS.STAND_DOWN, 'within 45m']);
+    expect(rowOf(plain).sub).toBe(`${plain.time} · ${VERDICT_WORDS.WORTH_IT}`);
     expect(rowOf(plain).subParts).toHaveLength(2);
   });
 });

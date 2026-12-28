@@ -50,6 +50,7 @@ import { useSlotRatings } from '../hooks/useSlotRatings.js';
 import { fetchAllRatingsForSlot } from '../api/outcomeRatingApi.js';
 import { setRewind } from '../utils/rewind.js';
 import { rowKey } from '../hooks/useOutcomeRatings.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /** "Now" for every test: 10:00 UTC on the 15th, so yesterday's 20:10 sunset is long over. */
 const NOW = new Date('2026-06-15T10:00:00Z');
@@ -271,7 +272,7 @@ describe('MapCallout — where the block sits', () => {
 
   it('keeps the forecast star in the verdict strip, before and after the block mounts', async () => {
     await mount({ rating: 2 });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('2★ Poor');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`2★ ${VERDICT_WORDS.STAND_DOWN}`);
   });
 });
 

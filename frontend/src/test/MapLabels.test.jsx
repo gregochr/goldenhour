@@ -22,6 +22,7 @@ import { withFavourites } from './favouritesKit.jsx';
 import { refuseHiddenFocus } from './refuseHiddenFocus.js';
 import { cssNumber } from './cssTestKit.js';
 import { coverTheFrame } from './coverTheFrame.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 const rampHex = rampFor('dark').hex;
@@ -621,7 +622,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     expect(tip).not.toBeNull();
     expect(tip).toHaveTextContent('Bamburgh');
     expect(tip).toHaveTextContent('Sunset · Tonight 19:58');
-    expect(tip).toHaveTextContent('5★ Worth it');
+    expect(tip).toHaveTextContent(`5★ ${VERDICT_WORDS.WORTH_IT}`);
     expect(tip).toHaveTextContent('North East');
     expect(tip).toHaveTextContent('1h 30min');
     expect(tip).toHaveTextContent('sky 4');
@@ -914,7 +915,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     const result = await mountPainted({ spots, eventLabel: SAT });
     const chip = screen.getByRole('button', { name: /^Bamburgh, 5 star/ });
     fireEvent.pointerEnter(chip, MOUSE);
-    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ Worth it`);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ ${VERDICT_WORDS.WORTH_IT}`);
     return { result, chip };
   }
 
@@ -933,9 +934,9 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     // is owed.
     expect(screen.getByRole('button', { name: 'Bamburgh, 3 star' })).toBe(chip);
     const tip = screen.getByTestId('map-label-tip');
-    expect(tip).toHaveTextContent(`${SUN} · 3★ Maybe`);
+    expect(tip).toHaveTextContent(`${SUN} · 3★ ${VERDICT_WORDS.MAYBE}`);
     expect(tip).not.toHaveTextContent('5★');
-    expect(tip).not.toHaveTextContent('Worth it');
+    expect(tip).not.toHaveTextContent(VERDICT_WORDS.WORTH_IT);
   });
 
   it('carries no star at all when the new window has none for this place — never the old window\'s', async () => {
@@ -962,7 +963,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
 
     // The card itself is still up — without this, a tooltip that vanished outright would pass the
     // tide assertion below for the wrong reason.
-    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SUN} · 5★ Worth it`);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SUN} · 5★ ${VERDICT_WORDS.WORTH_IT}`);
     expect(screen.queryByTestId('map-label-tip-tide')).toBeNull();
   });
 
@@ -996,7 +997,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     // A pan settling re-projects every label into a fresh frame and re-runs the placement pass.
     await act(async () => { currentMap.fire('moveend'); });
 
-    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ Worth it`);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   it('stays open through a fresh pool that still carries its location — it is found by name, not by object', async () => {
@@ -1006,7 +1007,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     // `labelSpots` hands over.
     await showWindow(result, SPOTS.map((s) => ({ ...s })), SAT);
 
-    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ Worth it`);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   describe('when the chip leaves the map while its location stays in the pool', () => {
@@ -1026,7 +1027,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
       const result = await mountPainted({ spots: rateCraster(5), eventLabel: SAT });
       const chip = screen.getByRole('button', { name: 'Craster, 5 star' });
       fireEvent.pointerEnter(chip, MOUSE);
-      expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ Worth it`);
+      expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ ${VERDICT_WORDS.WORTH_IT}`);
 
       // Sunday: Craster falls to 1★ below six 3★ neighbours — neither the region's best nor one of
       // the six best in view, so it loses its chip while staying in the pool.
@@ -1060,7 +1061,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
       await mountPainted({ spots: rateCraster(1), eventLabel: SAT });
       const chip = screen.getByRole('button', { name: 'Craster, 1 star' });
       fireEvent.pointerEnter(chip, MOUSE);
-      expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 1★ Poor`);
+      expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 1★ ${VERDICT_WORDS.STAND_DOWN}`);
 
       // A wheel zoom over the chip reaches Leaflet (`disableClickPropagation` stops clicks, not the
       // wheel) and settles at county zoom, where only six of the seven are drawn.

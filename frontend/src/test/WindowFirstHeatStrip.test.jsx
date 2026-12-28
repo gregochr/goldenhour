@@ -16,6 +16,7 @@ import { FavouritesContext } from '../context/FavouritesContext.jsx';
 import { withMeasuredLayout } from './measuredLayoutKit.js';
 import { stubHeightsByClass } from './stubHeightsByClass.js';
 import { readAppCss } from './appCss.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /**
  * The Plan pane's heat strip — six solar-window thumbnails, replacing the day rail (plan D1, §1.1).
@@ -1458,7 +1459,7 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
     await renderStrip({ cards: BOTH });
     const foot = screen.getByTestId('wf-heat-foot');
     expect(foot).toBeEmptyDOMElement();
-    expect(foot).not.toHaveTextContent(/unshaded|not rated yet|no places|poor → worth it|hazier/);
+    expect(foot).not.toHaveTextContent(new RegExp(`unshaded|not rated yet|no places|${VERDICT_WORDS.STAND_DOWN.toLowerCase()} → ${VERDICT_WORDS.WORTH_IT.toLowerCase()}|hazier`));
     ['wf-heat-key-hatch', 'wf-heat-key-plain', 'wf-heat-key-standdown', 'wf-heat-legbar'].forEach((id) => {
       expect(screen.queryByTestId(id)).toBeNull();
     });
@@ -2519,7 +2520,7 @@ describe('WindowFirstHeatStrip — when the geometry cannot be fetched', () => {
     expect(screen.queryAllByTestId('wf-heat-canvas')).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach' }))
       .toBeInTheDocument();
-    expect(screen.getByTestId('wf-heat-foot')).not.toHaveTextContent('poor → worth it');
+    expect(screen.getByTestId('wf-heat-foot')).not.toHaveTextContent(`${VERDICT_WORDS.STAND_DOWN.toLowerCase()} → ${VERDICT_WORDS.WORTH_IT.toLowerCase()}`);
     // The thumbnail geography overlay is a child of the well this gate removes wholesale — the
     // FIRST of the two absence mechanisms field-geography plan §2.7 asks for (the second, `drawGeo`
     // declining with the well still mounted, is its own test below).
@@ -4035,7 +4036,7 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
       expect(best).toHaveTextContent(`Nearest: ${REGION}, beyond 45 min`);
       expect(best).toHaveClass('beyond');
       expect(best).toHaveAttribute(
-        'title', `${REGION} is Worth it; its rated places are beyond 45 min`,
+        'title', `${REGION} is ${VERDICT_WORDS.WORTH_IT}; its rated places are beyond 45 min`,
       );
     });
 
@@ -4056,13 +4057,13 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
     it('keeps R1\'s unroutable wording under the scoped title: mixed, and none far', async () => {
       await renderStrip({ cards: [pair({ reachUnroutableRemoved: 2, reachFarRemoved: 3 })] });
       expect(screen.getByTestId('wf-heat-best')).toHaveAttribute(
-        'title', `${REGION} is Worth it; its rated places are beyond 45 min or have no route from home`,
+        'title', `${REGION} is ${VERDICT_WORDS.WORTH_IT}; its rated places are beyond 45 min or have no route from home`,
       );
       cleanup();
 
       await renderStrip({ cards: [pair({ reachUnroutableRemoved: 2, reachFarRemoved: 0 })] });
       expect(screen.getByTestId('wf-heat-best')).toHaveAttribute(
-        'title', `${REGION} is Worth it; its rated places have no route from home`,
+        'title', `${REGION} is ${VERDICT_WORDS.WORTH_IT}; its rated places have no route from home`,
       );
       expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(`Nearest: ${REGION}, no route from home`);
     });

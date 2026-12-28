@@ -6,6 +6,7 @@ import {
 import { confidenceScalar, daysOut, resolveConfidence } from '../utils/confidenceUtils.js';
 import { EMPTY_POINTS } from '../utils/mapViewModel.js';
 import { AURORA_RAMP } from '../utils/auroraRamp.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const spot = (id, name, bortleClass = 2) => ({ id, name, lat: id, lng: -id, rid: 'r', bortleClass });
 const DARK = spot(1, 'Dark', 3);
@@ -23,7 +24,7 @@ describe('colourKeyFor', () => {
 
   it('uses the given ramp for a solar key', () => {
     const key = colourKeyFor(false, { gradientCss: 'solar' });
-    expect([key.aurora, key.gradient, key.low, key.high]).toEqual([undefined, 'solar', 'Poor', 'Worth it']);
+    expect([key.aurora, key.gradient, key.low, key.high]).toEqual([undefined, 'solar', VERDICT_WORDS.STAND_DOWN, VERDICT_WORDS.WORTH_IT]);
   });
 });
 

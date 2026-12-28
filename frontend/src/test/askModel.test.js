@@ -7,6 +7,7 @@ import { windowKey } from '../utils/windowKeys.js';
 import {
   astroRow, auroraRow, briefing, KIELDER, nightPick, pick, readyResponse, ROSEBERRY, SALTBURN, slot, WHITBY,
 } from './askFixtures.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /** The reader's HOME reach map, as the provider's `reachById` serves it. */
 const home = (entries) => new Map(entries.map(([id, driveMinutes]) => [id, { driveMinutes, distanceMiles: 10 }]));
@@ -21,7 +22,7 @@ describe('buildPickCards — a served pick joined to the briefing', () => {
       name: 'Whitby',
       rating: 5,
       verdict: 'WORTH_IT',
-      verdictLabel: 'Worth it',
+      verdictLabel: VERDICT_WORDS.WORTH_IT,
       targetType: 'SUNSET',
       dayWord: 'Mon',
       shortWindow: 'Mon PM',
@@ -95,7 +96,7 @@ describe('buildPickCards — a served pick joined to the briefing', () => {
       briefing().days, null);
 
     expect(card.tide).toBeNull();
-    expect(card.verdictLabel).toBe('Maybe');
+    expect(card.verdictLabel).toBe(VERDICT_WORDS.MAYBE);
     expect(card.rating).toBe(3);
   });
 

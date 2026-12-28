@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { bestReachLine, verdictBeyondReach } from '../utils/bestReachLine.js';
 import { REST_LINES } from '../utils/restLine.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const EVENT = '2026-06-10T04:30:00Z';
 
@@ -253,7 +254,7 @@ describe('bestReachLine — beyond reach, with only far places removed', () => {
       verdictMean: null,
     }));
     expect(line.value).toBe('Nearest: Lake District, beyond 45 min');
-    expect(line.title).toBe('Lake District is Maybe; its rated places are beyond 45 min');
+    expect(line.title).toBe(`Lake District is ${VERDICT_WORDS.MAYBE}; its rated places are beyond 45 min`);
     expect(line.spoken).toBe('nearest Lake District, beyond 45 min');
   });
 
@@ -339,7 +340,7 @@ describe('bestReachLine — beyond reach, with unroutable places removed', () =>
       reachFarRemoved: 0,
       reachUnroutableRemoved: 1,
     }));
-    expect(line.title).toBe('Lake District is Worth it; its rated places have no route from home');
+    expect(line.title).toBe(`Lake District is ${VERDICT_WORDS.WORTH_IT}; its rated places have no route from home`);
     expect(line.value).toBe('Nearest: Lake District, no route from home');
   });
 
@@ -352,7 +353,7 @@ describe('bestReachLine — beyond reach, with unroutable places removed', () =>
       reachFarRemoved: 2,
       reachUnroutableRemoved: 1,
     }));
-    expect(line.title).toBe('Lake District is Worth it; its rated places are beyond 45 min or have no route from home');
+    expect(line.title).toBe(`Lake District is ${VERDICT_WORDS.WORTH_IT}; its rated places are beyond 45 min or have no route from home`);
   });
 
   it('unscoped, UNRATED lead, mixed', () => {

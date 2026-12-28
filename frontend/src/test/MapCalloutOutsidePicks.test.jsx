@@ -10,6 +10,7 @@ import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
 import { makeStillMap } from './calloutMapKit.js';
 import { withMeasuredLayout } from './measuredLayoutKit.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /**
  * The callout's verdict slot for a place outside a Lite reader's sub-regions (sub-regions-plan §11 S5a-3,
@@ -77,7 +78,7 @@ describe('MapCallout: a place outside the reader\'s sub-regions', () => {
       scoreIndex: new Map(),
     });
 
-    expect(screen.getByTestId('map-callout-score').textContent).not.toMatch(/not rated|not scored|poor/i);
+    expect(screen.getByTestId('map-callout-score').textContent).not.toMatch(new RegExp(`not rated|not scored|${VERDICT_WORDS.STAND_DOWN}`, 'i'));
   });
 
   it('says why in the body, with the note that stands where the written reason would be', async () => {
