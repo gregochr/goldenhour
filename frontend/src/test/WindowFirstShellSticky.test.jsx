@@ -441,7 +441,8 @@ describe('the stylesheet half, which jsdom cannot evaluate', () => {
     // ~96px tall there. 131 = the phone's tallest measured state (Fell F5d: 320px, where the two disclosure buttons and the
     // override's marks wrap, a 95.5px lens, plus the 29px This week bar and the ring) — the state a returning reader gets on the FIRST paint, since `useReachLens`
     // restores the tier from `localStorage` in a lazy initialiser.
-    const css = readCss();
+    // The `phone:` variant's definition opens with the same query and holds no rules, so it is cut first.
+    const css = readCss().replace(/@custom-variant[\s\S]*?\n\}\n/g, '');
     const at = css.indexOf('@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {');
     expect(at, 'the phone media query must exist').toBeGreaterThan(-1);
     const phoneShell = css.slice(at, css.indexOf('\n  }', at));
