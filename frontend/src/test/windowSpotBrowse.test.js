@@ -2,12 +2,13 @@ import { describe, it, expect } from 'vitest';
 import {
   ANY_RATING_ID,
   ANY_TYPE_ID,
-  RATING_FLOORS,
+  SHEET_FLOORS,
   browseCountLine,
   browseEmptyLine,
   browseSpots,
   hasRatings,
   ratingFloorById,
+  sheetFloorId,
   spotTypes,
   typeOptionsFor,
 } from '../utils/windowSpotBrowse.js';
@@ -51,8 +52,16 @@ const unfiltered = (spots, typesByName = TYPES) => browseSpots({
 
 describe('windowSpotBrowse', () => {
   describe('the rating floors', () => {
-    it('offers Any, 3, 4 and 5 — the ladder Close to Home already cycles', () => {
-      expect(RATING_FLOORS.map((f) => f.id)).toEqual(['any', '3', '4', '5']);
+    it('offers three floors in words', () => {
+      expect(SHEET_FLOORS).toEqual([
+        { id: 'any', label: 'Any' }, { id: '3', label: 'Maybe and up' }, { id: '4', label: 'Worth it' },
+      ]);
+    });
+
+    it.each([
+      ['any', 'any'], ['1', 'any'], ['2', 'any'], ['3', '3'], ['4', '4'], ['5', '4'], [undefined, 'any'],
+    ])('opens on %s as %s', (given, floor) => {
+      expect(sheetFloorId(given)).toBe(floor);
     });
 
     it('labels the top step 5★ and never 5★+, because there is no sixth star', () => {

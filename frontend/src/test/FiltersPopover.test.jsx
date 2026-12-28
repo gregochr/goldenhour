@@ -195,14 +195,20 @@ describe('FiltersPopover — close semantics', () => {
 });
 
 describe('FiltersPopover — rows', () => {
-  it('the minimum-rating row calls onSelectMinStars with the pressed star, and marks it and every star above it pressed', () => {
+  it('the minimum-rating row presses the floor in force alone, and calls onSelectMinStars with the one chosen', () => {
     const onSelectMinStars = vi.fn();
     render(<FiltersPopover {...baseProps({ open: true, minStars: 3, onSelectMinStars })} />);
     expect(screen.getByTestId('star-filter-3')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('star-filter-5')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('star-filter-2')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('star-filter-4')).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByTestId('star-filter-4'));
     expect(onSelectMinStars).toHaveBeenCalledWith(4);
+  });
+
+  it('offers the floors in words, with their marks, where the window speaks words', () => {
+    render(<FiltersPopover {...baseProps({ open: true, minStars: 4, words: true })} />);
+    const group = screen.getByRole('group', { name: 'Minimum rating' });
+    expect([...group.children].map((b) => b.textContent)).toEqual(['Any', 'Maybe and up', 'Worth it']);
+    expect(screen.getByTestId('star-filter-4').querySelector('svg')).toHaveAttribute('data-mark', 'worth-it');
   });
 
   it('the subject row renders every chip passed in and calls onToggleType with its key', () => {
@@ -674,10 +680,10 @@ describe('FiltersPopover — focus is never dropped', () => {
     press('clear-all-filters');
     rerender(popover());
 
-    screen.getByTestId('star-filter-2').focus();
+    screen.getByTestId('star-filter-3').focus();
     rerender(popover({ activeCount: 0 }));
 
-    expect(screen.getByTestId('star-filter-2')).toHaveFocus();
+    expect(screen.getByTestId('star-filter-3')).toHaveFocus();
   });
 
   it('moves no focus when "Clear all" goes without having been pressed', () => {

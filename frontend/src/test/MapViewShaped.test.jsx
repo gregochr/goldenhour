@@ -461,7 +461,7 @@ describe('MapView, shaped — the window panel k of m at 4 stars', () => {
 
     // North East holds Bamburgh (rated 4, the reader's), Tynemouth (the reader's, unrated) and the
     // outside Alnmouth and Coquet: 1 of 2, never 1 of 4.
-    expect(statOf('North East')).toMatch(/1 of 2 at 4/);
+    expect(statOf('North East')).toMatch(/1 of 2 (places|worth it)/);
     expect(statOf('North East')).not.toMatch(/of 4/);
   });
 });

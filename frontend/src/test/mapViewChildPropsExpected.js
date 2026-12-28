@@ -8,6 +8,7 @@ const words = (text) => text.split(/\s+/).filter(Boolean);
 const under = (prefix, keys) => keys.map((key) => `${prefix}${key}`);
 
 const FILTERS_KEYS = words(`
+  words
   activeCount activeTypeFilters areaLabel darkSkyFilter darkSkyThreshold doorLens driveLocked
   driveTimeFilter driveUnmeasured filteredCount hasHome hasStandDown hasUnrated heatArea isAstroMode
   isAuroraMode minStars onClearAll onOpenChange onSelectDriveTime onSelectMinStars onSelectScope
@@ -18,6 +19,7 @@ const FILTERS_NEW = words(`
   onClearAll onOpenChange onSelectScope onToggleDarkSky onToggleType
 `);
 const REGIONS_KEYS = words(`
+  words
   activeFavourite activeRegion onOpenChange onReset onSelectFavourite onSelectRegion open resetLabel rows
 `);
 const REGIONS_NEW = words(`

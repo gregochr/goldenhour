@@ -169,19 +169,14 @@ function visibleCount() {
   return match ? Number(match[1]) : NaN;
 }
 
-const STAR_NAMES = { 1: '1★+', 2: '2★+', 3: '3★+', 4: '4★+', 5: '5★' };
+const FLOOR_NAMES = ['Any', 'Maybe and up', 'Worth it'];
 
-/**
- * Asserts that `floor` is the one in force in a threshold group, through the two buttons either side
- * of it — the one below not pressed, the floor's own pressed. That holds whichever pressed contract
- * the group settles on (every star at or above the floor, or the floor's own star alone), and fails
- * for a floor with no value under both.
- */
-function expectFloorPressed(group, floor) {
-  expect(within(group).getByRole('button', { name: STAR_NAMES[floor - 1] }))
-    .toHaveAttribute('aria-pressed', 'false');
-  expect(within(group).getByRole('button', { name: STAR_NAMES[floor] }))
-    .toHaveAttribute('aria-pressed', 'true');
+/** Asserts that the saved 4★+ floor is the one in force: "Worth it" pressed, the other two not. */
+function expectWorthItPressed(group) {
+  FLOOR_NAMES.forEach((name) => {
+    expect(within(group).getByRole('button', { name }))
+      .toHaveAttribute('aria-pressed', String(name === 'Worth it'));
+  });
 }
 
 beforeEach(() => {
@@ -291,8 +286,8 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
       // the default fails here at the pressed state rather than at the chip.
       const panel = openFilters(screen.getByTestId('wf-filters-chip'));
 
-      // Broken, `star >= null` pressed all five, so 3★+ read pressed.
-      expectFloorPressed(within(panel).getByRole('group', { name: 'Minimum rating' }), 4);
+      // Broken, `star >= null` pressed all five, so a lower floor read pressed.
+      expectWorthItPressed(within(panel).getByRole('group', { name: 'Minimum rating' }));
     });
 
     it('keeps 4★+ saved, so the next map opens on it', async () => {
@@ -308,7 +303,7 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
 
       // Broken, the saved floor was cleared and this map opened on the 3★+ default (chip "Filters").
       const panel = openFilters(screen.getByRole('button', { name: 'Filters 1' }));
-      expectFloorPressed(within(panel).getByRole('group', { name: 'Minimum rating' }), 4);
+      expectWorthItPressed(within(panel).getByRole('group', { name: 'Minimum rating' }));
     });
   });
 

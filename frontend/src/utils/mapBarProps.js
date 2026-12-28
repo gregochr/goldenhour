@@ -33,10 +33,11 @@ export function buildRegionsJumpProps({
 /** The popover's reader filters: rating, subject, drive and dark sky. */
 function filterChoiceProps({
   minStars, handleMinStarsClick, activeTypeFilters, toggleTypeFilter, seasonalFeatures, role, driveLocked,
-  driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky,
+  driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, ratingWords,
 }) {
   return {
     minStars,
+    words: ratingWords,
     onSelectMinStars: handleMinStarsClick,
     activeTypeFilters,
     onToggleType: toggleTypeFilter,

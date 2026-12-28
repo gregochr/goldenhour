@@ -4,6 +4,7 @@
  * frames the camera. Each returns a plain value; MapView applies the writes (state setters, refs, the camera) in the
  * same order the effects always did, so nothing here sets state or touches a ref.
  */
+import { floorLabel } from './ratingFace.js';
 import { clampPadding } from './askCamera.js';
 import { isDarkSkyLocation } from './locationPredicates.js';
 import { EMPTY_POINTS } from './mapViewModel.js';
@@ -276,7 +277,7 @@ export function outsideAreaOf(loc, heatArea, heat) {
  * place-type filter, dark sky, the drive-time filter and the My area scope.
  *
  * @param {object} loc the picked place
- * @param {object} ctx {@code rating}, {@code minStars}, {@code activeTypeFilters}, {@code darkSkyFilter},
+ * @param {object} ctx {@code rating}, {@code minStars}, {@code words} (the window speaks words), {@code activeTypeFilters}, {@code darkSkyFilter},
  *     {@code effectiveDriveTimeFilter}, {@code driveMinutesFor},
  *     {@code heatArea} and {@code heat}
  * @returns {{floorTo: ?number, typesToAdd: Array<string>, toggleDark: boolean, driveRelaxed: boolean,
@@ -286,7 +287,7 @@ export function findPickRelaxation(loc, ctx) {
   const { rating, minStars } = ctx;
   const relaxed = [];
   const floorTo = rating != null && rating < minStars ? rating : null;
-  if (floorTo != null) relaxed.push(`the ${minStars}★ floor`);
+  if (floorTo != null) relaxed.push(ctx.words ? `the ${floorLabel(minStars, true)} filter` : `the ${minStars}★ floor`);
   const types = loc.locationType ?? [];
   const typeHidden = ctx.activeTypeFilters.size > 0 && types.length > 0
     && !types.some((t) => ctx.activeTypeFilters.has(t));

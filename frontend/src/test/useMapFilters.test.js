@@ -45,11 +45,19 @@ describe('useMapFilters initial values', () => {
 });
 
 describe('useMapFilters actions', () => {
-  it('setMinStarsPersisted sets and writes the floor', () => {
+  it.each([[1, 1], [2, 1], [3, 3], [4, 4], [5, 4]])(
+    'setMinStarsPersisted sets and writes a requested %s as %s', (requested, floor) => {
+      const { result } = renderHook(() => useMapFilters());
+      act(() => result.current.setMinStarsPersisted(requested));
+      expect(result.current.minStars).toBe(floor);
+      expect(localStorage.getItem('mapFilterMinStars')).toBe(String(floor));
+    },
+  );
+
+  it('setMinStarsInMemory normalises too', () => {
     const { result } = renderHook(() => useMapFilters());
-    act(() => result.current.setMinStarsPersisted(5));
-    expect(result.current.minStars).toBe(5);
-    expect(localStorage.getItem('mapFilterMinStars')).toBe('5');
+    act(() => result.current.setMinStarsInMemory(5));
+    expect(result.current.minStars).toBe(4);
   });
 
   it('setMinStarsInMemory sets the floor without touching storage', () => {
@@ -62,7 +70,7 @@ describe('useMapFilters actions', () => {
   it('resetMinStars restores the default and clears the saved floor', () => {
     localStorage.setItem('mapFilterMinStars', '5');
     const { result } = renderHook(() => useMapFilters());
-    expect(result.current.minStars).toBe(5);
+    expect(result.current.minStars).toBe(4);
     act(() => result.current.resetMinStars());
     expect(result.current.minStars).toBe(DEFAULT_MIN_STARS);
     expect(localStorage.getItem('mapFilterMinStars')).toBeNull();

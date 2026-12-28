@@ -97,7 +97,7 @@ describe('the Map\'s Best bet · why', () => {
 describe('the Regions menu, best first', () => {
   const names = () => screen.getAllByTestId('wf-jump-row').map((row) => row.querySelector('.wf-jump-name').textContent);
 
-  it('orders a solar window by the drilldown\'s own comparator, with the verdict word and "k of m at 4★+"', async () => {
+  it('orders a solar window by the drilldown\'s own comparator, with the verdict word and the count worth it', async () => {
     await renderMap();
     fireEvent.click(screen.getByTestId('wf-jump-chip'));
     // The Borders is outside the area, so it has no verdict row and keeps its place after the ranked ones.
@@ -105,10 +105,10 @@ describe('the Regions menu, best first', () => {
     const lakes = screen.getAllByTestId('wf-jump-row')[0];
     expect(within(lakes).getByTestId('wf-jump-word')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
     expect(within(lakes).getByTestId('wf-jump-word')).toHaveAttribute('data-tier', 'WORTH_IT');
-    expect(within(lakes).getByTestId('wf-jump-count')).toHaveTextContent('1 of 1 at 4★+');
+    expect(within(lakes).getByTestId('wf-jump-count')).toHaveTextContent('1 of 1 place');
     const northEast = screen.getAllByTestId('wf-jump-row')[1];
     expect(within(northEast).getByTestId('wf-jump-word')).toHaveTextContent(VERDICT_WORDS.STAND_DOWN);
-    expect(within(northEast).getByTestId('wf-jump-count')).toHaveTextContent('1 of 2 at 4★+');
+    expect(within(northEast).getByTestId('wf-jump-count')).toHaveTextContent('1 of 2 worth it');
     expect(screen.getByTestId('wf-jump-menu').textContent).not.toMatch(/in reach/i);
     expect(within(screen.getAllByTestId('wf-jump-row')[2]).queryByTestId('wf-jump-sub')).toBeNull();
   });

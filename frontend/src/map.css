@@ -3712,10 +3712,15 @@
 /* Sizing/colour are set inline per dot (matching the retired drawer's own markup exactly, and
    keeping the admin "? unknown" dot's dashed-transparent pair test-visible as inline style rather
    than a class jsdom cannot resolve) — this class carries only the shape. */
-.wf-seg-btn .wf-filters-dot { margin-right: 5px; }
+.wf-seg-btn .wf-filters-dot,
+.wf-seg-btn .wf-rmark { margin-right: 5px; }
 .wf-filters-dot {
   display: inline-block;
   border-radius: 999px;
+}
+.wf-filters-dot-key {
+  width: 8px;
+  height: 8px;
 }
 /* Ramp swatches on a chip or surface carry a 1px rim of `--color-edge` (Fell F3a review): the lowest stops
    (1★ about 1.25:1, 2★ about 1.5:1 on a chip) would otherwise nearly vanish into the surface, as the legend's own

@@ -621,6 +621,7 @@ function MapView(props) {
     focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
     setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
     getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
+    ratingWords,
   });
 
   // A door that names a night is followed once its row arrives.
@@ -889,7 +890,7 @@ function MapView(props) {
   });
   // What the door narrowed the map by, in words, with the one Clear that lifts it (`buildDoorLens`).
   const { doorLens, doorLensStanding, liftDoorLens } = buildDoorLens({
-    planDoor, dropPlanDoor, filters, clearDoorLens,
+    planDoor, dropPlanDoor, filters, words: ratingWords, clearDoorLens,
     drive: { effectiveDriveTimeFilter, setDriveTimeFilter },
     scope: { jumpFitOverride, resetToMyArea },
     spots: { focusLensNames, findAreaShown, visibleLocations, locations, getRatingForLocation },
@@ -1006,6 +1007,7 @@ function MapView(props) {
     isAuroraMode, isAstroMode, showStandDown, toggleShowStandDown: filters.toggleShowStandDown, hasStandDown,
     showUnrated, toggleShowUnrated: filters.toggleShowUnrated,
     hasUnrated, filterActiveCountWithDoor, isMobile, doorLens, scopedOwnCount, scopeOwnCount, clearAllMapFilters,
+    ratingWords,
   });
   const windowControlProps = buildWindowControlProps({
     shaped, auroraAlertNight, auroraAlertLevel, mapEvents, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,

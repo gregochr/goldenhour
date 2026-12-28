@@ -74,6 +74,9 @@ export function saysBest(bestRating, rowWord) {
   return standout || word !== rowWord;
 }
 
+/** The floor "Worth it" stands for. Under it a place earns its place on its rating alone: a tide spares none. */
+export const WORTH_IT_FLOOR = 4;
+
 /**
  * A stored star floor as one of the three the filters offer (R11): 1-2 is Any, 3 is Maybe and up, 4-5 is Worth it.
  *
@@ -81,12 +84,12 @@ export function saysBest(bestRating, rowWord) {
  * @returns {1|3|4}
  */
 export function normaliseFloor(floor) {
-  if (floor >= 4) return 4;
+  if (floor >= WORTH_IT_FLOOR) return WORTH_IT_FLOOR;
   return floor >= 3 ? 3 : 1;
 }
 
 /** The three floors, lowest first. */
-export const FLOORS = Object.freeze([1, 3, 4]);
+export const FLOORS = Object.freeze([1, 3, WORTH_IT_FLOOR]);
 
 const FLOOR_LABELS = Object.freeze({ 1: FLOOR_WORDS.ANY, 3: FLOOR_WORDS.MAYBE_UP, 4: FLOOR_WORDS.WORTH_IT });
 

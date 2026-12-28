@@ -71,7 +71,7 @@ function pressMapList(args) {
     spotKeys: mapListScopeKeys(args),
     // The places inside the picked-out warning, so the list can put them first under their own heading.
     warnIds: warnApplies ? (warnCoverage?.ids ?? null) : null,
-    // The Map's minimum is 1 to 5 stars, passed exactly: the sheet resolves '1' and '2' as well as its own steps.
+    // The stored floor, already one of the filters' three; the sheet reads Any's '1' as no floor.
     floorId: String(minStars),
     tierId: mapListTierId(effectiveDriveTimeFilter),
     onPick: (spot) => selectMapLocation(askPlaceName(spot.locationId, spot.locationName)),

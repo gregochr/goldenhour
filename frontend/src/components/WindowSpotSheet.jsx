@@ -8,13 +8,14 @@ import { REACH_TIERS, tierById } from '../utils/reachLens.js';
 import { placesOf, spotOrderStatement } from '../utils/windowFirstSpots.js';
 import {
   ANY_TYPE_ID,
-  RATING_FLOORS,
+  SHEET_FLOORS,
   browseCountLine,
   browseEmptyLine,
   browseSpots,
   hasRatings,
   isWidened,
   ratingFloorById,
+  sheetFloorId,
   spotTypes,
   typeOptionsFor,
 } from '../utils/windowSpotBrowse.js';
@@ -186,7 +187,7 @@ function SheetFilters({ reach, rating, type }) {
           id="window-spot-sheet-rating"
           segClassName="wf-seg-rating"
           label="At least"
-          options={RATING_FLOORS}
+          options={SHEET_FLOORS}
           value={rating.value}
           onSelect={rating.onSelect}
         />
@@ -389,7 +390,7 @@ export default function WindowSpotSheet({
   const spots = card.allSpots || [];
   // Inherited from the bar, exactly as the tier below is, and local from there on. Type is the one
   // that starts loose rather than inheriting, because the bar has no type control to inherit from.
-  const [ratingFloorId, setRatingFloorId] = useState(barFloorId);
+  const [ratingFloorId, setRatingFloorId] = useState(() => sheetFloorId(barFloorId));
   // The bar's tier — the sheet inherits, which is charge c6's own remedy; a widening is local and dies with the sheet.
   const [tierId, setTierId] = useState(barTierId);
   const [typeId, setTypeId] = useState(ANY_TYPE_ID);

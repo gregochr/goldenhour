@@ -1,3 +1,5 @@
+import RatingMark from './RatingMark.jsx';
+import { FLOORS, floorLabel } from '../../utils/ratingFace.js';
 import PropTypes from 'prop-types';
 import GuideLink, { GuideWhy } from '../guide/GuideLink.jsx';
 import InfoTip from '../InfoTip.jsx';
@@ -33,28 +35,35 @@ DoorLensRow.propTypes = {
 };
 
 /**
- * Minimum rating — a true "this and above" threshold, not the mock's Any/2+/3+/4+/5 segment (plan §3 P7: "keep the
- * persisted mapFilterMinStars default"). The Admin's two state toggles are its `children`, under the segments.
+ * Minimum rating: the three floors a stored value can be (`ratingFace.FLOORS`), in words for sunrise and sunset and
+ * in stars for a night or a past window. The Admin's two state toggles are its `children`, under the segments.
  */
 function RatingRow({
-  minStars, onSelectMinStars, ramp, children,
+  minStars, onSelectMinStars, words, ramp, children,
 }) {
   return (
     <div className="wf-filters-row">
       <span className="wf-filters-key">Minimum rating</span>
       <div className="wf-seg" role="group" aria-label="Minimum rating">
-        {[1, 2, 3, 4, 5].map((star) => (
+        {FLOORS.map((floor) => (
           <button
-            key={`star-${star}`}
+            key={floor}
             type="button"
-            data-testid={`star-filter-${star}`}
-            aria-pressed={star >= minStars}
-            title={`Show ${star}★ and above`}
-            className={`wf-seg-btn${star >= minStars ? ' on' : ''}`}
-            onClick={() => onSelectMinStars(star)}
+            data-testid={`star-filter-${floor}`}
+            aria-pressed={floor === minStars}
+            className={`wf-seg-btn${floor === minStars ? ' on' : ''}`}
+            onClick={() => onSelectMinStars(floor)}
           >
-            <span aria-hidden="true" className="wf-filters-dot" style={{ width: 8, height: 8, backgroundColor: ramp.hex(star) }} />
-            {star}&#9733;{star < 5 ? '+' : ''}
+            {/* "Any" wears no mark where the floors are words: it asks for none of them. */}
+            {(!words || floor > FLOORS[0]) && (
+              <RatingMark
+                rating={floor}
+                words={words}
+                color={ramp.hex(floor)}
+                swatchClass="wf-filters-dot wf-filters-dot-key"
+              />
+            )}
+            {floorLabel(floor, words)}
           </button>
         ))}
       </div>
@@ -66,6 +75,7 @@ function RatingRow({
 RatingRow.propTypes = {
   minStars: PropTypes.number.isRequired,
   onSelectMinStars: PropTypes.func.isRequired,
+  words: PropTypes.bool,
   ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
   children: PropTypes.node,
 };
@@ -418,7 +428,7 @@ export default function FiltersRows({
     <>
       {/* Door-sourced only. */}
       {doorLens && <DoorLensRow text={doorLens.text} onClear={onClearDoorLens} />}
-      <RatingRow minStars={rows.minStars} onSelectMinStars={rows.onSelectMinStars} ramp={rows.ramp}>
+      <RatingRow minStars={rows.minStars} onSelectMinStars={rows.onSelectMinStars} words={rows.words} ramp={rows.ramp}>
         {rows.showAdminRow && (
           <AdminStates
             showStandDown={rows.showStandDown}
