@@ -163,11 +163,20 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(name, 'min-width', '0')).toBe(true);
       expect(declares(name, 'overflow', 'hidden')).toBe(true);
       expect(declares(name, 'text-overflow', 'ellipsis')).toBe(true);
-      expect(ruleBody('.wf-aurora-strip-l2-best > .wf-aurora-stars')).toContain('flex: none');
+      expect(ruleBody('.wf-aurora-strip-l2-best > .wf-aurora-rating')).toContain('flex: none');
     });
 
-    it('sets the best site\'s stars in the severity ink', () => {
-      expect(ruleBody('.wf-aurora-stars')).toContain('color: var(--acc-ink)');
+    it('draws the mark alone where the strip is too narrow for name and word, and keeps the word spoken (N6)', () => {
+      expect(declares(ruleBody('.wf-aurora-strip-text'), 'container', 'wf-aurorastrip / inline-size')).toBe(true);
+      const css = readAppCss();
+      const narrow = css.slice(css.indexOf('@container wf-aurorastrip (max-width: 19em)'));
+      expect(narrow).toMatch(/\.wf-aurora-strip-l2 \.wf-aurora-word \{[^}]*position: absolute;[^}]*width: 1px;/);
+      // Hidden from sight only: `display: none` would take the word from a screen reader too.
+      expect(narrow.slice(0, narrow.indexOf('@container wf-aurorastrip (max-width: 11em)'))).not.toContain('display');
+    });
+
+    it('sets the best site\'s word in the severity ink, never a ramp colour', () => {
+      expect(ruleBody('.wf-aurora-rating')).toContain('color: var(--acc-ink)');
     });
   });
 

@@ -10,6 +10,9 @@ const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
 /** The accessible name of the heat field's colour key. */
 export const FIELD_KEY_LABEL = `Colour key: the field runs from ${STAND_DOWN} to ${WORTH_IT}`;
 
+/** The same key on an aurora night, whose field is painted in the aurora ramp. */
+export const AURORA_KEY_LABEL = `${FIELD_KEY_LABEL}, aurora rating`;
+
 /** What the tide overlay's Auto mode waits for. */
 export const TIDE_AUTO_HINT = `Auto: shown when the light is ${MAYBE} or better and the coast is in view.`;
 

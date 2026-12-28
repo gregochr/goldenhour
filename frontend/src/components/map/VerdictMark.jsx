@@ -20,17 +20,19 @@ const SHAPES = Object.freeze({
 });
 
 /**
- * The shape of a rating's word, on a window that speaks words; a night or a past window keeps its caller's plain
- * swatch. Decorative: every caller says the rating in words beside it.
+ * The shape of a rating's word, on a window that speaks words; a past window keeps its caller's plain swatch. Decorative: every caller says the rating in words beside it.
  *
  * @param {object} props
  * @param {number} props.rating 1 to 5
- * @param {string} props.color the ramp's colour for the rating
+ * @param {string} props.color the ramp's colour for the rating ({@code rampForKind})
  * @param {string} [props.testId]
+ * @param {string} [props.eventType] the window's kind, for {@code usesStandout}
  * @returns {import('react').ReactElement}
  */
-export default function VerdictMark({ rating, color, testId }) {
-  const { mark } = ratingFace(rating, true);
+export default function VerdictMark({
+  rating, color, testId, eventType,
+}) {
+  const { mark } = ratingFace(rating, true, eventType);
   return (
     <svg data-testid={testId} className="wf-rmark" data-mark={mark} viewBox="0 0 10 10" style={{ color }} aria-hidden="true">
       {SHAPES[mark]}
@@ -42,4 +44,5 @@ VerdictMark.propTypes = {
   rating: PropTypes.number.isRequired,
   color: PropTypes.string.isRequired,
   testId: PropTypes.string,
+  eventType: PropTypes.string,
 };

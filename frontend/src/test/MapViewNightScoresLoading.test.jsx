@@ -90,6 +90,7 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null 
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div data-testid="map-labels-stub" /> }));
 
 import { focusPastGap } from './pollGap.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 import MapView from '../components/MapView.jsx';
 import {
   getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates,
@@ -172,11 +173,30 @@ const SELECTED = 'Kielder';
 /** Night A's answer: both places, both over the default 3★ floor — two drawn places. */
 const A_ROWS = [{ locationName: 'Kielder', stars: 4 }, { locationName: 'Cheviot', stars: 4 }];
 /**
- * Night B's PREVIEW rows: the selected place at 5★ and the other under the floor — one drawn place. So
+ * The headline a night rating prints, whole. An astro 5 reads as a 4 does (N10), so no test below tells the two apart
+ * by the headline alone.
+ */
+function reads(stars, eventType) {
+  const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
+  if (stars >= 5 && eventType === 'AURORA') return new RegExp(`^${WORTH_IT} ${STANDOUT_WORD}$`);
+  if (stars >= 4) return new RegExp(`^${WORTH_IT}$`);
+  return new RegExp(`^${stars === 3 ? MAYBE : STAND_DOWN}$`);
+}
+
+/** A strip cell draws the rating's mark, and no stars. */
+function expectCell(cell, stars, eventType) {
+  const top = eventType === 'AURORA' ? 'standout' : 'worth-it';
+  const mark = stars >= 5 ? top : ['poor', 'poor', 'maybe', 'worth-it'][stars - 1];
+  expect(cell.querySelector('.wf-rmark')).toHaveAttribute('data-mark', mark);
+  expect(cell).not.toHaveTextContent('★');
+}
+
+/**
+ * Night B's PREVIEW rows: the selected place at 3★ and the other under the floor — one drawn place. So
  * the preview's rows are told apart from A's (two) and from nothing (none) by a count no icon cache
  * can hide, and from B's own later answer by the headline's star.
  */
-const B_PREVIEW = [{ locationName: 'Kielder', stars: 5 }, { locationName: 'Cheviot', stars: 2 }];
+const B_PREVIEW = [{ locationName: 'Kielder', stars: 3 }, { locationName: 'Cheviot', stars: 2 }];
 
 /** A request this test settles by hand, so it — not the scheduler — decides what lands when. */
 function deferred() {
@@ -362,7 +382,7 @@ describe.each(KINDS)('the callout on an $name night the preview does not ask abo
     await land(() => nth(kind.requests, NIGHT_A, 0).resolve([{ locationName: SELECTED, stars: 4 }]));
     // The control every assertion below rests on: the callout is mounted, on a night of this kind,
     // and reads that night's own answer.
-    expect(headline()).toHaveTextContent('4★');
+    expect(headline()).toHaveTextContent(reads(4, kind.eventType));
     await stepTo(result, NIGHT_B, kind.eventType);
     expect(sentFor(kind.requests, NIGHT_B)).toBe(1);
     return result;
@@ -384,7 +404,7 @@ describe.each(KINDS)('the callout on an $name night the preview does not ask abo
   it('shows the star once that request has answered with this place', async () => {
     await onNightBWhileItLoads();
     await land(() => nth(kind.requests, NIGHT_B, 0).resolve([{ locationName: SELECTED, stars: 5 }]));
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(5, kind.eventType));
   });
 
   it('never reads "Not scored yet" after that request FAILS — it says it could not load, and is trying again', async () => {
@@ -403,11 +423,11 @@ describe.each(KINDS)('the callout on an $name night the preview does not ask abo
     const result = await onNightBWhileItLoads();
     await stepTo(result, NIGHT_A, kind.eventType);
     expect(sentFor(kind.requests, NIGHT_A)).toBe(2);
-    expect(headline()).toHaveTextContent('4★');
+    expect(headline()).toHaveTextContent(reads(4, kind.eventType));
 
     // ...and the fresh one replaces it when it lands.
     await land(() => nth(kind.requests, NIGHT_A, 1).resolve([{ locationName: SELECTED, stars: 3 }]));
-    expect(headline()).toHaveTextContent('3★');
+    expect(headline()).toHaveTextContent(reads(3, kind.eventType));
   });
 
   it('reads "Loading…" on a return once another night\'s answer has replaced its own', async () => {
@@ -422,7 +442,7 @@ describe.each(KINDS)('the callout on an $name night the preview does not ask abo
     expect(headline()).toHaveTextContent('Loading…');
 
     await land(() => nth(kind.requests, NIGHT_A, 1).resolve([{ locationName: SELECTED, stars: 4 }]));
-    expect(headline()).toHaveTextContent('4★');
+    expect(headline()).toHaveTextContent(reads(4, kind.eventType));
   });
 });
 
@@ -446,7 +466,7 @@ describe.each(KINDS)('the callout and the map on an $name night the preview DOES
       nth(kind.requests, NIGHT_A, 1).resolve(A_ROWS);
       nth(kind.requests, NIGHT_B, 0).resolve(previewOfB);
     });
-    expect(headline()).toHaveTextContent('4★');
+    expect(headline()).toHaveTextContent(reads(4, kind.eventType));
     expect(drawn()).toBe(2);
 
     await stepTo(result, NIGHT_B, kind.eventType, { forecastDates: PREVIEWED });
@@ -467,16 +487,16 @@ describe.each(KINDS)('the callout and the map on an $name night the preview DOES
   it('draws that night\'s preview rows at once — the callout shows the star, the map the places', async () => {
     await onPreviewedNightB(B_PREVIEW);
     // Broken with no preview rows: "Loading…" and nothing drawn. Broken the old way: A's two places.
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(3, kind.eventType));
     expect(drawn()).toBe(1);
   });
 
   it('replaces the preview rows with the night\'s own answer when it lands', async () => {
     await onPreviewedNightB(B_PREVIEW);
     await land(() => nth(kind.requests, NIGHT_B, 1).resolve([
-      { locationName: 'Kielder', stars: 3 }, { locationName: 'Cheviot', stars: 4 },
+      { locationName: 'Kielder', stars: 4 }, { locationName: 'Cheviot', stars: 4 },
     ]));
-    expect(headline()).toHaveTextContent('3★');
+    expect(headline()).toHaveTextContent(reads(4, kind.eventType));
     expect(drawn()).toBe(2);
   });
 
@@ -484,7 +504,7 @@ describe.each(KINDS)('the callout and the map on an $name night the preview DOES
     await onPreviewedNightB(B_PREVIEW);
     await land(() => nth(kind.requests, NIGHT_B, 1).reject(new Error('night B timed out')));
     // Broken — the failure clearing the rows, as it used to — the failure line and nothing drawn.
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(3, kind.eventType));
     expect(drawn()).toBe(1);
   });
 
@@ -511,12 +531,12 @@ describe.each(KINDS)('the callout and the map on an $name night the preview DOES
 
   it('skips a row with no name rather than failing the night — in the preview and in the answer', async () => {
     await onPreviewedNightB([null, { locationName: 'Kielder', stars: 5 }]);
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(5, kind.eventType));
 
     // Broken, the nameless row threw: inside the render for the preview, and inside the request's
     // `.then` for the answer — where the throw became a "failure" and the preview's 5★ stood on.
     await land(() => nth(kind.requests, NIGHT_B, 1).resolve([null, { locationName: 'Kielder', stars: 3 }]));
-    expect(headline()).toHaveTextContent('3★');
+    expect(headline()).toHaveTextContent(reads(3, kind.eventType));
   });
 
   it('fills the night in when its preview lands after the step', async () => {
@@ -528,7 +548,7 @@ describe.each(KINDS)('the callout and the map on an $name night the preview DOES
       nth(kind.requests, NIGHT_A, 1).resolve(A_ROWS);
       nth(kind.requests, NIGHT_B, 0).resolve(B_PREVIEW);
     });
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(3, kind.eventType));
     expect(drawn()).toBe(1);
   });
 
@@ -542,7 +562,7 @@ describe.each(KINDS)('the callout and the map on an $name night the preview DOES
       nth(kind.requests, NIGHT_A, 1).resolve(A_ROWS);
       nth(kind.requests, NIGHT_B, 0).resolve(B_PREVIEW);
     });
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(3, kind.eventType));
     expect(drawn()).toBe(1);
   });
 
@@ -607,7 +627,7 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
     });
     expect(queryCell(NIGHT_B)).toBeNull();
     expect(queryCell(NIGHT_C)).toBeNull();
-    expect(cellFor(NIGHT_A)).toHaveTextContent('4★');
+    expectCell(cellFor(NIGHT_A), 4, kind.eventType);
   });
 
   it('keeps "…" for a night whose preview request FAILED — while the rest of that run lands', async () => {
@@ -619,7 +639,7 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
     });
     // The control that the run LANDED: C, answered in the same run, shows its star. Without it B's
     // "…" below would read the same if the whole run had been thrown away on B's failure.
-    expect(cellFor(NIGHT_C)).toHaveTextContent('3★');
+    expectCell(cellFor(NIGHT_C), 3, kind.eventType);
     // Broken — a failed night stored as `[]`, the endpoint's own "nothing is rated" — it read "—".
     expect(cellFor(NIGHT_B)).toHaveTextContent('…');
     expect(cellFor(NIGHT_B)).not.toHaveTextContent('—');
@@ -632,7 +652,7 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
       nth(kind.requests, NIGHT_B, 0).resolve([{ locationName: SELECTED, stars: 4 }]);
       nth(kind.requests, NIGHT_C, 0).resolve([]);
     });
-    expect(cellFor(NIGHT_B)).toHaveTextContent('4★');
+    expectCell(cellFor(NIGHT_B), 4, kind.eventType);
 
     // A new forecast-dates list re-runs the preview, as a briefing beat or a window focus does.
     await stepTo(result, NIGHT_A, kind.eventType, { forecastDates: [...STRIP_PREVIEWED] });
@@ -643,7 +663,7 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
       nth(kind.requests, NIGHT_C, 1).resolve([]);
     });
     // Broken — each run rebuilding the map from scratch — B's good rows went with the failure.
-    expect(cellFor(NIGHT_B)).toHaveTextContent('4★');
+    expectCell(cellFor(NIGHT_B), 4, kind.eventType);
   });
 
   it('does not list a night the preview never asks about — nothing is known or loading for it', async () => {
@@ -685,8 +705,8 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
     await rowOnNightA();
     await pickFromWindowControl(BEYOND_NIGHT);
     await land(() => nth(kind.requests, BEYOND_NIGHT, 0).resolve([{ locationName: SELECTED, stars: 4 }]));
-    expect(headline()).toHaveTextContent('4★');
-    expect(cellFor(BEYOND_NIGHT)).toHaveTextContent('4★');
+    expect(headline()).toHaveTextContent(reads(4, kind.eventType));
+    expectCell(cellFor(BEYOND_NIGHT), 4, kind.eventType);
   });
 });
 
@@ -827,14 +847,14 @@ describe.each(KINDS)('a failed $name night request is asked again', (kind) => {
     expect(sentFor(kind.requests, NIGHT_B)).toBe(2);
 
     await land(() => nth(kind.requests, NIGHT_B, 1).resolve([{ locationName: SELECTED, stars: 5 }]));
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(5, kind.eventType));
   });
 
   it('stops asking once the night has answered', async () => {
     await onNightBAfterAFailure();
     await elapse(2000);
     await land(() => nth(kind.requests, NIGHT_B, 1).resolve([{ locationName: SELECTED, stars: 5 }]));
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(5, kind.eventType));
 
     await elapse(HOUR_MS);
     expect(sentFor(kind.requests, NIGHT_B)).toBe(2);
@@ -1054,7 +1074,7 @@ describe.each(KINDS)('a failed $name night request is asked again', (kind) => {
       nth(kind.requests, NIGHT_B, 0).resolve([]);
       nth(kind.requests, NIGHT_A, 0).reject(new Error('night A timed out'));
     });
-    expect(headline()).toHaveTextContent('4★');
+    expect(headline()).toHaveTextContent(reads(4, kind.eventType));
     // The control that the failure did land: it was asked again at 2s.
     await elapse(2000);
     expect(sentFor(kind.requests, NIGHT_A)).toBe(3);
@@ -1096,7 +1116,7 @@ describe.each(KINDS)('a failed $name night request is asked again', (kind) => {
     await elapse(540000);
     expect(sentFor(kind.requests, NIGHT_B)).toBe(5);
     await land(() => nth(kind.requests, NIGHT_B, 4).resolve([{ locationName: SELECTED, stars: 5 }]));
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(5, kind.eventType));
   });
 
   it('goes on saying it while an early re-ask is in flight — the reader coming back is not "Loading…" again', async () => {
@@ -1187,7 +1207,7 @@ describe('the callout on the aurora night in progress', () => {
   async function onLiveNightBWhileItLoads() {
     const result = await renderOn(NIGHT_A, 'AURORA');
     await land(() => nth(sent.aurora, NIGHT_A, 0).resolve([{ locationName: SELECTED, stars: 4 }]));
-    expect(headline()).toHaveTextContent('4★');
+    expect(headline()).toHaveTextContent(reads(4, 'AURORA'));
     await stepTo(result, NIGHT_B, 'AURORA');
     expect(sentFor(sent.aurora, NIGHT_B)).toBe(1);
     return result;
@@ -1201,7 +1221,7 @@ describe('the callout on the aurora night in progress', () => {
       { location: { name: SELECTED, lat: 55.23, lon: -2.58 }, stars: 5, summary: 'Live: clear to the north' },
     ]);
     await onLiveNightBWhileItLoads();
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(5, 'AURORA'));
   });
 
   it('reads "Loading…" for a place the live state does not rate, until the STORED results answer', async () => {
@@ -1236,10 +1256,10 @@ describe('the callout on the aurora night in progress', () => {
       { location: { name: SELECTED, lat: 55.23, lon: -2.58 }, stars: 5, summary: 'Live: clear to the north' },
     ]);
     await onLiveNightBWhileItLoads();
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(5, 'AURORA'));
     await land(() => nth(sent.aurora, NIGHT_B, 0).reject(new Error('stored results timed out')));
     // A rating outranks the failure line, and the live state's is a rating.
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(5, 'AURORA'));
     expect(headline()).not.toHaveTextContent('Couldn’t load');
   });
 });
@@ -1254,7 +1274,7 @@ describe('the callout\'s aurora alert level (overlay convergence C2)', () => {
       { locationName: SELECTED, stars: 4, alertLevel: 'STRONG' },
     ]));
     // The control: the callout is up on this night and reads the row's stars.
-    expect(headline()).toHaveTextContent('4★');
+    expect(headline()).toHaveTextContent(reads(4, 'AURORA'));
     expect(level()).toHaveTextContent('Alert level: Strong');
   });
 
@@ -1269,7 +1289,7 @@ describe('the callout\'s aurora alert level (overlay convergence C2)', () => {
     ]);
     await renderOn(NIGHT_A, 'AURORA');
     // The stored request is left unanswered on purpose: only the live row can supply the level.
-    expect(headline()).toHaveTextContent('5★');
+    expect(headline()).toHaveTextContent(reads(5, 'AURORA'));
     expect(level()).toHaveTextContent('Alert level: Strong');
   });
 
@@ -1277,7 +1297,7 @@ describe('the callout\'s aurora alert level (overlay convergence C2)', () => {
     KINDS[1].arrange([NIGHT_A]);
     await renderOn(NIGHT_A, 'AURORA');
     await land(() => nth(sent.aurora, NIGHT_A, 0).resolve([{ locationName: SELECTED, stars: 4 }]));
-    expect(headline()).toHaveTextContent('4★');
+    expect(headline()).toHaveTextContent(reads(4, 'AURORA'));
     expect(level()).not.toBeInTheDocument();
   });
 
@@ -1287,7 +1307,7 @@ describe('the callout\'s aurora alert level (overlay convergence C2)', () => {
     await land(() => nth(sent.astro, NIGHT_A, 0).resolve([
       { locationName: SELECTED, stars: 4, alertLevel: 'STRONG' },
     ]));
-    expect(headline()).toHaveTextContent('4★');
+    expect(headline()).toHaveTextContent(reads(4, 'AURORA'));
     expect(level()).not.toBeInTheDocument();
   });
 });

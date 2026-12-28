@@ -14,7 +14,7 @@ import WindowControl from '../components/map/WindowControl.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
 import { readAppCss } from './appCss.js';
-import { VERDICT_WORDS } from '../utils/verdictWords.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 const rampHex = rampFor('dark').hex;
@@ -276,11 +276,19 @@ describe('WindowControl — the dropdown', () => {
     expect(mark.style.color).toBe(hexToRgb(rampHex(4)));
   });
 
-  it('keeps a night\'s best as stars', () => {
-    renderControl({ events: [{ ...EVENTS[1], kind: 'astro', eventType: 'ASTRO' }] });
+  it.each([
+    ['ASTRO', 'astro', 4, `best ${VERDICT_WORDS.WORTH_IT}`, 'worth-it'],
+    ['ASTRO', 'astro', 5, `best ${VERDICT_WORDS.WORTH_IT}`, 'worth-it'],
+    ['AURORA', 'aur', 5, `best ${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}`, 'standout'],
+  ])('says a %s night\'s best (case %#) as its mark and word (N1, N10)', (eventType, kind, bestRating, text, mark) => {
+    renderControl({ events: [{ ...EVENTS[1], kind, eventType, bestRating }] });
     fireEvent.click(screen.getByTestId('wf-win-pill'));
 
-    expect(screen.getAllByTestId('wf-win-row')[0]).toHaveTextContent('4★ best');
+    const row = screen.getAllByTestId('wf-win-row')[0];
+    expect(row).toHaveTextContent(text);
+    expect(row).not.toHaveTextContent('★');
+    expect(row.querySelector('svg[data-mark]')).toHaveAttribute('data-mark', mark);
+    if (mark === 'worth-it') expect(row).not.toHaveTextContent(STANDOUT_WORD);
   });
 
   it('shows an unscored row with no star figure', () => {

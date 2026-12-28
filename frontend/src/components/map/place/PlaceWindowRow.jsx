@@ -5,7 +5,7 @@ import { useRowFocusRescue } from '../../../hooks/useRowFocusRescue.js';
 import { shortDow } from '../../../utils/locationSheet.js';
 import { kindWord, spokenWindow } from '../../../utils/placeCard.js';
 import { speaksWords } from '../../../utils/ratingFace.js';
-import { rampFor } from '../../../utils/scoreRamp.js';
+import { rampForKind } from '../../../utils/kindRamp.js';
 import { useTheme } from '../../../hooks/useTheme.js';
 import VerdictMark from '../VerdictMark.jsx';
 
@@ -28,7 +28,7 @@ function Cell({ cell, planned, onPick }) {
   const {
     row, text, spoken, current, best, state, rating,
   } = cell;
-  const ramp = rampFor(useTheme());
+  const ramp = rampForKind(row.eventType, useTheme());
   const marked = state === 'rating' && speaksWords(row);
   const name = [spokenWindow(row), spoken, best ? 'best here' : null, planned ? 'in your plan' : null]
     .filter(Boolean).join(', ');
@@ -50,7 +50,7 @@ function Cell({ cell, planned, onPick }) {
         {planned && <span className="wf-plan-tick wf-pw-tick" data-testid="map-callout-planned">{' ✓'}</span>}
       </span>
       <span className={`wf-pw-value${state === 'rating' ? '' : ' quiet'}`} aria-hidden="true">
-        {marked ? <VerdictMark rating={rating} color={ramp.hex(rating)} /> : text}
+        {marked ? <VerdictMark rating={rating} color={ramp.hex(rating)} eventType={row.eventType} /> : text}
       </span>
       {best && <i className="wf-pw-dot" data-testid="map-callout-best-dot" aria-hidden="true" />}
     </button>

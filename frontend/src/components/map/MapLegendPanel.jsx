@@ -89,14 +89,14 @@ function LegendBarContent({
   return <LegendBarRamp colourKey={colourKey} />;
 }
 
-/** The words or whole-star labels under the popover's ramp bar. */
+/** The words under the popover's ramp bar, or on a past window the whole-star labels. */
 function LegendRampLabels({ aurora, words }) {
   if (aurora) {
     return (
       <>
-        <span>1&#9733; dark sky, no show</span>
-        <span>3&#9733;</span>
-        <span>5&#9733; bright aurora</span>
+        <span>{`${VERDICT_WORDS.STAND_DOWN}: dark sky, no show`}</span>
+        <span>{VERDICT_WORDS.MAYBE}</span>
+        <span>{`${VERDICT_WORDS.WORTH_IT}: bright aurora`}</span>
       </>
     );
   }
@@ -122,7 +122,9 @@ function LegendRampLabels({ aurora, words }) {
  * The popover's colour key: the "not scored yet" row, the ramp bar, its labels and, on a window that speaks words,
  * what the four marks mean.
  */
-function LegendRampKey({ aurora, words, unscored, unscoredText, ramp }) {
+function LegendRampKey({
+  aurora, words, eventType, unscored, unscoredText, ramp,
+}) {
   return (
     <>
       {/* "Not scored yet" (Fell F5f, from the old toolbar cluster): a key row, while the window is unscored. */}
@@ -143,7 +145,7 @@ function LegendRampKey({ aurora, words, unscored, unscoredText, ramp }) {
       <div className="wf-legend-ramp-row">
         <LegendRampLabels aurora={aurora} words={words} />
       </div>
-      {words && <MarkKey />}
+      {words && <MarkKey eventType={eventType} />}
     </>
   );
 }
@@ -299,7 +301,7 @@ function LegendNotes({ aurora, picks, viewlineShown }) {
 function LegendPanelBody({
   variant = 'solar', ramp, windowUnscored, unscoredLineShown, unscoredLineText, handoverFraction, ringsEnabled,
   onToggleRings, hasHome = false, reachMeasured = false, viewlineShown = false, groundKey = true, stoodKey = false,
-  seasKey = false, picks = null, words = false,
+  seasKey = false, picks = null, words = false, eventType,
 }) {
   const aurora = variant === 'aurora';
   return (
@@ -307,6 +309,7 @@ function LegendPanelBody({
       <LegendRampKey
         aurora={aurora}
         words={words}
+        eventType={eventType}
         unscored={windowUnscored && unscoredLineShown}
         unscoredText={unscoredLineText}
         ramp={ramp}
@@ -488,6 +491,7 @@ const BODY_PROP_TYPES = {
   reachMeasured: PropTypes.bool,
   variant: PropTypes.oneOf(['solar', 'aurora']),
   words: PropTypes.bool,
+  eventType: PropTypes.string,
   viewlineShown: PropTypes.bool,
   /** Whether the hatch is drawn for this window (solar, and rated); the ground key is withheld otherwise. */
   groundKey: PropTypes.bool,
@@ -511,6 +515,7 @@ LegendRampLabels.propTypes = { aurora: PropTypes.bool.isRequired, words: PropTyp
 LegendRampKey.propTypes = {
   aurora: PropTypes.bool.isRequired,
   words: PropTypes.bool.isRequired,
+  eventType: PropTypes.string,
   unscored: PropTypes.bool.isRequired,
   unscoredText: PropTypes.node,
   ramp: RAMP_SHAPE.isRequired,

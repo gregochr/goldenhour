@@ -261,7 +261,7 @@ function LayersBigSeas() {
  *
  * @param {object} props
  * @param {object} props.layers the keys' own inputs (`filterActiveCount`, `heatOffered`, the unscored line, the
- *   colour key, `bigSeasShown`, `legendPicks`, the mode flags, `words`, `stoodPoints`)
+ *   colour key, `bigSeasShown`, `legendPicks`, the mode flags, `words`, `eventType`, `stoodPoints`)
  * @param {{locked: boolean, mode: string, onModePress: Function}} props.tide the Tide mode row
  * @param {Function} props.setOpenMapMenu opens the Regions (`'jump'`) or Filters (`'filters'`) sheet
  */
@@ -285,7 +285,7 @@ export default function MapPhonePeekLayers({ layers, tide, setOpenMapMenu }) {
         windowUnscored={windowUnscored}
         colourKey={layers.colourKey}
       />
-      {layers.words && <MarkKey />}
+      {layers.words && <MarkKey eventType={layers.eventType} />}
       {layers.bigSeasShown && <LayersBigSeas />}
       {picksShown && <LayersPicks legendPicks={legendPicks} />}
       {groundShown && (
@@ -312,6 +312,7 @@ MapPhonePeekLayers.propTypes = {
     isAuroraMode: PropTypes.bool.isRequired,
     isAstroMode: PropTypes.bool.isRequired,
     words: PropTypes.bool,
+    eventType: PropTypes.string,
     stoodPoints: PropTypes.arrayOf(PropTypes.any).isRequired,
   }).isRequired,
   tide: PropTypes.shape(TIDE_ROW_PROP_TYPES).isRequired,

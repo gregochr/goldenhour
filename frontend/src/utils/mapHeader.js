@@ -56,7 +56,7 @@ function lightFacts({ activeMapEvent, headerCard, selectedLoc, scoreIndex }) {
 }
 
 /**
- * The words of the header's Best fact, printed and spoken. A night or past window leads with the stars. Where the
+ * The words of the header's Best fact, printed and spoken. A past window leads with the stars. Where the
  * window speaks words the name comes first, the part to keep on a narrow screen, with the place's word in brackets
  * only where it adds to the verdict's own.
  *

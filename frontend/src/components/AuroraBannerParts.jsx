@@ -2,6 +2,9 @@ import React, { Component, Suspense, lazy } from 'react';
 import PropTypes from 'prop-types';
 import { METER_BARS, METER_GLOW_FROM } from '../utils/auroraBannerModel.js';
 import Chevron from './shared/Chevron.jsx';
+import RampMark from './shared/RampMark.jsx';
+import RatingText from './map/RatingText.jsx';
+import { NIGHT_TYPE } from '../utils/askNights.js';
 
 // ⚠️ Lazy on purpose: the field thumbnail imports the heat kernel (d3-geo and the land chunk), and
 // this banner is imported by App on every tab. A static import would put the kernel in the entry
@@ -32,22 +35,22 @@ export function AuroraGlyph() {
 }
 
 /**
- * A star rating: the digit, a visual ★ and a spoken word. NVDA at its default symbol level does not
- * speak U+2605, so a bare "4★" is announced as "4" and loses its unit (the retired window popup records
- * the same finding); the glyph is hidden and " stars" is read instead, the pattern the rest of the
- * app uses. The visible text is unchanged.
+ * The best site's rating: its aurora-ramp mark and its word, "Standout" at 5 (spoken "Worth it, Standout"). The word
+ * has its own element so that a strip too narrow for it can hide it from sight and still speak it (index.css).
  */
-export function Stars({ n }) {
+export function BestRating({ rating }) {
   return (
-    <span className="wf-aurora-stars">
-      {n}
-      <span aria-hidden="true">★</span>
-      <span className="sr-only">{n === 1 ? ' star' : ' stars'}</span>
+    <span className="wf-aurora-rating">
+      <RampMark rating={rating} eventType={NIGHT_TYPE.AURORA} />
+      {' '}
+      <span className="wf-aurora-word">
+        <RatingText rating={rating} eventType={NIGHT_TYPE.AURORA} />
+      </span>
     </span>
   );
 }
 
-Stars.propTypes = { n: PropTypes.number.isRequired };
+BestRating.propTypes = { rating: PropTypes.number.isRequired };
 
 /**
  * The pending thumbnail: tonight's Kp on a nine-step vertical meter. Until per-location scores exist

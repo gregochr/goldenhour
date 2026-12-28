@@ -8,31 +8,21 @@ import { heatSpotKey } from './heatSpots.js';
 import { isDarkSkyLocation } from './locationPredicates.js';
 import { EMPTY_POINTS } from './mapViewModel.js';
 import { GATED_STATE, hasRatedState, splitGround } from './pickScope.js';
-import { FIELD_KEY_LABEL } from './verdictSentences.js';
+import { AURORA_KEY_LABEL, FIELD_KEY_LABEL } from './verdictSentences.js';
 import { VERDICT_WORDS } from './verdictWords.js';
 
 /**
  * The colour key's words and gradient, one definition for the three places it is drawn (desktop
  * toolbar, the phone peek sheet's Layers legend, and the legacy toolbar branch). An aurora night
- * is painted in the aurora ramp and is a RATING, not a verdict, so its ends are 1★ and 5★ (the
- * solar "Poor"/"Worth it" are verdict words); the gradient is read at render, never memoised,
- * because the ramp is the one `scoreRamp` draws from.
+ * is painted in the aurora ramp and its label says it is an aurora rating; its ends read the same
+ * words as every other window's. The gradient is read at render, never memoised, because the ramp
+ * is the one `scoreRamp` draws from.
  */
 export function colourKeyFor(isAuroraMode, ramp) {
+  const ends = { low: VERDICT_WORDS.STAND_DOWN, high: VERDICT_WORDS.WORTH_IT };
   return isAuroraMode
-    ? {
-      aurora: true,
-      gradient: AURORA_RAMP.gradientCss(),
-      low: '1★',
-      high: '5★',
-      label: 'Colour key: the field runs from 1★ to 5★ aurora rating',
-    }
-    : {
-      gradient: ramp.gradientCss,
-      low: VERDICT_WORDS.STAND_DOWN,
-      high: VERDICT_WORDS.WORTH_IT,
-      label: FIELD_KEY_LABEL,
-    };
+    ? { aurora: true, gradient: AURORA_RAMP.gradientCss(), ...ends, label: AURORA_KEY_LABEL }
+    : { gradient: ramp.gradientCss, ...ends, label: FIELD_KEY_LABEL };
 }
 
 /**

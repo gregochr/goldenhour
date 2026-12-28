@@ -382,7 +382,7 @@ function MapView(props) {
   // `theme`. `MapSurfaceThemeContext` carries it to the painters; `data-map-surface` scopes the CSS-drawn chrome's block.
   const mapSurfaceTheme = isAuroraMode ? 'dark' : theme;
   const isAstroMode = eventType === 'ASTRO';
-  // Sunrise and sunset speak words; a night and a past window keep their stars. One answer, passed to every surface.
+  // Nights and windows to come speak words; a past sunrise or sunset keeps its stars. One answer, passed to every surface.
   const ratingWords = speaksWords({ eventType, past: activeWindowPast });
 
   // The heat field's model: the window it paints, its points and whether anything there is rated.
@@ -997,7 +997,7 @@ function MapView(props) {
 
   const regionsJumpProps = buildRegionsJumpProps({
     openMapMenu, setOpenMapMenu, jumpRows, jumpToRegion, applyAreaLens, findAreaShown, jumpFitOverride, jumpResetLabel,
-    clearRegionJump, ratingWords,
+    clearRegionJump, ratingWords, eventType,
   });
   const filtersPopoverProps = buildFiltersPopoverProps({
     openMapMenu, setOpenMapMenu, minStars, handleMinStarsClick: filters.setMinStarsPersisted, activeTypeFilters,
@@ -1007,7 +1007,7 @@ function MapView(props) {
     isAuroraMode, isAstroMode, showStandDown, toggleShowStandDown: filters.toggleShowStandDown, hasStandDown,
     showUnrated, toggleShowUnrated: filters.toggleShowUnrated,
     hasUnrated, filterActiveCountWithDoor, isMobile, doorLens, scopedOwnCount, scopeOwnCount, clearAllMapFilters,
-    ratingWords,
+    ratingWords, eventType,
   });
   const windowControlProps = buildWindowControlProps({
     shaped, auroraAlertNight, auroraAlertLevel, mapEvents, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
@@ -1070,11 +1070,11 @@ function MapView(props) {
     shaped, night, nextTwo, noSolarEvent, mapEvents, evVerdicts, openDrilldown, onOpenList, selectedCard,
     mapListSpotCount, pressMapList, canLoadOlder, olderDayNames, loadOlderFromPeek, ratedCounts, auroraDoor,
     filterActiveCountWithDoor, field, unscoredLineShown, unscoredLineText, bigSeasShown, legendPicks, isAuroraMode,
-    isAstroMode, ratingWords,
+    isAstroMode, ratingWords, eventType,
   }) : null;
   const bottomLeftProps = buildBottomLeftChromeProps({
     isMobile, chromeBlRef, mapPaneRef, field, skyChips, night, selectedLoc, openMapMenu, setOpenMapMenu,
-    ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode, isAstroMode, ratingWords,
+    ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode, isAstroMode, ratingWords, eventType,
     bigSeasShown,
     legendPicks, unscoredLineShown, unscoredLineText, legendCountsProps,
   });

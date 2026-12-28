@@ -3,13 +3,14 @@ import { KindChip, RatedCell } from './WindowControl.jsx';
 import TopicIcon from './TopicIcon.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
 import Chevron from '../shared/Chevron.jsx';
-import { rampFor } from '../../utils/scoreRamp.js';
+import { rampForKind } from '../../utils/kindRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import RowClock from './RowClock.jsx';
 import {
-  bestDotHex, isHighWaterRow, laterCellKind, laterRowView, listDoorLabel, pastDayHeading,
+  isHighWaterRow, laterCellKind, laterRowView, listDoorLabel, pastDayHeading,
   peekButtonClass, rowDayLabel, tidePulseClass, verdictWord,
 } from './mapPeekSheetModel.js';
+import BestWord from './BestWord.jsx';
 
 /**
  * The stateless pieces of the phone peek sheet (`MapPeekSheet.jsx`): its three buttons and the Windows
@@ -309,14 +310,13 @@ PeekPastDay.propTypes = {
  * @param {boolean} props.shaped whether the body was shaped by the reader's picks
  */
 export function PeekLaterCell({ row, night, verdict, shaped }) {
-  // The theme's ramp (F4a): a theme change re-renders this and re-colours the badge.
-  const ramp = rampFor(useTheme());
+  // The row's kind's ramp (F4a): a theme change re-renders this and re-colours the mark.
+  const ramp = rampForKind(row.eventType, useTheme());
   const kind = laterCellKind(row, night, verdict, shaped);
   if (kind === 'best') {
     return (
       <b className="wf-map-peek-wr-verdict" data-testid="wf-map-peek-wr-best-of-night">
-        <i aria-hidden="true" style={{ background: bestDotHex(row, ramp) }} />
-        {row.bestRating}&#9733; best
+        <BestWord rating={row.bestRating} color={ramp.hex(row.bestRating)} eventType={row.eventType} />
       </b>
     );
   }

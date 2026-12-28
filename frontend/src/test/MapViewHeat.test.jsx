@@ -137,7 +137,7 @@ import { latLngBounds } from '../utils/heatGeometry.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
 import { tideIndexOf } from './tideFactsFixture.js';
 import { buildRegionGlossIndex } from '../utils/regionGloss.js';
-import { VERDICT_WORDS } from '../utils/verdictWords.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const TODAY = '2026-01-15';
 const TOMORROW = '2026-01-16';
@@ -1223,14 +1223,14 @@ describe('MapView heat — the modes it stands down for', () => {
     await waitFor(() => expect(screen.getByTestId('wf-map-counts-footer')).toHaveTextContent('2 of 5 shown'));
   });
 
-  it('draws the colour key as a 1-star to 5-star aurora rating, not Poor to Worth it', async () => {
+  it('draws the colour key as Poor to Worth it, an aurora rating, painted with the aurora ramp', async () => {
     liveNight([[0, 4]]);
     await renderMap({ heat: heatProp(), autoEventType: 'AURORA', locations: plainLocations() });
     const key = await screen.findByTestId('wf-map-heat-legend');
-    expect(key).toHaveTextContent('Colour key: the field runs from 1★ to 5★ aurora rating');
-    expect(key).toHaveTextContent('1★');
-    expect(key).toHaveTextContent('5★');
-    expect(key).not.toHaveTextContent(VERDICT_WORDS.STAND_DOWN);
+    expect(key).toHaveTextContent(
+      `Colour key: the field runs from ${VERDICT_WORDS.STAND_DOWN} to ${VERDICT_WORDS.WORTH_IT}, aurora rating`,
+    );
+    expect(key).not.toHaveTextContent('★');
     const probe = document.createElement('div');
     probe.style.background = AURORA_RAMP.gradientCss();
     expect(screen.getByTestId('wf-map-heat-legend-ramp').style.background).toBe(probe.style.background);
@@ -1254,7 +1254,7 @@ describe('MapView heat — the modes it stands down for', () => {
     openLegend();
     const panel = screen.getByTestId('wf-legend-panel');
     expect(panel).toHaveTextContent('Colour = aurora rating');
-    expect(panel).toHaveTextContent('5\u2605 bright aurora');
+    expect(panel).toHaveTextContent(`${VERDICT_WORDS.WORTH_IT}: bright aurora`);
     // viewlineShown tracks the overlay's own mount: both true on the live night.
     expect(screen.getByTestId('aurora-viewline-overlay')).toBeInTheDocument();
     expect(screen.getByTestId('wf-legend-note')).toHaveTextContent('The line is where the aurora clears the northern horizon on camera');
@@ -1864,8 +1864,10 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
 
     const rows = screen.getAllByTestId('wf-jump-row');
     const northEast = rows.find((r) => r.textContent.includes('North East'));
-    expect(northEast).toHaveTextContent('5★');
-    expect(northEast.querySelector('i')).not.toBeNull();
+    // The region's max is Tynemouth's 5: on an astro night that reads plain Worth it, never Standout (N10).
+    expect(northEast).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}`);
+    expect(northEast).not.toHaveTextContent(STANDOUT_WORD);
+    expect(northEast.querySelector('svg[data-mark]')).toHaveAttribute('data-mark', 'worth-it');
 
     // "The Borders" (Kelso) had no served night rows at all — the honest dash, not a zero.
     const borders = rows.find((r) => r.textContent.includes('The Borders'));

@@ -90,6 +90,7 @@ vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <di
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 import MapView from '../components/MapView.jsx';
 import { useAuroraStatus } from '../hooks/useAuroraStatus.js';
 import { resolveAuroraNight, resolveMapDate, ukDateStr } from '../utils/mapDates.js';
@@ -298,9 +299,9 @@ describe('MapView — D-14: the window list offers no night that is over', () =>
 
     const list = await openWindowList();
     const aurora = optionFor(list, `aur:${THURSDAY}:AURORA`);
-    expect(aurora).toHaveTextContent('3★ best');
+    expect(aurora).toHaveTextContent(`best ${VERDICT_WORDS.MAYBE}`);
     expect(aurora).toHaveTextContent('21:40'); // 20:40 UTC is 21:40 BST
-    expect(optionFor(list, `astro:${THURSDAY}:ASTRO`)).toHaveTextContent('2★ best');
+    expect(optionFor(list, `astro:${THURSDAY}:ASTRO`)).toHaveTextContent(`best ${VERDICT_WORDS.STAND_DOWN}`);
   });
 
   it('gives LITE the calendar, having no night in progress to go on — Thursday\'s night is gone from UK midnight', async () => {
@@ -450,7 +451,7 @@ describe('MapView — D-14: how a night ends while the reader is on it', () => {
     served.astro.set(THURSDAY, [{ locationName: 'Kielder', stars: 4, nightStart: `${THURSDAY}T20:10:00` }]);
     await liteReaderOnThursdayNightAcrossMidnight();
 
-    expect(optionFor(await openWindowList(), `astro:${THURSDAY}:ASTRO`)).toHaveTextContent('4★ best');
+    expect(optionFor(await openWindowList(), `astro:${THURSDAY}:ASTRO`)).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   it('keeps an ended AURORA night in the preview too — the bridge at dawn, for the kind LITE never sees', async () => {
@@ -468,7 +469,7 @@ describe('MapView — D-14: how a night ends while the reader is on it', () => {
     vi.setSystemTime(new Date(FRIDAY_AFTER_DAWN));
     await rerenderMap(result, props, 1);
 
-    expect(optionFor(await openWindowList(), `aur:${THURSDAY}:AURORA`)).toHaveTextContent('5★ best');
+    expect(optionFor(await openWindowList(), `aur:${THURSDAY}:AURORA`)).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}`);
   });
 
   it('lets that night go once the reader steps off it, and never offers it back', async () => {

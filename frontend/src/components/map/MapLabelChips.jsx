@@ -102,7 +102,8 @@ function pickButton({
 /**
  * The mark ahead of a chip's name: a small grey cross for a place outside the reader's sub-regions, a hollow
  * ring for a place with no rating yet (Fell F3a: a filled dot would sit at about 1.1:1 on the 3-star slate, and a
- * ring is also a different shape from the gated cross), else the word's shape ({@code VerdictMark}), or on a night or a past window the ramp's swatch.
+ * ring is also a different shape from the gated cross), else the word's shape ({@code VerdictMark}), or on a past
+ * window the ramp's swatch.
  *
  * @param {object} props
  * @param {boolean} props.outside whether the place is outside the reader's sub-regions
@@ -110,10 +111,11 @@ function pickButton({
  * @param {?number} props.rating the rating
  * @param {boolean} props.words whether the window speaks words
  * @param {Function} props.rampHex score to {@code '#rrggbb'}
+ * @param {string} [props.eventType] the window's kind
  * @returns {import('react').ReactElement} the mark
  */
 function ChipMark({
-  outside, hasRating, rating, words, rampHex,
+  outside, hasRating, rating, words, rampHex, eventType,
 }) {
   if (outside) {
     return <i className="wf-maplab-chip-m" data-gated="true" data-testid="map-label-chip-outside" />;
@@ -121,7 +123,7 @@ function ChipMark({
   if (!hasRating) {
     return <i className="wf-maplab-chip-m" data-unrated="true" data-testid="map-label-chip-unrated" />;
   }
-  if (words) return <VerdictMark rating={rating} color={rampHex(rating)} />;
+  if (words) return <VerdictMark rating={rating} color={rampHex(rating)} eventType={eventType} />;
   return <i aria-hidden="true" className="wf-maplab-chip-m" style={{ background: rampHex(rating) }} />;
 }
 
@@ -130,6 +132,7 @@ ChipMark.propTypes = {
   hasRating: PropTypes.bool.isRequired,
   rating: PropTypes.number,
   words: PropTypes.bool.isRequired,
+  eventType: PropTypes.string,
   rampHex: PropTypes.func.isRequired,
 };
 
@@ -161,11 +164,11 @@ export function PlannedMark() {
  * @returns {import('react').ReactElement} the chip's button
  */
 function placeButton({
-  spot, refCallback, style, selectedName, askActive, warnCovered, bookmarked, planned, words, rampHex, onPress,
+  spot, refCallback, style, selectedName, askActive, warnCovered, bookmarked, planned, words, eventType, rampHex, onPress,
   onTipEnter, onTipMove, onTipLeave,
 }) {
   const model = placeChipModel({
-    spot, selectedName, askActive, warnCovered, bookmarked, planned, words,
+    spot, selectedName, askActive, warnCovered, bookmarked, planned, words, eventType,
   });
   const { tideTier } = model;
   return (
@@ -194,7 +197,14 @@ function placeButton({
     >
       {/* The topics marking this place lead the chip, inside its own element so the placer measures them. */}
       <TopicBadges marks={spot.topicMarks} />
-      <ChipMark outside={model.outside} hasRating={model.hasRating} rating={spot.rating} words={words} rampHex={rampHex} />
+      <ChipMark
+        outside={model.outside}
+        hasRating={model.hasRating}
+        rating={spot.rating}
+        words={words}
+        eventType={eventType}
+        rampHex={rampHex}
+      />
       {/* Your places (F4): a mark and nothing more, for a place the reader bookmarked itself. No z-order, no
           ranking: chip selection above never reads it. */}
       <FavouriteMark id={spot.id} />
@@ -259,6 +269,7 @@ LocationChip.propTypes = {
   planned: PropTypes.bool,
   words: PropTypes.bool,
   rampHex: PropTypes.func,
+  eventType: PropTypes.string,
   onSelect: PropTypes.func,
   onSelectAskPick: PropTypes.func,
   onPress: PropTypes.func,

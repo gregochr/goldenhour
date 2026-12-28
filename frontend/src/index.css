@@ -6865,8 +6865,9 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   font-weight: 600;
   color: var(--color-ink);
 }
-/* The best site's star rating: mono, in the severity ink (never a ramp colour — it is text). */
-.wf-aurora-stars {
+/* The best site's rating: its mark (the aurora ramp) and its word in the severity ink (never a ramp colour: it is
+   text). */
+.wf-aurora-rating {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--acc-ink);
@@ -7058,7 +7059,7 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   align-items: baseline;
 }
 .wf-aurora-strip-l2-best > b,
-.wf-aurora-strip-l2-best > .wf-aurora-stars,
+.wf-aurora-strip-l2-best > .wf-aurora-rating,
 .wf-aurora-keep {
   flex: none;
   white-space: pre;
@@ -7069,6 +7070,25 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A flex line draws no whitespace between its parts, so "Kp 7" and "best" need their gap said here. */
+.wf-aurora-strip-l2-best > b { margin-right: 0.3em; }
+/* Night words N6, read off the room the two lines get, in ems so it follows the text size. Too narrow for a readable
+   name beside the word: the rating draws its mark alone, and the word is still spoken. Narrower still (a 320px phone,
+   82px of it) the name takes a line of its own, mark beside it, so neither "Kp" nor "best" has to go to make room. */
+.wf-aurora-strip-text { container: wf-aurorastrip / inline-size; font-size: var(--fs-meta); }
+@container wf-aurorastrip (max-width: 19em) {
+  .wf-aurora-strip-l2 .wf-aurora-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+@container wf-aurorastrip (max-width: 11em) {
+  .wf-aurora-strip-l2-best { flex-wrap: wrap; }
+  .wf-aurora-strip-l2-best > .wf-aurora-strip-name { max-width: calc(100% - 2em); }
 }
 .wf-aurora-strip-cta {
   flex: none;

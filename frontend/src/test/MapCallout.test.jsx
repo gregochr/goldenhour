@@ -371,7 +371,7 @@ describe('MapCallout — header and verdict', () => {
   it('never lets the failure line stand in for a rating it has', async () => {
     await mount({ event: ASTRO_EVENT, rating: 4, ratingRetrying: true });
     const score = screen.getByTestId('map-callout-score');
-    expect(score).toHaveTextContent(`4★ ${VERDICT_WORDS.WORTH_IT}`);
+    expect(score).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
     expect(score).not.toHaveTextContent('Couldn’t load');
   });
 
@@ -836,7 +836,7 @@ describe('MapCallout — a wildlife hide: night windows, the rest of today, the 
       await mount({
         location: HIDE, event: ASTRO_EVENT, rating: 4, ratingKnown: true, hourlyRows: DAY_ROWS,
       });
-      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(`4★ ${VERDICT_WORDS.WORTH_IT}`);
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
       expect(screen.queryByTestId('map-callout-hide-note')).toBeNull();
       expect(screen.queryByTestId('map-callout-comfort-line')).toBeNull();
     });

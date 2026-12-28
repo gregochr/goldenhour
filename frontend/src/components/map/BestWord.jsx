@@ -9,16 +9,19 @@ import VerdictMark from './VerdictMark.jsx';
  * @param {number} props.rating the best rating, 1 to 5
  * @param {string} props.color the ramp's colour for it
  * @param {string} [props.testId] the mark's test id
+ * @param {string} [props.eventType] the window's kind
  * @returns {import('react').ReactElement}
  */
-export default function BestWord({ rating, color, testId }) {
+export default function BestWord({
+  rating, color, testId, eventType,
+}) {
   return (
     <>
       best
       {' '}
-      <VerdictMark rating={rating} color={color} testId={testId} />
+      <VerdictMark rating={rating} color={color} testId={testId} eventType={eventType} />
       {' '}
-      <RatingText rating={rating} />
+      <RatingText rating={rating} eventType={eventType} />
     </>
   );
 }
@@ -27,4 +30,5 @@ BestWord.propTypes = {
   rating: PropTypes.number.isRequired,
   color: PropTypes.string.isRequired,
   testId: PropTypes.string,
+  eventType: PropTypes.string,
 };

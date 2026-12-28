@@ -8,7 +8,7 @@ const words = (text) => text.split(/\s+/).filter(Boolean);
 const under = (prefix, keys) => keys.map((key) => `${prefix}${key}`);
 
 const FILTERS_KEYS = words(`
-  words
+  eventType words
   activeCount activeTypeFilters areaLabel darkSkyFilter darkSkyThreshold doorLens driveLocked
   driveTimeFilter driveUnmeasured filteredCount hasHome hasStandDown hasUnrated heatArea isAstroMode
   isAuroraMode minStars onClearAll onOpenChange onSelectDriveTime onSelectMinStars onSelectScope
@@ -19,7 +19,7 @@ const FILTERS_NEW = words(`
   onClearAll onOpenChange onSelectScope onToggleDarkSky onToggleType
 `);
 const REGIONS_KEYS = words(`
-  words
+  eventType words
   activeFavourite activeRegion onOpenChange onReset onSelectFavourite onSelectRegion open resetLabel rows
 `);
 const REGIONS_NEW = words(`
@@ -64,7 +64,7 @@ export const ON_EVERY_WIDTH = {
       heatBounds.tappedMark heatLayer.activeWindowTier heatLayer.astroConfidence heatLayer.auroraConfidence
       heatLayer.heatWindow heatLayer.isAstroMode heatLayer.outsideGround heatLayer.points heatLayer.stood
       heatLayer.unrated heatOffered homeGeo isAuroraMode isMobile labels.bigSeasChips labels.chromeBlNonce
-      labels.chromeTlNonce labels.eventLabel labels.markOnlySpots labels.onSelect labels.onSelectAskPick
+      labels.chromeTlNonce labels.eventLabel labels.eventType labels.markOnlySpots labels.onSelect labels.onSelectAskPick
       labels.openMapMenu labels.peekTarget labels.plannedNames labels.reachMeasured labels.regionPicks
       labels.selectedName labels.spots labels.standRegions labels.stoodPlaces labels.topicChipsKey
       labels.warnCovered labels.warnRegions labels.words panelShown placePanelOpen ringsEnabled selection.activeMapEvent
@@ -132,7 +132,7 @@ export const ON_EVERY_WIDTH = {
     names: [
       ...words(`
       chromeBlRef heatOffered isMobile legend.countsProps.activeMapEvent legend.countsProps.bigSeasCount
-      legend.countsProps.filterActiveCount legend.countsProps.secondLine legend.groundKey
+      legend.countsProps.filterActiveCount legend.countsProps.secondLine legend.eventType legend.groundKey
       legend.handoverFraction legend.hasHome legend.onOpenChange legend.onToggleRings legend.open legend.picks
       legend.reachMeasured legend.ringsEnabled legend.seasKey legend.stoodKey legend.unscoredLineShown
       legend.unscoredLineText legend.variant legend.viewlineShown legend.windowUnscored legend.words mapPaneRef topicSky
@@ -301,7 +301,7 @@ export const ON_A_PHONE_ONLY = {
     names: [
       ...words(`
       activeEvent ask.canShowPick ask.onOpenSettings ask.onSeenError ask.onShowPick ask.rowOn ask.seenError
-      ask.setSelectedLocationName askMode layers.bigSeasShown layers.filterActiveCount layers.heatOffered
+      ask.setSelectedLocationName askMode layers.bigSeasShown layers.eventType layers.filterActiveCount layers.heatOffered
       layers.isAstroMode layers.isAuroraMode layers.legendPicks layers.stoodPoints layers.unscoredLineShown
       layers.unscoredLineText layers.windowUnscored layers.words onPeekPress openMapMenu refs.askButtonRef refs.askDoorRef
       refs.layersPeekBtnRef refs.mapPaneRef refs.tidePeekBtnRef refs.windowsPeekBtnRef section setOpenMapMenu

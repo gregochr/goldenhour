@@ -7,13 +7,20 @@ import RatingPill from './RatingPill.jsx';
 import WordPill from './WordPill.jsx';
 
 /**
- * A rated window's verdict. In words the pill says it, with the Standout beside it at 5; on a night and a past window
- * the pill holds the stars and the word follows, as before.
+ * A rated window's verdict. In words the pill says it, with the Standout beside it at 5; on a past window the pill
+ * holds the stars and the word follows, as before.
  */
-function Rating({ rating, words }) {
+function Rating({ rating, words, eventType }) {
   return (
     <span className="wf-place-score" data-testid="map-callout-score">
-      {words ? <WordPill rating={rating} standoutClass="wf-place-score-word" markTestId="map-callout-standout-mark" /> : (
+      {words ? (
+        <WordPill
+          rating={rating}
+          eventType={eventType}
+          standoutClass="wf-place-score-word"
+          markTestId="map-callout-standout-mark"
+        />
+      ) : (
         <>
           <RatingPill rating={rating} />
           {' '}
@@ -24,17 +31,19 @@ function Rating({ rating, words }) {
   );
 }
 
-Rating.propTypes = { rating: PropTypes.number.isRequired, words: PropTypes.bool.isRequired };
+Rating.propTypes = {
+  rating: PropTypes.number.isRequired, words: PropTypes.bool.isRequired, eventType: PropTypes.string,
+};
 
 /** The window's rating, or the state that stands in for it. */
-function Score({ verdict, words }) {
+function Score({ verdict, words, eventType }) {
   const { state, rating, word } = verdict;
   if (state === 'hw') {
     return (
       <span className="wf-callout-verdict-score wf-callout-verdict-comfort" data-testid="map-callout-hw-word">{word}</span>
     );
   }
-  if (state === 'rating') return <Rating rating={rating} words={words} />;
+  if (state === 'rating') return <Rating rating={rating} words={words} eventType={eventType} />;
   // A wildlife hide's is a permanent label, not the muted line a place still waiting for a score shares.
   const quiet = state === 'comfort' ? 'wf-callout-verdict-comfort' : 'unscored';
   return <span className={`wf-callout-verdict-score ${quiet}`} data-testid="map-callout-score">{word}</span>;
@@ -45,6 +54,7 @@ Score.propTypes = {
     state: PropTypes.string.isRequired, rating: PropTypes.number, word: PropTypes.string,
   }).isRequired,
   words: PropTypes.bool.isRequired,
+  eventType: PropTypes.string,
 };
 
 /**
@@ -135,7 +145,7 @@ export default function PlaceVerdict({
   const { when, confidence } = verdictWhen(event, { rated: verdict.state === 'rating', slot });
   return (
     <div className="wf-place-verdict" data-testid="map-callout-verdict">
-      <Score verdict={verdict} words={speaksWords(event)} />
+      <Score verdict={verdict} words={speaksWords(event)} eventType={event.eventType} />
       <span className={movedLine ? 'wf-place-when wf-place-when--moved' : 'wf-place-when'} data-testid="map-callout-when">
         {movedLine ? (
           <MovedLine when={when} kind={kindClass(event)} confidence={confidence} movedLine={movedLine} />

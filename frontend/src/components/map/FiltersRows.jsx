@@ -35,11 +35,11 @@ DoorLensRow.propTypes = {
 };
 
 /**
- * Minimum rating: the three floors a stored value can be (`ratingFace.FLOORS`), in words for sunrise and sunset and
- * in stars for a night or a past window. The Admin's two state toggles are its `children`, under the segments.
+ * Minimum rating: the three floors a stored value can be (`ratingFace.FLOORS`), in words for a sunrise or sunset to
+ * come and for any night, and in stars for a past window. The Admin's two state toggles are its `children`, under the segments.
  */
 function RatingRow({
-  minStars, onSelectMinStars, words, ramp, children,
+  minStars, onSelectMinStars, words, eventType, ramp, children,
 }) {
   return (
     <div className="wf-filters-row">
@@ -55,7 +55,7 @@ function RatingRow({
             onClick={() => onSelectMinStars(floor)}
           >
             {/* "Any" wears no mark where the floors are words: it asks for none of them. */}
-            {words && floor > FLOORS[0] && <VerdictMark rating={floor} color={ramp.hex(floor)} />}
+            {words && floor > FLOORS[0] && <VerdictMark rating={floor} color={ramp.hex(floor)} eventType={eventType} />}
             {!words && (
               <i aria-hidden="true" className="wf-filters-dot wf-filters-dot-key" style={{ background: ramp.hex(floor) }} />
             )}
@@ -72,6 +72,7 @@ RatingRow.propTypes = {
   minStars: PropTypes.number.isRequired,
   onSelectMinStars: PropTypes.func.isRequired,
   words: PropTypes.bool,
+  eventType: PropTypes.string,
   ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
   children: PropTypes.node,
 };
@@ -424,7 +425,7 @@ export default function FiltersRows({
     <>
       {/* Door-sourced only. */}
       {doorLens && <DoorLensRow text={doorLens.text} onClear={onClearDoorLens} />}
-      <RatingRow minStars={rows.minStars} onSelectMinStars={rows.onSelectMinStars} words={rows.words} ramp={rows.ramp}>
+      <RatingRow minStars={rows.minStars} onSelectMinStars={rows.onSelectMinStars} words={rows.words} eventType={rows.eventType} ramp={rows.ramp}>
         {rows.showAdminRow && (
           <AdminStates
             showStandDown={rows.showStandDown}

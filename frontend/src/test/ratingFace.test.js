@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  FLOORS, MARK_KEY, floorLabel, normaliseFloor, ratingFace, speaksWords,
+  FLOORS, floorLabel, markKeyFor, normaliseFloor, ratingFace, speaksWords, usesStandout,
 } from '../utils/ratingFace.js';
 import { FLOOR_WORDS, STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 
@@ -12,8 +12,12 @@ describe('speaksWords', () => {
     ['SUNSET', false, true],
     ['HIGH_WATER', false, true],
     ['SUNSET', true, false],
-    ['ASTRO', false, false],
-    ['AURORA', false, false],
+    ['SUNRISE', true, false],
+    ['ASTRO', false, true],
+    ['AURORA', false, true],
+    // An ended night is only the one still on screen, and keeps its words (night-words-plan.md N1).
+    ['ASTRO', true, true],
+    ['AURORA', true, true],
   ])('%s, past %s -> %s', (eventType, past, expected) => {
     expect(speaksWords({ eventType, past })).toBe(expected);
   });
@@ -31,6 +35,24 @@ describe('ratingFace in words', () => {
   });
 });
 
+describe('the Standout, by kind (night-words-plan.md N10)', () => {
+  it.each([['SUNRISE', true], ['SUNSET', true], ['AURORA', true], ['ASTRO', false], [undefined, true]])(
+    '%s uses it: %s',
+    (eventType, uses) => {
+      expect(usesStandout(eventType)).toBe(uses);
+    },
+  );
+
+  it('reads a 5 on a dark-sky night as an ordinary Worth it, with the ordinary mark', () => {
+    expect(ratingFace(5, true, 'ASTRO'))
+      .toEqual({ mark: 'worth-it', word: WORTH_IT, standout: false, text: WORTH_IT, spoken: WORTH_IT });
+  });
+
+  it('keeps it for a 5 on an aurora night', () => {
+    expect(ratingFace(5, true, 'AURORA')).toMatchObject({ mark: 'standout', spoken: `${WORTH_IT}, ${STANDOUT_WORD}` });
+  });
+});
+
 describe('ratingFace in stars', () => {
   it('keeps the figure and draws no mark', () => {
     expect(ratingFace(5, false)).toEqual({ mark: null, word: null, standout: false, text: '5★', spoken: '5 stars' });
@@ -43,9 +65,14 @@ describe('ratingFace in stars', () => {
 
 describe('the mark key', () => {
   it('lists the four marks best first, each rating wearing its own', () => {
-    expect(MARK_KEY.map(({ rating, label }) => [ratingFace(rating, true).mark, label])).toEqual([
+    expect(markKeyFor('SUNSET').map(({ rating, label }) => [ratingFace(rating, true).mark, label])).toEqual([
       ['standout', STANDOUT_WORD], ['worth-it', WORTH_IT], ['maybe', MAYBE], ['poor', STAND_DOWN],
     ]);
+  });
+
+  it('lists no Standout on a dark-sky night', () => {
+    expect(markKeyFor('ASTRO').map((row) => row.label)).toEqual([WORTH_IT, MAYBE, STAND_DOWN]);
+    expect(markKeyFor('AURORA')).toHaveLength(4);
   });
 });
 
@@ -59,7 +86,7 @@ describe('the star floors', () => {
       .toEqual([FLOOR_WORDS.ANY, FLOOR_WORDS.MAYBE_UP, FLOOR_WORDS.WORTH_IT]);
   });
 
-  it('labels the same floors in stars on a night', () => {
+  it('labels the same floors in stars on a past window', () => {
     expect(FLOORS.map((floor) => floorLabel(floor, false))).toEqual(['1★+', '3★+', '4★+']);
   });
 

@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
-import { rampFor } from '../../utils/scoreRamp.js';
+import { rampForKind } from '../../utils/kindRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import BottomSheet from '../BottomSheet.jsx';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
@@ -50,11 +50,11 @@ import FiltersRows from './FiltersRows.jsx';
  */
 export default function FiltersPopover({
   open, onOpenChange, activeCount, onClearAll,
-  chipHidden = false, restoreFallback = null, doorLens = null,
+  chipHidden = false, restoreFallback = null, doorLens = null, eventType,
   ...rows
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
-  const ramp = rampFor(useTheme());
+  const ramp = rampForKind(eventType, useTheme());
   const rootRef = useRef(null);
   const panelRef = useRef(null);
   const chipRef = useRef(null);
@@ -110,6 +110,7 @@ export default function FiltersPopover({
   const panelBody = (
     <FiltersRows
       {...rows}
+      eventType={eventType}
       ramp={ramp}
       doorLens={doorLens}
       onClearDoorLens={clearDoorLens}
@@ -156,6 +157,7 @@ export { DRIVE_TIME_TIERS } from '../../utils/driveTimeTiers.js';
 
 FiltersPopover.propTypes = {
   open: PropTypes.bool.isRequired,
+  eventType: PropTypes.string,
   onOpenChange: PropTypes.func.isRequired,
   minStars: PropTypes.number.isRequired,
   onSelectMinStars: PropTypes.func.isRequired,

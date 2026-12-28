@@ -530,7 +530,7 @@ describe('OtherWindowValue', () => {
     });
   });
 
-  it('a night row with no verdict renders the licensed `{bestRating}★ best` figure, never a verdict word', () => {
+  it('a night row with no verdict renders the licensed best figure as the word of its own rating', () => {
     render(
       <OtherWindowValue
         row={{
@@ -539,7 +539,7 @@ describe('OtherWindowValue', () => {
         verdict={null}
       />,
     );
-    expect(screen.getByTestId('wf-map-peek-other-best')).toHaveTextContent('4★ best');
+    expect(screen.getByTestId('wf-map-peek-other-best')).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}`);
     expect(screen.queryByTestId('wf-map-peek-other-verdict')).not.toBeInTheDocument();
   });
 
@@ -575,7 +575,7 @@ describe('MapPeekWindowsSection', () => {
     render(<MapPeekWindowsSection heading="H" rows={ROWS} verdicts={VERDICTS} onSelect={() => {}} />);
     const rows = screen.getAllByTestId('wf-map-peek-win-row');
     expect(rows[0]).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
-    expect(screen.getByTestId('wf-map-peek-wr-best-of-night')).toHaveTextContent('3★ best');
+    expect(screen.getByTestId('wf-map-peek-wr-best-of-night')).toHaveTextContent(`best ${VERDICT_WORDS.MAYBE}`);
   });
 
   it('a solar row whose verdict is UNRATED reads "Too few rated", not the weather call it replaced (U2)', () => {
@@ -595,10 +595,10 @@ describe('MapPeekWindowsSection', () => {
       { id: 'as', kind: 'astro', eventType: 'ASTRO', dayLabel: 'Tonight', label: 'Tonight, astro', time: '22:00', scored: true, bestRating: 4 },
     ];
     render(<MapPeekWindowsSection heading="H" rows={rows} verdicts={new Map()} onSelect={() => {}} />);
-    const swatch = (i) => screen.getAllByTestId('wf-map-peek-wr-best-of-night')[i].querySelector('i');
-    const hexOf = (hex) => { const d = document.createElement('div'); d.style.background = hex; return d.style.background; };
-    expect(swatch(0).style.background).toBe(hexOf(auroraRampHex(4)));
-    expect(swatch(1).style.background).toBe(hexOf(rampHex(4)));
+    const mark = (i) => screen.getAllByTestId('wf-map-peek-wr-best-of-night')[i].querySelector('svg[data-mark]');
+    const hexOf = (hex) => { const d = document.createElement('div'); d.style.color = hex; return d.style.color; };
+    expect(mark(0).style.color).toBe(hexOf(auroraRampHex(4)));
+    expect(mark(1).style.color).toBe(hexOf(rampHex(4)));
     expect(hexOf(auroraRampHex(4))).not.toBe(hexOf(rampHex(4)));
   });
 
