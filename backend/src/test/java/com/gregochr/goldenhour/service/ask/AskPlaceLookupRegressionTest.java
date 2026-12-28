@@ -76,8 +76,12 @@ class AskPlaceLookupRegressionTest {
     private static final Pattern BESIDE_IT = Pattern.compile(
             "beside|next to|nearby|neighbou?r|surrounding|around (it|there)|well above", Pattern.CASE_INSENSITIVE);
 
-    /** A summary that quotes the 4 stars the Map showed. */
-    private static final Pattern FOUR_STARS = Pattern.compile("\\b4\\b|4★|four");
+    /**
+     * A summary that gives the rating of 4 in words ({@code AskFavouritesRegressionTest.FOUR_IN_WORDS}).
+     * Owner-approved 2026-12-28 (verdict-words plan phase 5a): the expected wording changed, not the rating.
+     */
+    private static final Pattern WORTH_IT_FOR_FOUR =
+            Pattern.compile(AskFavouritesRegressionTest.FOUR_IN_WORDS, Pattern.CASE_INSENSITIVE);
 
     private static final LocalDate SATURDAY = LocalDate.of(2026, 10, 10);
     private static final long DAILY_RUN_ID = 1L;
@@ -150,8 +154,8 @@ class AskPlaceLookupRegressionTest {
             AskRun run = typed(QUESTION_ALNMOUTH, thinSample);
             List<String> faults = explained(run);
             AskAnswer answer = run.outcome().answer();
-            if (answer != null && !FOUR_STARS.matcher(answer.summary()).find()) {
-                faults.add("the summary does not quote the 4 stars: " + answer.summary());
+            if (answer != null && !WORTH_IT_FOR_FOUR.matcher(answer.summary()).find()) {
+                faults.add("the summary does not say \"Worth it\" (a 4): " + answer.summary());
             }
             return faults;
         });
@@ -165,8 +169,8 @@ class AskPlaceLookupRegressionTest {
             List<String> faults = explained(run);
             AskAnswer answer = run.outcome().answer();
             if (answer != null) {
-                if (!FOUR_STARS.matcher(answer.summary()).find()) {
-                    faults.add("the summary does not quote the 4 stars: " + answer.summary());
+                if (!WORTH_IT_FOR_FOUR.matcher(answer.summary()).find()) {
+                    faults.add("the summary does not say \"Worth it\" (a 4): " + answer.summary());
                 }
                 if (!BESIDE_IT.matcher(answer.summary()).find()) {
                     faults.add("the summary does not say it is rated above the places beside it: "

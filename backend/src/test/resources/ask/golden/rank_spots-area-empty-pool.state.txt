@@ -1,8 +1,8 @@
 personal=false
 uncacheable=false
-charsUsed=58
+charsUsed=57
 hasWarningFacts=false
-trace=[ToolCall[tool=rank_spots, error=false, chars=58]]
+trace=[ToolCall[tool=rank_spots, error=false, chars=57]]
 pairs=[]
 events=[]
 listedWindows=[]

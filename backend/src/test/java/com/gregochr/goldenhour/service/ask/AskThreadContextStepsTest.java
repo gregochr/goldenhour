@@ -61,23 +61,24 @@ class AskThreadContextStepsTest {
     @DisplayName("a solar pick whose tide is aligned ends with the tide suits clause, whatever the state band")
     void solarTideAlignedSaysTideSuits() {
         assertThat(solarLines("HIGH", true)).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset at 19:00 · 4★ · WORTH_IT"
-                        + " · tide suits");
+                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset at 19:00 · rated 4 · "
+                        + "WORTH_IT · tide suits");
     }
 
     @Test
     @DisplayName("a solar pick whose tide is not aligned names the lower-cased state band and that it is not wanted")
     void solarTideNotAlignedNamesTheState() {
         assertThat(solarLines("LOW", false)).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset at 19:00 · 4★ · WORTH_IT"
-                        + " · tide low, not the water it wants");
+                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset at 19:00 · rated 4 · "
+                        + "WORTH_IT · tide low, not the water it wants");
     }
 
     @Test
     @DisplayName("a solar pick with no tide state and no alignment has no tide clause")
     void solarNoTideNoClause() {
         assertThat(solarLines(null, false)).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset at 19:00 · 4★ · WORTH_IT");
+                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset at 19:00 · rated 4 · "
+                        + "WORTH_IT");
     }
 
     @Test
@@ -86,8 +87,8 @@ class AskThreadContextStepsTest {
         when(driveTimes.getAllMinutes(7L)).thenReturn(Map.of(1L, 55));
 
         assertThat(solarLines("LOW", false)).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset at 19:00 · 4★ · WORTH_IT"
-                        + " · 55 min from home · tide low, not the water it wants");
+                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset at 19:00 · rated 4 · "
+                        + "WORTH_IT · 55 min from home · tide low, not the water it wants");
     }
 
     @Test

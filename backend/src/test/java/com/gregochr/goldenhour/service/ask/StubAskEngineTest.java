@@ -123,7 +123,7 @@ class StubAskEngineTest {
         assertThat(run.outcome().status()).isEqualTo(AskOutcome.Status.OK);
         assertThat(names(run)).containsExactly("Inland Edge", "Saltburn");
         assertThat(run.outcome().answer().summary())
-                .isEqualTo("Of your earlier options, Inland Edge at today sunset ranks first at 4★, "
+                .isEqualTo("Of your earlier options, Inland Edge at today sunset ranks first, rated Worth it, "
                         + "then Saltburn.");
         assertThat(run.trace()).extracting(AskTools.ToolCall::tool).containsExactly("submit_answer");
         assertThat(run.outcome().turns()).isEqualTo(1);
@@ -137,7 +137,8 @@ class StubAskEngineTest {
                 new ThreadExchange.PickRef(11L, TODAY_SUNSET)));
 
         assertThat(names(run)).containsExactly("Whitby", "High Crag", "Saltburn");
-        assertThat(run.outcome().answer().summary()).contains("Whitby at today sunset ranks first at 5★")
+        assertThat(run.outcome().answer().summary())
+                .contains("Whitby at today sunset ranks first, rated Worth it (Standout)")
                 .contains("then High Crag and Saltburn.");
     }
 
@@ -260,10 +261,11 @@ class StubAskEngineTest {
         assertThat(picks).extracting(AskPick::rank).containsExactly(1, 2, 3);
         assertThat(picks.getFirst().ratingAtAnswer()).isEqualTo(5);
         assertThat(picks.getFirst().regionName()).isEqualTo("Coast");
-        assertThat(picks.getFirst().why()).contains("Rated 5").contains("today sunset").contains("tide suits");
+        assertThat(picks.getFirst().why())
+                .contains("Rated Worth it (Standout) for").contains("today sunset").contains("tide suits");
         // The framing comes from the served spread, then the stub's own sentence about the picks.
         assertThat(run.outcome().answer().summary()).startsWith("Broadly worth going across every region")
-                .contains("Whitby at today sunset looks strongest at 5★")
+                .contains("Whitby at today sunset looks strongest, rated Worth it (Standout)")
                 .contains("followed by Inland Edge and High Crag");
         assertThat(run.trace()).extracting(AskTools.ToolCall::tool)
                 .containsExactly("rank_spots", "submit_answer");
@@ -346,7 +348,7 @@ class StubAskEngineTest {
 
         assertThat(run.outcome().status()).isEqualTo(AskOutcome.Status.OK);
         assertThat(run.outcome().answer().picks()).isEmpty();
-        assertThat(run.outcome().answer().summary()).contains("none is 4★");
+        assertThat(run.outcome().answer().summary()).contains("none is Worth it");
     }
 
     @Test
@@ -370,8 +372,8 @@ class StubAskEngineTest {
         AskRun run = engine.run(question("best"), snapshot, USER, AskRunOptions.none());
 
         assertThat(run.outcome().answer().summary()).isEqualTo(
-                "Broadly worth going across every region: 1 of 1 rated place is 4★ or better. "
-                        + "Only Spot at today sunset looks strongest at 4★.");
+                "Broadly worth going across every region: 1 of 1 rated place is Worth it. "
+                        + "Only Spot at today sunset looks strongest, rated Worth it.");
     }
 
     @Test

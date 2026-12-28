@@ -65,7 +65,7 @@ public class AskTools {
     public static final int DETAIL_CAP = 200;
 
     /** The note {@code rank_spots} gives when nothing is pick-eligible. */
-    public static final String NOTHING_ELIGIBLE_NOTE = "Nothing rated 3★ or better in scope.";
+    public static final String NOTHING_ELIGIBLE_NOTE = "Nothing rated 3 or better in scope.";
 
     /** The note {@code rank_spots} gives when the filters leave nothing. */
     public static final String NOTHING_MATCHES_NOTE =
