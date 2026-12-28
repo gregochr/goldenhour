@@ -1,44 +1,59 @@
 # Nights speak words too
 
-**Owner decision, 2026-12-28.** This answers the "to revisit" note in `verdict-words-plan.md`. Aurora and dark-sky (astro)
-nights move from stars to Worth it, Maybe and Poor, with Standout for a 5. **Windows that have passed, "How was it?" and the
-history graph keep their stars** (R13 stands), because there a forecast is compared with what was seen. This replaces R12.
+**Owner decision, 2026-12-28.** This answers the "to revisit" note in `verdict-words-plan.md` and replaces its R12. Aurora and
+dark-sky (astro) nights move from stars to Worth it, Maybe and Poor. **Past sunrises and sunsets, "How was it?" and the history
+graph keep their stars** (R13 stands), because there a forecast is compared with what was seen.
 
 Display only: the 1 to 5 night ratings, the aurora and astro scoring, their prompts and every threshold are unchanged.
+Reviewed once before any code (2026-12-28); this is the corrected version.
 
-## Why the same words are true of a night
-The bands already agree. On the owner's aurora scale 3 stars is "only if close to home", the lowest rating worth a trip
-(`AuroraForecastRunService.MIN_OFFERED_NIGHT_STARS`), which is Maybe; 4 and 5 are worth going out for; 1 and 2 are not, and
-a night whose best place is a 1 or 2 gets no row. The place card already prints "Worth it" beside a night's stars.
+## What the night scales mean
+- **Aurora:** the bands agree with the words. On the owner's scale 3 stars is "only if close to home", the lowest rating worth
+  a trip (`AuroraForecastRunService.MIN_OFFERED_NIGHT_STARS`), which is Maybe. A stored night whose best is 1 or 2 gets no row,
+  but a live alert's night can. Nights beyond tonight are rated on an assumed 50% cloud, not a cloud forecast.
+- **Astro:** starts at 3 and adds for clear sky, good visibility and a dark moon, so any clear, moonless night reaches 5 across
+  whole regions. There is no row threshold. **Standout on an astro night: see "Owner questions".**
 
 ## Requirements
-- **N1.** Any night still to come, or running now, speaks the words wherever a sunrise or sunset does: labels, place card
-  and its row of days, header, window list, regions, List, filter, Find and Ask. One rule decides it: a window speaks words
-  unless it has passed. A night that has passed keeps its stars.
-- **N2.** Marks keep their four shapes. A night's mark takes its colour from that night's own ramp (aurora green), and must
-  be told apart from the unrated ring and from the other marks in both themes without relying on colour.
-- **N3.** A night has no regional verdict, and gains none. So a region's count always says what it counts ("3 of 12 worth
-  it"), and the header always gives the best place's word ("best: Cheviot Edge (Worth it)").
-- **N4.** The place card's pill reads the word, with "◆ Standout" beside it for a 5, exactly as at sunset.
-- **N5.** The filter reads Any, Maybe and up, and Worth it on every window still to come. Stored values do not change.
-- **N6.** The aurora strip and card name the best place with its word and mark, not stars. No other aurora fact changes:
-  alert level, Kp, Bz, clear sites and the overcast sentence stay as they are.
-- **N7.** Ask writes a night rating in words, in the summary, every "why", its cards, map picks and follow-up questions.
-  The model still reads the numbers. An answer never says aurora will be visible on the strength of a word.
-- **N8.** Every accessible name says the same word that is printed, and always names the night's kind (Aurora or Astro)
-  beside it, so "Worth it" on a night is never heard as the sunset's.
-- **N9.** The guide, FAQ and any page that says nights are rated in stars are corrected in the same release.
+- **N1.** A night speaks the words wherever it shows a rating. `speaksWords` becomes "a sunrise or sunset that has not passed, or
+  any night". An ended night is only ever the one still on screen, and it cannot be rated afterwards, so it keeps its words
+  rather than changing under the reader. No `past` or `ended` flag is added to night rows.
+- **N2.** The four marks keep their shapes. A night's mark is coloured by its own kind: one helper (`rampForKind(eventType, theme)`)
+  replaces the solar `rampFor(theme)` in `PlaceWindowRow`, `RatingPill`, `RampMark`/`WordPill`, `WindowRowScore`, `PeekLaterCell`,
+  `RegionsJump`, `FiltersPopover` and `MarkKey`. The aurora ramp's pale end does not show on the light theme (1.1 to 1.7 to 1), so
+  there the rim must carry the shape: every mark has fill or rim at 3 to 1 or better on `surface` and `chip` in both themes, and
+  a test holds it. The place card's pill on an aurora night keeps the fill it has today.
+- **N3.** A night has no header best, region count, region panel or List today, and gains none. The Regions menu gives each
+  region's best place as mark and word.
+- **N4.** The place card's pill reads the word, exactly as at sunset, without repeating it beside the pill.
+- **N5.** The filter and the legend read the words on a night. Stored values do not change.
+- **N6.** The aurora strip and card name the best place with mark and word. Where the strip is too narrow for a readable place
+  name beside the word (measured at 320 and 390), it prints the mark alone and speaks the word; the card always prints it.
+  A live alert whose best place is a 1 or 2 reads "Best: <place>, Poor": pinned by a test. No other aurora fact changes.
+- **N7.** Ask writes a night rating in words in the summary, every "why", its cards and its map picks. Follow-up questions are
+  sunrise and sunset only and do not change. An aurora pick's mark uses the aurora ramp whatever window the map shows.
+  The model still reads the numbers. The prompt gains one sentence: a rating says how good a place would be, never that aurora
+  will be seen.
+- **N8.** Every accessible name says the word that is printed. The night's kind is named where the window is not already named
+  (the pill, window rows, the place card's cells, Ask's cards), not on every map label.
+- **N9.** The guide, FAQ, screenshot list and `aurora.md`, `map-tab.md`, `ask-photocast.md`, `screen-spec.md` and
+  `architecture-decisions.md` are corrected in the same PR.
+
+## Where the prompt changes (Ask)
+`AskPromptBuilder.RATING_WORDS_RULE` and `THREAD_RULES` (the exception for night figures goes), the night bullet (N7's sentence),
+`AskThreadContext.nightPickLine` (says "rated 4", as the solar line does), `StubNightScript`, and the `AskVerdictWords` Javadoc.
+Left alone: `AskToolSchemas`, `ReadyIntentRules` (there "stars" is the sky), the sanitiser and `AskCompanionLine`.
+Stored Ready night answers keep stars until the next precompute, as in the first round.
 
 ## Not in scope
-Admin lists and run results keep the numbers. No scoring, prompt band, notification rule or prompt-regression assertion
-changes. The aurora prompt's own "stars" field is internal.
+Admin lists and run results keep the numbers. No scoring, notification or prompt band changes. Star branches still needed by past
+windows stay: only code proven to have no reader is removed.
 
-## Phases (one PR each)
-| | Work |
-|---|---|
-| A | Nights in words on the map, window lists, place card, filter, Find and the aurora strip; `speaksWords` reduced to "has it passed"; dead star branches removed; `screen-spec.md`, `map-tab.md`, `aurora.md` and `architecture-decisions.md` amended |
-| B | Ask, backend and frontend, with the paid smoke run; the guide, FAQ and screenshot list |
+## One PR
+Everything lands together, so `main` can be released at any moment without the app and Ask disagreeing. It is built in two steps on
+one branch: the app first, then Ask and the public pages.
 
 ## Tests
-Each surface pinned for an aurora night, an astro night, a past night and a sunset. Words come from `verdictWords.js`.
-Look at 320, 390 and 1280 in both themes. The browser smoke's night specs are read before the push.
+Each surface pinned for an aurora night, an astro night, a past sunset and a sunset to come, with words read from
+`verdictWords.js`. Look at 320, 390 and 1280 in both themes. The CI smoke runs only `AskPromptRegressionTest`, which asks nothing
+about nights, so `AskNightRegressionTest` needs a full manual run (paid).
