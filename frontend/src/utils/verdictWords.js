@@ -70,3 +70,13 @@ export function worthItCount(count, total, besideWorthIt) {
   if (!besideWorthIt) return `${count} of ${total} ${WORTH_IT.toLowerCase()}`;
   return `${count} of ${total} ${total === 1 ? 'place' : 'places'}`;
 }
+
+/**
+ * The tide given as the reason for a word it lowered (R6).
+ *
+ * @param {string} word the place's word
+ * @param {string} skyWord the word its sky alone would have had
+ */
+export function tideCostSentence(word, skyWord) {
+  return `${word} · ${skyWord} sky, tide badly timed`;
+}

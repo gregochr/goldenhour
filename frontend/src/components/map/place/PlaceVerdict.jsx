@@ -5,36 +5,55 @@ import { useTheme } from '../../../hooks/useTheme.js';
 import { verdictWord } from '../../../utils/verdictWord.js';
 import { readableInkOn } from '../../../utils/windowFirstSpots.js';
 import { kindClass, verdictWhen } from '../../../utils/placeCard.js';
+import { ratingFace, speaksWords } from '../../../utils/ratingFace.js';
+import RatingMark from '../RatingMark.jsx';
 
-/** The map's rating pill: the star on the ramp, in a readable ink. */
-export function RatingPill({ rating }) {
+/** The map's rating pill: the star, or in words the verdict, on the ramp in a readable ink. */
+export function RatingPill({ rating, words = false }) {
   const fill = rampFor(useTheme()).hex(rating);
   return (
     <span className="wf-callout-verdict-score" style={{ background: fill, color: readableInkOn(fill) }}>
-      {`${rating}★`}
+      {words ? verdictWord(rating) : `${rating}★`}
     </span>
   );
 }
 
-RatingPill.propTypes = { rating: PropTypes.number.isRequired };
+RatingPill.propTypes = { rating: PropTypes.number.isRequired, words: PropTypes.bool };
 
-/** The rating pill and its word, or the state that stands in for them. */
-function Score({ verdict }) {
+/**
+ * A rated window's verdict. In words the pill says it, with the Standout mark beside it at 5; on a night and a past
+ * window the pill holds the stars and the word follows, as before.
+ */
+function Rating({ rating, words }) {
+  const color = rampFor(useTheme()).hex(rating);
+  const { standout, text } = ratingFace(rating, words);
+  return (
+    <span className="wf-place-score" data-testid="map-callout-score">
+      <RatingPill rating={rating} words={words} />
+      {(!words || standout) && (
+        <>
+          {' '}
+          <b className="wf-place-score-word">
+            {words && <RatingMark rating={rating} words color={color} testId="map-callout-standout-mark" />}
+            {words ? ` ${text}` : verdictWord(rating)}
+          </b>
+        </>
+      )}
+    </span>
+  );
+}
+
+Rating.propTypes = { rating: PropTypes.number.isRequired, words: PropTypes.bool.isRequired };
+
+/** The window's rating, or the state that stands in for it. */
+function Score({ verdict, words }) {
   const { state, rating, word } = verdict;
   if (state === 'hw') {
     return (
       <span className="wf-callout-verdict-score wf-callout-verdict-comfort" data-testid="map-callout-hw-word">{word}</span>
     );
   }
-  if (state === 'rating') {
-    return (
-      <span className="wf-place-score" data-testid="map-callout-score">
-        <RatingPill rating={rating} />
-        {' '}
-        <b className="wf-place-score-word">{verdictWord(rating)}</b>
-      </span>
-    );
-  }
+  if (state === 'rating') return <Rating rating={rating} words={words} />;
   // A wildlife hide's is a permanent label, not the muted line a place still waiting for a score shares.
   const quiet = state === 'comfort' ? 'wf-callout-verdict-comfort' : 'unscored';
   return <span className={`wf-callout-verdict-score ${quiet}`} data-testid="map-callout-score">{word}</span>;
@@ -44,6 +63,7 @@ Score.propTypes = {
   verdict: PropTypes.shape({
     state: PropTypes.string.isRequired, rating: PropTypes.number, word: PropTypes.string,
   }).isRequired,
+  words: PropTypes.bool.isRequired,
 };
 
 /**
@@ -134,7 +154,7 @@ export default function PlaceVerdict({
   const { when, confidence } = verdictWhen(event, { rated: verdict.state === 'rating', slot });
   return (
     <div className="wf-place-verdict" data-testid="map-callout-verdict">
-      <Score verdict={verdict} />
+      <Score verdict={verdict} words={speaksWords(event)} />
       <span className={movedLine ? 'wf-place-when wf-place-when--moved' : 'wf-place-when'} data-testid="map-callout-when">
         {movedLine ? (
           <MovedLine when={when} kind={kindClass(event)} confidence={confidence} movedLine={movedLine} />

@@ -92,12 +92,48 @@ describe('the window row', () => {
   it('names every cell, marks the window on screen, and dots the best one', async () => {
     await mount();
     const shown = (c) => [...c.querySelectorAll('[aria-hidden="true"]')].map((el) => el.textContent).join('');
-    expect(cells().map(shown)).toEqual(['Mon ☾4★', 'Tue ☀2★', 'Tue ☾5★']);
-    expect(current()).toHaveAccessibleName('Mon sunset, 4 stars');
-    expect(screen.getByRole('button', { name: 'Tue sunset, 5 stars, best here' })).toContainElement(
+    expect(cells().map(shown)).toEqual(['Mon ☾', 'Tue ☀', 'Tue ☾']);
+    expect(cells().map((c) => c.querySelector('.wf-rmark').dataset.mark)).toEqual(['worth-it', 'poor', 'standout']);
+    expect(current()).toHaveAccessibleName('Mon sunset, Worth it');
+    expect(screen.getByRole('button', { name: 'Tue sunset, Worth it, Standout, best here' })).toContainElement(
       screen.getByTestId('map-callout-best-dot'),
     );
     expect(screen.getByRole('group', { name: 'Sunrises and sunsets here' })).toBeInTheDocument();
+  });
+
+  it('keeps stars, and no mark, in a past window\'s cell and verdict', async () => {
+    const past = { ...SUNSET_EVENT, past: true };
+    await mount({ event: past, evRows: [past, SUNRISE] });
+    expect(current()).toHaveAccessibleName('Mon sunset, 4 stars');
+    expect(current()).toHaveTextContent('4★');
+    expect(current().querySelector('.wf-rmark')).toBeNull();
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^4★ Worth it$/);
+  });
+
+  it('keeps an aurora night\'s stars in its cell and verdict', async () => {
+    const night = {
+      id: 'aur:2026-06-15', kind: 'aur', eventType: 'AURORA', date: TODAY, time: '22:00', badges: [],
+    };
+    await mount({
+      event: night,
+      evRows: [night],
+      rating: 5,
+      auroraResultsByDate: new Map([[TODAY, [{ locationName: LOCATION.name, stars: 5 }]]]),
+    });
+    expect(current()).toHaveTextContent('5★');
+    expect(current().querySelector('.wf-rmark')).toBeNull();
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^5★ Worth it$/);
+    expect(screen.queryByTestId('map-callout-standout-mark')).toBeNull();
+  });
+
+  it('says the word in the pill, with the Standout mark beside it only at 5', async () => {
+    const { unmount } = await mount({ rating: 5 });
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Worth it Standout$/);
+    expect(screen.getByTestId('map-callout-standout-mark')).toHaveAttribute('data-mark', 'standout');
+    unmount();
+    await mount({ rating: 4 });
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Worth it$/);
+    expect(screen.queryByTestId('map-callout-standout-mark')).toBeNull();
   });
 
   it('steps with the arrows, keeping the filters and saying the new window', async () => {
@@ -109,7 +145,7 @@ describe('the window row', () => {
     expect(next()).toHaveAccessibleName('Next window here');
     fireEvent.click(next());
     expect(onSelectEv).toHaveBeenCalledWith(SUNRISE, { keepFilters: true });
-    expect(screen.getByTestId('map-callout-window-said')).toHaveTextContent('Tue sunrise, 2 stars');
+    expect(screen.getByTestId('map-callout-window-said')).toHaveTextContent('Tue sunrise, Poor');
   });
 
   it('disables the next arrow at the last window and steps back from it', async () => {
@@ -155,7 +191,7 @@ describe('the window row', () => {
 describe('the Pro figures', () => {
   const scoreIndex = buildScoreIndex([scoreRow()]);
 
-  it('gives Pro the two scores and the tide as words, with the served phrase and the breakdown', async () => {
+  it('gives Pro the two scores and the tide as words, with the served phrase', async () => {
     await mount({
       rating: 5, scoreIndex, tideOnLight: TIDE, location: { ...LOCATION, tideType: ['HIGH'] },
     });
@@ -166,8 +202,21 @@ describe('the Pro figures', () => {
     expect(screen.getByTestId('map-callout-tide-fit')).toHaveTextContent(TIDE.fitPhrase);
     // Words only: no score out of 100 survives.
     expect(scores).not.toHaveTextContent(/\b(70|65)\b/);
-    expect(screen.getByTestId('map-callout-breakdown')).toHaveTextContent('4★ sky · tide on the light +1');
+    // A lift changes no word, so it has no line (R6).
+    expect(screen.queryByTestId('map-callout-breakdown')).toBeNull();
     expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();
+  });
+
+  it('gives the tide as the reason where it took the word down', async () => {
+    await mount({
+      rating: 3,
+      scoreIndex,
+      tideOnLight: {
+        ...TIDE, aligned: false, good: false, slotRating: 3,
+      },
+      location: { ...LOCATION, tideType: ['HIGH'] },
+    });
+    expect(screen.getByTestId('map-callout-breakdown').textContent).toBe('Maybe · Worth it sky, tide badly timed');
   });
 
   it('gives a Lite reader one door and none of the figures', async () => {
@@ -354,9 +403,9 @@ describe('a step to a window still loading', () => {
     await act(async () => { view.rerender(card(arrived)); });
     expect(said()).toBe('Tue sunrise, loading');
     await act(async () => { view.rerender(card({ ...arrived, rating: 2, ratingKnown: true })); });
-    expect(said()).toBe('Tue sunrise, 2 stars');
+    expect(said()).toBe('Tue sunrise, Poor');
     await act(async () => { view.rerender(card({ ...arrived, rating: 3, ratingKnown: true })); });
-    expect(said()).toBe('Tue sunrise, 2 stars');
+    expect(said()).toBe('Tue sunrise, Poor');
   });
 
   it('says nothing for a window the reader has already stepped away from', async () => {

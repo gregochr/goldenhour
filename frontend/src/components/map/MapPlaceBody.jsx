@@ -119,12 +119,12 @@ function Comfort({
   );
 }
 
-/** The outside-picks line and its button, the notes, the score breakdown and the topics, in the order each view takes. */
+/** The outside-picks line and its button, the notes, the tide's cost and the topics, in the order each view takes. */
 function Extras({
   view, event, location, isDay, outsidePicks, highWaterLead, auroraAlertLevel, topicMarks, topicsFirst = false,
   mustShow = null, comfort = null,
 }) {
-  const { breakdown } = view;
+  const { tideCost } = view;
   const topics = <PlaceTopics badges={view.badges} marks={topicMarks} />;
   return (
     <>
@@ -139,12 +139,7 @@ function Extras({
         away={view.away && !isDay}
       />
       {comfort}
-      {breakdown && (
-        <p className="wf-place-breakdown" data-testid="map-callout-breakdown">
-          <b>{`${breakdown.sky}★ sky`}</b>
-          {` · ${breakdown.detail}`}
-        </p>
-      )}
+      {tideCost && <p className="wf-place-breakdown" data-testid="map-callout-breakdown">{tideCost}</p>}
       {!topicsFirst && topics}
     </>
   );
@@ -152,7 +147,7 @@ function Extras({
 
 /**
  * The card's first view: the window row, the verdict and what must show; then, except in the compact shape (where they
- * open the full view), the outside picks, the notes, the breakdown and the topics. Warnings stay in both, and so does a
+ * open the full view), the outside picks, the notes, the tide's cost and the topics. Warnings stay in both, and so does a
  * written why that the Pro words make necessary.
  */
 function Lead(props) {
@@ -355,7 +350,7 @@ Rest.propTypes = sectionPropTypes;
 /**
  * The place card's CONTENT, shared by the phone's `MapCallout` sheet and the docked `MapPlacePanel`
  * (docs/engineering/one-place-card-plan.md §5). Between the header and the actions: the row of windows, the verdict,
- * what must show under it, the breakdown, the topics, the rating block on a past window, then the written why, how the
+ * what must show under it, the tide's cost, the topics, the rating block on a past window, then the written why, how the
  * forecast has moved, the Pro figures, the light, the conditions, a hide's hourly days, the other places to park and an ADMIN's access note. It positions nothing and keeps no layout state of its
  * own: that lives in `usePlaceBodyState`, called by the parent and passed in as `state`.
  *

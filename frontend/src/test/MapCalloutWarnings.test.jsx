@@ -95,7 +95,7 @@ describe('MapCallout warnings', () => {
 
   it('keeps the chips out of the rating row and leaves the rating as served', async () => {
     await mount(response([YELLOW, RED]));
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Worth it$/);
     expect(screen.getByTestId('map-callout-verdict')).not.toContainElement(screen.getByTestId('map-callout-warnings'));
   });
 
@@ -193,7 +193,7 @@ describe('MapCallout warnings', () => {
     await act(async () => {
       render(<MapCallout location={LOCATION} event={EVENT} rating={4} ratingKnown scoresKnown />);
     });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Worth it$/);
     expect(screen.queryByTestId('warning-strip')).toBeNull();
   });
 });

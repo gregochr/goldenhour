@@ -4,6 +4,10 @@ import { useTripPlans } from '../../../context/TripPlanContext.jsx';
 import { useRowFocusRescue } from '../../../hooks/useRowFocusRescue.js';
 import { shortDow } from '../../../utils/locationSheet.js';
 import { kindWord, spokenWindow } from '../../../utils/placeCard.js';
+import { speaksWords } from '../../../utils/ratingFace.js';
+import { rampFor } from '../../../utils/scoreRamp.js';
+import { useTheme } from '../../../hooks/useTheme.js';
+import RatingMark from '../RatingMark.jsx';
 
 /** The sun or moon of a solar cell; a night or high-water cell prints its word instead. */
 function cellMark(row) {
@@ -17,13 +21,15 @@ function isAwaiting(cell) {
 }
 
 /**
- * One window of the row: the day, its mark, this place's stars (or what stands in for them), the best dot, and ✓ where
- * the reader has planned this place for the window.
+ * One window of the row: the day, its sun or moon, this place's rating mark or stars (or what stands in for them), the
+ * best dot, and ✓ where the reader has planned this place for the window.
  */
 function Cell({ cell, planned, onPick }) {
   const {
-    row, text, spoken, current, best, state,
+    row, text, spoken, current, best, state, rating,
   } = cell;
+  const ramp = rampFor(useTheme());
+  const marked = state === 'rating' && speaksWords(row);
   const name = [spokenWindow(row), spoken, best ? 'best here' : null, planned ? 'in your plan' : null]
     .filter(Boolean).join(', ');
   return (
@@ -43,7 +49,9 @@ function Cell({ cell, planned, onPick }) {
         {`${shortDow(row.date) ?? ''} ${cellMark(row)}`.trim()}
         {planned && <span className="wf-plan-tick wf-pw-tick" data-testid="map-callout-planned">{' ✓'}</span>}
       </span>
-      <span className={`wf-pw-value${state === 'rating' ? '' : ' quiet'}`} aria-hidden="true">{text}</span>
+      <span className={`wf-pw-value${state === 'rating' ? '' : ' quiet'}`} aria-hidden="true">
+        {marked ? <RatingMark rating={rating} words color={ramp.hex(rating)} /> : text}
+      </span>
       {best && <i className="wf-pw-dot" data-testid="map-callout-best-dot" aria-hidden="true" />}
     </button>
   );
@@ -56,6 +64,7 @@ Cell.propTypes = {
     }).isRequired,
     state: PropTypes.string.isRequired,
     text: PropTypes.string,
+    rating: PropTypes.number,
     spoken: PropTypes.string,
     current: PropTypes.bool,
     best: PropTypes.bool,

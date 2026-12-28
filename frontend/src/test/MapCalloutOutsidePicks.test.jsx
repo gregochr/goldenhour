@@ -110,6 +110,6 @@ describe('MapCallout: a place outside the reader\'s sub-regions', () => {
   it('a rated place keeps its stars even if the flag were set (the stars win)', async () => {
     await mount({ outsidePicks: true, rating: 4 });
 
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Worth it$/);
   });
 });

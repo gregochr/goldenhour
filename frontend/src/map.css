@@ -5393,6 +5393,10 @@
   font-weight: 700;
   white-space: nowrap;
 }
+.wf-pw-value .wf-rmark {
+  width: 11px;
+  height: 11px;
+}
 .wf-pw-value.quiet {
   font-size: var(--fs-meta);
   font-weight: 500;
@@ -5417,7 +5421,6 @@
   line-height: 1.5;
   color: var(--color-ink-2);
 }
-.wf-place-breakdown b,
 .wf-place-words b,
 .wf-place-light b {
   color: var(--color-ink);

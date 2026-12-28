@@ -1,7 +1,7 @@
 import { isCoastalTidalLocation, filterCalloutTopics, regionGlossFor } from '../../../utils/mapCallout.js';
 import { lookupForWindow, slotVerdictOf } from '../../../utils/locationSheet.js';
 import {
-  buildPlaceCells, scoresClash, starBreakdown, unratedWordFor, windowState,
+  buildPlaceCells, scoresClash, tideReason, unratedWordFor, windowState,
 } from '../../../utils/placeCard.js';
 import { windowKey } from '../../../utils/windowKeys.js';
 import { appNow } from '../../../utils/rewind.js';
@@ -96,7 +96,7 @@ function cellsFor(props, verdict, isHide) {
   });
 }
 
-/** The Pro figures of a window: the two sky scores and the tide fact, and the breakdown when it is provably true. */
+/** The Pro figures of a window: the two sky scores and the tide fact, and the tide's cost when it is provably true. */
 function proFigures(props, gates, { scoreEntry, verdict, coastal }) {
   const locationType = props.location.locationType ?? [];
   const tide = gates.scores ? props.tideOnLight : null;
@@ -104,8 +104,8 @@ function proFigures(props, gates, { scoreEntry, verdict, coastal }) {
     tide,
     fiery: gates.scores ? (scoreEntry?.fierySky ?? null) : null,
     golden: gates.scores ? (scoreEntry?.goldenHour ?? null) : null,
-    breakdown: gates.scores && verdict?.state === 'rating'
-      ? starBreakdown({
+    tideCost: gates.scores && verdict?.state === 'rating'
+      ? tideReason({
         rating: verdict.rating, fact: tide, coastal, locationType,
       })
       : null,
