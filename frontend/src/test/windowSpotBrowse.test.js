@@ -64,8 +64,7 @@ describe('windowSpotBrowse', () => {
       expect(sheetFloorId(given)).toBe(floor);
     });
 
-    it('labels the top step 5★ and never 5★+, because there is no sixth star', () => {
-      expect(ratingFloorById('5').label).toBe('5★');
+    it('labels each floor in stars and up', () => {
       expect(ratingFloorById('4').label).toBe('4★+');
       expect(ratingFloorById('3').label).toBe('3★+');
     });
@@ -309,9 +308,9 @@ describe('windowSpotBrowse', () => {
       // This is the whole value of testing each relaxation rather than reading which controls are
       // set. All three are narrowing, and only the floor is worth touching: widening the reach
       // finds the 5★ waterfall, which the SEASCAPE chip then removes; clearing the type restores
-      // the coast, which the 5★ floor then removes. The design's fixed two-control line and a
+      // the coast, which the 4★ floor then removes. The design's fixed two-control line and a
       // naive "name whatever is set" would both send the reader to two dead controls.
-      expect(line({ limitMinutes: 45, ratingFloorId: '5', typeId: 'SEASCAPE' }))
+      expect(line({ limitMinutes: 45, ratingFloorId: '4', typeId: 'SEASCAPE' }))
         .toBe('Nothing matches — drop the rating floor.');
     });
 

@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import MovedGraph from './MovedGraph.jsx';
-import { graphName, movedSentence, reasonLine } from '../../../utils/movedWords.js';
+import { graphName } from '../../../utils/movedGraph.js';
+import { movedSentence, reasonLine } from '../../../utils/movedWords.js';
 import { appNow } from '../../../utils/rewind.js';
 
 /** The block's frame: the rule above it and its title, kept while loading and after a failure. */

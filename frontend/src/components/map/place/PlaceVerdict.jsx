@@ -5,7 +5,7 @@ import { useTheme } from '../../../hooks/useTheme.js';
 import { verdictWord } from '../../../utils/verdictWord.js';
 import { kindClass, verdictWhen } from '../../../utils/placeCard.js';
 import { ratingFace, speaksWords } from '../../../utils/ratingFace.js';
-import RatingMark from '../RatingMark.jsx';
+import VerdictMark from '../VerdictMark.jsx';
 import RatingPill from './RatingPill.jsx';
 
 /**
@@ -22,7 +22,7 @@ function Rating({ rating, words }) {
         <>
           {' '}
           <b className="wf-place-score-word">
-            {words && <RatingMark rating={rating} words color={color} testId="map-callout-standout-mark" />}
+            {words && <VerdictMark rating={rating} color={color} testId="map-callout-standout-mark" />}
             {words ? ` ${text}` : verdictWord(rating)}
           </b>
         </>

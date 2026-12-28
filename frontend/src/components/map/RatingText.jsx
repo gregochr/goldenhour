@@ -14,7 +14,13 @@ export default function RatingText({ rating }) {
   const { word, standout, text } = ratingFace(rating, true);
   return (
     <>
-      {standout && <span className="sr-only">{`${word}, `}</span>}
+      {standout && (
+        <>
+          {/* The space is outside the hidden span, which a browser would trim it from. */}
+          <span className="sr-only">{`${word},`}</span>
+          {' '}
+        </>
+      )}
       {text}
     </>
   );

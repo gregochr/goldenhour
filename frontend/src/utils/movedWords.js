@@ -5,62 +5,13 @@
  * keeps stars and the served move (R13). The reason is always the served one. Every day word is on the UK civil
  * calendar; the caller hands in {@code now} ({@code appNow()}).
  */
-import { parseUtcInstant, formatInstantUk } from './conversions.js';
-import { ukDateStr } from './mapDates.js';
-import { shortDow } from './locationSheet.js';
+import { parseUtcInstant } from './conversions.js';
+import { DAY_MS, dayWord, onDay, stampWords } from './dayWords.js';
 import { verdictWord } from './verdictWord.js';
 import {
-  movedFarSentence, movedSinceSentence, movedSlightlyLine, movedSlightlySentence, steadyWordSentence, wordUntilLine,
-} from './verdictWords.js';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** The UK clock hour (0 to 23) of an instant. */
-function ukHour(instant) {
-  return Number(formatInstantUk(instant, { hour: '2-digit', hourCycle: 'h23' }));
-}
-
-/** The UK calendar date one day before {@code dateStr}. */
-function dayBefore(dateStr) {
-  return new Date(Date.parse(`${dateStr}T12:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
-}
-
-/** Today's word for a UK hour of 06:00 onward. */
-function partOfToday(hour) {
-  if (hour < 12) return 'this morning';
-  return hour < 18 ? 'this afternoon' : 'this evening';
-}
-
-/**
- * The one set of day words: today 06:00 to 11:59 "this morning", 12:00 to 17:59 "this afternoon", from 18:00 "this
- * evening"; from 18:00 yesterday to 05:59 today "last night"; earlier yesterday "yesterday"; before that the short
- * weekday.
- *
- * @param {string} at the instant
- * @param {Date} now
- * @returns {{word: string, weekday: boolean}}
- */
-export function dayWord(at, now) {
-  const instant = parseUtcInstant(at);
-  const day = ukDateStr(instant);
-  const today = ukDateStr(now);
-  const hour = ukHour(instant);
-  if (day === today) return { word: hour < 6 ? 'last night' : partOfToday(hour), weekday: false };
-  if (day === dayBefore(today)) return { word: hour >= 18 ? 'last night' : 'yesterday', weekday: false };
-  return { word: shortDow(day), weekday: true };
-}
-
-/** A day word after "on": "on Sat", but "last night". */
-function onDay(at, now) {
-  const { word, weekday } = dayWord(at, now);
-  return weekday ? `on ${word}` : word;
-}
-
-/** "02:00", and the day with it once the instant is a day or more old, when a bare time would not say which. */
-export function stampWords(at, now) {
-  const time = formatInstantUk(at, { hour: '2-digit', minute: '2-digit', hour12: false });
-  return now.getTime() - parseUtcInstant(at).getTime() < DAY_MS ? time : `${time} ${onDay(at, now)}`;
-}
+  movedFarSentence, movedSinceSentence, movedSlightlyLine, movedSlightlySentence, slideLine, slideSentence,
+  steadyWordSentence, wordUntilLine,
+} from './verdictSentences.js';
 
 /** Whether the card's own rating is what the last point says: a star for a rated point, none for a gap. */
 export function agreesWithCard(history, cardStars) {
@@ -71,10 +22,10 @@ export function agreesWithCard(history, cardStars) {
 
 /**
  * The last change of word over the rated points (R9): the star before the word the history ends on, the star it began
- * with, and whether a gap lies between the two. Null where every rating had the same word.
+ * with, and when it changed. Null where every rating had the same word.
  *
  * @param {object[]} points the served history, oldest first
- * @returns {?{from: number, to: number, at: string, acrossGap: boolean}}
+ * @returns {?{from: number, to: number, at: string}}
  */
 export function wordMove(points) {
   const rated = points.filter((p) => p.state === 'RATED');
@@ -82,9 +33,7 @@ export function wordMove(points) {
   const other = rated.findLastIndex((p) => verdictWord(p.stars) !== word);
   if (other < 0) return null;
   const [before, first] = [rated[other], rated[other + 1]];
-  return {
-    from: before.stars, to: first.stars, at: first.at, acrossGap: points.indexOf(first) - points.indexOf(before) > 1,
-  };
+  return { from: before.stars, to: first.stars, at: first.at };
 }
 
 /** A move of two stars or more may be worded plainly; one star is usually the rating wobbling (R8). */
@@ -93,20 +42,39 @@ function isFar({ from, to }) {
 }
 
 /**
- * The first view's line, "Worth it until last night" or "slipped slightly since last night", or null where the window's
- * name stays: only for a change of word under a day old, not across a gap, on a window that has not passed, whose last
- * point is a rating.
+ * The star rating a slide into the last change of word began at (R9), or null where there is none to name: the stars
+ * kept moving the word's way, over rated points with no turn or gap, two stars or more in all. A single step that far
+ * is already a plain move.
+ */
+function slideFrom(points, move) {
+  if (isFar(move)) return null;
+  const way = Math.sign(move.to - move.from);
+  let start = points.length - 1;
+  while (start > 0 && points[start - 1].state === 'RATED' && way * (points[start].stars - points[start - 1].stars) >= 0) {
+    start -= 1;
+  }
+  const from = points[start].stars;
+  return isFar({ from, to: points.at(-1).stars }) ? from : null;
+}
+
+/**
+ * The first view's line, "Worth it until last night", "down from Worth it since last night" or "slipped slightly since
+ * last night", or null where the window's name stays: only for a change of word under a day old, on a window that has
+ * not passed, whose last point is a rating, and whose rating has not just come back after a gap.
  *
  * @param {?object} history the served answer
  * @param {{past: boolean, now: Date}} context
  * @returns {?string}
  */
 export function firstViewLine(history, { past, now }) {
-  if (past || history?.points.at(-1)?.state !== 'RATED') return null;
+  if (past || history?.points.at(-1)?.state !== 'RATED' || returnAfterGap(history.points) != null) return null;
   const move = wordMove(history.points);
-  if (!move || move.acrossGap || now.getTime() - parseUtcInstant(move.at).getTime() >= DAY_MS) return null;
+  if (!move || now.getTime() - parseUtcInstant(move.at).getTime() >= DAY_MS) return null;
   const { word } = dayWord(move.at, now);
-  return isFar(move) ? wordUntilLine(verdictWord(move.from), word) : movedSlightlyLine(move.to > move.from, word);
+  if (isFar(move)) return wordUntilLine(verdictWord(move.from), word);
+  const up = move.to > move.from;
+  const slid = slideFrom(history.points, move);
+  return slid == null ? movedSlightlyLine(up, word) : slideLine(up, verdictWord(slid), word);
 }
 
 /** A past window's rating, as stars. */
@@ -150,11 +118,13 @@ function returnSentence(points, start, now) {
 }
 
 /** The sentence for a change of word: how big it was, and how long ago. */
-function moveSentence(move, now) {
+function moveSentence(points, move, now) {
   const { from, to, at } = move;
   const [before, after] = [verdictWord(from), verdictWord(to)];
   if (isFar(move)) return movedFarSentence(to > from, before, after, onDay(at, now));
   const since = dayWord(at, now).word;
+  const slid = slideFrom(points, move);
+  if (slid != null) return slideSentence(after, to > from, verdictWord(slid), since);
   if (now.getTime() - parseUtcInstant(at).getTime() >= DAY_MS) return movedSinceSentence(after, since, before);
   return movedSlightlySentence(after, to > from, since);
 }
@@ -193,7 +163,7 @@ export function movedSentence({
   const returned = returnAfterGap(points);
   if (returned != null) return returnSentence(points, returned, now);
   const changed = wordMove(points);
-  return changed ? moveSentence(changed, now) : steadySentence(points, now);
+  return changed ? moveSentence(points, changed, now) : steadySentence(points, now);
 }
 
 /**
@@ -207,17 +177,4 @@ export function reasonLine(history, { past = false } = {}) {
   if (!reason || !move || points.length < 2 || points.at(-1).state !== 'RATED') return null;
   if (!past && (returnAfterGap(points) != null || wordMove(points)?.at !== move.at)) return null;
   return `What changed: ${reason.replace(/\.$/, '')}.`;
-}
-
-/** One point as the graph's name says it. */
-function pointWords(point, now) {
-  const when = `${onDay(point.at, now)} at ${formatInstantUk(point.at, { hour: '2-digit', minute: '2-digit', hour12: false })}`;
-  if (point.state === 'RATED') return `${point.stars}★ ${when}`;
-  return `${point.state === 'NOT_RATED' ? 'not rated' : 'stood down'} ${when}`;
-}
-
-/** The graph's accessible name: every point in words, and the reader's own rating. */
-export function graphName(history, { now, mine = null }) {
-  const gave = mine != null ? ` You gave it ${mine}★.` : '';
-  return `Rating at each forecast: ${history.points.map((p) => pointWords(p, now)).join(', ')}.${gave}`;
 }

@@ -4,10 +4,10 @@
  * them, and points that would touch are nudged apart in order.
  */
 import { parseUtcInstant, formatInstantUk } from './conversions.js';
+import { DAY_MS, onDay } from './dayWords.js';
 import { ukDateStr } from './mapDates.js';
 import { shortDow } from './locationSheet.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** The vertical distance between two star rows, at a text scale of 1. */
 export const ROW_GAP = 12;
 /** The same in the compact form, which has no row or day labels. */
@@ -132,4 +132,17 @@ export function graphLayout({
     eventX: event != null ? xOf(event) : null,
     mine: marked ? { x: xOf(event), y: rowY(mine, top, scale, gap) } : null,
   };
+}
+
+/** One point as the graph's name says it. */
+function pointWords(point, now) {
+  const when = `${onDay(point.at, now)} at ${formatInstantUk(point.at, { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+  if (point.state === 'RATED') return `${point.stars}★ ${when}`;
+  return `${point.state === 'NOT_RATED' ? 'not rated' : 'stood down'} ${when}`;
+}
+
+/** The graph's accessible name: every point in words, and the reader's own rating. */
+export function graphName(history, { now, mine = null }) {
+  const gave = mine != null ? ` You gave it ${mine}★.` : '';
+  return `Rating at each forecast: ${history.points.map((p) => pointWords(p, now)).join(', ')}.${gave}`;
 }

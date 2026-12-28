@@ -2531,7 +2531,9 @@
   font-size: var(--fs-meta);
   color: var(--color-ink-3);
 }
+/* As wide as its widest rating, "best ◆ Standout", so every rated row starts at one x: each row is its own grid. */
 .wf-win-row-score {
+  min-width: 8.5em;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -3296,7 +3298,7 @@
   height: 5px;
   flex: none;
 }
-/* The verdict's shape (`RatingMark`), wherever a sunrise or sunset rating is marked. `color` is the ramp's, set
+/* The verdict's shape (`VerdictMark`), wherever a sunrise or sunset rating is marked. `color` is the ramp's, set
    inline; the rim keeps a light 1★ or a slate 3★ findable against either surface, as on the swatches below. */
 .wf-rmark {
   display: inline-block;
@@ -3328,7 +3330,7 @@
   stroke-width: 1.6;
 }
 /* A place with no rating yet (Fell F3a): a hollow ring in the muted ink, never a filled dot, so it cannot be
-   mistaken for the solid grey dot of a place outside the reader's sub-regions below, and stays visible against
+   mistaken for the grey cross of a place outside the reader's sub-regions below, and stays visible against
    a 3-star slate field that a filled `edge` dot sat at about 1.1:1 on. */
 .wf-maplab-chip-m[data-unrated='true'] {
   box-sizing: border-box;
@@ -3340,11 +3342,13 @@
 }
 /* A place outside the reader's sub-regions (S5a): a small solid grey dot in place of the square (r 1.8),
    no star, and its name label as ever. */
+/* A small cross: a dot would read as a rating, the ring means unrated and a dash is Poor. */
 .wf-maplab-chip-m[data-gated='true'] {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--color-outside-dot);
+  width: 6px;
+  height: 6px;
+  background:
+    linear-gradient(var(--color-outside-dot) 0 0) center / 100% 2px no-repeat,
+    linear-gradient(var(--color-outside-dot) 0 0) center / 2px 100% no-repeat;
 }
 /* The wave glyph (bundle rev 2) — a glyph, not a second number, sitting between the name and the
    star exactly like the design bundle's own chip markup. `currentColor` + `--color-tide` rather

@@ -20,21 +20,16 @@ const SHAPES = Object.freeze({
 });
 
 /**
- * The colour mark beside a rating. A window that speaks words draws the word's shape; a night or a past window
- * draws the plain swatch it always has. Decorative: every caller says the rating in words or stars beside it.
+ * The shape of a rating's word, on a window that speaks words; a night or a past window keeps its caller's plain
+ * swatch. Decorative: every caller says the rating in words beside it.
  *
  * @param {object} props
  * @param {number} props.rating 1 to 5
- * @param {boolean} props.words {@code speaksWords} of the window
  * @param {string} props.color the ramp's colour for the rating
- * @param {string} [props.swatchClass] the class of the plain swatch
  * @param {string} [props.testId]
  * @returns {import('react').ReactElement}
  */
-export default function RatingMark({
-  rating, words, color, swatchClass, testId,
-}) {
-  if (!words) return <i aria-hidden="true" data-testid={testId} className={swatchClass} style={{ background: color }} />;
+export default function VerdictMark({ rating, color, testId }) {
   const { mark } = ratingFace(rating, true);
   return (
     <svg data-testid={testId} className="wf-rmark" data-mark={mark} viewBox="0 0 10 10" style={{ color }} aria-hidden="true">
@@ -43,10 +38,8 @@ export default function RatingMark({
   );
 }
 
-RatingMark.propTypes = {
+VerdictMark.propTypes = {
   rating: PropTypes.number.isRequired,
-  words: PropTypes.bool.isRequired,
   color: PropTypes.string.isRequired,
-  swatchClass: PropTypes.string,
   testId: PropTypes.string,
 };

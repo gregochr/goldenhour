@@ -5,7 +5,7 @@
  */
 import { dayName, eventName } from './dayNames.js';
 import { ukDateStr } from './mapDates.js';
-import { stampWords } from './movedWords.js';
+import { stampWords } from './dayWords.js';
 import { formatInstantUk } from './conversions.js';
 
 const NUMBER_WORDS = ['none', 'one', 'two', 'three', 'four'];

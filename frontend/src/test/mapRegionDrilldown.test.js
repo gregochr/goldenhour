@@ -310,11 +310,11 @@ describe('regionStatSegments', () => {
     expect(regionStatSegments({ ...ROW, verdictLabel: 'Maybe' }, true).map((s) => s.text))
       .toEqual(['4 of 9 worth it', 'nearest 1h 35min']);
     expect(regionStatSegments({ ...ROW, verdictLabel: 'Worth it' }, true)[0])
-      .toEqual({ key: 'hits', text: '4 of 9 places', glyph: null, spoken: null });
+      .toEqual({ key: 'hits', text: '4 of 9 worth it', glyph: null, spoken: null });
   });
 
   it('reads the window panel row\'s own figures, in the design\'s order', () => {
-    expect(regionStatSegments(ROW).map((s) => s.text))
+    expect(regionStatSegments(ROW, false).map((s) => s.text))
       .toEqual(['4 of 9 at 4', 'nearest 1h 35min', 'average 4.2']);
   });
 
@@ -324,7 +324,7 @@ describe('regionStatSegments', () => {
    * `plan-matrix-plan.md` §5 and CLAUDE.md's licensed-class bullet.
    */
   it('⚠️ never says "rated locations", "scored" or "in reach"', () => {
-    const line = regionStatSegments(ROW).map((s) => s.text).join(' ');
+    const line = regionStatSegments(ROW, false).map((s) => s.text).join(' ');
 
     expect(line).not.toMatch(/rated|scored|reach/i);
   });
@@ -335,7 +335,7 @@ describe('regionStatSegments', () => {
    * `docs/engineering/frontend-test-standards.md`.
    */
   it('carries a spoken alternative for every star glyph, because NVDA does not speak U+2605', () => {
-    expect(regionStatSegments(ROW).map(({ key, glyph, spoken }) => ({ key, glyph, spoken })))
+    expect(regionStatSegments(ROW, false).map(({ key, glyph, spoken }) => ({ key, glyph, spoken })))
       .toEqual([
         { key: 'hits', glyph: '★+', spoken: ' stars or better' },
         { key: 'near', glyph: null, spoken: null },
@@ -344,21 +344,21 @@ describe('regionStatSegments', () => {
   });
 
   it('omits the drive where none is measured, rather than dashing it', () => {
-    expect(regionStatSegments({ ...ROW, driveLabel: null }).map((s) => s.key))
+    expect(regionStatSegments({ ...ROW, driveLabel: null }, false).map((s) => s.key))
       .toEqual(['hits', 'mean']);
   });
 
   it('omits the average where the region carries no mean', () => {
-    expect(regionStatSegments({ ...ROW, meanRating: null }).map((s) => s.key))
+    expect(regionStatSegments({ ...ROW, meanRating: null }, false).map((s) => s.key))
       .toEqual(['hits', 'near']);
   });
 
   it('trims a trailing .0 rather than implying a precision the roll-up has not got', () => {
-    expect(regionStatSegments({ ...ROW, meanRating: 4 }).map((s) => s.text))
+    expect(regionStatSegments({ ...ROW, meanRating: 4 }, false).map((s) => s.text))
       .toContain('average 4');
   });
 
   it('answers with nothing for no row at all', () => {
-    expect(regionStatSegments(null)).toEqual([]);
+    expect(regionStatSegments(null, false)).toEqual([]);
   });
 });

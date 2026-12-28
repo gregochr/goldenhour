@@ -298,42 +298,42 @@ describe('planConflicts — the rating floor shutting the week out', () => {
     expect(message.line.text).toContain('3★, Marsden Bay');
   });
 
-  it('spells an exact-rating floor and a one-star ceiling in the singular and without "or better"', () => {
+  it('spells a one-star ceiling in the singular', () => {
     const message = conflict({
-      cards: [card([spot({ rating: 1 })], { minRating: 5 })], floorId: '5', minRating: 5,
+      cards: [card([spot({ rating: 1 })], { minRating: 4 })], floorId: '4', minRating: 4,
     });
-    expect(message.line.announce).toBe('Nothing at 5 stars. Best is 1 star, Bamburgh Beach, tomorrow sunset 20:41.');
+    expect(message.line.announce).toBe('Nothing at 4 stars or better. Best is 1 star, Bamburgh Beach, tomorrow sunset 20:41.');
   });
 
   describe('the neighbour guard (neighbour-guard-plan.md §3)', () => {
     const OUTLIER = spot({
-      key: '5', locationId: 5, locationName: 'Caw Gap', rating: 4, neighbourOutlier: true,
+      key: '5', locationId: 5, locationName: 'Caw Gap', rating: 3, neighbourOutlier: true,
     });
 
     it('keeps the figure but names the highest non-outlier place that carries it', () => {
-      const twin = spot({ key: '6', locationId: 6, locationName: 'Hotbank', rating: 4 });
+      const twin = spot({ key: '6', locationId: 6, locationName: 'Hotbank', rating: 3 });
       const message = conflict({
-        cards: [card([OUTLIER, twin], { minRating: 5 })], floorId: '5', minRating: 5,
+        cards: [card([OUTLIER, twin], { minRating: 4 })], floorId: '4', minRating: 4,
       });
-      expect(message.line.text).toBe('at 5★ · best is 4★, Hotbank, tomorrow sunset 20:41');
+      expect(message.line.text).toBe('at 4★+ · best is 3★, Hotbank, tomorrow sunset 20:41');
     });
 
     it('prints the figure with no place when only outliers carry it', () => {
-      const lower = spot({ key: '6', locationId: 6, locationName: 'Hotbank', rating: 3 });
+      const lower = spot({ key: '6', locationId: 6, locationName: 'Hotbank', rating: 2 });
       const message = conflict({
-        cards: [card([OUTLIER, lower], { minRating: 5 })], floorId: '5', minRating: 5,
+        cards: [card([OUTLIER, lower], { minRating: 4 })], floorId: '4', minRating: 4,
       });
       // Never "with no one place named": the clause is simply dropped.
-      expect(message.line.text).toBe('at 5★ · best is 4★, tomorrow sunset 20:41');
+      expect(message.line.text).toBe('at 4★+ · best is 3★, tomorrow sunset 20:41');
       expect(message.line.text).not.toContain('Caw Gap');
       expect(message.line.announce).not.toContain('Caw Gap');
     });
 
     it('still offers the drop-the-floor step for the figure when no place is named', () => {
       const message = conflict({
-        cards: [card([OUTLIER], { minRating: 5 })], floorId: '5', minRating: 5,
+        cards: [card([OUTLIER], { minRating: 4 })], floorId: '4', minRating: 4,
       });
-      expect(message.line.action.label).toBe('Drop to 4★+');
+      expect(message.line.action.label).toBe('Drop to 3★+');
     });
   });
 

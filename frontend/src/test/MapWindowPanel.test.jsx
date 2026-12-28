@@ -159,7 +159,7 @@ describe('MapWindowPanel — the region rows', () => {
     expect(rows[0]).toHaveTextContent('The Lakes');
     expect(within(rows[0]).getByTestId('wf-win-panel-stat')).toHaveTextContent('1h 35min · 4 of 9 places');
     expect(within(rows[0]).getByTestId('wf-win-panel-word')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
-    expect(within(rows[0]).getByTestId('wf-win-panel-best')).toHaveTextContent('best Standout, Worth it');
+    expect(within(rows[0]).getByTestId('wf-win-panel-best')).toHaveTextContent('best Worth it, Standout');
   });
 
   it('counts "worth it" by name beside any other word, and names a best only where it adds to that word', () => {

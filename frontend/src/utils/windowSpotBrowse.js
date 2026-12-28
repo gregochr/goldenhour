@@ -46,7 +46,7 @@ import { compareSpots } from './windowFirstSpots.js';
 export { ANY_RATING_ID, ratingFloorById };
 
 /**
- * The floor the sheet opens on, from the one its opener holds: the bar's {@code 'any'|'3'|'4'|'5'} or the Map's
+ * The floor the sheet opens on, from the one its opener holds: the bar's {@code 'any'|'3'|'4'} or the Map's
  * {@code '1'|'3'|'4'}.
  *
  * @param {?(string|number)} id
@@ -61,6 +61,18 @@ export function sheetFloorId(id) {
  * The sheet's three floors (R11), loosest first: in words, because its list is always a sunrise or sunset window's.
  */
 export const SHEET_FLOORS = FLOORS.map((floor) => ({ id: sheetFloorId(floor), label: floorLabel(floor, true) }));
+
+/**
+ * A window card's spots as a list may show them. A list opened from the Map holds the rated ones only, since the Map
+ * draws no unrated place under its loosest floor.
+ *
+ * @param {object} card the window card, carrying {@code allSpots}
+ * @param {boolean} ratedOnly
+ */
+export function listedSpots(card, ratedOnly) {
+  const spots = card.allSpots || [];
+  return ratedOnly ? spots.filter((spot) => spot.rating != null) : spots;
+}
 
 /** The type option that filters nothing. */
 export const ANY_TYPE_ID = 'any';

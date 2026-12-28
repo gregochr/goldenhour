@@ -1,10 +1,9 @@
 import PropTypes from 'prop-types';
-import RatingMark from './RatingMark.jsx';
-import { ratingFace } from '../../utils/ratingFace.js';
+import RatingText from './RatingText.jsx';
+import VerdictMark from './VerdictMark.jsx';
 
 /**
- * The best place in a row, on a window that speaks words: "best", its mark and its word. A Standout prints that one
- * word and speaks "Worth it" after it, so the visible words still lead the accessible name.
+ * The best place in a row, on a window that speaks words: "best", its mark and its word.
  *
  * @param {object} props
  * @param {number} props.rating the best rating, 1 to 5
@@ -13,15 +12,13 @@ import { ratingFace } from '../../utils/ratingFace.js';
  * @returns {import('react').ReactElement}
  */
 export default function BestWord({ rating, color, testId }) {
-  const face = ratingFace(rating, true);
   return (
     <>
       best
       {' '}
-      <RatingMark rating={rating} words color={color} testId={testId} />
+      <VerdictMark rating={rating} color={color} testId={testId} />
       {' '}
-      {face.text}
-      {face.standout && <span className="sr-only">{`, ${face.word}`}</span>}
+      <RatingText rating={rating} />
     </>
   );
 }

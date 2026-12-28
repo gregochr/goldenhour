@@ -13,12 +13,13 @@ import PropTypes from 'prop-types';
  * @param {string} props.eventType the window's event type
  * @param {boolean} props.isAuroraMode an aurora window is on screen
  * @param {boolean} props.isAstroMode an astro window is on screen
+ * @param {boolean} [props.words] the window speaks words, so the toast carries no star
  * @param {Function} props.solarWindowOnScreen whether the EV list carries this solar window
  * @param {function(boolean): void} [props.onFadedChange] told when the phone's fade happens or is undone
  * @returns {JSX.Element|null} the toast, or null
  */
 export default function MapScoredToast({
-  isMobile, briefingScores, date, eventType, isAuroraMode, isAstroMode, solarWindowOnScreen, onFadedChange = undefined,
+  isMobile, briefingScores, date, eventType, isAuroraMode, isAstroMode, solarWindowOnScreen, onFadedChange = undefined, words = false,
 }) {
   /**
    * The scored-locations toast's phone fade (map-mobile-sheet-plan.md §3 M1 task 2,
@@ -108,7 +109,7 @@ export default function MapScoredToast({
             // WIDER viewport where the class itself never lands (see the className note).
             aria-hidden={isMobile && toastGone ? 'true' : undefined}
           >
-            ★ PhotoCast-scored locations shown
+            {words ? '' : '★ '}PhotoCast-scored locations shown
           </div>
         );
       }
@@ -126,4 +127,5 @@ MapScoredToast.propTypes = {
   isAstroMode: PropTypes.bool,
   solarWindowOnScreen: PropTypes.func.isRequired,
   onFadedChange: PropTypes.func,
+  words: PropTypes.bool,
 };

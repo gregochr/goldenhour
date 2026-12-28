@@ -2,7 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { REACH_TIERS } from '../utils/reachLens.js';
-import { LENS_RATING_FLOORS } from '../utils/ratingLens.js';
+import { RATING_FLOORS } from '../utils/ratingLens.js';
 import GuideLink, { GuideWhy } from './guide/GuideLink.jsx';
 import LensDisclosure from './WindowFirstLensDisclosure.jsx';
 import SegmentButtons from './shared/SegmentButtons.jsx';
@@ -251,8 +251,8 @@ function RatingControl({ ratingLens, isMobile, popover, hidden, onPopoverChange 
       segClassName="wf-seg-rating"
       caption="Rated"
       name="Rated"
-      valueLabel={LENS_RATING_FLOORS.find((floor) => floor.id === ratingLens.floorId)?.label ?? 'Any rating'}
-      options={LENS_RATING_FLOORS}
+      valueLabel={RATING_FLOORS.find((floor) => floor.id === ratingLens.floorId)?.label ?? 'Any rating'}
+      options={RATING_FLOORS}
       value={ratingLens.floorId}
       onSelect={ratingLens.selectFloor}
       open={popover === 'rating' && !hidden}
@@ -265,7 +265,7 @@ function RatingControl({ ratingLens, isMobile, popover, hidden, onPopoverChange 
       groupTestId="window-first-lens-rating"
       segClassName="wf-seg-rating"
       label="Rated"
-      options={LENS_RATING_FLOORS}
+      options={RATING_FLOORS}
       value={ratingLens.floorId}
       onSelect={ratingLens.selectFloor}
       className="wf-lens-rating"

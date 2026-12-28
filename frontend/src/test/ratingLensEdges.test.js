@@ -11,30 +11,13 @@ async function load() {
 }
 
 describe('the floor tables', () => {
-  it('lists every floor the product speaks, loosest first, with the ceiling reading 5★ and not 5★+', async () => {
+  it('lists the floors, loosest first', async () => {
     const { RATING_FLOORS } = await load();
     expect(RATING_FLOORS).toEqual([
       { id: 'any', min: null, label: 'Any rating' },
       { id: '3', min: 3, label: '3★+' },
       { id: '4', min: 4, label: '4★+' },
-      { id: '5', min: 5, label: '5★' },
     ]);
-  });
-
-  it('offers the page-wide bar every floor but the 5★ ceiling', async () => {
-    const { LENS_RATING_FLOORS } = await load();
-    expect(LENS_RATING_FLOORS).toEqual([
-      { id: 'any', min: null, label: 'Any rating' },
-      { id: '3', min: 3, label: '3★+' },
-      { id: '4', min: 4, label: '4★+' },
-    ]);
-  });
-
-  it('finds the 5★ floor over the whole vocabulary but never over the bar\'s', async () => {
-    const { ratingFloorById, lensRatingFloorById } = await load();
-    expect(ratingFloorById('5')).toEqual({ id: '5', min: 5, label: '5★' });
-    expect(lensRatingFloorById('5')).toBeNull();
-    expect(lensRatingFloorById('4')).toEqual({ id: '4', min: 4, label: '4★+' });
   });
 });
 

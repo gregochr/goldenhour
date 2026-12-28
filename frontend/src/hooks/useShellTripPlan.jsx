@@ -9,7 +9,7 @@ import { entryKey, usePlanUpdate, useUpcomingPlans } from './useTripPlanView.js'
 import {
   headlineFor, howWasWords, planWhen, stripLines,
 } from '../utils/tripPlanWords.js';
-import { stampWords } from '../utils/movedWords.js';
+import { stampWords } from '../utils/dayWords.js';
 import { ukDateStr } from '../utils/mapDates.js';
 import { focusMain } from '../utils/focusReturn.js';
 

@@ -1,6 +1,6 @@
 import { formatDriveDuration } from './briefingDisplay.js';
 import { REACH_TIERS, gateSpotsByReach } from './reachLens.js';
-import { ANY_RATING_ID, LENS_RATING_FLOORS, ratingFloorById } from './ratingLens.js';
+import { ANY_RATING_ID, RATING_FLOORS, ratingFloorById } from './ratingLens.js';
 
 /**
  * What the whole plan says when the lens has shut it — page-level, shown as the verdict line on the lens
@@ -197,7 +197,7 @@ function ceilingConflict({ ceiling, week, floorLabel, floorSpoken, anyRating, re
   const weekText = week ? ' this week' : '';
   // Only when the ceiling is itself a floor the bar can draw a pressed chip for. A plan topping out
   // at 2★ has no such step, and "drop to 2★+" would name a control that does not exist.
-  const step = LENS_RATING_FLOORS.find((floor) => floor.min === ceiling.rating) ?? null;
+  const step = RATING_FLOORS.find((floor) => floor.min === ceiling.rating) ?? null;
   const spokenBest = `${best.charAt(0).toUpperCase()}${best.slice(1)}`;
   return ratingLine(
     `at ${floorLabel}${weekText} · ${best} ${ceiling.rating}★${tail}`,
@@ -222,7 +222,7 @@ function ratingConflict({ list, floorId, minRating, limitMinutes, reachMeasured 
   const floorLabel = ratingFloorById(floorId)?.label ?? null;
   if (!floorLabel) return null;
   const ceiling = ceilingOf(list);
-  const floorSpoken = `${stars(minRating)}${floorLabel.endsWith('+') ? ' or better' : ''}`;
+  const floorSpoken = `${stars(minRating)} or better`;
   const anyRating = { kind: 'rating', id: ANY_RATING_ID, label: 'Show any rating' };
   if (!ceiling) {
     // Not "none good enough" — nothing has been scored at all, which is the ordinary state on a

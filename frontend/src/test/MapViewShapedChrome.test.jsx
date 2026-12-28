@@ -298,7 +298,7 @@ describe('MapView, shaped chrome — the region panel', () => {
 
     expect(screen.queryByTestId('wf-reg-panel-outside-head')).toBeNull();
     expect(screen.queryByTestId('wf-reg-panel-outside-block')).toBeNull();
-    expect(screen.getByTestId('wf-reg-panel-stats').textContent).toMatch(/of \d+ places/);
+    expect(screen.getByTestId('wf-reg-panel-stats').textContent).toBe('1 of 4 worth it');
   });
 });
 

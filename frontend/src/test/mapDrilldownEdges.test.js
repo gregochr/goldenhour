@@ -55,16 +55,25 @@ describe('buildPanelRegionRows — malformed and partial input', () => {
     expect(rows[0]).toMatchObject({ placeCount: 1, atFourPlus: 1 });
   });
 
+  it('counts only places it is out of, so the top never exceeds the bottom', () => {
+    const rows = panel({
+      spots: [{ id: 1, regionName: 'Lakes' }, { id: 2, regionName: 'Lakes', skySubject: false }],
+      points: [{ id: 1, rid: 'Lakes', r: [5] }, { id: 2, rid: 'Lakes', r: [5] }, { id: 3, rid: 'Lakes', r: [5] }],
+    });
+    expect(rows[0]).toMatchObject({ placeCount: 1, atFourPlus: 1 });
+  });
+
   it('survives a point with no rating array', () => {
     const rows = panel({
-      spots: [{ id: 1, regionName: 'Lakes' }],
+      spots: [{ id: 1, regionName: 'Lakes' }, { id: 2, regionName: 'Lakes' }],
       points: [{ id: 1, rid: 'Lakes' }, { id: 2, rid: 'Lakes', r: [4] }],
     });
     expect(rows[0].atFourPlus).toBe(1);
   });
 
   it('counts a point at the star floor and not below it, and ignores unscored points', () => {
-    const at = (r) => panel({ points: [{ id: 1, rid: 'Lakes', r }] })[0].atFourPlus;
+    const spots = [{ id: 1, regionName: 'Lakes' }];
+    const at = (r) => panel({ spots, points: [{ id: 1, rid: 'Lakes', r }] })[0].atFourPlus;
     expect(at([3])).toBe(0);
     expect(at([4])).toBe(1);
     expect(at([5])).toBe(1);

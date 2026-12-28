@@ -1300,6 +1300,7 @@ function MapView(props) {
           isAstroMode={isAstroMode}
           solarWindowOnScreen={solarWindowOnScreen}
           onFadedChange={setToastFaded}
+          words={ratingWords}
         />
 
         {/* The counts moved into the legend popover's footer (Fell F5f). The phone has no popover, so it keeps the

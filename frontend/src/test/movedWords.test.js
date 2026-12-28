@@ -4,8 +4,10 @@
  * hour behind its UK wall clock.
  */
 import { describe, it, expect } from 'vitest';
+import { dayWord } from '../utils/dayWords.js';
+import { graphName } from '../utils/movedGraph.js';
 import {
-  agreesWithCard, dayWord, firstViewLine, graphName, movedSentence, reasonLine, wordMove,
+  agreesWithCard, firstViewLine, movedSentence, reasonLine, wordMove,
 } from '../utils/movedWords.js';
 
 /** Monday 15 June 2026, 10:00 BST. */
@@ -227,7 +229,41 @@ describe('the last change of word', () => {
 
   it('says when a gap lies between the two words', () => {
     expect(wordMove([rated('a', 4), notRated('b'), rated('c', 3), rated('d', 3)]))
-      .toEqual({ from: 4, to: 3, at: 'c', acrossGap: true });
+      .toEqual({ from: 4, to: 3, at: 'c' });
+  });
+});
+
+describe('a slide made one star at a time', () => {
+  const AT = [
+    '2026-06-14T12:00:00Z', '2026-06-14T18:00:00Z', '2026-06-15T01:00:00Z', '2026-06-15T02:00:00Z',
+    '2026-06-15T03:00:00Z',
+  ];
+  /** A history whose last point is at {@code AT}'s end, one point a figure; null is a gap. */
+  const slide = (...stars) => history(stars.map((n, i) => {
+    const at = AT[AT.length - stars.length + i];
+    return n == null ? stood(at) : rated(at, n);
+  }), null);
+
+  it.each([
+    ['4, 3, 2', [4, 3, 2], 'down from Worth it since last night', 'Poor, down from Worth it since last night.'],
+    ['5, 4, 3, 2', [5, 4, 3, 2], 'down from Worth it since last night', 'Poor, down from Worth it since last night.'],
+    ['5, 4, 3', [5, 4, 3], 'down from Worth it since last night', 'Maybe, down from Worth it since last night.'],
+    ['2, 3, 4', [2, 3, 4], 'up from Poor since last night', 'Worth it, up from Poor since last night.'],
+    ['3, 4, 5', [3, 4, 5], 'up from Maybe since last night', 'Worth it, up from Maybe since last night.'],
+    ['4, a gap, 3, 2', [4, null, 3, 2], 'slipped slightly since last night', 'Poor, slipped slightly since last night.'],
+    ['4, 3, 4', [4, 3, 4], 'improved slightly since last night', 'Worth it, improved slightly since last night.'],
+    ['4, 3', [4, 3], 'slipped slightly since last night', 'Maybe, slipped slightly since last night.'],
+  ])('tells %s', (_name, stars, first, full) => {
+    expect(firstViewLine(slide(...stars), { past: false, now: NOW })).toBe(first);
+    expect(sentence(slide(...stars))).toBe(full);
+  });
+
+  it('leaves a single two-star step as a plain move', () => {
+    expect(firstViewLine(slide(4, 4, 2), { past: false, now: NOW })).toBe('Worth it until last night');
+  });
+
+  it('says nothing on the first line where the rating has just come back after a gap', () => {
+    expect(firstViewLine(slide(4, 3, null, 3), { past: false, now: NOW })).toBeNull();
   });
 });
 

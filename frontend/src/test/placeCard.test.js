@@ -44,7 +44,7 @@ describe('windowState', () => {
   it('rounds a fractional rating and words each state for its cell', () => {
     expect(windowState({ rating: 3.6 }).rating).toBe(4);
     expect(cellText({ state: 'rating', rating: 1 })).toEqual({ text: '1★', spoken: '1 star' });
-    expect(cellText({ state: 'rating', rating: 5 }, true)).toEqual({ text: 'Standout', spoken: 'Worth it, Standout' });
+    expect(cellText({ state: 'rating', rating: 5 }, true)).toEqual({ spoken: 'Worth it, Standout' });
     expect(cellText({ state: 'comfort', word: 'Comfort only' })).toEqual({ text: '—', spoken: 'comfort only' });
     expect(cellText({ state: 'outside', word: 'Outside your sub-regions' }).text).toBe('—');
     expect(cellText({ state: 'loading', word: 'Loading…' })).toEqual({ text: '…', spoken: 'loading' });
@@ -91,7 +91,7 @@ describe('placeRows and the cells', () => {
       travelRanges: [],
       ratingFor: () => 5,
     });
-    expect(cells.map((c) => c.text)).toEqual(['Poor', '3★', 'Standout']);
+    expect(cells.map((c) => c.text)).toEqual([undefined, '3★', undefined]);
     expect(cells.map((c) => c.spoken)).toEqual(['Poor', '3 stars', 'Worth it, Standout']);
     expect(cells.map((c) => c.best)).toEqual([false, false, true]);
   });
@@ -116,7 +116,7 @@ describe('placeRows and the cells', () => {
     const cells = buildPlaceCells({
       ...base, location, event: rows[0], current: windowState({ rating: 2 }), scoresKnown: true, travelRanges: [],
     });
-    expect(cells.at(-1).text).toBe('Worth it');
+    expect(cells.at(-1).spoken).toBe('Worth it');
   });
 
   it('reads "…" until the scores land, and a past row is known by its own forecast row', () => {
@@ -129,7 +129,7 @@ describe('placeRows and the cells', () => {
       scoresKnown: false,
       travelRanges: [],
     });
-    expect(cells.map((c) => c.text)).toEqual(['Not scored', '…', 'Poor']);
+    expect(cells.map((c) => c.spoken)).toEqual(['not scored', 'loading', 'Poor']);
   });
 });
 

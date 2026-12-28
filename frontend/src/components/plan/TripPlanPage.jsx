@@ -7,7 +7,7 @@ import TripPlanAfter from './TripPlanAfter.jsx';
 import TripPlanCard from './TripPlanCard.jsx';
 import TripPlanWarnings from './TripPlanWarnings.jsx';
 import { dayName } from '../../utils/dayNames.js';
-import { stampWords } from '../../utils/movedWords.js';
+import { stampWords } from '../../utils/dayWords.js';
 import { headlineFor, planEventName, planTitle } from '../../utils/tripPlanWords.js';
 import { changeLines, opensByItselfWords } from '../../utils/tripPlanPageWords.js';
 import { useTripPlans } from '../../context/TripPlanContext.jsx';

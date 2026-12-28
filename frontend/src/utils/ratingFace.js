@@ -1,7 +1,8 @@
 /**
  * How one rating is shown (docs/engineering/verdict-words-plan.md, phase 3): sunrise and sunset speak a word; an
- * aurora or astro night, and a window that has passed, keep the number of stars (R12, R13). Every surface that
- * prints or speaks a rating asks here, so the two scales cannot mix on one screen.
+ * aurora or astro night, and a window that has passed, keep the number of stars (R12, R13). A surface that can show
+ * either scale asks here which one, so the two cannot mix on one screen; a sentence that is only ever told in stars
+ * writes its own.
  */
 import { isNightType } from './askNights.js';
 import { verdictWord } from './verdictWord.js';
@@ -10,7 +11,7 @@ import { FLOOR_WORDS, STANDOUT_WORD, VERDICT_WORDS } from './verdictWords.js';
 /** The one rating that is Standout as well as Worth it (R2). */
 const STANDOUT_RATING = 5;
 
-/** The shape each word is drawn as ({@code RatingMark}). */
+/** The shape each word is drawn as ({@code VerdictMark}). */
 const MARK_BY_WORD = Object.freeze({
   [VERDICT_WORDS.WORTH_IT]: 'worth-it',
   [VERDICT_WORDS.MAYBE]: 'maybe',

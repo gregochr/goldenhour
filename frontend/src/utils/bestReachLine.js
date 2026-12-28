@@ -297,6 +297,8 @@ function servedBestLine(best) {
     if (!timed) spokenTide.push(GOOD_WATER);
     else spokenTide.push(tideStateWord ? `${tideStateWord}, right here` : 'the tide is right here');
   }
+  // Kept apart as well, for a reader that words the rating its own way (the map's header).
+  const spokenRest = [...parts, ...spokenTide];
   return {
     rating: best.rating,
     label: null,
@@ -322,9 +324,8 @@ function servedBestLine(best) {
     // the ONLY route the glyph's claim has to a screen reader. It now names the matched water
     // (tide-window-plan.md §4 #21), mirroring `mapTideFit.tideAccessibleClause`'s own match
     // wording, rather than the state-blind "the tide is right here" it used to read.
-    spoken: [`best ${best.locationName}`, starsSpoken(best.rating), ...parts,
-      ...spokenTide]
-      .join(', '),
+    spoken: [`best ${best.locationName}`, starsSpoken(best.rating), ...spokenRest].join(', '),
+    spokenRest,
   };
 }
 

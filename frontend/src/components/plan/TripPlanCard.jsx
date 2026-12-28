@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import MovedGraph from '../map/place/MovedGraph.jsx';
 import RatingPill from '../map/place/RatingPill.jsx';
-import { graphName } from '../../utils/movedWords.js';
+import { graphName } from '../../utils/movedGraph.js';
 
 /** The pill, or the words for a place with no star. */
 const STATE_WORDS = { NOT_RATED: 'Not rated', STOOD_DOWN: 'Stood down', UNAVAILABLE: 'No longer available' };

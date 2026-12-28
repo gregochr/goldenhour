@@ -9,9 +9,8 @@ import { tierOf } from './mapTideFit.js';
 import { forecastFor } from './locationTypes.js';
 import { shapedTierRank } from './mapVerdict.js';
 import { compareNames } from './pickGeography.js';
-import {
-  everyRegionPoorSentence, NO_NIGHT_VERDICT_SENTENCE, regionsPoorSentence, VERDICT_WORDS, worthItCount,
-} from './verdictWords.js';
+import { everyRegionPoorSentence, NO_NIGHT_VERDICT_SENTENCE, regionsPoorSentence } from './verdictSentences.js';
+import { worthItCount } from './verdictWords.js';
 
 /**
  * The Map tab's drilldown — window → regions (map-landing-plan.md §3 L5,
@@ -167,7 +166,7 @@ export function buildPanelRegionRows({
   const minutes = regionDriveMinutes(scoreable, driveMap);
 
   const places = countPlaces(scoreable, inScope);
-  const strong = countStrong(points, inScope);
+  const strong = countStrong(points, inScope, new Set(scoreable.map((s) => s?.id)));
 
   const rows = [];
   if (!index || !date || !targetType) return rows;
@@ -200,13 +199,13 @@ function countPlaces(scoreable, inScope) {
 /**
  * The window's own scores at {@link PANEL_STAR_FLOOR} or better, bucketed by the region name the points already
  * carry ({@code rid} and {@code regionName} are set from one value in {@code heatSpots.js}; the points keep only
- * {@code rid}).
+ * {@code rid}). Only places in {@code scoreableIds} count, so the figure never exceeds the places it is out of.
  */
-function countStrong(points, inScope) {
+function countStrong(points, inScope, scoreableIds) {
   const strong = new Map();
   for (const point of Array.isArray(points) ? points : []) {
     const name = point?.rid;
-    if (!name || !inScope.has(name)) continue;
+    if (!name || !inScope.has(name) || !scoreableIds.has(point.id)) continue;
     const score = finite(point.r?.[0]);
     if (score != null && score >= PANEL_STAR_FLOOR) strong.set(name, (strong.get(name) ?? 0) + 1);
   }
@@ -599,7 +598,8 @@ export function regionStatSegments(row, words) {
   const segments = [words
     ? {
       key: 'hits',
-      text: worthItCount(count, total, row.verdictLabel === VERDICT_WORDS.WORTH_IT),
+      // Never "of N places": the region's word is not beside this line.
+      text: worthItCount(count, total, false),
       glyph: null,
       spoken: null,
     }

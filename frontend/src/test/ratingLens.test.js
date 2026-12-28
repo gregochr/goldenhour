@@ -1,11 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   ANY_RATING_ID,
-  LENS_RATING_FLOORS,
   PLAN_RATING_KEY,
   RATING_FLOORS,
   gateSpotsByRating,
-  lensRatingFloorById,
   ratingFloorById,
   readStoredRatingFloorId,
   writeStoredRatingFloorId,
@@ -15,14 +13,9 @@ import {
 const spot = (rating, key = String(rating)) => ({ key, locationName: `L${key}`, rating });
 
 describe('ratingLens — the vocabulary', () => {
-  it('runs any → 3★+ → 4★+ → 5★, loosest first', () => {
-    expect(RATING_FLOORS.map((f) => f.id)).toEqual(['any', '3', '4', '5']);
-    expect(RATING_FLOORS.map((f) => f.label))
-      .toEqual(['Any rating', '3★+', '4★+', '5★']);
-  });
-
-  it('writes no + on the ceiling, because there is no sixth star', () => {
-    expect(ratingFloorById('5').label).toBe('5★');
+  it('runs any → 3★+ → 4★+, loosest first', () => {
+    expect(RATING_FLOORS.map((f) => f.id)).toEqual(['any', '3', '4']);
+    expect(RATING_FLOORS.map((f) => f.label)).toEqual(['Any rating', '3★+', '4★+']);
   });
 
   it('gives the loosest step a null threshold rather than a zero', () => {
@@ -31,22 +24,9 @@ describe('ratingLens — the vocabulary', () => {
     expect(ratingFloorById(ANY_RATING_ID).min).toBeNull();
   });
 
-  it('offers the bar three steps and withholds the ceiling', () => {
-    // A page-wide 5★ floor usually empties six windows at once. The sheet keeps the step; the bar
-    // must never be able to STORE one it could not then draw as pressed.
-    expect(LENS_RATING_FLOORS.map((f) => f.id)).toEqual(['any', '3', '4']);
-  });
-
-  it('has one lookup per question, and they disagree exactly at 5★', () => {
-    expect(ratingFloorById('5')).not.toBeNull();
-    expect(lensRatingFloorById('5')).toBeNull();
-    expect(lensRatingFloorById('4').min).toBe(4);
-  });
-
   it('resolves nothing for an id no build has', () => {
     expect(ratingFloorById('2')).toBeNull();
     expect(ratingFloorById(undefined)).toBeNull();
-    expect(lensRatingFloorById('2')).toBeNull();
   });
 });
 
@@ -118,11 +98,8 @@ describe('ratingLens — persistence', () => {
   });
 
   it('reads null for the 5★ the sheet-owned floor could once write', () => {
-    // The one migration the move to the bar needs, and it degrades in the safe direction: an
-    // unfiltered page rather than six empty windows above a bar with no chip pressed. It is NOT
-    // covered by the test above — '5' is still a valid floor, just not one this control offers.
+    // The one value an earlier build wrote that is no floor: an unfiltered page, never six empty windows.
     localStorage.setItem(PLAN_RATING_KEY, JSON.stringify({ rating: '5' }));
-    expect(ratingFloorById('5')).not.toBeNull();
     expect(readStoredRatingFloorId()).toBeNull();
   });
 
