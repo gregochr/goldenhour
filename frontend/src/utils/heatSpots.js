@@ -242,7 +242,7 @@ function windowFacts(location, skySubject, events, { byId, byName }, allowedIds)
  * @param {?Set<*>} [allowedIds] the served {@code allowedLocationIds} as a Set, on a shaped body only: a
  *        location not in it is {@code gated} in every window, whatever its rows say (or whether it has any)
  * @returns {Array<{id: *, name: string, lat: number, lng: number, regionName: string, rid: string,
- *   skySubject: boolean, bortleClass: ?number, scores: Array<?number>,
+ *   skySubject: boolean, solarEventType: (string[]|undefined), bortleClass: ?number, scores: Array<?number>,
  *   states: Array<'rated'|'stood'|'unrated'|'na'|'gated'>}>} one spot per joinable location, with each
  *   window's state beside its score
  */
@@ -277,6 +277,8 @@ export function buildHeatSpots(locations, scoreRows, renderedEvents, allowedIds 
       // coverage changed.
       rid: regionName,
       skySubject,
+      // Which of sunrise and sunset the place is ever forecast for, so a count of a window leaves out the rest.
+      solarEventType: location.solarEventType,
       bortleClass: location.bortleClass ?? null,
       // The served sub-region (S5a-2), for the picks chrome's counts and the region panel's outside rows.
       subRegionId: location.subRegionId ?? null,

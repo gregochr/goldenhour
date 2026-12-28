@@ -10,12 +10,13 @@ import { MAP_FILTER_CHIPS } from './mapViewConstants.js';
  */
 export function buildRegionsJumpProps({
   openMapMenu, setOpenMapMenu, jumpRows, jumpToRegion, applyAreaLens, findAreaShown, jumpFitOverride,
-  jumpResetLabel, clearRegionJump,
+  jumpResetLabel, clearRegionJump, ratingWords,
 }) {
   return {
     open: openMapMenu === 'jump',
     onOpenChange: (next) => setOpenMapMenu(next ? 'jump' : null),
     rows: jumpRows,
+    words: ratingWords,
     onSelectRegion: jumpToRegion,
     // Your places (F4): `My places` and each bookmarked area frame their served member ids as a named-spot lens.
     onSelectFavourite: (entry) => {

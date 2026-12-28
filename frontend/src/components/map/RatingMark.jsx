@@ -28,15 +28,16 @@ const SHAPES = Object.freeze({
  * @param {boolean} props.words {@code speaksWords} of the window
  * @param {string} props.color the ramp's colour for the rating
  * @param {string} [props.swatchClass] the class of the plain swatch
+ * @param {string} [props.testId]
  * @returns {import('react').ReactElement}
  */
 export default function RatingMark({
-  rating, words, color, swatchClass,
+  rating, words, color, swatchClass, testId,
 }) {
-  if (!words) return <i aria-hidden="true" className={swatchClass} style={{ background: color }} />;
+  if (!words) return <i aria-hidden="true" data-testid={testId} className={swatchClass} style={{ background: color }} />;
   const { mark } = ratingFace(rating, true);
   return (
-    <svg className="wf-rmark" data-mark={mark} viewBox="0 0 10 10" style={{ color }} aria-hidden="true">
+    <svg data-testid={testId} className="wf-rmark" data-mark={mark} viewBox="0 0 10 10" style={{ color }} aria-hidden="true">
       {SHAPES[mark]}
     </svg>
   );
@@ -47,4 +48,5 @@ RatingMark.propTypes = {
   words: PropTypes.bool.isRequired,
   color: PropTypes.string.isRequired,
   swatchClass: PropTypes.string,
+  testId: PropTypes.string,
 };

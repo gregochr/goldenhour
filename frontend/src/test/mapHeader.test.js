@@ -95,10 +95,23 @@ describe('the header light', () => {
 });
 
 describe('the header best fact', () => {
-  it("is the card's own Best line", () => {
-    const line = bestReachLine(CARD);
+  it("is the card's own Best line, with no word where the place's matches the window's", () => {
     const got = facts();
-    expect([got.bestText, got.bestRatingShown, got.bestSpoken]).toEqual([line.value, line.rating, line.spoken]);
+    expect([got.bestText, got.bestFigureShown, got.bestSpoken])
+      .toEqual([bestReachLine(CARD).value, null, 'best Alnwick']);
+  });
+
+  it.each([
+    ['a Standout', 5, 'Worth it', 'Standout:', 'best Alnwick, Worth it, Standout'],
+    ['a word the window does not wear', 4, 'Maybe', 'Worth it:', 'best Alnwick, Worth it'],
+  ])('says the word of %s', (_label, rating, verdictLabel, figure, spoken) => {
+    const got = facts({ headerCard: { ...CARD, verdictLabel, bestReach: { ...BEST, rating } } });
+    expect([got.bestFigureShown, got.bestSpoken]).toEqual([figure, spoken]);
+  });
+
+  it('keeps the stars on a past window', () => {
+    const got = facts({ activeMapEvent: { ...SUNSET, past: true } });
+    expect([got.bestFigureShown, got.bestSpoken]).toEqual(['4★', 'best Alnwick, 4 stars']);
   });
 
   it('is nothing for a card with no best place', () => {

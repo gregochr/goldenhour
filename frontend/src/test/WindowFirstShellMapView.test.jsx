@@ -60,7 +60,7 @@ const mounts = { count: 0, unmounts: 0 };
 
 /** The best star the stub publishes is 4★ while the window's own best would be 5★: the header must read the former. */
 const BEST_NAMED = {
-  rating: 4, text: 'Sycamore Gap', withheld: false, within: '45 min', spoken: 'best Sycamore Gap, 4 stars, within 45 min',
+  figure: '4★', text: 'Sycamore Gap', withheld: false, within: '45 min', spoken: 'best Sycamore Gap, 4 stars, within 45 min',
 };
 /** What the stub publishes this test; reset in `beforeEach`. */
 const published = {
@@ -257,7 +257,7 @@ describe('opening the view', () => {
 
   it('a Lite reader\'s best names their own sub-region place with no reach clause', async () => {
     published.best = {
-      rating: 3, text: 'Bamburgh', withheld: false, within: null, spoken: 'best Bamburgh, 3 stars',
+      figure: '3★', text: 'Bamburgh', withheld: false, within: null, spoken: 'best Bamburgh, 3 stars',
     };
     mount();
     await openView();

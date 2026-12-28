@@ -6,6 +6,8 @@ import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeShort, verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import TopicIcon from './TopicIcon.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
+import BestWord from './BestWord.jsx';
+import { speaksWords } from '../../utils/ratingFace.js';
 import { drawsBigSeas, kindClass, kindText, rowTopicIcons, scoreCellKind } from './windowControlModel.js';
 import RowClock from './RowClock.jsx';
 import {
@@ -229,14 +231,15 @@ function WindowRowMain({ row }) {
 
 WindowRowMain.propTypes = WindowRowMainPropTypes;
 
-/** A window row's score cell: the stars with their swatch, nothing, or the unscored dash. */
+/** A window row's score cell: the best place (its word, or a night's stars), nothing, or the unscored dash. */
 function WindowRowScore({ row, shaped, verdict = null }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
   const ramp = rampFor(useTheme());
   const cell = scoreCellKind(row, shaped, verdict);
   return (
     <span className="wf-win-row-score">
-      {cell === 'scored' && (
+      {cell === 'scored' && speaksWords(row) && <BestWord rating={row.bestRating} color={ramp.hex(row.bestRating)} />}
+      {cell === 'scored' && !speaksWords(row) && (
         <>
           <i aria-hidden="true" style={{ background: ramp.hex(row.bestRating) }} />
           {row.bestRating}&#9733; best
@@ -252,7 +255,7 @@ function WindowRowScore({ row, shaped, verdict = null }) {
 
 WindowRowScore.propTypes = WindowRowScorePropTypes;
 
-/** One dropdown row — kind chip · label+time · `N★ best` with swatch · topic icons. */
+/** One dropdown row — kind chip · label+time · the best place · topic icons. */
 export function WindowRow({
   row, active, onSelect, ratedCount = null, shaped = false, verdict = null,
   auroraAlertNight = null, auroraAlertLevel = null,

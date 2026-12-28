@@ -37,6 +37,16 @@ describe('thinRatedCount — the Map pill\'s count over the SCOPE pool', () => {
     expect(thinRatedCount({ verdict: WORTH, states: statesOf(pool, 5), scopePool: pool })).toBeNull();
   });
 
+  it('leaves a sunset-only place out of a sunrise window, and keeps it for sunset', () => {
+    // Five rated of five sunrise places clears the gate; ten sunset-only places beside them must not reopen it.
+    const sunsetOnly = Array.from({ length: 10 }, (_, i) => ({ ...sky(100 + i), solarEventType: ['SUNSET'] }));
+    const pool = [...poolOf(5), ...sunsetOnly];
+    const args = { verdict: WORTH, states: statesOf(pool, 5), scopePool: pool };
+
+    expect(thinRatedCount({ ...args, eventType: 'SUNRISE' })).toBeNull();
+    expect(thinRatedCount({ ...args, eventType: 'SUNSET' })).toBe(5);
+  });
+
   it('is silent for every word that is not a rated one', () => {
     const pool = poolOf(83);
     const states = statesOf(pool, 6);

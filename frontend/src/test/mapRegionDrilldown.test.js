@@ -306,6 +306,13 @@ describe('regionStatSegments', () => {
     name: 'The Lakes', atFourPlus: 4, placeCount: 9, driveLabel: '1h 35min', meanRating: 4.24,
   };
 
+  it('counts in words with no average where the window speaks words', () => {
+    expect(regionStatSegments({ ...ROW, verdictLabel: 'Maybe' }, true).map((s) => s.text))
+      .toEqual(['4 of 9 worth it', 'nearest 1h 35min']);
+    expect(regionStatSegments({ ...ROW, verdictLabel: 'Worth it' }, true)[0])
+      .toEqual({ key: 'hits', text: '4 of 9 places', glyph: null, spoken: null });
+  });
+
   it('reads the window panel row\'s own figures, in the design\'s order', () => {
     expect(regionStatSegments(ROW).map((s) => s.text))
       .toEqual(['4 of 9 at 4', 'nearest 1h 35min', 'average 4.2']);

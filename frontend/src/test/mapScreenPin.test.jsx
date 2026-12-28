@@ -245,7 +245,7 @@ describe('the scrim', () => {
 });
 
 const BEST = {
-  rating: 4, text: 'Whitby', within: '45 min', spoken: 'Best Whitby', withheld: false,
+  figure: '4★', text: 'Whitby', within: '45 min', spoken: 'Best Whitby', withheld: false,
 };
 
 describe('the header\'s words', () => {

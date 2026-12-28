@@ -111,16 +111,16 @@ describe('MapWindowPanel pins: note, rows and empty line', () => {
   it('writes each row as its accessible name', () => {
     panel({ rows: [LAKES, NORTH, SHAPED_SOME, NONE_PICKED] });
     expect(screen.getAllByTestId('wf-win-panel-row').map((r) => r.textContent)).toEqual([
-      `The Lakes 1h 35min · 4 of 9 at 4★+ stars or better ${VERDICT_WORDS.WORTH_IT}  5★ best stars, the best here`,
-      `North East 0 of 3 at 4★+ stars or better ${VERDICT_WORDS.MAYBE} not scored`,
-      `Northumberland 4 of 9 at 4★+ stars or better · 3 more outside ${VERDICT_WORDS.WORTH_IT}  5★ best stars, the best here`,
+      `The Lakes 1h 35min · 4 of 9 places ${VERDICT_WORDS.WORTH_IT} best  Standout, ${VERDICT_WORDS.WORTH_IT}`,
+      `North East 0 of 3 worth it ${VERDICT_WORDS.MAYBE} not scored`,
+      `Northumberland 4 of 9 places · 3 more outside ${VERDICT_WORDS.WORTH_IT} best  Standout, ${VERDICT_WORDS.WORTH_IT}`,
       `The Dales Outside your sub-regions · 2 places ${VERDICT_WORDS.WORTH_IT} Pro`,
     ]);
   });
 
   it('shows a best of one star, not "not scored"', () => {
     panel({ rows: [regionRow('Coast', { bestRating: 1 })] });
-    expect(screen.getByTestId('wf-win-panel-best').textContent).toBe(' 1★ best stars, the best here');
+    expect(screen.getByTestId('wf-win-panel-best').textContent).toBe(`best  ${VERDICT_WORDS.STAND_DOWN}`);
   });
 
   it('marks only a shaped region with none of the reader places as outside', () => {

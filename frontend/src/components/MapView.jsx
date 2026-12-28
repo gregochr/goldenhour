@@ -996,7 +996,7 @@ function MapView(props) {
 
   const regionsJumpProps = buildRegionsJumpProps({
     openMapMenu, setOpenMapMenu, jumpRows, jumpToRegion, applyAreaLens, findAreaShown, jumpFitOverride, jumpResetLabel,
-    clearRegionJump,
+    clearRegionJump, ratingWords,
   });
   const filtersPopoverProps = buildFiltersPopoverProps({
     openMapMenu, setOpenMapMenu, minStars, handleMinStarsClick: filters.setMinStarsPersisted, activeTypeFilters,

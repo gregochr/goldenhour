@@ -63,6 +63,18 @@ export function ratingFace(rating, words) {
 }
 
 /**
+ * Whether the best place's word adds anything beside a row that already has a word: it must differ, or be a Standout.
+ *
+ * @param {number} bestRating the row's best rating
+ * @param {?string} rowWord the word the row prints, if it prints one
+ * @returns {boolean}
+ */
+export function saysBest(bestRating, rowWord) {
+  const { word, standout } = ratingFace(bestRating, true);
+  return standout || word !== rowWord;
+}
+
+/**
  * A stored star floor as one of the three the filters offer (R11): 1-2 is Any, 3 is Maybe and up, 4-5 is Worth it.
  *
  * @param {number} floor a stored or requested minimum rating, 1 to 5

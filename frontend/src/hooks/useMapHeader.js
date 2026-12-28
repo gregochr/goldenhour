@@ -5,19 +5,19 @@ import { planCardFor } from '../utils/mapWindowPanel.js';
 
 /** The header's best fact, one object for as long as its words are the same. */
 function useHeaderBest({
-  bestText, bestRatingShown, bestWithheld, bestWithin, bestSpoken,
+  bestText, bestFigureShown, bestWithheld, bestWithin, bestSpoken,
 }) {
   return useMemo(
     () => (bestText == null
       ? null
       : {
-        rating: bestRatingShown,
+        figure: bestFigureShown,
         text: bestText,
         withheld: bestWithheld,
         within: bestWithin,
         spoken: bestWithin ? `${bestSpoken}, within ${bestWithin}` : bestSpoken,
       }),
-    [bestText, bestRatingShown, bestWithheld, bestWithin, bestSpoken],
+    [bestText, bestFigureShown, bestWithheld, bestWithin, bestSpoken],
   );
 }
 
@@ -33,12 +33,12 @@ export function useMapHeader({
   const headerCard = planCardFor(activeMapEvent, windowCardsByKey);
   const {
     headerTitle, headerTitleDate, headerVerdict, headerConfidence, headerLightNow, headerLightKey, headerLightPlace,
-    headerLightAtBest, bestWithheld, bestWithin, bestRatingShown, bestText, bestSpoken,
+    headerLightAtBest, bestWithheld, bestWithin, bestFigureShown, bestText, bestSpoken,
   } = buildHeaderFacts({
     activeMapEvent, headerCard, mapTodayStr, selectedLoc, scoreIndex,
   });
   const headerBest = useHeaderBest({
-    bestText, bestRatingShown, bestWithheld, bestWithin, bestSpoken,
+    bestText, bestFigureShown, bestWithheld, bestWithin, bestSpoken,
   });
   const headerLight = useMemo(
     () => (headerLightNow

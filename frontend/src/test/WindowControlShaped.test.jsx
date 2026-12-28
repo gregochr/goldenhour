@@ -77,11 +77,11 @@ describe('WindowControl, shaped', () => {
     expect(screen.getByTestId('wf-win-menu').querySelectorAll('.wf-win-row-unscored').length).toBeGreaterThan(0);
   });
 
-  it('still shows a scored row\'s star', () => {
+  it('still shows a scored row\'s best', () => {
     control({ shaped: true, events: [{ ...SUNSET, bestRating: 4, scored: true }, ASTRO] });
     fireEvent.click(screen.getByTestId('wf-win-pill'));
 
-    expect(screen.getAllByTestId('wf-win-row')[0]).toHaveTextContent('4★ best');
+    expect(screen.getAllByTestId('wf-win-row')[0]).toHaveTextContent('best Worth it');
   });
 });
 

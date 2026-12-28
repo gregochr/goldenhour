@@ -1,4 +1,5 @@
 /** What the map view's header says about the window on screen (mapview-split-plan.md M4). Served figures only. */
+import { ratingFace, saysBest, speaksWords } from './ratingFace.js';
 import { EVENT_KIND } from './mapEvents.js';
 import { titleDateOf } from './dayNames.js';
 import { lightWindows, lookupForWindow } from './locationSheet.js';
@@ -55,11 +56,31 @@ function lightFacts({ activeMapEvent, headerCard, selectedLoc, scoreIndex }) {
 }
 
 /**
+ * What the header prints and speaks of the best place's rating. Where the window speaks words, the place's word is
+ * said only when it adds to the verdict beside it; otherwise the line's own stars stand.
+ *
+ * <p>Rewritten here, at the map's edge: {@code bestReachLine} also serves This week, which still speaks stars.
+ */
+function bestFigure(bestLine, words, rowWord) {
+  const rating = bestLine?.rating ?? null;
+  const spoken = bestLine?.spoken ?? null;
+  if (rating == null) return { bestFigureShown: null, bestSpoken: spoken };
+  const stars = ratingFace(rating, false);
+  if (!words) return { bestFigureShown: stars.text, bestSpoken: spoken };
+  const says = saysBest(rating, rowWord);
+  const face = ratingFace(rating, true);
+  return {
+    bestFigureShown: says ? `${face.text}:` : null,
+    bestSpoken: spoken.replace(`, ${stars.spoken}`, says ? `, ${face.spoken}` : ''),
+  };
+}
+
+/**
  * The header's best fact: the Plan card's own Best line (`bestReachLine`, the licensed `bestReach` pick), named place
- * and star, or "no clear pick" where the guard withheld one; nothing for every other outcome. The reach clause is
+ * and rating, or "no clear pick" where the guard withheld one; nothing for every other outcome. The reach clause is
  * spec D4's `within 45 min`, only with a measured drive and a finite tier. Never the window-wide `bestRating`.
  */
-function bestFacts(headerCard) {
+function bestFacts(headerCard, words) {
   const bestLine = headerCard && (headerCard.bestReach || headerCard.bestReachWithheld === true)
     ? bestReachLine(headerCard)
     : null;
@@ -67,11 +88,9 @@ function bestFacts(headerCard) {
     ? formatDriveDuration(headerCard.reachLimitMinutes)
     : null;
   const bestWithheld = bestLine != null && !headerCard.bestReach;
-  const bestRatingShown = bestLine?.rating ?? null;
   const bestText = bestLine?.value ?? null;
-  const bestSpoken = bestLine?.spoken ?? null;
   return {
-    bestWithheld, bestWithin, bestRatingShown, bestText, bestSpoken,
+    bestWithheld, bestWithin, bestText, ...bestFigure(bestLine, words, headerCard?.verdictLabel ?? null),
   };
 }
 
@@ -95,6 +114,6 @@ export function buildHeaderFacts({
     ...lightFacts({
       activeMapEvent, headerCard, selectedLoc, scoreIndex,
     }),
-    ...bestFacts(headerCard),
+    ...bestFacts(headerCard, speaksWords({ eventType: activeMapEvent?.eventType, past: activeMapEvent?.past })),
   };
 }

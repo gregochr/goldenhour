@@ -116,19 +116,31 @@ describe('MapRegionPanel — the header', () => {
     renderPanel();
 
     expect(screen.getByTestId('wf-reg-panel-stats'))
+      .toHaveTextContent('4 of 9 places · nearest 1h 35min');
+    expect(screen.getByTestId('wf-reg-panel-stats').textContent).not.toMatch(/average|★/);
+  });
+
+  it('keeps stars and the average on a past window', () => {
+    renderPanel({ row: { ...ROW, past: true } });
+
+    expect(screen.getByTestId('wf-reg-panel-stats'))
       .toHaveTextContent('4 of 9 at 4★+ stars or better · nearest 1h 35min · average 4.2★ stars');
+    expect(within(screen.getAllByTestId('wf-reg-panel-row')[0]).getByTestId('wf-reg-panel-stars'))
+      .toHaveTextContent('5★');
   });
 });
 
 describe('MapRegionPanel — the location rows', () => {
-  it('draws the name, the drive, the departure and the stars', () => {
+  it('draws the name, the drive, the departure and the rating', () => {
     renderPanel();
 
     const rows = screen.getAllByTestId('wf-reg-panel-row');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveAttribute('data-location', 'Ashness Bridge');
     expect(within(rows[0]).getByTestId('wf-reg-panel-when')).toHaveTextContent('1h 35min · leave 14:25');
-    expect(within(rows[0]).getByTestId('wf-reg-panel-stars')).toHaveTextContent('5★');
+    expect(within(rows[0]).getByTestId('wf-reg-panel-stars')).toHaveTextContent('Standout');
+    expect(within(rows[0]).getByTestId('wf-reg-panel-swatch')).toHaveAttribute('data-mark', 'standout');
+    expect(within(rows[1]).getByTestId('wf-reg-panel-stars').textContent.trim()).toBe('Worth it');
   });
 
   it('draws the tide glyph only where this window has a served tier — the preference axis, not on-the-light', () => {
@@ -467,17 +479,8 @@ describe('MapRegionPanel — what it announces', () => {
   it('names a location row from its own content — every fact spoken, none replaced', () => {
     renderPanel();
 
-    // ⚠️ **`5stars`, not `5 stars`, and that is a jsdom artefact — do NOT "fix" the component.**
-    // The space is the leading one inside the `sr-only` " stars" span (the `★` between is
-    // `aria-hidden`). `dom-accessibility-api` trims each element's contribution, which browsers do
-    // not, and computes no layout, so to it the span is plain inline and the digit and word glue.
-    // A browser keeps that space — and `sr-only` is absolutely positioned, which the engines space
-    // anyway: a review lens's probe, run through Playwright's accessible-name algorithm over
-    // Chromium's, WebKit's and Firefox's layout, returned `5 stars` in every one. This project has
-    // already lost a whole build to that difference, which is why the expectation is written
-    // against the harness rather than against the browser.
     const row = screen.getAllByTestId('wf-reg-panel-row')[0];
-    expect(row).toHaveAccessibleName('Ashness Bridge 1h 35min · leave 14:25 5stars');
+    expect(row).toHaveAccessibleName('Ashness Bridge 1h 35min · leave 14:25 Standout, Worth it');
   });
 
   it('speaks the tide fact in the row\'s own name, beside the hidden glyph', () => {
@@ -513,14 +516,14 @@ describe('MapRegionPanel — what it announces', () => {
   it('paints each row\'s swatch from that row\'s OWN rating', () => {
     renderPanel();
 
-    // ⚠️ jsdom normalises a hex `background` to `rgb(...)`, so the expectation is normalised the
+    // ⚠️ jsdom normalises a hex colour to `rgb(...)`, so the expectation is normalised the
     // same way rather than compared against the raw token.
     const asRgb = (hex) => {
       const probe = document.createElement('i');
-      probe.style.background = hex;
-      return probe.style.background;
+      probe.style.color = hex;
+      return probe.style.color;
     };
-    const swatches = screen.getAllByTestId('wf-reg-panel-swatch').map((i) => i.style.background);
+    const swatches = screen.getAllByTestId('wf-reg-panel-swatch').map((i) => i.style.color);
     expect(swatches[0]).toBe(asRgb(rampHex(5)));
     expect(swatches[1]).toBe(asRgb(rampHex(4)));
     expect(swatches[0]).not.toBe(swatches[1]);

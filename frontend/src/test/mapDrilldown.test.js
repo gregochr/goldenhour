@@ -254,6 +254,23 @@ describe('buildPanelRegionRows', () => {
   });
 });
 
+describe('a place never forecast for the window’s event', () => {
+  const spots = [
+    { id: 1, name: 'Both', regionName: 'The Lakes', skySubject: true, solarEventType: ['SUNRISE', 'SUNSET'] },
+    { id: 2, name: 'Any', regionName: 'The Lakes', skySubject: true, solarEventType: ['ALLDAY'] },
+    { id: 3, name: 'Evening only', regionName: 'The Lakes', skySubject: true, solarEventType: ['SUNSET'] },
+    { id: 4, name: 'Untyped', regionName: 'The Lakes', skySubject: true, solarEventType: null },
+  ];
+
+  it.each([['SUNRISE', 3], ['SUNSET', 4]])('is out of the %s place count only when it cannot be forecast', (targetType, total) => {
+    const [row] = build({
+      summary: { ...SUMMARY, targetType }, spots, points: [], regionsInScope: ['The Lakes'],
+    });
+
+    expect(row.placeCount).toBe(total);
+  });
+});
+
 describe('UNRATED in the drilldown (unrated-verdict-plan.md U2)', () => {
   const thin = region('Thin', 3.6, 5, 'UNRATED', { sampleSufficient: false });
   const summary = {

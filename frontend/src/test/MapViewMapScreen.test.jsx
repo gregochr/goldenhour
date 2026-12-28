@@ -273,11 +273,13 @@ describe('MapView inside the map view: what it publishes', () => {
     const cardWith = (extra) => new Map([[SUNSET_CARD.key, { ...SUNSET_CARD, bestRating: 5, ...extra }]]);
     const pick = { locationId: 2, locationName: 'Other', rating: 4, regionName: 'North East', driveMinutes: 30 };
 
-    it('names the best place within reach with its own star, not the window\'s 5', async () => {
+    it('names the best place within reach, not the window\'s 5', async () => {
       await renderTab({ windowCardsByKey: cardWith({ bestReach: pick }) });
       const { best } = header.mock.lastCall[0];
-      expect(best).toMatchObject({ rating: 4, text: 'Other', withheld: false, within: null });
-      expect(best.spoken).toMatch(/^best Other, 4 stars/);
+      // A 4 under a Worth it window adds no word of its own.
+      expect(best).toMatchObject({ figure: null, text: 'Other', withheld: false, within: null });
+      expect(best.spoken).toMatch(/^best Other, /);
+      expect(best.spoken).not.toMatch(/star/);
     });
 
     it('adds the reach tier only with a measured drive and a finite tier', async () => {
@@ -294,7 +296,7 @@ describe('MapView inside the map view: what it publishes', () => {
 
     it('says no clear pick where the guard withheld a name', async () => {
       await renderTab({ windowCardsByKey: cardWith({ bestReach: null, bestReachWithheld: true }) });
-      expect(header.mock.lastCall[0].best).toMatchObject({ rating: null, text: 'no clear pick', withheld: true });
+      expect(header.mock.lastCall[0].best).toMatchObject({ figure: null, text: 'no clear pick', withheld: true });
     });
 
     it('publishes no best for beyond reach, nothing in reach, a Lite reader with no place, or a card with no pick', async () => {

@@ -371,7 +371,7 @@ describe('MapScreen\'s Best fact giving way', () => {
   }
 
   const BEST = {
-    rating: 4, text: 'Infinity Bridge', withheld: false, within: '2h 30min', spoken: 'best Infinity Bridge, within 2h 30min',
+    figure: '4★', text: 'Infinity Bridge', withheld: false, within: '2h 30min', spoken: 'best Infinity Bridge, within 2h 30min',
   };
   const within = () => document.querySelector('[data-tight-extra]');
   const headWidths = (scroll, client) => {

@@ -112,7 +112,7 @@ function bestFact(best) {
         {/* Two parts so the reach gives way first (`useDropWhenTight`) and then the name ellipsises; `spoken` keeps both. */}
         <span className="wf-map-screen-best-line" aria-hidden="true">
           <span className="wf-map-screen-best-head" data-tight-head="">
-            {best.withheld ? `best: ${best.text}` : ['best', `${best.rating}★`, best.text].filter(Boolean).join(' ')}
+            {best.withheld ? `best: ${best.text}` : ['best', best.figure, best.text].filter(Boolean).join(' ')}
           </span>
           {!best.withheld && best.within && (
             <span className="wf-map-screen-best-within" data-tight-extra="">{` within ${best.within}`}</span>

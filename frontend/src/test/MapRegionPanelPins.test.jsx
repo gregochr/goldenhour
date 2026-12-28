@@ -51,12 +51,12 @@ describe('MapRegionPanel pins: header and stats', () => {
 
   it('writes the whole stats line', () => {
     panel();
-    expect(text('wf-reg-panel-stats')).toBe('4 of 9 at 4★+ stars or better · nearest 1h 35min · average 4.2★ stars');
+    expect(text('wf-reg-panel-stats')).toBe('4 of 9 places · nearest 1h 35min');
   });
 
   it('keeps only the count when the region has no drive and no average', () => {
     panel({ region: { ...LAKES, driveLabel: null, meanRating: null } });
-    expect(text('wf-reg-panel-stats')).toBe('4 of 9 at 4★+ stars or better');
+    expect(text('wf-reg-panel-stats')).toBe('4 of 9 places');
   });
 
   it('writes the stats of a region with none of the reader places', () => {
@@ -66,7 +66,12 @@ describe('MapRegionPanel pins: header and stats', () => {
 
   it('writes the stats of a region with some of them', () => {
     panel({ picks: picksOf({ pickedNames: ['Coast', 'Fells'], allowedPlaces: 1 }) });
-    expect(text('wf-reg-panel-stats')).toBe('Coast, Fells · 1 place · 4 at 4★+ stars or better');
+    expect(text('wf-reg-panel-stats')).toBe('Coast, Fells · 1 place · 4 worth it');
+  });
+
+  it('keeps the star count in that line on a past window', () => {
+    panel({ row: { ...EVENT, past: true }, picks: picksOf({ pickedNames: ['Coast'], allowedPlaces: 1 }) });
+    expect(text('wf-reg-panel-stats')).toBe('Coast · 1 place · 4 at 4★+ stars or better');
   });
 
   it('announces nothing through a live region', () => {
@@ -156,10 +161,10 @@ describe('MapRegionPanel pins: blocks and their order', () => {
       ],
     });
     expect(screen.getAllByTestId('wf-reg-panel-row').map((r) => r.textContent)).toEqual([
-      'Full 40 min · leave 15:21 (Thu)  4★ stars',
-      'Bare   4★ stars',
-      'Drive 40 min  4★ stars',
-      'Leave leave 15:21  4★ stars',
+      'Full 40 min · leave 15:21 (Thu)  Worth it',
+      'Bare   Worth it',
+      'Drive 40 min  Worth it',
+      'Leave leave 15:21  Worth it',
     ]);
   });
 });
