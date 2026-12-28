@@ -92,6 +92,41 @@ describe('crowded points', () => {
   });
 });
 
+describe('more points than fit at full size', () => {
+  const twelve = Array.from({ length: 12 }, (_, i) => rated(`2026-06-11T${String(i + 1).padStart(2, '0')}:00:00Z`, 3));
+  const narrow = { width: 264, scale: 2 };
+  const apart = (dots) => dots.slice(1).map((d, i) => d.x - dots[i].x - d.r - dots[i].r);
+
+  it('are all drawn smaller, in order, between the row labels and the right edge', () => {
+    const { dots, left, right } = layout(twelve, narrow);
+    expect(dots[0].x).toBeGreaterThanOrEqual(left - 1e-9);
+    expect(dots.at(-1).x).toBeLessThanOrEqual(right);
+    expect(Math.min(...apart(dots))).toBeGreaterThan(0);
+    expect(dots[0].r).toBeLessThan(8);
+    expect(dots.at(-1).r / dots[0].r).toBeCloseTo(1.5, 5);
+  });
+
+  it('keep their size where they fit', () => {
+    expect(layout(twelve, { width: 400, scale: 1 }).dots.map((d) => d.r)).toEqual([...Array(11).fill(4), 6]);
+  });
+
+  it('shrink with the reader\'s marker on a past window, which stays clear', () => {
+    const past = layout(twelve, {
+      ...narrow, past: true, eventAt: '2026-06-11T13:00:00Z', mine: 3,
+    });
+    const last = past.dots.at(-1);
+    expect(past.dots[0].x).toBeGreaterThanOrEqual(past.left - 1e-9);
+    expect(Math.min(...apart(past.dots))).toBeGreaterThan(0);
+    expect(past.mine.r).toBeLessThan(10);
+    expect(past.mine.x - last.x).toBeGreaterThan(past.mine.r + last.r);
+  });
+
+  it('leaves the marker its size where everything fits', () => {
+    const past = layout(twelve.slice(0, 2), { past: true, eventAt: '2026-06-11T13:00:00Z', mine: 3 });
+    expect(past.mine.r).toBe(5);
+  });
+});
+
 describe('a past window', () => {
   const points = [rated('2026-06-12T12:00:00Z', 4), rated('2026-06-13T20:00:00Z', 3)];
   const eventAt = '2026-06-14T03:40:00Z';
@@ -108,7 +143,7 @@ describe('a past window', () => {
   it('draws the event after the last forecast, the reader\'s rating on it, and no "now"', () => {
     const past = layout(points, { past: true, eventAt, mine: 4 });
     expect(past.eventX).toBeGreaterThan(past.dots[1].x);
-    expect(past.mine).toEqual({ x: past.eventX, y: past.rows[1].y });
+    expect(past.mine).toEqual({ x: past.eventX, y: past.rows[1].y, r: 5 });
     expect(past.dots.some((d) => d.now)).toBe(false);
   });
 

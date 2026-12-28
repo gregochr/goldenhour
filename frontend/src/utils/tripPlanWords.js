@@ -242,8 +242,8 @@ export function headlineFor({ update, opened, now }) {
   };
 }
 
-/** "from about 05:10", with the day where that is not the event's: the one way an opening time is said. */
-export const aboutWords = (ms, eventDate) => `from about ${timeOn(ms, eventDate)}`;
+/** "from about 05:10", with the day where that is not the event's: how the strip says an opening time. */
+const aboutWords = (ms, eventDate) => `from about ${timeOn(ms, eventDate)}`;
 
 /** The question the strip and the page ask after the event, and what the strip says under it. */
 export function howWasWords(type) {

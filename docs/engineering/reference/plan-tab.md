@@ -522,7 +522,8 @@ is a `Modal back="close"`: Back and Escape close it, and focus returns to the st
 shows is gone (its last place removed, or its event past). Every pill, headline, best and change line comes from the one
 `GET …/update` answer; an answer about a different set of places than the plan holds now is read as still loading.
 The words are all in `utils/tripPlanWords.js`, which never says "no change" or "overnight" without the `fresh` and
-`before` facts. 
+`before` facts. A card's forecast history is a sentence, the labelled graph or nothing (`cardHistory`,
+`utils/tripPlanPageWords.js`; `plan-a-shoot-plan.md` §4).
 **Opening by itself (P3, `hooks/usePlanAutoOpen.js`).** Judged once per visit (load or return to the front), and only
 once the plan list was read on that visit (retried once if it fails; a write's answer counts), the roster, the scores
 request (`scoresSettled`, answered or failed) and drive times have settled and that visit's update has answered (never

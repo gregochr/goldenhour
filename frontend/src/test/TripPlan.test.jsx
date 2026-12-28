@@ -400,6 +400,7 @@ describe('the page', () => {
     const page = await openPage();
     const cards = within(page).getAllByTestId('trip-plan-card');
     expect(within(cards[0]).getByRole('img', { name: /Rating at each forecast/ })).toBeInTheDocument();
+    expect(within(cards[0]).getByText('Rating at each forecast')).toBeInTheDocument();
     expect(cards[1]).toHaveTextContent('Stood down');
     expect(cards[2]).toHaveTextContent('A placeNo longer available');
   });

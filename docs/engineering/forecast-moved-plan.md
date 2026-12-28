@@ -113,7 +113,7 @@ Rows 5★ to 1★, 12px apart; time runs left to right in proportion; 8px dots, 
 that hold the old star until the next point. Steps never cross a gap. Gaps sit on a lane under 1★: a ring for not rated, a
 dash for stood down, with a key only when one shows ("○ not rated  – stood down"). Weekday labels under midnight lines. A
 past window has a dotted line at the event and ◆ for the reader's own rating, and no "now". Points that would touch are
-nudged apart in order. `role="img"` with every point in words. Text never overlaps at 200%.
+nudged apart in order; where they cannot all fit, dots and gaps shrink together. `role="img"` with every point in words. Text never overlaps at 200%.
 
 **Lite:** no block, no request. The existing "Scores and the why" upsell gains the words in §5.
 

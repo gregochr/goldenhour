@@ -67,7 +67,13 @@ export function movedSinceSentence(word, since, previous) {
   return `${word} since ${since}, previously ${previous}.`;
 }
 
-/** "Steady at Worth it since Thu." */
+/** "Steady at “Worth it” since Thu." in parts, for a surface that draws the word apart from the sentence. */
+export function steadyWordParts(word, since) {
+  return { before: 'Steady at “', word, after: `” since ${since}.` };
+}
+
+/** "Steady at “Worth it” since Thu." */
 export function steadyWordSentence(word, since) {
-  return `Steady at ${word} since ${since}.`;
+  const { before, after } = steadyWordParts(word, since);
+  return `${before}${word}${after}`;
 }

@@ -9,7 +9,7 @@ import TripPlanWarnings from './TripPlanWarnings.jsx';
 import { dayName } from '../../utils/dayNames.js';
 import { stampWords } from '../../utils/dayWords.js';
 import { headlineFor, planEventName, planTitle } from '../../utils/tripPlanWords.js';
-import { changeLines, opensByItselfWords } from '../../utils/tripPlanPageWords.js';
+import { changeLines, checkBackWords } from '../../utils/tripPlanPageWords.js';
 import { useTripPlans } from '../../context/TripPlanContext.jsx';
 import { entryKey } from '../../hooks/useTripPlanView.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
@@ -51,7 +51,7 @@ PlanSwitch.propTypes = {
   onSelect: PropTypes.func.isRequired,
 };
 
-/** The loading line, or the headline, the line under it, when it opens by itself, and what changed. */
+/** The loading line, or the headline, the line under it, when to check back, and what changed. */
 function Words({ answer, opened, now, opensLine }) {
   if (!answer) return <p className="wf-plan-loading" data-testid="trip-plan-loading">Loading your plan…</p>;
   const { headline, sub } = headlineFor({ update: answer, opened, now });
@@ -235,7 +235,7 @@ export default function TripPlanPage({
     closeButton()?.focus();
     onRemove(id);
   };
-  const opensLine = !opened && opensFrom != null ? opensByItselfWords(opensFrom, plan.date) : null;
+  const opensLine = !opened && opensFrom != null ? checkBackWords(opensFrom, now) : null;
   return (
     <Modal
       label={planTitle(plan)}
@@ -274,6 +274,7 @@ export default function TripPlanPage({
                 best={place.id === bestId}
                 kind={kind}
                 now={now}
+                baselinePassed={Boolean(answer?.baselinePassed)}
                 onRemove={() => remove(place.id)}
               />
             ))}
