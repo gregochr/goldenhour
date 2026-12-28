@@ -3,11 +3,12 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { usePlanDoor } from '../hooks/usePlanDoor.js';
 
 /** A plan's "See on the map": the card left open by an earlier pick closes, or it would cover the places asked for. */
-const open = async (handoff) => {
+const open = async (handoff, isMobile = false) => {
   const setSelectedLocationName = vi.fn();
   const setMinStarsPersisted = vi.fn();
   const setMinStarsInMemory = vi.fn();
   const applyDoorFilterLens = vi.fn();
+  const setFitBoundsTarget = vi.fn();
   renderHook(() => usePlanDoor({
     planHandoff: {
       nonce: 1, source: 'plan', date: '2026-05-10', eventType: 'SUNRISE', focusNames: ['Sample Tor'], ...handoff,
@@ -27,10 +28,11 @@ const open = async (handoff) => {
     dropRegionJumpInPlace: () => {},
     forgetReaderFit: () => {},
     setWarnFilter: () => {},
-    setFitBoundsTarget: () => {},
+    setFitBoundsTarget,
+    isMobile,
   }));
   await waitFor(() => expect(applyDoorFilterLens).toHaveBeenCalled());
-  return { setSelectedLocationName, setMinStarsPersisted, setMinStarsInMemory };
+  return { setSelectedLocationName, setMinStarsPersisted, setMinStarsInMemory, setFitBoundsTarget };
 };
 
 describe('usePlanDoor, a show-all door', () => {
@@ -39,6 +41,11 @@ describe('usePlanDoor, a show-all door', () => {
     expect(calls.setSelectedLocationName).toHaveBeenCalledWith(null);
     expect(calls.setMinStarsInMemory).toHaveBeenCalledWith(1);
     expect(calls.setMinStarsPersisted).not.toHaveBeenCalled();
+  });
+
+  it.each([['a phone', true], ['a desktop', false]])('clears the chrome on %s only if it is one', async (_, isMobile) => {
+    const calls = await open({ showAll: true, focusPoints: [[1, 2]] }, isMobile);
+    expect(calls.setFitBoundsTarget.mock.calls.at(-1)[0].clearChrome).toBe(isMobile);
   });
 
   it('leaves the card to another names door', async () => {

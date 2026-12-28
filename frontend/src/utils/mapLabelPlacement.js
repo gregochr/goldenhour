@@ -107,7 +107,8 @@ export function obstacleSelector() {
     '[data-testid="wf-reg-panel"]',
     '[data-testid="viewline-upsell-chip"]',
     '[data-testid="viewline-upsell-popover"]',
-    '[data-testid="photocast-scored-legend"]',
+    // Not once it has faded (phones only, `MapScoredToast`): an invisible chip must not hide a label.
+    '[data-testid="photocast-scored-legend"]:not(.wf-map-scored-legend-gone)',
     // The docked place panel (map-place-panel-plan.md K1, section 6 #9): full height down the map's right edge, so a label
     // placed under it would be hidden. The phone's floating card is not an obstacle (it follows its point), only the
     // panel, which is why the entry names the variant.

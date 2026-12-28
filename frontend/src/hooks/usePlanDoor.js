@@ -140,7 +140,7 @@ function doorScopeWriter({
     if (fitsPoints) {
       setFitBoundsTarget({
         // Every named place must be seen, on a short screen too.
-        ...(door.showAll ? showAllFrame(isMobile, mapHeight(mapPaneRef)) : {}),
+        ...(door.showAll ? { ...showAllFrame(isMobile, mapHeight(mapPaneRef)), clearChrome: isMobile } : {}),
         points: door.focusPoints, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
         opensPlace: doorOpensPlace(door, {
           windowCardsByKey, locations, selectedName: doorDropsSelection(door) ? null : selectedLocationName,
