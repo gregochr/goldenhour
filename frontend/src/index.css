@@ -2161,7 +2161,7 @@
   .wf-quiet-fold:focus-visible { outline: 2px solid Highlight; }
 }
 
-/* The week's best, a sibling of the This week heading (screen-spec.md D3): `best Fri sunrise, Crimdon Beach 4★ →`. It
+/* The week's best, a sibling of the This week heading (screen-spec.md D3): `best Fri sunrise, Crimdon Beach, Worth it ›`. It
    gives way before the Further ahead jump does (an ellipsis on the words, the arrow stays), and its accessible name
    carries the full text. */
 .wf-sec-bar-week > .wf-guide-link { margin: 0 2px 0 -4px; }
@@ -2748,7 +2748,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    `data-tone`; a test pins that every tone it can return has a rule here:
    WORTH_IT is `verdict-5`, MAYBE `verdict-4`,
    STAND_DOWN `ink-3`, and UNRATED, AWAITING and the away state `ink-2`: none of those is a judgement about the sky.
-   The tier never follows the star (a card can truthfully read "Poor, best spot 4★"), and Poor and "Too few" are both
+   The tier never follows the star (a card can truthfully read "Poor" and still hold a 4★ spot), and Poor and "Too few" are both
    greys that differ by WORD, by design. 11px type: `verdict-5/4` measure 8.9:1 or better on bg, surface and chip. */
 .wf-hc-vd {
   font-variant-numeric: tabular-nums;
@@ -4231,7 +4231,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-size: var(--side-val, var(--fs-meta));
   color: var(--color-ink-2);
 }
-/* "4★ until last night" (forecast-moved-plan §4): the unseen ghost keeps the box the window's name had, so the verdict
+/* "Worth it until last night" (forecast-moved-plan §4): the unseen ghost keeps the box the window's name had, so the verdict
    never gets taller; the box takes the rest of its row and the words are drawn over the ghost. A confidence that would
    need another line drops onto it whole and is clipped. */
 .wf-place-when--moved {

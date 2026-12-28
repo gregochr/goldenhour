@@ -252,9 +252,10 @@ function askPickFor(loc, picks, askSelectedRank) {
     rank: picks[0].rank,
     shortWindow: shown.shortWindow,
     rating: shown.rating,
-    verdict: shown.verdict,
     label: shown.label,
     selected: chosen !== undefined,
+    // A night pick's chip keeps its stars.
+    ...(shown.night && { night: true }),
   };
   if (picks.length > 1) {
     askPick.ranks = picks.map((p) => p.rank);

@@ -143,7 +143,7 @@ const pick = (over = {}) => ({
   shortWindow: 'Thu AM',
   rating: 4,
   verdict: 'WORTH_IT',
-  label: 'Pick 1, Near, Thursday sunrise, 4 stars',
+  label: 'Pick 1, Near, Thursday sunrise, Worth it',
   ...over,
 });
 
@@ -447,8 +447,7 @@ describe('picks on the map', () => {
       rank: 1,
       shortWindow: 'Thu AM',
       rating: 4,
-      verdict: 'WORTH_IT',
-      label: 'Pick 1, Near, Thursday sunrise, 4 stars',
+      label: 'Pick 1, Near, Thursday sunrise, Worth it',
       selected: false,
     });
     // The spot's own rating stays the ACTIVE window's (5★ tonight): everything else reads it.
@@ -462,7 +461,7 @@ describe('picks on the map', () => {
 
     await rerenderTab({
       askPicks: [pick({
-        rank: 1, locationId: WEAK.id, name: 'Weak', rating: 4, label: 'Pick 1, Weak, Thursday sunrise, 4 stars',
+        rank: 1, locationId: WEAK.id, name: 'Weak', rating: 4, label: 'Pick 1, Weak, Thursday sunrise, Worth it',
       })],
       askAnswerId: 1,
     });
@@ -477,7 +476,7 @@ describe('picks on the map', () => {
     await rerenderTab({
       heat: HEAT_WITH_HOME,
       askPicks: [pick({
-        rank: 2, locationId: FAR.id, name: 'Far', label: 'Pick 2, Far, Thursday sunrise, 4 stars',
+        rank: 2, locationId: FAR.id, name: 'Far', label: 'Pick 2, Far, Thursday sunrise, Worth it',
       })],
       askAnswerId: 1,
     });
@@ -487,7 +486,7 @@ describe('picks on the map', () => {
 
   it('joins a pick to its location by id first and name second', async () => {
     await renderTab({
-      askPicks: [pick({ locationId: 999, name: 'Far', label: 'Pick 1, Far, Thursday sunrise, 4 stars' })],
+      askPicks: [pick({ locationId: 999, name: 'Far', label: 'Pick 1, Far, Thursday sunrise, Worth it' })],
       askAnswerId: 1,
     });
 
@@ -496,7 +495,7 @@ describe('picks on the map', () => {
 
   it('⚠️ joins by id FIRST: a pick whose id and name name different places lands on the id\'s', async () => {
     await renderTab({
-      askPicks: [pick({ locationId: NEAR.id, name: 'Far', label: 'Pick 1, Far, Thursday sunrise, 4 stars' })],
+      askPicks: [pick({ locationId: NEAR.id, name: 'Far', label: 'Pick 1, Far, Thursday sunrise, Worth it' })],
       askAnswerId: 1,
     });
 
@@ -515,9 +514,9 @@ describe('picks on the map', () => {
   });
 
   describe('two picks at one place, in different windows (a ranking follow-up)', () => {
-    const SUNRISE = pick({ rank: 1, shortWindow: 'Thu AM', rating: 4, label: 'Pick 1, Near, Thursday sunrise, 4 stars' });
+    const SUNRISE = pick({ rank: 1, shortWindow: 'Thu AM', rating: 4, label: 'Pick 1, Near, Thursday sunrise, Worth it' });
     const SUNSET = pick({
-      rank: 2, shortWindow: 'Thu PM', rating: 3, verdict: 'MAYBE', label: 'Pick 2, Near, Thursday sunset, 3 stars',
+      rank: 2, shortWindow: 'Thu PM', rating: 3, verdict: 'MAYBE', label: 'Pick 2, Near, Thursday sunset, Maybe',
     });
 
     it('is ONE chip that carries every rank the place won, named for both, at the lowest rank', async () => {
@@ -530,8 +529,7 @@ describe('picks on the map', () => {
         selectedRank: null,
         shortWindow: 'Thu AM',
         rating: 4,
-        verdict: 'WORTH_IT',
-        label: 'Ask picks 1, 2, Near, Thu AM, 4 stars: Pick 1, Near, Thursday sunrise, 4 stars; Pick 2, Near, Thursday sunset, 3 stars',
+        label: 'Ask picks 1, 2, Near, Thu AM, Worth it: Pick 1, Near, Thursday sunrise, Worth it; Pick 2, Near, Thursday sunset, Maybe',
         selected: false,
       });
     });
@@ -561,15 +559,15 @@ describe('picks on the map', () => {
     it('does not disturb another place\'s single pick, which keeps its plain shape', async () => {
       await renderTab({
         askPicks: [SUNRISE, SUNSET, pick({
-          rank: 3, locationId: FAR.id, name: 'Far', label: 'Pick 3, Far, Thursday sunrise, 4 stars',
+          rank: 3, locationId: FAR.id, name: 'Far', label: 'Pick 3, Far, Thursday sunrise, Worth it',
         })],
         askAnswerId: 1,
       });
 
       const far = askSpots().find((s) => s.name === 'Far');
       expect(far.askPick).toEqual({
-        rank: 3, shortWindow: 'Thu AM', rating: 4, verdict: 'WORTH_IT',
-        label: 'Pick 3, Far, Thursday sunrise, 4 stars', selected: false,
+        rank: 3, shortWindow: 'Thu AM', rating: 4,
+        label: 'Pick 3, Far, Thursday sunrise, Worth it', selected: false,
       });
     });
   });
@@ -577,7 +575,7 @@ describe('picks on the map', () => {
   it('marks the chosen pick as selected', async () => {
     await renderTab({
       askPicks: [pick(), pick({
-        rank: 2, locationId: FAR.id, name: 'Far', label: 'Pick 2, Far, Thursday sunrise, 4 stars',
+        rank: 2, locationId: FAR.id, name: 'Far', label: 'Pick 2, Far, Thursday sunrise, Worth it',
       })],
       askSelectedRank: 2,
       askAnswerId: 1,
@@ -619,7 +617,7 @@ describe('the heat field steps back while picks are on the map', () => {
 
 describe('the camera is handed the picks and the choice', () => {
   const TWO = [pick(), pick({
-    rank: 2, locationId: FAR.id, name: 'Far', label: 'Pick 2, Far, Thursday sunrise, 4 stars',
+    rank: 2, locationId: FAR.id, name: 'Far', label: 'Pick 2, Far, Thursday sunrise, Worth it',
   })];
 
   it('frames the points of the picks that reached the map, for the answer on screen', async () => {
@@ -885,7 +883,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
     getAstroAvailableDates.mockResolvedValue([TODAY]);
     await renderTab({
       askPicks: [pick({
-        eventType: 'ASTRO', shortWindow: 'Thu night', verdict: null, rating: 4,
+        eventType: 'ASTRO', shortWindow: 'Thu night', night: true, verdict: null, rating: 4,
         label: 'Pick 1, Near, Tonight astro, 4 stars',
       })],
       askAnswerId: 1,
@@ -893,14 +891,15 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
     });
 
     const [near] = askSpots();
-    expect(near.askPick).toMatchObject({ rank: 1, shortWindow: 'Thu night', rating: 4, verdict: null });
+    // A night pick says so, and its chip keeps its stars.
+    expect(near.askPick).toMatchObject({ rank: 1, shortWindow: 'Thu night', rating: 4, night: true });
     expect(cameraCalls.at(-1).active).toBe(true);
   });
 });
 
 describe('the place panel shares Ask\'s column (K5)', () => {
   const TWO = [pick(), pick({
-    rank: 2, locationId: FAR.id, name: 'Far', label: 'Pick 2, Far, Thursday sunrise, 4 stars',
+    rank: 2, locationId: FAR.id, name: 'Far', label: 'Pick 2, Far, Thursday sunrise, Worth it',
   })];
   const NEAR_DOOR = { ...DOOR, locationName: 'Near', nonce: 1 };
   const FAR_DOOR = { ...DOOR, locationName: 'Far', nonce: 2 };
@@ -1165,7 +1164,7 @@ describe('the place panel shares Ask\'s column (K5)', () => {
 
     it('stepping to a pick at another place in the SAME window shows that place, on the same mounted panel', async () => {
       const sunsetPicks = [pick({ eventType: 'SUNSET' }), pick({
-        rank: 2, locationId: FAR.id, name: 'Far', eventType: 'SUNSET', label: 'Pick 2, Far, Thursday sunset, 4 stars',
+        rank: 2, locationId: FAR.id, name: 'Far', eventType: 'SUNSET', label: 'Pick 2, Far, Thursday sunset, Worth it',
       })];
       const base = {
         askPicks: sunsetPicks, askAnswerId: 5, onSelectAskPick: vi.fn(),
@@ -1240,10 +1239,10 @@ describe('the place panel shares Ask\'s column (K5)', () => {
   describe('Pick n of N, over three picks and a shared place', () => {
     /** Near holds picks 1 and 3 (two windows, one chip); Far holds pick 2. Served out of rank order. */
     const THREE = [
-      pick({ rank: 3, eventType: 'SUNSET', label: 'Pick 3, Near, Tonight sunset, 4 stars' }),
+      pick({ rank: 3, eventType: 'SUNSET', label: 'Pick 3, Near, Tonight sunset, Worth it' }),
       pick(),
       pick({
-        rank: 2, locationId: FAR.id, name: 'Far', eventType: 'SUNSET', label: 'Pick 2, Far, Tonight sunset, 4 stars',
+        rank: 2, locationId: FAR.id, name: 'Far', eventType: 'SUNSET', label: 'Pick 2, Far, Tonight sunset, Worth it',
       }),
     ];
     const show = (door, askSelectedRank, onSelectAskPick = vi.fn(), askPicks = THREE) => renderBesideDock({

@@ -172,7 +172,6 @@ describe('buildWindowCards edges', () => {
           { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 1, name: 'North', baseName: 'North' } },
         );
         expect(card.hotRegionName).toBeNull();
-        expect(card.topMeanRating).toBeNull();
         expect(card.verdictMean).toBeNull();
       },
     );
@@ -187,7 +186,6 @@ describe('buildWindowCards edges', () => {
         { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 1, name: 'North', baseName: 'North' } },
       );
       expect(card.hotRegionName).toBe('North');
-      expect(card.topMeanRating).toBe(3.5);
       expect(card.verdictMean).toBe(3.5);
     });
   });

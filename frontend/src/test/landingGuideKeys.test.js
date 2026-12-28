@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { declarations, parseRules, readLanding, siteTokens } from './landingCss.js';
 import { AURORA_RAMP_STOPS, STOPS_DARK, STOPS_LIGHT } from '../utils/palette.js';
 import { hexToken } from './themeCss.js';
-import { SCORE_WORDS, TIDE_WORDS, VERDICT_WORDS } from '../utils/verdictWords.js';
+import {
+  FLOOR_WORDS, SCORE_WORDS, STANDOUT_WORD, TIDE_WORDS, VERDICT_WORDS, worthItCount,
+} from '../utils/verdictWords.js';
+import { tideCostSentence, wordUntilLine } from '../utils/verdictSentences.js';
 
 /**
  * The guide's colour keys follow the app, in both themes (Fell F6, docs/engineering/fell-restyle-plan.md amendment 2): `.ramp` draws
@@ -121,9 +124,11 @@ describe('the site tokens that mirror the app', () => {
 });
 
 const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
-const [worthIt, poor] = [WORTH_IT, STAND_DOWN].map((w) => w.toLowerCase());
 const chip = (tone, word) => `<span class="v ${tone}">${word}</span>`;
 const CHIPS = [chip('go', WORTH_IT), chip('maybe', MAYBE), chip('poor', STAND_DOWN)];
+const ui = (text) => `<span class="ui">${text}</span>`;
+const NOTHING_BETTER = `nothing better than ${STAND_DOWN}`;
+const poor = STAND_DOWN.toLowerCase();
 const LEGEND_ENDS = `<span class="ui">${STAND_DOWN}</span> to <span class="ui">${WORTH_IT}</span>`;
 
 /** Every place a guide page types a verdict word, visible text and image alt text alike. */
@@ -133,6 +138,8 @@ const GUIDE_PHRASES = {
     ...CHIPS,
     `limit "${WORTH_IT}" to locations`,
     `Tap a ${WORTH_IT} or ${MAYBE} card`,
+    `${ui(STAND_DOWN)} means the light is unlikely to reward a trip`,
+    `${ui(STANDOUT_WORD)} is kept for the rare occasions`,
   ],
   map: [
     `sunrise or sunset is ${poor} and a nearby one is better`,
@@ -144,12 +151,30 @@ const GUIDE_PHRASES = {
     `5 star ${WORTH_IT} rating`,
     `shows the colour scale from ${LEGEND_ENDS}`,
     `3 star ${MAYBE} rating`,
+    `Carrying ${WORTH_IT} · within 1h 30`,
+    `${ui(WORTH_IT)}, ${ui(MAYBE)} or ${ui(STAND_DOWN)}, marked ${ui(STANDOUT_WORD)} where it applies`,
+    ui(tideCostSentence(MAYBE, WORTH_IT)),
+    `${ui(FLOOR_WORDS.ANY)}, ${ui(FLOOR_WORDS.MAYBE_UP)} (the usual setting) or ${ui(FLOOR_WORDS.WORTH_IT)}`,
   ],
-  'night-sky': [`the same ${STAND_DOWN} to ${WORTH_IT} colours`],
+  'ask-photocast': [
+    `Bamburgh Castle is also rated ${WORTH_IT}`,
+    `your Mary's is rated ${MAYBE}`,
+    `Why is Steel Rigg ${WORTH_IT.toLowerCase()} at sunrise?`,
+  ],
+  'your-places': [
+    ui(`Crimdon Beach Fri sunrise, ${WORTH_IT}`),
+    `nothing better than ${STAND_DOWN},`,
+    `A bookmarked ${MAYBE} place never beats an unbookmarked ${WORTH_IT} one`,
+    `Bamburgh Castle is also rated ${WORTH_IT}.`,
+    `your Mary's is rated ${MAYBE}`,
+  ],
+  'further-ahead': [`best Crimdon Beach, ${WORTH_IT} · tide on the light →`],
   planning: [
     `a ${WORTH_IT} sunrise marked Best this week and a ${STAND_DOWN} sunset`,
     `only the ones marked ${WORTH_IT} or ${MAYBE}`,
     `A hot topic on a ${WORTH_IT} sunrise`,
+    `${ui(FLOOR_WORDS.ANY)}, ${ui(FLOOR_WORDS.MAYBE_UP)} or ${ui(FLOOR_WORDS.WORTH_IT)}. This works on Lite and Pro.`,
+    `or ${ui(STANDOUT_WORD)} gained or lost`,
   ],
   'reading-the-forecast': [
     ...CHIPS,
@@ -158,16 +183,25 @@ const GUIDE_PHRASES = {
     `which kind of ${STAND_DOWN} it is`,
     `When a ${STAND_DOWN} card's places are clear and dry`,
     `never appears on a ${MAYBE} or ${WORTH_IT} card`,
-    `<span>1★ ${poor}</span>`,
-    `<span>5★ ${worthIt}</span>`,
-    `<dt>Colours, ${poor} to ${worthIt}</dt>`,
-    `from 1★ ${poor} to 5★ ${worthIt}`,
+    `${ui(STANDOUT_WORD)} marks the very best of the ${WORTH_IT} ratings`,
+    `<span>${STAND_DOWN}</span><span>${MAYBE}</span><span>${WORTH_IT}</span>`,
+    `<dt>Colours, ${STAND_DOWN} to ${WORTH_IT}</dt>`,
+    `running from ${STAND_DOWN} to ${WORTH_IT}`,
+    ui(`${WORTH_IT} · ${worthItCount(23, 38, true)}`),
+    ui(`${MAYBE} · ${worthItCount(8, 38, false)}`),
+    ui(worthItCount(23, 38, true, 'Northumberland')),
+    ui(wordUntilLine(WORTH_IT, 'last night')),
+    `a diamond for ${STANDOUT_WORD}`,
   ],
   'this-week': [
     `The first, a ${STAND_DOWN} sunrise`,
     `${WORTH_IT}, ${MAYBE} or ${STAND_DOWN}, or a short note`,
     `A ${STAND_DOWN} sunrise can be a clear one, so when a ${STAND_DOWN} card's places`,
     `never appears on a ${MAYBE} or ${WORTH_IT} card`,
+    `best Fri sunrise, Crimdon Beach, ${WORTH_IT} ›`,
+    `Wed 25 · ${NOTHING_BETTER} ›`,
+    `how many places are worth it in the region that looks best, such as ${ui(worthItCount(23, 38, true, 'Northumberland'))}`,
+    `(marked ${ui(STANDOUT_WORD)} when it is one)`,
   ],
 };
 

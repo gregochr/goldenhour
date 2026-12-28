@@ -106,7 +106,7 @@ export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
    * verdicts, {@code bestRating} and the hot topics all kept moving while the
    * rows the FIELD is drawn from stayed at whatever was true when the tab was opened. Leave the
    * Plan tab open overnight and the overnight batch writes T+2/T+3 ratings that this session never
-   * sees: the cards say {@code best spot 5★} and the thumbnails stay blank, for hours, with a hard
+   * sees: the cards speak for rated spots and the thumbnails stay blank, for hours, with a hard
    * reload as the only cure.
    *
    * <p>Observed in production on 2026-08-20 and confirmed by elimination — the endpoint returned

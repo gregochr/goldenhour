@@ -5,6 +5,35 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
+## Screenshots that show stars where the app now says words (`verdict-words-plan.md`, 2026-12-28)
+
+The captions and the guide's text say words; these pictures still show stars for a sunrise or sunset. Retake each from the
+finished app, keep the file name, size and annotation pins, and rewrite its alt text with the picture (the alt texts still
+describe the old capture on purpose). Stars are correct, and should stay, on an aurora or astro night, on a sunrise or
+sunset that has passed, in How was it? and in the graph of How it's changed: `aurora-banner` and `aurora-strip` need no
+retake.
+
+Map marks are a bar (Poor), a half-filled circle (Maybe), a filled circle (Worth it) and a diamond (Standout).
+
+- [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars; the night in "Other windows" keeps its stars
+- [ ] `guide/shots/map-phone.webp` — header best in words; marks on the chips
+- [ ] `guide/shots/map-book.webp` (also on the home page) — header best in words, the day row and rating line in words, marks on the chips; How it's changed says words over its starred graph
+- [ ] `guide/shots/map-split.webp` — header best, day row and rating line in words; marks on the chips
+- [ ] `guide/shots/map-sunset.webp`, `ask-on-map.webp` — header best in words; marks on the chips
+- [ ] `guide/shots/map-window.webp` — header best in words (annotated: re-pin if the line moves)
+- [ ] `guide/shots/map-place-panel.webp` — day row and rating in words, no "4★ sky" line, Red Sky and Golden Hour as Strong, Moderate or Weak, the tide as Good or Off
+- [ ] `guide/shots/bookmark-undo.webp` — the same panel changes as `map-place-panel`, with marks on the chips
+- [ ] `guide/shots/map-hot-topics.webp` — marks on the chips
+- [ ] `guide/shots/open-map.webp`, `warn-callout.webp` — the rating as a word with its mark in the panel; header best and chips
+- [ ] `guide/shots/warn-map-chips.webp`, `warn-map-open.webp`, `warn-places.webp`, `warn-region-label.webp` — marks on the chips and header best in words
+- [ ] `guide/shots/find-open.webp` — each result's rating as a mark and word
+- [ ] `guide/shots/menu.webp`, `this-week-top.webp` — the filter as Any, Maybe and up, Worth it
+- [ ] `guide/shots/your-places-row.webp` — each place's rating as a mark and word
+- [ ] `guide/shots/quiet-days.webp` — "nothing better than Poor"
+- [ ] `guide/shots/this-week-days.webp`, `this-week-warning.webp`, `this-week-phone.webp` (also on the home page) — the week's best and every card without stars, with the count of places worth it in the region that looks best (named on a wide card); lanes naming a best place in words
+
+`further-ahead-*`, `map-tide`, `tide-match`, `warn-where` and `shot-ahead` show no ratings.
+
 ## Production captures of 2026-12-23
 
 `map-phone.webp` (home page), `shot-ahead.webp`, and `guide/shots/this-week-phone.webp`, `map-place-panel.webp`,

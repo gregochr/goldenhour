@@ -198,7 +198,7 @@ describe('the door copy: served counts, singulars, the applied pick count', () =
 
   it('the place door names the place twice', () => {
     expect(subregionsPlaceBody('Malham Cove')).toBe(
-      'Pro gives every place in every sub-region its star rating and verdict for each window, Malham Cove included.',
+      'Pro gives every place in every sub-region its rating for each window, Malham Cove included.',
     );
   });
 });

@@ -31,7 +31,7 @@ export const VERDICT_WORD_TONE = {
  * The colour token for a served verdict word.
  *
  * <p>⚠️ <b>A lookup on the served tier alone, never a threshold and never the star.</b> A card can truthfully read
- * "Poor, best spot 4★", the star describes a place that may be out of reach, and Lite never receives it: the star
+ * "Poor" while holding a highly rated spot; that rating describes a place that may be out of reach, and Lite never receives it: it
  * never lifts or lowers a tier's colour.
  *
  * @param {?string} verdict the served {@code DisplayVerdict}, or null for an away card

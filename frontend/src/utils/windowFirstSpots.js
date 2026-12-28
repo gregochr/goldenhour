@@ -13,12 +13,12 @@ import { BADGE_INK_DARK, BADGE_INK_LIGHT } from './palette.js';
  * key both carry, since the reach contract has no location name at all. A slot cached before slots
  * carried an id joins to nothing and simply renders without its reach line.
  *
- * <h2>The spots read the same slot population the header star does</h2>
+ * <h2>The spots read the same slot population the served best rating does</h2>
  *
  * <p>{@code PlanWindowProjector.bestRating} takes a max over <em>regioned, non-canopy</em> slots,
  * falling back to canopy slots only when the window has nothing else. If the spots were read from a wider set
- * one could show a spot rated above the header's {@code best N★} — a card contradicting its own
- * heading. So both rules are mirrored here:
+ * one could show a spot rated above the window's {@code bestRating} — a card contradicting its own
+ * figures. So both rules are mirrored here:
  *
  * <ul>
  *   <li><b>Unregioned slots are dropped.</b> They are never enriched with Claude scores, so their

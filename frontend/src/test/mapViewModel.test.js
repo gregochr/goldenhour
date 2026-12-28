@@ -447,7 +447,7 @@ describe('addAskPickSpots', () => {
         id: 1,
         fromSpotOf: true,
         askPick: {
-          rank: 1, shortWindow: 'win1', rating: 2, verdict: 'verdict1', label: 'label1', selected: false,
+          rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false,
         },
       },
     ]);
@@ -461,7 +461,7 @@ describe('addAskPickSpots', () => {
       name: 'Alnwick',
       rating: 4,
       askPick: {
-        rank: 1, shortWindow: 'win1', rating: 2, verdict: 'verdict1', label: 'label1', selected: true,
+        rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: true,
       },
     }]);
     expect(original).toEqual({ name: 'Alnwick', rating: 4 });
@@ -503,7 +503,7 @@ describe('addAskPickSpots', () => {
       id: 2,
       fromSpotOf: true,
       askPick: {
-        rank: 1, shortWindow: 'win1', rating: 2, verdict: 'verdict1', label: 'label1', selected: false,
+        rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false,
       },
     }]);
   });
@@ -517,7 +517,7 @@ describe('addAskPickSpots', () => {
       id: 1,
       fromSpotOf: true,
       askPick: {
-        rank: 1, shortWindow: 'win1', rating: 2, verdict: 'verdict1', label: 'label1', selected: false,
+        rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false,
       },
     }]);
   });
@@ -534,8 +534,7 @@ describe('addAskPickSpots', () => {
         rank: 1,
         shortWindow: 'late',
         rating: 5,
-        verdict: 'v3',
-        label: 'Ask picks 1, 3, Alnwick, late, 5 stars: label1; L3',
+        label: 'Ask picks 1, 3, Alnwick, late, Worth it, Standout: label1; L3',
         selected: true,
         ranks: [1, 3],
         selectedRank: 3,
@@ -551,12 +550,19 @@ describe('addAskPickSpots', () => {
       rank: 1,
       shortWindow: 'win1',
       rating: 2,
-      verdict: 'verdict1',
-      label: 'Ask picks 1, 2, Alnwick, win1, 2 stars: label1; label2',
+      label: 'Ask picks 1, 2, Alnwick, win1, Poor: label1; label2',
       selected: false,
       ranks: [1, 2],
       selectedRank: null,
     });
+  });
+
+  it('marks a night pick\'s chip as a night, and names a multi-rank one in stars', () => {
+    const spots = [];
+    const askPicks = [pick(1, { night: true }), pick(2, { night: true })];
+    addAskPickSpots(spots, { askPicks, askSelectedRank: null, locations: askLocations, spotOf });
+    expect(spots[0].askPick.night).toBe(true);
+    expect(spots[0].askPick.label).toBe('Ask picks 1, 2, Alnwick, win1, 2 stars: label1; label2');
   });
 
   it('draws one chip per place for picks that name different places', () => {
@@ -569,7 +575,7 @@ describe('addAskPickSpots', () => {
         id: 1,
         fromSpotOf: true,
         askPick: {
-          rank: 1, shortWindow: 'win1', rating: 2, verdict: 'verdict1', label: 'label1', selected: false,
+          rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false,
         },
       },
       {
@@ -577,7 +583,7 @@ describe('addAskPickSpots', () => {
         id: 2,
         fromSpotOf: true,
         askPick: {
-          rank: 2, shortWindow: 'win2', rating: 3, verdict: 'verdict2', label: 'label2', selected: true,
+          rank: 2, shortWindow: 'win2', rating: 3, label: 'label2', selected: true,
         },
       },
     ]);

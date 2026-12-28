@@ -28,6 +28,17 @@ const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
 /** A 5★ place is Worth it with this mark as well. It is not one of the {@link VERDICT_WORDS}: nothing is served as it. */
 export const STANDOUT_WORD = 'Standout';
 
+/**
+ * A rating said inside a sentence, where no mark can be drawn: "Worth it (Standout)" at 5, else the word. Ask's answers
+ * write it the same way.
+ *
+ * @param {string} word the rating's word
+ * @param {boolean} standout whether it is a Standout as well
+ */
+export function ratedPhrase(word, standout) {
+  return standout ? `${word} (${STANDOUT_WORD})` : word;
+}
+
 /** A 5★ place named with its Standout, ahead of its name: the map header's and a This week card's best line. */
 export function standoutLead(name) {
   return `${STANDOUT_WORD}: ${name}`;

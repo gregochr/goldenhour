@@ -131,7 +131,7 @@ describe('under an answer with a subject', () => {
 
   it('give way to the opening row once every one has been asked, never a dead end', () => {
     mockAsk.askedQuestions = [
-      "Why is Bamburgh rated 4★ for Saturday's sunrise?",
+      "Why is Bamburgh rated Worth it for Saturday's sunrise?",
       "Which is better for Saturday's sunrise, Bamburgh or Low Hauxley?",
       "Is Bamburgh better for Sunday's sunrise than Saturday's sunrise?",
       "Where is best near home for Saturday's sunrise?",
@@ -144,7 +144,7 @@ describe('under an answer with a subject', () => {
   it('give way to nothing when the opening row has nothing left either', () => {
     mockBriefing.homePlace = null;
     mockAsk.askedQuestions = [
-      "Why is Bamburgh rated 4★ for Saturday's sunrise?",
+      "Why is Bamburgh rated Worth it for Saturday's sunrise?",
       "Which is better for Saturday's sunrise, Bamburgh or Low Hauxley?",
       "Is Bamburgh better for Sunday's sunrise than Saturday's sunrise?",
     ];
@@ -153,7 +153,7 @@ describe('under an answer with a subject', () => {
   });
 
   it('never offer the question on screen again', () => {
-    mockAsk.question = "Why is Bamburgh rated 4★ for Saturday's sunrise?";
+    mockAsk.question = "Why is Bamburgh rated Worth it for Saturday's sunrise?";
     mockAsk.askedQuestions = [];
     render(tree());
     expect(names()).toEqual(['Bamburgh or Low Hauxley?', 'Sunday instead?', 'Best near home on Saturday?']);
@@ -204,7 +204,7 @@ describe('under an answer with a subject', () => {
 
 describe('a follow-up press', () => {
   it.each([
-    ['why', "Why is Bamburgh rated 4★ for Saturday's sunrise?"],
+    ['why', "Why is Bamburgh rated Worth it for Saturday's sunrise?"],
     ['compare', "Which is better for Saturday's sunrise, Bamburgh or Low Hauxley?"],
   ])('%s sends its sentence with the pick\'s window, to every region', (kind, sentence) => {
     render(tree());
@@ -257,7 +257,7 @@ describe('a follow-up press', () => {
 
     expect(mockAsk.askTyped).not.toHaveBeenCalled();
     press('why');
-    expect(mockAsk.askTyped.mock.calls[0][0]).toBe("Why is Bamburgh rated 4★ for this morning's sunrise?");
+    expect(mockAsk.askTyped.mock.calls[0][0]).toBe("Why is Bamburgh rated Worth it for this morning's sunrise?");
   });
 });
 
@@ -343,7 +343,7 @@ describe('focus', () => {
     const view = render(tree());
     screen.getByTestId('ask-question-button-why').focus();
     mockAsk.askedQuestions = [
-      "Why is Bamburgh rated 4★ for Saturday's sunrise?",
+      "Why is Bamburgh rated Worth it for Saturday's sunrise?",
       "Which is better for Saturday's sunrise, Bamburgh or Low Hauxley?",
       "Is Bamburgh better for Sunday's sunrise than Saturday's sunrise?",
       "Where is best near home for Saturday's sunrise?",

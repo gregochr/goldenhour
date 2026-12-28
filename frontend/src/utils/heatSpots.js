@@ -228,7 +228,7 @@ function windowFacts(location, skySubject, events, { byId, byName }, allowedIds)
  * backend half of this very phase ({@code BriefingRegion.bestRating}, over
  * {@code BriefingSlot.votingSlots}). The predicate is {@link isSkyPromptCandidate}, the
  * frontend's existing mirror of the backend's own sky-prompt gate — so the field's population is
- * the one the {@code best N★} printed beside it was computed from, rather than a third answer to
+ * the one the window's {@code bestRating} was computed from, rather than a third answer to
  * one question. The spot is kept (it is a real place in a region you can drive to); only its
  * scores are withheld, and {@code skySubject} records why.
  *

@@ -48,7 +48,7 @@ const kinds = (over) => offers(over)?.map((o) => o.kind) ?? null;
 /** A pick as a follow-up button carries it. */
 const carried = (locationId, date = SAT) => ({ locationId, windowId: `${date}_sunrise` });
 
-const WHY = "Why is Bamburgh rated 4★ for Saturday's sunrise?";
+const WHY = "Why is Bamburgh rated Worth it for Saturday's sunrise?";
 const COMPARE = "Which is better for Saturday's sunrise, Bamburgh or Low Hauxley?";
 const DAY = "Is Bamburgh better for Sunday's sunrise than Saturday's sunrise?";
 const CLOSER = "Where is best near home for Saturday's sunrise?";
@@ -138,7 +138,7 @@ describe('the home follow-up names its day', () => {
 
 describe('the subject', () => {
   it('is the highlighted pick when there is one', () => {
-    expect(offers({ selectedPick: 2 })[0].question).toBe("Why is Low Hauxley rated 4★ for Saturday's sunrise?");
+    expect(offers({ selectedPick: 2 })[0].question).toBe("Why is Low Hauxley rated Worth it for Saturday's sunrise?");
   });
 
   it('falls back to the first eligible pick when the highlighted one cannot be a subject', () => {
@@ -170,7 +170,7 @@ describe('the subject', () => {
 
   it('comes from the picks a follow-up carried when its answer has no pick, the first of them first', () => {
     const out = offers({ answerPicks: [], offeredFrom: [carried(HAUXLEY), carried(BAMBURGH)] });
-    expect(out[0].question).toBe("Why is Low Hauxley rated 4★ for Saturday's sunrise?");
+    expect(out[0].question).toBe("Why is Low Hauxley rated Worth it for Saturday's sunrise?");
     expect(out[1].question).toBe("Which is better for Saturday's sunrise, Low Hauxley or Bamburgh?");
   });
 
@@ -228,10 +228,10 @@ describe('what is left out', () => {
   });
 
   it('a sentence over 200 code points', () => {
-    // "Why is " + name + " rated 4★ for Saturday's sunrise?" is 7 + name + 33.
+    // "Why is " + name + " rated Worth it for Saturday's sunrise?" is 46 + name.
     const long = (n) => [day(SAT, [slot(BAMBURGH, 'a'.repeat(n), SAT)]), DAYS[1]];
-    expect(kinds({ days: long(160), answerPicks: [pick(1, BAMBURGH)] })).toContain('why');
-    expect(kinds({ days: long(161), answerPicks: [pick(1, BAMBURGH)] })).not.toContain('why');
+    expect(kinds({ days: long(154), answerPicks: [pick(1, BAMBURGH)] })).toContain('why');
+    expect(kinds({ days: long(155), answerPicks: [pick(1, BAMBURGH)] })).not.toContain('why');
   });
 });
 
@@ -241,5 +241,15 @@ describe('defaults', () => {
     expect(followUps({ answerPicks: [pick(1, BAMBURGH)], days: [day('2000-01-01', places('2000-01-01'))] }))
       .toBeNull();
     expect(followUps({})).toBeNull();
+  });
+});
+
+describe('the why question says the rating as Ask answers it (verdict-words-plan.md)', () => {
+  it.each([
+    [5, 'Worth it (Standout)'], [4, 'Worth it'], [3, 'Maybe'], [2, 'Poor'], [1, 'Poor'],
+  ])('a %i reads "%s"', (rating, said) => {
+    const days = [day(SAT, [slot(BAMBURGH, 'Bamburgh', SAT, { claudeRating: rating })]), DAYS[1]];
+    const why = offers({ days, answerPicks: [pick(1, BAMBURGH)] }).find((o) => o.kind === 'why');
+    expect(why.question).toBe(`Why is Bamburgh rated ${said} for Saturday's sunrise?`);
   });
 });

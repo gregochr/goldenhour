@@ -227,7 +227,7 @@ describe('the "no clear pick" line', () => {
       reachMeasured: true,
       reachLimitMinutes: 45,
       hotRegionName: REGION,
-      topMeanRating: 3.5,
+      verdictMean: 3.5,
     });
     expect(line.value).toBe('no clear pick');
   });

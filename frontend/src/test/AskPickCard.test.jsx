@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import AskPickCard from '../components/ask/AskPickCard.jsx';
 import { buildPickCards } from '../utils/askModel.js';
 import { briefing, pick, ROSEBERRY, SALTBURN, WHITBY } from './askFixtures.js';
-import { VERDICT_WORDS } from '../utils/verdictWords.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /** A real card from the real join — the component is only ever handed these. */
 const cardFor = (over = {}, reach = new Map([[WHITBY, { driveMinutes: 95 }]])) => (
@@ -13,15 +13,14 @@ const cardFor = (over = {}, reach = new Map([[WHITBY, { driveMinutes: 95 }]])) =
 const renderCard = (card, props = {}) => render(<ol><AskPickCard card={card} {...props} /></ol>);
 
 describe('AskPickCard — the three lines', () => {
-  it('line 1: the place, and the verdict and star in the verdict’s own tier', () => {
+  it('line 1: the place, and the verdict in its own tier, a 5 as Standout', () => {
     renderCard(cardFor());
 
     expect(screen.getByTestId('ask-pick-name-1')).toHaveTextContent('Whitby');
     const score = screen.getByTestId('ask-pick-score-1');
     expect(score).toHaveAttribute('data-tier', 'WORTH_IT');
-    // The VISIBLE star: the text a sighted reader sees, apart from the screen-reader-only ", 5 stars".
-    expect(within(score).getByText('5★')).toHaveAttribute('aria-hidden', 'true');
-    expect(score).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}`));
+    expect(score.textContent).toBe(` ${STANDOUT_WORD}, ${VERDICT_WORDS.WORTH_IT}`);
+    expect(score.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
   });
 
   it('line 2: the event badge, the UK day and time, the HOME drive and the tide', () => {
@@ -82,11 +81,18 @@ describe('AskPickCard — the three lines', () => {
     expect(screen.getByTestId('ask-pick-select-1')).toHaveTextContent('x'.repeat(300));
   });
 
-  it('prints the verdict word alone when there is no star, and says nothing of stars', () => {
+  it('prints the verdict word alone, with no mark, when there is no rating', () => {
     renderCard({ ...cardFor(), rating: null, verdict: 'AWAITING', verdictLabel: 'Not scored' });
 
     const score = screen.getByTestId('ask-pick-score-1');
     expect(score).toHaveTextContent(/^Not scored$/);
+    expect(score.querySelector('.wf-rmark')).toBeNull();
+  });
+
+  it('prints a stored answer’s starred reason exactly as it was written', () => {
+    renderCard(cardFor({ why: 'Rated 4★ for this evening, with the tide in.' }));
+
+    expect(screen.getByText('Rated 4★ for this evening, with the tide in.')).toBeInTheDocument();
   });
 });
 
@@ -94,14 +100,15 @@ describe('AskPickCard — accessibility', () => {
   it('gives the rank circle the name the map’s marker will carry', () => {
     renderCard(cardFor());
 
-    expect(screen.getByRole('img', { name: 'Pick 1, Whitby, Mon PM, 5 stars, Monday sunset' }))
+    expect(screen.getByRole('img', { name: 'Pick 1, Whitby, Mon PM, Worth it, Standout, Monday sunset' }))
       .toHaveTextContent('1');
   });
 
-  it('reads the star in words for a screen reader', () => {
+  it('says "Worth it" to a screen reader after the printed Standout', () => {
     renderCard(cardFor());
 
-    expect(screen.getByTestId('ask-pick-score-1')).toHaveTextContent(', 5 stars');
+    expect(screen.getByTestId('ask-pick-score-1').querySelector('.sr-only'))
+      .toHaveTextContent(`, ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   it('is one button, whose state says whether the pick is the current one — not a toggle', () => {

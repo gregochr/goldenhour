@@ -5,6 +5,8 @@ import { ukDateStr, ukDateStrOffset } from './mapDates.js';
 import { eventName } from './dayNames.js';
 import { eventWord } from './windowFirstCards.js';
 import { appNow } from './rewind.js';
+import { ratingFace } from './ratingFace.js';
+import { ratedPhrase } from './verdictWords.js';
 
 /**
  * Ask PhotoCast's follow-ups (`docs/engineering/ask-follow-ups-plan.md` part A): the pick an answer's buttons are
@@ -94,11 +96,12 @@ function candidates(subject, cards, facts) {
   const about = { windowId, windowLabel };
   const list = [];
   if (subject.rating != null) {
+    const { word, standout } = ratingFace(subject.rating, true);
     list.push({
       kind: 'why',
       label: `Why ${subject.name}?`,
       names: [subject.name],
-      question: `Why is ${subject.name} rated ${subject.rating}★ ${words.when}?`,
+      question: `Why is ${subject.name} rated ${ratedPhrase(word, standout)} ${words.when}?`,
       ...about,
     });
   }

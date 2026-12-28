@@ -9,6 +9,7 @@ import { nightLabel } from './mapEvents.js';
 import { isNightType, NIGHT_TYPE, nightRowFor } from './askNights.js';
 import { windowKey } from './windowKeys.js';
 import { formatDate } from './intlFormat.js';
+import { ratingFace } from './ratingFace.js';
 
 /**
  * Ask PhotoCast's client model — pure, no React, no clock.
@@ -75,17 +76,6 @@ export function meridiemOf(targetType) {
   return MERIDIEM[targetType] ?? null;
 }
 
-/**
- * The noun for a star count: "star" for exactly one, else "stars" — the one spelling of the
- * pick card's, the plan view's and the rank circle's accessible names.
- *
- * @param {number} n a rating
- * @returns {'star'|'stars'}
- */
-export function starsWord(n) {
-  return n === 1 ? 'star' : 'stars';
-}
-
 /** The lowest and highest star a rating can be: Claude's own 1–5 scale. */
 const MIN_RATING = 1;
 const MAX_RATING = 5;
@@ -135,16 +125,16 @@ function slotFor(days, pick) {
 
 /**
  * The accessible name of a pick, on its rank circle and on its map chip:
- * "Pick 1, Whitby, Sat am, 5 stars, Saturday sunrise".
+ * "Pick 1, Whitby, Sat am, Worth it, Standout, Saturday sunrise".
  *
- * <p>Label in name (WCAG 2.5.3): the map chip draws rank, place, short window and rating, so the name
- * carries that run contiguously and in that order ("1 Whitby Sat am 5"), then spells the window out in
- * full after it. The same string names the card's rank circle, so a pick is one thing to a screen reader.
+ * <p>Label in name (WCAG 2.5.3): the map chip prints rank, place and short window (its rating is the mark's shape),
+ * so the name carries that run contiguously and in that order ("1 Whitby Sat am"), then says the rating, then spells
+ * the window out in full. The same string names the card's rank circle, so a pick is one thing to a screen reader.
  */
 function pickLabel({ rank, name, date, targetType, rating }) {
   const event = eventWord(targetType);
-  const stars = rating == null ? null : `${rating} ${starsWord(rating)}`;
-  return [`Pick ${rank}`, name, shortWindow({ date, targetType }), stars, `${longDow(date)} ${event}`]
+  const said = rating == null ? null : ratingFace(rating, true).spoken;
+  return [`Pick ${rank}`, name, shortWindow({ date, targetType }), said, `${longDow(date)} ${event}`]
     .filter(Boolean).join(', ');
 }
 
@@ -157,8 +147,8 @@ function pickLabel({ rank, name, date, targetType, rating }) {
 function nightPickLabel({
   rank, name, windowWord, nightWord, kindWord, rating, otherKindWord, otherRating,
 }) {
-  const stars = rating == null ? null : `${rating} ${starsWord(rating)}`;
-  const other = otherRating == null ? null : `${otherKindWord} ${otherRating} ${starsWord(otherRating)}`;
+  const stars = rating == null ? null : ratingFace(rating, false).spoken;
+  const other = otherRating == null ? null : `${otherKindWord} ${ratingFace(otherRating, false).spoken}`;
   const night = `${nightWord} ${kindWord}`;
   return [`Pick ${rank}`, name, windowWord, stars, night, other].filter(Boolean).join(', ');
 }

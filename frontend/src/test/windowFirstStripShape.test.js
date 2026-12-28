@@ -29,7 +29,6 @@ const FULL_CARD = {
   verdict: 'WORTH_IT',
   verdictLabel: 'Worth it',
   bestRating: 5,
-  topMeanRating: 3.5,
   verdictMean: 3.4,
   worthItCount: 23,
   placeCount: 38,
@@ -77,7 +76,6 @@ const FULL = {
   verdict: 'WORTH_IT',
   verdictLabel: 'Worth it',
   bestRating: 5,
-  topMeanRating: 3.5,
   verdictMean: 3.4,
   worthItCount: 23,
   placeCount: 38,
@@ -120,7 +118,6 @@ const FULL = {
 /** What every field falls back to when the card carries nothing (or there is no card). */
 const EMPTY_FIELDS = {
   bestRating: null,
-  topMeanRating: null,
   verdictMean: null,
   worthItCount: null,
   placeCount: null,

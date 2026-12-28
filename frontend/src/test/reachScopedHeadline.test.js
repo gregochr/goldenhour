@@ -94,7 +94,6 @@ describe('buildWindowCards — the reach-scoped headline', () => {
     expect(card.verdict).toBe('STAND_DOWN');
     expect(card.verdictLabel).toBe(VERDICT_WORDS.STAND_DOWN);
     expect(card.verdictMean).toBe(2.0);
-    expect(card.topMeanRating).toBe(2.0);
     // STAND_DOWN carries no haze: the served tier is not borrowed.
     expect(card.confidence).toBeNull();
     expect(card.blankedReason).toBeNull();

@@ -128,7 +128,7 @@ export function subregionsPlaceLabel(place) {
 
 /** The place door's body. */
 export function subregionsPlaceBody(place) {
-  return `Pro gives every place in every sub-region its star rating and verdict for each window, ${place} included.`;
+  return `Pro gives every place in every sub-region its rating for each window, ${place} included.`;
 }
 
 /**

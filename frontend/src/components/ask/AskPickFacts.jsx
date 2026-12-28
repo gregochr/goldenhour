@@ -1,13 +1,14 @@
 import PropTypes from 'prop-types';
+import MarkedRating from '../shared/MarkedRating.jsx';
 import TideWave from '../map/TideWave.jsx';
-import { starsWord } from '../../utils/askModel.js';
+import { ratingFace } from '../../utils/ratingFace.js';
 import { sentenceStart } from '../../utils/sentenceStart.js';
 import { matchState } from '../../utils/mapTideFit.js';
 import { STATE_WORD } from '../../utils/windowFirstRows.js';
 
 /**
  * The facts a pick card and its "Plan this" view both print about one pick, written once: the verdict
- * word with the star, the tide glyph with its state word and clause, and the "Sat 06:12" time. Each is
+ * word with its mark, the tide glyph with its state word and clause, and the "Sat 06:12" time. Each is
  * a join over the card {@code buildPickCards} built from served data; nothing here is computed.
  *
  * <p>The two hosts differ only in the wrapper they draw around a fact (the card's score pill and the
@@ -44,7 +45,7 @@ function nightScores(card) {
  * A NIGHT pick's stars (`docs/engineering/ask-night-plan.md` §2.6): "4★ sky" for the astro forecast and, beside
  * it when the reader has one, "aurora 3★" — the pick's own kind first. A night has no verdict word, so the
  * kind is what stands where the verdict does. The visible forms are {@code aria-hidden} and a spoken form
- * says each figure once ("Sky forecast 4 stars"), as {@link PickScore} does for the solar star.
+ * says each figure once ("Sky forecast 4 stars"). A sunrise or sunset speaks words instead: {@link PickScore}.
  *
  * @param {object} props
  * @param {object} props.card a night card of {@code buildPickCards}
@@ -65,7 +66,7 @@ export function NightScore({ card, testId }) {
           <span aria-hidden="true">
             {figure.key === 'astro' ? `${figure.stars}★ ${figure.word}` : `${figure.word} ${figure.stars}★`}
           </span>
-          <span className="sr-only">{`${figure.spoken} ${figure.stars} ${starsWord(figure.stars)}`}</span>
+          <span className="sr-only">{`${figure.spoken} ${ratingFace(figure.stars, false).spoken}`}</span>
         </span>
       ))}
     </span>
@@ -92,8 +93,8 @@ export function nightKindWord(card) {
 }
 
 /**
- * The verdict word and star, in the score pill. The star is drawn in the visible ("4★") and spoken
- * (", 4 stars") forms side by side, the glyph appears only in the visible form, so the spoken one says "stars" once.
+ * A sunrise or sunset pick's verdict, in the score pill: the word's mark and the word, "Standout" at 5 with "Worth it"
+ * spoken after it. A place with no rating prints its served word ("Not rated", "Not scored") with no mark.
  *
  * @param {object} props
  * @param {object} props.card a card of {@code buildPickCards}
@@ -107,14 +108,7 @@ export function PickScore({ card, testId, className = undefined }) {
       data-tier={card.verdict}
       data-testid={testId}
     >
-      {card.verdictLabel}
-      {card.rating != null && (
-        <>
-          {' '}
-          <span aria-hidden="true">{`${card.rating}★`}</span>
-          <span className="sr-only">{`, ${card.rating} ${starsWord(card.rating)}`}</span>
-        </>
-      )}
+      {card.rating == null ? card.verdictLabel : <MarkedRating rating={card.rating} />}
     </span>
   );
 }

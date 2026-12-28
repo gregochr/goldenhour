@@ -202,13 +202,13 @@ function windowRatingFor(spot, card, scoreIndex) {
  * <p>⚠️ <b>The sky-subject gate fronts it</b> (ground rule 12). {@code buildHeatSpots} keeps a
  * waterfall or a wood in the catalogue and nulls only its {@code scores}, carrying
  * {@code skySubject: false} to say why — but this walk reads the RAW score rows, so without the
- * check a waterfall would print `4★ · Thu sunset` in the box beside a field that refuses to paint
+ * check a waterfall would name a window in the box beside a field that refuses to paint
  * it. A spot that predates the flag (undefined) is treated as a sky subject, which is what the rest
  * of the arm does with an unset boolean.
  *
  * <p>It deliberately does NOT apply the sheet's "a max over one is not a comparison" rule, and the
  * difference is that the sheet labels its row "best" while this one names the window. With a single
- * rated window "4★ · Thu sunset" is simply true; "best" would claim a ranking that never ran.
+ * rated window, naming it is simply true; "best" would claim a ranking that never ran.
  *
  * @param {object}  spot       a heat spot
  * @param {Array}   windows    the strip's descriptors, in render order

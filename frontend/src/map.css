@@ -3926,12 +3926,6 @@
   border-left: 1px solid var(--color-edge);
   color: var(--color-ink);
 }
-.wf-maplab-pick-r[data-tier='WORTH_IT'] { color: var(--color-verdict-5); }
-.wf-maplab-pick-r[data-tier='MAYBE'] { color: var(--color-verdict-4); }
-.wf-maplab-pick-r[data-tier='STAND_DOWN'] { color: var(--color-ink-3); }
-/* UNRATED (unrated-verdict-plan.md U2): deliberately NO arm here — the pick's rank word keeps its base ink. Stated rather than left as an
-   accident of the cascade; `test/unratedVerdictWords.test.jsx` pins that no rule matching UNRATED sets a
-   verdict hue and that every JS map keyed on verdicts carries an UNRATED entry. */
 /* The bare rank circle a pick falls back to when the placer cannot fit its chip: the same button, its
    words not drawn (their accessible name is the button's own aria-label, so nothing is lost to a
    screen reader). */
@@ -3940,7 +3934,8 @@
 }
 .wf-maplab-pick[data-compact='true'] .wf-maplab-pick-n,
 .wf-maplab-pick[data-compact='true'] .wf-maplab-pick-w,
-.wf-maplab-pick[data-compact='true'] .wf-maplab-pick-r {
+.wf-maplab-pick[data-compact='true'] .wf-maplab-pick-r,
+.wf-maplab-pick[data-compact='true'] .wf-rmark {
   display: none;
 }
 
