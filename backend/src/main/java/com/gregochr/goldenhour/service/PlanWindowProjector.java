@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -419,7 +418,7 @@ public final class PlanWindowProjector {
                 blanked == null ? null : blanked.sky(),
                 blanked == null ? null : blanked.changeable(),
                 region == null ? null : region.earlyPromise(),
-                PlaceCounts.besideWord(region, verdict(top)));
+                PlaceCounts.carriedBy(region));
     }
 
     /**
@@ -591,17 +590,6 @@ public final class PlanWindowProjector {
             return top.region().displayVerdict();
         }
         return DisplayVerdict.AWAITING;
-    }
-
-    /**
-     * The region whose word an event's window wears: the first of its ranked regions.
-     *
-     * @param date    the window's date
-     * @param summary the event, its regions as projected
-     * @return the region, or empty when the window has none
-     */
-    static Optional<BriefingRegion> wornRegion(LocalDate date, BriefingEventSummary summary) {
-        return rank(date, summary, canopyCounts(summary)).stream().findFirst().map(RankedRegion::region);
     }
 
     /**

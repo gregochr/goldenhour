@@ -271,7 +271,10 @@ public class BriefingRegionEvaluationRollup implements BriefingScoreEnricher {
         String glossDetail = verdictChanged ? null : region.glossDetail();
         Confidence confidence = BriefingRegionJudgement.confidenceOf(
                 date, today, coverageStats, votingStats, sufficientForVerdict, roster);
-        PlaceCounts counts = PlaceCounts.of(votingSlotList, votingStats);
+        // Counts go only where the mean may be printed beside the word: a word that reads the ratings, or UNRATED,
+        // whose evidence they are. Gated here once, so every window, tier and region row inherits it.
+        PlaceCounts counts = sufficientForVerdict || freshVerdict == DisplayVerdict.UNRATED
+                ? PlaceCounts.of(votingSlotList, votingStats) : PlaceCounts.NONE;
         return new BriefingRegion(
                 region.regionName(), region.verdict(), region.summary(),
                 region.tideHighlights(), enrichedSlots,

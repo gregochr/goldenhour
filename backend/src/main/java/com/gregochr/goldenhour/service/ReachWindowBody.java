@@ -163,7 +163,7 @@ final class ReachWindowBody {
             Boolean fog, SkyCondition sky, Boolean changeable) {
         BriefingRegion region = card.region();
         BriefingWindow.Pick pick = card.pick();
-        PlaceCounts counts = PlaceCounts.besideWord(region, card.verdict());
+        PlaceCounts counts = PlaceCounts.carriedBy(region);
         return new ReachVerdictResponse.Window(key.date(), key.targetType(), card.verdict(),
                 printableMean(region, card.verdict()), region == null ? null : region.meanRating(),
                 region == null ? null : region.confidence(), region == null ? null : region.regionName(),

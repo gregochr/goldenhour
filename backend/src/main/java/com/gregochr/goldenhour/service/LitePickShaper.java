@@ -29,7 +29,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -191,10 +190,10 @@ public class LitePickShaper {
 
     private static BriefingDay shapeDay(BriefingDay day, PickScope scope) {
         return day.withEventSummaries(day.eventSummaries().stream()
-                .map(es -> shapeEvent(es, day.date(), scope)).toList());
+                .map(es -> shapeEvent(es, scope)).toList());
     }
 
-    private static BriefingEventSummary shapeEvent(BriefingEventSummary es, LocalDate date, PickScope scope) {
+    private static BriefingEventSummary shapeEvent(BriefingEventSummary es, PickScope scope) {
         // The lead is chosen from the UNSHAPED regions (their verdict tiers are free, Q5) and by tier alone.
         String lead = shapedLeadRegion(es.regions());
         List<BriefingRegion> regions = es.regions().stream().map(region -> shapeRegion(region, scope)).toList();
@@ -206,21 +205,24 @@ public class LitePickShaper {
         if (shaped.window() == null) {
             return shaped;
         }
-        return shaped.withWindow(withOwnCounts(shapeWindow(shaped.window()), date, es, regions));
+        return shaped.withWindow(withOwnCounts(shapeWindow(shaped.window()), lead, regions));
     }
 
     /**
-     * Swaps the window's counts, taken over every place, for the reader's own in the same region. A window that
-     * carried none keeps none: the region's figure may not be printed beside that word at all.
+     * Swaps the window's counts, taken over every place, for the reader's own in the region the shaped body leads
+     * with. Never the region the unshaped ranking chose: it is ordered by a mean over gated places, which may
+     * order nothing the reader sees. Both regions carry the window's word wherever the window has counts. A
+     * window that carried none keeps none.
      */
-    private static BriefingWindow withOwnCounts(BriefingWindow window, LocalDate date, BriefingEventSummary unshaped,
+    private static BriefingWindow withOwnCounts(BriefingWindow window, String lead,
             List<BriefingRegion> shapedRegions) {
         if (window.placeCount() == null) {
             return window;
         }
-        PlaceCounts own = PlanWindowProjector.wornRegion(date, unshaped)
-                .map(worn -> PlaceCounts.carriedBy(shapedRegions.get(unshaped.regions().indexOf(worn))))
-                .orElse(PlaceCounts.NONE);
+        PlaceCounts own = PlaceCounts.carriedBy(shapedRegions.stream()
+                .filter(region -> region.regionName().equals(lead))
+                .findFirst()
+                .orElse(null));
         return window.withPlaceCounts(own.worthIt(), own.places());
     }
 
@@ -248,7 +250,8 @@ public class LitePickShaper {
                 .toList();
         BriefingRatingStats.Stats stats =
                 BriefingRegionEvaluationRollup.ratingStatsOf(own, region.regionName(), null, null);
-        PlaceCounts counts = PlaceCounts.of(own, stats);
+        // A region served without counts may not print a figure beside its word, so the reader's gain none either.
+        PlaceCounts counts = region.placeCount() == null ? PlaceCounts.NONE : PlaceCounts.of(own, stats);
         return region.withSlots(slots).withBestRating(null).withMeanRating(null).withMeanRatingDelta(null)
                 .withPicksBestRating(stats.isEmpty() ? null : stats.maxRating())
                 .withPlaceCounts(counts.worthIt(), counts.places());

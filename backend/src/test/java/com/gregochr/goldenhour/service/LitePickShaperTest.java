@@ -153,28 +153,34 @@ class LitePickShaperTest {
     }
 
     @Test
-    @DisplayName("counts: the window takes the reader's figures for the region it wears")
-    void placeCounts_windowTakesTheWornRegionsOwn() {
-        BriefingRegion worn = region("North East", List.of(ratedSlot(PICKED_ID, PICKED, 2, false),
-                ratedSlot(UNPICKED_ID, UNPICKED, 5, false)));
+    @DisplayName("counts: between two regions of one tier the window takes the lead's by name, never the one a "
+            + "gated mean ranks first")
+    void placeCounts_windowFollowsTheShapedLeadNotTheHiddenMean() {
+        BriefingRegion lead = region("Cumbria", List.of(ratedSlot(PICKED_ID, PICKED, 4, false)))
+                .withMeanRating(4.0).withPlaceCounts(1, 1);
+        BriefingRegion higher = region("North East", List.of(ratedSlot(UNPICKED_ID, UNPICKED, 5, false)))
+                .withMeanRating(5.0).withPlaceCounts(1, 1);
 
-        BriefingWindow shaped = eventOf(shaper.shapeBriefing(
-                briefing(List.of(worn), List.of(), window().withPlaceCounts(1, 2), List.of()),
-                scopeOfPicked())).window();
+        BriefingEventSummary shaped = eventOf(shaper.shapeBriefing(
+                briefing(List.of(higher, lead), List.of(), window().withPlaceCounts(1, 1), List.of()),
+                scopeOfPicked()));
 
-        assertThat(shaped.worthItCount()).isZero();
-        assertThat(shaped.placeCount()).isEqualTo(1);
+        assertThat(shaped.shapedLeadRegion()).isEqualTo("Cumbria");
+        assertThat(shaped.window().worthItCount()).isEqualTo(1);
+        assertThat(shaped.window().placeCount()).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("counts: a worn region holding none of the reader's places leaves the window with no figure, "
-            + "never another region's")
+    @DisplayName("counts: a lead holding none of the reader's places leaves the window with no figure, never "
+            + "another region's")
     void placeCounts_windowNeverBorrowsAnotherRegion() {
-        BriefingRegion worn = region("Cumbria", List.of(ratedSlot(UNPICKED_ID, UNPICKED, 5, false)));
-        BriefingRegion other = region("North East", List.of(ratedSlot(PICKED_ID, PICKED, 2, false)));
+        BriefingRegion lead = region("Cumbria", List.of(ratedSlot(UNPICKED_ID, UNPICKED, 4, false)))
+                .withMeanRating(4.0).withPlaceCounts(1, 1);
+        BriefingRegion other = region("North East", List.of(ratedSlot(PICKED_ID, PICKED, 5, false)))
+                .withMeanRating(5.0).withPlaceCounts(1, 1);
 
         BriefingWindow shaped = eventOf(shaper.shapeBriefing(
-                briefing(List.of(other, worn), List.of(), window().withPlaceCounts(1, 1), List.of()),
+                briefing(List.of(other, lead), List.of(), window().withPlaceCounts(1, 1), List.of()),
                 scopeOfPicked())).window();
 
         assertThat(shaped.worthItCount()).isNull();
@@ -182,15 +188,17 @@ class LitePickShaperTest {
     }
 
     @Test
-    @DisplayName("counts: a window served without figures gains none from the reader's places")
-    void placeCounts_windowWithoutFiguresStaysWithout() {
-        BriefingRegion worn = region("North East", List.of(ratedSlot(PICKED_ID, PICKED, 5, false)));
+    @DisplayName("counts: a region and window served without figures gain none from the reader's places")
+    void placeCounts_absentUnshapedStaysAbsent() {
+        BriefingRegion uncounted = region("North East", List.of(ratedSlot(PICKED_ID, PICKED, 5, false)));
 
-        BriefingWindow shaped = eventOf(shaper.shapeBriefing(
-                briefing(List.of(worn), List.of(), window(), List.of()), scopeOfPicked())).window();
+        BriefingEventSummary shaped = eventOf(shaper.shapeBriefing(
+                briefing(List.of(uncounted), List.of(), window(), List.of()), scopeOfPicked()));
 
-        assertThat(shaped.worthItCount()).isNull();
-        assertThat(shaped.placeCount()).isNull();
+        assertThat(shaped.regions().getFirst().worthItCount()).isNull();
+        assertThat(shaped.regions().getFirst().placeCount()).isNull();
+        assertThat(shaped.window().worthItCount()).isNull();
+        assertThat(shaped.window().placeCount()).isNull();
     }
 
     private static HotTopic bluebellTopic() {
@@ -925,10 +933,11 @@ class LitePickShaperTest {
 
         BriefingWindow window = populated(BriefingWindow.class);
         BriefingWindow shaped = window.withBestRating(null);
+        // The counts are recomputed over the reader's places (the placeCounts_* tests), not carried.
         assertThat(names(BriefingWindow.class)).containsExactlyInAnyOrderElementsOf(
-                union(Set.of("bestRating"), Set.of("eventTime", "verdict", "confidence", "pick", "badges",
-                        "tide", "tideFacts", "warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky",
-                        "changeable", "earlyPromise", "worthItCount", "placeCount")));
+                union(Set.of("bestRating"), Set.of("worthItCount", "placeCount"), Set.of("eventTime", "verdict",
+                        "confidence", "pick", "badges", "tide", "tideFacts", "warningIds", "warningPlaceCounts",
+                        "coverageReason", "fog", "sky", "changeable", "earlyPromise")));
         for (RecordComponent c : BriefingWindow.class.getRecordComponents()) {
             if (c.getName().equals("bestRating")) {
                 assertThat(get(c, window)).isNotNull();

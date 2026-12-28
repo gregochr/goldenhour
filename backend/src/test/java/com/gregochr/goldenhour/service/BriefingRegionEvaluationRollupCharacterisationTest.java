@@ -139,6 +139,29 @@ class BriefingRegionEvaluationRollupCharacterisationTest {
     }
 
     @Test
+    @DisplayName("counts: a below-sample STAND_DOWN keeps its mean but may not print it, so it has no figures")
+    void ineligibleStandDownHasNoCounts() {
+        BriefingRegion region = enriched(sky(10), Verdict.STANDDOWN, resolving(ratings(5, 5, 4)));
+
+        assertThat(region.displayVerdict()).isEqualTo(DisplayVerdict.STAND_DOWN);
+        assertThat(region.meanRating()).isEqualTo(4.7);
+        assertThat(region.worthItCount()).isNull();
+        assertThat(region.placeCount()).isNull();
+    }
+
+    @Test
+    @DisplayName("counts: a forced thin sample may print its mean, so it has its figures")
+    void forcedThinSampleHasCounts() {
+        Map<String, BriefingEvaluationResult> results = ratings(5, 5, 4);
+        results.put("Place 0", rated(0, 5, true));
+
+        BriefingRegion region = enriched(sky(10), Verdict.STANDDOWN, resolving(results));
+
+        assertThat(region.worthItCount()).isEqualTo(3);
+        assertThat(region.placeCount()).isEqualTo(10);
+    }
+
+    @Test
     @DisplayName("counts: a wood beside sky places is in neither figure, whatever it is rated")
     void woodIsNotASkyPlace() {
         BriefingRegion region = enriched(List.of(slot(0, false), slot(1, false), slot(2, true)), Verdict.GO,

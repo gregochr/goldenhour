@@ -557,10 +557,18 @@ class ReachVerdictServiceTest {
         assertThat(at45.meanRating()).isEqualTo(2.0);
         assertThat(at45.regions()).extracting(ReachVerdictResponse.RegionVerdict::regionName)
                 .containsExactly(LAKES);
+        assertThat(at45.worthItCount()).isZero();
+        assertThat(at45.placeCount()).isEqualTo(6);
+        assertThat(at45.regions().getFirst().worthItCount()).isZero();
+        assertThat(at45.regions().getFirst().placeCount()).isEqualTo(6);
         // 150: all twelve Lakes places (Northumberland at 400 min is not part of an away card at all).
         ReachVerdictResponse.Window at150 = window(response, 150, TODAY, TargetType.SUNRISE);
         assertThat(at150.meanRating()).isEqualTo(3.5);
         assertThat(at150.displayVerdict()).isEqualTo(DisplayVerdict.WORTH_IT);
+        assertThat(at150.worthItCount()).isEqualTo(6);
+        assertThat(at150.placeCount()).isEqualTo(12);
+        assertThat(at150.regions().getFirst().worthItCount()).isEqualTo(6);
+        assertThat(at150.regions().getFirst().placeCount()).isEqualTo(12);
         // The served pick names Northumberland, so no pick rides a Lakes card.
         for (int tier : List.of(45, 90, 150)) {
             for (BriefingDay day : served.days()) {
@@ -776,6 +784,36 @@ class ReachVerdictServiceTest {
         assertThat(card.displayVerdict()).isNotEqualTo(DisplayVerdict.AWAITING);
         assertThat(card.regions()).extracting(ReachVerdictResponse.RegionVerdict::regionName)
                 .containsExactly("Woods");
+    }
+
+    @Test
+    @DisplayName("counts: a below-sample STAND_DOWN region has none on the served window, the tier or its row")
+    void ineligibleStandDownCarriesNoCounts() {
+        BriefingRegion stoodDown = new BriefingRegion("Thin", Verdict.STANDDOWN, "s", List.of(), slots(401, 10),
+                12.0, 11.0, 3.0, 0, null, null, DisplayVerdict.STAND_DOWN, 0);
+        Map<String, BriefingEvaluationResult> results = new HashMap<>();
+        results.put("Place 401", rating(401, 5));
+        results.put("Place 402", rating(402, 5));
+        results.put("Place 403", rating(403, 4));
+        DailyBriefingResponse served = servedOf(List.of(stoodDown), results, Set.of());
+        List<ReachEntry> entries = new ArrayList<>();
+        for (long id = 401; id <= 410; id++) {
+            entries.add(new ReachEntry(id, 20, 5, DriveStatus.MEASURED));
+        }
+        home(served, entries);
+
+        ReachVerdictResponse.Window card = window(service.compute(auth, null), 45, TODAY, TargetType.SUNRISE);
+
+        BriefingWindow servedCard = servedWindow(served, TODAY, TargetType.SUNRISE);
+        assertThat(servedCard.worthItCount()).isNull();
+        assertThat(servedCard.placeCount()).isNull();
+        assertThat(card.displayVerdict()).isEqualTo(DisplayVerdict.STAND_DOWN);
+        assertThat(card.topMeanRating()).isEqualTo(4.7);
+        assertThat(card.worthItCount()).isNull();
+        assertThat(card.placeCount()).isNull();
+        assertThat(card.regions().getFirst().meanRating()).isEqualTo(4.7);
+        assertThat(card.regions().getFirst().worthItCount()).isNull();
+        assertThat(card.regions().getFirst().placeCount()).isNull();
     }
 
     @Test

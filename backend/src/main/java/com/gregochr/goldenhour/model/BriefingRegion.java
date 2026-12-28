@@ -276,13 +276,13 @@ import java.util.List;
  *                                     (changeable-plan 2). Set ONLY by {@code BriefingHonestyFilter}'s rewrite;
  *                                     {@code null} (absent from the JSON) on every other region. Serve-time, never
  *                                     persisted. Every {@code with...} method carries it
- * @param worthItCount                how many of the region's sky places are rated 4 or 5, over the same slots as
+ * @param worthItCount                how many of the region's places are rated 4 or 5, over the same slots as
  *                                     {@code displayVerdict} and {@code meanRating}. On a response shaped by a Lite
  *                                     reader's picks, over the allowed places only. {@code null} (absent from the
- *                                     JSON) wherever {@code meanRating} is null on an unshaped response, on a
- *                                     woods-only region (no wood is a sky place), and on a payload cached before the
- *                                     field existed
- * @param placeCount                  how many sky places the region holds for this window, rated or not: the
+ *                                     JSON) wherever the mean may not be printed beside the word (neither
+ *                                     {@link #verdictEligible} nor {@code UNRATED}), where no counted place is rated,
+ *                                     on a woods-only region, and on a payload cached before the field existed
+ * @param placeCount                  how many places the region holds for this window, rated or not: the
  *                                     denominator of {@code worthItCount}, null exactly when it is. The voting slots
  *                                     ({@link BriefingSlot#votingSlots}); a Lite reader's allowed ones when shaped
  */
@@ -787,8 +787,8 @@ public record BriefingRegion(
     /**
      * Returns a copy of this region with the two place counts replaced.
      *
-     * @param newWorthItCount the sky places rated 4 or 5, or null
-     * @param newPlaceCount   the sky places the window could rate, or null
+     * @param newWorthItCount the places rated 4 or 5, or null
+     * @param newPlaceCount   the places the window could rate, or null
      * @return a new region, every other field unchanged
      */
     public BriefingRegion withPlaceCounts(Integer newWorthItCount, Integer newPlaceCount) {

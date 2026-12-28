@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.BriefingSlot;
-import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.Verdict;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +41,6 @@ class PlaceCountsTest {
     @Test
     @DisplayName("no region means no figures")
     void noRegionHasNoCounts() {
-        assertThat(PlaceCounts.besideWord(null, DisplayVerdict.AWAITING)).isEqualTo(PlaceCounts.NONE);
+        assertThat(PlaceCounts.carriedBy(null)).isEqualTo(PlaceCounts.NONE);
     }
 }

@@ -103,10 +103,11 @@ import java.util.List;
  *                      "undecided" rather than "too far out" ({@link BriefingRegion#changeable}); null otherwise.
  *                      Same source region as {@code coverageReason}
  * @param earlyPromise  the top region's {@link BriefingRegion#earlyPromise}, taken before role or picks shaping
- * @param worthItCount  the top region's {@link BriefingRegion#worthItCount}, only where its mean may be printed beside
- *                      the window's word (verdict-eligible, or {@code UNRATED}); null otherwise. On a response shaped
- *                      by a Lite reader's picks, that region's count over the allowed places
- * @param placeCount    the top region's {@link BriefingRegion#placeCount}, on the same terms as {@code worthItCount}
+ * @param worthItCount  the top region's {@link BriefingRegion#worthItCount}, so null wherever that region's mean may
+ *                      not be printed beside the window's word. On a response shaped by a Lite reader's picks, the
+ *                      figure over the allowed places of the region the shaped body leads with
+ *                      ({@link BriefingEventSummary#shapedLeadRegion}); null where the unshaped window had none
+ * @param placeCount    that region's {@link BriefingRegion#placeCount}, on the same terms as {@code worthItCount}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BriefingWindow(
@@ -355,8 +356,8 @@ public record BriefingWindow(
     /**
      * Returns a copy carrying the two place counts, every other component unchanged.
      *
-     * @param newWorthItCount the sky places rated 4 or 5, or null
-     * @param newPlaceCount   the sky places the window could rate, or null
+     * @param newWorthItCount the places rated 4 or 5, or null
+     * @param newPlaceCount   the places the window could rate, or null
      * @return the copy
      */
     public BriefingWindow withPlaceCounts(Integer newWorthItCount, Integer newPlaceCount) {

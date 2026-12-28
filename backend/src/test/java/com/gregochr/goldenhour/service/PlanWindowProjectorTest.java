@@ -1753,36 +1753,11 @@ class PlanWindowProjectorTest {
     @Test
     @DisplayName("counts: the window carries the figures of the region whose word it wears, not the next one's")
     void windowCarriesTheTopRegionsCounts() {
-        BriefingWindow window = projectOne(region("A", 4, 4, 3).withMeanRating(3.7).withPlaceCounts(2, 3),
-                region("B", 3, 3, 2).withMeanRating(2.7).withPlaceCounts(0, 9));
+        BriefingWindow window = projectOne(region("A", 4, 4, 3).withPlaceCounts(2, 3),
+                region("B", 3, 3, 2).withPlaceCounts(0, 9));
 
         assertThat(window.worthItCount()).isEqualTo(2);
         assertThat(window.placeCount()).isEqualTo(3);
-    }
-
-    @Test
-    @DisplayName("counts: a thin region's UNRATED word prints its mean, so its figures too")
-    void unratedWindowCarriesCounts() {
-        BriefingWindow window = projectOne(thin(DisplayVerdict.UNRATED));
-
-        assertThat(window.worthItCount()).isEqualTo(1);
-        assertThat(window.placeCount()).isEqualTo(8);
-    }
-
-    @Test
-    @DisplayName("counts: a word that may not print the region's mean carries no figures either")
-    void ineligibleWordCarriesNoCounts() {
-        BriefingWindow window = projectOne(thin(DisplayVerdict.STAND_DOWN));
-
-        assertThat(window.verdict()).isEqualTo(DisplayVerdict.STAND_DOWN);
-        assertThat(window.worthItCount()).isNull();
-        assertThat(window.placeCount()).isNull();
-    }
-
-    /** A region below the sample gate, with one of eight places rated 4, wearing {@code verdict}. */
-    private static BriefingRegion thin(DisplayVerdict verdict) {
-        return regionWithSlots("Thin", ratedSlots(4), verdict, Confidence.LOW, "h")
-                .withMeanRating(4.0).withSampleSufficient(false).withPlaceCounts(1, 8);
     }
 
     private static BriefingWindow windowOf(BriefingRegion... regions) {

@@ -44,7 +44,7 @@ class ReachVerdictsControllerTest extends AbstractControllerTest {
                         "Bamburgh", 7L),
                 "Northumberland", null, null,
                 List.of(new ReachVerdictResponse.RegionVerdict("Northumberland", DisplayVerdict.WORTH_IT, 4.0,
-                null, null),
+                        null, null),
                         new ReachVerdictResponse.RegionVerdict("Lakes", DisplayVerdict.STAND_DOWN, null, null, null)));
         ReachVerdictResponse.Window poor = new ReachVerdictResponse.Window(
                 LocalDate.of(2026, 10, 1), TargetType.SUNSET, DisplayVerdict.AWAITING, null, null, null,

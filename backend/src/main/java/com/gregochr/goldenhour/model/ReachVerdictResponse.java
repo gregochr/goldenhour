@@ -78,8 +78,8 @@ public record ReachVerdictResponse(
      * @param earlyPromise   TRUE when the region whose word the window wears has an early, thin "Worth it"
      *                       ({@link BriefingRegion#earlyPromise}); null otherwise
      * @param worthItCount   the in-reach places of that region rated 4 or 5 ({@link BriefingRegion#worthItCount}),
-     *                       null exactly when {@code meanRating} is null or the region has no sky place
-     * @param placeCount     the in-reach sky places of that region, null exactly when {@code worthItCount} is
+     *                       null wherever {@code meanRating} is, and for a woods-only region
+     * @param placeCount     the in-reach places of that region, null exactly when {@code worthItCount} is
      */
     public record Window(
             LocalDate date,
@@ -196,8 +196,9 @@ public record ReachVerdictResponse(
      * @param regionName     the region's name, as the briefing names it
      * @param displayVerdict the region's verdict over its in-reach places
      * @param meanRating     the region's mean over them, or null when it carries none
-     * @param worthItCount   how many of its in-reach sky places are rated 4 or 5, or null
-     * @param placeCount     how many in-reach sky places it has, null exactly when {@code worthItCount} is
+     * @param worthItCount   how many of its in-reach places are rated 4 or 5; null on the same terms as
+     *                       {@link BriefingRegion#worthItCount}, so it can be null beside a served mean
+     * @param placeCount     how many in-reach places it has, null exactly when {@code worthItCount} is
      */
     public record RegionVerdict(
             String regionName,
