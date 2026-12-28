@@ -44,6 +44,8 @@ describe('the card memory', () => {
     expect(findControl(root, describeControl(one))).toBe(one);
     expect(findControl(root, { testId: 'gone', evId: null, label: 'Close' })).toBe(close);
     expect(findControl(root, { testId: 'gone', evId: null, label: null })).toBeNull();
+    expect(findControl(root, { testId: null, evId: null, label: 'Close' })).toBe(close);
+    expect(findControl(root, { testId: null, evId: null, label: 'Nobody' })).toBeNull();
   });
 });
 
