@@ -34,6 +34,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: auth.role }) }));
 import { getDailyBriefing } from '../api/briefingApi.js';
 import { ask, getAskSettings, getReady } from '../api/askApi.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 beforeEach(installAskConversationMocks);
 afterEach(removeAskConversationMocks);
@@ -199,7 +200,7 @@ describe('AskConversation — the picks', () => {
 
     const picks = screen.getByTestId('ask-picks');
     expect(within(picks).getByTestId('ask-pick-name-1')).toHaveTextContent('Whitby');
-    expect(within(picks).getByTestId('ask-pick-score-1')).toHaveTextContent('Worth it');
+    expect(within(picks).getByTestId('ask-pick-score-1')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
     expect(within(picks).getByTestId('ask-pick-drive-1')).toHaveTextContent('1h 35min');
     expect(within(picks).getByTestId('ask-pick-name-2')).toHaveTextContent('Saltburn');
     // Saltburn has no drive in the home map: unknown stays unknown.

@@ -6,6 +6,7 @@ import MapLegendPanel from '../components/map/MapLegendPanel.jsx';
 import { FIT_ROOM_PROPERTY } from '../hooks/useFitToFrame.js';
 import { picksNoteText } from '../utils/pickGeography.js';
 import { attrsOf, outlineOf } from './domPins.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 let mockStatus = { state: null, openSubRegions: null };
@@ -96,7 +97,7 @@ describe('MapLegendPanel: the panel\'s sections, in order', () => {
     expect(hand.querySelector('b').textContent).toBe('Zooming in');
     expect(hand.querySelector('.wf-legend-hand-txt').textContent).toBe('Zooming inregions giving way to places');
     const row = () => Array.from(screen.getByTestId('wf-legend-ramp').nextSibling.children, (n) => n.textContent);
-    expect(row()).toEqual(['1★ poor', '3★', '5★ worth it']);
+    expect(row()).toEqual([`1★ ${VERDICT_WORDS.STAND_DOWN.toLowerCase()}`, '3★', `5★ ${VERDICT_WORDS.WORTH_IT.toLowerCase()}`]);
     rerender(view({ variant: 'aurora' }));
     expect(row()).toEqual(['1★ dark sky, no show', '3★', '5★ bright aurora']);
     expect(screen.getByText('Colour = aurora rating').getAttribute('class')).toBe('wf-legend-ramp-label');

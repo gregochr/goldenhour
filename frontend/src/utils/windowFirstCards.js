@@ -5,6 +5,7 @@ import { buildWindowSpots, placesOf } from './windowFirstSpots.js';
 import { gateSpotsByOrigin } from './planOrigin.js';
 import { resolveRegionDisplay } from './tierUtils.js';
 import { eventName } from './dayNames.js';
+import { VERDICT_WORDS } from './verdictWords.js';
 import { windowTime } from './baseLight.js';
 
 /**
@@ -71,9 +72,7 @@ function eventTitle(targetType) {
  * Nothing clips. A future card face that narrows that column has to re-check this word.
  */
 export const VERDICT_LABEL = {
-  WORTH_IT: 'Worth it',
-  MAYBE: 'Maybe',
-  STAND_DOWN: 'Poor',
+  ...VERDICT_WORDS,
   // ⚠️ UNRATED (unrated-verdict-plan.md U2): the weather screen did not rule the window out and no
   // trustworthy rating has called it — a region whose rated sample fails the verdict sample gate,
   // or one with no rating at all, used to wear the triage pass as "Worth it"/"Maybe". It is NOT

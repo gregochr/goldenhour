@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildPanelRegionRows, shapedWindowPanelNote, shapedNoteLead, windowPanelNote,
 } from '../utils/mapDrilldown.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const DATE = '2026-01-15';
 
@@ -102,7 +103,7 @@ describe('shapedWindowPanelNote', () => {
     const note = shapedWindowPanelNote({ rows: rows(), leadRegion: 'The Yorkshire Dales' });
 
     expect(note).toBe(
-      'Best in the Yorkshire Dales, outside your sub-regions. In your sub-regions, Northumberland & Tyneside is Worth it too.',
+      `Best in the Yorkshire Dales, outside your sub-regions. In your sub-regions, Northumberland & Tyneside is ${VERDICT_WORDS.WORTH_IT} too.`,
     );
   });
 
@@ -111,7 +112,7 @@ describe('shapedWindowPanelNote', () => {
     const note = shapedWindowPanelNote({ rows: maybeOnly, leadRegion: 'The Yorkshire Dales' });
 
     expect(note).toBe(
-      'Best in the Yorkshire Dales, outside your sub-regions. In your sub-regions, the Lake District is Maybe.',
+      `Best in the Yorkshire Dales, outside your sub-regions. In your sub-regions, the Lake District is ${VERDICT_WORDS.MAYBE}.`,
     );
   });
 

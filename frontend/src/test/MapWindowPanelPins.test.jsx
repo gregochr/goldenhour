@@ -9,6 +9,7 @@ import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import {
   EVENT, regionRow, SHAPED_SOME, renderWith,
 } from './mapPanelPinKit.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const LAKES = regionRow('The Lakes');
 const NORTH = regionRow('North East', {
@@ -71,7 +72,7 @@ describe('MapWindowPanel pins: header', () => {
 
   it('adds nothing to a verdict with no scope', () => {
     panel({ verdict: { tier: 'WORTH_IT', scope: {} } });
-    expect(screen.getByTestId('wf-win-panel-verdict').textContent).toBe('Worth it');
+    expect(screen.getByTestId('wf-win-panel-verdict').textContent).toBe(VERDICT_WORDS.WORTH_IT);
   });
 
   it('names the close button and the dialog for the window', () => {
@@ -110,10 +111,10 @@ describe('MapWindowPanel pins: note, rows and empty line', () => {
   it('writes each row as its accessible name', () => {
     panel({ rows: [LAKES, NORTH, SHAPED_SOME, NONE_PICKED] });
     expect(screen.getAllByTestId('wf-win-panel-row').map((r) => r.textContent)).toEqual([
-      'The Lakes 1h 35min · 4 of 9 at 4★+ stars or better Worth it  5★ best stars, the best here',
-      'North East 0 of 3 at 4★+ stars or better Maybe not scored',
-      'Northumberland 4 of 9 at 4★+ stars or better · 3 more outside Worth it  5★ best stars, the best here',
-      'The Dales Outside your sub-regions · 2 places Worth it Pro',
+      `The Lakes 1h 35min · 4 of 9 at 4★+ stars or better ${VERDICT_WORDS.WORTH_IT}  5★ best stars, the best here`,
+      `North East 0 of 3 at 4★+ stars or better ${VERDICT_WORDS.MAYBE} not scored`,
+      `Northumberland 4 of 9 at 4★+ stars or better · 3 more outside ${VERDICT_WORDS.WORTH_IT}  5★ best stars, the best here`,
+      `The Dales Outside your sub-regions · 2 places ${VERDICT_WORDS.WORTH_IT} Pro`,
     ]);
   });
 

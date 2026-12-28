@@ -13,6 +13,7 @@ vi.mock('../components/subregions/SubRegionActions.jsx', () => ({
 }));
 
 import MapPhonePeekLayers from '../components/map/MapPhonePeekLayers.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 function layers(over = {}) {
   return {
@@ -88,7 +89,7 @@ describe('MapPhonePeekLayers Tide mode', () => {
 
   it('shows the Auto hint to a reader who can use the tide', () => {
     renderLayers();
-    expect(screen.getByTestId('wf-map-peek-tide-hint').textContent).toContain('Auto: shown when the light is Maybe');
+    expect(screen.getByTestId('wf-map-peek-tide-hint').textContent).toContain(`Auto: shown when the light is ${VERDICT_WORDS.MAYBE}`);
   });
 
   it('draws the segment bare, with no Pro pill, for a reader who can use the tide', () => {

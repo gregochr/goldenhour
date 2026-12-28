@@ -17,6 +17,7 @@ import {
   windowTopMeanOf,
   wornVerdictOf,
 } from '../utils/windowFirstCards.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /**
  * The named steps behind {@code buildWindowCards}, each with one case per branch.
@@ -492,13 +493,13 @@ describe('the verdict tables, loaded fresh', () => {
     vi.resetModules();
     const fresh = await import('../utils/windowFirstCards.js');
     expect(fresh.VERDICT_LABEL).toStrictEqual({
-      WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor', UNRATED: 'Too few rated', AWAITING: 'Not scored',
+      WORTH_IT: VERDICT_WORDS.WORTH_IT, MAYBE: VERDICT_WORDS.MAYBE, STAND_DOWN: VERDICT_WORDS.STAND_DOWN, UNRATED: 'Too few rated', AWAITING: 'Not scored',
     });
     expect(fresh.VERDICT_LABEL_SHORT).toStrictEqual({
-      WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor', UNRATED: 'Too few', AWAITING: 'Not scored',
+      WORTH_IT: VERDICT_WORDS.WORTH_IT, MAYBE: VERDICT_WORDS.MAYBE, STAND_DOWN: VERDICT_WORDS.STAND_DOWN, UNRATED: 'Too few', AWAITING: 'Not scored',
     });
     expect(fresh.SLOT_VERDICT_LABEL).toStrictEqual({
-      WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor', UNRATED: 'Not rated', AWAITING: 'Not scored',
+      WORTH_IT: VERDICT_WORDS.WORTH_IT, MAYBE: VERDICT_WORDS.MAYBE, STAND_DOWN: VERDICT_WORDS.STAND_DOWN, UNRATED: 'Not rated', AWAITING: 'Not scored',
     });
     expect(fresh.BLANKED_REASON_WORDS).toStrictEqual({
       STOOD_DOWN: { visible: 'unsettled', spoken: 'Too unsettled to forecast' },
@@ -672,7 +673,7 @@ describe('whole cards through buildWindowCards', () => {
       when: 'Sunset',
       time: '21:11',
       verdict: 'WORTH_IT',
-      verdictLabel: 'Worth it',
+      verdictLabel: VERDICT_WORDS.WORTH_IT,
       bestRating: 4,
       topMeanRating: 3.5,
       verdictMean: 3.5,
@@ -735,7 +736,7 @@ describe('whole cards through buildWindowCards', () => {
       when: 'Sunset',
       time: '21:11',
       verdict: 'MAYBE',
-      verdictLabel: 'Maybe',
+      verdictLabel: VERDICT_WORDS.MAYBE,
       bestRating: 4,
       topMeanRating: 2.8,
       verdictMean: 2.5,

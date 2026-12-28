@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import AskPickCard from '../components/ask/AskPickCard.jsx';
 import { buildPickCards } from '../utils/askModel.js';
 import { briefing, pick, ROSEBERRY, SALTBURN, WHITBY } from './askFixtures.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /** A real card from the real join — the component is only ever handed these. */
 const cardFor = (over = {}, reach = new Map([[WHITBY, { driveMinutes: 95 }]])) => (
@@ -20,7 +21,7 @@ describe('AskPickCard — the three lines', () => {
     expect(score).toHaveAttribute('data-tier', 'WORTH_IT');
     // The VISIBLE star: the text a sighted reader sees, apart from the screen-reader-only ", 5 stars".
     expect(within(score).getByText('5★')).toHaveAttribute('aria-hidden', 'true');
-    expect(score).toHaveTextContent(/^Worth it/);
+    expect(score).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}`));
   });
 
   it('line 2: the event badge, the UK day and time, the HOME drive and the tide', () => {

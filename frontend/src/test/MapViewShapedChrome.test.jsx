@@ -26,6 +26,7 @@ import { planMapHandoff } from '../utils/mapHandoff.js';
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 async function renderMap({ leadOutside = false, ...props } = {}) {
   let result;
@@ -203,7 +204,7 @@ describe('MapView, shaped chrome — the window panel', () => {
     openPanel();
 
     expect(screen.getByTestId('wf-win-panel-note')).toHaveTextContent(
-      'Best in the Lakes, outside your sub-regions. In your sub-regions, North East is Maybe.',
+      `Best in the Lakes, outside your sub-regions. In your sub-regions, North East is ${VERDICT_WORDS.MAYBE}.`,
     );
     // The lead outside the picks still ranks below the region the reader holds.
     expect(screen.getAllByTestId('wf-win-panel-row').map((r) => r.dataset.region)).toEqual(['North East', 'The Lakes']);

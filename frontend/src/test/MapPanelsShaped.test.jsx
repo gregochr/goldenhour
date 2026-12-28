@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import MapRegionPanel from '../components/map/MapRegionPanel.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const ROW = {
   id: 'solar:2026-10-28:SUNRISE', kind: 'solar', eventType: 'SUNRISE', label: 'Wed 28 sunrise', time: '07:43', confidence: 'high',
@@ -55,7 +56,7 @@ describe('MapWindowPanel — a shaped body', () => {
     const row = rowOf('The Yorkshire Dales');
 
     expect(within(row).getByTestId('wf-win-panel-stat')).toHaveTextContent('Outside your sub-regions · 62 places');
-    expect(within(row).getByTestId('wf-win-panel-word')).toHaveTextContent(/worth it/i);
+    expect(within(row).getByTestId('wf-win-panel-word')).toHaveTextContent(new RegExp(VERDICT_WORDS.WORTH_IT, 'i'));
     const best = within(row).getByTestId('wf-win-panel-best');
     expect(within(best).getByText('Pro')).toHaveClass('wf-lens-pro');
     expect(best.textContent).toBe('Pro');

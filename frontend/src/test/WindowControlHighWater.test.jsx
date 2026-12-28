@@ -11,6 +11,7 @@ import WindowControl, { KindChip } from '../components/map/WindowControl.jsx';
 import { MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
 import BigSeasLine from '../components/map/BigSeasLine.jsx';
 import { readAppCss } from './appCss.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const FRI = '2026-10-23';
 
@@ -48,7 +49,7 @@ describe('WindowControl: the High-water pill', () => {
     // Even if a verdict were keyed to the row, the neutral cell never carries a tier or the verdict cell.
     expect(word).not.toHaveAttribute('data-tier');
     expect(within(pill).queryByTestId('wf-win-verdict')).toBeNull();
-    expect(pill.textContent).not.toMatch(/★|Worth it|Not scored/i);
+    expect(pill.textContent).not.toMatch(new RegExp(`★|${VERDICT_WORDS.WORTH_IT}|Not scored`, 'i'));
   });
 
   it('its accessible name is its content: no "not scored yet" claim of the night rows', () => {
@@ -126,7 +127,7 @@ describe('MapPeekWindowsSection: the phone list row', () => {
     expect(cell.querySelector('[aria-hidden="true"]')).not.toBeNull();
     expect(hwRow.querySelector('.sr-only').textContent).toBe(', big seas');
     expect(hwRow).toHaveAccessibleName(/High water\s*Tomorrow, big seas/);
-    expect(hwRow.textContent).not.toMatch(/★ best|Worth it/);
+    expect(hwRow.textContent).not.toMatch(new RegExp(`★ best|${VERDICT_WORDS.WORTH_IT}`));
   });
 });
 

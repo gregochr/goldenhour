@@ -9,6 +9,7 @@ import {
   prevDescribedBy, prevLabel, rowAt, rowTopicIcons, scoreCellKind, showEarlierGroup, splitDayGroups, statusText,
   stepLabel, stepName, stepTarget, topicSlotCount, verdictAt, verdictOfRow, windowPosition, withPropDefaults,
 } from '../components/map/windowControlModel.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const SUNRISE = { id: 'a', kind: 'solar', eventType: 'SUNRISE', date: '2026-09-02', label: 'Today SUNRISE' };
 const SUNSET = { id: 'b', kind: 'solar', eventType: 'SUNSET', date: '2026-09-02', label: 'Today SUNSET' };
@@ -211,11 +212,11 @@ describe('stepLabel and stepName', () => {
   });
 
   it('carries the verdict word', () => {
-    expect(stepLabel('Next event', { tier: 'WORTH_IT' })).toBe('Next event, Worth it');
+    expect(stepLabel('Next event', { tier: 'WORTH_IT' })).toBe(`Next event, ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   it('carries the scope after the word, spoken in full', () => {
-    expect(stepLabel('Next event', { tier: 'MAYBE', scope: { tierMinutes: 45 } })).toBe('Next event, Maybe, within 45 min');
+    expect(stepLabel('Next event', { tier: 'MAYBE', scope: { tierMinutes: 45 } })).toBe(`Next event, ${VERDICT_WORDS.MAYBE}, within 45 min`);
   });
 
   it('is the bare base for a tier with no word', () => {
@@ -231,9 +232,9 @@ describe('stepLabel and stepName', () => {
   });
 
   it('carries the neighbour verdict', () => {
-    expect(stepName('Next event', 0, false, events, verdicts)).toBe('Next event, Worth it');
-    expect(stepName('Next event', 2, false, events, verdicts)).toBe('Next event, Maybe, within 45 min');
-    expect(stepName('Next event', 3, false, events, verdicts)).toBe('Next event, Poor');
+    expect(stepName('Next event', 0, false, events, verdicts)).toBe(`Next event, ${VERDICT_WORDS.WORTH_IT}`);
+    expect(stepName('Next event', 2, false, events, verdicts)).toBe(`Next event, ${VERDICT_WORDS.MAYBE}, within 45 min`);
+    expect(stepName('Next event', 3, false, events, verdicts)).toBe(`Next event, ${VERDICT_WORDS.STAND_DOWN}`);
   });
 
   it('is the bare base for an index outside the list', () => {
@@ -401,7 +402,7 @@ describe('prevLabel and prevDescribedBy', () => {
   it('names the neighbour otherwise', () => {
     expect(prevLabel({
       prevLoads: false, olderDayLabel: 'Thu 13', activeIndex: 1, atStart: false, events, verdicts,
-    })).toBe('Previous event, Worth it');
+    })).toBe(`Previous event, ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   it('is the bare base when disabled', () => {
