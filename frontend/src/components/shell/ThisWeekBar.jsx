@@ -2,7 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import GuideLink from '../guide/GuideLink.jsx';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
-import MarkedRating from '../map/MarkedRating.jsx';
+import MarkedRating from '../shared/MarkedRating.jsx';
 import { THIS_WEEK_HEADING, THIS_WEEK_HEADING_ID } from '../../utils/screenSections.js';
 
 /**

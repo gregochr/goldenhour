@@ -423,7 +423,7 @@ VerdictReadout.propTypes = {
  * the shape this project has already had to fix once ("the setting appeared to do nothing").
  *
  * <p>Both belong to <em>reach</em> and neither has a rating twin, because nothing about the floor
- * expires: the {@code Any rating} chip is its own reset and is on screen whenever the floor is. On a desktop they
+ * expires: the rating filter's {@code Any} chip is its own reset and is on screen whenever the floor is. On a desktop they
  * sit between the two groups rather than inside the first; on a phone they follow both disclosure buttons (and wrap
  * onto a row of their own only while one is showing).
  *

@@ -260,7 +260,7 @@ function ratingConflict({ list, floorId, minRating, limitMinutes, reachMeasured 
  *                                    {@code WindowFirstBriefingContext}); defaults to asking the cards' spots,
  *                                    for a caller with no context
  * @param {string}  args.floorId      the active rating floor's id
- * @param {?number} args.minRating    that floor's threshold, null for "Any rating"
+ * @param {?number} args.minRating    that floor's threshold, null for "Any"
  * @returns {?{id: string, line: {lead: string, text: string, action: ?object, announce: string}}}
  */
 export function buildPlanConflict({

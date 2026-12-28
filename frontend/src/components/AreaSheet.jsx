@@ -4,7 +4,7 @@ import Modal from './shared/Modal.jsx';
 import FavouriteToggle, { FavouriteUpsell, useFavouriteUpsell } from './shared/FavouriteToggle.jsx';
 import { buildAreaSheet } from '../utils/areaFind.js';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
-import MarkedRating from './map/MarkedRating.jsx';
+import MarkedRating from './shared/MarkedRating.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 import Facts from './shared/Facts.jsx';
 

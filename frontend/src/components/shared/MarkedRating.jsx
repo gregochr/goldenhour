@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
-import RatingMark from './RatingMark.jsx';
-import RatingText from './RatingText.jsx';
+import RatingMark from '../map/RatingMark.jsx';
+import RatingText from '../map/RatingText.jsx';
 import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 

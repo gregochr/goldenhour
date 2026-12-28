@@ -7,7 +7,7 @@ import useHintLatch from '../hooks/useHintLatch.js';
 import { QUIET_BELOW, placesRows, windowOfRow } from '../utils/placesRows.js';
 import { YOUR_PLACES } from '../utils/favourites.js';
 import BookmarkMark from './shared/BookmarkMark.jsx';
-import MarkedRating from './map/MarkedRating.jsx';
+import MarkedRating from './shared/MarkedRating.jsx';
 import { NOTHING_BETTER } from '../utils/verdictWords.js';
 import { FavouriteUpsell, upsellEscape, useFavouriteUpsell } from './shared/FavouriteToggle.jsx';
 import CloseButton from './shared/CloseButton.jsx';

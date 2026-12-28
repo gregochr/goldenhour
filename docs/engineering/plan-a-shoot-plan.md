@@ -4,6 +4,9 @@ Status: **planned 2026-12-27; P1 (the server), P2 and P3 built**. Pro and Admin 
 in `docs/design/plan-a-shoot/`, which still say "Shortlist". Where a picture and this plan differ, **this plan wins**.
 Builds on `forecast-moved-plan.md`; whose card merged in #2725. Example places are invented.
 
+**2026-12-28 (`verdict-words-plan.md` phase 4):** the page and the strip say ratings in words, not stars. What counts as
+a change is a change of state or word, a Standout gained or lost included; where this plan says a change of stars, read that.
+
 ## 1. What it is
 
 A photographer choosing between a few places for one sunrise or sunset marks them on the card. Before they would leave, the

@@ -119,7 +119,7 @@ export function writeStoredRatingFloorId(floorId) {
  * comment for why that is the opposite of {@code gateSpotsByReach}'s rule and meant to be.
  *
  * @param {Array} spots ordered descriptors from {@code buildWindowSpots}
- * @param {?number} minRating the active floor's threshold, or null for "Any rating"
+ * @param {?number} minRating the active floor's threshold, or null for "Any"
  * @returns {Array} the spots that pass, in the order they arrived
  */
 export function gateSpotsByRating(spots, minRating) {
