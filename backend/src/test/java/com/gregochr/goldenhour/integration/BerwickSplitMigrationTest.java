@@ -117,9 +117,26 @@ class BerwickSplitMigrationTest {
                 + ", now() FROM app_user WHERE username = 'reader'");
     }
 
+    /** Every row of the locations and of each child table the script could write, as text. */
     private static String snapshot(Statement st) throws SQLException {
-        return String.join("\n", strings(st, "SELECT l::text || ' ' || coalesce(m.area_id::text, '-') "
-                + "FROM locations l LEFT JOIN location_sub_region m ON m.location_id = l.id ORDER BY l.id"));
+        StringBuilder out = new StringBuilder();
+        for (String table : List.of("locations", "location_sub_region", "location_location_type",
+                "location_solar_event_type", "location_tide_type", "location_alias", "user_drive_time",
+                "region_drive_time")) {
+            out.append(table).append('\n');
+            strings(st, "SELECT t::text FROM " + table + " t ORDER BY t::text")
+                    .forEach(row -> out.append(row).append('\n'));
+        }
+        return out.toString();
+    }
+
+    private static String aliases(Statement st, long location) throws SQLException {
+        return String.join(",", strings(st, "SELECT alias FROM location_alias WHERE location_id = " + location
+                + " ORDER BY alias"));
+    }
+
+    private static long bridgesCount(Statement st) throws SQLException {
+        return count(st, "SELECT count(*) FROM locations WHERE name = " + quoted(BRIDGES));
     }
 
     @ParameterizedTest
@@ -149,6 +166,7 @@ class BerwickSplitMigrationTest {
             assertThat(count(st, "SELECT count(*) FROM user_favourite WHERE location_id = " + id)).isOne();
             assertThat(count(st, "SELECT count(*) FROM user_drive_time WHERE location_id = " + id)).isZero();
             assertThat(count(st, "SELECT count(*) FROM region_drive_time WHERE location_id = " + id)).isZero();
+            assertThat(aliases(st, id)).isEqualTo(spelling);
         }
     }
 
@@ -157,7 +175,8 @@ class BerwickSplitMigrationTest {
     void addsTheBridges() throws SQLException {
         migrateTo("247");
         try (Connection c = connect(); Statement st = c.createStatement()) {
-            plantBerwick(st, OLD);
+            long pier = plantBerwick(st, OLD);
+            st.executeUpdate("UPDATE locations SET sky_brightness_sqm = 20.5 WHERE id = " + pier);
         }
 
         migrateTo("248");
@@ -166,11 +185,12 @@ class BerwickSplitMigrationTest {
             long id = count(st, "SELECT id FROM locations WHERE name = " + quoted(BRIDGES));
             assertThat(one(st, "SELECT concat_ws('|', l.lat, l.lon, r.name, l.enabled, l.is_coastal_tidal, "
                     + "l.overlooks_water, l.mist_prone, l.consecutive_failures, "
-                    + "num_nulls(l.grid_lat, l.grid_lng, l.elevation_m, l.bortle_class, "
+                    + "num_nulls(l.grid_lat, l.grid_lng, l.elevation_m, "
                     + "l.shore_normal_bearing_degrees, l.effective_fetch_metres, l.avg_shelf_depth_metres, "
-                    + "l.drive_point_name, l.tide_lat)) FROM locations l JOIN regions r ON r.id = l.region_id "
+                    + "l.drive_point_name, l.tide_lat), l.bortle_class, l.sky_brightness_sqm) "
+                    + "FROM locations l JOIN regions r ON r.id = l.region_id "
                     + "WHERE l.id = " + id))
-                    .isEqualTo("55.7688|-2.0049|" + NT + "|t|f|f|f|0|9");
+                    .isEqualTo("55.7688|-2.0049|" + NT + "|t|f|f|f|0|8|4|20.5");
             assertThat(strings(st, "SELECT location_type FROM location_location_type WHERE location_id = " + id))
                     .containsExactly("LANDSCAPE");
             assertThat(strings(st, "SELECT solar_event_type FROM location_solar_event_type WHERE location_id = "
@@ -317,6 +337,152 @@ class BerwickSplitMigrationTest {
             String before = snapshot(st);
             st.execute(sql);
             assertThat(snapshot(st)).isEqualTo(before);
+        }
+    }
+
+    @Test
+    @DisplayName("a town row with no region is given the northern one, under its older name, with the bridges")
+    void regionlessRowTakesTheNorthernRegion() throws SQLException {
+        migrateTo("247");
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            st.executeUpdate("INSERT INTO locations (name, lat, lon) VALUES (" + quoted(OLD) + ", 55.77, -2.0)");
+            st.executeUpdate("UPDATE regions SET name = 'Northumberland' WHERE name = " + quoted(NT));
+        }
+
+        migrateTo("248");
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            assertThat(strings(st, "SELECT r.name FROM locations l JOIN regions r ON r.id = l.region_id "
+                    + "WHERE l.name IN (" + quoted(PIER) + ", " + quoted(BRIDGES) + ")"))
+                    .containsExactly("Northumberland", "Northumberland");
+        }
+    }
+
+    @Test
+    @DisplayName("a town row moved to another region keeps it, and the bridges follow it there")
+    void bridgesFollowThePiersOwnRegion() throws SQLException {
+        migrateTo("247");
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            long id = plantBerwick(st, OLD);
+            st.executeUpdate("UPDATE locations SET region_id = (SELECT id FROM regions "
+                    + "WHERE name = 'The Lake District') WHERE id = " + id);
+        }
+
+        migrateTo("248");
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            assertThat(strings(st, "SELECT DISTINCT r.name FROM locations l JOIN regions r ON r.id = l.region_id "
+                    + "WHERE l.name IN (" + quoted(PIER) + ", " + quoted(BRIDGES) + ")"))
+                    .containsExactly("The Lake District");
+            assertThat(count(st, "SELECT count(*) FROM location_sub_region m JOIN locations l "
+                    + "ON l.id = m.location_id WHERE l.name = " + quoted(BRIDGES))).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a renamed sub-region is found through the town row's own membership")
+    void renamedSubRegionIsFoundThroughThePier() throws SQLException {
+        migrateTo("247");
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            plantBerwick(st, OLD);
+            st.executeUpdate("UPDATE area SET name = 'North Tip' WHERE name = 'Berwick & Holy Island'");
+        }
+
+        migrateTo("248");
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            assertThat(one(st, "SELECT a.name FROM location_sub_region m JOIN area a ON a.id = m.area_id "
+                    + "JOIN locations l ON l.id = m.location_id WHERE l.name = " + quoted(BRIDGES)))
+                    .isEqualTo("North Tip");
+        }
+    }
+
+    @Test
+    @DisplayName("in a switched-off region the bridges are switched off")
+    void switchedOffRegionGivesSwitchedOffBridges() throws SQLException {
+        migrateTo("247");
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            plantBerwick(st, OLD);
+            st.executeUpdate("UPDATE regions SET enabled = FALSE WHERE name = " + quoted(NT));
+        }
+
+        migrateTo("248");
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            assertThat(one(st, "SELECT concat(enabled) FROM locations WHERE name = " + quoted(BRIDGES)))
+                    .isEqualTo("f");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "INSERT INTO location_alias (location_id, alias) SELECT id, 'berwick upon tweed' FROM locations "
+                + "WHERE name = 'Elsewhere'",
+        "INSERT INTO area (name) VALUES ('Tweed')",
+        "UPDATE locations SET name = 'Berwick upon Tweed!' WHERE name = 'Elsewhere'"
+    })
+    @DisplayName("the old name is not added as an alias when another alias, area or location holds it")
+    void clashingOldNameIsNotAdded(String clash) throws SQLException {
+        migrateTo("247");
+        long id;
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            id = plantBerwick(st, OLD);
+            // Far from Berwick, so it is not itself a candidate town row.
+            plant(st, "Elsewhere", 54.5, -2.0);
+            st.executeUpdate(clash);
+        }
+
+        migrateTo("248");
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            assertThat(one(st, "SELECT name FROM locations WHERE id = " + id)).isEqualTo(PIER);
+            assertThat(aliases(st, id)).isEmpty();
+            assertThat(bridgesCount(st)).isOne();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "INSERT INTO location_alias (location_id, alias) SELECT id, 'berwick bridges' FROM locations "
+                + "WHERE name = 'Berwick Pier & Lighthouse' OR name = 'Berwick-Upon-Tweed'",
+        "INSERT INTO area (name) VALUES ('Berwick Bridges')",
+        "INSERT INTO area_alias (area_id, alias) SELECT id, 'Berwick Bridges' FROM area "
+                + "WHERE name = 'Berwick & Holy Island'"
+    })
+    @DisplayName("the bridges are not added when the app would refuse the name; the pier still moves")
+    void bridgesNameClashSkipsTheBridges(String clash) throws SQLException {
+        migrateTo("247");
+        long id;
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            id = plantBerwick(st, OLD);
+            st.executeUpdate(clash);
+        }
+
+        migrateTo("248");
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            assertThat(one(st, "SELECT name FROM locations WHERE id = " + id)).isEqualTo(PIER);
+            assertThat(bridgesCount(st)).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a pier name already held as an alias elsewhere does not stop the split")
+    void pierNameClashStillRenames() throws SQLException {
+        migrateTo("247");
+        long id;
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            id = plantBerwick(st, OLD);
+            long other = plant(st, "Elsewhere", 54.5, -2.0);
+            st.executeUpdate("INSERT INTO location_alias (location_id, alias) VALUES (" + other + ", "
+                    + quoted(PIER) + ")");
+        }
+
+        migrateTo("248");
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            assertThat(one(st, "SELECT name FROM locations WHERE id = " + id)).isEqualTo(PIER);
+            assertThat(bridgesCount(st)).isOne();
         }
     }
 

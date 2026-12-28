@@ -21,21 +21,39 @@
 --   4. neither                           -> nothing changes (a database built from migrations alone, or a
 --                                           spelling this file does not know: WARNING).
 --
+-- The two new names are also checked as NameNamespaceGuard would: against location aliases and named areas
+-- (and sub-regions). Either clash raises a WARNING naming it. The pier is still renamed: the clash only makes
+-- Ask ambiguous, and leaving the town row in place would lose the split the owner asked for. The bridges are
+-- NOT inserted: the admin UI would refuse to create that place, and a migration should not make one the app
+-- forbids. The owner clears the clash and adds it by hand.
+--
 -- What follows the move is what LocationService.update does for a moved pin, and no more:
 --   * grid_lat / grid_lng cleared (the nightly grid_cell_backfill job or a briefing build refills them);
 --   * with no drive point, the pin is the routing point, so the stored drive times are deleted and
 --     drive_target_changed_at is stamped. With a drive point (typed by hand, kept) they still describe it;
 --   * tide_extreme rows stay: the app re-reads WorldTides on a tide point change, which SQL cannot do, and
 --     it keeps tides stored for a point under 2 km away; the weekly refresh replaces the forward window;
+--   * the old name is kept as an alias of the pier (the one thing added to an admin rename), unless the
+--     admin UI would refuse that alias;
 --   * a rename has no cascade. Name-keyed rows (cached_evaluation and daily_briefing_cache JSON,
 --     forecast_run_disposition, evaluation_delta_log, stability_snapshot) keep the old name, as after an
 --     admin rename.
 -- Elevation, Bortle, drive point, parking spots, access note, tide point and valley floor are left alone.
 --
 -- The new row is a river spot in the tidal estuary, about a kilometre in from the pier: LANDSCAPE, sunrise and
--- sunset, no tide preference (the app only allows one on a SEASCAPE) and is_coastal_tidal FALSE with no
+-- sunset, the pier's Bortle class and sky brightness (about a kilometre away, the same lightpollutionmap
+-- reading; without a Bortle class it is left out of the night features and no schedule fills one), no tide
+-- preference (the app only allows one on a SEASCAPE) and is_coastal_tidal FALSE with no
 -- surge parameters, which are open-sea figures. overlooks_water is FALSE: V86 does not count a river.
--- elevation_m, bortle_class and the grid cell are NULL rather than guessed.
+-- elevation_m and the grid cell are NULL rather than guessed.
+--
+-- Both places share one region: the pier's own, or, only when it has none, the northern region by name, which
+-- the pier is then given too (not when that would leave a switched-on place in a switched-off region).
+
+-- PlaceNames.words as one string: lower case, apostrophes dropped, other runs of punctuation one space.
+CREATE FUNCTION pg_temp.v248_fold(t TEXT) RETURNS TEXT LANGUAGE sql IMMUTABLE AS $f$
+    SELECT btrim(regexp_replace(lower(replace(replace(t, '''', ''), '’', '')), '[^[:alnum:]]+', ' ', 'g'))
+$f$;
 
 DO $$
 DECLARE
@@ -46,15 +64,21 @@ DECLARE
     pier_ids     BIGINT[];
     bridge_count INTEGER;
     anchor       locations%ROWTYPE;
-    north_region BIGINT;
+    v_region     BIGINT;
+    old_fold     TEXT;
+    clash        TEXT;
     sub_area     BIGINT;
     bridges_id   BIGINT;
 BEGIN
     CREATE TEMP TABLE v248_name ON COMMIT DROP AS
-    SELECT id, lat, lon,
-           btrim(regexp_replace(lower(replace(replace(name, '''', ''), '’', '')),
-                                '[^[:alnum:]]+', ' ', 'g')) AS folded
+    SELECT id, name, lat, lon, pg_temp.v248_fold(name) AS folded
     FROM locations;
+
+    -- Every name of a named area or sub-region.
+    CREATE TEMP TABLE v248_area ON COMMIT DROP AS
+    SELECT name, pg_temp.v248_fold(name) AS folded FROM area
+    UNION ALL
+    SELECT alias, pg_temp.v248_fold(alias) FROM area_alias;
 
     SELECT array_agg(id ORDER BY id) INTO source_ids
     FROM v248_name
@@ -92,6 +116,20 @@ BEGIN
     SELECT * INTO anchor FROM locations WHERE id = COALESCE(source_ids[1], pier_ids[1]);
 
     IF source_ids IS NOT NULL THEN
+        -- A location alias equal to the new name (not the row's own), or an area name inside it.
+        SELECT string_agg(c.what, ', ') INTO clash FROM (
+            SELECT 'location alias "' || alias || '"' AS what FROM location_alias
+            WHERE location_id <> anchor.id AND pg_temp.v248_fold(alias) = pg_temp.v248_fold(pier_name)
+            UNION ALL
+            SELECT 'named area "' || name || '"' FROM v248_area
+            WHERE folded <> ''
+              AND position(' ' || folded || ' ' IN ' ' || pg_temp.v248_fold(pier_name) || ' ') > 0
+        ) c;
+        IF clash IS NOT NULL THEN
+            RAISE WARNING 'V248: "%" clashes with %; renamed anyway. Clear the clash in the admin UI.',
+                pier_name, clash;
+        END IF;
+
         UPDATE locations
         SET name = pier_name, lat = 55.7656, lon = -1.9888, grid_lat = NULL, grid_lng = NULL
         WHERE id = anchor.id;
@@ -104,23 +142,44 @@ BEGIN
         END IF;
         RAISE NOTICE 'V248: location % renamed from "%" to "%" and moved from %, %.',
             anchor.id, anchor.name, pier_name, anchor.lat, anchor.lon;
+
+        -- Keep the old name findable, under the rules of LocationAliasService: at most 80 characters, not
+        -- already a name of any location (this one's aliases included) and containing no area name.
+        old_fold := pg_temp.v248_fold(anchor.name);
+        IF length(btrim(anchor.name)) <= 80
+                AND NOT EXISTS (SELECT 1 FROM locations
+                                WHERE id <> anchor.id AND pg_temp.v248_fold(name) = old_fold)
+                AND NOT EXISTS (SELECT 1 FROM location_alias WHERE pg_temp.v248_fold(alias) = old_fold)
+                AND NOT EXISTS (SELECT 1 FROM v248_area
+                                WHERE folded <> ''
+                                  AND position(' ' || folded || ' ' IN ' ' || old_fold || ' ') > 0) THEN
+            INSERT INTO location_alias (location_id, alias) VALUES (anchor.id, btrim(anchor.name));
+        ELSE
+            RAISE NOTICE 'V248: "%" not added as an alias of location %; it is already in use as a name.',
+                anchor.name, anchor.id;
+        END IF;
     END IF;
 
-    -- The northern region under any of the names a database may hold (V137); else the pier's own region.
-    SELECT id INTO north_region FROM regions WHERE name = 'Northumberland & Tyneside';
-    IF north_region IS NULL AND (SELECT count(*) FROM regions
-            WHERE name IN ('Northumberland', 'North East England')) = 1 THEN
-        SELECT id INTO north_region FROM regions WHERE name IN ('Northumberland', 'North East England');
+    -- The pier's own region; only when it has none, the northern one under any name a database may hold (V137).
+    v_region := anchor.region_id;
+    IF v_region IS NULL THEN
+        SELECT id INTO v_region FROM regions WHERE name = 'Northumberland & Tyneside';
+        IF v_region IS NULL AND (SELECT count(*) FROM regions
+                WHERE name IN ('Northumberland', 'North East England')) = 1 THEN
+            SELECT id INTO v_region FROM regions WHERE name IN ('Northumberland', 'North East England');
+        END IF;
+        UPDATE locations SET region_id = v_region
+        WHERE id = anchor.id
+          AND (NOT enabled OR COALESCE((SELECT enabled FROM regions WHERE id = v_region), TRUE));
     END IF;
-    north_region := COALESCE(north_region, anchor.region_id);
 
     -- Berwick & Holy Island; if it has been renamed, the pier's own sub-region when that is in the region.
     SELECT id INTO sub_area FROM area
-    WHERE kind = 'SUB_REGION' AND name = 'Berwick & Holy Island' AND region_id = north_region;
+    WHERE kind = 'SUB_REGION' AND name = 'Berwick & Holy Island' AND region_id = v_region;
     IF sub_area IS NULL THEN
         SELECT a.id INTO sub_area
         FROM location_sub_region m JOIN area a ON a.id = m.area_id
-        WHERE m.location_id = anchor.id AND a.region_id = north_region;
+        WHERE m.location_id = anchor.id AND a.region_id = v_region;
     END IF;
 
     -- A pier row that somehow has no sub-region gets one, only where the region matches. Never reassigned.
@@ -134,12 +193,29 @@ BEGIN
         RETURN;
     END IF;
 
+    -- What the admin UI would refuse for a new place: a location alias equal to the name, or an area name in it.
+    SELECT string_agg(c.what, ', ') INTO clash FROM (
+        SELECT 'location alias "' || alias || '" of location ' || location_id AS what FROM location_alias
+        WHERE pg_temp.v248_fold(alias) = pg_temp.v248_fold(bridges_name)
+        UNION ALL
+        SELECT 'named area "' || name || '"' FROM v248_area
+        WHERE folded <> ''
+          AND position(' ' || folded || ' ' IN ' ' || pg_temp.v248_fold(bridges_name) || ' ') > 0
+    ) c;
+    IF clash IS NOT NULL THEN
+        RAISE WARNING 'V248: "%" NOT added: it clashes with %. Clear that and add the place by hand.',
+            bridges_name, clash;
+        RETURN;
+    END IF;
+
     -- Switched on only if the row it comes from is, and never in a switched-off region.
     INSERT INTO locations (name, lat, lon, region_id, enabled, is_coastal_tidal, overlooks_water,
-                           consecutive_failures, created_at, drive_target_changed_at)
-    VALUES (bridges_name, 55.7688, -2.0049, north_region,
-            anchor.enabled AND COALESCE((SELECT enabled FROM regions WHERE id = north_region), TRUE),
-            FALSE, FALSE, 0, now_utc, now_utc)
+                           consecutive_failures, created_at, drive_target_changed_at,
+                           bortle_class, sky_brightness_sqm)
+    VALUES (bridges_name, 55.7688, -2.0049, v_region,
+            anchor.enabled AND COALESCE((SELECT enabled FROM regions WHERE id = v_region), TRUE),
+            FALSE, FALSE, 0, now_utc, now_utc,
+            anchor.bortle_class, anchor.sky_brightness_sqm)
     RETURNING id INTO bridges_id;
 
     INSERT INTO location_location_type (location_id, location_type) VALUES (bridges_id, 'LANDSCAPE');
@@ -155,3 +231,5 @@ BEGIN
     RAISE NOTICE 'V248: added "%" as location %.', bridges_name, bridges_id;
 END
 $$;
+
+DROP FUNCTION pg_temp.v248_fold(TEXT);
