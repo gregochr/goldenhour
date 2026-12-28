@@ -10,7 +10,7 @@ function textLines(element) {
   const lines = [];
   for (let node = texts.nextNode(); node; node = texts.nextNode()) {
     range.selectNodeContents(node);
-    lines.push(...Array.from(range.getClientRects?.() ?? []).filter((line) => line.height > 1));
+    lines.push(...Array.from(range.getClientRects()).filter((line) => line.height > 1));
   }
   return lines;
 }
@@ -48,8 +48,8 @@ export function useCutMark() {
       const edge = box.getBoundingClientRect().bottom;
       box.querySelectorAll(PROSE).forEach((element) => markProse(element, edge));
     };
-    const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(mark) : null;
-    const watch = () => [box, ...box.children].forEach((element) => sizes?.observe(element));
+    const sizes = new ResizeObserver(mark);
+    const watch = () => [box, ...box.children].forEach((element) => sizes.observe(element));
     // Content that arrives without this component rendering (a warning answered late) is watched too.
     const content = new MutationObserver(() => {
       watch();
@@ -61,7 +61,7 @@ export function useCutMark() {
     box.addEventListener('scroll', mark);
     return () => {
       box.removeEventListener('scroll', mark);
-      sizes?.disconnect();
+      sizes.disconnect();
       content.disconnect();
     };
   });

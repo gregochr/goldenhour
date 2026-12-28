@@ -56,6 +56,9 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
+// jsdom lays no text out, so it has no line boxes to hand back.
+if (typeof Range !== 'undefined') Range.prototype.getClientRects ??= () => [];
+
 // Always "no match" — i.e. the desktop branch, a coarse/hover-less pointer — which is what tests that
 // render a component without saying otherwise mean. jsdom older than 31.2 had no matchMedia at all
 // (components reaching for a media query, e.g. useIsMobile, threw on first render); 31.2 ships a real
