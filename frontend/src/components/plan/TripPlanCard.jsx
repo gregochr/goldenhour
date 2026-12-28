@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import MovedGraph from '../map/place/MovedGraph.jsx';
-import { RatingPill } from '../map/place/PlaceVerdict.jsx';
+import RatingPill from '../map/place/RatingPill.jsx';
 import { graphName } from '../../utils/movedWords.js';
 
 /** The pill, or the words for a place with no star. */

@@ -12,7 +12,7 @@ import { rampFor } from '../../utils/scoreRamp.js';
 export default function MarkKey() {
   const ramp = rampFor(useTheme());
   return (
-    <div data-testid="wf-legend-marks" className="wf-legend-ground">
+    <div data-testid="wf-legend-marks" className="wf-legend-ground wf-legend-marks">
       {MARK_KEY.map(({ rating, label }) => (
         <span key={label} className="wf-legend-ground-item">
           <RatingMark rating={rating} words color={ramp.hex(rating)} />

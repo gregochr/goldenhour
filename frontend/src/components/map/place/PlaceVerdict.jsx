@@ -3,22 +3,10 @@ import PropTypes from 'prop-types';
 import { rampFor } from '../../../utils/scoreRamp.js';
 import { useTheme } from '../../../hooks/useTheme.js';
 import { verdictWord } from '../../../utils/verdictWord.js';
-import { readableInkOn } from '../../../utils/windowFirstSpots.js';
 import { kindClass, verdictWhen } from '../../../utils/placeCard.js';
 import { ratingFace, speaksWords } from '../../../utils/ratingFace.js';
 import RatingMark from '../RatingMark.jsx';
-
-/** The map's rating pill: the star, or in words the verdict, on the ramp in a readable ink. */
-export function RatingPill({ rating, words = false }) {
-  const fill = rampFor(useTheme()).hex(rating);
-  return (
-    <span className="wf-callout-verdict-score" style={{ background: fill, color: readableInkOn(fill) }}>
-      {words ? verdictWord(rating) : `${rating}★`}
-    </span>
-  );
-}
-
-RatingPill.propTypes = { rating: PropTypes.number.isRequired, words: PropTypes.bool };
+import RatingPill from './RatingPill.jsx';
 
 /**
  * A rated window's verdict. In words the pill says it, with the Standout mark beside it at 5; on a night and a past
