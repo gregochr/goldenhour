@@ -12,11 +12,12 @@ import java.util.regex.Pattern;
  * The one sentence the engine adds when {@code rank_spots} paired the lead with a companion (a favourite of the
  * reader's that ranks lower, a place the lead only edged on a star, or a place rated higher elsewhere) and the
  * model's summary left the companion out. The sentence is built only from served fields (the companion's name and
- * rating, the lead's name), so it adds no pick and no figure the tools did not return.
+ * rating, the lead's name), so it adds no pick and no figure the tools did not return. The rating is said in
+ * {@link AskVerdictWords}: a 4 and a 5 differ only by the Standout mark, which the phrase carries.
  *
  * <p>It is appended only when the answer's first pick is the stored lead (so an answer about another window, a
  * named area or another call is left alone), when the summary does not already name the companion with its own
- * star in one sentence, and when the result stays within both the word cap and the code-point cap. The model's
+ * rating in one sentence, and when the result stays within both the word cap and the code-point cap. The model's
  * text is never truncated to make room.
  */
 final class AskCompanionLine {
@@ -24,6 +25,14 @@ final class AskCompanionLine {
     /** Words that say a tied companion is level with the lead. */
     private static final Pattern SAME_WORDS = Pattern.compile("\\b(same|equal|tie|also|both|as well)",
             Pattern.CASE_INSENSITIVE);
+
+    /** "Both" before the companion's name says a tie too ("Both Amble and Bamburgh are ..."). */
+    private static final Pattern BOTH = Pattern.compile("\\bboth\\b", Pattern.CASE_INSENSITIVE);
+
+    /** Refuses a "Worth it" that the Standout mark follows, however it is punctuated: that is a 5, not a 4. */
+    private static final String NOT_A_STANDOUT =
+            "(?![\\s,:(\\[\\u2013\\u2014-]*(?:(?:and|with)\\s+)?(?:(?:a|an|the)\\s+)?"
+                    + AskVerdictWords.STANDOUT + "\\b)";
 
     /** Whitespace runs, for counting words. */
     private static final Pattern SPACES = Pattern.compile("\\s+");
@@ -87,23 +96,23 @@ final class AskCompanionLine {
     static String sentence(CompanionPairing pairing) {
         SpotInfo companion = pairing.companion();
         String name = companion.name();
-        int stars = companion.rating();
+        String rating = AskVerdictWords.phrase(companion.rating());
         return switch (pairing.companionKind()) {
-            case YOUR_FAVOURITE -> name + ", your favourite, is " + stars + "★.";
-            case TIED -> name + " also scores " + stars + "★, the same as " + pairing.lead().name() + ".";
-            case HIGHER_ELSEWHERE -> name + " scores higher, at " + stars + "★.";
+            case YOUR_FAVOURITE -> name + ", your favourite, is rated " + rating + ".";
+            case TIED -> name + " is also rated " + rating + ", the same as " + pairing.lead().name() + ".";
+            case HIGHER_ELSEWHERE -> name + " scores higher: " + rating + ".";
         };
     }
 
     /**
-     * Whether one sentence of the summary names the companion and gives its own star (and, for a tie, says it is
+     * Whether one sentence of the summary names the companion and gives its own rating (and, for a tie, says it is
      * level). The name is found first, then the sentence runs from there to the next sentence end; a full stop
      * inside the name ("St. Mary's Lighthouse") is part of the name, so it never ends the sentence early.
      */
     private static boolean alreadyNamed(String summary, CompanionPairing pairing) {
         String needle = pairing.companion().name().toLowerCase(Locale.ROOT);
         String lower = summary.toLowerCase(Locale.ROOT);
-        Pattern star = Pattern.compile("(?<!\\d)" + pairing.companion().rating() + "\\s?★");
+        Pattern rated = ratingGiven(pairing.companion().rating());
         int from = 0;
         while (true) {
             int at = lower.indexOf(needle, from);
@@ -114,12 +123,41 @@ final class AskCompanionLine {
             Matcher end = SENTENCE_END.matcher(summary);
             int stop = end.find(nameEnd) ? end.end() : summary.length();
             String sentence = summary.substring(at, stop);
-            if (star.matcher(sentence).find() && (pairing.companionKind() != AskTools.CompanionKind.TIED
-                    || SAME_WORDS.matcher(sentence).find())) {
+            if (rated.matcher(sentence).find() && (pairing.companionKind() != AskTools.CompanionKind.TIED
+                    || saysTied(summary, at, sentence))) {
                 return true;
             }
             from = nameEnd;
         }
+    }
+
+    /**
+     * Whether a tie is said: by a same-words clause from the name on, or by "Both" earlier in the name's sentence.
+     *
+     * @param nameAt   where the companion's name starts in the summary
+     * @param fromName the rest of that sentence, from the name
+     */
+    private static boolean saysTied(String summary, int nameAt, String fromName) {
+        Matcher end = SENTENCE_END.matcher(summary).region(0, nameAt);
+        int start = 0;
+        while (end.find()) {
+            start = end.end();
+        }
+        return SAME_WORDS.matcher(fromName).find() || BOTH.matcher(summary.substring(start, nameAt)).find();
+    }
+
+    /**
+     * What counts as a summary having given this rating: its word, or the star figure, which the model is told not
+     * to write but may. A 5 needs the Standout mark, and a 4 is "Worth it" without it. "Maybe" and "Poor" count
+     * only as capitalised, since "maybe an hour away" is ordinary English and not a rating.
+     */
+    private static Pattern ratingGiven(int rating) {
+        String word = switch (rating) {
+            case 5 -> "(?i:" + AskVerdictWords.STANDOUT + ")";
+            case 4 -> "(?i:" + AskVerdictWords.WORTH_IT + NOT_A_STANDOUT + ")";
+            default -> AskVerdictWords.phrase(rating);
+        };
+        return Pattern.compile("\\b" + word + "\\b|(?<!\\d)" + rating + "\\s?★");
     }
 
     private static boolean endsSentence(String text) {

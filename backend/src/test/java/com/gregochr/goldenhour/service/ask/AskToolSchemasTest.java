@@ -104,7 +104,7 @@ class AskToolSchemasTest {
     @DisplayName("rank_spots' description names Red Sky and Golden Hour for a typed conversation; the user-less "
             + "text is the unchanged original")
     void rankSpotsDescriptionNamesTheLightFiguresOnlyWithAUser() {
-        String base = "The spots worth going to, best first: only places rated 3 stars or better, never a wood. "
+        String base = "The spots worth going to, best first: only places rated 3 or better, never a wood. "
                 + "Every pick in your answer must be a locationId and windowId this tool returned.";
         String typedText = base + " Each spot also has its Red Sky and Golden Hour (0-100).";
 
@@ -358,8 +358,8 @@ class AskToolSchemasTest {
             String picks = property(tool(tools, AskToolSchemas.SUBMIT_ANSWER), "picks").get("description")
                     .asText();
 
-            assertThat(list).contains("spread of its ratings").contains("the count at each star")
-                    .contains("how many are rated 4★ or better (gameOn)").contains("regions holding such a place")
+            assertThat(list).contains("spread of its ratings").contains("the count at each rating")
+                    .contains("how many are rated 4 or better (gameOn)").contains("regions holding such a place")
                     .contains("ruled out by the weather (stoodDown) or not scored").contains("BEST BET / ALSO GOOD");
             assertThat(picks).startsWith("Up to three different spots").contains("fewer is fine")
                     .doesNotContain("Two or three");

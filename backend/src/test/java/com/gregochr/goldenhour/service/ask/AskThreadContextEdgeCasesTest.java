@@ -121,7 +121,7 @@ class AskThreadContextEdgeCasesTest {
 
         assertThat(context.fact().picks()).containsExactly(new Pair(1L, SUNSET));
         assertThat(context.exchanges().getFirst().pickLines()).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset · 4★");
+                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset · rated 4");
     }
 
     @Test

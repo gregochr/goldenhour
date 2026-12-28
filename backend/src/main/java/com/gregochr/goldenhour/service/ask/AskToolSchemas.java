@@ -96,8 +96,8 @@ public final class AskToolSchemas {
     private static Tool listWindows(boolean withUser) {
         String base =
                 "Lists the upcoming sunrise and sunset windows, with the forecast's verdict, best "
-                        + "rating, the spread of its ratings (rated count, the count at each star, how "
-                        + "many are rated 4★ or better (gameOn), the regions holding such a place, and the "
+                        + "rating, the spread of its ratings (rated count, the count at each rating, how "
+                        + "many are rated 4 or better (gameOn), the regions holding such a place, and the "
                         + "regions ruled out by the weather (stoodDown) or not scored) "
                         + "and its own BEST BET / ALSO GOOD pick for each, then the night windows "
                         + "(tonight's and tomorrow night's astro, and aurora where the reader may see it). "
@@ -138,7 +138,7 @@ public final class AskToolSchemas {
         }
         props.put("limit", m("type", "integer", "minimum", 1, "maximum", AskTools.MAX_SPOTS,
                 "description", "How many spots, at most " + AskTools.MAX_SPOTS + "."));
-        String base = "The spots worth going to, best first: only places rated 3 stars or better, never a "
+        String base = "The spots worth going to, best first: only places rated 3 or better, never a "
                 + "wood. Every pick in your answer must be a locationId and windowId this "
                 + "tool returned.";
         String lightFigures = " Each spot also has its Red Sky and Golden Hour (0-100).";
