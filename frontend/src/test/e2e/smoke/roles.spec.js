@@ -79,7 +79,7 @@ test.describe('LITE reader', () => {
     await page.getByTestId('wf-heat-bestbets-upsell-dismiss').click();
     await expect(page.getByTestId('wf-heat-bestbets-upsell-popover')).toHaveCount(0);
 
-    // The card of a place INSIDE the picks: "Scores and the why".
+    // The card of a place INSIDE the picks: "The sky and the why".
     await openMapView(page);
     await visibleChips(page).first().click();
     const scores = page.getByTestId('wf-scores-upsell-trigger');

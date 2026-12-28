@@ -5,6 +5,7 @@ import MapPlaceActions from './MapPlaceActions.jsx';
 import Chevron from '../shared/Chevron.jsx';
 import SheetMore from './SheetMore.jsx';
 import { focusAtTop } from '../../utils/focusAtTop.js';
+import { useCutMark } from '../../hooks/useCutMark.js';
 
 /** The toggle's words; "More" alone when the access note's signpost shares its row. */
 function toggleWords(expanded, signpost) {
@@ -43,22 +44,7 @@ export default function SheetBody({
     if (target !== scrollRef.current && target !== bodyRef.current) return;
     memory.write(locKey, { scroll: target.scrollTop });
   };
-  // Marked while there is more of the first view's middle below, which is when the compact shape fades its last line.
-  // ⚠️ The mark may only paint: a rule that changed the box's size would flip the mark back and loop the renders.
-  const firstRef = useRef(null);
-  useLayoutEffect(() => {
-    const node = firstRef.current;
-    // Past a few px: a hit area overhanging the last line is not a cut.
-    const mark = () => node.toggleAttribute('data-cut', node.scrollHeight - node.scrollTop - node.clientHeight > 4);
-    mark();
-    node.addEventListener('scroll', mark);
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(mark) : null;
-    observer?.observe(node);
-    return () => {
-      node.removeEventListener('scroll', mark);
-      observer?.disconnect();
-    };
-  });
+  const firstRef = useCutMark();
   // Runs before the card's focus rescue (a MutationObserver) looks for the signpost that has just gone.
   useLayoutEffect(() => {
     if (!expanded || !jumpRef.current || !noteTitle) return;

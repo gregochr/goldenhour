@@ -3885,8 +3885,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   flex-direction: column;
   gap: 8px;
   /* Never under 340px: at 320x568 a 55% sheet (250px) clips the go link under the head, and at 300px a go link of
-     three lines (a walk to say) squeezed the verdict row out of the first view (measured). */
-  max-height: max(55%, 340px);
+     three lines (a walk to say) squeezed the verdict row out of the first view (measured). `--wf-psheet-roomy`, set
+     below, raises it, and every other floor of the sheet reads it, so that no view is capped under the first. */
+  max-height: max(55%, var(--wf-psheet-roomy, 340px));
   padding: 0 13px 8px;
   border-top: 1px solid var(--color-line);
   border-radius: var(--r-panel) var(--r-panel) 0 0;
@@ -3896,14 +3897,15 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
-/* A weather warning under the Pro words takes more: at the 340px cap a three-line go link left the warning chip below
-   the first view (measured at 320x640 and 390x664). map.css's split rules weigh the same, load later and so still win. */
-.wf-psheet:where(:not([data-view='full'], [data-compact]):has([data-testid="map-callout-scores"])):has([data-testid="map-callout-warnings"]) {
-  max-height: max(55%, 380px);
+/* A warning or a clashing why under the Pro words takes more: at 340px a phone 640px tall showed none or one line of
+   them. No higher than 380px, which leaves 129px of map at 320x640. */
+.wf-psheet:where(:not([data-compact]):has([data-testid="map-callout-scores"])):has(:where(.wf-psheet-first)
+  :is([data-testid="map-callout-warnings"], [data-testid="map-callout-reason"], [data-testid="map-callout-bestbet"])) {
+  --wf-psheet-roomy: 380px;
 }
 .wf-psheet[data-view='full'] {
   /* Never less than the first view's cap: with warning rows up on a short phone, "More" shrank the sheet. */
-  max-height: max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), 55%, 340px);
+  max-height: max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), 55%, var(--wf-psheet-roomy, 340px));
 }
 /* Everything but the body is rigid: the squeeze of a capped sheet lands on the body alone. */
 .wf-psheet > :not(.wf-callout-body) {

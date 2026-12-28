@@ -36,7 +36,10 @@ function panToClear(map, place) {
   if (card.getAttribute('data-variant') === 'panel') clear.x = box.left - frame.left;
   else if (card.getAttribute('data-view') === 'full') {
     const split = sheetShape(window.innerWidth, window.innerHeight) === 'split' ? window.innerHeight : 0;
-    const floor = card.querySelector('[data-testid="map-callout-warnings"]') ? SHEET_FIRST_VIEW_MIN : SPLIT_FIRST_VIEW_MIN;
+    // The stylesheet raises the floor under some first views (`--wf-psheet-roomy`).
+    const roomy = Number.parseFloat(getComputedStyle(card).getPropertyValue('--wf-psheet-roomy'));
+    const warned = card.querySelector('[data-testid="map-callout-warnings"]');
+    const floor = roomy || (warned ? SHEET_FIRST_VIEW_MIN : SPLIT_FIRST_VIEW_MIN);
     clear.y = size.y - sheetCover(size.y, restingPeek(container), 0, split, floor);
   } else clear.y = box.top - frame.top;
   const by = placeSheetPan({
