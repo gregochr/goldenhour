@@ -241,8 +241,12 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   (`topicIndex`) by exact type and label, over all matches, and kept only when a match names the place in
   `locationNames`, or when there is no match or a match lists no places. Place, not region: two places in one region
   can differ. Accepted: the backend narrows inversion (the day's strongest tier) and bluebell (the top two regions)
-  lists, so a lesser qualifying place loses that topic on its card, as in the map's topic marks), the written why as a paragraph or the best-bet section, the Pro `ScoreBar`s (Red Sky, Golden Hour, `tide` in a
-  flat `--color-tide` with the served `fitPhrase` under it; Lite gets one `ProUpsellDoor`), light times, the eclipse
+  lists, so a lesser qualifying place loses that topic on its card, as in the map's topic marks), the written why as a paragraph or the best-bet section, the Pro words (`PlaceScores`, no bars or numbers,
+  `verdict-words-plan.md` R4, R5: one line `Red Sky Strong · Golden Hour Moderate`, cut at 4 and 3 on the colour
+  scale by `scoreWord`, and one `Tide Good`/`Off` from the served `tideGood` with the served `fitPhrase` whole on it,
+  nothing where unknown; Lite gets one `ProUpsellDoor`). Where `scoresClash` holds (a Poor place with a Strong word,
+  a Worth it place with both Weak) the place's own summary is drawn in the first view instead, directly after any
+  warning, and nowhere else (R7; never the region's gloss, and a Lite reader has no words to clash). Then light times, the eclipse
   line, one conditions box (the sky symbol and word only for rain, showers, drizzle, sleet, snow, thunder, fog or mist,
   then one weather line from the slot and the served detail badges; the detail is fetched
   only while the box is mounted; no line is held for the badges, most windows having none) and the stamp `Forecast 22 Dec 05:04` from the score row's

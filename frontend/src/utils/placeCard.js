@@ -11,6 +11,8 @@ import { SKY_LABEL, WET_SKIES } from './skyCondition.js';
 import { AWAY_STATE_LABEL } from './windowFirstStrip.js';
 import { NIGHT_RETRY_LINE } from './mapCallout.js';
 import { CONFIDENCE_TIERS } from './confidenceUtils.js';
+import { scoreWord, verdictWord } from './verdictWord.js';
+import { SCORE_WORDS, VERDICT_WORDS } from './verdictWords.js';
 
 /**
  * The skies the conditions box names: weather a reader dresses or decides by. The cloud ladder is left out, because
@@ -168,6 +170,20 @@ export function buildPlaceCells(args) {
   });
   const bestId = bestCellId(cells);
   return cells.map((c) => ({ ...c, best: c.row.id === bestId }));
+}
+
+/**
+ * Whether the card's two sky words seem to argue with its verdict (verdict-words-plan.md R7): a Poor place with a
+ * Strong Red Sky or Golden Hour, or a Worth it place where both are Weak.
+ *
+ * @param {object} figures the printed rating and the two served 0 to 100 scores, each possibly null
+ * @returns {boolean}
+ */
+export function scoresClash({ rating, fiery, golden }) {
+  const verdict = verdictWord(rating);
+  const words = [scoreWord(fiery, 'fiery'), scoreWord(golden, 'golden')];
+  if (verdict === VERDICT_WORDS.STAND_DOWN) return words.includes(SCORE_WORDS.STRONG);
+  return verdict === VERDICT_WORDS.WORTH_IT && words.every((word) => word === SCORE_WORDS.WEAK);
 }
 
 /** What lifted the star: water that is good but not timed to the light makes no claim about the light. */

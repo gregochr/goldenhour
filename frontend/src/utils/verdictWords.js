@@ -1,10 +1,16 @@
 /**
- * The overall verdict words and every sentence built from them (docs/engineering/verdict-words-plan.md, R14), so
+ * The verdict words, the place card's sky and tide words, and every sentence built from them (docs/engineering/verdict-words-plan.md, R14), so
  * that renaming a word is one edit here. The public guide repeats the words; `landingGuideKeys.test.js` fails when
  * the two differ.
  *
  * <p>Imports nothing, and must stay that way: `verdictWord.js` reads it and may not reach `d3-geo`.
  */
+
+/** The place card's Red Sky and Golden Hour words, best first. */
+export const SCORE_WORDS = Object.freeze({ STRONG: 'Strong', MODERATE: 'Moderate', WEAK: 'Weak' });
+
+/** The place card's tide words. */
+export const TIDE_WORDS = Object.freeze({ GOOD: 'Good', OFF: 'Off' });
 
 /** Keyed by the served tier each word means. */
 export const VERDICT_WORDS = Object.freeze({

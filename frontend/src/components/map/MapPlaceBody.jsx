@@ -17,6 +17,7 @@ import PlaceOutside from './place/PlaceOutside.jsx';
 import { ComfortDays, ComfortSummary } from './place/PlaceHide.jsx';
 import { placeView } from './place/usePlaceView.js';
 import { placeCardPropTypes } from './place/placeCardPropTypes.js';
+import { tideWord } from '../../utils/verdictWord.js';
 
 /** The served geomagnetic alert levels, as the words the card prints. */
 const ALERT_LEVEL_WORDS = {
@@ -65,6 +66,16 @@ Notes.propTypes = {
   away: PropTypes.bool,
 };
 
+/** The written why, in whichever of the two views holds it (`view.reasonLeads`). */
+function Reason({ view }) {
+  if (view.isHide) return null;
+  return (
+    <PlaceReason ownReason={view.ownReason} regionReason={view.regionReason} region={view.region} pick={view.pick} />
+  );
+}
+
+Reason.propTypes = { view: PropTypes.object.isRequired };
+
 /** The window row and the verdict: what every first view opens with. */
 function Head({
   view, event, location, isDay, closeRef, onSelectEv, chipAlertNight, chipAlertLevel,
@@ -111,7 +122,7 @@ function Comfort({
 /** The outside-picks line and its button, the notes, the score breakdown and the topics, in the order each view takes. */
 function Extras({
   view, event, location, isDay, outsidePicks, highWaterLead, auroraAlertLevel, topicMarks, topicsFirst = false,
-  warnings = null, comfort = null,
+  mustShow = null, comfort = null,
 }) {
   const { breakdown } = view;
   const topics = <PlaceTopics badges={view.badges} marks={topicMarks} />;
@@ -119,7 +130,7 @@ function Extras({
     <>
       {topicsFirst && topics}
       {outsidePicks && <PlaceOutside location={location} hide={view.isHide} />}
-      {warnings}
+      {mustShow}
       <Notes
         event={event}
         isDay={isDay}
@@ -141,15 +152,21 @@ function Extras({
 
 /**
  * The card's first view: the window row, the verdict and what must show; then, except in the compact shape (where they
- * open the full view), the outside picks, the notes, the breakdown and the topics. Warnings stay in both.
+ * open the full view), the outside picks, the notes, the breakdown and the topics. Warnings stay in both, and so does a
+ * written why that the Pro words make necessary.
  */
 function Lead(props) {
-  const warnings = <Warnings event={props.event} state={props.state} />;
+  const mustShow = (
+    <>
+      <Warnings event={props.event} state={props.state} />
+      {props.view.reasonLeads && <Reason view={props.view} />}
+    </>
+  );
   if (props.compact) {
     return (
       <>
         <Head {...props} />
-        {warnings}
+        {mustShow}
         <Comfort {...props} />
       </>
     );
@@ -157,7 +174,7 @@ function Lead(props) {
   return (
     <>
       <Head {...props} />
-      <Extras {...props} warnings={warnings} comfort={<Comfort {...props} />} />
+      <Extras {...props} mustShow={mustShow} comfort={<Comfort {...props} />} />
     </>
   );
 }
@@ -175,7 +192,7 @@ Lead.propTypes = sectionPropTypes;
 Head.propTypes = sectionPropTypes;
 Comfort.propTypes = sectionPropTypes;
 Extras.propTypes = {
-  ...sectionPropTypes, topicsFirst: PropTypes.bool, warnings: PropTypes.node, comfort: PropTypes.node,
+  ...sectionPropTypes, topicsFirst: PropTypes.bool, mustShow: PropTypes.node, comfort: PropTypes.node,
 };
 
 /** "How was it?" for a past window, keyed on the selection so a new place or window starts a fresh block. */
@@ -238,9 +255,9 @@ function forecastRowOf(location, event) {
   return (event.eventType === 'SUNRISE' ? day?.sunrise : day?.sunset) ?? null;
 }
 
-/** Whether the card prints the Tide match subline, which then is the tide's one statement. */
+/** Whether the card's tide line carries the served phrase, which then is the tide's one statement. */
 function statesTide(tide) {
-  return tide?.tideMatch != null && Boolean(tide.fitPhrase);
+  return tideWord(tide?.good) != null && Boolean(tide.fitPhrase);
 }
 
 /** An ADMIN's access note (access-notes-plan A2), on any window not past; anyone else mounts nothing. */
@@ -301,14 +318,7 @@ function Rest(props) {
   return (
     <>
       <Moved {...props} />
-      {!view.isHide && (
-        <PlaceReason
-          ownReason={view.ownReason}
-          regionReason={view.regionReason}
-          region={view.region}
-          pick={view.pick}
-        />
-      )}
+      {!view.reasonLeads && <Reason view={view} />}
       <MovedSection event={event} state={state} />
       <PlaceScores fiery={view.fiery} golden={view.golden} tide={view.tide} locked={view.scoresLocked} />
       {view.showLight && <PlaceLight scoreEntry={view.scoreEntry} eventType={event.eventType} />}

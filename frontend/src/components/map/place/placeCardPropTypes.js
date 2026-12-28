@@ -58,8 +58,8 @@ export const placeCardPropTypes = {
   tideOnLight: PropTypes.shape({
     onTheLight: PropTypes.bool,
     aligned: PropTypes.bool,
+    good: PropTypes.bool,
     fitPhrase: PropTypes.string,
-    tideMatch: PropTypes.number,
     skyRating: PropTypes.number,
     slotRating: PropTypes.number,
   }),

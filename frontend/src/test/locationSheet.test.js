@@ -283,7 +283,6 @@ describe('buildTideAlignmentIndex', () => {
       direction: 'FALLING',
       shortfall: null,
       fitPhrase: 'high water, falling · HW 19:52 · 36m before sunset',
-      tideMatch: null,
       slotRating: null,
       skyRating: null,
     });
@@ -359,7 +358,6 @@ describe('buildTideAlignmentIndex', () => {
       direction: null,
       shortfall: null,
       fitPhrase: null,
-      tideMatch: null,
       slotRating: null,
       skyRating: null,
     });
@@ -650,7 +648,7 @@ describe('buildScoreIndex', () => {
   /**
    * Location-sheet superset plan, Phase 1: the two score bars ride the same index as `rating`, so
    * they take the same discard rule — an out-of-range or non-integer value never reaches
-   * `ScoreBar`, which clamps and would otherwise draw a bar for a number nothing produced.
+   * the card, which would otherwise word a reading nothing produced.
    */
   it('⚠️ discards a fierySky/goldenHour value outside 0–100 rather than displaying it', () => {
     // Band edges held constant on the OTHER axis (rating stays valid throughout) — the project's own

@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   bestCellId, buildPlaceCells, cellText, conditionsLine, forecastStamp, mergeTopics, placeRows, skyHeadline,
-  starBreakdown, unratedWordFor, verdictWhen, windowState,
+  scoresClash, starBreakdown, unratedWordFor, verdictWhen, windowState,
 } from '../utils/placeCard.js';
 
 const solar = (date, eventType, extra = {}) => ({
@@ -140,6 +140,24 @@ describe('bestCellId', () => {
     expect(bestCellId([cell('a', 5)])).toBeNull();
     expect(bestCellId([cell('a', 5, { past: true }), cell('b', 3)])).toBeNull();
     expect(bestCellId([cell('a', 5, { kind: 'astro' }), cell('b', 3), cell('c', 4)])).toBe('c');
+  });
+});
+
+describe('scoresClash', () => {
+  // Red Sky: Strong from 72, Weak under 55. Golden Hour: Strong from 74, Weak under 55.
+  it.each([
+    ['Poor with a Strong Red Sky', 2, 72, 20, true],
+    ['Poor with a Strong Golden Hour', 1, 20, 74, true],
+    ['Poor with neither Strong', 2, 71, 73, false],
+    ['Poor with no scores', 2, null, null, false],
+    ['Worth it with both Weak', 4, 54, 54, true],
+    ['Standout with both Weak', 5, 10, 10, true],
+    ['Worth it with one Moderate', 4, 55, 54, false],
+    ['Worth it with one score missing', 4, 20, null, false],
+    ['Maybe, whatever the words', 3, 90, 10, false],
+    ['no rating', null, 90, 90, false],
+  ])('%s', (_, rating, fiery, golden, clash) => {
+    expect(scoresClash({ rating, fiery, golden })).toBe(clash);
   });
 });
 

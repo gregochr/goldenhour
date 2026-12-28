@@ -207,6 +207,22 @@ describe('the two views', () => {
     expect(sheet()).toHaveAttribute('data-view', 'first');
   });
 
+  it('keeps a why that the sky words make necessary in the first view, once, through both views', async () => {
+    await mount({
+      rating: 2,
+      userRole: 'PRO_USER',
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: DATE, targetType: 'SUNSET', summary: 'Low cloud hides it.', goldenHourPotential: 90,
+      }]),
+    });
+    const why = () => screen.getByTestId('map-callout-reason');
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+    expect(why()).toHaveTextContent('Low cloud hides it.');
+    fireEvent.click(more());
+    expect(rest()).not.toContainElement(why());
+    expect(screen.getAllByTestId('map-callout-reason')).toHaveLength(1);
+  });
+
   it('moves focus from inside the rest to the grabber when it collapses', async () => {
     await mount();
     fireEvent.click(more());

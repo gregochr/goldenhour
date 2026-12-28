@@ -2,13 +2,18 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  VERDICT_WORDS, everyRegionPoorSentence, fieldKeyLabel, noNightVerdictSentence, regionsPoorSentence, tideAutoHint,
+  SCORE_WORDS, TIDE_WORDS, VERDICT_WORDS, everyRegionPoorSentence, fieldKeyLabel, noNightVerdictSentence, regionsPoorSentence, tideAutoHint,
 } from '../utils/verdictWords.js';
 
 describe('verdictWords', () => {
   // The one test that types the words: every other one reads them from the module.
   it('words the three verdicts, keyed by the served tier', () => {
     expect(VERDICT_WORDS).toStrictEqual({ WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor' });
+  });
+
+  it('words the sky scores and the tide', () => {
+    expect(SCORE_WORDS).toStrictEqual({ STRONG: 'Strong', MODERATE: 'Moderate', WEAK: 'Weak' });
+    expect(TIDE_WORDS).toStrictEqual({ GOOD: 'Good', OFF: 'Off' });
   });
 
   it('builds each sentence around them', () => {

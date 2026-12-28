@@ -137,11 +137,11 @@ export const ANCHORS = {
 
 /**
  * Maps a 0–100 metric reading onto the ramp's 1–5 score domain via {@link ANCHORS}'s frozen
- * piecewise table for the given metric, so a caller can compose
- * `ramp.hex(starFromScore(v, metric))` to colour a percentage-based reading on the same ramp as a
- * star rating. Returns a number, not a colour — the ramp's `hex` and `rgb` already take a
- * score, so this stays a pure domain mapping; the reference kernel's equivalent (`rampScore`)
- * composes the colour lookup in, this app keeps the two separate on purpose.
+ * piecewise table for the given metric, so a percentage-based reading can be judged on the ramp's
+ * own scale: {@code scoreWord} cuts its words there, so a word and a colour cannot disagree. Returns
+ * a number, not a colour — the ramp's `hex` and `rgb` already take a score, so this stays a pure
+ * domain mapping; the reference kernel's equivalent (`rampScore`) composes the colour lookup in,
+ * this app keeps the two separate on purpose.
  *
  * <p>⚠️ An unrecognised {@code metric} throws rather than silently falling back to `fiery`
  * (the reference kernel's `ANCHORS[metric] || ANCHORS.fiery`). The two tables disagree — at

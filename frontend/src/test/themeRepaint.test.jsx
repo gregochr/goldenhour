@@ -23,7 +23,6 @@ import { LIGHT_INK_BLOOM, LIGHT_SWATCH, LIGHT_VALUES, themeState } from './theme
 import { BANNER_PALETTE, paletteFor } from '../utils/palette.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { drawGeo, load } from '../utils/heatField.js';
-import ScoreBar from '../components/ScoreBar.jsx';
 import MapLegendPanel from '../components/map/MapLegendPanel.jsx';
 import FiltersPopover from '../components/map/FiltersPopover.jsx';
 import AuroraViewlineOverlay from '../components/AuroraViewlineOverlay.jsx';
@@ -51,14 +50,6 @@ function flipToLight(view, element) {
 }
 
 describe('the DOM ramp users repaint on a theme change', () => {
-  it('ScoreBar fills with the new ramp', () => {
-    const el = <ScoreBar label="Fiery" score={80} metric="fiery" testId="bar" />;
-    const view = render(el);
-    expect(view.container.innerHTML).not.toContain('rgb(17, 34, 51)');
-    flipToLight(view, el);
-    expect(view.container.innerHTML).toContain('rgb(17, 34, 51)');
-  });
-
   it('MapLegendPanel paints its bar from the new ramp', () => {
     const props = {
       open: true, onOpenChange: vi.fn(), handoverFraction: 0, ringsEnabled: false, onToggleRings: vi.fn(),

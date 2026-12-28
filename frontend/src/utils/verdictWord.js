@@ -1,4 +1,5 @@
-import { VERDICT_WORDS } from './verdictWords.js';
+import { starFromScore } from './scoreRamp.js';
+import { SCORE_WORDS, TIDE_WORDS, VERDICT_WORDS } from './verdictWords.js';
 
 /**
  * The per-location star's client-side verdict word — a near-leaf module, deliberately split out of
@@ -23,8 +24,9 @@ import { VERDICT_WORDS } from './verdictWords.js';
  * `lazy()` calls for the measurement and the full account.
  *
  * <p>The fix is this file: {@link verdictWord} now lives somewhere that cannot reach `heatField.js`
- * even by accident, because its one import, `verdictWords.js`, itself imports nothing, and there is
- * nothing else in the module for a future addition to sit next to that would create that edge.
+ * even by accident, because neither of its imports (`verdictWords.js`, which imports nothing, and
+ * `scoreRamp.js`, which imports only the palette) leads there, and there is nothing else in the module for a
+ * future addition to sit next to that would create that edge.
  * `MapCallout.jsx` imports directly from here.
  * `utils/mapLabels.js` re-exports the same three bindings so `MapLabels.jsx` (which
  * already pay for `d3-geo` for the heat-kernel/labelling code they DO use) need no import-path
@@ -60,4 +62,30 @@ export function verdictWord(rating) {
   if (rating >= WORTH_IT_THRESHOLD) return VERDICT_WORDS.WORTH_IT;
   if (rating >= MAYBE_THRESHOLD) return VERDICT_WORDS.MAYBE;
   return VERDICT_WORDS.STAND_DOWN;
+}
+
+/**
+ * A served 0 to 100 sky score as a word, cut on the map's own colour scale at 4 and at 3 (unrounded, so a word and
+ * the colour of the same figure cannot disagree).
+ *
+ * @param {?number} value the served score
+ * @param {'fiery'|'golden'} metric which scale it is on
+ * @returns {?string} one of {@link SCORE_WORDS}, or null when there is no score
+ */
+export function scoreWord(value, metric) {
+  if (!Number.isFinite(value)) return null;
+  const stars = starFromScore(value, metric);
+  if (stars >= 4) return SCORE_WORDS.STRONG;
+  return stars >= 3 ? SCORE_WORDS.MODERATE : SCORE_WORDS.WEAK;
+}
+
+/**
+ * The served tide verdict as a word.
+ *
+ * @param {?boolean} good the served {@code tideGood}
+ * @returns {?string} one of {@link TIDE_WORDS}, or null when the tide is unknown
+ */
+export function tideWord(good) {
+  if (good == null) return null;
+  return good ? TIDE_WORDS.GOOD : TIDE_WORDS.OFF;
 }
