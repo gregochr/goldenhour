@@ -355,6 +355,8 @@ MapLabels.propTypes = {
       ranks: PropTypes.arrayOf(PropTypes.number),
       /** With {@code ranks}: which of them is chosen, or null. */
       selectedRank: PropTypes.number,
+      /** The pick's own kind, not the window's on screen: its mark's ramp and Standout follow it. */
+      eventType: PropTypes.string,
     }),
   })).isRequired,
   homeCoords: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }),

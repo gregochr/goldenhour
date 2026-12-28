@@ -297,7 +297,7 @@ class AskPromptBuilderTest {
         assertThat(prompt).contains("call rank_night_spots")
                 .contains("\"Clear skies tonight\" is the astro cloud forecast, not the sunrise and sunset one")
                 .contains("before dawn is the night still running")
-                .contains("Never say an aurora is visible without an auroraStars figure")
+                .contains("Never rate or recommend a place for aurora without an auroraStars figure")
                 .contains("aurora ratings are a Pro feature, say so in one clause")
                 .contains("quotes the clearSky and Bortle facts")
                 .contains("astroWindowId for the sky, auroraWindowId for the northern lights");
@@ -491,7 +491,7 @@ class AskPromptBuilderTest {
                     .contains("In everything you write about a sunrise, a sunset or a night, give a rating in words, "
                             + "never as a star or a number: 5 is \"Worth it (Standout)\", 4 is \"Worth it\", 3 is "
                             + "\"Maybe\", 1 and 2 are \"Poor\".")
-                    .contains("An astroStars rating of 5 is only \"Worth it\", never Standout.")
+                    .contains("A 5 for an astro night (astroStars) is only \"Worth it\", never Standout.")
                     .contains("even when the question or an earlier answer uses stars.")
                     .contains("Counts of places are not ratings: keep those as figures.")
                     .contains("A rating says how good a place would be, never that aurora will be seen.")

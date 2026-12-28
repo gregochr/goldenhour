@@ -20,7 +20,7 @@ import {
   act, fireEvent, render, screen, waitFor,
 } from '@testing-library/react';
 import {
-  astroRow, nightPick, ownResponse, pick, SALTBURN, settings, WHITBY,
+  astroRow, auroraRow, nightPick, ownResponse, pick, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
 import { AskProvider } from '../context/AskContext.jsx';
 import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
@@ -32,8 +32,14 @@ import { ask, getAskSettings } from '../api/askApi.js';
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
+import { getAuroraForecastResults } from '../api/auroraApi.js';
 
 let fakeMap;
+vi.mock('../api/auroraApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
+}));
+
 let selectedDates;
 /** A parent that owns the date, as `App` does — a pick moves the window only if the parent follows. */
 function Harness({
@@ -471,6 +477,33 @@ describe('a NIGHT pick in the phone peek (docs/engineering/ask-night-plan.md §2
     expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Tonight, 20:40–05:10');
     await waitFor(() => expect(pickChips()).toHaveLength(1));
     expect(pickChips()[0]).toHaveAccessibleName('Pick 1, Saltburn, Mon night, Worth it, Tonight astro');
+  });
+
+  // The map is showing a sunset throughout: each chip's shape follows the pick's own kind, through every join.
+  it.each([
+    ['astro', 'ASTRO', 'worth-it'],
+    ['aurora', 'AURORA', 'standout'],
+  ])('marks an %s 5 on the map by its own kind while a sunset is on screen', async (kind, targetType, shape) => {
+    const place = { locationId: SALTBURN, locationName: 'Saltburn' };
+    getAstroAvailableDates.mockResolvedValue([TODAY]);
+    getAstroConditions.mockResolvedValue([astroRow({ ...place, stars: 5 })]);
+    getAuroraForecastResults.mockResolvedValue([auroraRow({ ...place, stars: 5 })]);
+    await renderMap();
+    await openAsk();
+    ask.mockResolvedValue(ownResponse({
+      picks: [nightPick({ ...place, targetType, windowId: `${TODAY}_${kind}`, ratingAtAnswer: 5 })],
+      events: [],
+      nightVersion: 'v1',
+    }));
+    await act(async () => { fireEvent.change(screen.getByTestId('ask-input'), { target: { value: 'Tonight?' } }); });
+    await act(async () => { fireEvent.submit(screen.getByTestId('ask-input-row')); });
+    await screen.findByTestId('ask-pick-1');
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunset/i);
+    await waitFor(() => expect(pickChips()).toHaveLength(1));
+    expect(pickChips()[0].querySelector('.wf-rmark')).toHaveAttribute('data-mark', shape);
+    expect(screen.getByTestId(`ask-pick-score-1-${kind === 'astro' ? 'sky' : 'aurora'}`).querySelector('.wf-rmark'))
+      .toHaveAttribute('data-mark', shape);
   });
 
   it('choosing the pick moves the map to the astro night, handed up to the parent as a night', async () => {

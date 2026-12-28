@@ -35,6 +35,7 @@ const PICK = (rank, over = {}) => ({
   verdict: 'WORTH_IT',
   label: `Pick ${rank}, Whitby, Sat AM, Worth it, Saturday sunrise`,
   selected: false,
+  eventType: 'SUNSET',
   ...over,
 });
 

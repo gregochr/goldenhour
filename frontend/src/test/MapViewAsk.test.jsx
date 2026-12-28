@@ -449,6 +449,7 @@ describe('picks on the map', () => {
       rating: 4,
       label: 'Pick 1, Near, Thursday sunrise, Worth it',
       selected: false,
+      eventType: 'SUNRISE',
     });
     // The spot's own rating stays the ACTIVE window's (5★ tonight): everything else reads it.
     expect(near.rating).toBe(5);
@@ -531,6 +532,7 @@ describe('picks on the map', () => {
         rating: 4,
         label: 'Ask picks 1, 2, Near, Thu AM, Worth it: Pick 1, Near, Thursday sunrise, Worth it; Pick 2, Near, Thursday sunset, Maybe',
         selected: false,
+        eventType: 'SUNRISE',
       });
     });
 
@@ -567,7 +569,7 @@ describe('picks on the map', () => {
       const far = askSpots().find((s) => s.name === 'Far');
       expect(far.askPick).toEqual({
         rank: 3, shortWindow: 'Thu AM', rating: 4,
-        label: 'Pick 3, Far, Thursday sunrise, Worth it', selected: false,
+        label: 'Pick 3, Far, Thursday sunrise, Worth it', selected: false, eventType: 'SUNRISE',
       });
     });
   });
@@ -883,7 +885,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
     getAstroAvailableDates.mockResolvedValue([TODAY]);
     await renderTab({
       askPicks: [pick({
-        targetType: 'ASTRO', eventType: 'ASTRO', shortWindow: 'Thu night', night: true, verdict: null, rating: 4,
+        eventType: 'ASTRO', shortWindow: 'Thu night', verdict: null, rating: 4,
         label: 'Pick 1, Near, Tonight astro, Worth it',
       })],
       askAnswerId: 1,

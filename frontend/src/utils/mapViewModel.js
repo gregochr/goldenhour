@@ -255,7 +255,7 @@ function askPickFor(loc, picks, askSelectedRank) {
     label: shown.label,
     selected: chosen !== undefined,
     // The pick's own kind, not the window's on screen: it chooses the mark's ramp and whether a 5 is Standout.
-    eventType: shown.targetType,
+    eventType: shown.eventType,
   };
   if (picks.length > 1) {
     askPick.ranks = picks.map((p) => p.rank);

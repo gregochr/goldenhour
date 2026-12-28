@@ -44,7 +44,7 @@ describe('a multi-rank chip', () => {
 });
 
 describe('a multi-rank chip’s accessible name', () => {
-  const facts = { ranks: [1, 2], shortWindow: 'Sat AM', rating: 5 };
+  const facts = { ranks: [1, 2], shortWindow: 'Sat AM', rating: 5, eventType: 'SUNRISE' };
 
   it('keeps the printed run together, then says a sunrise or sunset rating in words', () => {
     expect(multiRankLabel(facts, 'Whitby', ['Pick 1, x', 'Pick 2, y']))

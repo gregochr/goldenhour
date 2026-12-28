@@ -547,16 +547,20 @@ describe('hwEventSweep: no heat, no stand-down, no fetch, no light-window chrome
 });
 
 describe('hwEventSweep: nothing reads the row as a night', () => {
-  it('the Regions jump menu shows no region stars on it (control: an astro night of the same date does)', async () => {
+  it('the Regions jump menu shows no region rating on it (control: an astro night of the same date does)', async () => {
     getAstroAvailableDates.mockResolvedValue([FRI]);
     getAstroConditions.mockResolvedValue([{ locationName: SPOT.name, stars: 5 }]);
     await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
     await choose(`astro:${FRI}:ASTRO`);
     await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-chip')); });
-    expect(screen.getAllByTestId('wf-jump-row').map((r) => r.textContent).join(' ')).toMatch(/5★/);
+    const rowsSay = () => screen.getAllByTestId('wf-jump-row').map((r) => r.textContent).join(' ');
+    const rowMarks = () => screen.getAllByTestId('wf-jump-row').flatMap((r) => [...r.querySelectorAll('.wf-rmark')]);
+    expect(rowsSay()).toMatch(/Worth it/);
+    expect(rowMarks()).not.toHaveLength(0);
     await choose(HW_ID);
     await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-chip')); });
-    expect(screen.getAllByTestId('wf-jump-row').map((r) => r.textContent).join(' ')).not.toMatch(/★/);
+    expect(rowsSay()).not.toMatch(/★|Worth it|Standout|Maybe|Poor/);
+    expect(rowMarks()).toHaveLength(0);
   });
 
   it('a step between the row and a NIGHT resets the star floor like any solar to night step', async () => {

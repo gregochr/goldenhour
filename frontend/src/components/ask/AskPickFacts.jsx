@@ -1,8 +1,10 @@
 import PropTypes from 'prop-types';
 import MarkedRating from '../shared/MarkedRating.jsx';
-import RampMark from '../shared/RampMark.jsx';
 import TideWave from '../map/TideWave.jsx';
+import VerdictMark from '../map/VerdictMark.jsx';
+import { useTheme } from '../../hooks/useTheme.js';
 import { NIGHT_TYPE } from '../../utils/askNights.js';
+import { rampForKind } from '../../utils/kindRamp.js';
 import { ratingFace } from '../../utils/ratingFace.js';
 import { sentenceStart } from '../../utils/sentenceStart.js';
 import { matchState } from '../../utils/mapTideFit.js';
@@ -58,6 +60,7 @@ function nightScores(card) {
  * @param {string} props.testId the group's {@code data-testid}; each pill's is {@code `${testId}-sky|aurora`}
  */
 export function NightScore({ card, testId }) {
+  const theme = useTheme();
   const figures = nightScores(card);
   if (figures.length === 0) return null;
   return (
@@ -74,7 +77,11 @@ export function NightScore({ card, testId }) {
           >
             <span aria-hidden="true">
               {`${figure.word} `}
-              <RampMark rating={figure.rating} eventType={figure.eventType} />
+              <VerdictMark
+                rating={figure.rating}
+                color={rampForKind(figure.eventType, theme).hex(figure.rating)}
+                eventType={figure.eventType}
+              />
               {` ${face.text}`}
             </span>
             <span className="sr-only">{`${figure.spoken} ${face.spoken}`}</span>

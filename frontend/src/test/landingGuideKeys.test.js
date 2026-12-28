@@ -217,14 +217,15 @@ describe('the guide\'s verdict words (verdict-words-plan.md R14)', () => {
 describe('the public pages\' night words (night-words-plan.md N9, N10)', () => {
   const ui = (word) => `<span class="ui">${word}</span>`;
   const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
-  const promise = 'An aurora rating is about the place and the conditions there, not a promise that you\'ll see it.';
+  const promise = 'An aurora rating weighs how strong the display may be with the cloud, the moon and how dark the place is. '
+    + 'It\'s not a promise that you\'ll see it.';
   const because = 'because a clear, moonless night suits many places at once';
 
   it.each([
     ['guide/night-sky.html', `rated in the same words as a sunrise or sunset, ${ui(WORTH_IT)}, ${ui(MAYBE)} or ${ui(STAND_DOWN)}`],
     ['guide/night-sky.html', `On an aurora night the very best are marked ${ui(STANDOUT_WORD)}.`],
     ['guide/night-sky.html', `A dark-sky night stops at ${ui(WORTH_IT)}, with no ${ui(STANDOUT_WORD)}, ${because}.`],
-    ['guide/night-sky.html', `<span>${STAND_DOWN}, dark sky</span><span>${MAYBE}</span><span>${WORTH_IT}, aurora green</span>`],
+    ['guide/night-sky.html', `<span>${STAND_DOWN}</span><span>${MAYBE}</span><span>${WORTH_IT}</span>`],
     ['guide/night-sky.html', promise],
     ['guide/reading-the-forecast.html', `A dark-sky night stops at ${ui(WORTH_IT)}, with no ${ui(STANDOUT_WORD)}, ${because}.`],
     ['guide/reading-the-forecast.html', promise],

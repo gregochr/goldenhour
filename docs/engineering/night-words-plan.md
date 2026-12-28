@@ -21,7 +21,7 @@ Reviewed once before any code (2026-12-28); this is the corrected version.
   any night". An ended night is only ever the one still on screen, and it cannot be rated afterwards, so it keeps its words
   rather than changing under the reader. No `past` or `ended` flag is added to night rows.
 - **N2.** The four marks keep their shapes. A night's mark is coloured by its own kind: one helper (`rampForKind(eventType, theme)`)
-  replaces the solar `rampFor(theme)` in `PlaceWindowRow`, `RatingPill`, `RampMark`/`WordPill`, `WindowRowScore`, `PeekLaterCell`,
+  replaces the solar `rampFor(theme)` in `PlaceWindowRow`, `RatingPill`, `WordPill`, Ask's cards and map picks, `WindowRowScore`, `PeekLaterCell`,
   `RegionsJump`, `FiltersPopover` and `MarkKey`. The aurora ramp's pale end does not show on the light theme (1.1 to 1.7 to 1), so
   there the rim must carry the shape: every mark has fill or rim at 3 to 1 or better on `surface` and `chip` in both themes, and
   a test holds it. The place card's pill on an aurora night keeps the fill it has today.
