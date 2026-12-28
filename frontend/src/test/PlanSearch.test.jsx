@@ -286,28 +286,29 @@ describe('PlanSearch', () => {
       byName: new Map(),
     };
 
-    it('gives a window row the card\'s own best-in-reach word, and none where there is no pool', () => {
+    it('captions a window row\'s word as the best in reach, and none where there is no pool', () => {
       // `reachById` carries a measured drive, which is what licenses the caption — see the sibling
       // below for what happens without one.
       setup({ windows: RATED, reachById: new Map([[1, { driveMinutes: 40 }]]) });
       const [tonight, thursday] = screen.getAllByTestId('plan-search-row');
 
       expect(figureWord(tonight)).toBe('Worth it');
-      expect(within(tonight).getByText('in reach')).toBeInTheDocument();
+      expect(within(tonight).getByText('best in reach')).toBeInTheDocument();
       // ⚠️ Silence, never a placeholder: a window whose pool has nothing rated has no best to name,
       // and `bestReach` is null exactly there.
       expect(figureWord(thursday)).toBeNull();
     });
 
-    it('⚠️ keeps the word and drops "in reach" where no drive time exists to have gated it', () => {
+    it('⚠️ says "best place", not "in reach", where no drive time exists to have gated it', () => {
       // §6 clause 7, and the fourth surface in this arm to have carried the same claim. The caption
       // is the only word explaining the figure, so a false one is worse here than elsewhere: with no
-      // home postcode the pool was never gated and the star is simply the best rated place in scope.
+      // home postcode the pool was never gated and the star is simply the best place in scope.
       setup({ windows: RATED, reachById: new Map([[1, { driveMinutes: null }]]) });
       const [tonight] = screen.getAllByTestId('plan-search-row');
 
       expect(figureWord(tonight)).toBe('Worth it');
-      expect(within(tonight).queryByText('in reach')).toBeNull();
+      expect(within(tonight).queryByText(/in reach/)).toBeNull();
+      expect(within(tonight).getByText('best place')).toBeInTheDocument();
     });
 
     it('gives a location row its OWN best window, captioned with which window that is', () => {

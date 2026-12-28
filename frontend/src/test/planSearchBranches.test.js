@@ -54,16 +54,16 @@ describe('window rows', () => {
     const measured = new Map([[1, { driveMinutes: 30 }]]);
     const unmeasured = new Map([[1, { driveMinutes: null }], [2, null]]);
     expect(rowsOf(buildSearchGroups('', { windows, reachById: measured }), 'windows')[0].figure)
-      .toEqual({ rating: 4, caption: 'in reach' });
+      .toEqual({ rating: 4, caption: 'best in reach' });
     expect(rowsOf(buildSearchGroups('', { windows, reachById: unmeasured }), 'windows')[0].figure)
-      .toEqual({ rating: 4, caption: null });
+      .toEqual({ rating: 4, caption: 'best place' });
     expect(rowsOf(buildSearchGroups('', { windows }), 'windows')[0].figure)
-      .toEqual({ rating: 4, caption: null });
+      .toEqual({ rating: 4, caption: 'best place' });
   });
 
   it('has a null rating when bestReach carries no rating', () => {
     const [row] = rowsOf(buildSearchGroups('', { windows: [win({ bestReach: {} })] }), 'windows');
-    expect(row.figure).toEqual({ rating: null, caption: null });
+    expect(row.figure).toEqual({ rating: null, caption: 'best place' });
   });
 
   it('shows "no clear pick" for a withheld pick, worded by whether reach is measured', () => {

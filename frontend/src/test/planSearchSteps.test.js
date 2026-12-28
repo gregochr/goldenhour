@@ -46,12 +46,12 @@ describe('windowFigure', () => {
 
   it('prefers the best reach over a withheld flag', () => {
     expect(figureOf({ bestReach: { rating: 5 }, bestReachWithheld: true }, measured))
-      .toStrictEqual({ rating: 5, caption: 'in reach' });
+      .toStrictEqual({ rating: 5, caption: 'best in reach' });
   });
 
   it('treats a reach map whose entries all lack a drive time as unmeasured', () => {
     expect(figureOf({ bestReach: { rating: 2 } }, new Map([[1, { driveMinutes: null }], [2, undefined]])))
-      .toStrictEqual({ rating: 2, caption: null });
+      .toStrictEqual({ rating: 2, caption: 'best place' });
   });
 });
 
@@ -411,7 +411,7 @@ describe('full row shapes', () => {
       label: 'Thursday Sunrise',
       glyph: '◷',
       marks: [0, 8],
-      figure: { rating: 4, caption: 'in reach' },
+      figure: { rating: 4, caption: 'best in reach' },
       action: 'Open',
       subParts: [{ text: '05:22', tone: null }, { text: 'Maybe', tone: null }, { text: 'within 45m', tone: null }],
       sub: '05:22 · Maybe · within 45m',

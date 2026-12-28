@@ -5,7 +5,7 @@ import { EVENT_KIND } from './mapEvents.js';
 import { titleDateOf } from './dayNames.js';
 import { lightWindows, lookupForWindow } from './locationSheet.js';
 import { formatDriveDuration } from './briefingDisplay.js';
-import { bestReachLine } from './bestReachLine.js';
+import { bestReachLine, bestSpokenLead } from './bestReachLine.js';
 
 /** Whose light the header prints: the selected place, else the header card's best reachable place, else nobody's. */
 function lightPlaceFor(selectedLoc, headerCard) {
@@ -69,7 +69,7 @@ function bestHead({ rating, value, spoken }, words, rowWord) {
   let bestText = `best: ${value}`;
   if (face.standout) bestText = standoutLead(value);
   else if (saysBest(rating, rowWord)) bestText = `${bestText}, ${face.word}`;
-  return { bestText, bestSpoken: spoken.replace(`best ${value}, ${face.spoken}`, bestText) };
+  return { bestText, bestSpoken: spoken.replace(bestSpokenLead(value, face), bestText) };
 }
 
 /**

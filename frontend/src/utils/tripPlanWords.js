@@ -90,6 +90,11 @@ export function standing(place) {
   return place.state === 'STOOD_DOWN' ? 'stood down' : 'not rated';
 }
 
+/** The baseline a plan compares with: this morning's forecast for a sunset, last night's for a sunrise. */
+function sinceBaseline(sunset) {
+  return sunset ? 'since this morning' : 'overnight';
+}
+
 /**
  * A move from one rating to another whose words differ: gently for one star, plainly for more, and a Standout gained
  * or lost under the same word said as that. The baseline is this morning for a sunset, last night for a sunrise.
@@ -99,7 +104,7 @@ function moveWords(from, to, sunset) {
   if (before.word === after.word) return standoutMovedSentence(after.word, after.standout);
   const up = to > from;
   if (isFar({ from, to })) {
-    return movedFarSentence(up, before.text, after.text, sunset ? 'since this morning' : 'overnight');
+    return movedFarSentence(up, before.text, after.text, sinceBaseline(sunset));
   }
   return movedSlightlySentence(after.text, up, sunset ? 'this morning' : 'last night');
 }
@@ -142,7 +147,7 @@ function onePlace(place, { opened, sunset, since }) {
   if (before?.stars == null || !place.fresh) return `${head}.`;
   if (ratingWords(before.stars) !== standing(place)) return `${name}: ${moveWords(before.stars, place.stars, sunset)}`;
   if (before.state !== place.state) return `${head}.`;
-  return `${name}: still ${standing(place)}. No change ${sunset ? 'since this morning' : 'overnight'}.`;
+  return `${name}: still ${standing(place)}. No change ${sinceBaseline(sunset)}.`;
 }
 
 /** Whether every place has a forecast newer than the baseline and reads the same as then. */
@@ -160,7 +165,7 @@ function bestHeadline(update, best, { opened, sunset, since }) {
   const still = comparable && update.bestBefore.includes(best.locationId);
   const open = update.places.filter((p) => p.state !== 'UNAVAILABLE');
   if (still && nothingChanged(open)) {
-    const headline = `No change ${sunset ? 'since this morning' : 'overnight'}.`;
+    const headline = `No change ${sinceBaseline(sunset)}.`;
     const sub = `${name} still looks best, ${word}.`;
     // The strip has one line for both: without the second sentence it would not say which place.
     return { headline, sub, strip: `${headline} ${sub}` };
