@@ -55,9 +55,10 @@ describe('a pick chip — built from the pick\'s own window', () => {
     expect(chip).toHaveTextContent('1');
     expect(chip).toHaveTextContent('Whitby');
     expect(chip).toHaveTextContent('Sat AM');
-    // The PICK window's 4★, not the active window's 2★ the spot itself carries.
-    expect(chip).toHaveTextContent('4★');
-    expect(chip).not.toHaveTextContent('2★');
+    // The PICK window's 4, not the active window's 2 the spot itself carries: a mark, and no star figure.
+    expect(chip).toHaveAttribute('data-rating', '4');
+    expect(chip.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'worth-it');
+    expect(chip.textContent).not.toContain('★');
   });
 
   it('names itself for a screen reader the way the card does: "Pick 1, Whitby, Sat AM, 4 stars, Saturday sunrise"', async () => {
@@ -89,20 +90,37 @@ describe('a pick chip — built from the pick\'s own window', () => {
     expect(chips()[0].querySelector('[data-testid="map-label-chip-tide"]')).not.toBeNull();
   });
 
-  it('colours the rating by the pick window\'s verdict tier, not the ramp', async () => {
+  it.each([[5, 'standout'], [4, 'worth-it'], [3, 'maybe'], [2, 'poor']])(
+    'marks a %i with its own shape, in the ramp’s colour, and prints no figure',
+    async (rating, mark) => {
+      h.measure(60, 14);
+      currentMap = makeMap();
+      await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating }) }] });
+
+      const svg = chips()[0].querySelector('.wf-rmark');
+      expect(svg).toHaveAttribute('data-mark', mark);
+      expect(svg.style.color).not.toBe('');
+      expect(chips()[0].querySelector('em')).toBeNull();
+    },
+  );
+
+  it('keeps a night pick’s stars, with no verdict mark', async () => {
     h.measure(60, 14);
     currentMap = makeMap();
-    await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: 2, verdict: 'MAYBE' }) }] });
+    await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: 4, night: true, shortWindow: 'Sat night' }) }] });
 
-    expect(chips()[0].querySelector('em')).toHaveAttribute('data-tier', 'MAYBE');
+    expect(chips()[0].querySelector('em')).toHaveTextContent(/^4★$/);
+    expect(chips()[0].querySelector('.wf-rmark')).toBeNull();
   });
 
   it('draws no rating when the pick\'s slot had none (the card says "Not scored")', async () => {
     h.measure(60, 14);
     currentMap = makeMap();
-    await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: null, verdict: 'AWAITING' }) }] });
+    await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: null }) }] });
 
     expect(chips()[0].querySelector('em')).toBeNull();
+    expect(chips()[0].querySelector('.wf-rmark')).toBeNull();
+    expect(chips()[0]).not.toHaveAttribute('data-rating');
   });
 
   it('marks the chosen pick (aria-current and data-ask-selected)', async () => {
@@ -366,7 +384,7 @@ describe('a pick chip — label in name (WCAG 2.5.3, axe\'s own rule)', () => {
 
   it('names a multi-rank chip with its ranks, place, window and rating first', () => {
     expect(multiRankLabel({ ranks: [1, 2], shortWindow: 'Sat AM', rating: 5 }, 'Whitby', ['Pick 1, x', 'Pick 2, y']))
-      .toBe('Ask picks 1, 2, Whitby, Sat AM, 5 stars: Pick 1, x; Pick 2, y');
+      .toBe('Ask picks 1, 2, Whitby, Sat AM, Worth it, Standout: Pick 1, x; Pick 2, y');
     expect(multiRankLabel({ ranks: [1, 2], shortWindow: null, rating: null }, 'Whitby', ['a']))
       .toBe('Ask picks 1, 2, Whitby: a');
   });

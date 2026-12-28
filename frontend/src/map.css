@@ -3296,37 +3296,6 @@
   height: 5px;
   flex: none;
 }
-/* The verdict's shape (`RatingMark`), wherever a sunrise or sunset rating is marked. `color` is the ramp's, set
-   inline; the rim keeps a light 1★ or a slate 3★ findable against either surface, as on the swatches below. */
-.wf-rmark {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  flex: none;
-  vertical-align: -0.5px;
-  fill: currentColor;
-  overflow: visible;
-}
-.wf-rmark-solid,
-.wf-rmark-under {
-  stroke: var(--color-mark-rim);
-  stroke-width: 1;
-  paint-order: stroke;
-}
-.wf-rmark-under {
-  fill: none;
-  stroke-width: 2.8;
-}
-.wf-rmark-ring {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-}
-/* "Poor" is the bottom of the ramp, within 1.5:1 of a chip: its bar is outlined in the muted ink so the shape reads. */
-.wf-rmark[data-mark='poor'] .wf-rmark-solid {
-  stroke: var(--color-ink-2);
-  stroke-width: 1.6;
-}
 /* A place with no rating yet (Fell F3a): a hollow ring in the muted ink, never a filled dot, so it cannot be
    mistaken for the solid grey dot of a place outside the reader's sub-regions below, and stays visible against
    a 3-star slate field that a filled `edge` dot sat at about 1.1:1 on. */
@@ -3717,8 +3686,7 @@
 /* Sizing/colour are set inline per dot (matching the retired drawer's own markup exactly, and
    keeping the admin "? unknown" dot's dashed-transparent pair test-visible as inline style rather
    than a class jsdom cannot resolve) — this class carries only the shape. */
-.wf-seg-btn .wf-filters-dot,
-.wf-seg-btn .wf-rmark { margin-right: 5px; }
+.wf-seg-btn .wf-filters-dot { margin-right: 5px; }
 .wf-filters-dot {
   display: inline-block;
   border-radius: 999px;
@@ -3953,12 +3921,6 @@
   border-left: 1px solid var(--color-edge);
   color: var(--color-ink);
 }
-.wf-maplab-pick-r[data-tier='WORTH_IT'] { color: var(--color-verdict-5); }
-.wf-maplab-pick-r[data-tier='MAYBE'] { color: var(--color-verdict-4); }
-.wf-maplab-pick-r[data-tier='STAND_DOWN'] { color: var(--color-ink-3); }
-/* UNRATED (unrated-verdict-plan.md U2): deliberately NO arm here — the pick's rank word keeps its base ink. Stated rather than left as an
-   accident of the cascade; `test/unratedVerdictWords.test.jsx` pins that no rule matching UNRATED sets a
-   verdict hue and that every JS map keyed on verdicts carries an UNRATED entry. */
 /* The bare rank circle a pick falls back to when the placer cannot fit its chip: the same button, its
    words not drawn (their accessible name is the button's own aria-label, so nothing is lost to a
    screen reader). */
@@ -3967,7 +3929,8 @@
 }
 .wf-maplab-pick[data-compact='true'] .wf-maplab-pick-n,
 .wf-maplab-pick[data-compact='true'] .wf-maplab-pick-w,
-.wf-maplab-pick[data-compact='true'] .wf-maplab-pick-r {
+.wf-maplab-pick[data-compact='true'] .wf-maplab-pick-r,
+.wf-maplab-pick[data-compact='true'] .wf-rmark {
   display: none;
 }
 

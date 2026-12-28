@@ -59,21 +59,21 @@ describe('buildPickCards — a served pick joined to the briefing', () => {
   it('gives a rank circle the accessible name the map’s marker for the same pick will carry', () => {
     const [card] = buildPickCards([pick()], briefing().days, null);
 
-    expect(card.label).toBe('Pick 1, Whitby, Mon PM, 5 stars, Monday sunset');
+    expect(card.label).toBe('Pick 1, Whitby, Mon PM, Worth it, Standout, Monday sunset');
   });
 
   it('opens the name with the chip\'s visible run: rank, place, short window, then the rating (label in name)', () => {
     const [card] = buildPickCards([pick()], briefing().days, null);
 
-    // The chip draws "1", "Whitby", "Mon PM", "5★"; axe needs those words contiguous in this order.
-    expect(card.label.startsWith(`Pick ${card.rank}, ${card.name}, ${card.shortWindow}, ${card.rating} stars`)).toBe(true);
+    // The chip prints "1", "Whitby", "Mon PM" (the rating is its mark); axe needs those words contiguous in this order.
+    expect(card.label.startsWith(`Pick ${card.rank}, ${card.name}, ${card.shortWindow}, Worth it, Standout`)).toBe(true);
   });
 
-  it('says "1 star" in the singular', () => {
+  it('says a 1 as Poor', () => {
     const days = briefing().days;
     days[0].eventSummaries[0].regions[0].slots[0].claudeRating = 1;
 
-    expect(buildPickCards([pick()], days, null)[0].label).toBe('Pick 1, Whitby, Mon PM, 1 star, Monday sunset');
+    expect(buildPickCards([pick()], days, null)[0].label).toBe('Pick 1, Whitby, Mon PM, Poor, Monday sunset');
   });
 
   it('reads a matched tide on the PREFERENCE axis, with the served state', () => {

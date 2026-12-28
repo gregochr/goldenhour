@@ -447,7 +447,6 @@ describe('picks on the map', () => {
       rank: 1,
       shortWindow: 'Thu AM',
       rating: 4,
-      verdict: 'WORTH_IT',
       label: 'Pick 1, Near, Thursday sunrise, 4 stars',
       selected: false,
     });
@@ -530,8 +529,7 @@ describe('picks on the map', () => {
         selectedRank: null,
         shortWindow: 'Thu AM',
         rating: 4,
-        verdict: 'WORTH_IT',
-        label: 'Ask picks 1, 2, Near, Thu AM, 4 stars: Pick 1, Near, Thursday sunrise, 4 stars; Pick 2, Near, Thursday sunset, 3 stars',
+        label: 'Ask picks 1, 2, Near, Thu AM, Worth it: Pick 1, Near, Thursday sunrise, 4 stars; Pick 2, Near, Thursday sunset, 3 stars',
         selected: false,
       });
     });
@@ -568,7 +566,7 @@ describe('picks on the map', () => {
 
       const far = askSpots().find((s) => s.name === 'Far');
       expect(far.askPick).toEqual({
-        rank: 3, shortWindow: 'Thu AM', rating: 4, verdict: 'WORTH_IT',
+        rank: 3, shortWindow: 'Thu AM', rating: 4,
         label: 'Pick 3, Far, Thursday sunrise, 4 stars', selected: false,
       });
     });
@@ -885,7 +883,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
     getAstroAvailableDates.mockResolvedValue([TODAY]);
     await renderTab({
       askPicks: [pick({
-        eventType: 'ASTRO', shortWindow: 'Thu night', verdict: null, rating: 4,
+        eventType: 'ASTRO', shortWindow: 'Thu night', night: true, verdict: null, rating: 4,
         label: 'Pick 1, Near, Tonight astro, 4 stars',
       })],
       askAnswerId: 1,
@@ -893,7 +891,8 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
     });
 
     const [near] = askSpots();
-    expect(near.askPick).toMatchObject({ rank: 1, shortWindow: 'Thu night', rating: 4, verdict: null });
+    // A night pick says so, and its chip keeps its stars.
+    expect(near.askPick).toMatchObject({ rank: 1, shortWindow: 'Thu night', rating: 4, night: true });
     expect(cameraCalls.at(-1).active).toBe(true);
   });
 });

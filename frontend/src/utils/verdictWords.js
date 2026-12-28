@@ -54,6 +54,17 @@ export const NO_NIGHT_VERDICT_SENTENCE = `It has no ${WORTH_IT} / ${MAYBE} / ${S
 /** A 5★ place is Worth it with this mark as well. It is not one of the {@link VERDICT_WORDS}: nothing is served as it. */
 export const STANDOUT_WORD = 'Standout';
 
+/**
+ * A rating said inside a sentence, where no mark can be drawn: "Worth it (Standout)" at 5, else the word. Ask's answers
+ * write it the same way.
+ *
+ * @param {string} word the rating's word
+ * @param {boolean} standout whether it is a Standout as well
+ */
+export function ratedPhrase(word, standout) {
+  return standout ? `${word} (${STANDOUT_WORD})` : word;
+}
+
 /** The star filters' three floors, as words. */
 export const FLOOR_WORDS = Object.freeze({ ANY: 'Any', MAYBE_UP: `${MAYBE} and up`, WORTH_IT });
 

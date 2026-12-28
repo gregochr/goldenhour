@@ -21,8 +21,8 @@ import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
  */
 
 /**
- * Ask PhotoCast's pick chip (F3): built from the PICK'S OWN window — its rank circle, name, short window and
- * that window's rating in its verdict colour — with no tide glyph and no tooltip, because both would speak for
+ * Ask PhotoCast's pick chip (F3): built from the PICK'S OWN window — its rank circle, that window's mark, name and
+ * short window (a night pick prints its stars after the window, in place of a mark) — with no tide glyph and no tooltip, because both would speak for
  * the window on screen, which is not necessarily this pick's. The accessible name is the card's own, so a pick
  * is one thing to a screen reader on the map and in the answer; it opens with the chip's visible run (label in
  * name). {@code data-compact} (set only once placed) is the bare circle.
@@ -36,10 +36,11 @@ import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
  * @param {?Set<string>} props.warnCovered the names inside the picked-out warning, or null
  * @param {?Function} props.onSelect called with the place's name when no pick handler is given
  * @param {?Function} props.onSelectAskPick called with the pick's rank
+ * @param {Function} props.rampHex score to {@code '#rrggbb'}
  * @returns {import('react').ReactElement} the chip's button
  */
 function pickButton({
-  spot, refCallback, style, compact, selectedName, warnCovered, onSelect, onSelectAskPick,
+  spot, refCallback, style, compact, selectedName, warnCovered, onSelect, onSelectAskPick, rampHex,
 }) {
   const pick = spot.askPick;
   const model = pickChipModel({ spot, selectedName, warnCovered });
@@ -53,6 +54,7 @@ function pickButton({
       data-ask-rank={pick.rank}
       data-ask-ranks={model.dataAskRanks}
       data-ask-selected={model.dataAskSelected}
+      data-rating={Number.isFinite(pick.rating) ? pick.rating : undefined}
       data-topic-mark={model.dataTopicMark}
       data-warn={model.dataWarn}
       data-compact={compact ? 'true' : undefined}
@@ -82,15 +84,16 @@ function pickButton({
       </span>
       {/* Separators for axe's label-in-name (WCAG 2.5.3), which glues sibling text ("Whitby
           Sat AM"); the chip is inline-flex, so they are not drawn. */}
+      {Number.isFinite(pick.rating) && !pick.night && (
+        <RatingMark rating={pick.rating} words color={rampHex(pick.rating)} />
+      )}
       {' '}
       <b className="wf-maplab-chip-n wf-maplab-pick-n" aria-hidden="true">{spot.name}</b>
       {' '}
       <span className="wf-maplab-pick-w" aria-hidden="true">{pick.shortWindow}</span>
       {' '}
-      {Number.isFinite(pick.rating) && (
-        <em className="wf-maplab-pick-r" data-tier={pick.verdict} aria-hidden="true">
-          {`${pick.rating}★`}
-        </em>
+      {Number.isFinite(pick.rating) && pick.night && (
+        <em className="wf-maplab-pick-r" aria-hidden="true">{ratingFace(pick.rating, false).text}</em>
       )}
     </button>
   );
@@ -242,7 +245,7 @@ LocationChip.propTypes = {
       rank: PropTypes.number.isRequired,
       shortWindow: PropTypes.string,
       rating: PropTypes.number,
-      verdict: PropTypes.string,
+      night: PropTypes.bool,
     }),
   }).isRequired,
   refCallback: PropTypes.func.isRequired,

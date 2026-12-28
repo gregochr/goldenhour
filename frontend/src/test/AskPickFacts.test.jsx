@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { PickScore, PickTide, pickWhen } from '../components/ask/AskPickFacts.jsx';
-import { starsWord } from '../utils/askModel.js';
 
 /**
  * The facts the pick card and the "Plan this" view share (`components/ask/AskPickFacts.jsx`). The hosts'
@@ -26,38 +25,39 @@ describe('pickWhen', () => {
   });
 });
 
-describe('starsWord', () => {
-  it.each([[1, 'star'], [2, 'stars'], [5, 'stars']])('says %i as "%s"', (n, word) => {
-    expect(starsWord(n)).toBe(word);
-  });
-});
-
 describe('PickScore', () => {
-  it('draws the verdict, the visible star and the spoken star, in the verdict’s own tier', () => {
+  const mark = () => screen.getByTestId('score').querySelector('.wf-rmark');
+
+  it.each([
+    [4, 'WORTH_IT', 'Worth it', 'worth-it'],
+    [3, 'MAYBE', 'Maybe', 'maybe'],
+    [2, 'STAND_DOWN', 'Poor', 'poor'],
+    [1, 'STAND_DOWN', 'Poor', 'poor'],
+  ])('says a %i as its word, with that word’s mark and no star', (rating, verdict, word, shape) => {
+    render(<PickScore card={card({ rating, verdict, verdictLabel: word })} testId="score" />);
+
+    const score = screen.getByTestId('score');
+    expect(score).toHaveAttribute('data-tier', verdict);
+    expect(score).toHaveClass('wf-ask-sc');
+    expect(score.textContent).toBe(word);
+    expect(mark()).toHaveAttribute('data-mark', shape);
+    expect(mark()).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('says a 5 as Standout, with "Worth it" spoken ahead of it and the Standout mark', () => {
     render(<PickScore card={card()} testId="score" />);
 
     const score = screen.getByTestId('score');
-    expect(score).toHaveAttribute('data-tier', 'WORTH_IT');
-    expect(score).toHaveClass('wf-ask-sc');
-    expect(within(score).getByText('5★')).toHaveAttribute('aria-hidden', 'true');
-    expect(score).toHaveTextContent('Worth it 5★, 5 stars');
-    // The glyph lives only in the aria-hidden span; the spoken sentence says "stars" once and no ★.
-    const spoken = score.querySelector('.sr-only');
-    expect(spoken).toHaveTextContent(/^, 5 stars$/);
-    expect(spoken.textContent).not.toContain('★');
+    expect(score.textContent).toBe('Worth it, Standout');
+    expect(score.querySelector('.sr-only')).toHaveTextContent(/^Worth it,$/);
+    expect(mark()).toHaveAttribute('data-mark', 'standout');
   });
 
-  it('says "1 star" in the singular', () => {
-    render(<PickScore card={card({ rating: 1 })} testId="score" />);
-
-    expect(screen.getByTestId('score')).toHaveTextContent(', 1 star');
-    expect(screen.getByTestId('score')).not.toHaveTextContent('1 stars');
-  });
-
-  it('prints the verdict word alone with no star, and says nothing of stars', () => {
+  it('prints the served word alone, with no mark, for a place with no rating', () => {
     render(<PickScore card={card({ rating: null, verdict: 'AWAITING', verdictLabel: 'Not scored' })} testId="score" />);
 
     expect(screen.getByTestId('score')).toHaveTextContent(/^Not scored$/);
+    expect(mark()).toBeNull();
   });
 
   it('adds a host’s class after its own', () => {

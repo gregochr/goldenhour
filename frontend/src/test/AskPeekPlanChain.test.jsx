@@ -698,7 +698,7 @@ describe('the place question button, on each surface, through the real shell and
  * week offer them under an answer, and a press sends the pick's own window whatever the map's pill says.
  */
 describe('the follow-ups, on each surface, through the real shell and pane', () => {
-  const WHY = "Why is Saltburn rated 4★ for this evening's sunset?";
+  const WHY = "Why is Saltburn rated Worth it for this evening's sunset?";
   const WHY_SENT = {
     question: WHY, regionIds: [], windowId: `${TODAY}_sunset`,
   };
@@ -764,7 +764,7 @@ describe('the follow-ups, on each surface, through the real shell and pane', () 
       await press('ask-question-button-why');
 
       expect(ask.mock.calls[0][0]).toMatchObject({
-        question: "Why is Whitby rated 5★ for this evening's sunset?", regionIds: [], windowId: `${TODAY}_sunset`,
+        question: "Why is Whitby rated Worth it (Standout) for this evening's sunset?", regionIds: [], windowId: `${TODAY}_sunset`,
       });
     } finally {
       resetViewport();
