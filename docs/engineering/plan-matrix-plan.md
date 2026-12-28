@@ -175,7 +175,8 @@ every phase checks the diff against this list.
    ⚠️ **Dated exception, 2026-12-28** (`verdict-words-plan.md` §6, items 13 and 14): beside the word, where the region
    mean prints today and nowhere else, the card may say how many places are worth it ("23 of 38 places"). Both
    integers are served (`worthItCount`, `placeCount`: places rated 4 or 5 out of the sky places there are to rate,
-   not out of those scored) and the browser adds nothing up.
+   not out of those scored) and the browser adds nothing up. A card too narrow for the sentence prints `23/38`, with the
+   words in its spoken sentence.
 6. **Degrade is silence, never synthesis** (P6): no movement basis → no change line and no
    delta chips, never a fabricated `—`; a null tide rollup → no tide row; a missing gloss →
    the explicit null path `WindowRegionBand` already has.
