@@ -162,18 +162,25 @@ beforeAll(async () => {
   compiler = await compile(readFileSync(join(SRC, 'index.css'), 'utf8'), { base: SRC, onDependency() {} });
 });
 
-/** `token` → the media conditions and the declarations Tailwind builds for it. */
-function built(token) {
-  const out = { queries: [], decls: [] };
-  const wanted = `.${token.replace(/[^\w-]/g, (c) => `\\${c}`)}`;
-  postcss.parse(compiler.build([token])).walkRules((rule) => {
-    // A state variant compiles to the class plus its pseudo-class (`.hover\:x:hover`); an escaped colon is `\:`.
-    if (rule.selector !== wanted && !rule.selector.startsWith(`${wanted}:`)) return;
+/** The class a rule's selector is for, without the pseudo-class a state variant adds (`.hover\:x:hover`). */
+const CLASS_OF = /^\.(?:\\.|[\w-])+(?=$|:)/;
+
+/**
+ * `token` → the media conditions and the declarations Tailwind builds for it. One `build` and one parse however many tokens:
+ * `build` is cumulative and emits everything it has been given, so a call per token costs the square of their number.
+ */
+function builtAll(tokens) {
+  const bySelector = new Map();
+  postcss.parse(compiler.build(tokens)).walkRules((rule) => {
+    const selector = CLASS_OF.exec(rule.selector)?.[0];
+    if (!selector) return;
+    const out = bySelector.get(selector) ?? { queries: [], decls: [] };
     for (let node = rule.parent; node; node = node.parent) if (node.name === 'media') out.queries.push(node.params);
     rule.walkAtRules('media', (at) => out.queries.push(at.params));
     rule.walkDecls((decl) => { if (!decl.prop.startsWith('--')) out.decls.push([decl.prop, decl.value]); });
+    bySelector.set(selector, out);
   });
-  return out;
+  return (token) => bySelector.get(`.${token.replace(/[^\w-]/g, (c) => `\\${c}`)}`) ?? { queries: [], decls: [] };
 }
 
 /** A property as the longhands it sets, so `p-4` and `pl-3` are seen to clash. */
@@ -192,8 +199,7 @@ function longhands(prop) {
  * the class list says, prefixed (`hover:not-phone:`) or not. A stacked `phone:@max-[…]:` is left alone: it is written as
  * one condition on top of the other.
  */
-function orderClashes(classList) {
-  const tokens = classList.split(/\s+/).filter(Boolean);
+function clashesOf(tokens, built) {
   const setBy = (keep) => tokens.filter(keep).flatMap((token) => built(token).decls
     .flatMap(([prop, value]) => longhands(prop).map((p) => ({ token, p, value }))));
   const clashes = (mine, theirs) => mine.flatMap((a) => theirs
@@ -208,18 +214,29 @@ function orderClashes(classList) {
   ];
 }
 
+const tokensOf = (classList) => classList.split(/\s+/).filter(Boolean);
+/** Only a list with `phone` or `not-phone` among some token's variants can clash. */
+const hasPhoneVariant = (tokens) => tokens.some((t) => t.split(':').slice(0, -1).some((v) => v === 'phone' || v === 'not-phone'));
+
+/** The clashes of each class list, in order, all of them built together. */
+function orderClashes(classLists) {
+  const lists = classLists.map(tokensOf);
+  const built = builtAll([...new Set(lists.filter(hasPhoneVariant).flat())]);
+  return lists.map((tokens) => (hasPhoneVariant(tokens) ? clashesOf(tokens, built) : []));
+}
+
 describe('the phone variants', () => {
   it('compile to the two queries in utils/phoneLayout.js', () => {
+    const built = builtAll(['phone:hidden', 'not-phone:hidden']);
     expect(built('phone:hidden').queries).toEqual([PHONE_QUERY]);
     expect(built('not-phone:hidden').queries).toEqual([NOT_PHONE_QUERY]);
   });
 
   it('never leave one class list to be decided by the order Tailwind emits them in', () => {
-    const found = sourceFiles().flatMap((file) => {
-      const lists = readSource(readFileSync(file, 'utf8'), file.endsWith('.css')).classLists
-        .filter((list) => /(^|\s)(not-)?phone:/.test(list));
-      return lists.flatMap(orderClashes).map((clash) => `${relative(process.cwd(), file)}: ${clash}`);
-    });
+    const lists = sourceFiles().flatMap((file) => readSource(readFileSync(file, 'utf8'), file.endsWith('.css')).classLists
+      .map((list) => ({ file: relative(process.cwd(), file), list })));
+    const clashes = orderClashes(lists.map(({ list }) => list));
+    const found = clashes.flatMap((mine, i) => mine.map((clash) => `${lists[i].file}: ${clash}`));
     expect(found).toEqual([]);
   });
 
@@ -231,7 +248,7 @@ describe('the phone variants', () => {
     'hover:not-phone:text-[25px] lg:text-[28px]',
     'hover:phone:p-0 @min-[600px]:pl-4',
   ])('would catch %s', (classList) => {
-    expect(orderClashes(classList)).not.toEqual([]);
+    expect(orderClashes([classList])[0]).not.toEqual([]);
   });
 
   it.each([
@@ -239,6 +256,6 @@ describe('the phone variants', () => {
     'grid-cols-3 phone:@max-[600px]:grid-cols-2 @min-[600px]:grid-cols-4',
     'pl-8 phone:pl-3 @max-[480px]:pl-3',
   ])('passes %s', (classList) => {
-    expect(orderClashes(classList)).toEqual([]);
+    expect(orderClashes([classList])[0]).toEqual([]);
   });
 });
