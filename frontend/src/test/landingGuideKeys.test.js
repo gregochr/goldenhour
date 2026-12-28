@@ -188,6 +188,7 @@ const GUIDE_PHRASES = {
     `running from ${STAND_DOWN} to ${WORTH_IT}`,
     ui(`${WORTH_IT} · ${worthItCount(23, 38, true)}`),
     ui(`${MAYBE} · ${worthItCount(8, 38, false)}`),
+    ui(worthItCount(23, 38, true, 'Northumberland')),
     ui(wordUntilLine(WORTH_IT, 'last night')),
     `a diamond for ${STANDOUT_WORD}`,
   ],
@@ -198,7 +199,7 @@ const GUIDE_PHRASES = {
     `never appears on a ${MAYBE} or ${WORTH_IT} card`,
     `best Fri sunrise, Crimdon Beach, ${WORTH_IT} ›`,
     `Wed 25 · ${NOTHING_BETTER} ›`,
-    `how many places are worth it, such as ${ui(worthItCount(23, 38, true))}`,
+    `how many places are worth it in the region that looks best, such as ${ui(worthItCount(23, 38, true, 'Northumberland'))}`,
     `(marked ${ui(STANDOUT_WORD)} when it is one)`,
   ],
 };

@@ -30,7 +30,7 @@ Map marks are a bar (Poor), a half-filled circle (Maybe), a filled circle (Worth
 - [ ] `guide/shots/menu.webp`, `this-week-top.webp` — the filter as Any, Maybe and up, Worth it
 - [ ] `guide/shots/your-places-row.webp` — each place's rating as a mark and word
 - [ ] `guide/shots/quiet-days.webp` — "nothing better than Poor"
-- [ ] `guide/shots/this-week-days.webp`, `this-week-warning.webp`, `this-week-phone.webp` (also on the home page) — the week's best and every card without stars, with the count of places worth it; lanes naming a best place in words
+- [ ] `guide/shots/this-week-days.webp`, `this-week-warning.webp`, `this-week-phone.webp` (also on the home page) — the week's best and every card without stars, with the count of places worth it in the region that looks best (named on a wide card); lanes naming a best place in words
 
 `further-ahead-*`, `map-tide`, `tide-match`, `warn-where` and `shot-ahead` show no ratings.
 
