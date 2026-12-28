@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { PickScore, PickTide, pickWhen } from '../components/ask/AskPickFacts.jsx';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
+import { NightScore, PickScore, PickTide, pickWhen } from '../components/ask/AskPickFacts.jsx';
 
 /**
  * The facts the pick card and the "Plan this" view share (`components/ask/AskPickFacts.jsx`). The hosts'
@@ -64,6 +65,38 @@ describe('PickScore', () => {
     render(<PickScore card={card()} testId="score" className="wf-ask-plh-sc" />);
 
     expect(screen.getByTestId('score').className).toBe('wf-ask-sc wf-ask-plh-sc');
+  });
+});
+
+describe('NightScore', () => {
+  const night = (over = {}) => ({ kind: 'astro', astroStars: 5, auroraStars: 5, ...over });
+  const pill = (kind) => screen.getByTestId(`score-${kind}`);
+  const seen = (kind) => pill(kind).querySelector('[aria-hidden="true"]');
+  const spoken = (kind) => pill(kind).querySelector('.sr-only');
+
+  it('says an astro 5 as plain Worth it and an aurora 5 as Standout, in print, speech and mark', () => {
+    render(<NightScore card={night()} testId="score" />);
+
+    expect(seen('sky')).toHaveTextContent(new RegExp(`^sky ${VERDICT_WORDS.WORTH_IT}$`));
+    expect(spoken('sky')).toHaveTextContent(new RegExp(`^Sky forecast ${VERDICT_WORDS.WORTH_IT}$`));
+    expect(pill('sky').querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'worth-it');
+    expect(seen('aurora')).toHaveTextContent(new RegExp(`^aurora ${STANDOUT_WORD}$`));
+    expect(spoken('aurora'))
+      .toHaveTextContent(new RegExp(`^Aurora forecast ${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}$`));
+    expect(pill('aurora').querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
+  });
+
+  it('colours each mark from its own kind’s ramp, so the two differ at the same rating', () => {
+    render(<NightScore card={night({ astroStars: 3, auroraStars: 3 })} testId="score" />);
+
+    const colour = (kind) => pill(kind).querySelector('.wf-rmark').style.color;
+    expect(colour('sky')).not.toBe(colour('aurora'));
+  });
+
+  it('draws nothing for a night with neither rating', () => {
+    const { container } = render(<NightScore card={night({ astroStars: null, auroraStars: null })} testId="score" />);
+
+    expect(container).toBeEmptyDOMElement();
   });
 });
 

@@ -3832,9 +3832,7 @@
 
    The pick's plate is the design's `.lc.pick`: a 1px home-gold ring, and the chosen pick a 2px pale-gold
    ring (`--color-ink`, the design's #C8D6EA) with a 4px halo. The rank circle is the card's
-   own (`.wf-ask-rk`), 17px here. The rating is in the verdict's own TEXT colour — the badge tokens the
-   card's `.wf-ask-sc` uses, which were chosen for contrast on this plate — and never the ramp colour, the
-   rule `.wf-maplab-chip-r` records. */
+   own (`.wf-ask-rk`), 17px here. The rating is the word's mark, in the ramp of the pick's own kind. */
 .wf-maplab-layer .wf-maplab-chip[data-ask='fade'] {
   opacity: 0.25;
   transition: opacity 0.25s;
@@ -3903,15 +3901,6 @@
   font-size: 10px;
   color: var(--color-ink-2);
 }
-.wf-maplab-pick-r {
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 600;
-  padding-left: 5px;
-  border-left: 1px solid var(--color-edge);
-  color: var(--color-ink);
-}
 /* The bare rank circle a pick falls back to when the placer cannot fit its chip: the same button, its
    words not drawn (their accessible name is the button's own aria-label, so nothing is lost to a
    screen reader). */
@@ -3920,7 +3909,6 @@
 }
 .wf-maplab-pick[data-compact='true'] .wf-maplab-pick-n,
 .wf-maplab-pick[data-compact='true'] .wf-maplab-pick-w,
-.wf-maplab-pick[data-compact='true'] .wf-maplab-pick-r,
 .wf-maplab-pick[data-compact='true'] .wf-rmark {
   display: none;
 }

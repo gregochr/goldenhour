@@ -7623,6 +7623,9 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   gap: 8px;
 }
 .wf-ask-scs .wf-ask-sc { margin-left: 0; }
+/* Two words and two marks are too wide to share a phone line with a place's name (the name would break mid-word at
+   320px), so a night card's ratings drop to a line of their own when they do not fit beside it. */
+.wf-ask-l1:has(> .wf-ask-scs) { flex-wrap: wrap; row-gap: 2px; }
 .wf-ask-sc-night[data-kind="astro"] { color: var(--color-astro-bright); }
 .wf-ask-sc-night[data-kind="aurora"] { color: var(--color-topic-aurora); }
 .wf-ask-l2 {

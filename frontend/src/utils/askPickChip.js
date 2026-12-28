@@ -34,15 +34,15 @@ export function ranksPhrase(ranks) {
 
 /**
  * The accessible name of a multi-rank chip: its visible run first ("1 2 Bamburgh Sat am"), then the shown pick's
- * rating (in words for a sunrise or sunset, in stars for a night) and each pick's own name. Label in name (WCAG 2.5.3): the badge reads "1·2", so the ranks are listed bare.
+ * rating in words, worded by that pick's kind, and each pick's own name. Label in name (WCAG 2.5.3): the badge reads "1·2", so the ranks are listed bare.
  *
- * @param {{ranks: Array<number>, shortWindow: ?string, rating: ?number, night: ?boolean}} pick the chip's shown facts
+ * @param {{ranks: Array<number>, shortWindow: ?string, rating: ?number, eventType: ?string}} pick the chip's shown facts
  * @param {string} name the place
  * @param {Array<string>} labels each pick's own accessible name, in rank order
  * @returns {string}
  */
 export function multiRankLabel(pick, name, labels) {
-  const said = Number.isFinite(pick.rating) ? ratingFace(pick.rating, !pick.night).spoken : null;
+  const said = Number.isFinite(pick.rating) ? ratingFace(pick.rating, true, pick.eventType).spoken : null;
   const run = [`Ask picks ${pick.ranks.join(', ')}`, name, pick.shortWindow, said].filter(Boolean).join(', ');
   return `${run}: ${labels.join('; ')}`;
 }

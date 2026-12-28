@@ -14,6 +14,8 @@ import {
   chips, isHidden as hidden, makeStubMap as makeMap, renderLabels, setupFrameHarness, spot,
 } from './mapLabelsKit.js';
 import { multiRankLabel } from '../utils/askPickChip.js';
+import { rampForKind } from '../utils/kindRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 
 /**
@@ -104,13 +106,35 @@ describe('a pick chip — built from the pick\'s own window', () => {
     },
   );
 
-  it('keeps a night pick’s stars, with no verdict mark', async () => {
+  it.each([['ASTRO', 'worth-it'], ['AURORA', 'standout']])(
+    'marks a night pick’s 5 by its own kind (%s is %s), and prints no figure',
+    async (eventType, shape) => {
+      h.measure(60, 14);
+      currentMap = makeMap();
+      await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: 5, eventType, shortWindow: 'Sat night' }) }] });
+
+      expect(chips()[0].querySelector('.wf-rmark')).toHaveAttribute('data-mark', shape);
+      expect(chips()[0].querySelector('em')).toBeNull();
+      expect(chips()[0].textContent).not.toContain('★');
+    },
+  );
+
+  // The labels are handed the ON-SCREEN window's ramp; a pick is often on another window.
+  it.each([
+    ['an aurora pick on a sunset window', 'AURORA', 'SUNSET', rampForKind('AURORA', 'dark').hex(4)],
+    ['a sunset pick on an aurora window', 'SUNSET', 'AURORA', rampFor('dark').hex(4)],
+  ])('colours %s from the pick’s own ramp', async (_name, pickType, shown, colour) => {
     h.measure(60, 14);
     currentMap = makeMap();
-    await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: 4, night: true, shortWindow: 'Sat night' }) }] });
+    await mount({
+      spots: [{ ...WHITBY, askPick: PICK(1, { eventType: pickType }) }],
+      eventType: shown,
+      rampHex: rampForKind(shown, 'dark').hex,
+    });
 
-    expect(chips()[0].querySelector('em')).toHaveTextContent(/^4★$/);
-    expect(chips()[0].querySelector('.wf-rmark')).toBeNull();
+    const expected = document.createElement('span');
+    expected.style.color = colour;
+    expect(chips()[0].querySelector('.wf-rmark').style.color).toBe(expected.style.color);
   });
 
   it('draws no rating when the pick\'s slot had none (the card says "Not scored")', async () => {
@@ -367,7 +391,7 @@ describe('a pick chip — label in name (WCAG 2.5.3, axe\'s own rule)', () => {
   it.each([
     ['a rated pick', PICK(1)],
     ['an unrated pick (no star)', PICK(1, { rating: null, verdict: 'AWAITING', label: 'Pick 1, Whitby, Sat AM, Saturday sunrise' })],
-    ['a night pick', PICK(1, { shortWindow: 'Sat night', label: 'Pick 1, Whitby, Sat night, 4 stars, Tonight astro' })],
+    ['a night pick', PICK(1, { eventType: 'ASTRO', shortWindow: 'Sat night', label: 'Pick 1, Whitby, Sat night, Worth it, Tonight astro' })],
     ['a chosen pick', PICK(1, { selected: true })],
     ['a multi-rank pick', PICK(1, {
       ranks: [1, 2],

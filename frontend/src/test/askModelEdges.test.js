@@ -26,7 +26,7 @@ describe('buildPickCards — night cards, edge by edge', () => {
     const [card] = buildPickCards([nightPick()], [], null, nights);
 
     expect(card.auroraStars).toBeNull();
-    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon night, 4 stars, Tonight astro');
+    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon night, Worth it, Tonight astro');
   });
 
   it('drops an aurora pick when the nights object does not say the reader may see aurora', () => {
@@ -36,7 +36,7 @@ describe('buildPickCards — night cards, edge by edge', () => {
     expect(buildPickCards([nightPick({ targetType: 'AURORA' })], [], null, nights)).toEqual([]);
   });
 
-  it('keeps the card but prints no star in its name for a night whose rating is out of scale', () => {
+  it('keeps the card but says no rating in its name for a night whose rating is out of scale', () => {
     const nights = nightsOf({
       astro: new Map([['2026-10-05', [astroRow({ stars: 9 })]]]),
       aurora: new Map([['2026-10-05', [auroraRow({ stars: 0 })]]]),
@@ -50,10 +50,10 @@ describe('buildPickCards — night cards, edge by edge', () => {
     expect(card.label).toBe('Pick 1, Kielder Observatory, Mon night, Tonight astro');
   });
 
-  it('adds the other kind’s star to the label only when it is a usable rating', () => {
+  it('adds the other kind’s rating to the label only when it is a usable rating', () => {
     const [card] = buildPickCards([nightPick()], [], null, nightsOf());
 
-    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon night, 4 stars, Tonight astro, aurora 3 stars');
+    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon night, Worth it, Tonight astro, aurora Maybe');
   });
 
   it('trims a night summary and has none when it is blank', () => {

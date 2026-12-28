@@ -8,6 +8,8 @@ import VerdictMark from './VerdictMark.jsx';
 import TideWave from './TideWave.jsx';
 import { matchState } from '../../utils/mapTideFit.js';
 import { ratingFace } from '../../utils/ratingFace.js';
+import { rampForKind } from '../../utils/kindRamp.js';
+import { useMapSurfaceTheme } from '../../hooks/useMapSurfaceTheme.js';
 import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
 
 /**
@@ -21,8 +23,24 @@ import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
  */
 
 /**
+ * A pick's mark, coloured by the PICK'S OWN kind on the map's surface, whatever window the map is showing: the
+ * chips around it are drawn on the on-screen window's ramp ({@code rampHex}), which is not this pick's.
+ *
+ * @param {object} props
+ * @param {number} props.rating 1 to 5
+ * @param {string} [props.eventType] the pick's own kind
+ * @returns {import('react').ReactElement} the mark
+ */
+function PickMark({ rating, eventType }) {
+  const color = rampForKind(eventType, useMapSurfaceTheme()).hex(rating);
+  return <VerdictMark rating={rating} color={color} eventType={eventType} />;
+}
+
+PickMark.propTypes = { rating: PropTypes.number.isRequired, eventType: PropTypes.string };
+
+/**
  * Ask PhotoCast's pick chip (F3): built from the PICK'S OWN window — its rank circle, that window's mark, name and
- * short window (a night pick prints its stars after the window, in place of a mark) — with no tide glyph and no tooltip, because both would speak for
+ * short window — with no tide glyph and no tooltip, because both would speak for
  * the window on screen, which is not necessarily this pick's. The accessible name is the card's own, so a pick
  * is one thing to a screen reader on the map and in the answer; it opens with the chip's visible run (label in
  * name). {@code data-compact} (set only once placed) is the bare circle.
@@ -36,11 +54,10 @@ import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
  * @param {?Set<string>} props.warnCovered the names inside the picked-out warning, or null
  * @param {?Function} props.onSelect called with the place's name when no pick handler is given
  * @param {?Function} props.onSelectAskPick called with the pick's rank
- * @param {Function} props.rampHex score to {@code '#rrggbb'}
  * @returns {import('react').ReactElement} the chip's button
  */
 function pickButton({
-  spot, refCallback, style, compact, selectedName, warnCovered, onSelect, onSelectAskPick, rampHex,
+  spot, refCallback, style, compact, selectedName, warnCovered, onSelect, onSelectAskPick,
 }) {
   const pick = spot.askPick;
   const model = pickChipModel({ spot, selectedName, warnCovered });
@@ -84,17 +101,12 @@ function pickButton({
       </span>
       {/* Separators for axe's label-in-name (WCAG 2.5.3), which glues sibling text ("Whitby
           Sat AM"); the chip is inline-flex, so they are not drawn. */}
-      {Number.isFinite(pick.rating) && !pick.night && (
-        <VerdictMark rating={pick.rating} color={rampHex(pick.rating)} />
-      )}
+      {Number.isFinite(pick.rating) && <PickMark rating={pick.rating} eventType={pick.eventType} />}
       {' '}
       <b className="wf-maplab-chip-n wf-maplab-pick-n" aria-hidden="true">{spot.name}</b>
       {' '}
       <span className="wf-maplab-pick-w" aria-hidden="true">{pick.shortWindow}</span>
       {' '}
-      {Number.isFinite(pick.rating) && pick.night && (
-        <em className="wf-maplab-pick-r" aria-hidden="true">{ratingFace(pick.rating, false).text}</em>
-      )}
     </button>
   );
 }
@@ -256,7 +268,7 @@ LocationChip.propTypes = {
       rank: PropTypes.number.isRequired,
       shortWindow: PropTypes.string,
       rating: PropTypes.number,
-      night: PropTypes.bool,
+      eventType: PropTypes.string,
     }),
   }).isRequired,
   refCallback: PropTypes.func.isRequired,
