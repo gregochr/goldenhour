@@ -47,11 +47,11 @@ describe('day words', () => {
 describe('the sentence', () => {
   it('a steady word says since when, whatever the stars did inside it', () => {
     expect(sentence(history([rated('2026-06-11T12:00:00Z', 4), rated('2026-06-15T03:00:00Z', 4)])))
-      .toBe('Steady at Worth it since Thu.');
+      .toBe('Steady at “Worth it” since Thu.');
     expect(sentence(history([rated('2026-06-11T12:00:00Z', 5), rated('2026-06-15T03:00:00Z', 4)])))
-      .toBe('Steady at Worth it since Thu.');
+      .toBe('Steady at “Worth it” since Thu.');
     expect(sentence(history([rated('2026-06-11T12:00:00Z', 1), rated('2026-06-15T03:00:00Z', 2)])))
-      .toBe('Steady at Poor since Thu.');
+      .toBe('Steady at “Poor” since Thu.');
   });
 
   it.each([
@@ -186,7 +186,7 @@ describe('the sentence', () => {
 
   it('a live window never says what the reader gave', () => {
     expect(sentence(history([rated('2026-06-12T12:00:00Z', 4), rated('2026-06-15T01:00:00Z', 4)]), { mine: 5 }))
-      .toBe('Steady at Worth it since Fri.');
+      .toBe('Steady at “Worth it” since Fri.');
   });
 });
 

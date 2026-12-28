@@ -126,7 +126,7 @@ A later day reads "Tue 29 sunrise plan". Only today and tomorrow take the posses
 **The page** (P2, `components/plan/TripPlanPage.jsx`): a full-screen layer on a phone, a centred 560px column on wider
 screens, on the shared dialog shell with `back="close"`, taken down by `closeShellLayers`. Top to bottom: event name and ✕;
 "Latest forecast 04:30"; warnings through `WarningStrip`, naming the place; the headline; one line per place that changed,
-then those that did not; a card per place (name, the map's rating pill, `MovedGraph` in a compact form, "Leave by 06:10" or
+then those that did not; a card per place (name, the map's rating pill, the forecast's history, "Leave by 06:10" or
 "Sunrise 08:21", Remove); **one** amber directions button for the best place; plain "Directions to …" for the others; "See
 on the map", through `openMap` at that window, showing every place of the plan: its own floor, subject chips, dark sky
 and drive tier stand aside in memory and no saved filter is written (as Find does for one place). It reads on opening and again when the app returns to the front. ⚠️ Pills,
@@ -134,9 +134,17 @@ headline, best and changes all come from that one answer, never from the map's s
 outside the screen column, which is `inert` while the map is open, and joins `shellLayersUp`, so Find, Ask and the list know
 it is up.
 
+**A card's history** (`cardHistory`, `utils/tripPlanPageWords.js`): nothing for under two points or none rated. Where
+every point is the same star rating, one line and no graph, "Steady at “Maybe” since yesterday." (a 5 reads Standout; the
+day is the first point's). The word alone is semibold and coloured by tier as the map's verdict words are (Standout and
+Worth it `--color-verdict-5`, Maybe `--color-verdict-4`, Poor the line's ink); the line is dropped, with nothing in its place, once the baseline has passed and the place has
+no newer forecast, so it never sits against "No new forecast since". Otherwise the map card's labelled `MovedGraph` under
+a "Rating at each forecast" caption (hidden from a screen reader: the graph's name opens with those words). Where the
+points do not fit at the reader's text size, the dots and the gaps between them shrink together.
+
 | State | Headline | Amber |
 |---|---|---|
-| Before it opens by itself | Example Castle looks best so far, 4★. Then: "Your plan opens by itself from about 05:10." | none |
+| Before it opens by itself | Example Castle looks best so far, 4★. Then: "Check back from about 13:45 on Wed for the latest forecast before you set off." (the day always: today, tomorrow or "on Wed") | none |
 | Best unchanged | Example Castle still looks best, 4★. | best |
 | Best is different | Example Castle now looks best, 4★. | best |
 | Nothing changed, every place fresh | No change in ratings overnight. Example Castle still looks best, 4★. (sunset: No change in ratings since this morning.) | best |
@@ -158,7 +166,9 @@ before) · "Example Bay: 4★. No new forecast since 21:10." · "Example Moor is
 
 ⚠️ **P2 left out the two lines that say the page opens by itself, which was not yet true.** P3 must change the strip's
 line 2 before opening from "Update from about 05:10" to "Opens by itself from about 05:10", and add "Your plan opens by
-itself from about 05:10." under the page's headline.
+itself from about 05:10." under the page's headline. (The page's line has since become "Check back from about 05:10
+tomorrow for the latest forecast before you set off.": it read oddly to someone already on the plan. The strip's is
+unchanged.)
 
 **Opening by itself** (P3): on the first load, or return to the front, after the opening time and before the event, unless
 `openedAt` is set, another dialog is open, the reader is typing, or Rewind is on. Then post `opened`. Once per event, across
