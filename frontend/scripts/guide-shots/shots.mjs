@@ -411,10 +411,27 @@ export const SHOTS = {
   },
 };
 
-/** Tomorrow's sunset from its card, with its place open, at a folding phone's size. */
+/**
+ * Today's sunrise from its card (the window `map-sunset` shows: no weather warning), with the 5★ place open, at a folding
+ * phone's size. The write-up and the two earlier forecasts are made up to agree with that rating.
+ */
 async function openPlaceAt(ctx, name, width, height) {
-  const page = await std(ctx, { w: width, h: height, briefing: { summaries: ctx.M.SUMMARIES, verdicts: ctx.M.VERDICT_PLAN } });
-  await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
+  const summaries = {
+    'Coniston Old Man': 'Clear horizon at first light with thin high cloud over the fells, so the colour should build. '
+      + 'The sky looks likely to warm well before the sun is up and to hold its colour for a while afterwards.',
+  };
+  const rated = (daysAgo, stars) => ({
+    at: new Date(Date.parse(ctx.M.NOW) - daysAgo * 86400000).toISOString(), state: 'RATED', stars, tooChangeable: false,
+  });
+  const history = () => ({
+    points: [rated(2, 3), rated(1, 4), rated(0.02, 5)],
+    move: { from: 4, to: 5, at: rated(0.02, 5).at, acrossGap: false },
+    reason: null,
+  });
+  const page = await std(ctx, {
+    w: width, h: height, briefing: { summaries }, extraReplace: { '/forecast/history': history },
+  });
+  await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
   await page.waitForTimeout(6000);
   await page.getByTestId('map-label-chip').filter({ hasText: 'Coniston Old Man' }).first().click({ force: true });
   await page.waitForTimeout(3000);
