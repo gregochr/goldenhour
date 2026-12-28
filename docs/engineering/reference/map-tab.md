@@ -214,8 +214,8 @@ The behaviour is in `screen-spec.md`; older passages here that print `N★` for 
 - **The floor** is 1, 3 or 4. `normaliseFloor` runs on every read, set and door of the stored `mapFilterMinStars`.
 - **Format at the map's edge.** `bestReachLine` and `planSearch` also serve This week and still speak stars;
   `utils/mapHeader.js` builds the header's own line from the served parts: the name, then the word in brackets where it
-  adds to the verdict's ("best: Bamburgh (Standout)"). Where the line is tight the reach goes first, then the confidence
-  (off screen, still spoken), and only then is the name cut (`useDropWhenTight`).
+  adds to the verdict's ("best: Bamburgh (Standout)"). Where the line is tight the reach goes first and then the name is
+  cut (`useDropWhenTight`); the confidence stays on screen at every width.
 - **A list opened from the Map shows rated places only**, under Any too (`ratedOnly` through the sheet's scope), as the
   Map itself does; Find and This week's lists are unchanged.
 

@@ -364,11 +364,9 @@ describe('MapScreen\'s Best fact giving way', () => {
     onClose: vi.fn(), onScrimPress: vi.fn(), onRoute: vi.fn(), titleRef: React.createRef(),
   });
 
-  function Publisher({ best, confidence }) {
+  function Publisher({ best }) {
     const screenCtx = useMapScreen();
-    React.useEffect(() => {
-      screenCtx.publishHeader({ title: 'Fri sunrise', best, confidence });
-    }, [screenCtx, best, confidence]);
+    React.useEffect(() => { screenCtx.publishHeader({ title: 'Fri sunrise', best }); }, [screenCtx, best]);
     return null;
   }
 
@@ -399,21 +397,6 @@ describe('MapScreen\'s Best fact giving way', () => {
     render(<MapScreen open {...props()}><Publisher best={BEST} /></MapScreen>);
     expect(within()).not.toBeVisible();
     expect(screen.getByTestId('map-screen-best')).toHaveTextContent('best Infinity Bridge, within 2h 30min');
-  });
-
-  it('takes the confidence off the screen, not out of hearing, when losing the reach is not enough', () => {
-    headWidths(101, 100);
-    render(<MapScreen open {...props()}><Publisher best={BEST} confidence="High" /></MapScreen>);
-    const confidence = screen.getByTestId('map-screen-confidence');
-    expect(confidence).toHaveClass('sr-only');
-    expect(confidence).toHaveTextContent('high confidence');
-    expect(confidence.hidden).toBe(false);
-  });
-
-  it('keeps the confidence while the name fits', () => {
-    headWidths(100, 100);
-    render(<MapScreen open {...props()}><Publisher best={BEST} confidence="High" /></MapScreen>);
-    expect(screen.getByTestId('map-screen-confidence')).not.toHaveClass('sr-only');
   });
 
   it('judges again when the line\'s width changes, and lets go of the observer', () => {
