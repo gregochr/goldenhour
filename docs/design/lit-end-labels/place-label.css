@@ -1,0 +1,227 @@
+/* PhotoCast "Lit end" place labels and small rating mark.
+   Label sizes are in em: at the normal 10px name, 0.1em = 1px.
+   The 1.5px borders are written 0.151em on purpose: 0.15em computes to just
+   under 1.5px, and browsers round borders down, so the edge comes out thinner. */
+
+:root {
+  --pc-page: #0E141B;
+  --pc-page-84: rgba(14, 20, 27, 0.84);
+  --pc-edge: #64768B;
+  --pc-quiet: #8FA1B5;            /* Poor dash, not rated, cross, hatch */
+
+  --pc-name-poor: #9FAEBE;
+  --pc-name-maybe: #DCE3EA;       /* also Poor when the tide does not suit */
+  --pc-name-worth: #EDF2F7;
+
+  --pc-mark-maybe: #C4883A;
+  --pc-mark-worth: #FF9F40;
+
+  --pc-flip-fill: #F2F5F8;        /* Standout */
+  --pc-flip-ink: #0E141B;
+  --pc-flip-mark: #C43E10;
+
+  --pc-selected: #A8BCD8;
+  --pc-tide-edge: #3E8FA3;
+  --pc-tide-wave: #5CC4DC;
+  --pc-tide-wave-flip: #0B6B80;
+  --pc-tide-off: #A3AFBB;
+  --pc-tide-off-flip: #5A6A7A;
+}
+
+/* Change this selector to the app's own light mode switch. */
+[data-theme="light"] {
+  --pc-page: #F2F5F8;
+  --pc-page-84: rgba(242, 245, 248, 0.84);
+  --pc-edge: #6F8095;
+  --pc-quiet: #66788C;
+
+  --pc-name-poor: #4D5E70;
+  --pc-name-maybe: #2A3744;
+  --pc-name-worth: #16202B;
+
+  --pc-mark-maybe: #A46D0E;       /* darker than the glow scale, for contrast */
+  --pc-mark-worth: #DE561A;
+
+  --pc-flip-fill: #0E141B;
+  --pc-flip-ink: #F2F5F8;
+  --pc-flip-mark: #FFD27A;
+
+  --pc-selected: #3F6592;
+  --pc-tide-edge: #3FA0B5;
+  --pc-tide-wave: #0B7189;
+  --pc-tide-wave-flip: #5CC4DC;
+  --pc-tide-off: #5F6E7E;
+  --pc-tide-off-flip: #A3AFBB;
+}
+
+/* ---------- Label ---------- */
+
+.pc-label {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 0.4em;
+  box-sizing: content-box;
+  height: 1.6em;
+  padding: 0 0.5em 0 0.2em;
+  border: 0.1em solid var(--pc-edge);
+  border-radius: 1.2em;
+  background: var(--pc-page-84);
+  color: var(--pc-name-maybe);
+  font-family: Figtree, sans-serif;
+  font-size: 0.625rem;            /* 10px */
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.pc-label__mark {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+}
+
+.pc-label svg {
+  display: block;
+  flex: none;
+}
+
+/* ---------- Ratings ---------- */
+
+.pc-label--poor { color: var(--pc-name-poor); }
+.pc-label--poor .pc-label__mark {
+  width: 0.7em;
+  height: 0.2em;
+  margin-left: 0.3em;
+  border-radius: 0.1em;
+  background: var(--pc-quiet);
+}
+
+.pc-label--maybe .pc-label__mark {
+  width: 0.4em;
+  height: 1em;
+  margin-left: 0.2em;
+  border-radius: 0.2em;
+  background: var(--pc-mark-maybe);
+}
+
+.pc-label--worth {
+  padding: 0 0.45em 0 0.15em;
+  border: 0.151em solid var(--pc-mark-worth);
+  background: var(--pc-page);
+  color: var(--pc-name-worth);
+  font-weight: 700;
+}
+
+.pc-label--standout {
+  border-color: var(--pc-flip-ink);
+  background: var(--pc-flip-fill);
+  color: var(--pc-flip-ink);
+  font-weight: 700;
+}
+
+.pc-label--worth .pc-label__mark,
+.pc-label--standout .pc-label__mark {
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: 0.6em 0.2em 0.2em 0.6em;
+  background: var(--pc-mark-worth);
+}
+.pc-label--standout .pc-label__mark { background: var(--pc-flip-mark); }
+
+/* ---------- No rating ---------- */
+
+.pc-label--unrated,
+.pc-label--outside,
+.pc-label--stood-down { color: var(--pc-name-poor); }
+
+.pc-label--unrated .pc-label__mark {
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: 0.2em;
+  border: 0.151em solid var(--pc-quiet);
+  border-radius: 50%;
+}
+
+/* The cross is an svg, 0.8em square. */
+.pc-label--outside .pc-label__mark {
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: 0.2em;
+  color: var(--pc-quiet);
+}
+
+.pc-label--stood-down { border: 0.151em dotted var(--pc-edge); }
+.pc-label--stood-down .pc-label__mark {
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: 0.6em 0.2em 0.2em 0.6em;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--pc-quiet) 0 0.15em,
+    transparent 0.15em 0.4em
+  );
+}
+
+/* ---------- States (after the ratings, so they win) ---------- */
+
+.pc-label.is-tide-suited {
+  border-color: var(--pc-tide-edge);
+  box-shadow: 0 0 0 0.05em var(--pc-tide-edge);
+}
+.pc-label__wave { color: var(--pc-tide-wave); }
+.pc-label--standout .pc-label__wave { color: var(--pc-tide-wave-flip); }
+
+.pc-label.is-tide-unsuited { opacity: 0.72; }
+.pc-label--poor.is-tide-unsuited { color: var(--pc-name-maybe); }
+.is-tide-unsuited .pc-label__wave { color: var(--pc-tide-off); }
+.pc-label--standout.is-tide-unsuited .pc-label__wave { color: var(--pc-tide-off-flip); }
+
+/* Last, so its ring replaces the tide's outer line but keeps the teal edge. */
+.pc-label.is-selected {
+  box-shadow:
+    0 0 0 0.1em var(--pc-page),
+    0 0 0 0.25em var(--pc-selected);
+}
+
+/* ---------- Small standalone mark: a 16px box ---------- */
+
+.pc-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  vertical-align: middle;
+}
+.pc-mark::before { content: ""; display: block; }
+
+.pc-mark--poor::before {
+  width: 0.625rem;
+  height: 0.15625rem;
+  border-radius: 0.09375rem;
+  background: var(--pc-quiet);
+}
+.pc-mark--maybe::before {
+  width: 0.25rem;
+  height: 0.75rem;
+  border-radius: 0.125rem;
+  background: var(--pc-mark-maybe);
+}
+.pc-mark--worth::before {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  border-radius: 0.40625rem 0.125rem 0.125rem 0.40625rem;
+  background: var(--pc-mark-worth);
+}
+.pc-mark--standout {
+  border-radius: 0.5rem 0.1875rem 0.1875rem 0.5rem;
+  background: var(--pc-flip-fill);
+}
+.pc-mark--standout::before {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0.3125rem 0.09375rem 0.09375rem 0.3125rem;
+  background: var(--pc-flip-mark);
+}
