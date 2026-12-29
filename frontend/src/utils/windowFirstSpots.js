@@ -76,34 +76,17 @@ export function readableInkOn(fillHex) {
 }
 
 /**
- * The rating badge's fill and ink, or null when the spot carries no rating.
+ * Whether a spot carries a rating its card can badge: a whole star from 1 to 5.
  *
- * <p>Null rather than a grey placeholder, for the reason the window header omits its star: an
- * unrated spot is one nothing has looked at, which is a different statement from a poor one.
- *
- * <p><b>The fill comes from {@code scoreRamp} (D2, P5), and the gate had to be written out to keep
- * that from changing what the badge shows.</b> The old five-key marker table answered
- * {@code undefined} for anything outside its keys, so the old {@code fill ?} test was the domain
- * check as well as the null check. The ramp's `hex` is defined on the continuum and <em>clamps</em>,
- * so it answers a colour for 0, for 6 and for 2.5 — which would have put a badge on an unrated spot
- * and printed "2.5★" where the table drew nothing. The bounds are {@link MIN_RATING}/{@link
- * MAX_RATING}, the <em>rating's</em> own, and deliberately not the ramp's {@code RAMP_MIN}/
- * {@code RAMP_MAX}: they coincide today, but {@code scoreRamp} is shared with the heat kernel and
- * the markers, and a ramp re-based to 0–100 would silently widen this badge to paint a "0★".
- *
- * <p>It restates the old table's domain for every input the payload can produce, with one exception
- * worth naming: object indexing coerces, so a string key like {@code '4'} answered a colour there
- * and this does not. Jackson serialises {@code claudeRating} as a JSON number, so no live payload
- * reaches it.
+ * <p>An unrated spot is one nothing has looked at, which is a different statement from a poor one, so it gets no badge
+ * rather than a grey placeholder. A 0, a 6 or a 2.5 gets none either: the projector's bounds are
+ * {@link MIN_RATING}/{@link MAX_RATING}, and no word stands for anything outside them.
  *
  * @param {?number} rating 1–5, or null
- * @param {{hex: Function}} ramp the theme's ramp (`rampFor(theme)`), so a theme change repaints the badge
- * @returns {?{background: string, color: string}} inline style, or null
+ * @returns {boolean}
  */
-export function spotBadgeStyle(rating, ramp) {
-  if (!Number.isInteger(rating) || rating < MIN_RATING || rating > MAX_RATING) return null;
-  const fill = ramp.hex(rating);
-  return { background: fill, color: readableInkOn(fill) };
+export function isBadgeRating(rating) {
+  return Number.isInteger(rating) && rating >= MIN_RATING && rating <= MAX_RATING;
 }
 
 /**

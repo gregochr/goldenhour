@@ -2,11 +2,10 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
 import { departureWithDay } from '../utils/locationSheet.js';
-import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
+import { isBadgeRating } from '../utils/windowFirstSpots.js';
+import { ratingFace } from '../utils/ratingFace.js';
 import RatingText from './map/RatingText.jsx';
 import { RULED_OUT_FACE, filterRankOf } from '../utils/standDown.js';
-import { rampFor } from '../utils/scoreRamp.js';
-import { useTheme } from '../hooks/useTheme.js';
 import { FavouriteMark, useIsStarredPlace } from './shared/FavouriteToggle.jsx';
 import Facts from './shared/Facts.jsx';
 
@@ -32,15 +31,16 @@ function SpotHead({
           outside your sub-regions
         </span>
       )}
-      {badge && (
+      {isBadgeRating(badge) && (
         <span
           data-testid="window-spot-rating"
-          className="flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
-          style={badge}
+          data-mark={ratingFace(badge, true).mark}
+          className="wf-spot-rating flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
         >
-          {/* The sheet lists a sunrise or sunset window, so its rating is always a word. A place the weather ruled
-              out has none: the word "Poor", in the badge a rated Poor wears. */}
-          {spot.ruledOut ? RULED_OUT_FACE.word : <RatingText rating={spot.rating} />}
+          {/* The sheet lists a sunrise or sunset window still to come (a past one has no card), so its rating is
+              always a word, filled as the place card's pill is. A place the weather ruled out has no rating: the word
+              "Poor", in the badge a rated Poor wears. */}
+          {spot.ruledOut ? RULED_OUT_FACE.word : <RatingText rating={badge} />}
         </span>
       )}
     </span>
@@ -56,7 +56,8 @@ SpotHead.propTypes = {
   }).isRequired,
   bookmarked: PropTypes.bool.isRequired,
   outside: PropTypes.bool.isRequired,
-  badge: PropTypes.object,
+  /** The rating to badge, or null for none. */
+  badge: PropTypes.number,
 };
 
 /**
@@ -82,8 +83,8 @@ SpotHead.propTypes = {
  * <ul>
  *   <li><b>No rating badge when the rating is null.</b> An unrated spot is one nothing has looked
  *       at, which is a different statement from a poor one — the window header omits its own star
- *       for the same reason, and {@link spotBadgeStyle} returns null rather than a grey placeholder
- *       so the rule cannot be bypassed by rendering the element anyway.</li>
+ *       for the same reason, and {@link isBadgeRating} gates the element itself rather than
+ *       filling it with a grey placeholder.</li>
  *   <li><b>No drive line when the drive time is unknown.</b> Plan §2.5 rule 1: absence means
  *       "unknown", never "out of reach", and it is the normal state for a user with no home
  *       postcode.</li>
@@ -116,11 +117,9 @@ export default function WindowSpotCard({
   onMouseEnter, onMouseLeave, onFocus, onBlur,
 }) {
   const bookmarked = useIsStarredPlace(spot.locationId);
-  // The theme's ramp (F4a): a theme change re-renders this and re-colours the badge.
-  const ramp = rampFor(useTheme());
   // Outside the reader's sub-regions (S5b-1): no star, no badge, no unrated word — only where the place lies.
   const outside = spot.gated === true;
-  const badge = outside ? null : spotBadgeStyle(filterRankOf(spot.rating, spot.ruledOut), ramp);
+  const badge = outside ? null : filterRankOf(spot.rating, spot.ruledOut);
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
   const leave = departureWithDay(spot.solarEventTime, spot.driveMinutes, spot.walkMinutes);
   // The region and the types share one line and one separator, so a spot with no region still

@@ -466,6 +466,7 @@ describe('the unrated words', () => {
     const pill = screen.getByTestId('map-callout-score').querySelector('.wf-callout-verdict-score');
     expect(pill).toHaveTextContent(/^Poor$/);
     expect(pill).not.toHaveClass('unscored');
+    expect(pill).toHaveAttribute('data-mark', 'poor');
     expect(current().querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'poor');
     expect(current().querySelector('.wf-pw-value')).not.toHaveClass('quiet');
     expect(current()).toHaveAccessibleName(/, Poor\b/);

@@ -413,8 +413,8 @@ export function slotVerdictOf(score, slot) {
  *
  * <p>Not the provider's {@code scoreIndex} — see the module comment for the defect that cost.
  * {@code rating} is bounded here rather than at the render, mirroring {@code buildWindowSpots}: a
- * value outside 1–5 would otherwise reach {@code spotBadgeStyle}, which clamps, and paint a badge
- * for a rating the pipeline never produced.
+ * value outside 1–5 would otherwise be badged ({@code isBadgeRating} refuses it too) or clamped by the ramp into a
+ * rating the pipeline never produced.
  *
  * <p>Also carries {@code fierySky}/{@code goldenHour} (location-sheet superset plan, Phase 1) —
  * the same two 0–100 model outputs, bounded here the same way

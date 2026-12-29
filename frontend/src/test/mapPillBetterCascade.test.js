@@ -56,13 +56,13 @@ describe('the "is better" line — one frame with the pill', () => {
     expect(body).toContain('margin-left: -4px');
   });
 
-  it('sets the design\'s type: mono 10px, .02em, nowrap, the 4-star verdict ink, a pointer', () => {
+  it('sets the design\'s type: mono 10px, .02em, nowrap, the Worth it ink, a pointer', () => {
     const body = declarations(css, '.wf-win-better');
     expect(body).toContain('font-variant-numeric: tabular-nums');
     expect(body).toContain('font-size: 10px');
     expect(body).toContain('letter-spacing: 0.02em');
     expect(body).toContain('white-space: nowrap');
-    expect(body).toContain('color: var(--color-verdict-4)');
+    expect(body).toContain('color: var(--color-verdict-5)');
     expect(body).toContain('cursor: pointer');
   });
 

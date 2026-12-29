@@ -222,7 +222,7 @@ describe.each(THEMES)('caution is the warning role, apart from danger, sun and t
   });
 
   it.each(['verdict-5', 'verdict-4', 'sun', 'ring-best'])(
-    'is at least 15 CIEDE2000 from %s: a warning never reads as a verdict gold or a good window', (name) => {
+    'is at least 15 CIEDE2000 from %s: a warning never reads as a verdict word or a good window', (name) => {
       expect(deltaE2000(token('caution', theme), token(name, theme)), `caution vs ${name}`).toBeGreaterThanOrEqual(15);
     },
   );
@@ -242,12 +242,23 @@ describe.each(THEMES)('caution is the warning role, apart from danger, sun and t
   });
 });
 
+describe('a served tier drawn as a fill takes the rating marks\' colours (verdict-green-plan.md)', () => {
+  it.each([
+    ['.wf-win-pill', 'box-shadow: inset 3px 0 0 var(--color-rate-mark-worth)', 'WORTH_IT'],
+    ['.wf-win-pill', 'box-shadow: inset 3px 0 0 var(--color-rate-mark-maybe)', 'MAYBE'],
+    ['.wf-win-tick', 'background: var(--color-rate-mark-worth)', 'WORTH_IT'],
+    ['.wf-win-tick', 'background: var(--color-rate-mark-maybe)', 'MAYBE'],
+  ])('%s draws %s for %s', (selector, declaration, tier) => {
+    expect(css).toContain(`${selector}[data-tier="${tier}"] { ${declaration}; }`);
+  });
+});
+
 describe('the verdict word tokens (F3b; light F4b)', () => {
-  it.each([['verdict-5', '#FFB35C'], ['verdict-4', '#F3C27A']])('dark --color-%s is %s', (name, hex) => {
+  it.each([['verdict-5', '#94D366'], ['verdict-4', '#EDB95C']])('dark --color-%s is %s', (name, hex) => {
     expect(token(name)).toBe(hex);
   });
 
-  it.each([['verdict-5', '#A14A0A'], ['verdict-4', '#94580E']])('light --color-%s is %s', (name, hex) => {
+  it.each([['verdict-5', '#377019'], ['verdict-4', '#94580E']])('light --color-%s is %s', (name, hex) => {
     expect(token(name, 'light')).toBe(hex);
   });
 

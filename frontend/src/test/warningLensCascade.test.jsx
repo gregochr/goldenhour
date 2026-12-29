@@ -79,7 +79,7 @@ describe('an ordinary chip OUTSIDE the picked-out warning', () => {
   });
 
   it('quietens its ring and sets its text to the muted ink, in the rule text (jsdom does not resolve the token)', () => {
-    // A Standout is the one exception: it stays flipped, so its name keeps the flip ink (the next test).
+    // A Standout is the one exception: its pale plate takes the full ink (the next test).
     const rules = sliceRuleList('data-warn').filter((r) => r.includes('wf-maplab-chip-n') && !r.includes('standout'));
     expect(rules.length).toBeGreaterThan(0);
     for (const rule of rules) expect(rule).toContain('var(--color-ink-2)');
@@ -144,18 +144,65 @@ describe('an ordinary chip OUTSIDE the picked-out warning', () => {
   });
 });
 
-describe('a Standout stays flipped while faded', () => {
+describe('a faded Standout is a pale opaque plate', () => {
   const standout = (attrs) => chip(
     { 'data-mark': 'standout', ...attrs },
     { className: 'wf-maplab-chip wf-plabel' },
   );
 
-  it('keeps the flip ink on its name and stars, over a 65% flip plate', () => {
-    const el = standout({ 'data-warn': 'out' });
+  /** The pale plate, resolved by jsdom as the rule's own `color-mix()` is. */
+  const PALE = () => {
+    const probe = document.createElement('i');
+    probe.style.color = `color-mix(in srgb, ${hexToken('rate-flip-fill')} 35%, ${hexToken('bg')})`;
+    document.body.appendChild(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  };
+  const plate = (el) => getComputedStyle(el).backgroundColor;
+  const ink = (el, selector) => getComputedStyle(part(el, selector)).color;
 
-    expect(getComputedStyle(part(el, '.wf-maplab-chip-n')).color).toBe(rgb('bg'));
-    expect(getComputedStyle(part(el, '.wf-maplab-chip-r')).color).toBe(rgb('bg'));
-    expect(el && sliceRuleList('data-warn').some((r) => r.includes('var(--color-rate-flip-fill) 65%'))).toBe(true);
+  it.each([
+    ['outside the warning', { 'data-warn': 'out' }, {}],
+    ['under a tide miss', { 'data-tide': 'miss' }, { lens: false }],
+    ['both together', { 'data-warn': 'out', 'data-tide': 'miss' }, {}],
+  ])('%s: 35%% of the green on the page, its name in the ink, not dimmed by opacity', (_, attrs, options) => {
+    const el = chip({ 'data-mark': 'standout', ...attrs }, { className: 'wf-maplab-chip wf-plabel', ...options });
+
+    expect(plate(el)).toBe(PALE());
+    expect(ink(el, '.wf-maplab-chip-n')).toBe(rgb('ink'));
+    expect(opacityOf(el)).toBe('1');
+  });
+
+  it('outside the warning with a tide match, the faded wave, bookmark and tick take the ink, not the page colour', () => {
+    const el = standout({ 'data-warn': 'out', 'data-tide': 'match' });
+
+    expect(getComputedStyle(el).color).toBe(rgb('ink'));
+    expect(ink(el, '.wf-maplab-chip-tw')).toBe(rgb('ink-2'));
+    for (const selector of ['.wf-fav-mark', '.wf-plan-tick']) {
+      expect(ink(el, selector)).not.toBe(rgb('bg'));
+    }
+  });
+
+  it('under a topic it keeps the topic\'s .5', () => {
+    const el = chip(
+      { 'data-mark': 'standout', 'data-tide': 'miss' },
+      { className: 'wf-maplab-chip wf-plabel', lens: false, topic: true },
+    );
+
+    expect(opacityOf(el)).toBe('0.5');
+    expect(plate(el)).toBe(PALE());
+  });
+
+  it.each([
+    ['Ask\'s fade', { 'data-ask': 'fade' }, '0.25'],
+    ['selected', { 'data-selected': 'true' }, null],
+  ])('%s returns it to the full green', (_, attrs, opacity) => {
+    const el = standout({ 'data-warn': 'out', 'data-tide': 'miss', ...attrs });
+
+    expect(plate(el)).toBe(rgb('rate-flip-fill'));
+    if (opacity) expect(opacityOf(el)).toBe(opacity);
+    else expect(opacityOf(el)).not.toBe('0.72');
   });
 
   it('a quieter word takes the muted ink', () => {

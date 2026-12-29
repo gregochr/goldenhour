@@ -37,10 +37,10 @@ export const PICK_TEXT = { best: { glyph: '\u25CE', words: 'Best bet' }, also: {
  * {@code ::first-letter} does not work, because these glyphs are symbols rather than letters and the
  * chip renders as an empty bordered box.
  *
- * <p><b>The colours are this arm's own pick channel, not the bundle's.</b> BEST BET is {@code --color-verdict-5}
- * and ALSO GOOD {@code --color-verdict-4} (F3b), the same pair as the Plan matrix's notch label. {@code verdict-4} is
- * also the Maybe word, so the pick is told apart by the medallion's outline, glyph, words and weight (700 vs 600),
- * never by colour alone (map-landing-plan.md §4 #12).
+ * <p><b>The colours are this arm's own pick channel, not the bundle's.</b> BEST BET and ALSO GOOD are both
+ * {@code --color-verdict-5} (verdict-green-plan.md), as on the Plan matrix's notch label. It is also the Worth it word,
+ * so the two picks are told apart by the medallion's outline strength, glyph, words and weight (700 vs 600), never by
+ * colour (map-landing-plan.md §4 #12).
  */
 export function Medallion({ kind }) {
   const pick = kind ? PICK_TEXT[kind] : null;

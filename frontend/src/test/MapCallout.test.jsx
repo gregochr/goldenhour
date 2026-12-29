@@ -396,14 +396,15 @@ describe('MapCallout — header and verdict', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('gives the verdict badge readable ink at BOTH ends of the ramp, never a fixed dark ink', async () => {
+  it('gives a past window\'s stars readable ink at BOTH ends of the ramp, never a fixed dark ink', async () => {
     // The temperature ramp's hot (5★) end is nearly as dark as its cold (1★/2★) end is light, so the ink follows the
-    // fill (`readableInkOn`, the pair `windowFirstSpots.spotBadgeStyle` measures against).
+    // fill (`windowFirstSpots.readableInkOn`).
     const ink = () => screen.getByTestId('map-callout-score').querySelector('.wf-callout-verdict-score').style.color;
-    const { unmount } = await mount({ rating: 2 });
+    const gone = { ...SUNSET_EVENT, past: true };
+    const { unmount } = await mount({ rating: 2, event: gone });
     const poorInk = ink();
     unmount();
-    await mount({ rating: 4 });
+    await mount({ rating: 4, event: gone });
     expect(poorInk).not.toBe('');
     expect(ink()).not.toBe('');
     expect(ink()).not.toBe(poorInk);
