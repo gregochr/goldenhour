@@ -5,6 +5,36 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.47.3] - 2026-12-29
+
+### Changed — ratings are grey, amber and green
+
+Poor is grey, Maybe amber, Worth it green and Standout green all over, replacing the amber and orange pair (too close to
+tell apart at a glance) and the reversed Standout label (which read as a weaker, different kind of label).
+
+A Standout map label draws no mark: the whole plate is green, its name bold in the page colour. The small mark is a solid
+green pill. Faded by the warning lens or by a tide that does not suit, it is a pale opaque green plate with its name in
+the ink. The verdict words, "Also good", a rise in the forecast, the "better window" link, the place card's rating pill,
+the map List's badges, the window control's edge bar and its step ticks take the same colours; aurora nights keep their
+own greens. The guide's colour sentences and example chips are updated.
+The guide's pictures are not retaken yet. Display only: no rating, band, prompt or word changes
+(`docs/engineering/verdict-green-plan.md`).
+
+### Changed — a place the weather ruled out now filters and lists as Poor on the map
+
+A sunrise or sunset the weather check ruled out is now treated as any other Poor place on the map, the list and the region
+panel: shown under Any, hidden under Maybe and up and Worth it (a coastal place with a tide fact stays), sorted with the
+Poor places by drive time. The legend says how many Poor places the filter hides. A region whose places were all ruled out
+keeps its name, and its weather warning, on the map. The separate stand-down label, its cause line and the Admin
+stand-down toggle are gone. No star, average, best pick or served payload changes. A night no longer hides a place rated
+for stargazing because its sunset was ruled out. (`docs/engineering/stood-down-is-poor-plan.md` C2.)
+
+### Fixed — the map keeps places whose drive time is not measured yet
+
+With a drive time filter on, a new or moved place lost its label on the map until its drive had been measured, although
+the colour around it was still painted. The map now follows the same rule as This week: only places beyond the limit,
+or with no route, are left out.
+
 ## [v2.47.2] - 2026-12-29
 
 ### Changed — a place the weather ruled out reads Poor, and the stand-down hatching is gone
