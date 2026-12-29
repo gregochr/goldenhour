@@ -288,6 +288,11 @@ T+1 run had said 3★. At 50% all four would have been stood down. Sunsets in th
 1,802), so a sunset-only 50% line is the one variant worth re-proposing, with its own pre-registered check that
 counts 3★ as harm.
 
+**Reconsidered on Haiku 5.5 (2026-12-29).** The 60% line now saves only about $1/30 days (estimated), so cost is no longer
+its reason. Moving it back alone is not recommended: the prompt caps the same skies at 1-2★ (`[BLOCKED]`, since
+2026-11-27). Rating every place, today to T+3, is estimated at $20–25/30 days extra; today and tomorrow only, about $12.
+Whether the cloud is really there is `near-term-60-line-check.sql`; plan: `near-term-cloud-line-plan.md`.
+
 ## Cost per call and shared cells (2026-11-15, production, 30 days)
 
 Query: `per-call-and-shared-cells.sql`.
