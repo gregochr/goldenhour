@@ -1,6 +1,6 @@
 # A stood-down place reads "Poor" (plan)
 
-**Status:** plan, 2026-12-29, not built. **Follows** `near-term-cloud-line-plan.md` Part A (the reason sentence), which merged
+**Status:** plan, 2026-12-29; C1 built, C2 not built. **Follows** `near-term-cloud-line-plan.md` Part A (the reason sentence), which merged
 first (#2784). Revised the same day after two adversarial reviews.
 
 ## 1. What the owner decided (2026-12-29)
