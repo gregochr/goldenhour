@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
-import { rampForKind } from '../../utils/kindRamp.js';
+import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import BottomSheet from '../BottomSheet.jsx';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
@@ -54,7 +54,7 @@ export default function FiltersPopover({
   ...rows
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
-  const ramp = rampForKind(eventType, useTheme());
+  const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
   const panelRef = useRef(null);
   const chipRef = useRef(null);

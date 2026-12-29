@@ -2,6 +2,7 @@ import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
 import { sliceRuleList } from './cssTestKit.js';
+import { hexToken, tokenValue } from './themeCss.js';
 
 /**
  * What the warning lens's fade does to a chip, asserted against the REAL `index.css` (weather-warnings-plan.md section
@@ -18,12 +19,13 @@ import { sliceRuleList } from './cssTestKit.js';
 let style;
 beforeAll(() => {
   const rules = [
-    ...sliceRuleList('wf-maplab-chip'), ...sliceRuleList('wf-maplab-pick'), ...sliceRuleList('wf-bsc'),
+    ...sliceRuleList((selector) => /wf-maplab-chip|wf-maplab-pick|wf-plabel/.test(selector)), ...sliceRuleList('wf-bsc'),
     ...sliceRuleList('wf-fav-mark'), ...sliceRuleList('wf-topics'), ...sliceRuleList('wf-tch'), ...sliceRuleList('wf-topic-alone'),
   ].join('\n');
   expect(rules).toContain('data-warn-lens');
   style = document.createElement('style');
-  style.textContent = rules;
+  // jsdom drops a `var()` colour from the computed style, so each colour token is written out as its value.
+  style.textContent = rules.replace(/var\(--color-([a-z0-9-]+)\)/g, (all, name) => tokenValue(name));
   document.head.appendChild(style);
 });
 afterAll(() => style.remove());
@@ -40,7 +42,7 @@ function chip(attrs = {}, { lens = true, topic = false, className = 'wf-maplab-c
   const el = document.createElement('button');
   el.className = className;
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  el.innerHTML = '<i class="wf-maplab-chip-m"></i><span class="wf-fav-mark"></span><b class="wf-maplab-chip-n">N</b>'
+  el.innerHTML = '<i class="wf-maplab-chip-m"></i><i class="wf-plabel-mark"></i><span class="wf-plan-tick"></span><span class="wf-fav-mark"></span><b class="wf-maplab-chip-n">N</b>'
     + '<svg class="wf-maplab-chip-tw"></svg><em class="wf-maplab-chip-r">3</em>'
     + '<svg class="wf-bsc-bolt"></svg><b class="wf-bsc-n">B</b><em class="wf-bsc-h">3 m</em>'
     + '<span class="wf-topic-badges"></span>';
@@ -50,8 +52,13 @@ function chip(attrs = {}, { lens = true, topic = false, className = 'wf-maplab-c
   return el;
 }
 const opacityOf = (el) => getComputedStyle(el).opacity;
+const rgb = (name) => {
+  const probe = document.createElement('i');
+  probe.style.color = hexToken(name);
+  return probe.style.color;
+};
 const part = (el, selector) => el.querySelector(selector);
-const PARTS = ['.wf-maplab-chip-m', '.wf-maplab-chip-tw', '.wf-fav-mark', '.wf-bsc-bolt', '.wf-topic-badges'];
+const PARTS = ['.wf-maplab-chip-m', '.wf-plabel-mark', '.wf-plan-tick', '.wf-maplab-chip-tw', '.wf-fav-mark', '.wf-bsc-bolt', '.wf-topic-badges'];
 
 describe('badges alone OUTSIDE the picked-out warning', () => {
   it('fade to .3 like the badges inside a chip, and are restored selected, hovered or focused', () => {
@@ -72,10 +79,12 @@ describe('an ordinary chip OUTSIDE the picked-out warning', () => {
   });
 
   it('quietens its ring and sets its text to the muted ink, in the rule text (jsdom does not resolve the token)', () => {
-    const rules = sliceRuleList('data-warn').filter((r) => r.includes('wf-maplab-chip-n'));
+    // A Standout is the one exception: it stays flipped, so its name keeps the flip ink (the next test).
+    const rules = sliceRuleList('data-warn').filter((r) => r.includes('wf-maplab-chip-n') && !r.includes('standout'));
     expect(rules.length).toBeGreaterThan(0);
     for (const rule of rules) expect(rule).toContain('var(--color-ink-2)');
     expect(sliceRuleList('data-warn').some((r) => r.includes('box-shadow'))).toBe(true);
+    expect(sliceRuleList('data-warn').some((r) => r.includes('border-color'))).toBe(true);
   });
 
   it('is not faded without the lens on the pane, or when it is inside', () => {
@@ -134,6 +143,27 @@ describe('an ordinary chip OUTSIDE the picked-out warning', () => {
     expect(opacityOf(stood)).not.toBe('0.3');
     const seas = chip({ 'data-warn': 'out' }, { className: 'wf-maplab-chip wf-bsc' });
     expect(opacityOf(part(seas, '.wf-bsc-bolt'))).toBe('0.3');
+  });
+});
+
+describe('a Standout stays flipped while faded', () => {
+  const standout = (attrs) => chip(
+    { 'data-mark': 'standout', ...attrs },
+    { className: 'wf-maplab-chip wf-plabel' },
+  );
+
+  it('keeps the flip ink on its name and stars, over a 65% flip plate', () => {
+    const el = standout({ 'data-warn': 'out' });
+
+    expect(getComputedStyle(part(el, '.wf-maplab-chip-n')).color).toBe(rgb('bg'));
+    expect(getComputedStyle(part(el, '.wf-maplab-chip-r')).color).toBe(rgb('bg'));
+    expect(el && sliceRuleList('data-warn').some((r) => r.includes('var(--color-rate-flip-fill) 65%'))).toBe(true);
+  });
+
+  it('a quieter word takes the muted ink', () => {
+    const el = chip({ 'data-mark': 'maybe', 'data-warn': 'out' }, { className: 'wf-maplab-chip wf-plabel' });
+
+    expect(getComputedStyle(part(el, '.wf-maplab-chip-n')).color).toBe(rgb('ink-2'));
   });
 });
 

@@ -9,6 +9,7 @@ import { ChromeControllers, DismissControllers, CameraControllers } from './MapC
 import { sunLinePoints } from './camera/cameraGeometry.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../../utils/auroraRamp.js';
 import { MAP_SUNRISE_LINE, MAP_SUNSET_LINE } from '../../utils/palette.js';
+import { rampFor } from '../../utils/scoreRamp.js';
 import { MapLayerFailureContext } from '../../context/MapLayerFailureContext.jsx';
 import { useMapSurfaceTheme } from '../../hooks/useMapSurfaceTheme.js';
 import { confidenceScalar } from '../../utils/confidenceUtils.js';
@@ -19,7 +20,6 @@ import { bigSeasCopy } from '../../utils/bigSeas.js';
 import { ASK_HEAT_DIM } from '../../utils/askCamera.js';
 import asChunkLoad from '../../utils/chunkLoad.js';
 import ChunkErrorBoundary from '../shared/ChunkErrorBoundary.jsx';
-import { rampForKind } from '../../utils/kindRamp.js';
 
 /**
  * The heat field, behind a `lazy()` boundary — and the boundary is load-bearing, not tidiness.
@@ -158,9 +158,8 @@ HeatFieldLayer.propTypes = {
 function LabelsLayer({
   labels, isAuroraMode, homeGeo, ringsEnabled, isMobile, askActive, placePanelOpen,
 }) {
-  // The chips' colours follow the window's kind and the map surface's theme (F4b); `hex` has a stable identity per
-  // ramp, so the labels re-memo on a change.
-  const chipRamp = rampForKind(labels.eventType, useMapSurfaceTheme());
+  // The chips' colours follow the map surface's theme (F4b); `hex` has a stable identity per theme, so the labels re-memo on a change.
+  const themeRamp = rampFor(useMapSurfaceTheme());
   return (
     <LayerBoundary label="the place labels">
       <Suspense fallback={null}>
@@ -178,7 +177,7 @@ function LabelsLayer({
           eventLabel={labels.eventLabel}
           words={labels.words}
           eventType={labels.eventType}
-          rampHex={chipRamp.hex}
+          rampHex={isAuroraMode ? AURORA_RAMP.hex : themeRamp.hex}
           omitUnrated={isAuroraMode}
           bigSeasChips={labels.bigSeasChips}
           // The open map menu is a key too: a menu is a label obstacle, and nothing moves the map when it closes.

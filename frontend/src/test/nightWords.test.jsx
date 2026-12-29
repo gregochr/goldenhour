@@ -15,9 +15,6 @@ import { nightPillName } from '../components/map/windowControlModel.js';
 import { findPickRelaxation } from '../utils/mapDoorPlans.js';
 import { tipRatingLine } from '../utils/mapLabelLayout.js';
 import { speaksWords } from '../utils/ratingFace.js';
-import { auroraRampHex } from '../utils/auroraRamp.js';
-import { rampForKind } from '../utils/kindRamp.js';
-import { rampFor } from '../utils/scoreRamp.js';
 import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const { WORTH_IT } = VERDICT_WORDS;
@@ -41,15 +38,10 @@ const FIVES = [
 /** Spread, so that a11y lint does not read the account's role as an ARIA one. */
 const PRO = { role: 'PRO_USER' };
 
-const markIn = (node) => node.querySelector('svg[data-mark]')?.getAttribute('data-mark') ?? null;
-const colourIn = (node) => node.querySelector('svg[data-mark]').style.color;
-
-/** A rating's colour on a window of this kind, as the DOM writes it: named from the ramps, never from rampForKind. */
-function inkOf(eventType, rating) {
-  const probe = document.createElement('i');
-  probe.style.color = eventType === 'AURORA' ? auroraRampHex(rating) : rampFor('dark').hex(rating);
-  return probe.style.color;
-}
+const markIn = (node) => node.querySelector('.wf-rmark[data-mark]')?.getAttribute('data-mark') ?? null;
+/** `'aurora'` where the small mark takes the green set (index.css), else null. */
+const nightIn = (node) => node.querySelector('.wf-rmark').getAttribute('data-night');
+const greenOn = (eventType) => (eventType === 'AURORA' ? 'aurora' : null);
 
 describe.each(FIVES)('a 5 on $name', ({
   eventType, past, said, mark,
@@ -64,13 +56,13 @@ describe.each(FIVES)('a 5 on $name', ({
         style={{}}
         words={words}
         eventType={eventType}
-        rampHex={rampForKind(eventType, 'dark').hex}
+        rampHex={() => '#123456'}
       />,
     );
     const chip = screen.getByTestId('map-label-chip');
     expect(chip).toHaveAccessibleName(past ? 'Kielder, 5 star' : `Kielder, ${said}`);
-    expect(markIn(chip)).toBe(mark);
-    if (mark) expect(colourIn(chip)).toBe(inkOf(eventType, 5));
+    expect(chip.getAttribute('data-mark')).toBe(mark);
+    expect(chip.getAttribute('data-night')).toBe(greenOn(eventType));
     if (past) expect(chip).toHaveTextContent('5★');
     else expect(chip).not.toHaveTextContent('★');
   });
@@ -99,7 +91,7 @@ describe.each(FIVES.filter((five) => five.eventType !== 'SUNSET'))('a 5 on $name
     expect(value).toHaveTextContent(`best ${said}`);
     expect(value).not.toHaveTextContent('★');
     expect(markIn(value)).toBe(mark);
-    expect(colourIn(value)).toBe(inkOf(eventType, 5));
+    expect(nightIn(value)).toBe(greenOn(eventType));
   });
 
   it('is the word and mark in the phone sheet\'s window row', () => {
@@ -107,7 +99,7 @@ describe.each(FIVES.filter((five) => five.eventType !== 'SUNSET'))('a 5 on $name
     const best = screen.getByTestId('wf-map-peek-wr-best-of-night');
     expect(best).toHaveTextContent(`best ${said}`);
     expect(markIn(best)).toBe(mark);
-    expect(colourIn(best)).toBe(inkOf(eventType, 5));
+    expect(nightIn(best)).toBe(greenOn(eventType));
   });
 
   it('is the word and mark in the Regions menu', () => {
@@ -124,7 +116,7 @@ describe.each(FIVES.filter((five) => five.eventType !== 'SUNSET'))('a 5 on $name
     const row = screen.getByTestId('wf-jump-row');
     expect(row).toHaveTextContent(`best ${said}`);
     expect(markIn(row)).toBe(mark);
-    expect(colourIn(row)).toBe(inkOf(eventType, 5));
+    expect(nightIn(row)).toBe(greenOn(eventType));
   });
 
   it('is kept by the "Worth it" filter, which Find names when it lifts it', () => {
@@ -148,14 +140,14 @@ describe('the key and the filter on a night', () => {
     ['AURORA', [[STANDOUT_WORD, 5], [WORTH_IT, 4], [VERDICT_WORDS.MAYBE, 3], [VERDICT_WORDS.STAND_DOWN, 2]]],
     ['ASTRO', [[WORTH_IT, 4], [VERDICT_WORDS.MAYBE, 3], [VERDICT_WORDS.STAND_DOWN, 2]]],
     ['SUNSET', [[STANDOUT_WORD, 5], [WORTH_IT, 4], [VERDICT_WORDS.MAYBE, 3], [VERDICT_WORDS.STAND_DOWN, 2]]],
-  ])('lists the marks a %s window can draw, each in that window\'s colour', (eventType, rows) => {
+  ])('lists the marks a %s window can draw, in that window\'s set', (eventType, rows) => {
     render(<MarkKey eventType={eventType} />);
     const items = [...screen.getByTestId('wf-legend-marks').children];
     expect(items.map((item) => item.textContent)).toEqual(rows.map(([label]) => label));
-    expect(items.map(colourIn)).toEqual(rows.map(([, rating]) => inkOf(eventType, rating)));
+    expect(items.map(nightIn)).toEqual(rows.map(() => greenOn(eventType)));
   });
 
-  it.each(['AURORA', 'ASTRO'])('draws the floors\' marks in the colours of an %s window', (eventType) => {
+  it.each(['AURORA', 'ASTRO'])('draws the floors\' marks in the set of an %s window', (eventType) => {
     render(
       <FiltersPopover
         open
@@ -180,15 +172,15 @@ describe('the key and the filter on a night', () => {
         onClearAll={vi.fn()}
       />,
     );
-    expect(colourIn(screen.getByTestId('star-filter-3'))).toBe(inkOf(eventType, 3));
-    expect(colourIn(screen.getByTestId('star-filter-4'))).toBe(inkOf(eventType, 4));
+    expect(nightIn(screen.getByTestId('star-filter-3'))).toBe(greenOn(eventType));
+    expect(nightIn(screen.getByTestId('star-filter-4'))).toBe(greenOn(eventType));
   });
 });
 
 describe('the aurora banner\'s best rating', () => {
-  it.each([[5, 'standout'], [4, 'worth-it'], [2, 'poor']])('draws a %i in the aurora ramp', (rating, mark) => {
+  it.each([[5, 'standout'], [4, 'worth-it'], [2, 'poor']])('draws a %i as the green %s mark', (rating, mark) => {
     const { container } = render(<BestRating rating={rating} />);
     expect(markIn(container)).toBe(mark);
-    expect(colourIn(container)).toBe(inkOf('AURORA', rating));
+    expect(nightIn(container)).toBe('aurora');
   });
 });

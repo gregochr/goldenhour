@@ -86,11 +86,12 @@ describe('NightScore', () => {
     expect(pill('aurora').querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
   });
 
-  it('colours each mark from its own kind’s ramp, so the two differ at the same rating', () => {
+  it('marks the aurora figure as green and not the sky one, at the same rating', () => {
     render(<NightScore card={night({ astroStars: 3, auroraStars: 3 })} testId="score" />);
 
-    const colour = (kind) => pill(kind).querySelector('.wf-rmark').style.color;
-    expect(colour('sky')).not.toBe(colour('aurora'));
+    const green = (kind) => pill(kind).querySelector('.wf-rmark').getAttribute('data-night');
+    expect(green('aurora')).toBe('aurora');
+    expect(green('sky')).toBeNull();
   });
 
   it('draws nothing for a night with neither rating', () => {

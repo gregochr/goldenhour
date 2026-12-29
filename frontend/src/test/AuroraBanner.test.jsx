@@ -1057,7 +1057,7 @@ describe('AuroraBanner', () => {
       scored(rated(1, 'Kielder', 4));
       const four = renderBanner(FORECAST);
       const rating = best().querySelector('.wf-aurora-rating');
-      expect(rating.querySelector('svg[data-mark]')).toHaveAttribute('aria-hidden', 'true');
+      expect(rating.querySelector('.wf-rmark[data-mark]')).toHaveAttribute('aria-hidden', 'true');
       expect(rating.textContent.trim()).toBe(VERDICT_WORDS.WORTH_IT);
       expect(best().textContent).not.toContain('★');
       four.unmount();
@@ -1499,7 +1499,7 @@ describe('AuroraBanner', () => {
         // is: on a 320px phone the tail of the line is the answer (index.css, .wf-aurora-strip-l2-best).
         expect(detail).toHaveClass('wf-aurora-strip-l2-best');
         expect(detail.querySelector('.wf-aurora-strip-name').textContent).toBe('Hackfall Wood');
-        expect(detail.querySelector('.wf-aurora-rating svg[data-mark]')).not.toBeNull();
+        expect(detail.querySelector('.wf-aurora-rating .wf-rmark[data-mark]')).not.toBeNull();
       });
 
       it('leaves line two as it was while no site is rated', () => {

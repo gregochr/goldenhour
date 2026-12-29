@@ -201,7 +201,7 @@ export function buildSpot(args) {
     lng: loc.lon,
     rid: loc.regionName || '',
     rating,
-    // Outside the reader's sub-regions (the server's `gated`): the chip wears a grey dot, no star, and is named so;
+    // Outside the reader's sub-regions (the server's `gated`): the chip wears a small cross, no star, and is named so;
     // absent (false) for everyone who is not shaped.
     gated: isGatedIn(args.activeStates, loc),
     bortleClass: loc.bortleClass ?? null,

@@ -1,8 +1,6 @@
 import PropTypes from 'prop-types';
-import VerdictMark from '../VerdictMark.jsx';
+import VerdictMark from '../../shared/VerdictMark.jsx';
 import RatingPill from './RatingPill.jsx';
-import { rampForKind } from '../../../utils/kindRamp.js';
-import { useTheme } from '../../../hooks/useTheme.js';
 import { ratingFace } from '../../../utils/ratingFace.js';
 
 /**
@@ -13,13 +11,12 @@ import { ratingFace } from '../../../utils/ratingFace.js';
  * @param {string} props.standoutClass the caller's styling for the Standout
  * @param {string} [props.standoutTestId]
  * @param {string} [props.markTestId]
- * @param {string} [props.eventType] the window's kind: the mark takes its ramp; the pill keeps the score ramp
+ * @param {string} [props.eventType] the window's kind: the mark's colour and Standout follow it; the pill keeps the score ramp
  */
 export default function WordPill({
   rating, standoutClass, standoutTestId, markTestId, eventType,
 }) {
   const { standout, text } = ratingFace(rating, true, eventType);
-  const color = rampForKind(eventType, useTheme()).hex(rating);
   return (
     <>
       <RatingPill rating={rating} words />
@@ -27,7 +24,7 @@ export default function WordPill({
         <>
           {' '}
           <b className={standoutClass} data-testid={standoutTestId}>
-            <VerdictMark rating={rating} color={color} testId={markTestId} eventType={eventType} />
+            <VerdictMark rating={rating} testId={markTestId} eventType={eventType} />
             {` ${text}`}
           </b>
         </>

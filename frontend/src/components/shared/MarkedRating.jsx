@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import RampMark from './RampMark.jsx';
+import VerdictMark from './VerdictMark.jsx';
 import RatingText from '../map/RatingText.jsx';
 
 /**
@@ -13,7 +13,7 @@ import RatingText from '../map/RatingText.jsx';
 export default function MarkedRating({ rating }) {
   return (
     <span className="whitespace-nowrap" data-rating={rating}>
-      <RampMark rating={rating} />
+      <VerdictMark rating={rating} />
       {' '}
       <RatingText rating={rating} printedFirst />
     </span>

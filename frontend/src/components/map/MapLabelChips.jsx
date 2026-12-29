@@ -4,12 +4,11 @@ import { rankBadge, rankOnPress } from '../../utils/askPickChip.js';
 import { pickChipModel, placeChipModel } from '../../utils/mapLabelLayout.js';
 import { TopicBadges } from './MapTopicSymbols.jsx';
 import RatedBadge from './RatedBadge.jsx';
-import VerdictMark from './VerdictMark.jsx';
+import VerdictMark from '../shared/VerdictMark.jsx';
 import TideWave from './TideWave.jsx';
 import { matchState } from '../../utils/mapTideFit.js';
 import { ratingFace } from '../../utils/ratingFace.js';
-import { rampForKind } from '../../utils/kindRamp.js';
-import { useMapSurfaceTheme } from '../../hooks/useMapSurfaceTheme.js';
+import { NIGHT_TYPE } from '../../utils/askNights.js';
 import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
 
 /**
@@ -21,22 +20,6 @@ import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
  * node (as it did when both variants were one inline `<button key={spot.name}>`), so focus stays on it and a
  * resting pointer does not re-enter it and reopen a tooltip. Never split the variants into two component types.
  */
-
-/**
- * A pick's mark, coloured by the PICK'S OWN kind on the map's surface, whatever window the map is showing: the
- * chips around it are drawn on the on-screen window's ramp ({@code rampHex}), which is not this pick's.
- *
- * @param {object} props
- * @param {number} props.rating 1 to 5
- * @param {string} [props.eventType] the pick's own kind
- * @returns {import('react').ReactElement} the mark
- */
-function PickMark({ rating, eventType }) {
-  const color = rampForKind(eventType, useMapSurfaceTheme()).hex(rating);
-  return <VerdictMark rating={rating} color={color} eventType={eventType} />;
-}
-
-PickMark.propTypes = { rating: PropTypes.number.isRequired, eventType: PropTypes.string };
 
 /**
  * Ask PhotoCast's pick chip (F3): built from the PICK'S OWN window — its rank circle, that window's mark, name and
@@ -101,7 +84,7 @@ function pickButton({
       </span>
       {/* Separators for axe's label-in-name (WCAG 2.5.3), which glues sibling text ("Whitby
           Sat AM"); the chip is inline-flex, so they are not drawn. */}
-      {Number.isFinite(pick.rating) && <PickMark rating={pick.rating} eventType={pick.eventType} />}
+      {Number.isFinite(pick.rating) && <VerdictMark rating={pick.rating} eventType={pick.eventType} />}
       {' '}
       <b className="wf-maplab-chip-n wf-maplab-pick-n" aria-hidden="true">{spot.name}</b>
       {' '}
@@ -111,11 +94,19 @@ function pickButton({
   );
 }
 
+/** The label style `map.css` draws for a place: the word's mark name on a words window, else why it has no rating. */
+function labelMark({
+  outside, hasRating, rating, words, eventType,
+}) {
+  if (outside) return 'outside';
+  if (!hasRating) return 'unrated';
+  return words ? ratingFace(rating, true, eventType).mark : undefined;
+}
+
 /**
- * The mark ahead of a chip's name: a small grey cross for a place outside the reader's sub-regions, a hollow
- * ring for a place with no rating yet (Fell F3a: a filled dot would sit at about 1.1:1 on the 3-star slate, and a
- * ring is also a different shape from the gated cross), else the word's shape ({@code VerdictMark}), or on a past
- * window the ramp's swatch.
+ * The mark ahead of a label's name: a small cross for a place outside the reader's sub-regions, else the element
+ * `map.css` shapes from the label's `data-mark` (a hollow ring for a place with no rating yet, or the word's own
+ * shape), and on a past window the ramp's swatch.
  *
  * @param {object} props
  * @param {boolean} props.outside whether the place is outside the reader's sub-regions
@@ -123,19 +114,30 @@ function pickButton({
  * @param {?number} props.rating the rating
  * @param {boolean} props.words whether the window speaks words
  * @param {Function} props.rampHex score to {@code '#rrggbb'}
- * @param {string} [props.eventType] the window's kind
  * @returns {import('react').ReactElement} the mark
  */
 function ChipMark({
-  outside, hasRating, rating, words, rampHex, eventType,
+  outside, hasRating, rating, words, rampHex,
 }) {
   if (outside) {
-    return <i className="wf-maplab-chip-m" data-gated="true" data-testid="map-label-chip-outside" />;
+    return (
+      <svg
+        className="wf-plabel-mark"
+        viewBox="0 0 8 8"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        aria-hidden="true"
+        data-testid="map-label-chip-outside"
+      >
+        <path d="M1 1l6 6M7 1 1 7" />
+      </svg>
+    );
   }
   if (!hasRating) {
-    return <i className="wf-maplab-chip-m" data-unrated="true" data-testid="map-label-chip-unrated" />;
+    return <i aria-hidden="true" className="wf-plabel-mark" data-testid="map-label-chip-unrated" />;
   }
-  if (words) return <VerdictMark rating={rating} color={rampHex(rating)} eventType={eventType} />;
+  if (words) return <i aria-hidden="true" className="wf-plabel-mark" />;
   return <i aria-hidden="true" className="wf-maplab-chip-m" style={{ background: rampHex(rating) }} />;
 }
 
@@ -144,7 +146,6 @@ ChipMark.propTypes = {
   hasRating: PropTypes.bool.isRequired,
   rating: PropTypes.number,
   words: PropTypes.bool.isRequired,
-  eventType: PropTypes.string,
   rampHex: PropTypes.func.isRequired,
 };
 
@@ -154,8 +155,9 @@ export function PlannedMark() {
 }
 
 /**
- * An ordinary location chip: the rating's mark, the bookmark mark, the name, the tide glyph and, on a past window, the
- * star rating and the rated badge for a place the reader rated.
+ * An ordinary location label (the "Lit end" label): the rating's mark, the topic badges, the name, the star rating on a
+ * past window, the tide glyph, the planned tick, the bookmark mark and, on a past window the reader rated,
+ * the rated badge.
  *
  * @param {object} props
  * @param {object} props.spot the place
@@ -166,7 +168,7 @@ export function PlannedMark() {
  * @param {?Set<string>} props.warnCovered the names inside the picked-out warning, or null
  * @param {boolean} props.bookmarked whether the reader bookmarked the place
  * @param {boolean} props.planned whether the place is in the reader's plan for this window
- * @param {boolean} props.words whether the window speaks words: the mark's shape then says the rating, so no
+ * @param {boolean} props.words whether the window speaks words: the label's style then says the rating, so no
  *   figure follows the name
  * @param {Function} props.rampHex score to {@code '#rrggbb'}
  * @param {Function} props.onPress called when the chip is pressed (hides any tooltip, then selects)
@@ -187,10 +189,17 @@ function placeButton({
     <button
       type="button"
       ref={refCallback}
-      className="wf-maplab-chip"
+      className="wf-maplab-chip wf-plabel"
+      data-mark={labelMark({
+        outside: model.outside, hasRating: model.hasRating, rating: spot.rating, words, eventType,
+      })}
+      // An aurora night's marks are green (index.css).
+      data-night={eventType === NIGHT_TYPE.AURORA ? 'aurora' : undefined}
       data-testid="map-label-chip"
       data-selected={model.dataSelected}
       data-gated={model.dataGated}
+      // The corner badge hangs over the label's end: map.css pads that end so the last item clears it.
+      data-rated={!model.outside && hasRatedBadge(spot) ? 'true' : undefined}
       data-tide={model.dataTide}
       data-rating={model.hasRating && !model.outside ? spot.rating : undefined}
       // A place the selected hot topics mark keeps full strength while the rest step back: the dim rule excludes it.
@@ -207,24 +216,14 @@ function placeButton({
       onPointerMove={onTipMove}
       onPointerLeave={onTipLeave}
     >
-      {/* The topics marking this place lead the chip, inside its own element so the placer measures them. */}
+      <ChipMark outside={model.outside} hasRating={model.hasRating} rating={spot.rating} words={words} rampHex={rampHex} />
+      {/* The topics marking this place follow the mark, inside its own element so the placer measures them. */}
       <TopicBadges marks={spot.topicMarks} />
-      <ChipMark
-        outside={model.outside}
-        hasRating={model.hasRating}
-        rating={spot.rating}
-        words={words}
-        eventType={eventType}
-        rampHex={rampHex}
-      />
-      {/* Your places (F4): a mark and nothing more, for a place the reader bookmarked itself. No z-order, no
-          ranking: chip selection above never reads it. */}
-      <FavouriteMark id={spot.id} />
-      {planned && <PlannedMark />}
       <b className="wf-maplab-chip-n">{spot.name}</b>
       {/* A text separator between the flex items: axe's label-in-name check glues sibling text
           ("Ridge4"), and a space between flex items renders nothing. Do not remove. */}
       {' '}
+      {model.hasRating && !words && <em className="wf-maplab-chip-r">{ratingFace(spot.rating, false).text}</em>}
       {tideTier && (
         // A glyph, not a second number: `shortfall` is null for a match, so the plain wave still draws there;
         // for a miss it is the served `HIGHER`/`LOWER` direction, or null for a straddling want, which
@@ -236,7 +235,10 @@ function placeButton({
           state={matchState(tideTier, spot.tideState, spot.tideTimed)}
         />
       )}
-      {model.hasRating && !words && <em className="wf-maplab-chip-r">{ratingFace(spot.rating, false).text}</em>}
+      {planned && <PlannedMark />}
+      {/* Your places (F4): a mark and nothing more, for a place the reader bookmarked itself. No z-order, no
+          ranking: chip selection above never reads it. */}
+      <FavouriteMark id={spot.id} />
       {' '}
       {!model.outside && hasRatedBadge(spot) && <RatedBadge value={spot.myRating} />}
     </button>

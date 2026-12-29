@@ -4,13 +4,10 @@ import {
   render, screen, fireEvent, within, cleanup, waitFor,
 } from '@testing-library/react';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
-import { rampFor } from '../utils/scoreRamp.js';
-import { auroraRampHex } from '../utils/auroraRamp.js';
 import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
 import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
-const rampHex = rampFor('dark').hex;
 
 /**
  * `components/map/MapPeekSheet.jsx` — map-mobile-sheet-plan.md §3 M2.
@@ -601,17 +598,15 @@ describe('MapPeekWindowsSection', () => {
     expect(row.textContent).not.toMatch(new RegExp(`${VERDICT_WORDS.WORTH_IT}|${VERDICT_WORDS.MAYBE}|${VERDICT_WORDS.STAND_DOWN}`));
   });
 
-  it('swatches an aurora row on the aurora ramp, an astro row on the shared ramp (aurora heat A3)', () => {
+  it('marks an aurora row green and an astro row in the ordinary colour', () => {
     const rows = [
       { id: 'au', kind: 'aur', eventType: 'AURORA', dayLabel: 'Tonight', label: 'Tonight, aurora', time: '22:00', scored: true, bestRating: 4 },
       { id: 'as', kind: 'astro', eventType: 'ASTRO', dayLabel: 'Tonight', label: 'Tonight, astro', time: '22:00', scored: true, bestRating: 4 },
     ];
     render(<MapPeekWindowsSection heading="H" rows={rows} verdicts={new Map()} onSelect={() => {}} />);
-    const mark = (i) => screen.getAllByTestId('wf-map-peek-wr-best-of-night')[i].querySelector('svg[data-mark]');
-    const hexOf = (hex) => { const d = document.createElement('div'); d.style.color = hex; return d.style.color; };
-    expect(mark(0).style.color).toBe(hexOf(auroraRampHex(4)));
-    expect(mark(1).style.color).toBe(hexOf(rampHex(4)));
-    expect(hexOf(auroraRampHex(4))).not.toBe(hexOf(rampHex(4)));
+    const mark = (i) => screen.getAllByTestId('wf-map-peek-wr-best-of-night')[i].querySelector('.wf-rmark[data-mark]');
+    expect(mark(0)).toHaveAttribute('data-night', 'aurora');
+    expect(mark(1)).not.toHaveAttribute('data-night');
   });
 
   it('tapping a row calls onSelect with that row — the sheet itself decides whether to stay open', () => {

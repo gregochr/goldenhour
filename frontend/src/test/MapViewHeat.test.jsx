@@ -1818,7 +1818,7 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
     expect(rows[0]).toHaveTextContent('35 min');
     expect(rows[0]).not.toHaveTextContent('beyond your area');
     expect(rows[0]).toHaveTextContent('Standout');
-    expect(rows[0].querySelector('svg[data-mark="standout"]')).not.toBeNull();
+    expect(rows[0].querySelector('.wf-rmark[data-mark="standout"]')).not.toBeNull();
 
     // The Lakes clears the glance threshold (200 > 180) — the suffix fires even though (the next
     // test proves) this region is still inside `heat.areaSpots`: "beyond the glance" and "outside
@@ -1869,7 +1869,7 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
     // The region's max is Tynemouth's 5: on an astro night that reads plain Worth it, never Standout (N10).
     expect(northEast).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}`);
     expect(northEast).not.toHaveTextContent(STANDOUT_WORD);
-    expect(northEast.querySelector('svg[data-mark]')).toHaveAttribute('data-mark', 'worth-it');
+    expect(northEast.querySelector('.wf-rmark[data-mark]')).toHaveAttribute('data-mark', 'worth-it');
 
     // "The Borders" (Kelso) had no served night rows at all — the honest dash, not a zero.
     const borders = rows.find((r) => r.textContent.includes('The Borders'));

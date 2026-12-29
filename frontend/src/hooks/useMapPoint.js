@@ -15,7 +15,8 @@ import {
  * @param {?object} map the Leaflet map
  * @param {?number} lat the point's latitude, or null for none
  * @param {?number} lon the point's longitude, or null for none
- * @returns {?{x: number, y: number}} the container pixel, or null until the first projection
+ * @returns {?{x: number, y: number, layer: ({x: number, y: number}|undefined)}} the container pixel (and the layer
+ *   pixel where the map can say), or null until the first projection
  */
 export function useMapPoint(map, lat, lon) {
   const [point, setPoint] = useState(null);
@@ -32,7 +33,13 @@ export function useMapPoint(map, lat, lon) {
       return;
     }
     const next = map.latLngToContainerPoint([lat, lon]);
-    setPoint((prev) => (prev && prev.x === next.x && prev.y === next.y ? prev : { x: next.x, y: next.y }));
+    // The layer pixel (what a Leaflet pane positions by) moves when the map resets its pane even where the container
+    // pixel does not (a zoom centred on the point), so both are compared.
+    const layer = map.containerPointToLayerPoint?.(next) ?? null;
+    setPoint((prev) => (prev && prev.x === next.x && prev.y === next.y
+      && prev.layer?.x === layer?.x && prev.layer?.y === layer?.y
+      ? prev
+      : { x: next.x, y: next.y, ...(layer && { layer: { x: layer.x, y: layer.y } }) }));
   }, [map, lat, lon]);
 
   useEffect(() => { projectRef.current = project; }, [project]);

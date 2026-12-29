@@ -2,10 +2,9 @@ import React, { Component, Suspense, lazy } from 'react';
 import PropTypes from 'prop-types';
 import { METER_BARS, METER_GLOW_FROM } from '../utils/auroraBannerModel.js';
 import Chevron from './shared/Chevron.jsx';
-import VerdictMark from './map/VerdictMark.jsx';
+import VerdictMark from './shared/VerdictMark.jsx';
 import RatingText from './map/RatingText.jsx';
 import { NIGHT_TYPE } from '../utils/askNights.js';
-import { auroraRampHex } from '../utils/auroraRamp.js';
 import { VERDICT_WORDS } from '../utils/verdictWords.js';
 import { ratingFace } from '../utils/ratingFace.js';
 
@@ -38,7 +37,7 @@ export function AuroraGlyph() {
 }
 
 /**
- * The best site's rating: its aurora-ramp mark and its word, "Standout" at 5 (spoken "Worth it, Standout"). The word
+ * The best site's rating: its green mark and its word, "Standout" at 5 (spoken "Worth it, Standout"). The word
  * has its own element so that a strip too narrow for it can hide it from sight and still speak it (index.css).
  */
 export function BestRating({ rating }) {
@@ -46,7 +45,7 @@ export function BestRating({ rating }) {
   const poor = ratingFace(rating, true, NIGHT_TYPE.AURORA).word === VERDICT_WORDS.STAND_DOWN;
   return (
     <span className={poor ? 'wf-aurora-rating wf-aurora-rating-poor' : 'wf-aurora-rating'}>
-      <VerdictMark rating={rating} color={auroraRampHex(rating)} eventType={NIGHT_TYPE.AURORA} />
+      <VerdictMark rating={rating} eventType={NIGHT_TYPE.AURORA} />
       {' '}
       <span className="wf-aurora-word">
         <RatingText rating={rating} eventType={NIGHT_TYPE.AURORA} />

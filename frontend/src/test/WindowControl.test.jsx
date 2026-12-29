@@ -11,22 +11,9 @@ import {
   act, render, screen, fireEvent, within,
 } from '@testing-library/react';
 import WindowControl from '../components/map/WindowControl.jsx';
-import { rampFor } from '../utils/scoreRamp.js';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
 import { readAppCss } from './appCss.js';
 import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
-
-// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
-const rampHex = rampFor('dark').hex;
-
-/**
- * jsdom normalises a hex `background` inline style to `rgb(r, g, b)` when read back — the same
- * conversion `MapViewHeat.test.jsx`'s ramp-legend tests already use for exactly this reason.
- */
-function hexToRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-}
 
 function row(overrides = {}) {
   return {
@@ -262,18 +249,16 @@ describe('WindowControl — the dropdown', () => {
     expect(rows[0]).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('states a scored row\'s best place as a word, its mark coloured to that whole star', () => {
-    // Adversarial review, minor #9: the swatch's own colour was never asserted, only that some
-    // `<i>` existed — a swatch painted the wrong colour (an interpolated pool-mean, say, rather
-    // than the whole-star fill the README's labelled-fill rule requires) would have passed.
+  it('states a scored row\'s best place as a word, its mark carrying no ramp colour', () => {
     renderControl();
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     const rows = screen.getAllByTestId('wf-win-row');
     // EVENTS[1] — SUNSET, bestRating 4, scored.
     expect(rows[1]).toHaveTextContent('best Worth it');
-    const mark = rows[1].querySelector('svg[data-mark]');
+    const mark = rows[1].querySelector('.wf-rmark');
     expect(mark).toHaveAttribute('data-mark', 'worth-it');
-    expect(mark.style.color).toBe(hexToRgb(rampHex(4)));
+    // One fixed colour per word, from the stylesheet: no ramp colour inline.
+    expect(mark.getAttribute('style')).toBeNull();
   });
 
   it.each([
@@ -287,7 +272,7 @@ describe('WindowControl — the dropdown', () => {
     const row = screen.getAllByTestId('wf-win-row')[0];
     expect(row).toHaveTextContent(text);
     expect(row).not.toHaveTextContent('★');
-    expect(row.querySelector('svg[data-mark]')).toHaveAttribute('data-mark', mark);
+    expect(row.querySelector('.wf-rmark[data-mark]')).toHaveAttribute('data-mark', mark);
     if (mark === 'worth-it') expect(row).not.toHaveTextContent(STANDOUT_WORD);
   });
 

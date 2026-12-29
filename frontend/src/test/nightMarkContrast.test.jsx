@@ -1,70 +1,89 @@
 /**
- * night-words-plan.md N2: a night's mark is coloured by its own kind's ramp, and every mark has a fill or a rim at 3:1
- * or better on the surfaces it is drawn on. The aurora ramp's pale end is near-white, so on the light theme the rim is
- * what carries the shape.
+ * night-words-plan.md N2 over lit-end-labels-plan.md: an aurora night's marks are green, every other window's the
+ * ordinary ones, by one rule that swaps three tokens. Every mark holds 3:1 against its plate or page and every name
+ * 4.5:1, in both themes (the night island is the dark values again).
  */
-import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
-import VerdictMark from '../components/map/VerdictMark.jsx';
-import { rampForKind } from '../utils/kindRamp.js';
-import { RAMPS } from '../utils/scoreRamp.js';
-import { AURORA_RAMP } from '../utils/auroraRamp.js';
-import { contrast } from './colourContrast.js';
-import { hexToken } from './themeCss.js';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+
+vi.mock('../context/FavouritesContext.jsx', () => ({
+  useFavourites: () => ({ status: 'ready', isPlaceStarred: () => false }),
+}));
+
+import VerdictMark from '../components/shared/VerdictMark.jsx';
+import { LocationChip } from '../components/map/MapLabelChips.jsx';
+import { AURORA_STOPS, auroraRampHex } from '../utils/auroraRamp.js';
+import { composite, contrast } from './colourContrast.js';
+import { hexToken, ISLAND } from './themeCss.js';
 import { readCssNoComments } from './cssTestKit.js';
 
 const css = readCssNoComments();
 const THEMES = ['dark', 'light'];
-const KINDS = ['SUNSET', 'ASTRO', 'AURORA'];
-const RATINGS = [1, 2, 3, 4, 5];
-const GROUNDS = ['surface', 'chip'];
+const SWAPPED = ['mark-maybe', 'mark-worth', 'flip-mark'];
 
-/** The declarations of the rule whose selector list is exactly {@code selector}. */
-function declarations(selector) {
-  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter((m) => m[1].split(',').map((s) => s.trim()).includes(selector));
-  return rules.map((m) => m[2]).join(';');
-}
+describe('the aurora set', () => {
+  const rule = /\[data-night='aurora'\]\s*\{([^}]*)\}/g;
 
-describe('rampForKind', () => {
-  it.each(THEMES)('gives an aurora night its own ramp and every other window the %s score ramp', (theme) => {
-    expect(rampForKind('AURORA', theme)).toBe(AURORA_RAMP);
-    ['SUNRISE', 'SUNSET', 'ASTRO', undefined].forEach((kind) => expect(rampForKind(kind, theme)).toBe(RAMPS[theme]));
+  it('is one rule that swaps the three mark tokens and nothing else', () => {
+    const rules = [...css.matchAll(rule)];
+    expect(rules).toHaveLength(1);
+    expect(rules[0][1].split(';').map((d) => d.trim()).filter(Boolean)).toEqual(
+      SWAPPED.map((name) => `--color-rate-${name}: var(--color-aurora-${name})`),
+    );
+  });
+
+  it('has its dark values again inside the night island', () => {
+    SWAPPED.forEach((name) => expect(ISLAND.get(`aurora-${name}`), name).toBe(hexToken(`aurora-${name}`)));
   });
 });
 
-describe('a mark’s rim', () => {
-  it('is the mark-rim token on every solid shape and under the half disc, and the muted ink on Poor', () => {
-    expect(declarations('.wf-rmark-solid')).toContain('stroke: var(--color-mark-rim)');
-    expect(declarations('.wf-rmark-under')).toContain('stroke: var(--color-mark-rim)');
-    expect(declarations(".wf-rmark[data-mark='poor'] .wf-rmark-solid")).toContain('stroke: var(--color-ink-2)');
-  });
+describe('who carries it', () => {
+  it.each([['AURORA', 'aurora'], ['ASTRO', null], ['SUNSET', null], [undefined, null]])(
+    'a small mark on %s: %s', (eventType, night) => {
+      render(<VerdictMark rating={4} eventType={eventType} testId="m" />);
+      expect(screen.getByTestId('m').getAttribute('data-night')).toBe(night);
+    },
+  );
 
-  it.each(RATINGS)('is drawn on the shape of a %s', (rating) => {
-    const { container } = render(<VerdictMark rating={rating} color="#123456" eventType="AURORA" />);
-
-    expect(container.querySelector('.wf-rmark-solid, .wf-rmark-under')).not.toBeNull();
-  });
+  it.each([['AURORA', 'aurora', 'standout'], ['ASTRO', null, 'worth-it'], ['SUNSET', null, 'standout']])(
+    'a label on %s: %s, its 5 drawn %s', (eventType, night, mark) => {
+      render(
+        <LocationChip
+          spot={{ name: 'Bamburgh', id: 1, rating: 5 }} words eventType={eventType}
+          rampHex={() => '#123456'} refCallback={() => {}} style={{}}
+        />,
+      );
+      const label = screen.getByTestId('map-label-chip');
+      expect(label.getAttribute('data-night')).toBe(night);
+      expect(label).toHaveAttribute('data-mark', mark);
+      expect(label.querySelector('.wf-maplab-chip-r')).toBeNull();
+    },
+  );
 });
 
-describe.each(THEMES)('every mark clears 3:1 by fill or rim (%s)', (theme) => {
-  it.each(KINDS)('%s', (kind) => {
-    RATINGS.forEach((rating) => {
-      const fill = rampForKind(kind, theme).hex(rating);
-      const rim = hexToken(rating < 3 ? 'ink-2' : 'mark-rim', theme);
-      GROUNDS.forEach((ground) => {
-        const under = hexToken(ground, theme);
-        expect(Math.max(contrast(fill, under), contrast(rim, under)), `${kind} ${rating} on ${ground}`)
-          .toBeGreaterThanOrEqual(3);
-      });
+describe.each(THEMES)('contrast (%s)', (theme) => {
+  const token = (name) => hexToken(name, theme);
+  const page = token('bg');
+  // The see-through plate is the page at .84 over the aurora field's stops.
+  const plates = [page, ...AURORA_STOPS.map(([score]) => composite(page, auroraRampHex(score), 0.84))];
+
+  it.each(['maybe', 'worth'])('the green %s mark holds 3:1 on every plate, the page, a surface and a chip', (word) => {
+    const fill = token(`aurora-mark-${word}`);
+    [...plates, token('surface'), token('chip')].forEach((ground) => {
+      expect(contrast(fill, ground), `${word} on ${ground}`).toBeGreaterThanOrEqual(3);
     });
   });
-});
 
-describe('the aurora ramp’s pale end', () => {
-  it('does not show on the light theme by its fill alone, which is why the rim is held', () => {
-    GROUNDS.forEach((ground) => {
-      expect(contrast(AURORA_RAMP.hex(5), hexToken(ground, 'light'))).toBeLessThan(3);
+  it('the green flip mark holds 3:1 on the flipped fill', () => {
+    expect(contrast(token('aurora-flip-mark'), token('rate-flip-fill'))).toBeGreaterThanOrEqual(3);
+  });
+
+  // A night has no tide cue, so no name is drawn at the tide miss's .72.
+  it.each(['rate-name-poor', 'rate-name-maybe'])('%s reads at 4.5:1 over the aurora field', (ink) => {
+    AURORA_STOPS.forEach(([score]) => {
+      const stop = auroraRampHex(score);
+      const ground = composite(page, stop, 0.84);
+      expect(contrast(token(ink), ground)).toBeGreaterThanOrEqual(4.5);
     });
   });
 });

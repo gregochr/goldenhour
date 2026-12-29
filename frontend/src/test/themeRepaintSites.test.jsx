@@ -14,8 +14,6 @@ import MapRegionPanel from '../components/map/MapRegionPanel.jsx';
 import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import RegionsJump from '../components/map/RegionsJump.jsx';
 import WindowSpotSheet from '../components/WindowSpotSheet.jsx';
-import { PeekLaterCell } from '../components/map/MapPeekSheetParts.jsx';
-import WindowControl from '../components/map/WindowControl.jsx';
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import {
   LOCATION, SUNSET_EVENT, makeMap,
@@ -25,7 +23,9 @@ import {
  * Fell F4a: every paint site that colours from the score ramp calls `useTheme()` and reads `rampFor(theme)`. The real
  * ramp is dark for both themes until F4b, so these run a two-theme world (`themeFakes.js`): the fake light ramp paints
  * {@link LIGHT_RGB}. Each case renders a site in dark (no light swatch), flips the theme, and must show the light
- * swatch; a site that hard-wires `rampFor('dark')` or never calls `useTheme()` fails here.
+ * swatch; a site that hard-wires `rampFor('dark')` or never calls `useTheme()` fails here. A window that speaks words
+ * draws `VerdictMark`, whose colours are theme tokens in the stylesheet (lit-end-labels-plan.md), so the ramp swatch
+ * sites are rendered here on a past window.
  */
 beforeEach(() => { setFakeTheme('dark'); });
 afterEach(() => { setFakeTheme('dark'); currentMap = null; document.body.innerHTML = ''; });
@@ -53,7 +53,7 @@ describe('the ramp-coloured sites repaint when the theme changes', () => {
   it('MapRegionPanel swatches its places from the theme ramp', () => {
     followsTheme(
       <MapRegionPanel
-        row={ROW}
+        row={{ ...ROW, past: true }}
         region={REGION}
         locations={[{
           id: 1, name: 'Ashness Bridge', rating: 5, driveLabel: '1h 35min', leaveTime: '14:25', leaveDayWord: null,
@@ -70,7 +70,7 @@ describe('the ramp-coloured sites repaint when the theme changes', () => {
   it('MapWindowPanel swatches its regions from the theme ramp', () => {
     followsTheme(
       <MapWindowPanel
-        row={ROW}
+        row={{ ...ROW, past: true }}
         verdict={{ tier: 'WORTH_IT' }}
         note="n"
         rows={[{ ...REGION, driveMinutes: 95 }]}
@@ -107,30 +107,6 @@ describe('the ramp-coloured sites repaint when the theme changes', () => {
         onClose={() => {}}
       />,
     );
-  });
-
-  it('PeekLaterCell (the peek sheet\'s later cell) dots a night\'s best from the theme ramp', () => {
-    followsTheme(
-      <PeekLaterCell
-        row={{ id: 'astro:2026-09-02:ASTRO', kind: 'astro', eventType: 'ASTRO', bestRating: 4, scored: true }}
-        night
-        verdict={null}
-        shaped={false}
-      />,
-    );
-  });
-
-  it('WindowControl (its row score cells) swatches a rating from the theme ramp', () => {
-    const events = [{
-      id: 'solar:2026-09-02:SUNSET', kind: 'solar', eventType: 'SUNSET', date: '2026-09-02', label: 'Tonight',
-      time: '19:45', bestRating: 4, scored: true, badges: [],
-    }];
-    const view = render(<WindowControl events={events} activeIndex={0} onSelect={vi.fn()} />);
-    const open = view.container.querySelector('[data-testid="wf-win-pill"]');
-    act(() => { open.click(); });
-    expect(document.body.innerHTML).not.toContain(LIGHT_RGB);
-    act(() => { setFakeTheme('light'); });
-    expect(document.body.innerHTML).toContain(LIGHT_RGB);
   });
 
   it('MapPlaceBody (the docked place panel) badges and tints from the theme ramp', async () => {

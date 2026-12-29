@@ -20,11 +20,12 @@ Reviewed once before any code (2026-12-28); this is the corrected version.
 - **N1.** A night speaks the words wherever it shows a rating. `speaksWords` becomes "a sunrise or sunset that has not passed, or
   any night". An ended night is only ever the one still on screen, and it cannot be rated afterwards, so it keeps its words
   rather than changing under the reader. No `past` or `ended` flag is added to night rows.
-- **N2.** The four marks keep their shapes. A night's mark is coloured by its own kind: one helper (`rampForKind(eventType, theme)`)
-  replaces the solar `rampFor(theme)` in `PlaceWindowRow`, `RatingPill`, `WordPill`, Ask's cards and map picks, `WindowRowScore`, `PeekLaterCell`,
-  `RegionsJump`, `FiltersPopover` and `MarkKey`. The aurora ramp's pale end does not show on the light theme (1.1 to 1.7 to 1), so
-  there the rim must carry the shape: every mark has fill or rim at 3 to 1 or better on `surface` and `chip` in both themes, and
-  a test holds it. The place card's pill on an aurora night keeps the fill it has today.
+- **N2.** *(Amended 2026-12-29, joined with `lit-end-labels-plan.md`.)* A night wears the same marks as a sunset, drawn
+  by the same labels and the same small mark, with the ordinary amber and orange. An **aurora** night's are green: an
+  element carrying `data-night="aurora"` swaps three tokens (`rate-mark-maybe`, `rate-mark-worth`, the Worth it edge
+  with it, and `rate-flip-mark`) by one rule in `index.css`; delete that rule and they are orange. Every green mark holds
+  3:1 on its plate and page (`nightMarkContrast.test.jsx`). An Ask pick follows its own kind, not the window the map
+  shows. The place card's pill on an aurora night keeps the fill it has today.
 - **N3.** A night has no header best, region count, region panel or List today, and gains none. The Regions menu gives each
   region's best place as mark and word.
 - **N4.** The place card's pill reads the word, exactly as at sunset, without repeating it beside the pill.
@@ -33,7 +34,7 @@ Reviewed once before any code (2026-12-28); this is the corrected version.
   name beside the word (measured at 320 and 390), it prints the mark alone and speaks the word, unless the word is Poor, which is always printed; the card always prints it.
   A live alert whose best place is a 1 or 2 reads "Best: <place>, Poor": pinned by a test. No other aurora fact changes.
 - **N7.** Ask writes a night rating in words in the summary, every "why", its cards and its map picks. Follow-up questions are
-  sunrise and sunset only and do not change. An aurora pick's mark uses the aurora ramp whatever window the map shows.
+  sunrise and sunset only and do not change. An aurora pick's mark is green whatever window the map shows.
   The model still reads the numbers. The prompt gains one sentence: a rating says how good a place would be, never that aurora
   will be seen. N10 is also enforced on the server, because the model did not keep to it (below).
 - **N8.** Every accessible name says the word that is printed. The night's kind is named where the window is not already named

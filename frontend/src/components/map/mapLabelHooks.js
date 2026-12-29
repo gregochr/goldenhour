@@ -137,6 +137,30 @@ function useLabelPaint(args) {
 }
 
 /**
+ * A count that moves each time web fonts finish loading (0 and still where the page has no font loading API, as in
+ * jsdom). A label's width is its text in Figtree, and a weight is fetched only when some text first asks for it:
+ * `document.fonts.status` already reads `loaded` before any 500 or 700 label exists, so the label layer listens for
+ * every later load and measures again.
+ */
+function useFontLoads() {
+  const [loads, setLoads] = useState(0);
+  useEffect(() => {
+    const fonts = globalThis.document?.fonts;
+    if (!fonts) return undefined;
+    let live = true;
+    const bump = () => { if (live) setLoads((n) => n + 1); };
+    fonts.addEventListener?.('loadingdone', bump);
+    // A load already under way when this mounts may end without a further `loadingdone` reaching the listener.
+    if (fonts.status !== 'loaded') void fonts.ready.then(bump);
+    return () => {
+      live = false;
+      fonts.removeEventListener?.('loadingdone', bump);
+    };
+  }, []);
+  return loads;
+}
+
+/**
  * The rAF-guarded throttle/settle pair, mirroring the heat field's own (`useHeatCanvas.js`, with its settle rule in
  * `useHeatGesture.js`) — "never their own listener storm"
  * (map-tab-v2-plan.md §3 P8) — and the repaint that follows every input the map's own events cannot see.
@@ -145,8 +169,9 @@ function useLabelPaint(args) {
  */
 function useLabelRepaint(args) {
   const {
-    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions,
+    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words,
   } = args;
+  const fontLoads = useFontLoads();
   const { paintedZoomRef } = nodes;
   const paintRef = useRef(paint);
   useLayoutEffect(() => { paintRef.current = paint; }, [paint]);
@@ -210,7 +235,9 @@ function useLabelRepaint(args) {
   // `starKey`: the bookmark mark widens a chip, so bookmarking a place must produce a new frame to re-measure.
   // `warnRegions`: a region label's warning lines change its box, so they too produce a new frame.
   // `plannedKey`: the ✓ widens a chip as the bookmark mark does.
-  useEffect(() => { repaintNow(); }, [paint, repaintNow, bottomInset, chromeKey, starKey, plannedKey, warnRegions]);
+  // `words` and `fontLoads`: a label's width depends on its rating's style (mark shape, 700 weight) and on the font.
+  useEffect(() => { repaintNow(); },
+    [paint, repaintNow, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words, fontLoads]);
 }
 
 /**
@@ -346,7 +373,7 @@ export function useLabelEngine(args) {
     map, ...paintInputs, selectedName, setFrame, nodes,
   });
   useLabelRepaint({
-    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions,
+    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words: paintInputs.words,
   });
   useLabelPlacement({
     frame, placement, setPlacement, map, nodes, bottomInset, pillClearance, selectedName,

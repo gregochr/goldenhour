@@ -14,8 +14,6 @@ import {
   chips, isHidden as hidden, makeStubMap as makeMap, renderLabels, setupFrameHarness, spot,
 } from './mapLabelsKit.js';
 import { multiRankLabel } from '../utils/askPickChip.js';
-import { rampForKind } from '../utils/kindRamp.js';
-import { rampFor } from '../utils/scoreRamp.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 
 /**
@@ -94,15 +92,15 @@ describe('a pick chip — built from the pick\'s own window', () => {
   });
 
   it.each([[5, 'standout'], [4, 'worth-it'], [3, 'maybe'], [2, 'poor']])(
-    'marks a %i with its own shape, in the ramp’s colour, and prints no figure',
+    'marks a %i with its own shape, one fixed colour per word, and prints no figure',
     async (rating, mark) => {
       h.measure(60, 14);
       currentMap = makeMap();
       await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating }) }] });
 
-      const svg = chips()[0].querySelector('.wf-rmark');
-      expect(svg).toHaveAttribute('data-mark', mark);
-      expect(svg.style.color).not.toBe('');
+      const drawn = chips()[0].querySelector('.wf-rmark');
+      expect(drawn).toHaveAttribute('data-mark', mark);
+      expect(drawn.getAttribute('style')).toBeNull();
       expect(chips()[0].querySelector('em')).toBeNull();
     },
   );
@@ -120,22 +118,16 @@ describe('a pick chip — built from the pick\'s own window', () => {
     },
   );
 
-  // The labels are handed the ON-SCREEN window's ramp; a pick is often on another window.
+  // A pick is often on another window than the one the map shows.
   it.each([
-    ['an aurora pick on a sunset window', 'AURORA', 'SUNSET', rampForKind('AURORA', 'dark').hex(4)],
-    ['a sunset pick on an aurora window', 'SUNSET', 'AURORA', rampFor('dark').hex(4)],
-  ])('colours %s from the pick’s own ramp', async (_name, pickType, shown, colour) => {
+    ['an aurora pick on a sunset window is green', 'AURORA', 'SUNSET', 'aurora'],
+    ['a sunset pick on an aurora window is not', 'SUNSET', 'AURORA', null],
+  ])('%s', async (_name, pickType, shown, night) => {
     h.measure(60, 14);
     currentMap = makeMap();
-    await mount({
-      spots: [{ ...WHITBY, askPick: PICK(1, { eventType: pickType }) }],
-      eventType: shown,
-      rampHex: rampForKind(shown, 'dark').hex,
-    });
+    await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { eventType: pickType }) }], eventType: shown });
 
-    const expected = document.createElement('span');
-    expected.style.color = colour;
-    expect(chips()[0].querySelector('.wf-rmark').style.color).toBe(expected.style.color);
+    expect(chips()[0].querySelector('.wf-rmark').getAttribute('data-night')).toBe(night);
   });
 
   it('draws no rating when the pick\'s slot had none (the card says "Not scored")', async () => {

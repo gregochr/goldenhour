@@ -236,9 +236,7 @@ function WindowRowScore({ row, shaped, verdict = null }) {
   const cell = scoreCellKind(row, shaped, verdict);
   return (
     <span className="wf-win-row-score">
-      {cell === 'scored' && (
-        <BestWord rating={row.bestRating} eventType={row.eventType} />
-      )}
+      {cell === 'scored' && <BestWord rating={row.bestRating} eventType={row.eventType} />}
       {/* A shaped body (S5a-2) carries no served best star for a window (the server strips it), so a dash
           here would claim "unscored" of a window that HAS a verdict, or of a night: nothing is drawn. The
           High-water row and a solar row with no verdict keep theirs (no verdict is true of them). */}

@@ -102,40 +102,37 @@ describe('the stand-down swatch', () => {
   });
 });
 
-describe('the stood-down place label (stood-down-place-labels-plan.md)', () => {
-  it('reads the stand-down tokens for its name and cause, with no raw hex in either rule', () => {
-    const name = ruleFor('.wf-maplab-stood .wf-maplab-chip-n');
-    const cause = ruleFor('.wf-maplab-stood-w');
-    expect(name).toContain('var(--color-standdown-ink)');
-    expect(cause).toContain('var(--color-standdown-ink-2)');
-    for (const body of [name, cause]) expect(body).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+describe('the stood-down place label (stood-down-place-labels-plan.md, lit-end-labels-plan.md)', () => {
+  const STOOD = ".wf-plabel[data-mark='stood']";
+
+  it('takes the quiet name ink from the rating tokens, with no raw hex, and its cause words speak in it', () => {
+    const quiet = flattenRules(readCss())
+      .filter((r) => r.selector.startsWith(".wf-plabel:is([data-mark='unrated'], [data-mark='outside'], [data-mark='stood'])"));
+    expect(quiet.map((r) => r.body).join('')).toContain('var(--color-rate-name-poor)');
+    expect(ruleFor('.wf-maplab-stood-w')).not.toMatch(/color:/);
   });
 
   it('never quietens the label with opacity (opacity is how the map DIMS a chip)', () => {
     const css = readCss();
-    const rules = topLevelBlocks(css).filter((b) => b.selector.includes('wf-maplab-stood'));
+    const rules = topLevelBlocks(css)
+      .filter((b) => b.selector.includes('wf-maplab-stood') || b.selector.includes(STOOD));
     expect(rules.length).toBeGreaterThan(3);
     for (const rule of rules) expect(rule.body).not.toMatch(/opacity/);
   });
 
-  it('wears a dotted hairline in place of the solid ring, and the hover and selected ring returns', () => {
-    expect(ruleFor('.wf-maplab-chip.wf-maplab-stood')).toMatch(/border:\s*1px dotted/);
-    for (const sel of ['.wf-maplab-chip.wf-maplab-stood:hover', ".wf-maplab-chip.wf-maplab-stood[data-selected='true']"]) {
-      expect(ruleFor(sel)).toContain('inset 0 0 0 1.5px var(--color-home)');
-    }
+  it('wears a dotted border and hatches its mark in the quiet ink', () => {
+    expect(ruleFor(STOOD)).toMatch(/border:\s*0\.151em dotted var\(--color-edge\)/);
+    expect(ruleFor(`${STOOD} .wf-plabel-mark`)).toContain('repeating-linear-gradient(135deg, var(--color-rate-quiet)');
   });
 
-  it('keeps a swatch at least 13px wide, above the base swatch rule\'s specificity', () => {
-    expect(ruleFor('.wf-maplab-stood .wf-maplab-stood-sw')).toMatch(/width:\s*(1[3-9]|[2-9]\d)px/);
+  it('forced colours: the plate keeps a dotted border and the hatch stays drawn', () => {
+    expect(ruleFor(STOOD, 'forced-colors')).toContain('border-color: CanvasText');
+    expect(ruleFor(`${STOOD} .wf-plabel-mark`, 'forced-colors')).toContain('CanvasText');
   });
 
-  it('forced colours: the plate keeps a dotted border', () => {
-    expect(ruleFor('.wf-maplab-chip.wf-maplab-stood', 'forced-colors')).toContain('1px dotted CanvasText');
-  });
-
-  it('the phone\'s tiny frame clips the name to 90px with an ellipsis', () => {
+  it('the phone\'s tiny frame clips the name to 9em (90px at a 16px root) with an ellipsis', () => {
     const tiny = ruleFor('.wf-maplab-stood[data-tiny=\'true\'] .wf-maplab-chip-n');
-    expect(tiny).toContain('max-width: 90px');
+    expect(tiny).toContain('max-width: 9em');
     expect(tiny).toContain('text-overflow: ellipsis');
   });
 });

@@ -54,13 +54,19 @@ export default function ThisWeekBar({
         >
           {/* No aria-label: the accessible name STARTS with the visible words (WCAG 2.5.3), then a
               screen-reader-only tail naming what the button is and does. */}
+          {/* Two flex items: the name and place truncate, the rating never does. The comma stays with the name. A flex
+              row draws no space between items, so the visible space leads the rating; the bare one between them is
+              for a text-only reading of the DOM. */}
           <span className="wf-sec-best-t">
-            {`${weekBest.name}, ${weekBest.place}`}
+            <span className="wf-sec-best-n">
+              {`${weekBest.name}, ${weekBest.place}${weekBest.rating != null ? ',' : ''}`}
+            </span>
+            {weekBest.rating != null && ' '}
             {weekBest.rating != null && (
-              <>
-                {', '}
+              <span className="wf-sec-best-r">
+                {' '}
                 <MarkedRating rating={weekBest.rating} />
-              </>
+              </span>
             )}
           </span>
           <span aria-hidden="true">{' ›'}</span>
