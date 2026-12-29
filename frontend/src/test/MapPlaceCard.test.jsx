@@ -438,10 +438,10 @@ describe('a step to a window still loading', () => {
 });
 
 describe('the unrated words', () => {
-  const unrated = (displayVerdict) => ({
+  const unrated = (displayVerdict, over = {}) => ({
     rating: null,
     ratingFor: () => null,
-    scoreIndex: buildScoreIndex([scoreRow({ rating: null, displayVerdict })]),
+    scoreIndex: buildScoreIndex([scoreRow({ rating: null, displayVerdict, ...over })]),
   });
 
   it('says "Not rated in this window" in the headline only, once the ratings are in', async () => {
@@ -452,12 +452,31 @@ describe('the unrated words', () => {
   });
 
   it.each([
-    ['stood down', unrated('STAND_DOWN'), 'Stood down'],
+    ['ruled out by the weather', unrated('STAND_DOWN', { triageReason: 'HIGH_CLOUD' }), 'Poor'],
     ['still loading', { ...unrated('UNRATED'), ratingKnown: false }, 'Loading…'],
   ])('keeps its own words when %s', async (_, props, words) => {
     await mount(props);
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent(words);
     expect(screen.getByTestId('map-callout-score')).not.toHaveTextContent('in this window');
+  });
+
+  it('draws a ruled-out place as it draws a rated Poor: the pill in the headline and the Poor mark in the row', async () => {
+    await mount(unrated('STAND_DOWN', { triageReason: 'HIGH_CLOUD' }));
+
+    const pill = screen.getByTestId('map-callout-score').querySelector('.wf-callout-verdict-score');
+    expect(pill).toHaveTextContent(/^Poor$/);
+    expect(pill).not.toHaveClass('unscored');
+    expect(current().querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'poor');
+    expect(current().querySelector('.wf-pw-value')).not.toHaveClass('quiet');
+    expect(current()).toHaveAccessibleName(/, Poor\b/);
+  });
+
+  it('keeps "Not rated" plain: no pill and no mark', async () => {
+    await mount(unrated('UNRATED'));
+
+    expect(screen.getByTestId('map-callout-score')).toHaveClass('unscored');
+    expect(current().querySelector('.wf-rmark')).toBeNull();
+    expect(current().querySelector('.wf-pw-value')).toHaveClass('quiet');
   });
 
   it('shows no Pro door to a role it does not know', async () => {

@@ -16,7 +16,7 @@ color-scheme:dark light;
 --line:#26323F;--line-2:#33414F;--edge:#64768B;
 --on:#EDF2F7;--on-ink:#0E141B;--on-hover:#FFFFFF;--focus:#8DB4FF;
 /* the guide's three example verdicts, as the app draws them: Worth it = verdict-5 on a heat-5 wash, Maybe = verdict-4 on a
-   heat-4 wash, Poor = ink-3 on the stand-down hatch */
+   heat-4 wash, Poor = ink-3 on a faint hatch */
 --verdict-5:#FFB35C;--verdict-4:#F3C27A;--heat-4:#FFA544;--heat-5:#FFD27A;
 --wash-5:color-mix(in srgb,var(--heat-5) 16%,transparent);--wash-4:color-mix(in srgb,var(--heat-4) 16%,transparent);
 --hatch:rgba(169,182,197,.14);--danger:#FF7B72;--tide:#6CC3E0;

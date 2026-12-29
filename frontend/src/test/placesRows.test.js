@@ -76,3 +76,36 @@ describe('placesRows with only areas bookmarked', () => {
     expect(rows.map((row) => row.name)).toStrictEqual(['Wall', 'Alnmouth']);
   });
 });
+
+describe('placesRows: a place the weather ruled out in every window it has answered', () => {
+  const TWO = [
+    { date: '2026-10-05', targetType: 'SUNSET' }, { date: '2026-10-06', targetType: 'SUNRISE' },
+  ];
+  const stood = (date, targetType, over = {}) => ({
+    locationId: 1, locationName: 'Craster', date, targetType, rating: null, displayVerdict: 'STAND_DOWN',
+    triageReason: 'HIGH_CLOUD', ...over,
+  });
+  const ruledOutOf = (rows, windows = TWO) => placesRows({
+    bookmarkedAreas: [], placeIds: new Set([1]), spots: [{ id: 1, name: 'Craster' }], windows,
+    scoreIndex: buildScoreIndex(rows), reachById: null, allowedLocationIds: null, outlook: null,
+  })[0].ruledOut;
+  const both = (second) => [stood('2026-10-05', 'SUNSET'), second];
+
+  it('is ruled out when every window says so', () => {
+    expect(ruledOutOf(both(stood('2026-10-06', 'SUNRISE')))).toBe(true);
+  });
+
+  it.each([
+    ['one window has no row', null],
+    ['one window is rated', stood('2026-10-06', 'SUNRISE', { rating: 2, displayVerdict: null, triageReason: null })],
+    ['one window is a tide-only stand-down', stood('2026-10-06', 'SUNRISE', { triageReason: 'TIDE_MISALIGNED' })],
+  ])('is not when %s', (_, second) => {
+    expect(ruledOutOf(both(second).filter(Boolean))).toBe(false);
+  });
+
+  it('does not count an away day, and is not ruled out when every day is away', () => {
+    const away = [TWO[0], { ...TWO[1], away: true }];
+    expect(ruledOutOf([stood('2026-10-05', 'SUNSET')], away)).toBe(true);
+    expect(ruledOutOf([], [{ ...TWO[0], away: true }])).toBe(false);
+  });
+});

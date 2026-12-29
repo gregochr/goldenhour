@@ -2,11 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { flattenRules, readCssNoComments, rulesInMedia, topLevelBlocks } from './cssTestKit.js';
 
 /**
- * The stand-down key, label and footer count, asserted against the real `index.css` (big-seas-plan.md
- * F3). jsdom lays nothing out, so what this pins is the MECHANISM: the three tokens exist with the
- * design's values, the swatch sets no size of its own (it shares the base 26x13), and under `forced-colors: active` all the swatches keep a
- * border and the two hatched ones stay distinguishable from each other (dashed vs dotted) because
- * backgrounds and box-shadows are dropped there.
+ * The ruled-out label's styling, asserted against the real stylesheets. jsdom lays nothing out, so what this pins is
+ * the MECHANISM: a ruled-out region label takes the ordinary label ink and two lines, and a ruled-out place wears the
+ * ordinary Poor label, with no tokens, hatch or swatch of its own (stood-down-is-poor-plan.md §3 C1).
  */
 
 const readCss = () => readCssNoComments();
@@ -17,27 +15,6 @@ function ruleFor(selector, mediaNeedle = null) {
   const hits = scope.filter((b) => b.selector.split(',').map((s) => s.trim()).includes(selector));
   return hits.length ? hits.at(-1).body : null;
 }
-
-describe('the stand-down tokens (big-seas plan F3)', () => {
-  it.each([
-    ['--color-standdown-ink', '#D3DAE8'],
-    ['--color-standdown-ink-2', '#B8C5DC'],
-    ['--color-standdown-count', '#C9D2E4'],
-  ])('%s is %s in @theme', (token, value) => {
-    const theme = topLevelBlocks(readCss()).find((b) => b.selector.endsWith('@theme'));
-    expect(theme.body).toMatch(new RegExp(`${token}:\\s*${value}`, 'i'));
-  });
-
-  it('the label, cause line and footer count read the tokens, with no raw hex', () => {
-    const label = ruleFor('.wf-maplab-region.wf-maplab-standdown');
-    const cause = ruleFor('.wf-maplab-standdown-cause');
-    const count = ruleFor('.wf-map-counts-standdown');
-    expect(label).toContain('var(--color-standdown-ink)');
-    expect(cause).toContain('var(--color-standdown-ink-2)');
-    expect(count).toContain('var(--color-standdown-count)');
-    for (const body of [label, cause, count]) expect(body).not.toMatch(/#[0-9a-f]{3,8}\b/i);
-  });
-});
 
 describe('the stand-down label (big-seas plan F3)', () => {
   it('is the prototype\'s .sdl: the text shadow, 1.2 line height, 2px gap, an 8.5px cause line', () => {
@@ -66,68 +43,17 @@ describe('the stand-down label (big-seas plan F3)', () => {
   });
 });
 
-describe('the stand-down swatch', () => {
-  it('sets no width or height of its own, so it shares the base swatch 26x13', () => {
-    const body = ruleFor('.wf-legend-swatch-standdown');
-    expect(body).not.toMatch(/(^|[\s;{])width:/);
-    expect(body).not.toMatch(/(^|[\s;{])height:/);
-    expect(body).toContain('repeating-linear-gradient(-45deg');
-    expect(ruleFor('.wf-legend-swatch')).toMatch(/width:\s*26px/);
-    expect(ruleFor('.wf-legend-swatch')).toMatch(/height:\s*13px/);
-  });
-
-  it('forced colours: every swatch keeps a border, and the two hatched ones differ in style', () => {
-    expect(ruleFor('.wf-legend-swatch', 'forced-colors')).toContain('border: 1px solid CanvasText');
-    const hatch = ruleFor('.wf-legend-swatch-hatch', 'forced-colors');
-    const stood = ruleFor('.wf-legend-swatch-standdown', 'forced-colors');
-    expect(hatch).toContain('border-style: dashed');
-    expect(stood).toContain('border-style: dotted');
-    // Both keep their own colours so the stripes survive; the base border above is not overridden.
-    expect(hatch).toContain('forced-color-adjust: none');
-    expect(stood).toContain('forced-color-adjust: none');
-  });
-
-  it('forced colours: the dotted rule comes after the base swatch rule inside the @media', () => {
-    const media = topLevelBlocks(readCss())
-      .find((b) => b.selector.startsWith('@media') && b.selector.includes('forced-colors')
-        && b.body.includes('.wf-legend-swatch-standdown'));
-    expect(media.body.indexOf('.wf-legend-swatch-standdown'))
-      .toBeGreaterThan(media.body.indexOf('.wf-legend-swatch {'));
-  });
-
-  it('the stand-down rule sits after the base swatch, so its background wins the cascade', () => {
+describe('the ruled-out place label (stood-down-is-poor-plan.md)', () => {
+  it('has no stand-down tokens, hatch swatch or data-mark of its own', () => {
     const css = readCss();
-    expect(css.indexOf('.wf-legend-swatch-standdown {'))
-      .toBeGreaterThan(css.indexOf('.wf-legend-swatch {'));
-  });
-});
-
-describe('the stood-down place label (stood-down-place-labels-plan.md, lit-end-labels-plan.md)', () => {
-  const STOOD = ".wf-plabel[data-mark='stood']";
-
-  it('takes the quiet name ink from the rating tokens, with no raw hex, and its cause words speak in it', () => {
-    const quiet = flattenRules(readCss())
-      .filter((r) => r.selector.startsWith(".wf-plabel:is([data-mark='unrated'], [data-mark='outside'], [data-mark='stood'])"));
-    expect(quiet.map((r) => r.body).join('')).toContain('var(--color-rate-name-poor)');
+    expect(css).not.toMatch(/--color-standdown|wf-legend-swatch-standdown|data-mark='stood'/);
     expect(ruleFor('.wf-maplab-stood-w')).not.toMatch(/color:/);
   });
 
   it('never quietens the label with opacity (opacity is how the map DIMS a chip)', () => {
-    const css = readCss();
-    const rules = topLevelBlocks(css)
-      .filter((b) => b.selector.includes('wf-maplab-stood') || b.selector.includes(STOOD));
-    expect(rules.length).toBeGreaterThan(3);
+    const rules = topLevelBlocks(readCss()).filter((b) => b.selector.includes('wf-maplab-stood'));
+    expect(rules.length).toBeGreaterThan(0);
     for (const rule of rules) expect(rule.body).not.toMatch(/opacity/);
-  });
-
-  it('wears a dotted border and hatches its mark in the quiet ink', () => {
-    expect(ruleFor(STOOD)).toMatch(/border:\s*0\.151em dotted var\(--color-edge\)/);
-    expect(ruleFor(`${STOOD} .wf-plabel-mark`)).toContain('repeating-linear-gradient(135deg, var(--color-rate-quiet)');
-  });
-
-  it('forced colours: the plate keeps a dotted border and the hatch stays drawn', () => {
-    expect(ruleFor(STOOD, 'forced-colors')).toContain('border-color: CanvasText');
-    expect(ruleFor(`${STOOD} .wf-plabel-mark`, 'forced-colors')).toContain('CanvasText');
   });
 
   it('the phone\'s tiny frame clips the name to 9em (90px at a 16px root) with an ellipsis', () => {

@@ -148,8 +148,6 @@ describe('paletteFor', () => {
       plate: '#1C2631',
       coastStroke: '#3A4A5C',
       hatchInk: 'rgba(237, 242, 247,.18)',
-      standFill: 'rgba(16,15,19,.66)',
-      standHatchInk: 'rgba(184,197,220,.5)',
       veilFill: 'rgba(156,158,160,.18)',
       outlineInk: 'rgba(237, 242, 247,.85)',
     });

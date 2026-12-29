@@ -17,7 +17,7 @@ function legendProps({
     variant: isAuroraMode ? 'aurora' : 'solar',
     viewlineShown: night.viewlineShown,
     groundKey: !isAstroMode && !isAuroraMode && !field.windowUnscored,
-    stoodKey: field.stoodPoints.length > 0,
+    ruledOutPainted: field.stoodPoints.length > 0,
     seasKey: bigSeasShown,
     picks: legendPicks,
     words: ratingWords,

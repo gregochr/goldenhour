@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Turns one slot's stored rows and stability skips into its history. Pure: no reads and no clock
@@ -103,18 +104,18 @@ final class ForecastHistoryBuilder {
     }
 
     /**
-     * Whether the newest stability skip up to the event was for changeable weather.
+     * The newest stability skip up to the event, where it was for changeable weather.
      *
      * @param skips the slot's stability skips
      * @param event the slot's own event instant
-     * @return false when there is no such skip
+     * @return when it was recorded; empty when there is no such skip or it was for another reason
      */
-    static boolean latestSkipTooChangeable(List<StabilitySkip> skips, Instant event) {
+    static Optional<Instant> latestChangeableSkip(List<StabilitySkip> skips, Instant event) {
         return skips.stream()
                 .filter(skip -> !skip.at().isAfter(event))
                 .max(Comparator.comparing(StabilitySkip::at))
-                .map(ForecastHistoryBuilder::tooChangeable)
-                .orElse(false);
+                .filter(ForecastHistoryBuilder::tooChangeable)
+                .map(StabilitySkip::at);
     }
 
     /** A skip two or three days ahead means the weather was too changeable to rate. */

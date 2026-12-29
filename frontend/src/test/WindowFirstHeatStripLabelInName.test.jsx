@@ -237,7 +237,7 @@ describe('the wording variants really draw the words they are meant to check', (
     await renderStrip(cards, props);
     const text = screen.getByTestId('wf-heat-best').textContent.trim();
     expect(REST_LINES.WET.SUNSET).toContain(text);
-    expect(screen.getByTestId('wf-heat-best')).toHaveAttribute('title', 'Stood down by the weather');
+    expect(screen.getByTestId('wf-heat-best')).toHaveAttribute('title', 'Ruled out by the weather');
   });
 
   it('the UNRATED variant prints the short form and the STAND_DOWN variant the word', async () => {

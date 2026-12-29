@@ -107,21 +107,27 @@ describe('the sentence', () => {
       .toBe('Not rated at 02:00. Worth it before that.');
   });
 
-  it('a last point stood down says so, with the star before only where there was one', () => {
+  it('a last point ruled out reads Poor since then, with the word before only where there was one', () => {
     expect(sentence(history([rated('2026-06-12T12:00:00Z', 4), stood('2026-06-15T01:00:00Z')])))
-      .toBe('Stood down at 02:00: the weather looked poor. Worth it before that.');
+      .toBe('Poor since 02:00: ruled out by the weather. Previously Worth it.');
     expect(sentence(history([stood('2026-06-15T01:00:00Z')])))
-      .toBe('Stood down at 02:00: the weather looked poor.');
+      .toBe('Poor since 02:00: ruled out by the weather.');
   });
 
-  it('a first star after a gap names the gap', () => {
+  it('dates "Poor since" from the start of the unbroken run of Poor, rated or ruled out', () => {
+    const run = [rated('2026-06-12T12:00:00Z', 4), rated('2026-06-14T17:00:00Z', 2), stood('2026-06-15T01:00:00Z')];
+    expect(sentence(history(run)))
+      .toBe('Poor since 18:00: ruled out by the weather. Previously Worth it.');
+    expect(sentence(history([rated('2026-06-14T17:00:00Z', 1), stood('2026-06-15T01:00:00Z')])))
+      .toBe('Poor since 18:00: ruled out by the weather.');
+  });
+
+  it('a first star after a gap names the gap, and a ruled-out forecast is not one', () => {
     const star = rated('2026-06-15T01:00:00Z', 3);
-    expect(sentence(history([stood('2026-06-12T12:00:00Z'), star])))
-      .toBe('Rated Maybe last night, after being stood down.');
     expect(sentence(history([notRated('2026-06-12T12:00:00Z'), star])))
       .toBe('Rated Maybe last night, after a period without a rating.');
-    expect(sentence(history([stood('2026-06-11T12:00:00Z'), rated('2026-06-12T12:00:00Z', 3)])))
-      .toBe('Rated Maybe on Fri, after being stood down.');
+    expect(sentence(history([stood('2026-06-12T12:00:00Z'), star])))
+      .toBe('Maybe, improved slightly since last night.');
   });
 
   const thu = '2026-06-11T12:00:00Z';
@@ -132,32 +138,32 @@ describe('the sentence', () => {
 
   it.each([
     [
-      '4 / stood down / 1', [rated(thu, 4), stood(fri), rated(night, 1)], { ...moveTo(4, 1), acrossGap: true },
-      'Rated Poor last night, after being stood down. Previously Worth it.',
+      '4 / not rated / 1', [rated(thu, 4), notRated(fri), rated(night, 1)], { ...moveTo(4, 1), acrossGap: true },
+      'Rated Poor last night, after a period without a rating. Previously Worth it.',
     ],
     [
       '4 / not rated / 3', [rated(thu, 4), notRated(fri), rated(night, 3)], { ...moveTo(4, 3), acrossGap: true },
       'Rated Maybe last night, after a period without a rating. Previously Worth it.',
     ],
     [
-      '4, 3, stood down, 3', [rated(thu, 4), rated(fri, 3), stood(sat), rated(night, 3)], moveTo(4, 3),
-      'Rated Maybe last night, after being stood down. Previously Maybe.',
+      '4, 3, not rated, 3', [rated(thu, 4), rated(fri, 3), notRated(sat), rated(night, 3)], moveTo(4, 3),
+      'Rated Maybe last night, after a period without a rating. Previously Maybe.',
     ],
     [
       '4, not rated, 4', [rated(thu, 4), notRated(fri), rated(night, 4)], null,
       'Rated Worth it last night, after a period without a rating. Previously Worth it.',
     ],
     [
-      'a run of two after a gap', [rated(thu, 4), stood(fri), rated(sat, 3), rated(night, 3)], null,
-      'Rated Maybe on Sat, after being stood down. Previously Worth it.',
+      'a run of two after a gap', [rated(thu, 4), notRated(fri), rated(sat, 3), rated(night, 3)], null,
+      'Rated Maybe on Sat, after a period without a rating. Previously Worth it.',
     ],
     [
-      'stood down, 4, 3', [stood(thu), rated(fri, 4), rated(night, 3)], moveTo(4, 3),
+      'not rated, 4, 3', [notRated(thu), rated(fri, 4), rated(night, 3)], moveTo(4, 3),
       'Maybe, slipped slightly since last night.',
     ],
     [
-      'a leading stand-down then 3, 3', [stood(thu), rated(fri, 3), rated(night, 3)], null,
-      'Rated Maybe on Fri, after being stood down.',
+      'a leading gap then 3, 3', [notRated(thu), rated(fri, 3), rated(night, 3)], null,
+      'Rated Maybe on Fri, after a period without a rating.',
     ],
   ])('never talks across a gap: %s', (_name, points, move, words) => {
     expect(sentence(history(points, move))).toBe(words);
@@ -179,9 +185,11 @@ describe('the sentence', () => {
     expect(sentence(history([rated('2026-06-12T12:00:00Z', 4)]), { past: true })).toBe('The final forecast was 4★.');
   });
 
-  it('a past window that ended without a rating says so, with the reader\'s rating', () => {
+  it('a past window that ended ruled out says so, with the stars before it and the reader\'s rating', () => {
     expect(sentence(history([stood('2026-06-15T01:00:00Z')]), { past: true, mine: 2 }))
-      .toBe('Stood down at 02:00: the weather looked poor. You gave it 2★.');
+      .toBe('Ruled out by the weather at 02:00. You gave it 2★.');
+    expect(sentence(history([rated('2026-06-12T12:00:00Z', 4), stood('2026-06-15T01:00:00Z')]), { past: true }))
+      .toBe('Ruled out by the weather at 02:00. 4★ before that.');
   });
 
   it('a live window never says what the reader gave', () => {
@@ -207,7 +215,7 @@ describe('the first view\'s line', () => {
   it.each([
     ['a star move inside one word', moved(4, 5), false],
     ['no move', history([rated(at, 3)]), false],
-    ['a change across a gap', history([rated('2026-06-12T12:00:00Z', 4), stood('2026-06-13T12:00:00Z'), rated(at, 3)]), false],
+    ['a change across a gap', history([rated('2026-06-12T12:00:00Z', 4), notRated('2026-06-13T12:00:00Z'), rated(at, 3)]), false],
     ['a last point that is not a rating', history([rated('2026-06-12T12:00:00Z', 4), rated(at, 3), stood(at)]), false],
     ['a past window', moved(4, 3), true],
     ['a change exactly a day old', moved(4, 3, '2026-06-14T09:00:00Z'), false],
@@ -241,7 +249,7 @@ describe('a slide made one star at a time', () => {
   /** A history whose last point is at {@code AT}'s end, one point a figure; null is a gap. */
   const slide = (...stars) => history(stars.map((n, i) => {
     const at = AT[AT.length - stars.length + i];
-    return n == null ? stood(at) : rated(at, n);
+    return n == null ? notRated(at) : rated(at, n);
   }), null);
 
   it.each([
@@ -342,7 +350,7 @@ describe('the reason and the graph\'s name', () => {
   });
 
   it('prints no reason under a live rating that has only come back after a gap', () => {
-    const back = history([two[0], stood('2026-06-15T01:00:00Z'), two[1]], MOVE, MORE);
+    const back = history([two[0], notRated('2026-06-15T01:00:00Z'), two[1]], MOVE, MORE);
     expect(reasonLine(back)).toBeNull();
     expect(reasonLine(back, { past: true })).toBe('What changed: more low cloud expected on the horizon.');
   });
@@ -353,6 +361,6 @@ describe('the reason and the graph\'s name', () => {
       rated('2026-06-15T05:10:00Z', 1),
     ]);
     expect(graphName(h, { now: NOW, mine: 4 })).toBe('Rating at each forecast: 4★ on Thu at 21:00, '
-      + 'not rated on Fri at 02:00, stood down yesterday at 06:00, 1★ this morning at 06:10. You gave it 4★.');
+      + 'not rated on Fri at 02:00, ruled out by the weather yesterday at 06:00, 1★ this morning at 06:10. You gave it 4★.');
   });
 });

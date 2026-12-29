@@ -3,7 +3,7 @@ import {
 } from 'vitest';
 import { contourLines, coverageGrid, fit, load, planOutsidePicks, unknownMask } from '../utils/heatField.js';
 import {
-  DARK_PALETTE, drawGeo, drawTiles, field, paint, paintOutline, paintStandDown, paintUnknown, paintVeil,
+  DARK_PALETTE, drawGeo, drawTiles, field, paint, paintOutline, paintUnknown, paintVeil,
 } from './heatHost.js';
 
 /**
@@ -263,14 +263,9 @@ describe('load', () => {
     vi.resetModules();
   });
 
-  it('rules stand-down lines and dashes the outline from a freshly loaded module', async () => {
+  it('dashes the outline from a freshly loaded module', async () => {
     vi.resetModules();
     const fresh = await import('../utils/heatField.js');
-    const { ctx } = host(100, 100);
-    fresh.paintStandDown(ctx, 100, 100, [{ x: 50, y: 50, rid: 'A' }], [], { palette: DARK_PALETTE });
-    const tc = internals(ctx)[1];
-    expect(only(tc, 'moveTo')).toHaveLength(Math.ceil(200 / 8));
-    expect(only(tc, 'stroke')[0]).toMatchObject({ lineWidth: 1.2, strokeStyle: 'rgba(184,197,220,.5)' });
     const { ctx: line } = host(100, 100);
     fresh.paintOutline(line, { lines: [[[1, 2], [3, 4]]] }, { palette: DARK_PALETTE });
     expect(only(line, 'stroke')[0].dash).toEqual([5, 3]);
@@ -452,44 +447,6 @@ describe('the mask is white', () => {
   });
 });
 
-describe('paintStandDown', () => {
-  it('veils with a dark fill and rules 8px, 1.2px cool-grey lines', () => {
-    const { ctx } = host(100, 100);
-    paintStandDown(ctx, 100, 100, [{ x: 50, y: 50, rid: 'A' }], [], {});
-    const tc = internals(ctx)[1];
-    expect(only(tc, 'fillRect')[0].fillStyle).toBe('rgba(16,15,19,.66)');
-    expect(only(tc, 'moveTo')).toHaveLength(Math.ceil(200 / 8));
-    const stroke = only(tc, 'stroke')[0];
-    expect(stroke.lineWidth).toBe(1.2);
-    expect(stroke.strokeStyle).toBe('rgba(184,197,220,.5)');
-  });
-
-  it('sizes its disc from standRadius and keeps every other dial', () => {
-    const stood = [{ x: 60, y: 60, rid: 'A' }];
-    const { ctx } = host(120, 120);
-    paintStandDown(ctx, 120, 120, stood, [], { standRadius: 40, grid: 8 });
-    const viaStand = puts[0];
-    puts.length = 0;
-    const { ctx: ref } = host(120, 120);
-    paintUnknown(ref, 120, 120, stood, [], { radius: 40, grid: 8 });
-    const viaUnknown = puts[0];
-    expect(viaStand.width).toBe(viaUnknown.width);
-    expect(Array.from(viaStand.data)).toEqual(Array.from(viaUnknown.data));
-    expect(viaStand.width).toBe(Math.ceil(120 / 8) + 1);
-  });
-
-  it('keeps the field radius when no standRadius is given', () => {
-    const stood = [{ x: 60, y: 60, rid: 'A' }];
-    const { ctx } = host(120, 120);
-    paintStandDown(ctx, 120, 120, stood, [], { radius: 40 });
-    const viaStand = puts[0];
-    puts.length = 0;
-    const { ctx: ref } = host(120, 120);
-    paintUnknown(ref, 120, 120, stood, [], { radius: 40 });
-    expect(Array.from(viaStand.data)).toEqual(Array.from(puts[0].data));
-  });
-});
-
 describe('which places count as rated for the hatch masks', () => {
   const unrated = [{ lat: 60, lng: 100, rid: 'A' }];
   const cellAt = (put) => maskAlpha(put, Math.round(100 / 4), Math.round(60 / 4));
@@ -516,14 +473,6 @@ describe('which places count as rated for the hatch masks', () => {
     expect(cellAt(put)).toBeGreaterThan(200);
     expect(maskAlpha(put, 5, 5)).toBe(0);
   });
-
-  it('puts the stand-down hatch where the stood place is on a Leaflet map', () => {
-    const { cv } = host(200, 120);
-    drawTiles(cv, fakeMap(200, 120), [{ lat: 5, lng: 5, r: [4], rid: 'A' }], 0, {
-      stood: [{ lat: 60, lng: 100, rid: 'A' }],
-    });
-    expect(cellAt(puts[0])).toBeGreaterThan(200);
-  });
 });
 
 describe('drawGeo layers', () => {
@@ -537,17 +486,6 @@ describe('drawGeo layers', () => {
     const [x, y] = projection([-2, 54]);
     expect(maskAlpha(puts[0], Math.round(x / 4), Math.round(y / 4))).toBeGreaterThan(200);
     expect(maskAlpha(puts[0], 0, 0)).toBe(0);
-  });
-
-  it('hatches the ground around a stood place, and clips it to the coastline', () => {
-    const { cv, ctx } = host(400, 400);
-    const projection = drawGeo(cv, 400, 400, [geoSpot], 0, {
-      stood: [{ lat: 55.5, lng: -2, rid: 'A' }],
-    });
-    const [x, y] = projection([-2, 55.5]);
-    expect(maskAlpha(puts[0], Math.round(x / 4), Math.round(y / 4))).toBeGreaterThan(200);
-    // the stood layer and the field each clip once
-    expect(only(ctx, 'clip')).toHaveLength(2);
   });
 
   it('veils outside places, yields to allowed ones, outlines the picks, and clips all three', () => {

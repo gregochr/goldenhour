@@ -21,6 +21,7 @@ import { formatDriveDuration } from './briefingDisplay.js';
 import { badgeAccessibleClause } from './outcomeRatingJoin.js';
 import { tideAccessibleClause, tideTierHeading } from './mapTideFit.js';
 import { stoodPlaceCauseWord } from './standDown.js';
+import { VERDICT_WORDS } from './verdictWords.js';
 import { isMultiRank, ranksOf } from './askPickChip.js';
 import { NOT_IN_WARNING_WORDS, regionHasSevereWarning } from './warningLens.js';
 
@@ -556,7 +557,7 @@ export function aloneBadgeModel(args) {
  */
 export function stoodLabelText(place, tiny) {
   const cause = stoodPlaceCauseWord(place.reason);
-  return tiny || cause == null ? 'stood down' : `stood down · ${cause}`;
+  return tiny || cause == null ? VERDICT_WORDS.STAND_DOWN : `${VERDICT_WORDS.STAND_DOWN} · ${cause}`;
 }
 
 /**

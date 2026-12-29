@@ -33,7 +33,8 @@
         "goldenHour" : null,
         "nearestTide" : null,
         "tideGood" : false,
-        "solarEventTime" : "2026-10-05T18:00:00"
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       } ],
       "coverageReason" : null
     } ]

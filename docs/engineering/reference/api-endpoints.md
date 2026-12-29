@@ -130,12 +130,16 @@
 > malformed or missing parameter; 404 for a place that does not exist or is disabled. Read only: it never causes a forecast.
 > Not on `HttpCachingConfig`'s list, so no ETag, and Spring Security's `no-store` applies. Body (null fields are present):
 >
-> `{ "points": [{ "at", "state": "RATED"|"NOT_RATED"|"STOOD_DOWN", "stars": 1-5|null, "tooChangeable" }], "move": { "from", "to", "at", "acrossGap" }|null, "reason": string|null }`
+> `{ "points": [{ "at", "state": "RATED"|"NOT_RATED"|"STOOD_DOWN", "stars": 1-5|null, "tooChangeable" }], "move": { "from", "to", "at", "acrossGap" }|null, "reason": string|null, "tooChangeable": boolean }`
 >
 > Points are oldest first, from at most four days before the event, at most 12 (the oldest middles of runs of equal points are
 > thinned first; only if there are still more than 12 changes are the oldest points dropped). RATED and STOOD_DOWN are
 > `forecast_evaluation` rows at `scored_at`; NOT_RATED is a `SKIPPED_STABILITY` disposition at `created_at`, with
 > `tooChangeable` true only for a skip two or three days ahead. Leading NOT_RATED points and late results are dropped.
+> The top-level `tooChangeable` (stood-down-is-poor-plan.md C1) is true only when the slot is not rated now, the newest skip
+> was for changeable weather two or three days ahead, the event is still two or more days off, and nothing has been sent
+> to Claude or recorded as `SKIPPED_ERROR` since; it is set on an empty
+> `points` list too.
 > `move` runs from the last RATED point before the final run of equal stars to that run's first point; `acrossGap` says an
 > unrated point lies between. `reason` is "more low cloud expected on the horizon" or "less low cloud expected on the horizon"
 > (a change of 20 points or more in the agreeing direction, no gap), else null. The last point is what the card shows: where the

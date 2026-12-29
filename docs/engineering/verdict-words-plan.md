@@ -1,5 +1,7 @@
 # Words instead of stars (plan)
 
+> **Superseded in part 2026-12-29** by `stood-down-is-poor-plan.md`: R1's "Stood down" exemption is gone. A place the weather ruled out reads **Poor**; a `STAND_DOWN` known only from the briefing slot reads **Not rated**.
+
 Status: **APPROVED by the owner 2026-12-28, all phases, each merged once CI, SonarCloud and Codex are clean.** The owner
 waived the trial's wait: phase 3 stays one PR, so it can still be reverted. The requirements had an adversarial functional
 review (§5) and the plan two technical ones (§6). Where §6 and an earlier section differ, **§6 wins**.

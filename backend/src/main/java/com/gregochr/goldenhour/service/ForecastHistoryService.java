@@ -13,6 +13,7 @@ import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.ForecastRunDispositionRepository;
 import com.gregochr.goldenhour.service.AsOfEventResolver.AsOfEvent;
 import com.gregochr.goldenhour.service.ForecastHistoryBuilder.Served;
+import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -91,8 +92,9 @@ public class ForecastHistoryService {
      * @param state         what kind of answer the card shows
      * @param stars         the star, null unless rated
      * @param history       how it moved, empty where there is nothing honest to show
-     * @param tooChangeable true when it is not rated and the latest skip was for changeable weather; carried
-     *                      here because the history drops the skips of a slot that was only ever skipped
+     * @param tooChangeable true when it is not rated, the latest skip was for changeable weather and nothing has
+     *                      been sent to Claude since; the history carries the same answer, since it drops the
+     *                      skips of a slot that was only ever skipped
      */
     public record Reading(State state, Integer stars, ForecastHistory history, boolean tooChangeable) {
 
@@ -126,9 +128,27 @@ public class ForecastHistoryService {
                 : servedNow(evaluationViewService.forLocation(location.getId(), date, type), rows);
         List<StabilitySkip> skips = dispositionRepository
                 .findStabilitySkipsOfSlot(location.getName(), date, type.name(), event);
+        boolean tooChangeable = served.state() == State.NOT_RATED && tooChangeable(location, date, type, event, skips);
         return new Reading(served.state(), served.stars(),
-                ForecastHistoryBuilder.build(rows, skips, event, served),
-                served.state() == State.NOT_RATED && ForecastHistoryBuilder.latestSkipTooChangeable(skips, event));
+                ForecastHistoryBuilder.build(rows, skips, event, served).withTooChangeable(tooChangeable),
+                tooChangeable);
+    }
+
+    /**
+     * Whether changeable weather is why there is no rating: the newest skip says so and nothing has been sent or
+     * has failed since, or a result on its way (or a failure) would be blamed on the weather. Only for an event
+     * still at least two days off: nearer than that the settledness rule no longer skips it.
+     */
+    private boolean tooChangeable(LocationEntity location, LocalDate date, TargetType type, Instant event,
+            List<StabilitySkip> skips) {
+        if (ForecastHorizon.daysAhead(date, clock) < 2) {
+            return false;
+        }
+        return ForecastHistoryBuilder.latestChangeableSkip(skips, event)
+                .map(at -> !forecastEvaluationRepository.existsSubmittedSince(location.getId(), date, type,
+                        LocalDateTime.ofInstant(at, ZoneOffset.UTC))
+                        && !dispositionRepository.existsSkippedErrorSince(location.getName(), date, type.name(), at))
+                .orElse(false);
     }
 
     /** A passed slot: the served result, else the as-of-event row. */

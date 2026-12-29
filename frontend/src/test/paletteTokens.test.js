@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   HEAT_SEA, HEAT_PLATE, AURORA_RAMP_STOPS, AURORA_STRONG, AURORA_MODERATE, VIEWLINE_LIVE, VIEWLINE_THUMB,
-  HEAT_STAND_FILL, HEAT_STAND_HATCH_INK,
   HEAT_COAST_STROKE, HEAT_HATCH_INK, HEAT_OUTLINE_INK, mapCoastStroke, MAP_RING_STROKE,
   AURORA_RAMP_GRADIENT,
 } from '../utils/palette.js';
@@ -51,11 +50,6 @@ describe('palette.js copies of tokens', () => {
     expect(VIEWLINE_LIVE.toUpperCase()).toBe(token('ink'));
     // Fell F4c: the thumbnail's dashed line is cream too (amber is reserved for "worth going").
     expect(VIEWLINE_THUMB.toUpperCase()).toBe(token('ink'));
-  });
-
-  it('keeps the stand-down veil and hatch equal to the hatch-plate and standdown-ink-2 tokens', () => {
-    expect(rgbaToHex(HEAT_STAND_FILL)).toBe(token('hatch-plate'));
-    expect(rgbaToHex(HEAT_STAND_HATCH_INK)).toBe(token('standdown-ink-2'));
   });
 });
 

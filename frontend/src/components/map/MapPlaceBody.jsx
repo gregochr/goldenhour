@@ -102,6 +102,9 @@ function Head({
       {view.standDownWhy && (
         <p className="wf-callout-note" data-testid="map-callout-standdown-why" data-cut-prose>{view.standDownWhy}</p>
       )}
+      {view.tooChangeableWhy && (
+        <p className="wf-callout-note" data-testid="map-callout-changeable-why" data-cut-prose>{view.tooChangeableWhy}</p>
+      )}
     </>
   );
 }

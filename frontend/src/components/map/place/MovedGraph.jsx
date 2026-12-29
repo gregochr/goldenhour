@@ -26,7 +26,7 @@ function useMeasured() {
   return { ref, ...size };
 }
 
-/** One point: a dot for a rating, a ring for not rated, a dash for stood down. */
+/** One point: a dot for a rating, a ring for not rated, a dash for ruled out by the weather. */
 function Point({ dot }) {
   if (dot.state === 'NOT_RATED') {
     return <circle className="wf-moved-ring" cx={dot.x} cy={dot.y} r={dot.r - 1} data-testid="moved-point" data-state="not-rated" />;
@@ -80,7 +80,7 @@ function Key({ states }) {
   return (
     <p className="wf-moved-key" data-testid="moved-key">
       {ring && <span>○ not rated</span>}
-      {dash && <span>– stood down</span>}
+      {dash && <span>– ruled out by the weather</span>}
     </p>
   );
 }

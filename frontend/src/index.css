@@ -93,13 +93,6 @@
   --color-tide-light: #92D6EC;
   --color-tide-pale: #B5E4F3;
 
-  /* Stood-down ground on the Map (big-seas plan F3). A cool grey-blue, deliberately OFF the red-amber-
-     green ramp so it cannot be read as a score: the region label's name, its cause line, and the
-     footer's "· N stood down" count. The hatch itself is canvas (`heatField.js` paintStandDown). */
-  --color-standdown-ink: #D3DAE8;
-  --color-standdown-ink-2: #B8C5DC;
-  --color-standdown-count: #C9D2E4;
-
   /* "Close to home" — the local/proximity channel's cool slate-blue (the home marker). Cool
      on purpose: in Fell the only warm colour is good light. Deliberately NOT --color-on (which is ink) so the
      channel reads as its own accent rather than chrome. 9.1 / 8.1 / 7.2 on bg / surface / chip. */
@@ -502,9 +495,6 @@
   --color-tide: #0B6F93;
   --color-tide-light: #0A6584;
   --color-tide-pale: #0A5A78;
-  --color-standdown-ink: #4E5A6E;
-  --color-standdown-ink-2: #4A5C78;
-  --color-standdown-count: #556275;
   --color-close-to-home: #43618A;
   --color-close-to-home-light: #34507A;
   --color-accent: #9A5208;
@@ -676,9 +666,6 @@
   --color-tide: #6CC3E0;
   --color-tide-light: #92D6EC;
   --color-tide-pale: #B5E4F3;
-  --color-standdown-ink: #D3DAE8;
-  --color-standdown-ink-2: #B8C5DC;
-  --color-standdown-count: #C9D2E4;
   --color-close-to-home: #A8BCD8;
   --color-close-to-home-light: #C8D6EA;
   --color-accent: #F2A94B;

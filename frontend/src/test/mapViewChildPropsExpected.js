@@ -36,7 +36,7 @@ const COLOUR = words(`
   gradient high label low
 `);
 const COUNTS = words(`
-  noPicks scopeOwnCount scopedOwnCount scopedRatedCount standFooterCount
+  noPicks scopeOwnCount scopedOwnCount scopedRatedCount
 `);
 
 export const ON_EVERY_WIDTH = {
@@ -134,7 +134,7 @@ export const ON_EVERY_WIDTH = {
       chromeBlRef heatOffered isMobile legend.countsProps.activeMapEvent legend.countsProps.bigSeasCount
       legend.countsProps.filterActiveCount legend.countsProps.secondLine legend.eventType legend.groundKey
       legend.handoverFraction legend.hasHome legend.onOpenChange legend.onToggleRings legend.open legend.picks
-      legend.reachMeasured legend.ringsEnabled legend.seasKey legend.stoodKey legend.unscoredLineShown
+      legend.reachMeasured legend.ringsEnabled legend.seasKey legend.ruledOutPainted legend.unscoredLineShown
       legend.unscoredLineText legend.variant legend.viewlineShown legend.windowUnscored legend.words mapPaneRef topicSky
       viewlineUpsell.onDismiss viewlineUpsell.show
     `),

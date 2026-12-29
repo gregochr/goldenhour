@@ -102,8 +102,8 @@ function stoodView(card, ctx) {
     ?.length ?? 0) > 0;
   const notScoredWords = stoodHere.length === 0 ? 'not scored'
     : (stoodUnrated
-      ? 'some places stood down by the weather — none rated yet'
-      : 'stood down by the weather — no place rated');
+      ? 'some ruled out, none rated yet'
+      : 'ruled out by the weather — no place rated');
   return { stoodHere, stoodUnrated, notScoredWords };
 }
 

@@ -15,7 +15,7 @@ beforeEach(async () => {
 });
 
 const HEAT_KEYS = [
-  'sea', 'plate', 'coastStroke', 'hatchInk', 'standFill', 'standHatchInk', 'veilFill', 'outlineInk',
+  'sea', 'plate', 'coastStroke', 'hatchInk', 'veilFill', 'outlineInk',
 ];
 
 describe('the themed palette', () => {

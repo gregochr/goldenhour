@@ -1,10 +1,10 @@
 /**
- * The heat field's masks and hatching: the "not rated yet" hatch, the stand-down hatch, the
- * mask both are multiplied by, and the small point helpers the hosts share.
+ * The heat field's masks and hatching: the "not rated yet" hatch (the only hatch), the mask it is
+ * multiplied by, and the small point helpers the hosts share.
  *
  * <p>Split out of `heatField.js` (code-quality plan, Phase 3); that module still exports
- * {@code unknownMask}, {@code paintUnknown} and {@code paintStandDown}, the last two as thin
- * wrappers over {@link paintUnknownLayer} / {@link paintStandDownLayer} here. Built on
+ * {@code unknownMask} and {@code paintUnknown}, the latter as a thin wrapper over
+ * {@link paintUnknownLayer} here. Built on
  * `heatFieldKernel.js` and never the other way round.
  */
 
@@ -190,50 +190,7 @@ export function paintUnknownLayer(target, unrated, rated, opts) {
 }
 
 /**
- * The stand-down rule: an 8px pitch of 1.2px 45 degree lines in a cool grey, off the score ramp.
- *
- * @param {object} palette the host's palette (`paletteFor(theme)`)
- * @returns {{hatchGap: number, hatchLine: number, hatchInk: string}} the rule's dials
- */
-function standRule(palette) {
-  return { hatchGap: 8, hatchLine: 1.2, hatchInk: palette.heat.standHatchInk };
-}
-
-/**
- * Paints the stand-down hatch around the places a window stood down for the weather, UNDER the
- * field and ABOVE the plate (big-seas plan F3; docs/design/big-seas/README.md "Stand-down hatch").
- *
- * <p>The same projection-independent signature as {@code paintUnknown} (points already in CSS px,
- * no Leaflet {@code map}), so the Map and the Plan tab's d3 hosts share it. It differs in the
- * texture (a dark veil, `palette.heat.standFill`, then the {@link standRule} lines), in taking the disc radius
- * from {@code opts.standRadius} (the stood places' reach, not the field's), and in nothing else:
- * the mask is {@link unknownMask} with the stood places in place of the unrated ones, so a rated
- * place's colour wins where the two overlap, and the clip is the same soft land path.
- *
- * <p>The implementation behind {@code paintStandDown} (see {@link paintUnknownLayer}).
- *
- * @param {{ctx: CanvasRenderingContext2D, w: number, h: number}} target the context, drawing in CSS
- *        px, and its surface width and height in CSS px
- * @param {Array<{x: number, y: number, rid: *}>} stood stood places, in CSS px
- * @param {Array<{x: number, y: number, rid: *}>} rated rated places, in CSS px
- * @param {object} [opts] what {@link paintUnknownLayer} takes, plus {@code standRadius} (the disc
- *        radius in px; absent, the field's {@code radius})
- * @returns {boolean} whether anything was drawn
- */
-export function paintStandDownLayer(target, stood, rated, opts) {
-  opts = opts || {};
-  const { w, h } = target;
-  const merged = opts.standRadius ? { ...opts, radius: opts.standRadius } : opts;
-  return paintMasked(target, stood, rated, merged, (tc) => {
-    // The stand-down fill: a dark veil under the rule, so the hatch reads on any basemap.
-    tc.fillStyle = opts.palette.heat.standFill;
-    tc.fillRect(0, 0, w, h);
-    ruleHatch(tc, w, h, standRule(opts.palette));
-  });
-}
-
-/**
- * The shared body of {@link paintUnknown} and {@link paintStandDown}: ruled onto a temp canvas by
+ * The body of {@link paintUnknown}: ruled onto a temp canvas by
  * {@code rule}, multiplied by the {@link unknownMask} in one {@code destination-in}, then drawn
  * through the land clip.
  *
@@ -354,8 +311,8 @@ export function maskPoints(spots, project) {
 /**
  * The field's paint input: the rated points plus, when a host passes {@code opts.stoodField}, the
  * weather-stood places projected and scored {@link STOOD_FIELD_SCORE}. Used ONLY as the list
- * {@link paint} receives, never as the rated mask ({@code ratedMaskPoints}), so the stand-down and
- * unrated hatches still see only the places that were rated. Absent or empty returns {@code pts}
+ * {@link paint} receives; the unrated hatch yields to these places through {@link answeredMaskPoints},
+ * never by adding them here. Absent or empty returns {@code pts}
  * itself, so every host that never passes it paints exactly what it always did.
  *
  * @param {Array<object>} pts the projected rated points
@@ -378,4 +335,17 @@ export function withStoodField(pts, stoodField, project) {
  */
 export function ratedMaskPoints(pts) {
   return pts.filter((p) => typeof p.sc === 'number' && Number.isFinite(p.sc));
+}
+
+/**
+ * The places the "not rated yet" hatch yields to: the rated ones and the ones the weather ruled out, which
+ * are painted their own colour and are not waiting for anything (stood-down-is-poor-plan.md §3 C1).
+ *
+ * @param {Array<{x: number, y: number, sc: *, rid: *}>} pts the field's projected points
+ * @param {?Array<{x: number, y: number, rid: *}>} ruledOut the ruled-out places, projected, or absent
+ * @returns {Array<{x: number, y: number, rid: *}>} the mask points
+ */
+export function answeredMaskPoints(pts, ruledOut) {
+  const rated = ratedMaskPoints(pts);
+  return ruledOut?.length ? rated.concat(ruledOut) : rated;
 }

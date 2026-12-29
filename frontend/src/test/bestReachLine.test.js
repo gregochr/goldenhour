@@ -483,7 +483,7 @@ describe('bestReachLine — the rest line (rest-line-plan.md)', () => {
       label: 'Best',
       value: line.value,
       muted: true,
-      title: 'Stood down by the weather',
+      title: 'Ruled out by the weather',
       tideGood: false,
       tideState: null,
       spoken: `best, ${line.value}`,
@@ -493,7 +493,7 @@ describe('bestReachLine — the rest line (rest-line-plan.md)', () => {
   it('says a murk line for a FOG card, with the fog title', () => {
     const line = bestReachLine(standDown({ blankedReason: 'FOG', blankedSky: 'RAIN' }), []);
     expect(REST_LINES.MURK.SUNRISE).toContain(line.value);
-    expect(line.title).toBe('Stood down for fog');
+    expect(line.title).toBe('Ruled out by fog');
   });
 
   it('keeps "nothing in reach" when the reach tier acted', () => {

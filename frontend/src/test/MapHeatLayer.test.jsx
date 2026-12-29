@@ -292,7 +292,7 @@ describe('MapHeatLayer — the stood field (stood-down-field plan D2/D3)', () =>
     currentMap = makeMap({ panes: markerPanes() });
     await mount({ stood: STOOD });
     const [, , points, , opts] = drawTiles.mock.calls.at(-1);
-    expect(opts.stood).toBe(STOOD);
+    expect(opts).not.toHaveProperty('stood');
     expect(opts.stoodField).toEqual([STOOD[0]]);
     expect(points).toBe(POINTS);
   });
@@ -1316,7 +1316,7 @@ describe('MapHeatLayer — dim (Ask PhotoCast’s picks)', () => {
   });
 });
 
-describe('MapHeatLayer — the stand-down hatch (big-seas plan F3)', () => {
+describe('MapHeatLayer — the ruled-out places (no hatch)', () => {
   const STOOD = [{ lat: 54.9, lng: -2.1, rid: 'North East' }];
   beforeEach(() => {
     landMaskGet.mockReset();
@@ -1324,18 +1324,18 @@ describe('MapHeatLayer — the stand-down hatch (big-seas plan F3)', () => {
     HTMLCanvasElement.prototype.getContext = () => makeCanvasCtxStub();
   });
 
-  it('hands the kernel the stood places and the 6500 m, 22-150 px disc radius', async () => {
+  it('hands the kernel no hatch keys, and no hatch radius, for ruled-out places', async () => {
     currentMap = makeMap({ panes: markerPanes() });
     await mount({ stood: STOOD });
     const opts = drawTiles.mock.calls.at(-1)[4];
-    expect(opts.stood).toBe(STOOD);
-    expect(opts.standRadius).toBe(120); // `radiusFor` is stubbed to 120
-    expect(radiusFor).toHaveBeenCalledWith(currentMap, 6500, 22, 150);
+    expect(opts).not.toHaveProperty('stood');
+    expect(opts).not.toHaveProperty('standRadius');
+    expect(radiusFor).not.toHaveBeenCalledWith(currentMap, 6500, 22, 150);
     // The field's own radius is unchanged.
     expect(radiusFor).toHaveBeenCalledWith(currentMap, 7200, 30, 400);
   });
 
-  it('carries the field\'s opacity, so the fade and Ask\'s dim reach the hatch', async () => {
+  it('carries the field\'s opacity, so the fade and Ask\'s dim reach the colour', async () => {
     currentMap = makeMap({ panes: markerPanes() });
     await mount({ stood: STOOD, dim: 1 });
     const full = drawTiles.mock.calls.at(-1)[4].opacity;

@@ -259,21 +259,21 @@ describe('B2: a place outside the picks is in neither half of any count', () => 
     await renderStrip(shapedProps({ rated: false, stood: [1, 7], summaryOverrides: NONE_RATED }));
 
     const best = screen.getByTestId('wf-heat-best').textContent;
-    expect(best).toContain('stood down by the weather');
+    expect(best).toContain('ruled out by the weather');
     const name = nameOf();
-    expect(name).toContain('stood down by the weather — no place rated');
+    expect(name).toContain('ruled out by the weather — no place rated');
     expect(name).not.toContain('None of your sub-regions');
     // Label-in-name: every visible word set is inside the spoken sentence.
     expect(name).toContain(best);
   });
 
-  it('says "some places stood down" when one own place stood down and the other is merely unrated', async () => {
+  it('says "some ruled out, none rated yet" when one own place stood down and the other is merely unrated', async () => {
     await renderStrip(shapedProps({ rated: false, stood: [1], summaryOverrides: NONE_RATED }));
 
     const best = screen.getByTestId('wf-heat-best').textContent;
-    expect(best).toContain('some places stood down');
+    expect(best).toContain('some ruled out, none rated yet');
     const name = nameOf();
-    expect(name).toContain('some places stood down by the weather — none rated yet');
+    expect(name).toContain('some ruled out, none rated yet');
     expect(name).toContain(best);
   });
 
@@ -299,7 +299,7 @@ describe('B2: a place outside the picks is in neither half of any count', () => 
     await renderStrip({ ...props, stoodSets: new Map([[key, [...props.stoodSets.get(key), outside]]]) });
 
     const name = nameOf();
-    expect(name).toContain('1 location stood down by the weather');
+    expect(name).toContain('1 location ruled out by the weather');
     expect(name).not.toMatch(/2 locations stood down/);
   });
 
@@ -318,20 +318,20 @@ describe('F3: a reader with sub-regions whose pool the honesty filter emptied', 
   const nameText = () => document.getElementById(cardControl().getAttribute('aria-labelledby')).textContent;
   const occurrences = (text, words) => text.split(words).length - 1;
 
-  it('says "stood down by the weather" when all the reader\'s places stood down, as the sibling cards do', async () => {
+  it('says "ruled out by the weather" when all the reader\'s places stood down, as the sibling cards do', async () => {
     await renderStrip(shapedProps({ rated: false, stood: [1, 7], summaryOverrides: EMPTIED }));
 
-    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^stood down by the weather$/);
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^ruled out by the weather$/);
     expect(screen.getByTestId('wf-heat-card')).toHaveTextContent('Best');
-    expect(occurrences(nameText(), 'stood down by the weather — no place rated')).toBe(1);
+    expect(occurrences(nameText(), 'ruled out by the weather — no place rated')).toBe(1);
     expect(nameText()).not.toContain('Nothing rated');
   });
 
-  it('says "some places stood down" when only some of them did', async () => {
+  it('says "some ruled out, none rated yet" when only some of them did', async () => {
     await renderStrip(shapedProps({ rated: false, stood: [1], summaryOverrides: EMPTIED }));
 
-    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^some places stood down$/);
-    expect(occurrences(nameText(), 'some places stood down')).toBe(1);
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^some ruled out, none rated yet$/);
+    expect(occurrences(nameText(), 'some ruled out, none rated yet')).toBe(1);
     expect(nameText()).not.toContain('Nothing rated');
   });
 

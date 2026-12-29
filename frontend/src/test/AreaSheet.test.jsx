@@ -72,6 +72,19 @@ describe('AreaSheet', () => {
     expect(onOpenSpot).toHaveBeenCalledWith(SPOTS[1]);
   });
 
+  it('says Poor for a spot the weather ruled out in every window', () => {
+    setup({
+      scoreIndex: buildScoreIndex([{
+        locationId: 2, locationName: 'Craster', date: '2026-10-05', targetType: 'SUNSET', rating: null,
+        displayVerdict: 'STAND_DOWN', triageReason: 'PRECIPITATION',
+      }]),
+    });
+
+    const craster = screen.getAllByTestId('area-sheet-spot').find((row) => row.textContent.includes('Craster'));
+    expect(craster).toHaveTextContent('Poor');
+    expect(craster).not.toHaveTextContent('Not rated');
+  });
+
   it('says a spot is outside the reader\'s picks, with the count in the note (singular and plural)', () => {
     setup({ allowedLocationIds: [1] });
     expect(screen.getByTestId('area-sheet-note')).toHaveTextContent('1 is outside your picks');

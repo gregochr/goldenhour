@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { verdictWord } from '../../../utils/verdictWord.js';
 import { kindClass, verdictWhen } from '../../../utils/placeCard.js';
 import { speaksWords } from '../../../utils/ratingFace.js';
-import RatingPill from './RatingPill.jsx';
+import RatingPill, { RuledOutPill } from './RatingPill.jsx';
 import WordPill from './WordPill.jsx';
 
 /**
@@ -44,6 +44,7 @@ function Score({ verdict, words, eventType }) {
     );
   }
   if (state === 'rating') return <Rating rating={rating} words={words} eventType={eventType} />;
+  if (verdict.ruledOut) return <span className="wf-place-score" data-testid="map-callout-score"><RuledOutPill /></span>;
   // A wildlife hide's is a permanent label, not the muted line a place still waiting for a score shares.
   const quiet = state === 'comfort' ? 'wf-callout-verdict-comfort' : 'unscored';
   return <span className={`wf-callout-verdict-score ${quiet}`} data-testid="map-callout-score">{word}</span>;
@@ -51,7 +52,7 @@ function Score({ verdict, words, eventType }) {
 
 Score.propTypes = {
   verdict: PropTypes.shape({
-    state: PropTypes.string.isRequired, rating: PropTypes.number, word: PropTypes.string,
+    state: PropTypes.string.isRequired, rating: PropTypes.number, word: PropTypes.string, ruledOut: PropTypes.bool,
   }).isRequired,
   words: PropTypes.bool.isRequired,
   eventType: PropTypes.string,

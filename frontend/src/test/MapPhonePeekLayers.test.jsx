@@ -219,23 +219,20 @@ describe('MapPhonePeekLayers ground key', () => {
     const ground = screen.getByTestId('wf-map-peek-ground');
     expect(ground.textContent).toContain('not rated yet');
     expect(ground.textContent).toContain('no places');
-    expect(screen.queryByTestId('wf-map-peek-standdown')).toBeNull();
   });
 
-  it('adds the stood-down item when places are stood down', () => {
-    renderLayers({ layersOver: { heatOffered: true, stoodPoints: [1, 2] } });
-    expect(screen.getByTestId('wf-map-peek-standdown').textContent).toContain('stood down by the weather');
-    expect(screen.getByTestId('wf-map-peek-ground').textContent).toContain('not rated yet');
-  });
-
-  it('keeps only the stood-down item on a whole-window stand-down', () => {
+  it('keeps the colour key on an unscored window while ruled-out places are painted, and no ground row', () => {
     renderLayers({ layersOver: { heatOffered: true, windowUnscored: true, stoodPoints: [1] } });
-    const ground = screen.getByTestId('wf-map-peek-ground');
-    expect(ground.textContent).toContain('stood down by the weather');
-    expect(ground.textContent).not.toContain('not rated yet');
+    expect(screen.getByTestId('wf-map-peek-legend')).toBeInTheDocument();
+    expect(screen.queryByTestId('wf-map-peek-ground')).toBeNull();
   });
 
-  it('draws no ground key on an unscored window with nothing stood down', () => {
+  it('withholds the colour key on an unscored window with nothing painted', () => {
+    renderLayers({ layersOver: { heatOffered: true, windowUnscored: true } });
+    expect(screen.queryByTestId('wf-map-peek-legend')).toBeNull();
+  });
+
+  it('draws no ground key on an unscored window', () => {
     renderLayers({ layersOver: { heatOffered: true, windowUnscored: true } });
     expect(screen.queryByTestId('wf-map-peek-ground')).toBeNull();
   });

@@ -1508,7 +1508,7 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
     });
   });
 
-  describe('the per-place "stood down" layer (big-seas F4)', () => {
+  describe('the per-place ruled-out layer (big-seas F4)', () => {
     const KEY = `${TODAY}:SUNSET`;
     const STOOD = [
       { lat: 55.4, lng: -1.6, reason: 'HIGH_CLOUD', rid: 'Northumberland & Tyneside', key: '#9' },
@@ -1524,18 +1524,18 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
         });
       });
       const [, , , points, , opts] = drawGeo.mock.calls.at(-1);
-      expect(opts.stood).toBe(STOOD);
+      expect(opts.stoodField).toEqual(STOOD);
       expect(points).toBe(pointSets.get(KEY));
       expect(points[0].r).toEqual([4]);
-      expect(opts).not.toHaveProperty('standRadius');
+      expect(opts).not.toHaveProperty('stood');
     });
 
-    it('still hatches a whole-window stand-down (unscored: no rating, so no bestRating gate)', async () => {
+    it('still colours a wholly ruled-out window (unscored: no rating, so no bestRating gate), with no hatch', async () => {
       await withMeasuredThumbs(160, async () => {
         await renderStrip({ cards: [UNSCORED], stoodSets: new Map([[UNSCORED.key, STOOD]]) });
       });
       const opts = drawGeo.mock.calls.at(-1)[5];
-      expect(opts.stood).toBe(STOOD);
+      expect(opts.stoodField).toEqual(STOOD);
       // The whole-plate "not rated yet" is withdrawn where places stood down: it would lie over them.
       expect(opts.hatch).toBe(false);
     });
@@ -1553,7 +1553,7 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
         expect(points).toBe(pointSets.get(KEY));
       });
 
-      it('drops a tide stand-down that reached the list from the field, as from the hatch', async () => {
+      it('drops a tide stand-down that reached the list from the field', async () => {
         const tide = { lat: 55.6, lng: -1.8, reason: 'TIDE_MISALIGNED', rid: 'Northumberland & Tyneside', key: '#11' };
         await withMeasuredThumbs(160, async () => {
           await renderStrip({ cards: [UNSCORED], stoodSets: new Map([[UNSCORED.key, [...STOOD, tide]]]) });
@@ -1605,45 +1605,45 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
       const opts = drawGeo.mock.calls.at(-1)[5];
       expect(opts.hatch).toBe(false);
       expect(opts.unrated).toBe(unrated);
-      expect(opts.stood).toBe(STOOD);
-      expect(cardName()).toContain('some places stood down by the weather — none rated yet');
+      expect(opts.stoodField).toEqual(STOOD);
+      expect(cardName()).toContain('some ruled out, none rated yet');
       expect(cardName()).not.toContain('not scored');
     });
 
     it('speaks a fully stood-down window as stood down, never "not scored"', async () => {
       await renderStrip({ cards: [UNSCORED], stoodSets: new Map([[UNSCORED.key, STOOD]]) });
-      expect(cardName()).toContain('stood down by the weather — no place rated');
+      expect(cardName()).toContain('ruled out by the weather — no place rated');
       expect(cardName()).not.toContain('not scored');
     });
 
     describe('the visible Spread and Best rows say "stood down" where the sentence does', () => {
       // Readers took "none rated yet" / "not scored yet" under the stood-down hatch for a fault or "too far
-      // ahead". The rows now agree with the card's spoken name and the Map's "Stood down by the weather".
+      // ahead". The rows now agree with the card's spoken name and the Map's "Ruled out by the weather".
       const POOLED = (extra = {}) => stripCard({
         ...UNSCORED, reachLimitMinutes: 45, pool: [poolSpot({ rating: null })], bestReach: null, ...extra,
       });
       const UNRATED_HERE = [{ id: 9, name: 'Alnmouth', lat: 55.4, lng: -1.6, rid: 'R', r: [0] }];
 
-      it('says "stood down by the weather" in Best when every place stood', async () => {
+      it('says "ruled out by the weather" in Best when every place stood', async () => {
         const card = POOLED();
         await renderStrip({ cards: [card], stoodSets: new Map([[card.key, STOOD]]) });
-        expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^stood down by the weather$/);
+        expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^ruled out by the weather$/);
         expect(screen.queryByTestId('wf-heat-spread-note')).toBeNull();
         // The spoken name is exactly today's: the new visible words are substrings of it.
-        expect(cardName()).toContain('stood down by the weather — no place rated');
+        expect(cardName()).toContain('ruled out by the weather — no place rated');
         expect(cardName()).not.toContain('not scored');
         expect(cardName()).not.toContain('best, not scored yet');
       });
 
-      it('says "some places stood down" in Best while unrated places remain', async () => {
+      it('says "some ruled out, none rated yet" in Best while unrated places remain', async () => {
         const card = POOLED();
         await renderStrip({
           cards: [card],
           stoodSets: new Map([[card.key, STOOD]]),
           unratedSets: new Map([[card.key, UNRATED_HERE]]),
         });
-        expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^some places stood down$/);
-        expect(cardName()).toContain('some places stood down by the weather — none rated yet');
+        expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^some ruled out, none rated yet$/);
+        expect(cardName()).toContain('some ruled out, none rated yet');
       });
 
       it('changes nothing where no ground stood down', async () => {
@@ -1673,28 +1673,28 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
           cards: [stripCard({ bestRating: 4 })], stoodSets: new Map([[KEY, outside]]),
         });
       });
-      expect(drawGeo.mock.calls.at(-1)[5].stood).toBe(outside);
+      expect(drawGeo.mock.calls.at(-1)[5].stoodField).toEqual(outside);
       expect(screen.queryByTestId('wf-heat-key-standdown')).toBeNull();
-      expect(cardName()).not.toContain('stood down by the weather');
+      expect(cardName()).not.toContain('ruled out by the weather');
 
       cleanup();
       await renderStrip({
         cards: [stripCard({ bestRating: 4 })], stoodSets: new Map([[KEY, [...STOOD, ...outside]]]),
       });
-      expect(cardName()).toContain('2 locations stood down by the weather');
+      expect(cardName()).toContain('2 locations ruled out by the weather');
     });
 
     it('passes none when the set is empty or absent, nor on an away cell', async () => {
       await withMeasuredThumbs(160, async () => {
         await renderStrip({ cards: [stripCard({ bestRating: 4 })], stoodSets: new Map([[KEY, []]]) });
       });
-      expect(drawGeo.mock.calls.at(-1)[5]).not.toHaveProperty('stood');
+      expect(drawGeo.mock.calls.at(-1)[5]).not.toHaveProperty('stoodField');
 
       drawGeo.mockClear();
       await withMeasuredThumbs(160, async () => {
         await renderStrip({ cards: [stripCard({ bestRating: 4 })] });
       });
-      expect(drawGeo.mock.calls.at(-1)[5]).not.toHaveProperty('stood');
+      expect(drawGeo.mock.calls.at(-1)[5]).not.toHaveProperty('stoodField');
 
       drawGeo.mockClear();
       const away = stripCard({
@@ -1719,18 +1719,18 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
       await renderStrip({
         cards: [stripCard({ bestRating: 4 })], stoodSets: new Map([[KEY, STOOD]]),
       });
-      expect(cardName()).toContain('2 locations stood down by the weather');
+      expect(cardName()).toContain('2 locations ruled out by the weather');
 
       cleanup();
       await renderStrip({
         cards: [stripCard({ bestRating: 4 })], stoodSets: new Map([[KEY, STOOD.slice(0, 1)]]),
       });
-      expect(cardName()).toContain('1 location stood down by the weather');
+      expect(cardName()).toContain('1 location ruled out by the weather');
       expect(cardName()).not.toContain('1 locations');
 
       cleanup();
       await renderStrip({ cards: [stripCard({ bestRating: 4 })], stoodSets: new Map([[KEY, []]]) });
-      expect(cardName()).not.toContain('stood down by the weather');
+      expect(cardName()).not.toContain('ruled out by the weather');
     });
   });
 
@@ -3319,7 +3319,7 @@ describe('WindowFirstHeatStrip — the card says why a window was not scored (un
     expect(sentence().split('Not scored at this range')).toHaveLength(2);
     // The places' own words stay (the hatch describes places, the note describes the window); the bare fallback
     // clause does not come back beside them.
-    expect(sentence()).toContain('stood down by the weather');
+    expect(sentence()).toContain('ruled out by the weather');
     expect(sentence()).not.toContain('not scored');
   });
 
@@ -3333,7 +3333,7 @@ describe('WindowFirstHeatStrip — the card says why a window was not scored (un
     expect(note()).toHaveTextContent('undecided');
     expect(sentence().split('Undecided, not rated yet')).toHaveLength(2);
     expect(sentence().toLowerCase().split('not rated yet')).toHaveLength(2);
-    expect(sentence()).toContain('stood down by the weather');
+    expect(sentence()).toContain('ruled out by the weather');
     expect(sentence()).not.toContain('not scored');
   });
 
@@ -4157,10 +4157,10 @@ describe('WindowFirstHeatStrip — the reach split (reach-field plan)', () => {
     });
     const opts = lastOpts();
     expect(opts.unrated).toEqual([U_NEAR]);
-    expect(opts.stood).toEqual([S_NEAR]);
+    expect(opts).not.toHaveProperty('stood');
     expect(opts.stoodField).toEqual([S_NEAR]);
     expect(opts.beyond.unrated).toEqual([U_FAR]);
-    expect(opts.beyond.stood).toEqual([S_FAR]);
+    expect(opts.beyond).not.toHaveProperty('stood');
     expect(opts.beyond.stoodField).toEqual([S_FAR]);
   });
 
@@ -4172,7 +4172,7 @@ describe('WindowFirstHeatStrip — the reach split (reach-field plan)', () => {
     const opts = lastOpts();
     expect(opts).not.toHaveProperty('stood');
     expect(opts).not.toHaveProperty('stoodField');
-    expect(opts.beyond).toEqual({ points: [], stood: [S_FAR], stoodField: [S_FAR] });
+    expect(opts.beyond).toEqual({ points: [], stoodField: [S_FAR] });
   });
 
   it('repaints without the split when the lens moves to Any', async () => {

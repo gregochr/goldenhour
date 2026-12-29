@@ -1491,7 +1491,7 @@ describe('MapLabels — a stood-down region\'s label (big-seas plan F3)', () => 
     points: [{ lat: 55.0, lng: -1.5, rid: 'North East' }, { lat: 55.2, lng: -1.7, rid: 'North East' }],
   }];
 
-  it('replaces that region\'s ordinary label with its name over "stood down · cause"', async () => {
+  it('replaces that region\'s ordinary label with its name over "Poor · cause"', async () => {
     h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
     await mountPainted({ standRegions: STOOD_REGIONS });
@@ -1500,7 +1500,7 @@ describe('MapLabels — a stood-down region\'s label (big-seas plan F3)', () => 
     const stood = regions.find((r) => r.dataset.standdown);
     expect(stood.dataset.standdown).toBe('rain');
     expect(stood.querySelector('.wf-maplab-standdown-name')).toHaveTextContent('North East');
-    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('stood down · rain');
+    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('Poor · rain');
     expect(stood).toHaveAttribute('aria-hidden', 'true');
     // The other region keeps its ordinary label.
     const other = regions.find((r) => !r.dataset.standdown);
@@ -1623,7 +1623,7 @@ describe('MapLabels — the region labels of a body shaped by the reader\'s pick
     });
 
     const stood = regionsOf().find((r) => r.dataset.standdown);
-    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('stood down · rain');
+    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('Poor · rain');
     expect(lineOf(stood)).toBeNull();
     expect(stood).not.toHaveAttribute('data-picks');
     // The other region still gets its line.

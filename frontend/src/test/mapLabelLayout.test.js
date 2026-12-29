@@ -547,16 +547,16 @@ describe('pickChipModel', () => {
 
 describe('stoodLabelText', () => {
   it('names the cause when there is one', () => {
-    expect(stoodLabelText({ reason: 'LOW_VISIBILITY' }, false)).toBe('stood down · visibility');
+    expect(stoodLabelText({ reason: 'LOW_VISIBILITY' }, false)).toBe('Poor · visibility');
   });
 
   it('drops the cause on a tiny frame', () => {
-    expect(stoodLabelText({ reason: 'LOW_VISIBILITY' }, true)).toBe('stood down');
+    expect(stoodLabelText({ reason: 'LOW_VISIBILITY' }, true)).toBe('Poor');
   });
 
   it('drops a cause the words do not know', () => {
-    expect(stoodLabelText({ reason: 'MYSTERY' }, false)).toBe('stood down');
-    expect(stoodLabelText({ reason: null }, false)).toBe('stood down');
+    expect(stoodLabelText({ reason: 'MYSTERY' }, false)).toBe('Poor');
+    expect(stoodLabelText({ reason: null }, false)).toBe('Poor');
   });
 });
 

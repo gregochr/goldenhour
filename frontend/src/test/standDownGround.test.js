@@ -6,14 +6,14 @@ import {
   STAND_DOWN_CAUSE_WORD, standDownCauseWord, stoodPlaceAriaLabel, stoodPlaceCauseWord,
 } from '../utils/standDown.js';
 import {
-  standDownFooterCount, standDownRegions, weatherStoodOf, windowHasEvidence,
+  standDownRegions, weatherStoodOf, windowHasEvidence,
 } from '../utils/mapStandDown.js';
 import { buildRegionVerdictIndex, keyOf } from '../utils/mapVerdict.js';
+import { isRuledOut } from '../utils/standDown.js';
 
 /**
  * The Map's stand-down ground (big-seas-plan.md F3): the reason a stood place keeps, the list a
- * window hands the hatch, the region label's three-part qualification, the cause word, and the
- * footer's count. Pure filters over served rows; nothing here rates anything.
+ * window hands the hatch, the region label's three-part qualification and the cause word. Pure filters over served rows; nothing here rates anything.
  */
 
 const DATE = '2026-10-24';
@@ -235,28 +235,6 @@ describe('standDownRegions — when a region earns its label', () => {
   });
 });
 
-describe('standDownFooterCount — the scope pool\'s weather stand-downs', () => {
-  const stoodList = [
-    { key: '#1', reason: 'HIGH_CLOUD' },
-    { key: '#2', reason: 'TIDE_MISALIGNED' },
-    { key: '#3', reason: 'PRECIPITATION' },
-  ];
-
-  it('counts the stood places inside the pool, tide excluded', () => {
-    const pool = [{ id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 9, name: 'Z' }];
-    expect(standDownFooterCount(pool, stoodList)).toBe(1);
-  });
-
-  it('is zero with an empty pool or no stood list', () => {
-    expect(standDownFooterCount([], stoodList)).toBe(0);
-    expect(standDownFooterCount([{ id: 1, name: 'A' }], undefined)).toBe(0);
-  });
-
-  it('joins on the name when there is no id', () => {
-    expect(standDownFooterCount([{ id: null, name: 'Q' }], [{ key: '@Q', reason: null }])).toBe(1);
-  });
-});
-
 describe('stoodPlaceCauseWord and stoodPlaceAriaLabel — one stood place', () => {
   it.each([
     ['HIGH_CLOUD', 'cloud'],
@@ -274,11 +252,11 @@ describe('stoodPlaceCauseWord and stoodPlaceAriaLabel — one stood place', () =
   );
 
   it('words the accessible name, with "poor visibility" for the visibility cause', () => {
-    expect(stoodPlaceAriaLabel('Tynemouth', 'LOW_VISIBILITY')).toBe('Tynemouth, stood down: poor visibility');
-    expect(stoodPlaceAriaLabel('Tynemouth', 'HIGH_CLOUD')).toBe('Tynemouth, stood down: cloud');
-    expect(stoodPlaceAriaLabel('Tynemouth', 'PRECIPITATION')).toBe('Tynemouth, stood down: rain');
-    expect(stoodPlaceAriaLabel('Tynemouth', 'GENERIC')).toBe('Tynemouth, stood down');
-    expect(stoodPlaceAriaLabel('Tynemouth', 'SOMETHING_NEW')).toBe('Tynemouth, stood down');
+    expect(stoodPlaceAriaLabel('Tynemouth', 'LOW_VISIBILITY')).toBe('Tynemouth, Poor: poor visibility');
+    expect(stoodPlaceAriaLabel('Tynemouth', 'HIGH_CLOUD')).toBe('Tynemouth, Poor: cloud');
+    expect(stoodPlaceAriaLabel('Tynemouth', 'PRECIPITATION')).toBe('Tynemouth, Poor: rain');
+    expect(stoodPlaceAriaLabel('Tynemouth', 'GENERIC')).toBe('Tynemouth, Poor');
+    expect(stoodPlaceAriaLabel('Tynemouth', 'SOMETHING_NEW')).toBe('Tynemouth, Poor');
   });
 });
 
@@ -291,5 +269,27 @@ describe('stoodPointsFor — the place name rides on the point', () => {
     );
     const [point] = stoodPointsFor(spots, 0);
     expect(point).toMatchObject({ id: 1, name: 'A', reason: 'LOW_VISIBILITY', key: '#1' });
+  });
+});
+
+describe('isRuledOut: only a weather stand-down on a score row reads Poor', () => {
+  const row = (over) => ({ displayVerdict: 'STAND_DOWN', rating: null, triageReason: 'HIGH_CLOUD', ...over });
+
+  it.each([['HIGH_CLOUD'], ['PRECIPITATION'], ['LOW_VISIBILITY'], ['GENERIC']])('is true for %s', (triageReason) => {
+    expect(isRuledOut(row({ triageReason }))).toBe(true);
+  });
+
+  it.each([
+    ['a tide-only stand-down', { triageReason: 'TIDE_MISALIGNED' }],
+    ['a row with no reason', { triageReason: null }],
+    ['a rated row', { rating: 2 }],
+    ['an unrated row that was not stood down', { displayVerdict: 'UNRATED' }],
+  ])('is false for %s', (_name, over) => {
+    expect(isRuledOut(row(over))).toBe(false);
+  });
+
+  it('is false with no row at all', () => {
+    expect(isRuledOut(null)).toBe(false);
+    expect(isRuledOut(undefined)).toBe(false);
   });
 });

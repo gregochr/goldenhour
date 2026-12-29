@@ -41,7 +41,8 @@
         "goldenHour" : 71,
         "nearestTide" : "HW 06:42",
         "tideGood" : true,
-        "solarEventTime" : "2026-10-05T18:00:00"
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       }, {
         "locationId" : 2,
         "name" : "Alnmouth",
@@ -59,7 +60,8 @@
         "goldenHour" : null,
         "nearestTide" : null,
         "tideGood" : false,
-        "solarEventTime" : "2026-10-05T18:00:00"
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       }, {
         "locationId" : 3,
         "name" : "Wood",
@@ -77,7 +79,8 @@
         "goldenHour" : null,
         "nearestTide" : null,
         "tideGood" : false,
-        "solarEventTime" : "2026-10-05T18:00:00"
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       }, {
         "locationId" : 4,
         "name" : "Cragside",
@@ -95,7 +98,8 @@
         "goldenHour" : null,
         "nearestTide" : null,
         "tideGood" : false,
-        "solarEventTime" : "2026-10-05T18:00:00"
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       } ],
       "coverageReason" : null
     }, {
@@ -138,7 +142,8 @@
         "goldenHour" : 71,
         "nearestTide" : "HW 06:42",
         "tideGood" : true,
-        "solarEventTime" : "2026-10-05T18:00:00"
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       }, {
         "locationId" : 2,
         "name" : "Alnmouth",
@@ -156,7 +161,8 @@
         "goldenHour" : null,
         "nearestTide" : null,
         "tideGood" : false,
-        "solarEventTime" : "2026-10-05T18:00:00"
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       }, {
         "locationId" : 3,
         "name" : "Wood",
@@ -174,7 +180,8 @@
         "goldenHour" : null,
         "nearestTide" : null,
         "tideGood" : false,
-        "solarEventTime" : "2026-10-05T18:00:00"
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       }, {
         "locationId" : 4,
         "name" : "Cragside",
@@ -192,7 +199,8 @@
         "goldenHour" : null,
         "nearestTide" : null,
         "tideGood" : false,
-        "solarEventTime" : "2026-10-05T18:00:00"
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       } ],
       "coverageReason" : null
     } ]

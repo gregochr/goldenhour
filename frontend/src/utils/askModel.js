@@ -317,7 +317,10 @@ function solarCard(pick, {
   // chip's tier colour (`.wf-ask-sc[data-tier]`) has no rule for it, which is the neutral AWAITING
   // ink by design (unrated-verdict-plan.md U2): a place nothing has rated gets no verdict hue. A
   // value this map does not know still collapses to AWAITING, never to a recommending word.
-  const verdict = SLOT_VERDICT_LABEL[slot.displayVerdict] ? slot.displayVerdict : 'AWAITING';
+  const known = SLOT_VERDICT_LABEL[slot.displayVerdict] ? slot.displayVerdict : 'AWAITING';
+  // An unrated slot's own STAND_DOWN may be the tide pre-screen's, so it reads "Not rated", never "Poor"
+  // (stood-down-is-poor-plan.md P2: only a score row the weather ruled out does, and this card has none).
+  const verdict = rating == null && known === 'STAND_DOWN' ? 'UNRATED' : known;
   const timed = lookupForWindow(slotIdx, pick.locationId, name, pick.date, pick.targetType);
   const fact = lookupForWindow(tideIdx, pick.locationId, name, pick.date, pick.targetType);
   const driveMinutes = homeDriveMinutes(homeReachById, pick.locationId);

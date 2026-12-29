@@ -323,6 +323,18 @@ describe('Your places, the line above This week', () => {
     expect(names(rows).slice(2)).toEqual(['nothing better than Poor', 'not rated yet']);
   });
 
+  it('says Poor, quietly, for a place the weather ruled out in every window', async () => {
+    const stood = (targetType) => ({
+      locationId: 4, locationName: 'Unrated', date: '2026-10-05', targetType, rating: null,
+      displayVerdict: 'STAND_DOWN', triageReason: 'HIGH_CLOUD',
+    });
+    render(list({ places: [4] }, { scoreIndex: buildScoreIndex([stood('SUNRISE'), stood('SUNSET')]) }));
+
+    const row = await screen.findByTestId('your-places-chip');
+    expect(row).toHaveAccessibleName('Unrated, Poor');
+    expect(row).toHaveClass('wf-yp-quiet');
+  });
+
   it('one weight for every name: the name\'s class list is identical for quiet and rated places', async () => {
     render(list({ places: [1, 2, 4], areas: [9], bookmarkedAreas: [AREA] }));
     await screen.findByText(/Mon sunrise/);

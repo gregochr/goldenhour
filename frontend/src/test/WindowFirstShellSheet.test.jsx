@@ -266,6 +266,6 @@ describe('WindowFirstShell — the stood set reaches the strip (big-seas F4)', (
       heatStoodSets: new Map([[card().key, [stoodPoint('#1'), stoodPoint('#2')]]]),
     });
     const cardEl = await screen.findByTestId('wf-heat-card');
-    expect(cardEl.textContent).toContain('2 locations stood down by the weather');
+    expect(cardEl.textContent).toContain('2 locations ruled out by the weather');
   });
 });

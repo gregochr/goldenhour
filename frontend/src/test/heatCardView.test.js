@@ -134,7 +134,7 @@ describe('heatCardView — the card cell', () => {
         .toBe('Open Tonight Sunrise on the map, 06:41, Poor, not scored');
     });
 
-    it('says "some places stood down" when places stood down and some are unrated (unrated sets, unshaped)', () => {
+    it('says "some ruled out, none rated yet" when places stood down and some are unrated (unrated sets, unshaped)', () => {
       const ctx = ctxOf({
         unscored: new Set([KEY]),
         stoodInFrame: () => [{ key: 'p' }],
@@ -143,7 +143,7 @@ describe('heatCardView — the card cell', () => {
       const view = heatCardView(card(), ctx, false);
       expect(view.stoodUnrated).toBe(true);
       expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Poor, '
-        + 'some places stood down by the weather — none rated yet, 1 location stood down by the weather');
+        + 'some ruled out, none rated yet, 1 location ruled out by the weather');
     });
 
     it('says "no place rated" when places stood down and none is unrated', () => {
@@ -155,7 +155,7 @@ describe('heatCardView — the card cell', () => {
       const view = heatCardView(card(), ctx, false);
       expect(view.stoodUnrated).toBe(false);
       expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Poor, '
-        + 'stood down by the weather — no place rated, 2 locations stood down by the weather');
+        + 'ruled out by the weather — no place rated, 2 locations ruled out by the weather');
     });
 
     it('reads a shaped body\'s unrated places from the ground sets, not the unrated sets', () => {
@@ -187,7 +187,7 @@ describe('heatCardView — the card cell', () => {
 
     it('says the stood count without "not scored" when the window is scored', () => {
       expect(nameOf(card(), ctxOf({ stoodInFrame: () => [{ key: 'p' }] })))
-        .toBe('Open Tonight Sunrise on the map, 06:41, Poor, 1 location stood down by the weather');
+        .toBe('Open Tonight Sunrise on the map, 06:41, Poor, 1 location ruled out by the weather');
     });
 
     it('says the shaped Best row\'s own words instead of "not scored" when places exist and none is stood down', () => {
@@ -309,7 +309,7 @@ describe('heatCardView — the card cell', () => {
       expect(nameOf(card({ blankedReason: 'FOG', verdict: 'AWAITING' }), ctxOf({
         unscored, stoodInFrame: () => [{ key: 'p' }],
       }))).toBe('Open Tonight Sunrise on the map, 06:41, Fog forecast, '
-        + 'stood down by the weather — no place rated, 1 location stood down by the weather');
+        + 'ruled out by the weather — no place rated, 1 location ruled out by the weather');
     });
 
     it('keeps the shaped Best row\'s words beside a reason note when the shaped body has a pick fact', () => {
@@ -403,7 +403,7 @@ describe('heatCardView — the card cell', () => {
         const view = heatCardView(card(), stoodCtx(facts({ best: best({ rating: null }) })), false);
         expect(view.bestStood).toBe(true);
         expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Poor, '
-          + 'stood down by the weather — no place rated, 1 location stood down by the weather');
+          + 'ruled out by the weather — no place rated, 1 location ruled out by the weather');
       });
 
       it('is false when the pick is rated', () => {

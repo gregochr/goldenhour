@@ -1,7 +1,7 @@
 /**
  * The Map tab's stand-down ground (big-seas-plan.md F3): the point set the hatch is drawn around,
  * the unscored line's wording, the keys on desktop and on the phone, the footer's
- * ` · N stood down`, and the regions that earn a "stood down · cause" label.
+ * no hatch key or count (stood-down-is-poor-plan.md), and the regions that earn a "Poor · cause" label.
  *
  * The two layers (`MapHeatLayer`, `MapLabels`) are probes that record what
  * `MapView` hands them, as in `MapViewHeat.test.jsx`: their own pixels are `heatFieldStandDown`'s
@@ -248,10 +248,10 @@ describe('MapView stand-down — the point set the hatch is drawn around', () =>
 });
 
 describe('MapView stand-down — the unscored line', () => {
-  it('reads "Stood down by the weather" when places stood and none is rated', async () => {
+  it('reads "Ruled out by the weather" when places stood and none is rated', async () => {
     await renderMap({ heat: heatFor({ stood: { 3: 'HIGH_CLOUD' } }) });
     expect(screen.getByTestId('wf-map-heat-unscored'))
-      .toHaveTextContent('Stood down by the weather — no place rated for this event');
+      .toHaveTextContent('Ruled out by the weather — no place rated for this event');
   });
 
   it('keeps the old wording when nothing stood down', async () => {
@@ -260,89 +260,28 @@ describe('MapView stand-down — the unscored line', () => {
   });
 });
 
-describe('MapView stand-down — the keys', () => {
-  it('the Heat legend names the hatch, with the unrated ground key withheld on a whole-window stand-down', async () => {
-    await renderMap({ heat: heatFor({ stood: { 3: 'HIGH_CLOUD' } }) });
-    openLegend();
-    expect(screen.getByTestId('wf-legend-standdown')).toHaveTextContent('ruled out by the weather');
-    expect(screen.queryByTestId('wf-legend-ground')).toBeNull();
-  });
-
-  it('the Heat legend carries both ground keys on a rated window with stood ground', async () => {
+describe('MapView stand-down — no hatch, so no key and no count', () => {
+  it('draws no stand-down key and no footer count, only the ground key on a rated window', async () => {
     await renderMap({ heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }) });
     openLegend();
-    expect(screen.getByTestId('wf-legend-standdown')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-legend-ground')).toBeInTheDocument();
-  });
-
-  it('has no stand-down key when nothing stood down', async () => {
-    await renderMap({ heat: heatFor({ rated: [1], bestRating: 4 }) });
-    openLegend();
     expect(screen.queryByTestId('wf-legend-standdown')).toBeNull();
+    expect(screen.getByTestId('wf-legend-ground')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-map-counts-footer')).not.toHaveTextContent(/ruled out|stood/i);
   });
 
-  it('the phone Ground row names the hatch, and opens on a whole-window stand-down', async () => {
+  it('shows the colour ramp beside the line in the bar when every place was ruled out', async () => {
+    await renderMap({ heat: heatFor({ stood: { 3: 'HIGH_CLOUD' } }) });
+    const bar = screen.getByTestId('wf-legend-chip');
+    expect(within(bar).getByTestId('wf-map-heat-legend-ramp')).toBeInTheDocument();
+    expect(bar).toHaveTextContent('Ruled out by the weather');
+  });
+
+  it('the phone Layers keys the colour, not a hatch, when every place was ruled out', async () => {
     shaped.isMobile = true;
     await renderMap({ heat: heatFor({ stood: { 3: 'HIGH_CLOUD' } }) });
     fireEvent.click(screen.getByTestId('wf-map-peek-btn-lay'));
-    const row = screen.getByTestId('wf-map-peek-ground');
-    expect(within(row).getByTestId('wf-map-peek-standdown')).toHaveTextContent(/^stood down by the weather$/);
-    expect(row).not.toHaveTextContent('not rated yet');
-  });
-
-  it('the phone Ground row carries both items on a rated window, and none without ground to name', async () => {
-    shaped.isMobile = true;
-    const { unmount } = await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }),
-    });
-    fireEvent.click(screen.getByTestId('wf-map-peek-btn-lay'));
-    expect(screen.getByTestId('wf-map-peek-ground')).toHaveTextContent('not rated yet');
-    expect(screen.getByTestId('wf-map-peek-standdown')).toBeInTheDocument();
-    unmount();
-
-    await renderMap({ heat: heatFor({ rated: [1], bestRating: 4 }) });
-    fireEvent.click(screen.getByTestId('wf-map-peek-btn-lay'));
-    expect(screen.queryByTestId('wf-map-peek-standdown')).toBeNull();
-  });
-
-});
-
-describe('MapView stand-down — the footer', () => {
-  it('appends " · N stood down" over the scope pool, tide stand-downs and out-of-area places excluded', async () => {
-    // In the area: Wastwater (3) stood for the weather, Tynemouth (2) for the tide. Kelso (4) is
-    // stood too but lies outside "My area", so it is not in the footer's population.
-    await renderMap({
-      heat: heatFor({
-        rated: [1], stood: { 2: 'TIDE_MISALIGNED', 3: 'HIGH_CLOUD', 4: 'HIGH_CLOUD' }, bestRating: 4,
-      }),
-    });
-    const count = screen.getByTestId('wf-map-counts-standdown');
-    expect(count).toHaveTextContent('· 1 stood down');
-    expect(screen.getByTestId('wf-map-counts-footer')).toContainElement(count);
-    // The cause word is named on the ground, not repeated here.
-    expect(count).not.toHaveTextContent(/cloud|rain|visibility|weather/);
-  });
-
-  it('counts the whole catalogue on the Everywhere scope', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD', 4: 'HIGH_CLOUD' }, bestRating: 4 }),
-    });
-    openFilters();
-    fireEvent.click(screen.getByRole('button', { name: 'Everywhere' }));
-    expect(screen.getByTestId('wf-map-counts-standdown')).toHaveTextContent('· 2 stood down');
-  });
-
-  it('is omitted at zero', async () => {
-    await renderMap({ heat: heatFor({ rated: [1], bestRating: 4 }) });
-    expect(screen.getByTestId('wf-map-counts-footer')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-map-counts-standdown')).toBeNull();
-  });
-
-  it('is omitted on an astro night, which has no stand-down', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }), autoEventType: 'ASTRO',
-    });
-    expect(screen.queryByTestId('wf-map-counts-standdown')).toBeNull();
+    expect(screen.getByTestId('wf-map-peek-legend')).toBeInTheDocument();
+    expect(screen.queryByTestId('wf-map-peek-ground')).toBeNull();
   });
 });
 
@@ -480,40 +419,24 @@ describe('MapView stand-down — review corrections', () => {
     heat.windowStates.get(KEY).unrated = [pointOf(SPOTS[0], 0)];
     await renderMap({ heat });
     expect(screen.getByTestId('wf-map-heat-unscored'))
-      .toHaveTextContent('Some places stood down by the weather — none rated yet');
+      .toHaveTextContent('Some places ruled out by the weather — none rated yet');
   });
 
   it('dark sky cannot turn the stood wording back into "not scored yet"', async () => {
     // Tynemouth (Bortle 6) is the only stood place; dark sky narrows it out of the hatch.
     await renderMap({ heat: heatFor({ stood: { 2: 'HIGH_CLOUD' } }) });
-    expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('Stood down by the weather');
+    expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('Ruled out by the weather');
     darkSky();
     expect(heatLayerProps.last.stood).toEqual([]);
-    expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('Stood down by the weather');
+    expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('Ruled out by the weather');
   });
 
-  it('a tide-only window still reads "not scored yet", with no stand-down key and no footer count', async () => {
+  it('a tide-only window still reads "not scored yet", with no ramp in the bar', async () => {
     await renderMap({ heat: heatFor({ stood: { 3: 'TIDE_MISALIGNED' } }) });
     expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('This event is not scored yet');
-    expect(screen.queryByTestId('wf-map-counts-standdown')).toBeNull();
+    expect(within(screen.getByTestId('wf-legend-chip')).queryByTestId('wf-map-heat-legend-ramp')).toBeNull();
     openLegend();
-    expect(screen.queryByTestId('wf-legend-standdown')).toBeNull();
     expect(screen.queryByTestId('wf-legend-ground')).toBeNull();
-  });
-
-  it('the legend key carries a "Stood down" heading, on desktop and on the phone', async () => {
-    const heat = heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 });
-    const { unmount } = await renderMap({ heat });
-    openLegend();
-    expect(within(screen.getByTestId('wf-legend-standdown')).getByText('Stood down'))
-      .toHaveClass('wf-legend-ramp-label');
-    unmount();
-    shaped.isMobile = true;
-    await renderMap({ heat });
-    fireEvent.click(screen.getByTestId('wf-map-peek-btn-lay'));
-    const item = screen.getByTestId('wf-map-peek-standdown');
-    expect(item).toHaveTextContent(/^stood down by the weather$/);
-    expect(item.querySelector('b, strong')).toBeNull();
   });
 
   it('the region label\'s rated side is narrowed too: a rated place dark sky hides cannot block it', async () => {
@@ -522,16 +445,6 @@ describe('MapView stand-down — review corrections', () => {
     expect(regionsOf()).toEqual([]);
     darkSky();
     expect(regionsOf()).toEqual([['North East', 'rain']]);
-  });
-
-  it('the footer count is the scope pool\'s, not the narrowed list: dark sky leaves it at 2', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 2: 'HIGH_CLOUD', 3: 'HIGH_CLOUD' }, bestRating: 4 }),
-    });
-    expect(screen.getByTestId('wf-map-counts-standdown')).toHaveTextContent('· 2 stood down');
-    darkSky();
-    expect(heatLayerProps.last.stood.map((p) => p.key)).toEqual(['#3']);
-    expect(screen.getByTestId('wf-map-counts-standdown')).toHaveTextContent('· 2 stood down');
   });
 
   it('is NOT narrowed by the rating floor: a floor of 5 leaves the hatch and the labels as they were', async () => {
@@ -545,7 +458,7 @@ describe('MapView stand-down — review corrections', () => {
     expect([heatLayerProps.last.stood.map((p) => p.key), regionsOf()]).toEqual(before);
   });
 
-  it('an aurora night has no hatch, no labels, no key and no footer count', async () => {
+  it('an aurora night has no ruled-out colour and no labels', async () => {
     shaped.auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
     getAuroraLocations.mockResolvedValue([{ location: { name: SPOTS[0].name }, stars: 4 }]);
     await renderMap({
@@ -554,9 +467,6 @@ describe('MapView stand-down — review corrections', () => {
     await screen.findByTestId('map-heat-layer');
     expect(heatLayerProps.last.stood).toEqual([]);
     expect(labelProps.last.standRegions).toEqual([]);
-    expect(screen.queryByTestId('wf-map-counts-standdown')).toBeNull();
-    openLegend();
-    expect(screen.queryByTestId('wf-legend-standdown')).toBeNull();
   });
 });
 

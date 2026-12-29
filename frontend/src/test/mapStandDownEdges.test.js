@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { standDownFooterCount, standDownRegions, stoodPointSetsOf } from '../utils/mapStandDown.js';
+import { standDownRegions, stoodPointSetsOf } from '../utils/mapStandDown.js';
 
 const stoodPlace = (rid, reason, key) => ({ rid, reason, key, lat: 55, lng: -1.5 });
 
@@ -61,13 +61,5 @@ describe('standDownRegions — places with no region', () => {
     });
     expect(out.map((r) => r.rid)).toEqual(['North']);
     expect(out[0].points).toHaveLength(1);
-  });
-});
-
-describe('standDownFooterCount — a missing pool', () => {
-  it('counts nothing for a null pool, even when a stood key looks like a nameless, id-less spot', () => {
-    // heatSpotKey of a bare string reads "@undefined": a pool fallback holding any element would join it.
-    expect(standDownFooterCount(null, [{ key: '@undefined', reason: 'HIGH_CLOUD' }])).toBe(0);
-    expect(standDownFooterCount(undefined, [{ key: '@undefined', reason: 'HIGH_CLOUD' }])).toBe(0);
   });
 });

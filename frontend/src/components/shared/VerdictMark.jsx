@@ -26,3 +26,8 @@ VerdictMark.propTypes = {
   testId: PropTypes.string,
   eventType: PropTypes.string,
 };
+
+/** The mark of a rated Poor, for a place the weather ruled out, which has no rating to draw it from. Decorative. */
+export function RuledOutMark() {
+  return <span className="wf-rmark" data-mark="poor" aria-hidden="true" />;
+}

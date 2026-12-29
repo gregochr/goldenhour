@@ -48,7 +48,7 @@ export function buildUnscoredStates({
    * this says the same failure in the same words. Both of `MapView`'s render sites read it.
    */
   // A window every place of which stood down is not "unscored": the pipeline looked and ruled it out
-  // (big-seas plan F3), and the ground beside the line is hatched to say so.
+  // (big-seas plan F3), and its ground is painted at 1 star (stood-down-is-poor-plan.md).
   // The wording is chosen from the UNNARROWED weather-stood list, so the dark-sky toggle or a door's
   // lens cannot turn it back into "not scored yet"; a tide-only window keeps the old wording.
   let unscoredLineText = 'This event is not scored yet';

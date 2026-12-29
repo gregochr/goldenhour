@@ -219,7 +219,7 @@ export default function MapHeatLayer({
       // Absent, not false, for a window with no rating; see `bloomOptions`.
       ...bloomOptions({ bloom, bloomAllowed, palette }),
       ...placeOptions({
-        map, zoom, unrated, stood, outside, allowed, clipActive, landPath,
+        zoom, unrated, stood, outside, allowed, clipActive, landPath,
       }),
       // Below LAND_CLIP_MAX_ZOOM this spreads all five clip keys (clipPath may still be null); at/above it, none at
       // all — absence, not a falsy value.

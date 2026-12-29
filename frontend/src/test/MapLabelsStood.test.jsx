@@ -44,18 +44,18 @@ const stoods = () => [...document.querySelectorAll('[data-testid="map-label-stoo
 const SAME_POINT = () => ({ x: 80, y: 15 });
 
 describe('a stood-down place label', () => {
-  it('names the place, says "stood down · visibility", carries a hatch swatch and no star', async () => {
+  it('names the place, says "Poor · visibility", carries the Poor mark and no star', async () => {
     h.measure(60, 14);
     currentMap = makeMap();
     await mount({ stoodPlaces: [stoodPlace('Tynemouth')] });
 
     const [label] = stoods();
     expect(label).toHaveTextContent('Tynemouth');
-    expect(label).toHaveTextContent('stood down · visibility');
-    expect(label).toHaveAttribute('aria-label', 'Tynemouth, stood down: poor visibility');
+    expect(label).toHaveTextContent('Poor · visibility');
+    expect(label).toHaveAttribute('aria-label', 'Tynemouth, Poor: poor visibility');
     expect(label).toHaveClass('wf-maplab-chip', 'wf-maplab-stood');
     expect(label).toHaveClass('wf-plabel');
-    expect(label).toHaveAttribute('data-mark', 'stood');
+    expect(label).toHaveAttribute('data-mark', 'poor');
     expect(label.querySelector('.wf-plabel-mark')).toHaveAttribute('aria-hidden', 'true');
     expect(label.querySelector('.wf-maplab-chip-r')).toBeNull();
     expect(label.querySelector('.wf-maplab-chip-m')).toBeNull();
@@ -63,11 +63,11 @@ describe('a stood-down place label', () => {
   });
 
   it.each([
-    ['HIGH_CLOUD', 'stood down · cloud', 'Tynemouth, stood down: cloud'],
-    ['PRECIPITATION', 'stood down · rain', 'Tynemouth, stood down: rain'],
-    ['GENERIC', 'stood down', 'Tynemouth, stood down'],
-    ['SOMETHING_NEW', 'stood down', 'Tynemouth, stood down'],
-    [null, 'stood down', 'Tynemouth, stood down'],
+    ['HIGH_CLOUD', 'Poor · cloud', 'Tynemouth, Poor: cloud'],
+    ['PRECIPITATION', 'Poor · rain', 'Tynemouth, Poor: rain'],
+    ['GENERIC', 'Poor', 'Tynemouth, Poor'],
+    ['SOMETHING_NEW', 'Poor', 'Tynemouth, Poor'],
+    [null, 'Poor', 'Tynemouth, Poor'],
   ])('reason %s reads "%s" (a generic or unknown cause names no cause)', async (reason, words, aria) => {
     h.measure(60, 14);
     currentMap = makeMap();
@@ -110,15 +110,15 @@ describe('a stood-down place label', () => {
     expect(stoods()).toHaveLength(0);
   });
 
-  it('on a phone-width frame reads "stood down" without the cause (the cause stays in the accessible name)', async () => {
+  it('on a phone-width frame reads "Poor" without the cause (the cause stays in the accessible name)', async () => {
     h.measure(60, 14);
     currentMap = makeMap({ size: { x: 390, y: 700 } });
     await mount({ stoodPlaces: [stoodPlace('Tynemouth')] });
 
     const label = stoods()[0];
     expect(label).toHaveAttribute('data-tiny', 'true');
-    expect(label.querySelector('.wf-maplab-stood-w').textContent).toBe('stood down');
-    expect(label).toHaveAttribute('aria-label', 'Tynemouth, stood down: poor visibility');
+    expect(label.querySelector('.wf-maplab-stood-w').textContent).toBe('Poor');
+    expect(label).toHaveAttribute('aria-label', 'Tynemouth, Poor: poor visibility');
   });
 
   it('is not drawn twice for a place that already has a chip', async () => {

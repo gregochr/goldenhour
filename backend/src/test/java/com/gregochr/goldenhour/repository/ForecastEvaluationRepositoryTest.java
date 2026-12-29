@@ -972,4 +972,32 @@ class ForecastEvaluationRepositoryTest {
         assertThat(reloaded.getScoredAt()).isEqualTo(at);
         assertThat(reloaded.getForecastRunAt()).isEqualTo(day.atTime(0, 5));
     }
+
+    @Test
+    @DisplayName("existsSubmittedSince sees only batch rows submitted after the instant, for that slot")
+    void existsSubmittedSince_batchRowsAfterTheInstantOnly() {
+        LocalDate date = LocalDate.of(2026, 2, 20);
+        LocalDateTime skip = LocalDateTime.of(2026, 2, 18, 6, 0);
+        ForecastEvaluationEntity unbatched = buildSonnetEvaluation(durham, date, TargetType.SUNSET,
+                skip.plusHours(2), 2);
+        repository.save(unbatched);
+        ForecastEvaluationEntity earlier = buildSonnetEvaluation(durham, date, TargetType.SUNSET,
+                skip.minusHours(2), 2);
+        earlier.setBatchState(BatchState.PENDING);
+        repository.save(earlier);
+
+        assertThat(repository.existsSubmittedSince(durham.getId(), date, TargetType.SUNSET, skip)).isFalse();
+
+        ForecastEvaluationEntity sent = buildSonnetEvaluation(durham, date, TargetType.SUNSET,
+                skip.plusHours(1), 2);
+        sent.setBatchState(BatchState.PENDING);
+        repository.save(sent);
+
+        assertThat(repository.existsSubmittedSince(durham.getId(), date, TargetType.SUNSET, skip)).isTrue();
+        assertThat(repository.existsSubmittedSince(durham.getId(), date, TargetType.SUNRISE, skip)).isFalse();
+        assertThat(repository.existsSubmittedSince(durham.getId(), date.plusDays(1), TargetType.SUNSET, skip))
+                .isFalse();
+        assertThat(repository.existsSubmittedSince(durham.getId() + 1000, date, TargetType.SUNSET, skip))
+                .isFalse();
+    }
 }

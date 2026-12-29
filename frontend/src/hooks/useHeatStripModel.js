@@ -34,9 +34,8 @@ function useCardGrounds({
     [stoodSets, scopeNames, shaped, groundSets],
   );
   /**
-   * Whether ANY card on screen has stood-down ground drawn on its thumbnail (big-seas plan F4): the
-   * legend's third swatch shows only then. The same predicate the paint pass uses (a non-away card
-   * with a non-empty stood list), so the key never names a mark that is not on screen.
+   * Whether a card's plate is hatched whole. A card with ruled-out ground in frame never is (the evidence rule):
+   * the same predicate the paint pass uses, a non-away card with a non-empty stood list.
    */
   const plateHatched = useCallback(
     (card) => plateHatchedFor(shaped, unscored, stoodInFrame, card),

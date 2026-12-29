@@ -405,34 +405,6 @@ describe('Map tide lock — the star floor (§5.1 #2, Q11)', () => {
   });
 });
 
-describe('Map tide lock — the stand-down footer carries no tide term (§5.1 #5)', () => {
-  it('LITE: a TIDE_MISALIGNED stand-down leaves the " stood down" count and the " filtered" flag as they were without it', async () => {
-    const weatherOnly = await renderMap({ heat: heatProp({ stood: { 3: 'HIGH_CLOUD' } }) });
-    const withoutTide = {
-      standdown: screen.getByTestId('wf-map-counts-standdown').textContent,
-      filtered: screen.queryByTestId('wf-map-counts-filtered') != null,
-    };
-    weatherOnly.unmount();
-
-    await renderMap({ heat: heatProp({ stood: { 3: 'HIGH_CLOUD', 2: 'TIDE_MISALIGNED' } }) });
-    expect(screen.getByTestId('wf-map-counts-standdown').textContent).toBe(withoutTide.standdown);
-    expect(screen.getByTestId('wf-map-counts-standdown')).toHaveTextContent('· 1 stood down');
-    expect(screen.queryByTestId('wf-map-counts-filtered') != null).toBe(withoutTide.filtered);
-  });
-
-  it('PRO shows the same count and flag for the same fixtures (the footer has no tide term for either role)', async () => {
-    mockRole = 'ADMIN';
-    const pro = await renderMap({ tideLocked: false, heat: heatProp({ stood: { 3: 'HIGH_CLOUD', 2: 'TIDE_MISALIGNED' } }) });
-    expect(screen.getByTestId('wf-map-counts-standdown')).toHaveTextContent('· 1 stood down');
-    const filtered = screen.queryByTestId('wf-map-counts-filtered') != null;
-    pro.unmount();
-    mockRole = 'LITE_USER';
-    await renderMap({ heat: heatProp({ stood: { 3: 'HIGH_CLOUD', 2: 'TIDE_MISALIGNED' } }) });
-    expect(screen.getByTestId('wf-map-counts-standdown')).toHaveTextContent('· 1 stood down');
-    expect(screen.queryByTestId('wf-map-counts-filtered') != null).toBe(filtered);
-  });
-});
-
 describe('Map tide lock — the phone peek (§5.3)', () => {
   beforeEach(() => { mockIsMobile = true; });
 
