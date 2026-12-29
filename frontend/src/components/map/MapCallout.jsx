@@ -194,7 +194,7 @@ export default function MapCallout(props) {
 
   return createPortal(
     <>
-      <SelectionRing point={point} />
+      <SelectionRing map={map} point={point} />
       <div
         ref={cardRef}
         className={sheet.tight ? 'wf-psheet wf-psheet-tight' : 'wf-psheet'}

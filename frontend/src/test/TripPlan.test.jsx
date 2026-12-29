@@ -217,7 +217,7 @@ describe('the page', () => {
     const page = await openPage();
     const [standout, maybe] = within(page).getAllByTestId('trip-plan-card');
     expect(standout).toHaveTextContent('Sample TorWorth it Standout');
-    expect(within(standout).getByTestId('trip-plan-standout').querySelector('svg')).toHaveAttribute('data-mark', 'standout');
+    expect(within(standout).getByTestId('trip-plan-standout').querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
     expect(maybe).toHaveTextContent('Invented PoolMaybe');
     expect(within(maybe).queryByTestId('trip-plan-standout')).not.toBeInTheDocument();
   });

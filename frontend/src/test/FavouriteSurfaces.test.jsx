@@ -312,7 +312,7 @@ describe('Your places, the line above This week', () => {
     // the one mark), and the glyphs are hidden.
     expect(rows[1].querySelector('[data-testid="bookmark-mark"]')).toBeNull();
     expect(rows[1].textContent).toMatch(/^Bamburgh.* Mon sunset,\s+Worth it$/);
-    expect(rows[1].querySelector('[data-rating="4"] svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(rows[1].querySelector('[data-rating="4"] .wf-rmark')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('the quiet rows (under 3★, not rated, outside the picks) are last and muted; the rest are not', async () => {

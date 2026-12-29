@@ -1816,7 +1816,7 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
     expect(rows[0]).toHaveTextContent('35 min');
     expect(rows[0]).not.toHaveTextContent('beyond your area');
     expect(rows[0]).toHaveTextContent('Standout');
-    expect(rows[0].querySelector('svg[data-mark="standout"]')).not.toBeNull();
+    expect(rows[0].querySelector('.wf-rmark[data-mark="standout"]')).not.toBeNull();
 
     // The Lakes clears the glance threshold (200 > 180) — the suffix fires even though (the next
     // test proves) this region is still inside `heat.areaSpots`: "beyond the glance" and "outside

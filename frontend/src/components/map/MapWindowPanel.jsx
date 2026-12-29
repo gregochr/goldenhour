@@ -152,7 +152,7 @@ function BestRating({ region, ramp, words }) {
   if (region.bestRating == null) return <span className="wf-win-panel-unscored">not scored</span>;
   if (words) {
     return saysBest(region.bestRating, region.verdictLabel)
-      ? <BestWord rating={region.bestRating} color={ramp.hex(region.bestRating)} testId="wf-win-panel-swatch" />
+      ? <BestWord rating={region.bestRating} testId="wf-win-panel-swatch" />
       : null;
   }
   return (

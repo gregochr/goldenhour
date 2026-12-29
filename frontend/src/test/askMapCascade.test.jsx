@@ -26,7 +26,7 @@ import { sliceRuleList, sliceRules } from './cssTestKit.js';
 
 let style;
 beforeAll(() => {
-  const rules = `${sliceRules('wf-maplab-chip')}\n${sliceRules('wf-maplab-pick')}`;
+  const rules = sliceRules((selector) => /wf-maplab-chip|wf-maplab-pick|wf-plabel/.test(selector));
   expect(rules).toContain("[data-ask='fade']");
   expect(rules).toContain("[data-tide='miss']");
   style = document.createElement('style');
@@ -139,7 +139,7 @@ describe('the fade wins on SPECIFICITY, not on where its block happens to sit', 
   let reordered;
   beforeAll(() => {
     style.remove();
-    const rules = [...sliceRuleList('wf-maplab-chip'), ...sliceRuleList('wf-maplab-pick')];
+    const rules = sliceRuleList((selector) => /wf-maplab-chip|wf-maplab-pick|wf-plabel/.test(selector));
     const fade = rules.filter((rule) => rule.includes("data-ask='fade'"));
     const rest = rules.filter((rule) => !rule.includes("data-ask='fade'"));
     reordered = document.createElement('style');
@@ -159,7 +159,7 @@ describe('the fade wins on SPECIFICITY, not on where its block happens to sit', 
 });
 
 describe('a stood-down place label (stood-down-place-labels-plan.md)', () => {
-  const STOOD = 'wf-maplab-chip wf-maplab-stood';
+  const STOOD = 'wf-maplab-chip wf-plabel wf-maplab-stood';
 
   it('fades to .25 while an answer\'s picks are showing, and is restored when selected', () => {
     expect(opacityOf(mark('button', STOOD, { 'data-ask': 'fade' }))).toBe('0.25');

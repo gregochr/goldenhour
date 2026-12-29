@@ -46,8 +46,6 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div data-tes
 // ── Test helpers ─────────────────────────────────────────────────────────────
 
 import MapView from '../components/MapView.jsx';
-import { rampFor } from '../utils/scoreRamp.js';
-import { cssRgb } from './rampExpect.js';
 
 // Fixed "today" + a pinned noon clock so the test's date and MapView's computed today always
 // agree — previously flaked near local midnight when the machine-local date diverged from the
@@ -441,29 +439,27 @@ describe('MapView stand-down filter pill', () => {
   });
 });
 
-// The exact rgb each mark must render: the score ramp's own colour at that floor (the filter's mark is one of the map
-// surfaces that paints from the ramp). JSDOM normalises hex to "rgb(r, g, b)", so this catches colour swaps; the ramp
-// owns the values, so a palette change does not touch this file.
 function getDot(pill) {
   return pill.querySelector('span[aria-hidden="true"]');
 }
 
-describe('MapView rating floor marks — shape and exact ramp colour', () => {
+describe('MapView rating floor marks — shape, one fixed colour per word', () => {
   beforeEach(() => {
     mockRole = 'ADMIN';
     localStorage.clear();
   });
 
-  it.each([[3, 'maybe'], [4, 'worth-it']])('floor %s wears the %s mark in its ramp colour', (floor, mark) => {
+  it.each([[3, 'maybe'], [4, 'worth-it']])('floor %s wears the %s mark, its colour left to the stylesheet', (floor, mark) => {
     renderMap();
-    const drawn = screen.getByTestId(`star-filter-${floor}`).querySelector('svg');
+    const drawn = screen.getByTestId(`star-filter-${floor}`).querySelector('.wf-rmark');
     expect(drawn).toHaveAttribute('data-mark', mark);
-    expect(drawn.style.color).toBe(cssRgb(rampFor('dark').hex(floor)));
+    expect(drawn).toHaveAttribute('aria-hidden', 'true');
+    expect(drawn.getAttribute('style')).toBeNull();
   });
 
   it('gives Any no mark', () => {
     renderMap();
-    expect(screen.getByTestId('star-filter-1').querySelector('svg')).toBeNull();
+    expect(screen.getByTestId('star-filter-1').querySelector('.wf-rmark')).toBeNull();
   });
 
   it('stand-down pill is keyed with the Legend panel\'s hatch swatch, not a per-location colour dot', () => {

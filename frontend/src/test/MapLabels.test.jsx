@@ -389,7 +389,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       name: 'Craster', lat: 55.47, lng: -1.59, rid: 'North East', rating: null, gated: true, ...over,
     });
 
-    it('wears a small grey dot and its name, and is named "outside your sub-regions" — never "not rated"', async () => {
+    it('wears a small grey cross and its name, and is named "outside your sub-regions" — never "not rated"', async () => {
       await zoomedIn({ spots: [gatedSpot()] });
 
       const chip = document.querySelector('[data-testid="map-label-chip"]');
@@ -401,9 +401,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       expect(dot).not.toBeNull();
       // The dot is drawn by the stylesheet's token, not an inline colour.
       expect(dot.getAttribute('style')).toBeNull();
-      // Still the solid dot, never the hollow ring that marks an unrated place.
-      expect(dot).toHaveAttribute('data-gated', 'true');
-      expect(dot).not.toHaveAttribute('data-unrated');
+      // The cross, never the hollow ring that marks an unrated place.
+      expect(chip).toHaveAttribute('data-mark', 'outside');
+      expect(dot.tagName.toLowerCase()).toBe('svg');
       expect(chip.querySelector('[data-testid="map-label-chip-unrated"]')).toBeNull();
     });
 
@@ -1732,7 +1732,7 @@ describe('MapLabels — Your places marks (find-and-favourites-plan.md F4)', () 
   });
 });
 
-describe('MapLabels chip mark — the unrated ring and the gated dot (Fell F3a)', () => {
+describe('MapLabels chip mark — the unrated ring and the gated cross (Fell F3a)', () => {
   const chipFor = (name) => [...document.querySelectorAll('[data-testid="map-label-chip"]')]
     .find((el) => el.textContent.includes(name));
   it('a rating-less place draws a hollow ring, not gated, and its accessible name is the name alone', async () => {
@@ -1744,8 +1744,8 @@ describe('MapLabels chip mark — the unrated ring and the gated dot (Fell F3a)'
     const chip = chipFor('Unrated Point');
     expect(chip).toBeTruthy();
     const ring = chip.querySelector('[data-testid="map-label-chip-unrated"]');
-    expect(ring).toHaveAttribute('data-unrated', 'true');
-    expect(ring).not.toHaveAttribute('data-gated');
+    expect(chip).toHaveAttribute('data-mark', 'unrated');
+    expect(ring.tagName.toLowerCase()).toBe('i');
     expect(chip).not.toHaveAttribute('data-gated', 'true');
     expect(chip).toHaveAttribute('aria-label', 'Unrated Point');
   });

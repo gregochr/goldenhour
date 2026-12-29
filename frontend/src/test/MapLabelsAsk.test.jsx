@@ -91,15 +91,15 @@ describe('a pick chip — built from the pick\'s own window', () => {
   });
 
   it.each([[5, 'standout'], [4, 'worth-it'], [3, 'maybe'], [2, 'poor']])(
-    'marks a %i with its own shape, in the ramp’s colour, and prints no figure',
+    'marks a %i with its own shape, one fixed colour per word, and prints no figure',
     async (rating, mark) => {
       h.measure(60, 14);
       currentMap = makeMap();
       await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating }) }] });
 
-      const svg = chips()[0].querySelector('.wf-rmark');
-      expect(svg).toHaveAttribute('data-mark', mark);
-      expect(svg.style.color).not.toBe('');
+      const drawn = chips()[0].querySelector('.wf-rmark');
+      expect(drawn).toHaveAttribute('data-mark', mark);
+      expect(drawn.getAttribute('style')).toBeNull();
       expect(chips()[0].querySelector('em')).toBeNull();
     },
   );

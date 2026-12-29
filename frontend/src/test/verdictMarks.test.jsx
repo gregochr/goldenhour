@@ -4,7 +4,7 @@ import { render, screen, within } from '@testing-library/react';
 import { LocationChip } from '../components/map/MapLabelChips.jsx';
 import MarkKey from '../components/map/MarkKey.jsx';
 import MapLegendPanel from '../components/map/MapLegendPanel.jsx';
-import VerdictMark from '../components/map/VerdictMark.jsx';
+import VerdictMark from '../components/shared/VerdictMark.jsx';
 import BestWord from '../components/map/BestWord.jsx';
 import { placeChipModel, tipRatingLine } from '../utils/mapLabelLayout.js';
 import { STANDOUT_WORD, VERDICT_WORDS, worthItCount } from '../utils/verdictWords.js';
@@ -77,18 +77,21 @@ describe('the hover tooltip’s rating line', () => {
 
 describe('VerdictMark', () => {
   it.each([[5, 'standout'], [4, 'worth-it'], [3, 'maybe'], [2, 'poor']])('draws %s as %s', (rating, mark) => {
-    render(<span data-testid="host"><VerdictMark rating={rating} color="#123456" /></span>);
+    render(<span data-testid="host"><VerdictMark rating={rating} testId="m" /></span>);
 
     const drawn = screen.getByTestId('host').firstElementChild;
+    expect(drawn).toHaveClass('wf-rmark');
     expect(drawn).toHaveAttribute('data-mark', mark);
+    expect(drawn).toHaveAttribute('data-testid', 'm');
     expect(drawn).toHaveAttribute('aria-hidden', 'true');
-    expect(drawn).toHaveStyle({ color: '#123456' });
+    expect(drawn.childNodes).toHaveLength(0);
+    expect(drawn.getAttribute('style')).toBeNull();
   });
 });
 
 describe('a 5★ place read aloud', () => {
   it('is always "Worth it" and then "Standout"', () => {
-    render(<span data-testid="host"><BestWord rating={5} color="#123456" /></span>);
+    render(<span data-testid="host"><BestWord rating={5} /></span>);
 
     expect(screen.getByTestId('host')).toHaveTextContent(`best ${WORTH_IT}, ${STANDOUT_WORD}`);
   });

@@ -2,6 +2,7 @@ import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
 import { sliceRuleList } from './cssTestKit.js';
+import { hexToken, tokenValue } from './themeCss.js';
 import { readAppCss } from './appCss.js';
 
 /**
@@ -19,13 +20,14 @@ import { readAppCss } from './appCss.js';
 let style;
 beforeAll(() => {
   const rules = [
-    ...sliceRuleList('wf-maplab-chip'), ...sliceRuleList('wf-maplab-pick'),
+    ...sliceRuleList((selector) => /wf-maplab-chip|wf-maplab-pick|wf-plabel/.test(selector)),
     ...sliceRuleList('wf-topics'), ...sliceRuleList('wf-tch'), ...sliceRuleList('wf-topic-alone'),
     ...sliceRuleList('wf-map-chrome-tl'), ...sliceRuleList('wf-win-control'), ...sliceRuleList('wf-big-seas'),
   ].join('\n');
   expect(rules).toContain('data-topic-selected');
   style = document.createElement('style');
-  style.textContent = rules;
+  // jsdom drops a `var()` colour from the computed style, so each colour token is written out as its value.
+  style.textContent = rules.replace(/var\(--color-([a-z0-9-]+)\)/g, (all, name) => tokenValue(name));
   document.head.appendChild(style);
 });
 afterAll(() => style.remove());
@@ -47,6 +49,11 @@ function mark(tag, className, attrs = {}, { selectedTopic = true } = {}) {
   return el;
 }
 const opacityOf = (el) => getComputedStyle(el).opacity;
+const rgb = (name) => {
+  const probe = document.createElement('i');
+  probe.style.color = hexToken(name);
+  return probe.style.color;
+};
 
 describe.each([['chip', 'wf-maplab-chip']])('an ordinary %s', (_, className) => {
   it('steps back to .5 while a topic is selected, and not otherwise', () => {
@@ -176,5 +183,15 @@ describe('a stood-down place label', () => {
     expect(opacityOf(mark('button', STOOD))).toBe('0.5');
     expect(opacityOf(mark('button', STOOD, { 'data-ask': 'fade' }))).toBe('0.25');
     expect(opacityOf(mark('button', STOOD, { 'data-selected': 'true' }))).not.toBe('0.5');
+  });
+});
+
+describe('a quiet name under the dim (lit-end-labels-plan.md)', () => {
+  it.each(['poor', 'unrated', 'outside', 'stood'])('%s takes the stronger name colour, so it reads no worse', (kind) => {
+    const dimmed = mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': kind });
+    const plain = mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': kind }, { selectedTopic: false });
+
+    expect(getComputedStyle(dimmed).color).toBe(rgb('rate-name-maybe'));
+    expect(getComputedStyle(plain).color).toBe(rgb('rate-name-poor'));
   });
 });

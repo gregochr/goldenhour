@@ -4,7 +4,7 @@ import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { regionStatSegments, PANEL_STAR_FLOOR } from '../../utils/mapDrilldown.js';
 import RatingText from './RatingText.jsx';
-import VerdictMark from './VerdictMark.jsx';
+import VerdictMark from '../shared/VerdictMark.jsx';
 import { speaksWords } from '../../utils/ratingFace.js';
 import { VERDICT_WORDS } from '../../utils/verdictWords.js';
 import { glossLead } from '../../utils/regionGloss.js';
@@ -228,7 +228,7 @@ function PlaceRating({ rating, words, ramp }) {
   const color = ramp.hex(rating);
   return (
     <span className="wf-win-panel-best wf-reg-stars" data-testid="wf-reg-panel-stars">
-      {words ? <VerdictMark rating={rating} color={color} testId="wf-reg-panel-swatch" /> : (
+      {words ? <VerdictMark rating={rating} testId="wf-reg-panel-swatch" /> : (
         <i aria-hidden="true" data-testid="wf-reg-panel-swatch" className="wf-win-panel-swatch" style={{ background: color }} />
       )}
       {' '}
