@@ -93,7 +93,7 @@ function measureMenu(page) {
           overflow: row.scrollWidth - row.clientWidth,
           height: Math.round(row.getBoundingClientRect().height),
           score: score && box(score),
-          // A word row draws its verdict's shape, a past or night row a swatch.
+          // A word row (a night's included) draws its verdict's shape, a past row a swatch.
           scored: Boolean(score?.querySelector('i, .wf-rmark[data-mark]')),
           cell: cell && box(cell),
           icons: cell ? icons(cell) : [],

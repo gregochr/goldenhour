@@ -1,13 +1,10 @@
 import { useMemo } from 'react';
 import { auroraChipLevel } from '../../utils/auroraChipLevel.js';
-import { rampFor } from '../../utils/scoreRamp.js';
-import { useTheme } from '../../hooks/useTheme.js';
 import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeShort, verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import TopicIcon from './TopicIcon.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
 import BestWord from './BestWord.jsx';
-import { speaksWords } from '../../utils/ratingFace.js';
 import { drawsBigSeas, kindClass, kindText, rowTopicIcons, scoreCellKind } from './windowControlModel.js';
 import RowClock from './RowClock.jsx';
 import {
@@ -66,7 +63,7 @@ Medallion.propTypes = MedallionPropTypes;
  * is the part that yields at phone width.
  *
  * <p>Renders nothing at all when there is no verdict. That covers a night row (§6 Q1: the cell is
- * empty, and nothing is borrowed from the solar vocabulary or synthesised from the night's stars),
+ * empty, and nothing is borrowed from the solar vocabulary or synthesised from the night's ratings),
  * an unscored window, and a date beyond the briefing.
  */
 export function VerdictCell({ verdict, scopeIsArea, ratedCount = null }) {
@@ -231,20 +228,15 @@ function WindowRowMain({ row }) {
 
 WindowRowMain.propTypes = WindowRowMainPropTypes;
 
-/** A window row's score cell: the best place (its word, or a night's stars), nothing, or the unscored dash. */
+/**
+ * A window row's score cell: the best place's mark and word, nothing, or the unscored dash. Only an upcoming window or
+ * a night draws it (a past one is a {@code PastWindowRow}), so it always speaks words.
+ */
 function WindowRowScore({ row, shaped, verdict = null }) {
-  // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
-  const ramp = rampFor(useTheme());
   const cell = scoreCellKind(row, shaped, verdict);
   return (
     <span className="wf-win-row-score">
-      {cell === 'scored' && speaksWords(row) && <BestWord rating={row.bestRating} />}
-      {cell === 'scored' && !speaksWords(row) && (
-        <>
-          <i aria-hidden="true" style={{ background: ramp.hex(row.bestRating) }} />
-          {row.bestRating}&#9733; best
-        </>
-      )}
+      {cell === 'scored' && <BestWord rating={row.bestRating} eventType={row.eventType} />}
       {/* A shaped body (S5a-2) carries no served best star for a window (the server strips it), so a dash
           here would claim "unscored" of a window that HAS a verdict, or of a night: nothing is drawn. The
           High-water row and a solar row with no verdict keep theirs (no verdict is true of them). */}

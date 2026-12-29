@@ -15,7 +15,9 @@ import {
 } from '@testing-library/react';
 import { buildRegionGlossIndex } from '../utils/mapCallout.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
-import { SCORE_WORDS, TIDE_WORDS } from '../utils/verdictWords.js';
+import {
+  SCORE_WORDS, STANDOUT_WORD, TIDE_WORDS, VERDICT_WORDS,
+} from '../utils/verdictWords.js';
 import { OFF_TRIP_PLANS, TripPlanContext } from '../context/TripPlanContext.jsx';
 import {
   LOCATION, SUNSET_EVENT, TODAY, makeMap, scoreRow,
@@ -110,20 +112,39 @@ describe('the window row', () => {
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^4★ Worth it$/);
   });
 
-  it('keeps an aurora night\'s stars in its cell and verdict', async () => {
-    const night = {
-      id: 'aur:2026-06-15', kind: 'aur', eventType: 'AURORA', date: TODAY, time: '22:00', badges: [],
-    };
+  const nightOf = (eventType, kind, prefix) => ({
+    id: `${prefix}:2026-06-15`, kind, eventType, date: TODAY, time: '22:00', badges: [],
+  });
+
+  it('says an aurora night\'s 5 as Worth it, Standout in its cell and verdict (N1, N10)', async () => {
+    const night = nightOf('AURORA', 'aur', 'aur');
     await mount({
       event: night,
       evRows: [night],
       rating: 5,
       auroraResultsByDate: new Map([[TODAY, [{ locationName: LOCATION.name, stars: 5 }]]]),
     });
-    expect(current()).toHaveTextContent('5★');
-    expect(current().querySelector('.wf-rmark')).toBeNull();
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^5★ Worth it$/);
+    expect(current()).toHaveAccessibleName(`Mon aurora, ${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}`);
+    expect(current().querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
+    expect(current()).not.toHaveTextContent('★');
+    expect(screen.getByTestId('map-callout-score'))
+      .toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT} ${STANDOUT_WORD}$`));
+    expect(screen.getByTestId('map-callout-standout-mark')).toBeInTheDocument();
+  });
+
+  it('says an astro night\'s 5 as plain Worth it, with no Standout anywhere (N10)', async () => {
+    const night = nightOf('ASTRO', 'astro', 'astro');
+    await mount({
+      event: night,
+      evRows: [night],
+      rating: 5,
+      astroConditionsByDate: new Map([[TODAY, [{ locationName: LOCATION.name, stars: 5 }]]]),
+    });
+    expect(current()).toHaveAccessibleName(`Mon astro, ${VERDICT_WORDS.WORTH_IT}`);
+    expect(current().querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'worth-it');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
     expect(screen.queryByTestId('map-callout-standout-mark')).toBeNull();
+    expect(screen.getByTestId('map-callout')).not.toHaveTextContent(STANDOUT_WORD);
   });
 
   it('says the word in the pill, with the Standout mark beside it only at 5', async () => {

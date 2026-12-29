@@ -48,7 +48,7 @@ describe('a rating picks the label style', () => {
     expect(drawn).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('a night or a past window has no data-mark: the same plate with its ramp swatch and stars', () => {
+  it('a past window has no data-mark: the same plate with its ramp swatch and stars', () => {
     draw({ rating: 4 }, { words: false });
 
     expect(label()).toHaveClass('wf-plabel');

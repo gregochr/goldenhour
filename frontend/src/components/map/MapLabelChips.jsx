@@ -8,6 +8,7 @@ import VerdictMark from '../shared/VerdictMark.jsx';
 import TideWave from './TideWave.jsx';
 import { matchState } from '../../utils/mapTideFit.js';
 import { ratingFace } from '../../utils/ratingFace.js';
+import { NIGHT_TYPE } from '../../utils/askNights.js';
 import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
 
 /**
@@ -22,7 +23,7 @@ import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
 
 /**
  * Ask PhotoCast's pick chip (F3): built from the PICK'S OWN window — its rank circle, that window's mark, name and
- * short window (a night pick prints its stars after the window, in place of a mark) — with no tide glyph and no tooltip, because both would speak for
+ * short window — with no tide glyph and no tooltip, because both would speak for
  * the window on screen, which is not necessarily this pick's. The accessible name is the card's own, so a pick
  * is one thing to a screen reader on the map and in the answer; it opens with the chip's visible run (label in
  * name). {@code data-compact} (set only once placed) is the bare circle.
@@ -83,32 +84,29 @@ function pickButton({
       </span>
       {/* Separators for axe's label-in-name (WCAG 2.5.3), which glues sibling text ("Whitby
           Sat AM"); the chip is inline-flex, so they are not drawn. */}
-      {Number.isFinite(pick.rating) && !pick.night && (
-        <VerdictMark rating={pick.rating} />
-      )}
+      {Number.isFinite(pick.rating) && <VerdictMark rating={pick.rating} eventType={pick.eventType} />}
       {' '}
       <b className="wf-maplab-chip-n wf-maplab-pick-n" aria-hidden="true">{spot.name}</b>
       {' '}
       <span className="wf-maplab-pick-w" aria-hidden="true">{pick.shortWindow}</span>
       {' '}
-      {Number.isFinite(pick.rating) && pick.night && (
-        <em className="wf-maplab-pick-r" aria-hidden="true">{ratingFace(pick.rating, false).text}</em>
-      )}
     </button>
   );
 }
 
 /** The label style `map.css` draws for a place: the word's mark name on a words window, else why it has no rating. */
-function labelMark({ outside, hasRating, rating, words }) {
+function labelMark({
+  outside, hasRating, rating, words, eventType,
+}) {
   if (outside) return 'outside';
   if (!hasRating) return 'unrated';
-  return words ? ratingFace(rating, true).mark : undefined;
+  return words ? ratingFace(rating, true, eventType).mark : undefined;
 }
 
 /**
  * The mark ahead of a label's name: a small cross for a place outside the reader's sub-regions, else the element
  * `map.css` shapes from the label's `data-mark` (a hollow ring for a place with no rating yet, or the word's own
- * shape), and on a night or a past window the ramp's swatch.
+ * shape), and on a past window the ramp's swatch.
  *
  * @param {object} props
  * @param {boolean} props.outside whether the place is outside the reader's sub-regions
@@ -158,7 +156,7 @@ export function PlannedMark() {
 
 /**
  * An ordinary location label (the "Lit end" label): the rating's mark, the topic badges, the name, the star rating on a
- * night or a past window, the tide glyph, the planned tick, the bookmark mark and, on a past window the reader rated,
+ * past window, the tide glyph, the planned tick, the bookmark mark and, on a past window the reader rated,
  * the rated badge.
  *
  * @param {object} props
@@ -180,11 +178,11 @@ export function PlannedMark() {
  * @returns {import('react').ReactElement} the chip's button
  */
 function placeButton({
-  spot, refCallback, style, selectedName, askActive, warnCovered, bookmarked, planned, words, rampHex, onPress,
+  spot, refCallback, style, selectedName, askActive, warnCovered, bookmarked, planned, words, eventType, rampHex, onPress,
   onTipEnter, onTipMove, onTipLeave,
 }) {
   const model = placeChipModel({
-    spot, selectedName, askActive, warnCovered, bookmarked, planned, words,
+    spot, selectedName, askActive, warnCovered, bookmarked, planned, words, eventType,
   });
   const { tideTier } = model;
   return (
@@ -193,8 +191,10 @@ function placeButton({
       ref={refCallback}
       className="wf-maplab-chip wf-plabel"
       data-mark={labelMark({
-        outside: model.outside, hasRating: model.hasRating, rating: spot.rating, words,
+        outside: model.outside, hasRating: model.hasRating, rating: spot.rating, words, eventType,
       })}
+      // An aurora night's marks are green (index.css).
+      data-night={eventType === NIGHT_TYPE.AURORA ? 'aurora' : undefined}
       data-testid="map-label-chip"
       data-selected={model.dataSelected}
       data-gated={model.dataGated}
@@ -270,7 +270,7 @@ LocationChip.propTypes = {
       rank: PropTypes.number.isRequired,
       shortWindow: PropTypes.string,
       rating: PropTypes.number,
-      night: PropTypes.bool,
+      eventType: PropTypes.string,
     }),
   }).isRequired,
   refCallback: PropTypes.func.isRequired,
@@ -283,6 +283,7 @@ LocationChip.propTypes = {
   planned: PropTypes.bool,
   words: PropTypes.bool,
   rampHex: PropTypes.func,
+  eventType: PropTypes.string,
   onSelect: PropTypes.func,
   onSelectAskPick: PropTypes.func,
   onPress: PropTypes.func,

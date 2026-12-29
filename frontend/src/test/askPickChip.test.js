@@ -44,16 +44,19 @@ describe('a multi-rank chip', () => {
 });
 
 describe('a multi-rank chip’s accessible name', () => {
-  const facts = { ranks: [1, 2], shortWindow: 'Sat AM', rating: 5 };
+  const facts = { ranks: [1, 2], shortWindow: 'Sat AM', rating: 5, eventType: 'SUNRISE' };
 
   it('keeps the printed run together, then says a sunrise or sunset rating in words', () => {
     expect(multiRankLabel(facts, 'Whitby', ['Pick 1, x', 'Pick 2, y']))
       .toBe('Ask picks 1, 2, Whitby, Sat AM, Worth it, Standout: Pick 1, x; Pick 2, y');
   });
 
-  it('says a night’s stars', () => {
-    expect(multiRankLabel({ ...facts, shortWindow: 'Sat night', rating: 1, night: true }, 'Whitby', ['a', 'b']))
-      .toBe('Ask picks 1, 2, Whitby, Sat night, 1 star: a; b');
+  it.each([
+    ['ASTRO', 'Sat night', 'Worth it'],
+    ['AURORA', 'Sat aurora', 'Worth it, Standout'],
+  ])('words a night’s 5 by its kind (%s)', (eventType, shortWindow, said) => {
+    expect(multiRankLabel({ ...facts, shortWindow, eventType }, 'Whitby', ['a', 'b']))
+      .toBe(`Ask picks 1, 2, Whitby, ${shortWindow}, ${said}: a; b`);
   });
 
   it('says no rating for an unrated pick', () => {

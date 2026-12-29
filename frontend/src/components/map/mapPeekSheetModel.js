@@ -4,7 +4,6 @@
  * served rows, or a lookup of the existing ramp colours and verdict words; nothing is derived that the
  * server did not already say (CLAUDE.md, "Backend-heavy").
  */
-import { auroraRampHex } from '../../utils/auroraRamp.js';
 import { VERDICT_LABEL } from '../../utils/windowFirstCards.js';
 import { isNightRow } from '../../utils/mapPeek.js';
 import { verdictsScope } from '../../utils/mapVerdict.js';
@@ -242,17 +241,6 @@ export function laterCellKind(row, night, verdict, shaped) {
   }
   if (row.kind === EVENT_KIND.HW) return 'hw';
   return verdict ? 'verdict' : 'dash';
-}
-
-/**
- * The colour of a night row's best-of-night dot: the aurora ramp for aurora, the score ramp otherwise.
- *
- * @param {object} row a scored night row
- * @param {{hex: Function}} ramp the theme's score ramp (`rampFor(theme)`)
- * @returns {string} a hex colour
- */
-export function bestDotHex(row, ramp) {
-  return row.kind === EVENT_KIND.AURORA ? auroraRampHex(row.bestRating) : ramp.hex(row.bestRating);
 }
 
 /**

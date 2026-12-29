@@ -396,14 +396,12 @@ describe('the legend ramp and the window control\'s aurora chip, in both themes 
 });
 
 describe('the light-page aurora ramp marks (F4c review)', () => {
-  it('gives the map key ramp (toolbar and phone Layers) the legend bar\'s edge token, and the peek best-of-night dot a rim and a size', () => {
+  // The peek row's aurora mark is a `VerdictMark` now, held at 3:1 by `nightMarkContrast.test.jsx`.
+  it('gives the map key ramp (toolbar and phone Layers) the legend bar\'s edge token', () => {
     expect(css).toMatch(/\.wf-map-key-ramp-aurora\s*\{\s*box-shadow:\s*var\(--shadow-legend-aurora\);\s*\}/);
-    expect(css).toMatch(/\.wf-map-peek-wr-verdict > i\s*\{\s*width:\s*8px;\s*height:\s*8px;\s*border-radius:\s*50%;\s*\}/);
-    const rim = /\.wf-filters-dot,[^{]*\.wf-map-peek-wr-verdict > i\s*\{\s*box-shadow:\s*inset 0 0 0 1px var\(--color-mark-rim\);\s*\}/;
-    expect(css).toMatch(rim);
   });
 
-  it('keeps the rim\'s own edge on the light panel at 3:1 or better against a 5-star dot', () => {
+  it('keeps the rim\'s own edge on the light panel at 3:1 or better against a 5-star mark', () => {
     expect(contrast(hexToken('mark-rim', 'light'), hexToken('surface', 'light'))).toBeGreaterThanOrEqual(3);
   });
 });

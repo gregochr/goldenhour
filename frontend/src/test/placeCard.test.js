@@ -91,8 +91,9 @@ describe('placeRows and the cells', () => {
       travelRanges: [],
       ratingFor: () => 5,
     });
-    expect(cells.map((c) => c.text)).toEqual([undefined, '3★', undefined]);
-    expect(cells.map((c) => c.spoken)).toEqual(['Poor', '3 stars', 'Worth it, Standout']);
+    // The astro night in the middle draws a mark too (night-words-plan.md N1).
+    expect(cells.map((c) => c.text)).toEqual([undefined, undefined, undefined]);
+    expect(cells.map((c) => c.spoken)).toEqual(['Poor', 'Maybe', 'Worth it, Standout']);
     expect(cells.map((c) => c.best)).toEqual([false, false, true]);
   });
 

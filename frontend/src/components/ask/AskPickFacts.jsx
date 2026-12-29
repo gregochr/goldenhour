@@ -1,6 +1,8 @@
 import PropTypes from 'prop-types';
 import MarkedRating from '../shared/MarkedRating.jsx';
 import TideWave from '../map/TideWave.jsx';
+import VerdictMark from '../shared/VerdictMark.jsx';
+import { NIGHT_TYPE } from '../../utils/askNights.js';
 import { ratingFace } from '../../utils/ratingFace.js';
 import { sentenceStart } from '../../utils/sentenceStart.js';
 import { matchState } from '../../utils/mapTideFit.js';
@@ -33,19 +35,23 @@ export function pickWhen(card) {
   return [card.eventTime ? `${card.dayWord} ${card.eventTime}` : card.dayWord];
 }
 
-/** The two figures a night card can carry, primary first: the pick's own kind, then the other if held. */
+/** The two ratings a night card can carry, primary first: the pick's own kind, then the other if held. */
 function nightScores(card) {
-  const sky = { key: 'astro', stars: card.astroStars, word: 'sky', spoken: 'Sky forecast' };
-  const aurora = { key: 'aurora', stars: card.auroraStars, word: 'aurora', spoken: 'Aurora forecast' };
+  const sky = {
+    key: 'astro', eventType: NIGHT_TYPE.ASTRO, rating: card.astroStars, word: 'sky', spoken: 'Sky forecast',
+  };
+  const aurora = {
+    key: 'aurora', eventType: NIGHT_TYPE.AURORA, rating: card.auroraStars, word: 'aurora', spoken: 'Aurora forecast',
+  };
   const ordered = card.kind === 'aurora' ? [aurora, sky] : [sky, aurora];
-  return ordered.filter((figure) => figure.stars != null);
+  return ordered.filter((figure) => figure.rating != null);
 }
 
 /**
- * A NIGHT pick's stars (`docs/engineering/ask-night-plan.md` §2.6): "4★ sky" for the astro forecast and, beside
- * it when the reader has one, "aurora 3★" — the pick's own kind first. A night has no verdict word, so the
- * kind is what stands where the verdict does. The visible forms are {@code aria-hidden} and a spoken form
- * says each figure once ("Sky forecast 4 stars"). A sunrise or sunset speaks words instead: {@link PickScore}.
+ * A NIGHT pick's ratings (`docs/engineering/night-words-plan.md` N7): "sky" with its mark and word for the astro
+ * forecast and, beside it when the reader has one, "aurora" with its own, the pick's own kind first. Each mark is
+ * coloured by its own kind, and a 5 is Standout on the aurora one only. The visible forms are {@code aria-hidden}
+ * and a spoken form says each once ("Sky forecast Worth it").
  *
  * @param {object} props
  * @param {object} props.card a night card of {@code buildPickCards}
@@ -56,19 +62,25 @@ export function NightScore({ card, testId }) {
   if (figures.length === 0) return null;
   return (
     <span className="wf-ask-scs" data-testid={testId}>
-      {figures.map((figure) => (
-        <span
-          key={figure.key}
-          className="wf-ask-sc wf-ask-sc-night"
-          data-kind={figure.key}
-          data-testid={`${testId}-${figure.key === 'astro' ? 'sky' : 'aurora'}`}
-        >
-          <span aria-hidden="true">
-            {figure.key === 'astro' ? `${figure.stars}★ ${figure.word}` : `${figure.word} ${figure.stars}★`}
+      {figures.map((figure) => {
+        const face = ratingFace(figure.rating, true, figure.eventType);
+        return (
+          <span
+            key={figure.key}
+            className="wf-ask-sc wf-ask-sc-night"
+            data-kind={figure.key}
+            data-rating={figure.rating}
+            data-testid={`${testId}-${figure.key === 'astro' ? 'sky' : 'aurora'}`}
+          >
+            <span aria-hidden="true">
+              {`${figure.word} `}
+              <VerdictMark rating={figure.rating} eventType={figure.eventType} />
+              {` ${face.text}`}
+            </span>
+            <span className="sr-only">{`${figure.spoken} ${face.spoken}`}</span>
           </span>
-          <span className="sr-only">{`${figure.spoken} ${ratingFace(figure.stars, false).spoken}`}</span>
-        </span>
-      ))}
+        );
+      })}
     </span>
   );
 }

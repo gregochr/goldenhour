@@ -468,13 +468,14 @@ export function warnName(label, name, warnCovered) {
  * The attributes of an ordinary location chip and the words a screen reader hears for it.
  *
  * @param {object} args {@code spot}, the selection, whether an answer's picks are on the map, the warning
- *   lens set, whether the reader bookmarked the place, and {@code words} (the window speaks words)
+ *   lens set, whether the reader bookmarked the place, {@code words} (the window speaks words) and its
+ *   {@code eventType}
  * @returns {object} {@code hasRating}, {@code outside}, {@code tideTier}, {@code ariaLabel} and the
  *   {@code data-*} values
  */
 export function placeChipModel(args) {
   const {
-    spot, selectedName, askActive, warnCovered, bookmarked, planned, words,
+    spot, selectedName, askActive, warnCovered, bookmarked, planned, words, eventType,
   } = args;
   const hasRating = Number.isFinite(spot.rating);
   // Outside the reader's sub-regions (the server's `gated`, S5a): a small cross and the name, no star.
@@ -486,7 +487,7 @@ export function placeChipModel(args) {
     ? `${spot.name}, ${OUTSIDE_PICKS_WORDS}`
     : [
       // The word sits straight after the name, where the visible label ends (label in name, WCAG 2.5.3).
-      hasRating ? `${spot.name}, ${words ? ratingFace(spot.rating, true).spoken : `${spot.rating} star`}` : spot.name,
+      hasRating ? `${spot.name}, ${words ? ratingFace(spot.rating, true, eventType).spoken : `${spot.rating} star`}` : spot.name,
       tideAccessibleClause(tideTier, spot.tideShortfall, spot.tideState, spot.tideTimed),
       bookmarked ? 'bookmarked' : null,
       planned ? 'in your plan' : null,
@@ -591,10 +592,10 @@ export function regionLabelModel(item, view) {
   };
 }
 
-/** A hovered place's rating: its word, or on a night or a past window its stars with the word for that number. */
-function tipRating(rating, words) {
+/** A hovered place's rating: its word, or on a past window its stars with the word for that number. */
+function tipRating(rating, words, eventType) {
   if (!Number.isFinite(rating)) return null;
-  return words ? ratingFace(rating, true).spoken : `${rating}★ ${verdictWord(rating)}`;
+  return words ? ratingFace(rating, true, eventType).spoken : `${rating}★ ${verdictWord(rating)}`;
 }
 
 /**
@@ -603,10 +604,11 @@ function tipRating(rating, words) {
  * @param {object} hover the hovered spot
  * @param {string} eventLabel the active event's label
  * @param {boolean} words whether the window speaks words
+ * @param {?string} [eventType] the window's kind
  * @returns {string} the line
  */
-export function tipRatingLine(hover, eventLabel, words) {
-  const said = hover.gated === true ? 'Outside your sub-regions' : tipRating(hover.rating, words);
+export function tipRatingLine(hover, eventLabel, words, eventType) {
+  const said = hover.gated === true ? 'Outside your sub-regions' : tipRating(hover.rating, words, eventType);
   return [eventLabel, said].filter(Boolean).join(' · ');
 }
 

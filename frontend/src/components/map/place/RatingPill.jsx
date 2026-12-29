@@ -8,6 +8,9 @@ import { readableInkOn } from '../../../utils/windowFirstSpots.js';
  * The map's rating pill: the star, or in words the verdict, on the ramp in a readable ink.
  *
  * <p>Its own module because Plan a shoot draws it too, without the rest of the place card's verdict.
+ *
+ * <p>The pill is text on a fill, not a mark, so it stays on the score ramp on every window, an aurora night included
+ * (night-words-plan.md N2), though the marks beside it are green there.
  */
 export default function RatingPill({ rating, words = false }) {
   const fill = rampFor(useTheme()).hex(rating);

@@ -324,9 +324,18 @@ public class AskAnswerValidator {
         }
         String summary = staged.text().summaryEmptied()
                 ? AskWarningGuard.NEUTRAL_SUMMARY : staged.text().summary();
-        AskAnswer answer = new AskAnswer(true, summary, picks, events, null,
+        AskAnswer answer = new AskAnswer(true, summaryFor(picks, summary), picks, events, null,
                 carriedWindows(snapshot, evidence, scope, picks, ready.basis()));
         return new Result(staged.guard().attach(answer, snapshot), null, turnedDownDropped[0]);
+    }
+
+    /**
+     * The summary for these picks. When every pick is an astro night there is no Standout for it to speak of; a
+     * summary of any other picks may rightly call a sunrise or an aurora one.
+     */
+    private static String summaryFor(List<AskPick> picks, String summary) {
+        boolean astroOnly = !picks.isEmpty() && picks.stream().allMatch(p -> p.targetType() == AskWindowKind.ASTRO);
+        return astroOnly ? boundSummary(AskVerdictWords.withoutAstroStandout(summary, AskWindowKind.ASTRO)) : summary;
     }
 
     /**
@@ -553,7 +562,8 @@ public class AskAnswerValidator {
     /** One validated pick: everything shown is joined from the live slot, only the reason is the model's. */
     private static AskPick toPick(RawPick pick, int rank, AskSnapshot.ResolvedPick r,
             AskWarningGuard warningGuard) {
-        String why = warningGuard.sanitisePhrase(clean(pick.why(), WHY_WORDS));
+        String words = AskVerdictWords.withoutAstroStandout(pick.why(), r.kind());
+        String why = warningGuard.sanitisePhrase(clean(words, WHY_WORDS));
         return new AskPick(rank, pick.locationId(), r.locationName(), r.regionName(),
                 r.date(), r.kind(), r.windowId(), why == null ? "" : why, r.rating(), r.verdict());
     }

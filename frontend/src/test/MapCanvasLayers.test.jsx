@@ -705,7 +705,7 @@ describe('MapCanvasLayers labels', () => {
   });
 
   it('omits unrated places and uses the aurora ramp on an aurora night', async () => {
-    mount({ isAuroraMode: true });
+    mount({ isAuroraMode: true, labels: { eventType: 'AURORA' } });
     await screen.findByTestId('map-labels');
 
     expect(seen['map-labels'].rampHex).toBe(AURORA_RAMP.hex);

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import PropTypes from 'prop-types';
 import RegionsJump from './RegionsJump.jsx';
 import FiltersPopover from './FiltersPopover.jsx';
-import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from './MapPeekSheet.jsx';
+import MapPeekSheet, { OtherWindowValue, otherWindowNightName, MapPeekWindowsSection } from './MapPeekSheet.jsx';
 import MapPeekTideSection from './MapPeekTideSection.jsx';
 import MapPeekAsk, { MapPeekAskButton } from './MapPeekAsk.jsx';
 import MapPhonePeekLayers from './MapPhonePeekLayers.jsx';
@@ -291,6 +291,7 @@ export default function MapPhonePeek({
         otherWindowContent={(
           <OtherWindowValue row={windows.otherRow} verdict={windows.otherVerdict} />
         )}
+        otherWindowName={otherWindowNightName(windows.otherRow)}
         windowsBody={(
           <PeekWindowsBody
             windows={windows}

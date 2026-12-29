@@ -88,6 +88,8 @@ The bar at the top of the map shows a small ring in a pill beside "Worth it". Ch
 - The glow, and the rule against grouping places into clusters.
 - ★ means the best place and ✓ means a planned place.
 - Aurora, astro and past sunrises and sunsets keep number stars.
+  *(2026-12-29: aurora and astro nights now speak words and wear these marks, green on an aurora night;
+  see `docs/engineering/night-words-plan.md`. Past sunrises and sunsets still keep stars.)*
 - No red for Poor.
 
 ## Done when

@@ -18,6 +18,7 @@ import static com.gregochr.goldenhour.service.ask.AskNightFixtures.canopy;
 import static com.gregochr.goldenhour.service.ask.AskNightFixtures.nightsOnly;
 import static com.gregochr.goldenhour.service.ask.AskNightFixtures.triaged;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * Night picks under the validator, the snapshot's eligibility rule, the thread re-join and the Ready
@@ -86,6 +87,71 @@ class AskNightPicksTest {
     }
 
     // -- the validator ----------------------------------------------------------------------
+
+    private static final String SUNSET = "2026-10-05_sunset";
+
+    /** The nights of {@link #snapshot()} beside a sunset on which Seahouses (3) is rated 5. */
+    private static AskSnapshot snapshotWithSunset() {
+        AskSnapshot solar = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(AskFixtures.sunsetDay(TONIGHT, null,
+                AskFixtures.region("Coast", true, AskFixtures.slot(3L, "Seahouses", 5)))), List.of()));
+        AskSnapshot nights = snapshot();
+        return AskNightFixtures.withNights(solar, nights.nights().aurora(),
+                nights.nights().nights().toArray(AskSnapshot.Night[]::new));
+    }
+
+    private AskAnswer answerTo(String summary, RawPick... picks) {
+        Set<AskEvidence.Pair> offered = new java.util.HashSet<>();
+        for (RawPick pick : picks) {
+            offered.add(new AskEvidence.Pair(pick.locationId(), pick.windowId()));
+        }
+        return validator.validate(new Raw(true, summary, List.of(picks), List.of(), null), snapshotWithSunset(),
+                new AskEvidence(offered, Set.of(), 1), AskScope.ALL, null, null, true).answer();
+    }
+
+    @Test
+    @DisplayName("an answer whose picks are all astro nights never says Standout, in its summary or a why")
+    void validator_removesStandoutFromAnAllAstroAnswer() {
+        AskAnswer answer = answerTo("Whitby offers standout conditions",
+                new RawPick(1L, ASTRO, "Clear skies, Bortle 4, rated Worth it (Standout)."));
+
+        assertThat(answer.summary()).isEqualTo("Whitby offers great conditions");
+        assertThat(answer.picks()).extracting(AskPick::why)
+                .containsExactly("Clear skies, Bortle 4, rated Worth it.");
+    }
+
+    @Test
+    @DisplayName("a mixed answer keeps the summary's Standout, and only the astro pick's why loses its own")
+    void validator_keepsTheSummaryOfAMixedAnswer() {
+        String standout = "Worth it (Standout).";
+
+        AskAnswer answer = answerTo("Seahouses is a standout sunset.", new RawPick(1L, ASTRO, standout),
+                new RawPick(3L, SUNSET, standout));
+
+        assertThat(answer.summary()).isEqualTo("Seahouses is a standout sunset.");
+        assertThat(answer.picks()).extracting(AskPick::targetType, AskPick::why).containsExactly(
+                tuple(AskWindowKind.ASTRO, "Worth it."),
+                tuple(AskWindowKind.SUNSET, standout));
+    }
+
+    @Test
+    @DisplayName("an aurora 5 keeps its Standout")
+    void validator_keepsAnAuroraStandout() {
+        AskAnswer answer = answerTo("A standout night for the aurora.",
+                new RawPick(1L, AURORA, "Worth it (Standout)."));
+
+        assertThat(answer.summary()).isEqualTo("A standout night for the aurora.");
+        assertThat(answer.picks()).extracting(AskPick::why).containsExactly("Worth it (Standout).");
+    }
+
+    @Test
+    @DisplayName("a sunset 5 keeps its Standout")
+    void validator_keepsASunsetStandout() {
+        AskAnswer answer = answerTo("Seahouses is Worth it (Standout).",
+                new RawPick(3L, SUNSET, "Rated Standout."));
+
+        assertThat(answer.summary()).isEqualTo("Seahouses is Worth it (Standout).");
+        assertThat(answer.picks()).extracting(AskPick::why).containsExactly("Rated Standout.");
+    }
 
     @Test
     @DisplayName("an offered astro pick is served with the kind as its targetType, the eligible figure as its "

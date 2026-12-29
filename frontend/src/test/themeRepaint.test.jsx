@@ -29,7 +29,6 @@ import AuroraViewlineOverlay from '../components/AuroraViewlineOverlay.jsx';
 import AuroraFieldThumb from '../components/AuroraFieldThumb.jsx';
 import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
-import { bestDotHex } from '../components/map/mapPeekSheetModel.js';
 
 /**
  * Fell F4a: each paint site calls `useTheme()` and keeps the theme's palette and ramp in its render or effect
@@ -110,11 +109,10 @@ describe('the DOM palette users repaint on a theme change', () => {
 });
 
 describe('the helpers that take a ramp as a parameter follow the one they are given', () => {
-  it('spotBadgeStyle and bestDotHex use the ramp they are handed', () => {
+  it('spotBadgeStyle uses the ramp it is handed', () => {
     expect(spotBadgeStyle(3, rampFor('light')).background).toBe(LIGHT_SWATCH);
     expect(spotBadgeStyle(3, rampFor('dark')).background).toBe(rampFor('dark').hex(3));
     expect(spotBadgeStyle(3, rampFor('dark')).background).not.toBe(LIGHT_SWATCH);
-    expect(bestDotHex({ kind: 'astro', bestRating: 3 }, rampFor('light'))).toBe(LIGHT_SWATCH);
   });
 });
 
