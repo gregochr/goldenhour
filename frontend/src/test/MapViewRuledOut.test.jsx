@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import {
-  shaped, labelProps, TODAY, KEY, pointOf,
+  shaped, labelProps, TODAY, KEY, pointOf, openPanel, rowOf,
 } from './mapViewShapedMocks.jsx';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -21,12 +21,13 @@ vi.mock('../api/astroApi.js', () => ({
 import MapView from '../components/MapView.jsx';
 import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
+import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 
 const SPOTS = [
   { id: 1, name: 'Sample Tor', lat: 55.6, lng: -1.7, rid: 'North East', bortleClass: 3 },
   { id: 2, name: 'Invented Pool', lat: 54.44, lng: -3.3, rid: 'The Lakes', bortleClass: 2 },
   { id: 3, name: 'Made Up Ridge', lat: 54.5, lng: -3.2, rid: 'The Lakes', bortleClass: 6 },
-].map((s) => ({ ...s, skySubject: true }));
+].map((s) => ({ ...s, regionName: s.rid, skySubject: true }));
 
 const rated = { 1: 4 };
 const RULED = [2, 3];
@@ -149,5 +150,37 @@ describe('a ruled-out place on the Map', () => {
     expect([pool?.rating, pool?.ruledOut]).toEqual([4, false]);
     expect(labelProps.last.ruledOutSpots).toEqual([]);
     expect(screen.queryByTestId('wf-map-counts-hidden-poor')).toBeNull();
+  });
+
+  it('counts no hidden "Poor" places on a past window, which speaks stars', async () => {
+    vi.setSystemTime(new Date(`${TODAY}T20:00:00Z`));
+    localStorage.setItem('mapFilterMinStars', '3');
+    // No served window for tonight's sunset any more: the pane reads it as past.
+    await renderMap({
+      heat: { ...heat, windows: [{ ...heat.windows[0], past: true }] },
+      forecastDates: [TODAY],
+      pastSolarWindows: [{ date: TODAY, targetType: 'SUNSET', earliestEventTime: `${TODAY}T16:12:00` }],
+    });
+    expect(screen.getByTestId('wf-win-past')).toBeInTheDocument();
+    expect(drawn()).toEqual([['Sample Tor', 4, false]]);
+    expect(screen.queryByTestId('wf-map-counts-hidden-poor')).toBeNull();
+  });
+
+  it('lists every ruled-out place of a region in its panel, dark sky or not', async () => {
+    const days = [{
+      date: TODAY,
+      eventSummaries: [{
+        targetType: 'SUNSET',
+        regions: [{ regionName: 'The Lakes', displayVerdict: 'STAND_DOWN', scoredLocationCount: 0, slots: [] }],
+      }],
+    }];
+    await renderMap({ regionVerdictIndex: buildRegionVerdictIndex(days) });
+    openFilters();
+    fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
+    openPanel();
+    fireEvent.click(rowOf('The Lakes'));
+    const panel = screen.getByTestId('wf-reg-panel');
+    expect(panel).toHaveTextContent('Invented Pool');
+    expect(panel).toHaveTextContent('Made Up Ridge');
   });
 });

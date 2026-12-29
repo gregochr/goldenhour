@@ -228,7 +228,7 @@ function MapView(props) {
   });
   const {
     driveOverride, driveMinutesFor, reachEntryFor, driveTier, driveTierMeasured,
-    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
+    passesDrive, effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
   } = reach;
   // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
   const [travelRanges, setTravelRanges] = useState([]);
@@ -419,7 +419,7 @@ function MapView(props) {
   } = useMapPlacePools({
     activeTypeFilters, locations, eventType, isRuledOutLocation, ruledOutLocations, getRatingForLocation,
     getTideOnLightForLocation, focusLensNames, activeStates, anySolarRowServed, solarWindowOnScreen, showUnrated, minStars,
-    effectiveDriveTimeFilter, driveMinutesFor, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
+    passesDrive, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
     heatArea, heat, isAuroraMode, heatWindow,
   });
 
@@ -619,7 +619,7 @@ function MapView(props) {
   } = useMapFind({
     findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
     focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
-    setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
+    setActiveTypeFilters, darkSkyFilter, passesDrive, setDriveRelaxedFor,
     getRatingForLocation, isRuledOutLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
     arrivalOpenNameRef,
     ratingWords,
@@ -675,10 +675,10 @@ function MapView(props) {
   const [tideModeSaveFailed, setTideModeSaveFailed] = useState(false);
 
   // The label spots and Ask's pick spots among them (`hooks/useMapSpots.js`).
-  const { spotOf, labelSpots, ruledOutSpots, askPickSpots, askActive } = useMapSpots({
+  const { spotOf, labelSpots, ruledOutSpots, panelRuledOutSpots, askPickSpots, askActive } = useMapSpots({
     getTideOnLightForLocation, getRatingForLocation, driveMinutesFor, tideCuesOn, activeStates, activeWindowPast,
     outcomeRatings, date, eventType, scopedVisibleLocations, selectedLoc, locations, askPicks, askSelectedRank,
-    isRuledOutLocation, ruledOutPool,
+    isRuledOutLocation, ruledOutPool, ruledOutLocations,
   });
   const plannedNames = usePlannedNames(locations, activeMapEvent);
   // The pools on screen, handed to the bounds handler in a layout effect (`hooks/useMapTide.js`).
@@ -855,7 +855,7 @@ function MapView(props) {
     selectMapLocation, clearSelectionKeepingFocus, backToAsk, handlePeekPress,
   } = selectionActions;
   const { mapListSpotCount, pressMapList } = buildMapList({
-    heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor,
+    heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter,
     selectedCard, minStars, ruledOutLocations, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
     isMobile, setOpenMapMenu, setOpenWarningId, setBestBetKey,
   });
@@ -1028,7 +1028,7 @@ function MapView(props) {
   escapeCloseRef.current = closeInnerLayer;
   const legendCountsProps = buildLegendCountsProps({
     activeMapEvent, bigSeasChips, filterActiveCountWithDoor, noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
-    countsSecondLine, hiddenPoorCount,
+    countsSecondLine, hiddenPoorCount, activeWindowPast,
   });
   // What each child of the screen is handed, one builder each beside the component it feeds (`components/map/`).
   const canvasProps = buildMapCanvasProps({
@@ -1245,7 +1245,7 @@ function MapView(props) {
           region={{
             row: panelRegionRow,
             points: panelPoints,
-            ruledOut: ruledOutSpots,
+            ruledOut: panelRuledOutSpots,
             driveMap: activeDriveMap,
             scoreIndex,
             tideIndex: mapTideIndex,

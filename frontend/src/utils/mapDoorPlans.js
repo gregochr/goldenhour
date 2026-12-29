@@ -244,20 +244,6 @@ export function findPickLocation(pick, locations) {
 }
 
 /**
- * Whether the drive-time filter hides a place: a tier is set and the place has no drive time or is beyond it.
- *
- * @param {object} loc the location
- * @param {number} tier the drive-time filter in minutes
- * @param {function(*): ?number} driveMinutesFor the drive-time lookup, asked only when a tier is set
- * @returns {boolean} true when the filter would hide it
- */
-function driveFilterHides(loc, tier, driveMinutesFor) {
-  if (!(tier > 0)) return false;
-  const mins = driveMinutesFor(loc.id);
-  return mins == null || mins > tier;
-}
-
-/**
  * Whether a place lies outside the area the map is framed to: it has a region the heat catalogue holds spots for,
  * and none of the area's spots is in that region.
  *
@@ -280,7 +266,7 @@ export function outsideAreaOf(loc, heatArea, heat) {
  *
  * @param {object} loc the picked place
  * @param {object} ctx {@code rating}, {@code ruledOut}, {@code minStars}, {@code words} (the window speaks words), {@code activeTypeFilters}, {@code darkSkyFilter},
- *     {@code effectiveDriveTimeFilter}, {@code driveMinutesFor},
+ *     {@code passesDrive} (`useMapReach`'s gate, so a clause is said only for a place the tier really hides),
  *     {@code heatArea} and {@code heat}
  * @returns {{floorTo: ?number, typesToAdd: Array<string>, toggleDark: boolean, driveRelaxed: boolean,
  *     outsideArea: boolean, relaxed: Array<string>}} the writes to make and the clauses to say
@@ -298,7 +284,7 @@ export function findPickRelaxation(loc, ctx) {
   if (typeHidden) relaxed.push('the place-type filter');
   const toggleDark = Boolean(ctx.darkSkyFilter) && !isDarkSkyLocation(loc);
   if (toggleDark) relaxed.push('dark sky');
-  const driveRelaxed = driveFilterHides(loc, ctx.effectiveDriveTimeFilter, ctx.driveMinutesFor);
+  const driveRelaxed = !ctx.passesDrive(loc.id);
   if (driveRelaxed) relaxed.push('the drive-time filter');
   const outsideArea = outsideAreaOf(loc, ctx.heatArea, ctx.heat);
   if (outsideArea) relaxed.push('the My area scope');

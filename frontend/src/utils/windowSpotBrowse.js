@@ -63,8 +63,9 @@ export { ANY_RATING_ID, RATING_FLOORS, floorIdFor, ratingFloorById };
 export function listedSpots(card, ratedOnly, ruledOutKeys = null) {
   const all = card.allSpots || [];
   const spots = ruledOutKeys?.size > 0
-    ? all.map((spot) => (ruledOutKeys.has(heatSpotKey({ id: spot.locationId, name: spot.locationName }))
-      ? { ...spot, rating: null, ruledOut: true } : spot))
+    // The keys are the Map's answer when the list opened: a place rated since then shows its rating.
+    ? all.map((spot) => (spot.rating == null && ruledOutKeys.has(heatSpotKey({ id: spot.locationId, name: spot.locationName }))
+      ? { ...spot, ruledOut: true } : spot))
     : all;
   return ratedOnly ? spots.filter((spot) => filterRankOf(spot.rating, spot.ruledOut) != null) : spots;
 }

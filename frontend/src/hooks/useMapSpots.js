@@ -16,6 +16,7 @@ export function useMapSpots({
   getTideOnLightForLocation, getRatingForLocation, driveMinutesFor, tideCuesOn, activeStates, activeWindowPast,
   outcomeRatings, date, eventType, scopedVisibleLocations, selectedLoc, locations, askPicks, askSelectedRank,
   isRuledOutLocation, ruledOutPool,
+  ruledOutLocations,
 }) {
   /**
    * The Map tab's label catalogue (map-tab-v2-plan.md §3 P8) — `MapLabels`' own "named" pool,
@@ -71,14 +72,16 @@ export function useMapSpots({
     scopedVisibleLocations, selectedLoc, spotOf, locations, askPicks, askSelectedRank,
   ]);
 
-  /** The ruled-out places a region's name label is built over, whatever the filters left (and the region panel's). */
+  /** The ruled-out places a region's name label is built over, whatever the filters left. */
   const ruledOutSpots = useMemo(() => ruledOutPool.map(spotOf), [ruledOutPool, spotOf]);
+  /** The region panel's: every ruled-out place, since its rated rows are narrowed by neither dark sky nor a lens. */
+  const panelRuledOutSpots = useMemo(() => ruledOutLocations.map(spotOf), [ruledOutLocations, spotOf]);
 
   /** The pick spots that actually reached the map — what dims the rest and what the camera frames. */
   const askPickSpots = labelSpots.filter((spot) => spot.askPick);
   const askActive = askPickSpots.length > 0;
 
-  return { spotOf, labelSpots, ruledOutSpots, askPickSpots, askActive };
+  return { spotOf, labelSpots, ruledOutSpots, panelRuledOutSpots, askPickSpots, askActive };
 }
 
 /** The big-seas chips for the window on screen, and the selection the callout's High-water lead reads. */

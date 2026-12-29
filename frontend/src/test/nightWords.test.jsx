@@ -126,8 +126,7 @@ describe.each(FIVES.filter((five) => five.eventType !== 'SUNSET'))('a 5 on $name
       words: speaksWords({ eventType }),
       activeTypeFilters: new Set(),
       darkSkyFilter: false,
-      effectiveDriveTimeFilter: 0,
-      driveMinutesFor: () => null,
+      passesDrive: () => true,
       heatArea: false,
       heat: null,
     });

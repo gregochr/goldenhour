@@ -801,11 +801,16 @@ describe('MapView — a NAMED spot is exempt from the unrated withholding, not f
     expect(mapLabelsCalls.at(-1).spots.map((sp) => sp.name)).not.toContain('Unrated B');
   });
 
-  it('the reader\'s own filters still apply to it: a reach tier with no drive time drops it, and the note says WHY, never "showing 0"', async () => {
+  it('the reader\'s own filters still apply to it: a reach tier it cannot meet drops it, and the note says WHY, never "showing 0"', async () => {
     await renderTab({
       locations: WITH_UNRATED,
       reachLens: reachLensStub(45),
       reachMeasured: true,
+      // One unroutable, one beyond the tier: the two ways the drive gate drops a place.
+      reachById: new Map([
+        [5, { driveMinutes: null, driveStatus: 'UNROUTABLE' }],
+        [6, { driveMinutes: 90, driveStatus: 'MEASURED' }],
+      ]),
       planHandoff: {
         ...DOOR_BASE, limitMinutes: 45, focusNames: ['Unrated A', 'Unrated B'], nonce: 1,
       },
@@ -820,6 +825,7 @@ describe('MapView — a NAMED spot is exempt from the unrated withholding, not f
       locations: WITH_UNRATED,
       reachLens: reachLensStub(45),
       reachMeasured: true,
+      reachById: new Map([[5, { driveMinutes: null, driveStatus: 'UNROUTABLE' }]]),
       planHandoff: { ...DOOR_BASE, limitMinutes: 45, focusNames: ['Unrated A'], nonce: 1 },
     });
     expect(screen.getByTestId('map-lens-note'))

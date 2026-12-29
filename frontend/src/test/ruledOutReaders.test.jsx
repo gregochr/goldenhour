@@ -66,6 +66,11 @@ describe('the ranked list', () => {
     ]);
   });
 
+  it('shows the rating of a place rated since the list was opened', () => {
+    const later = { allSpots: [spot(2, 'Invented Pool', { rating: 4 })] };
+    expect(listedSpots(later, true, new Set(['#2']))).toEqual(later.allSpots);
+  });
+
   it('filters it as Poor: kept at no floor or floor 1, dropped above it', () => {
     expect(gateSpotsByRating(listed(), 1)).toHaveLength(2);
     expect(gateSpotsByRating(listed(), 3).map((s) => s.locationName)).toEqual(['Sample Tor']);
@@ -95,8 +100,7 @@ describe('Find', () => {
     words: true,
     activeTypeFilters: new Set(),
     darkSkyFilter: false,
-    effectiveDriveTimeFilter: 0,
-    driveMinutesFor: () => null,
+    passesDrive: () => true,
     heatArea: false,
     heat: null,
     ...over,

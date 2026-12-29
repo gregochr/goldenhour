@@ -103,10 +103,11 @@ function meanFinite(values) {
  * regions averaging EXACTLY the same score is not a case the design distinguishes.
  *
  * @param {Array<{rid: string, rating: ?number}>} spots
- * @returns {?string} the hottest region's name, or null for an empty catalogue
+ * @returns {?string} the hottest region's name, or null when no region holds a finite rating (an all-Poor window of
+ *     ruled-out places highlights none)
  */
 export function hottestRegion(spots) {
-  const rids = [...new Set(spots.map((s) => s.rid))];
+  const rids = [...new Set(spots.filter((s) => Number.isFinite(s.rating)).map((s) => s.rid))];
   if (rids.length === 0) return null;
   return rids.reduce((best, rid) => {
     const avg = meanFinite(spots.filter((s) => s.rid === rid).map((s) => s.rating));

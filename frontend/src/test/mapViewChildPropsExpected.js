@@ -376,7 +376,6 @@ export const SHARED_VALUES = [
   'canvas:heatBounds.bounds container:bounds',
   `canvas:heatLayer.stood canvas:heatLayer.unrated drilldown:region.points
     phonePeek:layers.stoodPoints`,
-  'canvas:labels.ruledOutSpots drilldown:region.ruledOut',
   'drilldown:region.onClose drilldown:window.onClose',
   'drilldown:region.onJumpToRegion phonePeek:hosts.regionsJumpProps.onSelectRegion toolbar:regionsJumpProps.onSelectRegion',
   'drilldown:region.onSetRegion drilldown:window.onSetRegion',

@@ -83,6 +83,13 @@ describe('mapLabels — hottestRegion', () => {
   it('returns null for an empty catalogue', () => {
     expect(hottestRegion([])).toBeNull();
   });
+
+  it('highlights no region when none holds a rating, as on a window that is all ruled out', () => {
+    const spots = [spot('a', 'North', null), spot('b', 'South', null)];
+    expect(hottestRegion(spots)).toBeNull();
+    expect(regionLabelItems(spots.map((s) => ({ ...s, lat: 55, lng: -2 })), () => [10, 10], 8).map((i) => i.hot))
+      .toEqual([false, false]);
+  });
 });
 
 describe('mapLabels — regionLabelItems', () => {

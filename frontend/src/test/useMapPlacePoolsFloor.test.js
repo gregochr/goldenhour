@@ -23,8 +23,7 @@ const pools = (minStars, over = {}) => renderHook(() => useMapPlacePools({
   solarWindowOnScreen: () => true,
   showUnrated: false,
   minStars,
-  effectiveDriveTimeFilter: 0,
-  driveMinutesFor: () => null,
+  passesDrive: () => true,
   darkSkyFilter: false,
   isAstroMode: false,
   isAuroraMode: false,
@@ -89,6 +88,12 @@ describe('a place the weather ruled out filters as a Poor one', () => {
   it('counts a hidden Poor place only when the other filters would have shown it', () => {
     const dark = ruled(3, { darkSkyFilter: true });
     expect(dark.hiddenPoorCount).toBe(0);
+  });
+
+  it('puts the hidden Poor places through the drive test the drawn ones take', () => {
+    // 'Stood' is beyond the tier: not drawn under Any, so not counted as hidden by the rating under Maybe and up.
+    const r = ruled(3, { passesDrive: (id) => id !== stood.id });
+    expect([names(r), r.hiddenPoorCount]).toEqual([['Inland', 'Stood coast'], 1]);
   });
 
   it('hands the region labels every ruled-out place whatever the floor, narrowed by dark sky and a named lens', () => {

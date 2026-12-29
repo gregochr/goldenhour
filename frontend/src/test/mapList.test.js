@@ -17,7 +17,6 @@ function list(over = {}) {
     focusLensNames: null,
     darkSkyFilter: false,
     effectiveDriveTimeFilter: 0,
-    driveMinutesFor: (id) => (id === 2 ? null : 30),
     selectedCard: card,
     minStars: 1,
     onOpenList: vi.fn(() => true),
@@ -66,8 +65,8 @@ describe('the places the List opens on', () => {
     expect(keysOf({ darkSkyFilter: true })).toEqual(['#3']);
   });
 
-  it('drops an unmeasured drive under a drive tier', () => {
-    expect(keysOf({ effectiveDriveTimeFilter: 45 })).toEqual(['#1', '#3']);
+  it('leaves the drive tier to the sheet, so a place with no drive time is still listed under it', () => {
+    expect(keysOf({ effectiveDriveTimeFilter: 45 })).toEqual(['#1', '#2', '#3']);
   });
 });
 
@@ -78,6 +77,14 @@ describe('the number the List shows first', () => {
 
   it('applies the Map drive limit to measured drives', () => {
     const allSpots = [{ ...spot(1, 4), driveMinutes: 30 }, { ...spot(3, 5), driveMinutes: 90 }];
+    expect(list({ effectiveDriveTimeFilter: 45, selectedCard: { ...card, allSpots } }).count()).toBe(1);
+  });
+
+  it('counts a place whose drive is still pending under a drive tier, and not an unroutable one', () => {
+    const allSpots = [
+      { ...spot(1, 4), driveStatus: 'PENDING' },
+      { ...spot(3, 5), driveStatus: 'UNROUTABLE' },
+    ];
     expect(list({ effectiveDriveTimeFilter: 45, selectedCard: { ...card, allSpots } }).count()).toBe(1);
   });
 

@@ -249,8 +249,7 @@ describe('findPickRelaxation', () => {
       minStars: 3,
       activeTypeFilters: new Set(),
       darkSkyFilter: false,
-      effectiveDriveTimeFilter: 0,
-      driveMinutesFor: vi.fn(() => 20),
+      passesDrive: vi.fn(() => true),
       heatArea: false,
       heat: null,
       ...overrides,
@@ -318,29 +317,20 @@ describe('findPickRelaxation', () => {
     expect(findPickRelaxation({ ...loc, bortleClass: 6 }, ctx({ darkSkyFilter: false })).toggleDark).toBe(false);
   });
 
-  it('relaxes the drive-time filter for a place beyond the tier', () => {
-    const plan = findPickRelaxation(loc, ctx({ effectiveDriveTimeFilter: 30, driveMinutesFor: () => 45 }));
+  it('relaxes the drive-time filter for a place the drive gate hides', () => {
+    const plan = findPickRelaxation(loc, ctx({ passesDrive: () => false }));
     expect(plan.driveRelaxed).toBe(true);
     expect(plan.relaxed).toEqual(['the drive-time filter']);
   });
 
-  it('relaxes the drive-time filter for a place with no drive time', () => {
-    expect(findPickRelaxation(loc, ctx({ effectiveDriveTimeFilter: 30, driveMinutesFor: () => null })).driveRelaxed)
-      .toBe(true);
+  it('keeps the drive-time filter for a place the drive gate leaves on the map', () => {
+    expect(findPickRelaxation(loc, ctx({ passesDrive: () => true })).driveRelaxed).toBe(false);
   });
 
-  it('keeps the drive-time filter for a place inside the tier, and for one exactly at it', () => {
-    expect(findPickRelaxation(loc, ctx({ effectiveDriveTimeFilter: 30, driveMinutesFor: () => 30 })).driveRelaxed)
-      .toBe(false);
-  });
-
-  it('asks for the drive time of the place by id, only when a tier is set', () => {
-    const driveMinutesFor = vi.fn(() => 10);
-    findPickRelaxation(loc, ctx({ effectiveDriveTimeFilter: 30, driveMinutesFor }));
-    expect(driveMinutesFor).toHaveBeenCalledWith(5);
-    const unused = vi.fn(() => 10);
-    findPickRelaxation(loc, ctx({ effectiveDriveTimeFilter: 0, driveMinutesFor: unused }));
-    expect(unused).not.toHaveBeenCalled();
+  it('asks the drive gate about the place by id', () => {
+    const passesDrive = vi.fn(() => true);
+    findPickRelaxation(loc, ctx({ passesDrive }));
+    expect(passesDrive).toHaveBeenCalledWith(5);
   });
 
   const heatOutside = {
@@ -395,8 +385,7 @@ describe('findPickRelaxation', () => {
         minStars: 3,
         activeTypeFilters: new Set(['WATERFALL']),
         darkSkyFilter: true,
-        effectiveDriveTimeFilter: 30,
-        driveMinutesFor: () => 90,
+        passesDrive: () => false,
         heatArea: true,
         heat: heatOutside,
       }),
@@ -613,8 +602,7 @@ describe('mapDoorPlans — edges the first cases leave open', () => {
       minStars: 3,
       activeTypeFilters: new Set(),
       darkSkyFilter: false,
-      effectiveDriveTimeFilter: 0,
-      driveMinutesFor: () => 1,
+      passesDrive: () => true,
       heatArea: false,
       heat: null,
       ...overrides,
