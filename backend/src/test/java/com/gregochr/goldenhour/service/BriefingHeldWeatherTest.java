@@ -36,6 +36,7 @@ import java.util.function.Supplier;
 import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
@@ -149,6 +150,9 @@ class BriefingHeldWeatherTest {
         AuroraTomorrowSummary tomorrow = pinned(() -> builder.buildAuroraTomorrow(held));
 
         server.verify();
+        // Verified as well as stubbed: the builder swallows a gloss failure, so a stub alone cannot fail.
+        verify(auroraGlossService).enrichGlosses(anyList(), Mockito.isNull(), Mockito.eq(AlertLevel.MODERATE),
+                Mockito.eq(5.0));
         assertThat(tonight.regions()).extracting(AuroraRegionSummary::regionTemperatureCelsius)
                 .containsOnly(2.4);
         assertThat(tomorrow.regions()).flatExtracting(AuroraRegionSummary::locations)
@@ -220,7 +224,7 @@ class BriefingHeldWeatherTest {
             scores.add(new AuroraForecastScore(loc, 4, AlertLevel.MODERATE, 40, "Active aurora", "Clear"));
         }
         when(auroraStateCache.getCachedScores()).thenReturn(scores);
-        when(auroraGlossService.enrichGlosses(anyList(), Mockito.any(), Mockito.eq(AlertLevel.MODERATE),
+        when(auroraGlossService.enrichGlosses(anyList(), Mockito.isNull(), Mockito.eq(AlertLevel.MODERATE),
                 Mockito.eq(5.0))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
