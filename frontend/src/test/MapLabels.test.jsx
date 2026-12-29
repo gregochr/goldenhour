@@ -614,8 +614,8 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
   });
 
-  it('hover shows the tooltip with name, event, rating+verdict, and region · drive · sky Bortle', async () => {
-    await zoomedIn({ eventLabel: 'Sunset · Tonight 19:58' });
+  it('hover shows the tooltip with name, event, rating+verdict, and region · drive, with no sky class on a sunset', async () => {
+    await zoomedIn({ eventLabel: 'Sunset · Tonight 19:58', eventType: 'SUNSET' });
     const chip = chipWith('Bamburgh');
     fireEvent.pointerEnter(chip, MOUSE);
     const tip = document.querySelector('[data-testid="map-label-tip"]');
@@ -625,9 +625,23 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     expect(tip).toHaveTextContent(`5★ ${VERDICT_WORDS.WORTH_IT}`);
     expect(tip).toHaveTextContent('North East');
     expect(tip).toHaveTextContent('1h 30min');
-    expect(tip).toHaveTextContent('sky 4');
+    expect(tip.textContent).not.toMatch(/sky/i);
     fireEvent.pointerLeave(chip, MOUSE);
     expect(document.querySelector('[data-testid="map-label-tip"]')).toBeNull();
+  });
+
+  it.each(['ASTRO', 'AURORA'])('the tooltip gives the dark-sky class on an %s window', async (eventType) => {
+    await zoomedIn({ eventType });
+    fireEvent.pointerEnter(chipWith('Bamburgh'), MOUSE);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent('North East · 1h 30min · Dark sky 4');
+  });
+
+  it('renders no empty place line when there is nothing to put on it', async () => {
+    await zoomedIn({ spots: [bamburgh({ rid: null, bortleClass: 4 })], eventType: 'SUNSET' });
+    fireEvent.pointerEnter(chipWith('Bamburgh'), MOUSE);
+    const lines = screen.getByTestId('map-label-tip').querySelectorAll('.wf-maplab-tip-s');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toBeEmptyDOMElement();
   });
 
   it('asks an event-label function for the hovered place\'s own line', async () => {
@@ -730,12 +744,13 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('omits the drive segment from the tooltip when this location has no measured drive time', async () => {
-    await zoomedIn();
+    await zoomedIn({ eventType: 'ASTRO' });
     const chip = chipWith('Buttermere');
     fireEvent.pointerEnter(chip, MOUSE);
     const tip = document.querySelector('[data-testid="map-label-tip"]');
     expect(tip.textContent).not.toMatch(/\bmin\b/);
-    expect(tip).toHaveTextContent('sky 3');
+    // The sky class follows the region directly: no drive segment, and no empty one, between them.
+    expect(tip).toHaveTextContent('The Lakes · Dark sky 3');
   });
 
   it('portals the tooltip to the CHROME wrapper, never inside the label pane (map-tab-v2-plan.md §3 P8 review)', async () => {
