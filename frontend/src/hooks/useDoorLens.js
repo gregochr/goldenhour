@@ -296,10 +296,14 @@ function noneDrawnWords({ named, anyRated }) {
  * The words for the named spot set. The spot count is the pool actually drawn, not the size of the set the door named,
  * so "showing 4 spots" cannot outrun the reader's other filters.
  */
-function namedSpotWords({ focusLensNames, visibleLocations, locations, getRatingForLocation }) {
+function namedSpotWords({
+  focusLensNames, visibleLocations, locations, getRatingForLocation, isRuledOutLocation,
+}) {
   const shown = visibleLocations.length;
   if (shown > 0) return `showing ${shown} ${shown === 1 ? 'spot' : 'spots'}`;
-  const anyRated = locations.some((l) => focusLensNames.has(l.name) && getRatingForLocation(l) != null);
+  // A place the weather ruled out is hidden by the filters as a rated Poor is, never "not rated".
+  const anyRated = locations.some((l) => focusLensNames.has(l.name)
+    && (getRatingForLocation(l) != null || isRuledOutLocation(l)));
   return noneDrawnWords({ named: focusLensNames.size, anyRated });
 }
 

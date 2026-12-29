@@ -42,8 +42,8 @@
  *
  * <p>The floor tests start on a SAVED 4★+ floor, or on none: a floor already at the default cannot
  * tell "left alone" from "reset to the default", and a saved one cannot tell "left alone" from a reset
- * that happens to land on the same value. The rest pin the other halves of the decision: a saved
- * stand-down lens and a drive-time filter both stand, and the admin "unknown" lens — the one thing
+ * that happens to land on the same value. The rest pin the other halves of the decision: a
+ * drive-time filter stands, and the admin "unknown" lens — the one thing
  * this change of event turns off that a reader can see — goes.
  */
 import './mapViewLeafletMocks.jsx';
@@ -304,26 +304,6 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
       // Broken, the saved floor was cleared and this map opened on the 3★+ default (chip "Filters").
       const panel = openFilters(screen.getByRole('button', { name: 'Filters 1' }));
       expectWorthItPressed(within(panel).getByRole('group', { name: 'Minimum rating' }));
-    });
-  });
-
-  describe('with the stand-down lens saved (admin)', () => {
-    // The same rule as the floor's, for the other filter a reader saves: the explicit kind changes
-    // turn it off and clear it, and this change, which no reader asked for, leaves it alone.
-    beforeEach(() => {
-      mockRole = 'ADMIN';
-      localStorage.setItem('mapFilterShowStandDown', '1');
-    });
-
-    it('keeps the stand-down lens on, and saved', async () => {
-      await openMap(tab());
-      await liveScoresLoaded();
-
-      await endAlert();
-
-      expect(localStorage.getItem('mapFilterShowStandDown')).toBe('1');
-      const panel = openFilters(screen.getByTestId('wf-filters-chip'));
-      expect(within(panel).getByTestId('star-filter-standdown')).toHaveClass('on');
     });
   });
 

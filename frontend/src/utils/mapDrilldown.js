@@ -11,6 +11,7 @@ import { shapedTierRank } from './mapVerdict.js';
 import { compareNames } from './pickGeography.js';
 import { everyRegionPoorSentence, NO_NIGHT_VERDICT_SENTENCE, regionsPoorSentence } from './verdictSentences.js';
 import { worthItCount } from './verdictWords.js';
+import { filterRankOf } from './standDown.js';
 
 /**
  * The Map tab's drilldown — window → regions (map-landing-plan.md §3 L5,
@@ -539,6 +540,7 @@ function locationRow(point, rating, {
  *        served per-location scores (`heat.pointsByKey`), un-narrowed — this filters by region
  * @param {?Map<*, {driveMinutes: ?number}>} args.driveMap the drive map in force
  *        (`MapView`'s `activeDriveMap`) — home reach OR the region-base matrix, never both
+ * @param {?Array<object>} [args.ruledOut] the ruled-out places (label spots carrying {@code rid}), of any region
  * @param {?{byId: Map, byName: Map}} args.scoreIndex from `locationSheet.buildScoreIndex`
  * @param {?{byId: Map, byName: Map}} args.tideIndex from `locationSheet.buildTideAlignmentIndex`
  * @param {?string} args.date
@@ -547,7 +549,7 @@ function locationRow(point, rating, {
  * @returns {Array<object>} at most `limit` rows, best first
  */
 export function buildRegionLocationRows({
-  regionName, points, driveMap, scoreIndex, tideIndex, date, targetType,
+  regionName, points, ruledOut, driveMap, scoreIndex, tideIndex, date, targetType,
   limit = REGION_PANEL_LOCATIONS,
 }) {
   if (!regionName) return [];
@@ -560,7 +562,17 @@ export function buildRegionLocationRows({
       driveMap, scoreIndex, tideIndex, date, targetType,
     }));
   }
-  rows.sort((a, b) => (b.rating - a.rating)
+  // The places the weather ruled out in this region: no rating, listed with the Poor ones.
+  for (const spot of Array.isArray(ruledOut) ? ruledOut : []) {
+    if (spot.rid !== regionName) continue;
+    rows.push({
+      ...locationRow(spot, null, {
+        driveMap, scoreIndex, tideIndex, date, targetType,
+      }),
+      ruledOut: true,
+    });
+  }
+  rows.sort((a, b) => (filterRankOf(b.rating, b.ruledOut) - filterRankOf(a.rating, a.ruledOut))
     || ((a.driveMinutes ?? Infinity) - (b.driveMinutes ?? Infinity))
     || a.name.localeCompare(b.name));
   return rows.slice(0, Math.max(0, limit));

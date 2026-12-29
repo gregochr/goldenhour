@@ -39,6 +39,7 @@ vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <di
 
 import { labelSpotsSeen } from './labelSpotsMocks.jsx';
 import MapView from '../components/MapView.jsx';
+import { buildScoreIndex } from '../utils/locationSheet.js';
 
 /** The last run that produced ratings scored YESTERDAY; nothing has been generated since. */
 const YESTERDAY = '2026-01-14';
@@ -90,6 +91,12 @@ const makeStandDownLocations = (scoredDate) => SPOTS.map((s) => ({
     sunrise: { rating: null, triageReason: 'Overcast', solarEventTime: `${scoredDate}T08:24:00` },
   }]]),
 }));
+
+/** The served score rows for those places on `scoredDate`: stood down by the weather. */
+const standDownScores = (scoredDate) => buildScoreIndex(SPOTS.flatMap((s) => ['SUNSET', 'SUNRISE'].map((targetType) => ({
+  locationId: s.id, locationName: s.name, date: scoredDate, targetType, rating: null,
+  displayVerdict: 'STAND_DOWN', triageReason: 'HIGH_CLOUD',
+}))));
 
 /**
  * The briefing keeps rebuilding its windows from Open-Meteo whether or not anything was
@@ -342,30 +349,30 @@ describe('a window the EV list has no row for', () => {
     expect(labelSpotsSeen.last.every((spot) => spot.rating === 4)).toBe(true);
   });
 
-  it('withholds the STAND-DOWN verdict too — the stood-down lens finds nothing on a rowless window', async () => {
-    // The sibling gate: `isStandDownLocation` must not assert a triage verdict for a window the tab
-    // has no row for, so the admin stood-down lens widens the pool to nothing here.
+  it('withholds the STAND-DOWN verdict too — a rowless window rules no place out', async () => {
+    // The sibling gate: a window the tab has no row for has no stand-down to report, so under Any
+    // (where a ruled-out place shows) nothing is drawn from it.
+    localStorage.setItem('mapFilterMinStars', '1');
     await renderMap({
       locations: makeStandDownLocations(YESTERDAY),
       date: YESTERDAY,
       forecastDates: [YESTERDAY],
+      scoreIndex: standDownScores(YESTERDAY),
       heat,
     });
-    fireEvent.click(screen.getByTestId('wf-filters-chip'));
-    fireEvent.click(screen.getByTestId('star-filter-standdown'));
 
     expect(labelSpotsSeen.last).toEqual([]);
   });
 
-  it('control: the SAME triage on a window that HAS a row is found by the stood-down lens', async () => {
+  it('control: the SAME stand-down on a window that HAS a row is drawn under Any', async () => {
+    localStorage.setItem('mapFilterMinStars', '1');
     await renderMap({
       locations: makeStandDownLocations(TODAY),
       date: TODAY,
       forecastDates: [TODAY],
+      scoreIndex: standDownScores(TODAY),
       heat,
     });
-    fireEvent.click(screen.getByTestId('wf-filters-chip'));
-    fireEvent.click(screen.getByTestId('star-filter-standdown'));
 
     expect(labelSpotsSeen.last).toHaveLength(2);
   });
@@ -503,31 +510,28 @@ describe('a window the EV list has no row for', () => {
   });
 
   it('reports no STAND-DOWN either — a triage verdict is a claim about a window too', async () => {
-    // The same defect one field over: `resolveStandDown` reads the same two per-window indexes,
-    // so without its own gate a grey "stood down" pin outlived the stars beside it, still
-    // asserting that this window had been triaged.
+    // A rowless window hides nothing as Poor: it has no stand-down to count.
     await renderMap({
       locations: makeStandDownLocations(YESTERDAY),
       date: YESTERDAY,
       forecastDates: [YESTERDAY],
+      scoreIndex: standDownScores(YESTERDAY),
       heat,
     });
 
-    fireEvent.click(screen.getByTestId('wf-filters-chip'));
-    // Disabled means `hasStandDown` is false: nothing on screen claims a triage for this window.
-    expect(screen.getByTestId('star-filter-standdown')).toBeDisabled();
+    expect(screen.queryByTestId('wf-map-counts-hidden-poor')).toBeNull();
   });
 
-  it('control: the SAME stand-downs on a window that HAS a row are offered', async () => {
+  it('control: the SAME stand-downs on a window that HAS a row are counted as hidden Poor', async () => {
     await renderMap({
       locations: makeStandDownLocations(TODAY),
       date: TODAY,
       forecastDates: [TODAY],
+      scoreIndex: standDownScores(TODAY),
       heat,
     });
 
-    fireEvent.click(screen.getByTestId('wf-filters-chip'));
-    expect(screen.getByTestId('star-filter-standdown')).toBeEnabled();
+    expect(screen.getByTestId('wf-map-counts-hidden-poor')).toHaveTextContent('2 Poor hidden by filter');
   });
 });
 

@@ -8,6 +8,7 @@ import VerdictMark from '../shared/VerdictMark.jsx';
 import TideWave from './TideWave.jsx';
 import { matchState } from '../../utils/mapTideFit.js';
 import { ratingFace } from '../../utils/ratingFace.js';
+import { RULED_OUT_FACE } from '../../utils/standDown.js';
 import { NIGHT_TYPE } from '../../utils/askNights.js';
 import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
 
@@ -96,9 +97,10 @@ function pickButton({
 
 /** The label style `map.css` draws for a place: the word's mark name on a words window, else why it has no rating. */
 function labelMark({
-  outside, hasRating, rating, words, eventType,
+  outside, ruledOut, hasRating, rating, words, eventType,
 }) {
   if (outside) return 'outside';
+  if (ruledOut) return RULED_OUT_FACE.mark;
   if (!hasRating) return 'unrated';
   return words ? ratingFace(rating, true, eventType).mark : undefined;
 }
@@ -117,7 +119,7 @@ function labelMark({
  * @returns {import('react').ReactElement} the mark
  */
 function ChipMark({
-  outside, hasRating, rating, words, rampHex,
+  outside, ruledOut, hasRating, rating, words, rampHex,
 }) {
   if (outside) {
     return (
@@ -134,6 +136,8 @@ function ChipMark({
       </svg>
     );
   }
+  // Shaped by the label's `data-mark`, on a past window too: no swatch, and no star.
+  if (ruledOut) return <i aria-hidden="true" className="wf-plabel-mark" />;
   if (!hasRating) {
     return <i aria-hidden="true" className="wf-plabel-mark" data-testid="map-label-chip-unrated" />;
   }
@@ -143,6 +147,7 @@ function ChipMark({
 
 ChipMark.propTypes = {
   outside: PropTypes.bool.isRequired,
+  ruledOut: PropTypes.bool.isRequired,
   hasRating: PropTypes.bool.isRequired,
   rating: PropTypes.number,
   words: PropTypes.bool.isRequired,
@@ -191,7 +196,8 @@ function placeButton({
       ref={refCallback}
       className="wf-maplab-chip wf-plabel"
       data-mark={labelMark({
-        outside: model.outside, hasRating: model.hasRating, rating: spot.rating, words, eventType,
+        outside: model.outside, ruledOut: model.ruledOut, hasRating: model.hasRating, rating: spot.rating, words,
+        eventType,
       })}
       // An aurora night's marks are green (index.css).
       data-night={eventType === NIGHT_TYPE.AURORA ? 'aurora' : undefined}
@@ -216,7 +222,14 @@ function placeButton({
       onPointerMove={onTipMove}
       onPointerLeave={onTipLeave}
     >
-      <ChipMark outside={model.outside} hasRating={model.hasRating} rating={spot.rating} words={words} rampHex={rampHex} />
+      <ChipMark
+        outside={model.outside}
+        ruledOut={model.ruledOut}
+        hasRating={model.hasRating}
+        rating={spot.rating}
+        words={words}
+        rampHex={rampHex}
+      />
       {/* The topics marking this place follow the mark, inside its own element so the placer measures them. */}
       <TopicBadges marks={spot.topicMarks} />
       <b className="wf-maplab-chip-n">{spot.name}</b>

@@ -29,10 +29,6 @@ describe('the tiny-frame (phone) clip release for a warning label', () => {
     expect(name).toMatch(/overflow:\s*visible/);
     expect(name).toMatch(/display:\s*block/);
     expect(name).not.toMatch(/text-overflow:\s*ellipsis/);
-    // The stood-down body's own name rule is overridden the same way when it carries a warning.
-    const stood = ruleFor(".wf-maplab-standdown[data-warn][data-tiny='true'] .wf-maplab-standdown-name");
-    expect(stood).toMatch(/max-width:\s*none/);
-    expect(stood).toMatch(/overflow:\s*visible/);
   });
 
   it('comes after the generic tiny clip, at a higher specificity, so it wins', () => {

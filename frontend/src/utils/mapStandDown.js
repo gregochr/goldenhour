@@ -1,15 +1,8 @@
-import { heatSpotKey } from './heatSpots.js';
-import { keyOf } from './mapVerdict.js';
-import { TIDE_STAND_DOWN_REASON, standDownCauseWord } from './standDown.js';
+import { TIDE_STAND_DOWN_REASON } from './standDown.js';
 
 /**
- * The Map tab's ruled-out ground (big-seas plan F3; stood-down-is-poor-plan.md): which places the weather ruled out,
- * the points that colour them at 1 star, and which regions earn a "Poor · cause" label. Filters, joins and a word
- * lookup over served rows: nothing is rated or averaged here, and the label can never contradict a served rating (it
- * is refused whenever the window has a rated place or a finite served mean).
- *
- * <p>The two licensed members are (h) the region qualification and (i) the cause word, in
- * {@code docs/engineering/reference/architecture-decisions.md}, "Backend-heavy".
+ * The Map tab's ruled-out ground (big-seas plan F3; stood-down-is-poor-plan.md): which places the weather ruled out
+ * and the points that colour them at 1 star. Filters over served rows: nothing is rated or averaged here.
  */
 
 /**
@@ -82,64 +75,6 @@ export function windowHasEvidence(states) {
     if (state === 'rated' || state === 'stood') return true;
   }
   return false;
-}
-
-/** The stood places grouped by region, in first-seen order; a place with no region is left out. */
-function byRegionName(stood) {
-  const byRegion = new Map();
-  for (const p of Array.isArray(stood) ? stood : []) {
-    if (!p.rid) continue;
-    if (!byRegion.has(p.rid)) byRegion.set(p.rid, []);
-    byRegion.get(p.rid).push(p);
-  }
-  return byRegion;
-}
-
-/** Whether the served record under this key carries a finite {@code meanRating}. */
-function hasServedMean(regionVerdictIndex, key) {
-  const mean = regionVerdictIndex?.get(key)?.meanRating;
-  return typeof mean === 'number' && Number.isFinite(mean);
-}
-
-/**
- * The regions that earn a "stood down · cause" label. A region qualifies when, over the window's
- * places (already narrowed only by the dark-sky pool and the door lens), ALL hold:
- * <ul>
- *   <li>it has at least one weather-stood place;</li>
- *   <li>it has no rated place;</li>
- *   <li>for a served window, the served region carries no finite {@code meanRating}. The index
- *   holds eligible regions only, so an absent entry counts as no mean.</li>
- * </ul>
- *
- * @param {object} args
- * @param {Array<{reason: ?string, rid: string, lat: number, lng: number}>} args.stood the
- *        weather-stood places, narrowed
- * @param {Array<{id: *, name: ?string, rid: string}>} args.spots the window's narrowed spot pool
- * @param {?Map<string, string>} args.states the window's place states
- * @param {boolean} args.served true for a served window, false for a past one (no served mean)
- * @param {?Map<string, object>} args.regionVerdictIndex the served per-region records
- * @param {string} args.date the window's date
- * @param {string} args.targetType the window's event
- * @returns {Array<{rid: string, cause: string, points: Array<{lat: number, lng: number, rid: string}>}>}
- */
-export function standDownRegions({
-  stood, spots, states, served, regionVerdictIndex, date, targetType,
-}) {
-  const byRegion = byRegionName(stood);
-  if (byRegion.size === 0) return [];
-
-  const ratedRegions = new Set();
-  for (const spot of Array.isArray(spots) ? spots : []) {
-    if (states instanceof Map && states.get(heatSpotKey(spot)) === 'rated') ratedRegions.add(spot.rid);
-  }
-
-  const out = [];
-  for (const [rid, points] of byRegion) {
-    if (ratedRegions.has(rid)) continue;
-    if (served && hasServedMean(regionVerdictIndex, keyOf(date, targetType, rid))) continue;
-    out.push({ rid, cause: standDownCauseWord(points.map((p) => p.reason)), points });
-  }
-  return out;
 }
 
 /**

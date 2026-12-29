@@ -251,7 +251,7 @@ export function usePlanDoor(args) {
    *   <li><b>Floor</b> — {@code minRating ?? 1}, NEVER {@code null}: the map has no Any state and
    *       must not grow one for this (plan §1 #6, §5 decision 2). A Plan lens at Any (rated spots
    *       only, {@code showUnrated} untouched) is exactly the map's 1★+ with {@code showUnrated}
-   *       left alone — so this effect never touches {@code showUnrated}/{@code showStandDown}.</li>
+   *       left alone — so this effect never touches {@code showUnrated}.</li>
    *   <li><b>Tier</b> — not copied: the map and the Plan bar share one tier (reach-scoped-card-plan R3).</li>
    *   <li><b>Region</b> — {@code jumpToRegion}, or {@code resetToMyArea} for a door with no region,
    *       the tab's own scope-flip semantics, NEVER {@code FitBoundsController} for the region (which

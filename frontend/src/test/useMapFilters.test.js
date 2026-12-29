@@ -1,6 +1,6 @@
 /**
- * `useMapFilters` — the map's reader filters, with the two persisted keys (`mapFilterMinStars`,
- * `mapFilterShowStandDown`) read on mount and written or cleared by the named actions.
+ * `useMapFilters` — the map's reader filters, with the persisted floor (`mapFilterMinStars`) read on mount and
+ * written or cleared by the named actions, and the retired stand-down key cleared.
  */
 import {
   describe, it, expect, afterEach, vi,
@@ -20,7 +20,6 @@ describe('useMapFilters initial values', () => {
     expect(result.current.minStars).toBe(DEFAULT_MIN_STARS);
     expect(DEFAULT_MIN_STARS).toBe(3);
     expect(result.current.showUnrated).toBe(false);
-    expect(result.current.showStandDown).toBe(false);
     expect(result.current.darkSkyFilter).toBe(false);
   });
 
@@ -36,11 +35,16 @@ describe('useMapFilters initial values', () => {
     expect(result.current.minStars).toBe(DEFAULT_MIN_STARS);
   });
 
-  it('shows stand-down only for a saved 1', () => {
+});
+
+describe('the retired stand-down toggle', () => {
+  it('clears its saved key on the first visit, and leaves the other filters saved', () => {
     localStorage.setItem('mapFilterShowStandDown', '1');
-    expect(renderHook(() => useMapFilters()).result.current.showStandDown).toBe(true);
-    localStorage.setItem('mapFilterShowStandDown', '0');
-    expect(renderHook(() => useMapFilters()).result.current.showStandDown).toBe(false);
+    localStorage.setItem('mapFilterMinStars', '4');
+    const { result } = renderHook(() => useMapFilters());
+    expect(localStorage.getItem('mapFilterShowStandDown')).toBeNull();
+    expect(localStorage.getItem('mapFilterMinStars')).toBe('4');
+    expect(result.current).not.toHaveProperty('toggleShowStandDown');
   });
 });
 
@@ -74,24 +78,6 @@ describe('useMapFilters actions', () => {
     act(() => result.current.resetMinStars());
     expect(result.current.minStars).toBe(DEFAULT_MIN_STARS);
     expect(localStorage.getItem('mapFilterMinStars')).toBeNull();
-  });
-
-  it('toggleShowStandDown writes 1 when turned on and clears when turned off', () => {
-    const { result } = renderHook(() => useMapFilters());
-    act(() => result.current.toggleShowStandDown());
-    expect(result.current.showStandDown).toBe(true);
-    expect(localStorage.getItem('mapFilterShowStandDown')).toBe('1');
-    act(() => result.current.toggleShowStandDown());
-    expect(result.current.showStandDown).toBe(false);
-    expect(localStorage.getItem('mapFilterShowStandDown')).toBeNull();
-  });
-
-  it('resetShowStandDown turns the lens off and clears the key', () => {
-    localStorage.setItem('mapFilterShowStandDown', '1');
-    const { result } = renderHook(() => useMapFilters());
-    act(() => result.current.resetShowStandDown());
-    expect(result.current.showStandDown).toBe(false);
-    expect(localStorage.getItem('mapFilterShowStandDown')).toBeNull();
   });
 
   it('toggleShowUnrated and toggleDarkSky flip their values', () => {
@@ -128,11 +114,7 @@ describe('useMapFilters actions', () => {
     expect(result.current.minStars).toBe(DEFAULT_MIN_STARS);
     act(() => result.current.setMinStarsPersisted(4));
     expect(result.current.minStars).toBe(4);
-    act(() => result.current.toggleShowStandDown());
-    expect(result.current.showStandDown).toBe(true);
-    act(() => result.current.resetShowStandDown());
     act(() => result.current.resetMinStars());
-    expect(result.current.showStandDown).toBe(false);
     expect(result.current.minStars).toBe(DEFAULT_MIN_STARS);
   });
 });

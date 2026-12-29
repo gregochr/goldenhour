@@ -5,7 +5,6 @@ import { render, renderHook, screen } from '@testing-library/react';
 import TripPlanStrip from '../components/plan/TripPlanStrip.jsx';
 import PlaceWindowRow from '../components/map/place/PlaceWindowRow.jsx';
 import { LocationChip } from '../components/map/MapLabelChips.jsx';
-import { StoodLabel } from '../components/map/MapLabelItems.jsx';
 import { OFF_TRIP_PLANS, TripPlanContext } from '../context/TripPlanContext.jsx';
 import usePlannedNames from '../hooks/usePlannedNames.js';
 import { SCORES_UPSELL_BODY } from '../components/shared/ProUpsell.jsx';
@@ -85,17 +84,17 @@ describe('the map labels', () => {
     expect(screen.queryByTestId('planned-mark')).not.toBeInTheDocument();
   });
 
-  it('carries both on a planned place that is stood down', () => {
+  it('carries both on a planned place that is ruled out', () => {
     render(
-      <StoodLabel
-        place={{ key: 'k', name: 'Sample Tor', reason: 'Low cloud' }}
+      <LocationChip
+        spot={{ id: 1, name: 'Sample Tor', rating: null, ruledOut: true }}
         refCallback={() => {}}
         style={{}}
+        rampHex={() => '#000000'}
         planned
-        onPress={() => {}}
       />,
     );
-    expect(screen.getByTestId('map-label-stood')).toHaveAccessibleName(/, in your plan$/);
+    expect(screen.getByTestId('map-label-chip')).toHaveAccessibleName('Sample Tor, Poor, in your plan');
     expect(screen.getByTestId('planned-mark')).toBeInTheDocument();
   });
 

@@ -107,8 +107,8 @@ const PEEK_PILL_CLEARANCE = 64;
  */
 export default function MapLabels(props) {
   const {
-    spots: allSpots, standRegions, homeCoords, rings, reachMeasured, selectedName, onSelect, onSelectAskPick, eventLabel,
-    bottomInset, chromeKey, rampHex, words = false, eventType, omitUnrated, bigSeasChips, regionPicks, stoodPlaces, warnCovered, warnRegions, markOnlySpots, plannedNames,
+    spots: allSpots, ruledOutSpots, homeCoords, rings, reachMeasured, selectedName, onSelect, onSelectAskPick, eventLabel,
+    bottomInset, chromeKey, rampHex, words = false, eventType, omitUnrated, bigSeasChips, regionPicks, warnCovered, warnRegions, markOnlySpots, plannedNames,
   } = labelProps(props);
   const map = useMap();
   const favourites = useFavourites(); // the ★ marks
@@ -146,7 +146,7 @@ export default function MapLabels(props) {
     warnRegions,
     selectedName,
     paintInputs: {
-      spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots, words, eventType },
+      spots, ruledOutSpots, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots, words, eventType },
   });
 
   const isMeasured = placement?.frame === frame;
@@ -215,7 +215,7 @@ MapLabels.propTypes = {
   /**
    * For a body the server shaped by the reader's picks only (sub-regions S5a-2): each region's count of
    * sub-regions the reader holds, by region name. Adds a third line to every ordinary region label ("{n}
-   * sub-regions picked", or "outside your sub-regions" at none); a stood-down label keeps its two lines.
+   * sub-regions picked", or "outside your sub-regions" at none).
    * Null (every Pro, Admin and flag-off reader) draws the labels exactly as before.
    */
   regionPicks: PropTypes.instanceOf(Map),
@@ -229,7 +229,7 @@ MapLabels.propTypes = {
   /**
    * While a Met Office warning's places are picked out (the warning lens, weather-warnings-plan.md section 16.6): the
    * names of the places inside it. Every chip then carries {@code data-warn="in"|"out"} and a faded one's accessible
-   * name ends ", not in this warning"; stood places inside it are offered outside the label budget. Null (the
+   * name ends ", not in this warning". Null (the
    * default) draws every chip as it always was, with no attribute.
    */
   warnCovered: PropTypes.instanceOf(Set),
@@ -249,30 +249,14 @@ MapLabels.propTypes = {
     ringed: PropTypes.bool,
   })),
   /**
-   * The regions whose label reads "stood down · cause" (big-seas plan F3, `standDownRegions`'
-   * output): each replaces that region's ordinary label. Default none.
+   * The places the weather ruled out for this window (`useMapSpots`), whatever the filters left out of {@code spots}:
+   * each region's name label is built over them too, so a wholly ruled-out region keeps its name, and its warning.
    */
-  standRegions: PropTypes.arrayOf(PropTypes.shape({
-    rid: PropTypes.string.isRequired,
-    cause: PropTypes.string.isRequired,
-    points: PropTypes.arrayOf(PropTypes.shape({
-      lat: PropTypes.number,
-      lng: PropTypes.number,
-      rid: PropTypes.string,
-    })).isRequired,
-  })),
-  /**
-   * The places this window stood down for the weather (`useMapRatings`'s `stoodPlaces`): each named by a muted
-   * "stood down · cause" label from zoom 11.2, never scored, placed last. Pre-sorted by drive time then
-   * name. Default none.
-   */
-  stoodPlaces: PropTypes.arrayOf(PropTypes.shape({
-    key: PropTypes.string.isRequired,
+  ruledOutSpots: PropTypes.arrayOf(PropTypes.shape({
     name: PropTypes.string.isRequired,
-    lat: PropTypes.number.isRequired,
-    lng: PropTypes.number.isRequired,
-    reason: PropTypes.string,
-    driveMinutes: PropTypes.number,
+    rid: PropTypes.string,
+    lat: PropTypes.number,
+    lng: PropTypes.number,
   })),
   /**
    * Places only Big seas marks that no label spot names (`markOnlySpotsFor`): each is drawn as badges alone when no

@@ -138,9 +138,7 @@ describe('an ordinary chip OUTSIDE the picked-out warning', () => {
     }
   });
 
-  it('stood and big-seas chips fade by their own parts and rings', () => {
-    const stood = chip({ 'data-warn': 'out' }, { className: 'wf-maplab-chip wf-maplab-stood' });
-    expect(opacityOf(stood)).not.toBe('0.3');
+  it('big-seas chips fade by their own parts and rings', () => {
     const seas = chip({ 'data-warn': 'out' }, { className: 'wf-maplab-chip wf-bsc' });
     expect(opacityOf(part(seas, '.wf-bsc-bolt'))).toBe('0.3');
   });

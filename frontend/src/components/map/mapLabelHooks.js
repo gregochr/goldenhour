@@ -69,8 +69,6 @@ function useLabelRefs() {
   const regionRefs = useRef(new Map());
   const chipRefs = useRef(new Map());
   const seasRefs = useRef(new Map());
-  // Separate from `chipRefs` (keyed by bare name): a stood label must never be found by a chip lookup.
-  const stoodRefs = useRef(new Map());
   // The badges alone, by place name: read only to hand focus on, never measured (their size is arithmetic).
   const aloneRefs = useRef(new Map());
   // P4c / F18 (owner decision D7): the zoom of the last paint, null until the first. Labels are positioned in
@@ -79,7 +77,7 @@ function useLabelRefs() {
   const paintedZoomRef = useRef(null);
   const originRef = useRef(null);
   return {
-    rootRef, attachRoot: setRootRef, homeRef, ringRefs, regionRefs, chipRefs, seasRefs, stoodRefs, aloneRefs, paintedZoomRef, originRef,
+    rootRef, attachRoot: setRootRef, homeRef, ringRefs, regionRefs, chipRefs, seasRefs, aloneRefs, paintedZoomRef, originRef,
   };
 }
 
@@ -92,7 +90,7 @@ function useLabelRefs() {
  */
 function useLabelPaint(args) {
   const {
-    map, spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, selectedName, bigSeasChips,
+    map, spots, ruledOutSpots, homeCoords, rings, reachMeasured, selectedName, bigSeasChips,
     warnCovered, setFrame, nodes, markOnlySpots,
   } = args;
   const { paintedZoomRef, originRef } = nodes;
@@ -119,11 +117,10 @@ function useLabelPaint(args) {
       spots,
       selectedName,
       bigSeasChips,
-      standRegions,
+      ruledOutSpots,
       homeCoords,
       rings,
       reachMeasured,
-      stoodPlaces,
       warnCovered,
       markOnlySpots,
       toPoint: (latLng) => map.latLngToContainerPoint(latLng),
@@ -132,7 +129,7 @@ function useLabelPaint(args) {
       // own circle as the reader pans.
       pxPerKm: () => pxPerKmAtHome(map, homeCoords),
     }));
-  }, [map, spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, selectedName, bigSeasChips,
+  }, [map, spots, ruledOutSpots, homeCoords, rings, reachMeasured, selectedName, bigSeasChips,
     warnCovered, markOnlySpots, setFrame, paintedZoomRef, originRef]);
 }
 

@@ -9,6 +9,7 @@ import { clampPadding } from './askCamera.js';
 import { isDarkSkyLocation } from './locationPredicates.js';
 import { EMPTY_POINTS } from './mapViewModel.js';
 import { windowKey } from './windowKeys.js';
+import { filterRankOf } from './standDown.js';
 
 // ── A plan door's lens ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -259,18 +260,21 @@ export function outsideAreaOf(loc, heatArea, heat) {
 
 /**
  * What a Find pick relaxes so the place is not hidden by the reader's own filters, in the order it is told to the
- * reader: the star floor (only for a place rated below it; a place with no rating is never hidden by the floor), the
+ * reader: the star floor (only for a place rated below it, or one the weather ruled out, which filters as Poor; a place not
+ * rated is never hidden by the floor), the
  * place-type filter, dark sky, the drive-time filter and the My area scope.
  *
  * @param {object} loc the picked place
- * @param {object} ctx {@code rating}, {@code minStars}, {@code words} (the window speaks words), {@code activeTypeFilters}, {@code darkSkyFilter},
+ * @param {object} ctx {@code rating}, {@code ruledOut}, {@code minStars}, {@code words} (the window speaks words), {@code activeTypeFilters}, {@code darkSkyFilter},
  *     {@code passesDrive} (`useMapReach`'s gate, so a clause is said only for a place the tier really hides),
  *     {@code heatArea} and {@code heat}
  * @returns {{floorTo: ?number, typesToAdd: Array<string>, toggleDark: boolean, driveRelaxed: boolean,
  *     outsideArea: boolean, relaxed: Array<string>}} the writes to make and the clauses to say
  */
 export function findPickRelaxation(loc, ctx) {
-  const { rating, minStars } = ctx;
+  const { minStars } = ctx;
+  // A place the weather ruled out relaxes the floor as a rated Poor one does.
+  const rating = filterRankOf(ctx.rating, ctx.ruledOut);
   const relaxed = [];
   const floorTo = rating != null && rating < minStars ? rating : null;
   if (floorTo != null) relaxed.push(ctx.words ? `the ${floorLabel(minStars, true)} filter` : `the ${minStars}★ floor`);

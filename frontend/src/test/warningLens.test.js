@@ -199,13 +199,13 @@ describe('hiddenByFilters', () => {
     coveredIds: new Set([1, 2, 3, 4, 5]),
     drawnNames: new Set(['A']),
     ratingOf: (loc) => (loc.name === 'C' ? null : 4),
-    isStoodDown: (loc) => loc.name === 'D',
+    isRuledOut: (loc) => loc.name === 'D',
     isGated: (loc) => loc.name === 'E',
   };
 
-  it('counts covered places that are rated, not stood down, not gated and not drawn', () => {
-    // A drawn; B rated and hidden (a filter); C unrated; D stood down; E gated (held back for the role).
-    expect(hiddenByFilters(base)).toBe(1);
+  it('counts covered places that are rated or ruled out, not gated and not drawn', () => {
+    // A drawn; B rated and hidden (a filter); C unrated; D ruled out and hidden; E gated (held back for the role).
+    expect(hiddenByFilters(base)).toBe(2);
   });
 
   it('ignores places outside the lens', () => {
@@ -215,7 +215,7 @@ describe('hiddenByFilters', () => {
   it('treats a missing gated predicate as nothing gated', () => {
     const rest = { ...base };
     delete rest.isGated;
-    expect(hiddenByFilters(rest)).toBe(2);
+    expect(hiddenByFilters(rest)).toBe(3);
   });
 });
 

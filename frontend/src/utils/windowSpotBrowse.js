@@ -4,6 +4,8 @@ import {
   ANY_RATING_ID, RATING_FLOORS, floorIdFor, gateSpotsByRating, ratingFloorById,
 } from './ratingLens.js';
 import { compareSpots } from './windowFirstSpots.js';
+import { heatSpotKey } from './heatSpots.js';
+import { filterRankOf } from './standDown.js';
 
 /**
  * The drill-down's browsing filters — the rating floor, the location type, and what they may say.
@@ -50,15 +52,22 @@ import { compareSpots } from './windowFirstSpots.js';
 export { ANY_RATING_ID, RATING_FLOORS, floorIdFor, ratingFloorById };
 
 /**
- * A window card's spots as a list may show them. A list opened from the Map holds the rated ones only, since the Map
- * draws no unrated place under its loosest floor.
+ * A window card's spots as a list may show them. A list opened from the Map holds the rated places and the ones the
+ * weather ruled out (which carry no rating and read Poor), since the Map draws no unrated place under its loosest
+ * floor.
  *
  * @param {object} card the window card, carrying {@code allSpots}
  * @param {boolean} ratedOnly
+ * @param {?Set<string>} [ruledOutKeys] the Map's ruled-out places, as {@code heatSpotKey}s
  */
-export function listedSpots(card, ratedOnly) {
-  const spots = card.allSpots || [];
-  return ratedOnly ? spots.filter((spot) => spot.rating != null) : spots;
+export function listedSpots(card, ratedOnly, ruledOutKeys = null) {
+  const all = card.allSpots || [];
+  const spots = ruledOutKeys?.size > 0
+    // The keys are the Map's answer when the list opened: a place rated since then shows its rating.
+    ? all.map((spot) => (spot.rating == null && ruledOutKeys.has(heatSpotKey({ id: spot.locationId, name: spot.locationName }))
+      ? { ...spot, ruledOut: true } : spot))
+    : all;
+  return ratedOnly ? spots.filter((spot) => filterRankOf(spot.rating, spot.ruledOut) != null) : spots;
 }
 
 /** The type option that filters nothing. */
@@ -124,7 +133,7 @@ export function typeOptionsFor(spots, typesByName) {
 }
 
 /**
- * Whether this window has anything for a rating floor to act on.
+ * Whether this window has anything for a rating floor to act on: a rating, or a place the weather ruled out.
  *
  * <p>The control's own render condition, and the gate's — they must be one predicate, or a stored
  * floor applies with no control on screen to undo it. See the module comment.
@@ -133,7 +142,7 @@ export function typeOptionsFor(spots, typesByName) {
  * @returns {boolean} true when at least one spot is rated
  */
 export function hasRatings(spots) {
-  return spots.some((spot) => spot.rating != null);
+  return spots.some((spot) => filterRankOf(spot.rating, spot.ruledOut) != null);
 }
 
 /**

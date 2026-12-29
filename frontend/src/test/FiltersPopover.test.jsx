@@ -56,9 +56,6 @@ function baseProps(overrides = {}) {
     isAuroraMode: false,
     isAstroMode: false,
     showAdminRow: false,
-    showStandDown: false,
-    onToggleStandDown: vi.fn(),
-    hasStandDown: false,
     showUnrated: false,
     onToggleUnrated: vi.fn(),
     hasUnrated: false,
@@ -259,11 +256,11 @@ describe('FiltersPopover — rows', () => {
     expect(onToggleDarkSky).toHaveBeenCalled();
   });
 
-  it('the admin row (stand-down/unrated) only appears when showAdminRow is true', () => {
+  it('the admin row (unrated only, no stand-down toggle) only appears when showAdminRow is true', () => {
     const { rerender } = render(<FiltersPopover {...baseProps({ open: true, showAdminRow: false })} />);
-    expect(screen.queryByTestId('star-filter-standdown')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('star-filter-unrated')).not.toBeInTheDocument();
     rerender(<FiltersPopover {...baseProps({ open: true, showAdminRow: true })} />);
-    expect(screen.getByTestId('star-filter-standdown')).toBeInTheDocument();
+    expect(screen.queryByTestId('star-filter-standdown')).not.toBeInTheDocument();
     expect(screen.getByTestId('star-filter-unrated')).toBeInTheDocument();
   });
 });
@@ -330,7 +327,7 @@ describe('FiltersPopover — phone: the same rows in a BottomSheet (map-tab-v2-p
     expect(screen.getByTestId('location-type-filter-LANDSCAPE')).toBeInTheDocument();
     expect(screen.getByTestId('drive-time-filter-90')).toBeInTheDocument();
     expect(screen.getByTestId('dark-sky-filter-toggle')).toBeInTheDocument();
-    expect(screen.getByTestId('star-filter-standdown')).toBeInTheDocument();
+    expect(screen.getByTestId('star-filter-unrated')).toBeInTheDocument();
     expect(screen.getByTestId('clear-all-filters')).toBeInTheDocument();
   });
 

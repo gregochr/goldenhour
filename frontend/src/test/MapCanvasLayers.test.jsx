@@ -90,8 +90,7 @@ function props(over = {}) {
     },
     labels: {
       spots: [{ name: 'a' }],
-      standRegions: ['r'],
-      stoodPlaces: ['s'],
+      ruledOutSpots: ['r'],
       reachMeasured: true,
       selectedName: 'Roker Pier',
       onSelect: vi.fn(),
@@ -665,8 +664,7 @@ describe('MapCanvasLayers labels', () => {
     const labels = seen['map-labels'];
 
     expect(labels.spots).toBe(p.labels.spots);
-    expect(labels.standRegions).toBe(p.labels.standRegions);
-    expect(labels.stoodPlaces).toBe(p.labels.stoodPlaces);
+    expect(labels.ruledOutSpots).toBe(p.labels.ruledOutSpots);
     expect(labels.homeCoords).toBe(p.homeGeo);
     expect(labels.rings).toBe(true);
     expect(labels.reachMeasured).toBe(true);

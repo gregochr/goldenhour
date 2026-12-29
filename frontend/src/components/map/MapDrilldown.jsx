@@ -54,6 +54,7 @@ function RegionLevel({ activeMapEvent, region }) {
   const locations = buildRegionLocationRows({
     regionName: row.name,
     points: region.points,
+    ruledOut: region.ruledOut,
     driveMap: region.driveMap,
     scoreIndex: region.scoreIndex,
     tideIndex: region.tideIndex,
@@ -171,6 +172,7 @@ const EVENT_ROW = PropTypes.shape({
 const REGION_SHAPE = PropTypes.shape({
   row: PropTypes.shape({ name: PropTypes.string.isRequired }),
   points: PropTypes.array,
+  ruledOut: PropTypes.array,
   driveMap: PropTypes.instanceOf(Map),
   scoreIndex: PropTypes.object,
   tideIndex: PropTypes.object,

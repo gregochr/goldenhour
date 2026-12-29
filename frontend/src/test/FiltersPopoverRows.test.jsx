@@ -37,7 +37,6 @@ const EVERY_ROW = [
   `          i.wf-filters-dot.wf-filters-dot-key [aria-hidden=true style=background: rgb(255, 165, 68);]`,
   `      div.wf-filters-admin-row`,
   `        span.wf-filters-admin-tag ["Admin"]`,
-  `        button.wf-filters-chip-btn [data-testid=star-filter-standdown type=button title=Show ruled out locations] ["— ruled out"]`,
   `        button.wf-filters-chip-btn [data-testid=star-filter-unrated type=button title=Toggle locations with no evaluation] ["? unknown"]`,
   `          span.wf-filters-dot [aria-hidden=true style=width: 8px; height: 8px; background-color: transparent; border: 1px dashed var(--color-ink-3);]`,
   `    div.wf-filters-row`,
@@ -156,7 +155,8 @@ describe('FiltersPopover — rows by role and state', () => {
     expect(row('Drive time').filter((b) => b.startsWith('drive-time'))).toEqual(DRIVE_TIME_TIERS.map(([value, label]) =>
       `drive-time-filter-${value}|${label}|${value === 0}|${lite ? 'disabled' : 'enabled'}|${value === 0 ? 'on' : 'off'}`));
     expect(row('Subject').find((b) => b.startsWith('location-type-filter-BLUEBELL'))).toBe(`location-type-filter-BLUEBELL|🌸 Bluebell|-|${lite ? 'disabled' : 'enabled'}|off`);
-    expect(screen.queryByTestId('star-filter-standdown') !== null).toBe(admin);
+    expect(screen.queryByTestId('star-filter-unrated') !== null).toBe(admin);
+    expect(screen.queryByTestId('star-filter-standdown')).toBeNull();
     expect(screen.queryByTestId('drive-time-filter-upsell')?.textContent).toBe(lite ? 'Pro' : undefined);
     expect(screen.queryByTestId('guide-why-bluebell') !== null).toBe(lite);
     expect(screen.queryByTestId('guide-why-drive') !== null).toBe(lite);
@@ -203,20 +203,6 @@ describe('FiltersPopover — rows by role and state', () => {
     expect(row('Minimum rating').map((b) => b.split('|').slice(2).join('|'))).toEqual(
       [1, 3, 4].map((floor) => (floor === min ? 'true|enabled|on' : 'false|enabled|off')),
     );
-  });
-
-  it.each([
-    [false, false, 'Show ruled out locations', 'wf-filters-chip-btn', true],
-    [true, false, 'Hide ruled out locations', 'wf-filters-chip-btn on', true],
-    [false, true, 'No ruled out locations in view', 'wf-filters-chip-btn disabled', false],
-    [true, true, 'No ruled out locations in view', 'wf-filters-chip-btn on disabled', false],
-  ])('stand-down on=%s empty=%s', (on, empty, title, cls, enabled) => {
-    show({ role: 'ADMIN', showAdminRow: true, showStandDown: on, hasStandDown: !empty });
-    const button = screen.getByTestId('star-filter-standdown');
-
-    expect(button).toHaveAttribute('title', title);
-    expect(button.className).toBe(cls);
-    expect(button.disabled).toBe(!enabled);
   });
 
   it.each([
@@ -322,7 +308,6 @@ describe('FiltersPopover — what each control calls', () => {
     render(<FiltersPopover {...props} />);
 
     [1, 4].forEach((floor) => press(`star-filter-${floor}`));
-    press('star-filter-standdown');
     press('star-filter-unrated');
     press('location-type-filter-WOODLAND');
     press('location-type-filter-BLUEBELL');
@@ -336,7 +321,6 @@ describe('FiltersPopover — what each control calls', () => {
     press('clear-all-filters');
 
     expect(props.onSelectMinStars.mock.calls).toEqual([[1], [4]]);
-    expect(props.onToggleStandDown).toHaveBeenCalledTimes(1);
     expect(props.onToggleUnrated).toHaveBeenCalledTimes(1);
     expect(props.onToggleType.mock.calls).toEqual([['WOODLAND'], ['BLUEBELL']]);
     expect(props.onSelectDriveTime.mock.calls).toEqual([[0], [150]]);

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import BigSeasChip from './BigSeasChip.jsx';
 import {
-  HomeLabel, RegionLabel, RingLabel, StoodLabel,
+  HomeLabel, RegionLabel, RingLabel,
 } from './MapLabelItems.jsx';
 import { LocationChip } from './MapLabelChips.jsx';
 import { TopicBadgesAlone } from './MapTopicSymbols.jsx';
@@ -174,15 +174,13 @@ function useAloneFocusHandoff({ frame, isMeasured, placement, nodes }) {
   return { rememberFocus, ownsFocus };
 }
 
-/** The place a chip, badges alone, big-seas chip or stood label stands for, or null when the node is none of them. */
+/** The place a chip, badges alone or big-seas chip stands for, or null when the node is none of them. */
 function labelName({ frame, nodes, node }) {
   const keyOf = (store) => [...(store?.current ?? [])].find(([, el]) => el === node)?.[0];
   const seaId = keyOf(nodes.seasRefs);
-  const stoodKey = keyOf(nodes.stoodRefs);
   return keyOf(nodes.chipRefs)
     ?? keyOf(nodes.aloneRefs)
-    ?? frame.bigSeasItems.find((it) => it.locationId === seaId)?.name
-    ?? frame.stood.find(({ place }) => place.key === stoodKey)?.place.name ?? null;
+    ?? frame.bigSeasItems.find((it) => it.locationId === seaId)?.name ?? null;
 }
 
 /**
@@ -204,15 +202,14 @@ function useHiddenLabelRescue({ frame, isMeasured, placement, nodes, ownsFocus }
 
 /**
  * The label layer's content (code-quality-plan.md §4.1): every label of a frame, in the order the DOM has
- * always carried them — home, rings, regions, the chips (Ask picks first, then big-seas chips, then the rest),
- * then the stood-down places. The root `div` stays in `MapLabels`, which portals it into the Leaflet pane; this
+ * always carried them — home, rings, regions, the chips (Ask picks first, then big-seas chips, then the rest). The root `div` stays in `MapLabels`, which portals it into the Leaflet pane; this
  * component is its children, so each label mounts exactly where it did.
  *
  * @param {object} props
  * @param {object} props.frame the frame the paint built
  * @param {boolean} props.isMeasured whether the placement pass has run for this frame
  * @param {?{placed: Map<string, object>, compact: Set<string>}} props.placement the placement pass's result
- * @param {object} props.nodes the layer's refs (home, rings, regions, chips, big-seas chips, stood places)
+ * @param {object} props.nodes the layer's refs (home, rings, regions, chips, big-seas chips)
  * @param {object} props.favourites the favourites context value
  * @param {object} props.tip {@code showTip}, {@code showSeasTip}, {@code moveTip} and {@code hideTip}
  * @param {?string} props.selectedName the selected place's name
@@ -228,7 +225,7 @@ function useHiddenLabelRescue({ frame, isMeasured, placement, nodes, ownsFocus }
  */
 export default function MapLabelLayer(props) {
   const {
-    frame, isMeasured, placement, nodes, tip, selectedName, askActive, warnCovered, regionPicks, warnRegions, onSelect,
+    frame, isMeasured, placement, nodes, tip, regionPicks, warnRegions, onSelect,
   } = props;
   const { rememberFocus, ownsFocus } = useAloneFocusHandoff({
     frame, isMeasured, placement, nodes,
@@ -238,7 +235,7 @@ export default function MapLabelLayer(props) {
   });
   const boxFor = (key) => (isMeasured ? placement.placed.get(key) : undefined);
   const styleFor = (key) => labelBoxStyle(boxFor(key), isMeasured);
-  // Every label that is a button (chips, big-seas chips, stood-down labels, badges alone): a reorder can move the one
+  // Every label that is a button (chips, big-seas chips, badges alone): a reorder can move the one
   // holding focus (see `buttonBoxStyle`). The span labels (home, rings, regions) take no focus and keep `styleFor`.
   const buttonStyleFor = (key) => buttonBoxStyle(boxFor(key), isMeasured);
   const view = {
@@ -280,20 +277,6 @@ export default function MapLabelLayer(props) {
 
       {inDomOrder([...frame.chips, ...frame.fallbackChips], frame.bigSeasItems).map((entry) => renderChip(entry, view))}
 
-      {frame.stood.map(({ place }) => (
-        <StoodLabel
-          key={`stood:${place.key}`}
-          place={place}
-          refCallback={storeRef(nodes.stoodRefs, place.key)}
-          style={buttonStyleFor(`stood:${place.key}`)}
-          selected={selectedName === place.name}
-          tiny={frame.tiny}
-          askActive={askActive}
-          warnCovered={warnCovered}
-          planned={Boolean(props.plannedNames?.has(place.name))}
-          onPress={view.press(place.name)}
-        />
-      ))}
     </>
   );
 }
@@ -306,7 +289,6 @@ MapLabelLayer.propTypes = {
     chips: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
     fallbackChips: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
     bigSeasItems: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
-    stood: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
     marked: PropTypes.arrayOf(PropTypes.shape({})),
     tiny: PropTypes.bool,
   }).isRequired,
@@ -322,7 +304,6 @@ MapLabelLayer.propTypes = {
     chipRefs: PropTypes.shape({}),
     aloneRefs: PropTypes.shape({}),
     seasRefs: PropTypes.shape({}),
-    stoodRefs: PropTypes.shape({}),
   }).isRequired,
   favourites: PropTypes.shape({
     status: PropTypes.string,

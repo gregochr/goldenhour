@@ -12,7 +12,7 @@ describe('the map view\'s empty lists', () => {
 
   // Shared frozen-in-practice defaults: a list that is not empty would show on screen as data.
   it.each([
-    'NO_STOOD_PLACES', 'EMPTY_ROWS', 'EMPTY_DATES', 'NO_BIG_SEAS', 'NO_HOT_TOPICS', 'NO_TOPIC_TYPES',
+    'EMPTY_ROWS', 'EMPTY_DATES', 'NO_BIG_SEAS', 'NO_HOT_TOPICS', 'NO_TOPIC_TYPES',
     'NO_TOPIC_CHIPS', 'NO_LOCKED_TOPIC_TYPES', 'NO_HW_TICKS', 'NO_ASK_PICKS', 'NO_PAST_WINDOWS',
   ])('%s is empty', (name) => {
     expect(constants[name]).toEqual([]);
