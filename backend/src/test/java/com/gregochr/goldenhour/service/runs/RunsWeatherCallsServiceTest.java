@@ -26,8 +26,8 @@ import static org.mockito.Mockito.when;
 /** The Weather calls figures. */
 class RunsWeatherCallsServiceTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-29T14:00:00Z");
-    private static final LocalDate TODAY = LocalDate.of(2026, 12, 29);
+    private static final Instant NOW = Instant.parse("2025-12-29T14:00:00Z");
+    private static final LocalDate TODAY = LocalDate.of(2025, 12, 29);
 
     private final OpenMeteoUsageStore store = mock(OpenMeteoUsageStore.class);
     private final RunsWeatherCallsService service =
@@ -195,14 +195,14 @@ class RunsWeatherCallsServiceTest {
     @Test
     @DisplayName("limit reached is today's first refusal, and each day carries its own")
     void limitReached() {
-        refused.put(TODAY, Instant.parse("2026-12-29T13:07:00Z"));
-        refused.put(TODAY.minusDays(1), Instant.parse("2026-12-28T21:00:00Z"));
+        refused.put(TODAY, Instant.parse("2025-12-29T13:07:00Z"));
+        refused.put(TODAY.minusDays(1), Instant.parse("2025-12-28T21:00:00Z"));
 
         RunWeatherCallsResponse response = serve("14", 2);
 
-        assertThat(response.limitReachedAt()).isEqualTo(Instant.parse("2026-12-29T13:07:00Z"));
+        assertThat(response.limitReachedAt()).isEqualTo(Instant.parse("2025-12-29T13:07:00Z"));
         assertThat(response.daily().get(response.daily().size() - 2).limitReachedAt())
-                .isEqualTo(Instant.parse("2026-12-28T21:00:00Z"));
+                .isEqualTo(Instant.parse("2025-12-28T21:00:00Z"));
         verify(store).read(TODAY.minusDays(14));
     }
 }

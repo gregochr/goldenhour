@@ -77,7 +77,8 @@ class LocationControllerTest extends AbstractControllerTest {
         entity.setSurfaceHeightLat(54.43);
         entity.setSurfaceHeightLon(-2.96);
         when(locationService.findAll()).thenReturn(List.of(entity));
-        when(locationService.add(any(AddLocationRequest.class))).thenReturn(entity);
+        when(locationService.add(argThat(request -> request != null && "Ambleside".equals(request.name())
+                && request.lat() == 54.43 && request.lon() == -2.96))).thenReturn(entity);
 
         mockMvc.perform(get("/api/locations"))
                 .andExpect(status().isOk())

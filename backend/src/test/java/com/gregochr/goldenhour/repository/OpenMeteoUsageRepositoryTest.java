@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest
 class OpenMeteoUsageRepositoryTest {
 
-    private static final LocalDate DAY = LocalDate.of(2026, 12, 29);
+    private static final LocalDate DAY = LocalDate.of(2025, 12, 29);
 
     @Autowired
     private OpenMeteoUsageRepository repository;

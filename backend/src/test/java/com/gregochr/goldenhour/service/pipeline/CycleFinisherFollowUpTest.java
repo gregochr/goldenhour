@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.pipeline;
 
+import org.mockito.ArgumentCaptor;
 import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.service.ask.AskReadyPrecompute;
 import org.junit.jupiter.api.DisplayName;
@@ -53,8 +54,11 @@ class CycleFinisherFollowUpTest {
 
         queued.getFirst().run();
 
-        order.verify(step).run(eq(5L), any());
+        ArgumentCaptor<Runnable> precompute = ArgumentCaptor.captor();
+        order.verify(step).run(eq(5L), precompute.capture());
         order.verify(step).end();
+        precompute.getValue().run();
+        verify(askReadyPrecompute).precompute(5L);
     }
 
     @Test

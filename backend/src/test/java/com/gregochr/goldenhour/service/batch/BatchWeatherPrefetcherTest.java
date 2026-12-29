@@ -1,12 +1,12 @@
 package com.gregochr.goldenhour.service.batch;
 
+import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
-import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.service.DirectionalSamplingGeometry;
 import com.gregochr.goldenhour.service.OpenMeteoClient;
@@ -419,9 +419,10 @@ class BatchWeatherPrefetcherTest {
         hourly.setTime(List.of("2026-06-21T00:00"));
         today.setHourly(hourly);
         CloudPointCache fetched = new CloudPointCache(Map.of("550_-15", today));
-        when(openMeteoService.prefetchCloudBatch(anyList(), anyList(), any())).thenReturn(fetched);
+        Consumer<PrefetchCall> sink = call -> { };
+        when(openMeteoService.prefetchCloudBatch(List.of(), List.of(), sink)).thenReturn(fetched);
 
-        CloudPointCache returned = prefetcher.prefetchBatchCloudPoints(List.of(), Map.of(), call -> { });
+        CloudPointCache returned = prefetcher.prefetchBatchCloudPoints(List.of(), Map.of(), sink);
 
         assertThat(returned).isSameAs(fetched);
         assertThat(cloudCache.get("550_-15")).containsSame(today);

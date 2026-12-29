@@ -1,5 +1,13 @@
 package com.gregochr.goldenhour.service.pipeline;
 
+import java.util.Arrays;
+import org.mockito.ArgumentCaptor;
+import com.gregochr.goldenhour.service.batch.IntradayEligibilityPolicy;
+import com.gregochr.goldenhour.service.batch.NightlyEligibilityPolicy;
+import com.gregochr.goldenhour.service.batch.IntradayCandidateCollectionStrategy;
+import com.gregochr.goldenhour.service.batch.NightlyCandidateCollectionStrategy;
+import com.gregochr.goldenhour.service.batch.EligibilityPolicy;
+import com.gregochr.goldenhour.service.batch.CandidateCollectionStrategy;
 import com.gregochr.goldenhour.entity.AstroConditionsEntity;
 import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.JobRunEntity;
@@ -54,16 +62,17 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.isA;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -75,8 +84,10 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PipelineOrchestratorAstroTest {
 
-    private static final Instant T0 = Instant.parse("2026-12-29T13:00:00Z");
-    private static final LocalDate TONIGHT = LocalDate.of(2026, 12, 29);
+    private static final Instant T0 = Instant.parse("2025-12-29T13:00:00Z");
+    private static final LocalDate TONIGHT = LocalDate.of(2025, 12, 29);
+    private static final List<LocalDate> NIGHTS = List.of(TONIGHT, TONIGHT.plusDays(1));
+    private static final Instant DAY_START = Instant.parse("2025-12-29T00:00:00Z");
     private static final Long RUN_ID = 42L;
 
     @Mock
@@ -122,28 +133,6 @@ class PipelineOrchestratorAstroTest {
     @BeforeEach
     void setUp() {
         cache.put(RecentForecastCache.cellKey(place), forecast());
-        lenient().when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(List.of(place));
-        for (LocalDate date : List.of(TONIGHT, TONIGHT.plusDays(1))) {
-            lenient().when(solarService.nauticalDuskUtc(anyDouble(), anyDouble(), eq(date)))
-                    .thenReturn(date.atTime(17, 20));
-            lenient().when(solarService.nauticalDawnUtc(anyDouble(), anyDouble(), eq(date.plusDays(1))))
-                    .thenReturn(date.plusDays(1).atTime(7, 10));
-        }
-        lenient().when(lunarCalculator.calculate(any(), anyDouble(), anyDouble()))
-                .thenReturn(new LunarPosition(-10, 180.0, 20, LunarPhase.WAXING_CRESCENT, 384400));
-        lenient().when(nightSelector.currentNightDate()).thenReturn(TONIGHT);
-        lenient().when(jobRunService.startRun(eq(RunType.WEATHER), eq(false), any(), any(), eq(RUN_ID)))
-                .thenReturn(JobRunEntity.builder().id(9L).build());
-
-        PipelineRunEntity run = run(CycleType.INTRADAY);
-        lenient().when(pipelineRunService.startRun(CycleType.INTRADAY)).thenReturn(run);
-        lenient().when(pipelineRunService.findById(RUN_ID)).thenReturn(Optional.of(run));
-        lenient().when(forecastBatchRepository.findByPipelineRunId(RUN_ID)).thenReturn(List.of());
-        lenient().when(batchRetryService.selectFailures(any())).thenReturn(RetrySelection.none(5));
-        lenient().when(scheduledBatchEvaluationService.submitForecastBatchForPipelineRun(
-                any(), any(), any(), anyBoolean(), any()))
-                .thenReturn(ForecastBatchSubmissionOutcome.ran(new BatchSubmissionSummary(0, 0, List.of())));
-
         AstroConditionsService scorer = new AstroConditionsService(openMeteoClient, solarService, lunarCalculator,
                 locationRepository, astroRepository, cache);
         AstroCycleCoverage coverage = new AstroCycleCoverage(pipelineRunRepository, astroRepository,
@@ -151,6 +140,45 @@ class PipelineOrchestratorAstroTest {
         nightAnswer = new AfternoonNightAnswer(coverage);
         job = new AstroConditionsRefreshJob(scorer, nightSelector, jobRunService, mock(DynamicSchedulerService.class),
                 askReadyPrecompute, clock, coverage, nightAnswer);
+    }
+
+    /** A cycle of a type that submits nothing and whose briefing and run writes are the mocks'. */
+    private void stubCycle(CycleType type, Class<? extends CandidateCollectionStrategy> strategy,
+            EligibilityPolicy policy) {
+        PipelineRunEntity run = run(type);
+        when(pipelineRunService.startRun(type)).thenReturn(run);
+        when(pipelineRunService.findById(RUN_ID)).thenReturn(Optional.of(run));
+        // The last argument is the orchestrator's own between-steps hook, which a test cannot name.
+        when(scheduledBatchEvaluationService.submitForecastBatchForPipelineRun(
+                eq(RUN_ID), isA(strategy), eq(policy), eq(type != CycleType.NIGHTLY), any()))
+                .thenReturn(ForecastBatchSubmissionOutcome.ran(new BatchSubmissionSummary(0, 0, List.of())));
+        when(batchRetryService.selectFailures(RUN_ID)).thenReturn(RetrySelection.none(5));
+    }
+
+    private void stubIntradayCycle() {
+        stubCycle(CycleType.INTRADAY, IntradayCandidateCollectionStrategy.class, IntradayEligibilityPolicy.INSTANCE);
+    }
+
+    /** What scoring both nights for the one place reads. */
+    private void stubScoring() {
+        when(nightSelector.currentNightDate()).thenReturn(TONIGHT);
+        when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(List.of(place));
+        for (LocalDate date : NIGHTS) {
+            when(solarService.nauticalDuskUtc(54.776, -1.575, date)).thenReturn(date.atTime(17, 20));
+            when(solarService.nauticalDawnUtc(54.776, -1.575, date.plusDays(1)))
+                    .thenReturn(date.plusDays(1).atTime(7, 10));
+            when(lunarCalculator.calculate(date.plusDays(1).atTime(0, 15).atZone(ZoneOffset.UTC), 54.7, -2.1))
+                    .thenReturn(new LunarPosition(-10, 180.0, 20, LunarPhase.WAXING_CRESCENT, 384400));
+        }
+    }
+
+    /** One row for each of the two nights, for the one place. */
+    private void verifyBothNightsSaved(InOrder order) {
+        ArgumentCaptor<List<AstroConditionsEntity>> rows = ArgumentCaptor.captor();
+        order.verify(astroRepository).saveAll(rows.capture());
+        assertThat(rows.getValue())
+                .extracting(row -> row.getLocation().getId(), AstroConditionsEntity::getForecastDate)
+                .containsExactlyInAnyOrder(tuple(1L, TONIGHT), tuple(1L, TONIGHT.plusDays(1)));
     }
 
     private static PipelineRunEntity run(CycleType type) {
@@ -188,28 +216,33 @@ class PipelineOrchestratorAstroTest {
     @Test
     @DisplayName("a normal day: no astro forecast request, one Ask precompute, and the fallback stands down")
     void normalDay() {
+        stubIntradayCycle();
+        stubScoring();
+        when(jobRunService.startRun(eq(RunType.WEATHER), eq(false), isNull(), isNull(), eq(RUN_ID)))
+                .thenReturn(JobRunEntity.builder().id(9L).build());
+
         orchestrator().runIntradayCycle();
 
         InOrder order = inOrder(briefingService, pipelineRunService, astroRepository, askReadyPrecompute);
         order.verify(briefingService).refreshBriefing(RUN_ID);
         order.verify(pipelineRunService).completeRun(RUN_ID);
-        order.verify(astroRepository).saveAll(org.mockito.ArgumentMatchers.<List<AstroConditionsEntity>>any());
+        verifyBothNightsSaved(order);
         order.verify(askReadyPrecompute).precompute(RUN_ID);
 
-        when(pipelineRunRepository.findLatestTriggerTime(eq(CycleType.INTRADAY), any()))
+        when(pipelineRunRepository.findLatestTriggerTime(CycleType.INTRADAY, DAY_START))
                 .thenReturn(Optional.of(T0));
-        when(astroRepository.countFresh(any(), eq(T0))).thenReturn(2L);
+        when(astroRepository.countFresh(NIGHTS, T0)).thenReturn(2L);
         SchedulerFireOutcome.capture(() -> job.run(false));
 
         verifyNoInteractions(openMeteoClient);
-        verify(askReadyPrecompute, times(1)).precompute(any());
-        verify(askReadyPrecompute, never()).precompute(any(), any());
-        verify(askReadyPrecompute, never()).precomputeOnDemand(any());
+        // The one precompute verified above is all Ask was asked, on any route.
+        verifyNoMoreInteractions(askReadyPrecompute);
     }
 
     @Test
     @DisplayName("a failed briefing scores nothing in the cycle; the fallback then fetches, scores and asks")
     void failedCycleIsCoveredByTheFallback() {
+        stubIntradayCycle();
         doThrow(new IllegalStateException("briefing down")).when(briefingService).refreshBriefing(RUN_ID);
 
         orchestrator().runIntradayCycle();
@@ -217,23 +250,23 @@ class PipelineOrchestratorAstroTest {
         verifyNoInteractions(astroRepository, askReadyPrecompute);
         verify(pipelineRunService).failPhase(RUN_ID, PipelinePhase.BRIEFING, "briefing down");
 
-        when(pipelineRunRepository.findLatestTriggerTime(eq(CycleType.INTRADAY), any()))
+        when(pipelineRunRepository.findLatestTriggerTime(CycleType.INTRADAY, DAY_START))
                 .thenReturn(Optional.of(T0));
-        when(openMeteoClient.fetchForecastBatch(any())).thenReturn(List.of(forecast()));
+        stubScoring();
+        when(openMeteoClient.fetchForecastBatch(argThat(asked -> asked != null
+                && Arrays.deepEquals(asked.toArray(), new double[][] {{54.7, -2.1}}))))
+                .thenReturn(List.of(forecast()));
         when(jobRunService.startRun(RunType.WEATHER, false, null)).thenReturn(JobRunEntity.builder().id(10L).build());
 
         job.run(false);
 
-        verify(openMeteoClient).fetchForecastBatch(any());
-        verify(astroRepository).saveAll(org.mockito.ArgumentMatchers.<List<AstroConditionsEntity>>any());
+        verifyBothNightsSaved(inOrder(astroRepository));
     }
 
     @Test
     @DisplayName("the overnight cycle does not run astro conditions")
     void overnightCycleRunsNoAstro() {
-        PipelineRunEntity nightly = run(CycleType.NIGHTLY);
-        when(pipelineRunService.startRun(CycleType.NIGHTLY)).thenReturn(nightly);
-        when(pipelineRunService.findById(RUN_ID)).thenReturn(Optional.of(nightly));
+        stubCycle(CycleType.NIGHTLY, NightlyCandidateCollectionStrategy.class, NightlyEligibilityPolicy.INSTANCE);
 
         orchestrator().runNightlyCycle();
 

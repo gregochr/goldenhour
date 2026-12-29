@@ -32,7 +32,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 /** Every route a daily-limit refusal can arrive by records it, and no other failure does. */
 class OpenMeteoRefusalRecordTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-29T21:07:00Z");
+    private static final Instant NOW = Instant.parse("2025-12-29T21:07:00Z");
     private static final String DAILY = "{\"error\":true,\"reason\":\"Daily API request limit exceeded.\"}";
     private static final String MINUTELY = "{\"error\":true,\"reason\":\"Minutely API request limit exceeded.\"}";
 

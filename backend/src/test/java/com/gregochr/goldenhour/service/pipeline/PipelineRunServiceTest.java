@@ -24,6 +24,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -358,7 +359,8 @@ class PipelineRunServiceTest {
         List<CycleType> told = new java.util.ArrayList<>();
         service.setEndedEarlyListener(told::add);
         when(runRepository.findById(RUN_ID)).thenReturn(Optional.of(intradayRun()));
-        when(runRepository.save(any(PipelineRunEntity.class))).thenReturn(intradayRun());
+        when(runRepository.save(argThat(saved -> saved != null && saved.getCycleType() == CycleType.INTRADAY)))
+                .thenReturn(intradayRun());
 
         service.completeRun(RUN_ID);
         assertThat(told).isEmpty();

@@ -39,7 +39,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -577,7 +576,6 @@ class AstroConditionsRefreshJobTest {
     @Test
     @DisplayName("Run now scores fresh even when the cycle has already scored")
     void runNowAlwaysRuns() {
-        lenient().when(coverage.refreshedByCycle(NIGHTS)).thenReturn(Optional.of(526));
         stubRun(true);
         when(astroConditionsService.evaluateAndPersist(NIGHTS)).thenReturn(4);
 

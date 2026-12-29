@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service.pipeline;
 
+import java.util.function.Consumer;
+import org.mockito.ArgumentCaptor;
 import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.service.AfternoonNightAnswer;
 import com.gregochr.goldenhour.service.AstroConditionsRefreshJob;
@@ -21,7 +23,6 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -50,14 +51,15 @@ class CycleAstroTest {
     @Test
     @DisplayName("the precompute runs through the night answer, which is told the step is pending")
     void runsThePrecomputeThroughTheHolder() throws Exception {
+        Runnable ask = () -> steps.add("ask");
         doAnswer(call -> {
             call.<Runnable>getArgument(0).run();
             return null;
-        }).when(answer).answerWith(any());
+        }).when(answer).answerWith(ask);
         CycleAstro step = step();
 
         step.begin();
-        step.run(7L, () -> steps.add("ask"));
+        step.run(7L, ask);
 
         assertThat(steps).containsExactly("ask");
         verify(answer).followUpPending();
@@ -151,10 +153,15 @@ class CycleAstroTest {
         CycleFinisher finisher = mock(CycleFinisher.class);
         when(orchestrator.finisher()).thenReturn(finisher);
 
-        new CycleAstro(job, orchestrator, runs, answer).register();
+        CycleAstro step = new CycleAstro(job, orchestrator, runs, answer);
+        step.register();
 
-        verify(finisher).setAfternoonStep(any());
-        verify(runs).setEndedEarlyListener(any());
+        verify(finisher).setAfternoonStep(step);
+        ArgumentCaptor<Consumer<CycleType>> listener = ArgumentCaptor.captor();
+        verify(runs).setEndedEarlyListener(listener.capture());
+        when(answer.claim()).thenReturn(true);
+        listener.getValue().accept(CycleType.INTRADAY);
+        verify(job).refreshNightAnswer();
     }
 
     @Test

@@ -424,16 +424,16 @@ class AdminRunsControllerTest extends AbstractControllerTest {
     @DisplayName("GET /api/admin/runs/weather-calls serves the figures with ISO dates and times")
     void weatherCalls_ok() throws Exception {
         when(runsWeatherCallsService.weatherCalls("14")).thenReturn(new RunWeatherCallsResponse(14,
-                Instant.parse("2026-12-29T14:00:00Z"), 10_000, 12.5, null, null, null, null,
-                List.of(new RunWeatherCallsResponse.Day(LocalDate.of(2026, 12, 29), null, true, null, null, null)),
+                Instant.parse("2025-12-29T14:00:00Z"), 10_000, 12.5, null, null, null, null,
+                List.of(new RunWeatherCallsResponse.Day(LocalDate.of(2025, 12, 29), null, true, null, null, null)),
                 List.of()));
 
         mockMvc.perform(get("/api/admin/runs/weather-calls").param("days", "14"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.asOf").value("2026-12-29T14:00:00Z"))
+                .andExpect(jsonPath("$.asOf").value("2025-12-29T14:00:00Z"))
                 .andExpect(jsonPath("$.usedToday").value(12.5))
                 .andExpect(jsonPath("$.expectedByMidnight").value(org.hamcrest.Matchers.nullValue()))
-                .andExpect(jsonPath("$.daily[0].date").value("2026-12-29"))
+                .andExpect(jsonPath("$.daily[0].date").value("2025-12-29"))
                 .andExpect(jsonPath("$.daily[0].total").value(org.hamcrest.Matchers.nullValue()));
     }
 

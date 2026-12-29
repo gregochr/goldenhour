@@ -1,5 +1,13 @@
 package com.gregochr.goldenhour.service.pipeline;
 
+import com.gregochr.goldenhour.service.batch.EveningEligibilityPolicy;
+import com.gregochr.goldenhour.service.batch.IntradayEligibilityPolicy;
+import com.gregochr.goldenhour.service.batch.NightlyEligibilityPolicy;
+import com.gregochr.goldenhour.service.batch.EveningCandidateCollectionStrategy;
+import com.gregochr.goldenhour.service.batch.IntradayCandidateCollectionStrategy;
+import com.gregochr.goldenhour.service.batch.NightlyCandidateCollectionStrategy;
+import com.gregochr.goldenhour.service.batch.EligibilityPolicy;
+import com.gregochr.goldenhour.service.batch.CandidateCollectionStrategy;
 import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
@@ -29,9 +37,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import static org.mockito.ArgumentMatchers.isA;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -42,7 +50,7 @@ import static org.mockito.Mockito.when;
  */
 class PipelineOrchestratorUsageSourceTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-29T01:00:00Z");
+    private static final Instant NOW = Instant.parse("2025-12-29T01:00:00Z");
     private static final long RUN_ID = 7L;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -62,6 +70,22 @@ class PipelineOrchestratorUsageSourceTest {
         executor.shutdownNow();
     }
 
+    private static Class<? extends CandidateCollectionStrategy> strategyOf(CycleType type) {
+        return switch (type) {
+            case NIGHTLY -> NightlyCandidateCollectionStrategy.class;
+            case INTRADAY -> IntradayCandidateCollectionStrategy.class;
+            case EVENING -> EveningCandidateCollectionStrategy.class;
+        };
+    }
+
+    private static EligibilityPolicy policyOf(CycleType type) {
+        return switch (type) {
+            case NIGHTLY -> NightlyEligibilityPolicy.INSTANCE;
+            case INTRADAY -> IntradayEligibilityPolicy.INSTANCE;
+            case EVENING -> EveningEligibilityPolicy.INSTANCE;
+        };
+    }
+
     @ParameterizedTest
     @CsvSource({"NIGHTLY,OVERNIGHT", "INTRADAY,AFTERNOON", "EVENING,EVENING"})
     @DisplayName("submit and the tail are both counted to the cycle's source")
@@ -70,8 +94,10 @@ class PipelineOrchestratorUsageSourceTest {
         run.setId(RUN_ID);
         when(runs.startRun(type)).thenReturn(run);
         when(runs.findById(RUN_ID)).thenReturn(Optional.of(run));
-        when(retries.selectFailures(any())).thenReturn(RetrySelection.none(5));
-        when(batches.submitForecastBatchForPipelineRun(eq(RUN_ID), any(), any(), anyBoolean(), any()))
+        when(retries.selectFailures(RUN_ID)).thenReturn(RetrySelection.none(5));
+        // The last argument is the orchestrator's own between-steps hook, which a test cannot name.
+        when(batches.submitForecastBatchForPipelineRun(eq(RUN_ID), isA(strategyOf(type)), eq(policyOf(type)),
+                eq(type != CycleType.NIGHTLY), any()))
                 .thenAnswer(call -> {
                     seen.add("submit " + OpenMeteoSource.current());
                     return ForecastBatchSubmissionOutcome.ran(new BatchSubmissionSummary(0, 0, List.of()));

@@ -32,9 +32,9 @@ import static org.mockito.Mockito.when;
 /** The buffer, its once-a-minute write and what a restart reads back. */
 class OpenMeteoUsageStoreTest {
 
-    private static final LocalDate DAY = LocalDate.of(2026, 12, 29);
+    private static final LocalDate DAY = LocalDate.of(2025, 12, 29);
 
-    private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-29T12:00:00Z"));
+    private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2025-12-29T12:00:00Z"));
     private final java.time.Clock clock = new java.time.Clock() {
         @Override
         public ZoneId getZone() {
@@ -210,9 +210,9 @@ class OpenMeteoUsageStoreTest {
     @Test
     @DisplayName("each call is stored under the UTC day it was made, across midnight")
     void utcMidnight() {
-        now.set(Instant.parse("2026-12-29T23:59:59Z"));
+        now.set(Instant.parse("2025-12-29T23:59:59Z"));
         usage.record(3, 1, 1);
-        now.set(Instant.parse("2026-12-30T00:00:01Z"));
+        now.set(Instant.parse("2025-12-30T00:00:01Z"));
         usage.record(2, 1, 1);
 
         store.flush();
@@ -286,12 +286,12 @@ class OpenMeteoUsageStoreTest {
     void firstRefusalOnly() {
         usage.recordDailyLimit();
         store.flush();
-        now.set(Instant.parse("2026-12-29T22:00:00Z"));
+        now.set(Instant.parse("2025-12-29T22:00:00Z"));
         usage.recordDailyLimit();
         store.flush();
 
         assertThat(limits).extracting(OpenMeteoDailyLimitEntity::getFirstRefusedAt)
-                .containsExactly(LocalDateTime.parse("2026-12-29T12:00:00"));
+                .containsExactly(LocalDateTime.parse("2025-12-29T12:00:00"));
     }
 
     @Test
@@ -333,16 +333,16 @@ class OpenMeteoUsageStoreTest {
     @Test
     @DisplayName("a read serves stored refusals, and leaves buffered days before the range out of the totals")
     void readBoundaries() {
-        limits.add(new OpenMeteoDailyLimitEntity(DAY, LocalDateTime.parse("2026-12-29T09:30:00")));
+        limits.add(new OpenMeteoDailyLimitEntity(DAY, LocalDateTime.parse("2025-12-29T09:30:00")));
         rows.add(new OpenMeteoUsageEntity(DAY.minusDays(1), "snow", new BigDecimal("290.0")));
-        now.set(Instant.parse("2026-12-27T12:00:00Z"));
+        now.set(Instant.parse("2025-12-27T12:00:00Z"));
         usage.record(1, 1, 1);
 
         OpenMeteoUsageStore.Figures figures = store.read(DAY);
 
         assertThat(figures.totals()).isEmpty();
         assertThat(figures.firstDay()).isEqualTo(DAY.minusDays(2));
-        assertThat(figures.refusedAt()).containsEntry(DAY, Instant.parse("2026-12-29T09:30:00Z"));
+        assertThat(figures.refusedAt()).containsEntry(DAY, Instant.parse("2025-12-29T09:30:00Z"));
     }
 
     @Test

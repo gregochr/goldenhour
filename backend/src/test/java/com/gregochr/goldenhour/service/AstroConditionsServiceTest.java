@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import java.util.Arrays;
 import com.gregochr.goldenhour.entity.AstroConditionsEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
@@ -27,18 +28,19 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -1057,7 +1059,10 @@ class AstroConditionsServiceTest {
     @DisplayName("Reusing the afternoon cycle's forecasts")
     class ReusingCycleForecasts {
 
-        private final LocalDate night = LocalDate.of(2026, 12, 29);
+        private final double[] firstAt = {54.70, -2.10};
+        private final double[] sameCellAt = {54.71, -2.11};
+        private final double[] otherAt = {55.00, -1.60};
+        private final LocalDate night = LocalDate.of(2025, 12, 29);
         private final List<LocalDate> nights = List.of(night);
         private final AtomicLong ticks = new AtomicLong();
         private final RecentForecastCache cache = new RecentForecastCache(ticks::get);
@@ -1070,14 +1075,21 @@ class AstroConditionsServiceTest {
         void setUp() {
             reusing = new AstroConditionsService(openMeteoClient, solarService, lunarCalculator,
                     locationRepository, astroConditionsRepository, cache);
-            lenient().when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue())
+            when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue())
                     .thenReturn(List.of(first, sameCell, otherCell));
-            lenient().when(solarService.nauticalDuskUtc(anyDouble(), anyDouble(), eq(night)))
+            when(solarService.nauticalDuskUtc(54.776, -1.575, night))
                     .thenReturn(night.atTime(17, 20));
-            lenient().when(solarService.nauticalDawnUtc(anyDouble(), anyDouble(), eq(night.plusDays(1))))
+            when(solarService.nauticalDawnUtc(54.776, -1.575, night.plusDays(1)))
                     .thenReturn(night.plusDays(1).atTime(7, 10));
-            lenient().when(lunarCalculator.calculate(any(), anyDouble(), anyDouble()))
-                    .thenReturn(lunarPosition(-10, 20, LunarPhase.WAXING_CRESCENT));
+        }
+
+        /** The moon, read at the window's midpoint, once for each scored place at its own coordinates. */
+        private void stubMoonFor(LocationEntity... scored) {
+            for (LocationEntity loc : scored) {
+                when(lunarCalculator.calculate(night.plusDays(1).atTime(0, 15).atZone(ZoneOffset.UTC),
+                        loc.getLat(), loc.getLon()))
+                        .thenReturn(lunarPosition(-10, 20, LunarPhase.WAXING_CRESCENT));
+            }
         }
 
         private LocationEntity inCell(long id, String name, double lat, double lon, double gridLat,
@@ -1090,6 +1102,11 @@ class AstroConditionsServiceTest {
             return loc;
         }
 
+        /** The request for exactly these points, in this order. */
+        private List<double[]> at(double[]... points) {
+            return argThat(asked -> asked != null && Arrays.deepEquals(asked.toArray(), points));
+        }
+
         private OpenMeteoForecastResponse night(int cloud) {
             return uniform(night.atTime(0, 0), 48, cloud);
         }
@@ -1097,6 +1114,7 @@ class AstroConditionsServiceTest {
         @Test
         @DisplayName("held cells are not fetched and every place in them is scored from the one forecast")
         void allHeld_noRequest() {
+            stubMoonFor(first, sameCell, otherCell);
             cache.put(RecentForecastCache.cellKey(first), night(10));
             cache.put(RecentForecastCache.cellKey(otherCell), night(90));
 
@@ -1111,8 +1129,9 @@ class AstroConditionsServiceTest {
         @Test
         @DisplayName("a cell the cycle did not hold is fetched once, at its first place")
         void partialCells_fetchOnlyTheMisses() {
+            stubMoonFor(first, sameCell, otherCell);
             cache.put(RecentForecastCache.cellKey(otherCell), night(90));
-            when(openMeteoClient.fetchForecastBatch(any())).thenReturn(List.of(night(30)));
+            when(openMeteoClient.fetchForecastBatch(at(firstAt))).thenReturn(List.of(night(30)));
 
             assertThat(reusing.evaluateAndPersistReusingCycle(nights)).isEqualTo(3);
 
@@ -1122,10 +1141,11 @@ class AstroConditionsServiceTest {
         @Test
         @DisplayName("an expired cache is fetched once per cell, not once per place")
         void expiredCache_oneRequestPerCell() {
+            stubMoonFor(first, sameCell, otherCell);
             cache.put(RecentForecastCache.cellKey(first), night(10));
             cache.put(RecentForecastCache.cellKey(otherCell), night(10));
             ticks.addAndGet(RecentForecastCache.TTL.plusSeconds(1).toNanos());
-            when(openMeteoClient.fetchForecastBatch(any())).thenReturn(List.of(night(30), night(40)));
+            when(openMeteoClient.fetchForecastBatch(at(firstAt, otherAt))).thenReturn(List.of(night(30), night(40)));
 
             assertThat(reusing.evaluateAndPersistReusingCycle(nights)).isEqualTo(3);
 
@@ -1135,13 +1155,14 @@ class AstroConditionsServiceTest {
         @Test
         @DisplayName("a held forecast lacking a variable in a night hour is fetched instead")
         void missingVariable_fetched() {
+            stubMoonFor(first, sameCell, otherCell);
             OpenMeteoForecastResponse lacking = night(10);
             List<Double> visibility = new ArrayList<>(lacking.getHourly().getVisibility());
             visibility.set(20, null);
             lacking.getHourly().setVisibility(visibility);
             cache.put(RecentForecastCache.cellKey(first), lacking);
             cache.put(RecentForecastCache.cellKey(otherCell), night(90));
-            when(openMeteoClient.fetchForecastBatch(any())).thenReturn(List.of(night(30)));
+            when(openMeteoClient.fetchForecastBatch(at(firstAt))).thenReturn(List.of(night(30)));
 
             reusing.evaluateAndPersistReusingCycle(nights);
 
@@ -1151,10 +1172,11 @@ class AstroConditionsServiceTest {
         @Test
         @DisplayName("a held forecast that does not reach the dawn is fetched instead")
         void tooShort_fetched() {
+            stubMoonFor(first, sameCell, otherCell);
             cache.put(RecentForecastCache.cellKey(first),
                     uniform(night.atTime(0, 0), 23, 10));
             cache.put(RecentForecastCache.cellKey(otherCell), night(90));
-            when(openMeteoClient.fetchForecastBatch(any())).thenReturn(List.of(night(30)));
+            when(openMeteoClient.fetchForecastBatch(at(firstAt))).thenReturn(List.of(night(30)));
 
             reusing.evaluateAndPersistReusingCycle(nights);
 
@@ -1164,8 +1186,9 @@ class AstroConditionsServiceTest {
         @Test
         @DisplayName("a failed fetch still scores the cells the cycle held")
         void fetchFailure_keepsHeldCells() {
+            stubMoonFor(otherCell);
             cache.put(RecentForecastCache.cellKey(otherCell), night(90));
-            when(openMeteoClient.fetchForecastBatch(any())).thenThrow(new IllegalStateException("429"));
+            when(openMeteoClient.fetchForecastBatch(at(firstAt))).thenThrow(new IllegalStateException("429"));
 
             assertThat(reusing.evaluateAndPersistReusingCycle(nights)).isEqualTo(1);
         }
@@ -1173,9 +1196,10 @@ class AstroConditionsServiceTest {
         @Test
         @DisplayName("Run now's route never reads the held forecasts")
         void freshRouteIgnoresCache() {
+            stubMoonFor(first, sameCell, otherCell);
             cache.put(RecentForecastCache.cellKey(first), night(10));
             cache.put(RecentForecastCache.cellKey(otherCell), night(10));
-            when(openMeteoClient.fetchForecastBatch(any()))
+            when(openMeteoClient.fetchForecastBatch(at(firstAt, sameCellAt, otherAt)))
                     .thenReturn(List.of(night(30), night(30), night(30)));
 
             reusing.evaluateAndPersist(nights);
