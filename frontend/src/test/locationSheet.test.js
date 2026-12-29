@@ -620,7 +620,7 @@ describe('buildScoreIndex', () => {
     ]);
     expect(lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNSET'))
       .toEqual({
-        rating: 5, displayVerdict: null, summary: 'Here.', fierySky: null, goldenHour: null, evaluatedAt: null, evaluationModel: null,
+        rating: 5, displayVerdict: null, triageReason: null, summary: 'Here.', fierySky: null, goldenHour: null, evaluatedAt: null, evaluationModel: null,
         goldenHourStart: null, goldenHourEnd: null, blueHourStart: null, blueHourEnd: null,
       });
   });

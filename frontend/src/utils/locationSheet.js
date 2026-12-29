@@ -4,6 +4,7 @@ import { GLANCE_MINUTES } from './planningArea.js';
 import { leaveByParts, setupMinutesFor } from './leaveBy.js';
 import { SLOT_VERDICT_LABEL } from './windowFirstCards.js';
 import { formatDate } from './intlFormat.js';
+import { triageReasonOf } from './standDown.js';
 
 export { windowsOf };
 
@@ -433,8 +434,11 @@ export function slotVerdictOf(score, slot) {
  * instead of one hardcoded phrase. Fail-soft: a legacy row with no field, or a non-string, is null,
  * which reads "Not scored yet" as before.
  *
+ * <p>And the row's served {@code triageReason} (near-term-cloud-line-plan.md §2), a string or null, normalised by
+ * {@link triageReasonOf}: the place card's stand-down sentence reads it from this row and no other.
+ *
  * @returns {{byId: Map<string, object>, byName: Map<string, object>}} valued
- *          {@code {rating, displayVerdict, summary, fierySky, goldenHour, goldenHourStart,
+ *          {@code {rating, displayVerdict, triageReason, summary, fierySky, goldenHour, goldenHourStart,
  *          goldenHourEnd, blueHourStart, blueHourEnd}}
  */
 export function buildScoreIndex(scoreRows) {
@@ -455,6 +459,7 @@ export function buildScoreIndex(scoreRows) {
       displayVerdict: typeof row.displayVerdict === 'string' && row.displayVerdict !== ''
         ? row.displayVerdict
         : null,
+      triageReason: triageReasonOf(row),
       summary,
       fierySky,
       goldenHour,

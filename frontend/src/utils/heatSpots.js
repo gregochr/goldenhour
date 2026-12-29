@@ -32,6 +32,7 @@
 import { isSkyPromptCandidate } from './locationTypes.js';
 import { windowKey } from './windowKeys.js';
 import { spotPassesReach } from './reachLens.js';
+import { hasTriageReason, triageReasonOf } from './standDown.js';
 
 /** Ratings are 1–5; the backend's {@code RatingValidator} bounds them and so does this. */
 const MIN_RATING = 1;
@@ -71,30 +72,6 @@ function validRating(rating) {
  */
 function coord(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-/** A score row's weather stand-down: a non-blank {@code triageReason}, served as a string or an object. */
-function hasTriageReason(row) {
-  const reason = row.triageReason;
-  if (reason == null) return false;
-  return typeof reason === 'string' ? reason.trim() !== '' : true;
-}
-
-/**
- * The stand-down reason a row carries, normalised the way {@link hasTriageReason} reads it: a
- * string trimmed, or an object's {@code name} / {@code reason} field. A reason that is present but
- * unreadable (an object with neither) is {@code GENERIC}, the served enum's own catch-all, so a
- * stood place never loses its reason to a shape. Null when the row is not a stand-down at all.
- *
- * @param {object} row a score row
- * @returns {?string} the reason (e.g. {@code HIGH_CLOUD}), or null
- */
-function triageReasonOf(row) {
-  if (!hasTriageReason(row)) return null;
-  const raw = row.triageReason;
-  if (typeof raw === 'string') return raw.trim();
-  const named = raw.name ?? raw.reason;
-  return typeof named === 'string' && named.trim() !== '' ? named.trim() : 'GENERIC';
 }
 
 /**

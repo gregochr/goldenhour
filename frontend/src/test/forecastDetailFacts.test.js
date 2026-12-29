@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  detailBadges, generatedFooter, isDustEnhanced, mistBadgeOf, risingTideOf,
+  checkedStamp, detailBadges, isDustEnhanced, mistBadgeOf, risingTideOf,
 } from '../utils/forecastDetailFacts.js';
 
 const PRO = { eventType: 'SUNSET', isPro: true };
@@ -186,7 +186,7 @@ describe('detailBadges', () => {
 });
 
 /** The rows the sheet draws from a forecast row and, when given, a briefing slot, as printed lines. */
-describe('tide-light-pro: the rising-tide badge and the tide triage reason', () => {
+describe('tide-light-pro: the rising-tide badge', () => {
   const RISING = { nextHighTideTime: '2026-08-14T20:30:00', solarEventTime: '2026-08-14T20:10:00' };
   // ADMIN reaches these functions with the same isPro flag as PRO (Admin includes Pro).
   const PRO_LIKE = [['PRO', PRO], ['ADMIN', { eventType: 'SUNSET', isPro: true }]];
@@ -199,72 +199,16 @@ describe('tide-light-pro: the rising-tide badge and the tide triage reason', () 
     expect(keys(detailBadges(RISING, LITE))).not.toContain('rising-tide');
   });
 
-  const run = { forecastRunAt: '2026-08-14T05:00:00', triageReason: 'TIDE_MISALIGNED' };
-
-  it.each(PRO_LIKE)('keeps the tide wording in the triage footer for %s', (_n, ctx) => {
-    expect(generatedFooter(run, null, false, ctx.isPro))
-      .toContain('tide not aligned with location preference');
-  });
-
-  it('defaults to the Pro reading when no tier is passed', () => {
-    expect(generatedFooter(run, null)).toContain('tide not aligned');
-  });
-
-  it('gives a Lite reader the generic not-evaluated line for a tide stand-down', () => {
-    const footer = generatedFooter(run, null, false, false);
-    expect(footer).toBe('Forecast generated: 14 Aug 2026 06:00 '
-      + '(not evaluated by Claude due to regional conditions predicted poor)');
-    expect(footer).not.toMatch(/tide/i);
-  });
-
-  it('leaves a Lite reader\'s other triage reasons alone', () => {
-    expect(generatedFooter({ ...run, triageReason: 'PRECIPITATION' }, null, false, false))
-      .toContain('active precipitation forecast at event time');
-  });
 });
 
-describe('generatedFooter', () => {
-  const forecast = { forecastRunAt: '2026-08-14T05:00:00' };
+describe('checkedStamp', () => {
+  it('says when the forecast was checked, with no model and no reason', () => {
+    const run = { forecastRunAt: '2026-08-14T05:00:00', triageReason: 'TIDE_MISALIGNED' };
+    expect(checkedStamp(run)).toBe('Forecast checked 14 Aug 2026 06:00');
+  });
 
   it('is null without a run time', () => {
-    expect(generatedFooter({}, null)).toBeNull();
-    expect(generatedFooter(null, null)).toBeNull();
-  });
-
-  it('names the model, except for the wildlife placeholder', () => {
-    expect(generatedFooter(forecast, null)).toBe('Forecast generated: 14 Aug 2026 06:00');
-    expect(generatedFooter(forecast, { evaluationModel: 'HAIKU' }))
-      .toBe('Forecast generated: 14 Aug 2026 06:00 by Haiku 4.5');
-    expect(generatedFooter(forecast, { evaluationModel: 'WILDLIFE' }))
-      .toBe('Forecast generated: 14 Aug 2026 06:00');
-  });
-
-  it('dates nothing when the figures above it are the briefing slot\'s', () => {
-    expect(generatedFooter(forecast, { evaluationModel: 'HAIKU' }, false, true, true)).toBeNull();
-    expect(generatedFooter(forecast, null, true, true, true)).toBeNull();
-  });
-
-  it('names the run that stood the row down, with no model, over the slot\'s figures', () => {
-    const triaged = { ...forecast, triageReason: 'PRECIPITATION' };
-    expect(generatedFooter(triaged, { evaluationModel: 'HAIKU' }, false, true, true)).toBe(
-      'Not evaluated by Claude in the 14 Aug 2026 06:00 forecast run, due to '
-      + 'active precipitation forecast at event time',
-    );
-    expect(generatedFooter(triaged, null, true, true, true)).toBeNull();
-    expect(generatedFooter({ ...forecast, triageReason: 'TIDE_MISALIGNED' }, null, false, false, true)).toBe(
-      'Not evaluated by Claude in the 14 Aug 2026 06:00 forecast run, due to regional conditions predicted poor',
-    );
-  });
-
-  it('says a triaged row was not evaluated by Claude, unless a live rating outranks it', () => {
-    const triaged = { ...forecast, triageReason: 'PRECIPITATION' };
-    expect(generatedFooter(triaged, { evaluationModel: 'HAIKU' })).toBe(
-      'Forecast generated: 14 Aug 2026 06:00 (Haiku 4.5 run, but not evaluated by Claude due to '
-      + 'active precipitation forecast at event time)',
-    );
-    expect(generatedFooter({ ...forecast, triageReason: 'NEW_REASON' }, null))
-      .toContain('regional conditions predicted poor');
-    expect(generatedFooter(triaged, { evaluationModel: 'HAIKU' }, true))
-      .toBe('Forecast generated: 14 Aug 2026 06:00 by Haiku 4.5');
+    expect(checkedStamp({})).toBeNull();
+    expect(checkedStamp(null)).toBeNull();
   });
 });

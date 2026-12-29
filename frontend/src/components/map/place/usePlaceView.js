@@ -6,8 +6,12 @@ import {
 import { windowKey } from '../../../utils/windowKeys.js';
 import { appNow } from '../../../utils/rewind.js';
 import { firstViewLine } from '../../../utils/movedWords.js';
+import { standDownSentence } from '../../../utils/standDown.js';
 
 const NO_REASONS = { ownReason: null, regionReason: null, region: null };
+
+/** Places under a canopy or carpet: overcast suits them, so triage's sky reason is not said of them. */
+const NO_SENTENCE_TYPES = ['WOODLAND', 'BLUEBELL'];
 
 /** `pendingNightRowIds`' default: one shared empty set rather than a fresh one per render. */
 const NO_PENDING_ROWS = new Set();
@@ -61,6 +65,18 @@ function headline(props, { isHide, away, scoreEntry, slotEntry }) {
     retrying: props.ratingRetrying,
     unratedWord: unratedWordFor(event, scoreEntry, slotEntry),
   });
+}
+
+/**
+ * Why this place is stood down, in a sentence: only where the SCORE row itself says {@code STAND_DOWN} and the card's
+ * verdict is that unrated word, on a solar window still to come. A travel day has no score row; a rated, hide, outside
+ * or unanswered window is not the {@code word} state.
+ */
+function standDownWhy({ event, location }, verdict, scoreEntry) {
+  if (event?.kind !== 'solar' || event.past || verdict?.state !== 'word') return null;
+  if (scoreEntry?.displayVerdict !== 'STAND_DOWN') return null;
+  if ([location.locationType ?? []].flat().some((t) => NO_SENTENCE_TYPES.includes(t))) return null;
+  return standDownSentence(scoreEntry.triageReason);
 }
 
 /**
@@ -173,6 +189,7 @@ export function placeView(rawProps) {
     isHide,
     away,
     verdict: headlineWords(verdict, props, entries),
+    standDownWhy: standDownWhy(props, verdict, entries.scoreEntry),
     isPro: gates.isPro,
     scoresLocked: gates.locked,
     cells: event && !isDay ? cellsFor(props, verdict, isHide) : [],
