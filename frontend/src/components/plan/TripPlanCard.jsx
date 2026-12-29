@@ -5,7 +5,7 @@ import { graphName } from '../../utils/movedGraph.js';
 import { cardHistory } from '../../utils/tripPlanPageWords.js';
 
 /** The pill, or the words for a place with no star. */
-const STATE_WORDS = { NOT_RATED: 'Not rated', STOOD_DOWN: 'Stood down', UNAVAILABLE: 'No longer available' };
+const STATE_WORDS = { NOT_RATED: 'Not rated', STOOD_DOWN: 'Poor', UNAVAILABLE: 'No longer available' };
 
 /**
  * One place on the plan page: its name and the map's verdict pill (with the Standout mark at 5), how the forecast has

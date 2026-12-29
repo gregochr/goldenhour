@@ -37,8 +37,7 @@ const EVERY_ROW = [
   `          i.wf-filters-dot.wf-filters-dot-key [aria-hidden=true style=background: rgb(255, 165, 68);]`,
   `      div.wf-filters-admin-row`,
   `        span.wf-filters-admin-tag ["Admin"]`,
-  `        button.wf-filters-chip-btn [data-testid=star-filter-standdown type=button title=Show stand-down locations] ["— stand-down"]`,
-  `          span.wf-legend-swatch.wf-legend-swatch-standdown [aria-hidden=true]`,
+  `        button.wf-filters-chip-btn [data-testid=star-filter-standdown type=button title=Show ruled out locations] ["— ruled out"]`,
   `        button.wf-filters-chip-btn [data-testid=star-filter-unrated type=button title=Toggle locations with no evaluation] ["? unknown"]`,
   `          span.wf-filters-dot [aria-hidden=true style=width: 8px; height: 8px; background-color: transparent; border: 1px dashed var(--color-ink-3);]`,
   `    div.wf-filters-row`,
@@ -207,10 +206,10 @@ describe('FiltersPopover — rows by role and state', () => {
   });
 
   it.each([
-    [false, false, 'Show stand-down locations', 'wf-filters-chip-btn', true],
-    [true, false, 'Hide stand-down locations', 'wf-filters-chip-btn on', true],
-    [false, true, 'No stand-down locations in view', 'wf-filters-chip-btn disabled', false],
-    [true, true, 'No stand-down locations in view', 'wf-filters-chip-btn on disabled', false],
+    [false, false, 'Show ruled out locations', 'wf-filters-chip-btn', true],
+    [true, false, 'Hide ruled out locations', 'wf-filters-chip-btn on', true],
+    [false, true, 'No ruled out locations in view', 'wf-filters-chip-btn disabled', false],
+    [true, true, 'No ruled out locations in view', 'wf-filters-chip-btn on disabled', false],
   ])('stand-down on=%s empty=%s', (on, empty, title, cls, enabled) => {
     show({ role: 'ADMIN', showAdminRow: true, showStandDown: on, hasStandDown: !empty });
     const button = screen.getByTestId('star-filter-standdown');

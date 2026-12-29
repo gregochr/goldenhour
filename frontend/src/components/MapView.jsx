@@ -791,9 +791,9 @@ function MapView(props) {
   const { bounds, sunriseAzimuth, sunsetAzimuth } = buildMarkerGeometry({ locations, selectedLoc, date });
 
   const {
-    scopeOwnCount, standFooterCount, countsSecondLine,
+    scopeOwnCount, countsSecondLine,
   } = buildScopeCounts({
-    heatOffered, heatArea, heat, activeStates, standGround,
+    heatOffered, heatArea, heat, activeStates,
   });
 
   // The Tide strip's model and its two clock times: `utils/mapTideStripView.js`.
@@ -1025,7 +1025,7 @@ function MapView(props) {
   escapeCloseRef.current = closeInnerLayer;
   const legendCountsProps = buildLegendCountsProps({
     activeMapEvent, bigSeasChips, filterActiveCountWithDoor, noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
-    standFooterCount, countsSecondLine,
+    countsSecondLine,
   });
   // What each child of the screen is handed, one builder each beside the component it feeds (`components/map/`).
   const canvasProps = buildMapCanvasProps({

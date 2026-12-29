@@ -15,7 +15,7 @@ const palette = paletteFor('dark');
 /**
  * `heatField.js` is the public face of the heat field's four modules (code-quality plan, Phase 3):
  * every importer, and every test, reaches the field through it. This pins its API so a split can
- * never quietly drop a name, and the four wrappers that keep the long-standing six-argument
+ * never quietly drop a name, and the three wrappers that keep the long-standing six-argument
  * signatures.
  */
 
@@ -24,8 +24,7 @@ const stub = installCanvasStub((c) => ({ stroke: c.strokeStyle, fill: c.fillStyl
 /** Every name `heatField.js` exported before it was split. */
 const PUBLIC_API = [
   'BBOX', 'REACH_DESAT', 'REACH_FADE', 'aspect', 'bbox', 'centroid', 'clamp', 'contourLines', 'coverageGrid',
-  'drawGeo', 'drawTiles', 'field', 'fit', 'land', 'latLngBounds', 'load', 'paint', 'paintOutline',
-  'paintStandDown', 'paintUnknown', 'paintVeil', 'planOutsidePicks', 'proj', 'radiusFor', 'rgb',
+  'drawGeo', 'drawTiles', 'field', 'fit', 'land', 'latLngBounds', 'load', 'paint', 'paintOutline', 'paintUnknown', 'paintVeil', 'planOutsidePicks', 'proj', 'radiusFor', 'rgb',
   'unknownMask',
 ];
 
@@ -61,7 +60,6 @@ describe('heatField.js public API', () => {
 
   it('keeps the six-argument signatures its callers use', () => {
     expect(barrel.paintUnknown).toHaveLength(6);
-    expect(barrel.paintStandDown).toHaveLength(6);
     expect(barrel.coverageGrid).toHaveLength(6);
     expect(barrel.drawGeo).toHaveLength(6);
   });
@@ -92,17 +90,6 @@ describe('heatField.js wrappers', () => {
     const primitives = (ctx) => ctx.calls.map((c) => [c.name, c.args.filter((v) => typeof v !== 'object')]);
     expect(primitives(a)).toEqual(primitives(b));
     expect(a.calls.length).toBeGreaterThan(0);
-  });
-
-  it('paintStandDown paints the same calls as the layer it wraps', () => {
-    const a = surface();
-    const b = surface();
-    const stood = [{ x: 40, y: 20, rid: 'A' }];
-
-    expect(barrel.paintStandDown(a, 100, 50, stood, [], { radius: 20, palette })).toBe(true);
-    expect(masks.paintStandDownLayer({ ctx: b, w: 100, h: 50 }, stood, [], { radius: 20, palette })).toBe(true);
-
-    expect(a.calls.map((c) => c.name)).toEqual(b.calls.map((c) => c.name));
   });
 
   describe('drawGeo', () => {

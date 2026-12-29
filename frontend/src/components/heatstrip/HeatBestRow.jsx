@@ -6,7 +6,7 @@ import BookmarkMark from '../shared/BookmarkMark.jsx';
 import VerdictMark from '../shared/VerdictMark.jsx';
 import { standoutLead } from '../../utils/verdictWords.js';
 
-/** The row's words, a Standout named ahead of its place behind its mark. A stood-down row never is one. */
+/** The row's words, a Standout named ahead of its place behind its mark. A ruled-out row never is one. */
 function PlaceName({ best }) {
   if (!best.standout) return best.value;
   return (
@@ -62,7 +62,7 @@ export default function HeatBestRow({
         )}
         {bestStarred && !bestStood && <span aria-hidden="true" className="wf-fav-mark" data-testid="wf-heat-best-fav"><BookmarkMark /></span>}
         {bestStood
-          ? (stoodUnrated ? 'some places stood down' : 'stood down by the weather')
+          ? (stoodUnrated ? 'some ruled out, none rated yet' : 'ruled out by the weather')
           : <PlaceName best={best} />}
       </span>
     </span>

@@ -13,14 +13,14 @@ import { isHighWaterRow } from '../../utils/mapEvents.js';
  * @param {number} props.bigSeasCount how many big-seas chips the High-water row draws
  * @param {number} props.filterActiveCount how many filters are active
  * @param {object} props.counts {@code noPicks}, {@code scopedOwnCount}, {@code scopeOwnCount},
- *   {@code scopedRatedCount}, {@code standFooterCount}
+ *   {@code scopedRatedCount}
  * @param {?string} props.secondLine the optional second line
  * @returns {JSX.Element} the counts
  */
 export default function MapLegendCounts({
   srOnly = false, activeMapEvent = null, bigSeasCount = 0, filterActiveCount = 0, counts, secondLine = null,
 }) {
-  const { noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount, standFooterCount } = counts;
+  const { noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount } = counts;
   return (
     <div
       data-testid="wf-map-counts-footer"
@@ -28,7 +28,7 @@ export default function MapLegendCounts({
     >
       {isHighWaterRow(activeMapEvent) ? (
         // The daylight High-water row rates nothing, so "0 of N shown" would read as a failure and the
-        // rated and stood-down clauses have nothing to count: say what IS drawn, and why no score.
+        // rated clause has nothing to count: say what IS drawn, and why no score.
         <span data-testid="wf-map-counts-hw">
           <b>{bigSeasCount}</b>
           {` big-seas ${bigSeasCount === 1 ? 'structure' : 'structures'} · high water has no light score`}
@@ -41,17 +41,11 @@ export default function MapLegendCounts({
           <b>{scopedOwnCount}</b> of {scopeOwnCount} shown
           {/* ⚠️ Only when it DIFFERS, which is this codebase's own rule for a second number: with nothing trimmed,
               "138 of 138" is a count dressed as a comparison. It earns its place exactly where something drawn has no
-              rating: pure wildlife (no sky rating by design) and, for an admin, the unrated and stand-down locations
+              rating: pure wildlife (no sky rating by design) and, for an admin, the unrated and ruled-out locations
               the two debug toggles reveal. */}
           {scopedRatedCount < scopedOwnCount && (
             <span data-testid="wf-map-counts-rated">
               {` · ${scopedRatedCount} rated`}
-            </span>
-          )}
-          {/* Big-seas plan F3: the weather stand-downs among the pool, omitted at 0. */}
-          {standFooterCount > 0 && (
-            <span data-testid="wf-map-counts-standdown" className="wf-map-counts-standdown">
-              {` · ${standFooterCount} stood down`}
             </span>
           )}
           {filterActiveCount > 0 && (
@@ -76,7 +70,6 @@ MapLegendCounts.propTypes = {
     scopedOwnCount: PropTypes.number,
     scopeOwnCount: PropTypes.number,
     scopedRatedCount: PropTypes.number,
-    standFooterCount: PropTypes.number,
   }).isRequired,
   secondLine: PropTypes.string,
 };

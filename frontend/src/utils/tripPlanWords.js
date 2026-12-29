@@ -10,6 +10,7 @@ import { isFar, movedFarSentence, movedSlightlySentence, standoutMovedSentence }
 import { stampWords } from './dayWords.js';
 import { ratingFace } from './ratingFace.js';
 import { formatInstantUk } from './conversions.js';
+import { VERDICT_WORDS } from './verdictWords.js';
 
 const NUMBER_WORDS = ['none', 'one', 'two', 'three', 'four'];
 /** A place rated under this, which is Poor, is not offered as a good one. */
@@ -71,11 +72,16 @@ export function planButtonWords(on, name, date, type, today = null) {
 /** A rating as one word, "Standout" for a 5, or null where there is none. */
 const ratingWords = (stars) => (stars == null ? null : ratingFace(stars, true).text);
 
-/** Whether a place's state or word differs from the baseline's. A move inside one word is not a change. */
+/** The word a state reads as: a ruled-out place is Poor, and an unrated one has no word. */
+function stateWord({ state, stars }) {
+  if (state === 'STOOD_DOWN') return VERDICT_WORDS.STAND_DOWN;
+  return state === 'RATED' ? ratingWords(stars) : state;
+}
+
+/** Whether a place reads differently from the baseline. A move inside one word is not a change, rated or ruled out. */
 export function changed(place) {
   const { before } = place;
-  return before != null
-    && (before.state !== place.state || ratingWords(before.stars) !== ratingWords(place.stars));
+  return before != null && stateWord(before) !== stateWord(place);
 }
 
 /** The served reason as its own sentence, or nothing. */
@@ -84,10 +90,15 @@ function reasonSentence(reason) {
   return ` ${reason.charAt(0).toUpperCase()}${reason.slice(1).replace(/\.$/, '')}.`;
 }
 
-/** How a place stands now: its word, "stood down" or "not rated". */
+/** How a place stands now: its word, or "not rated". */
 export function standing(place) {
   if (place.state === 'RATED') return ratingWords(place.stars);
-  return place.state === 'STOOD_DOWN' ? 'stood down' : 'not rated';
+  return place.state === 'STOOD_DOWN' ? VERDICT_WORDS.STAND_DOWN : 'not rated';
+}
+
+/** What follows a ruled-out place's word wherever it is said: the reason, always. */
+export function ruledOutWhy(place) {
+  return place.state === 'STOOD_DOWN' ? ' Ruled out by the weather.' : '';
 }
 
 /** The baseline a plan compares with: this morning's forecast for a sunset, last night's for a sunrise. */
@@ -121,10 +132,14 @@ export function changedLine(place, sunset) {
   const name = nameOf(place);
   const head = `${name}: ${standing(place)}`;
   const before = place.before.stars;
-  const previously = before == null ? '' : ` Previously ${ratingWords(before)}.`;
-  if (place.state === 'STOOD_DOWN') return `${head}. The weather looked poor.${previously}`;
+  const was = place.before.state === 'STOOD_DOWN' ? VERDICT_WORDS.STAND_DOWN : (before != null ? ratingWords(before) : null);
+  const previously = was == null ? '' : ` Previously ${was}.`;
+  if (place.state === 'STOOD_DOWN') return `${head}.${ruledOutWhy(place)}${previously}`;
   if (place.state === 'NOT_RATED') {
     return place.tooChangeable ? `${head}. The weather was too changeable.` : `${head}.${previously}`;
+  }
+  if (place.before.state === 'STOOD_DOWN' && ratingWords(place.stars) !== VERDICT_WORDS.STAND_DOWN) {
+    return `${head}, up from ${VERDICT_WORDS.STAND_DOWN}.${reasonSentence(place.reason)}`;
   }
   if (before == null) return `${name}: now rated ${ratingWords(place.stars)}.`;
   if (ratingWords(before) === ratingWords(place.stars)) return `${head}.`;
@@ -137,13 +152,20 @@ function onePlace(place, { opened, sunset, since }) {
   const name = nameOf(place);
   if (place.state === 'UNAVAILABLE') return `${name} is no longer available.`;
   // Before it opens nothing is compared: a move or "no change overnight" said the evening before would be a claim too soon.
-  if (!opened) return `${name}: ${standing(place)}.`;
+  if (!opened) return `${name}: ${standing(place)}.${ruledOutWhy(place)}`;
   if (place.state !== 'RATED') {
-    return place.fresh && changed(place) ? changedLine(place, sunset) : `${name}: ${standing(place)}.`;
+    return place.fresh && changed(place) ? changedLine(place, sunset) : `${name}: ${standing(place)}.${ruledOutWhy(place)}`;
   }
+  return oneRatedPlace(place, { sunset, since });
+}
+
+/** {@link onePlace}'s line for a rated place, once the plan has opened. */
+function oneRatedPlace(place, { sunset, since }) {
+  const name = nameOf(place);
   const head = `${name}: ${standing(place)}`;
   if (since) return `${head}. No new forecast since ${since}.`;
   const before = place.before;
+  if (before?.state === 'STOOD_DOWN' && place.fresh && changed(place)) return changedLine(place, sunset);
   if (before?.stars == null || !place.fresh) return `${head}.`;
   if (ratingWords(before.stars) !== standing(place)) return `${name}: ${moveWords(before.stars, place.stars, sunset)}`;
   if (before.state !== place.state) return `${head}.`;
@@ -180,6 +202,14 @@ function staleSince(update, open, now) {
     ? stampWords(update.latestForecastAt, now) : null;
 }
 
+/** The headline where no place is best: none rated, or all the rated ones tied out of it. */
+function noBestHeadline({ pair, count, ruledOut, anyRated }) {
+  if (ruledOut && !anyRated) {
+    return pair ? 'Neither place looks promising so far.' : `None of your ${count} looks promising so far.`;
+  }
+  return pair ? 'Neither place has a rating.' : `None of your ${count} has a rating.`;
+}
+
 /** The row of the plan's table the served update reads as, and the place it offers to drive to. */
 function rowFor(update, { opened, sunset, since }) {
   const open = update.places.filter((p) => p.state !== 'UNAVAILABLE');
@@ -197,15 +227,17 @@ function rowFor(update, { opened, sunset, since }) {
   const pair = update.places.length === 2;
   const count = NUMBER_WORDS[update.places.length] ?? update.places.length;
   const best = rated.filter((p) => update.best.includes(p.locationId));
+  const ruledOut = open.some((p) => p.state === 'STOOD_DOWN');
   if (best.length === 0) {
-    return { ...none, headline: pair ? 'Neither place has a rating.' : `None of your ${count} has a rating.` };
+    return { ...none, headline: noBestHeadline({ pair, count, ruledOut, anyRated: rated.length > 0 }) };
   }
   const word = standing(best[0]);
   if (best[0].stars < GOOD_STARS) {
     return {
       ...none,
       headline: pair ? 'Neither place looks promising.' : `None of your ${count} looks promising.`,
-      sub: `${andList(best.map(nameOf))} ${best.length > 1 ? 'are' : 'is'} highest rated, ${word}.`,
+      // Not beside a ruled-out place: it is Poor too, and "highest rated" would rank one Poor above another.
+      sub: ruledOut ? null : `${andList(best.map(nameOf))} ${best.length > 1 ? 'are' : 'is'} highest rated, ${word}.`,
     };
   }
   if (best.length > 1) {

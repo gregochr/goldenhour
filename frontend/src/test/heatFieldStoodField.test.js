@@ -9,17 +9,14 @@ import { drawGeo, drawTiles } from './heatHost.js';
 const rampRgb = rampFor('dark').rgb;
 
 /**
- * The stood-down field (stood-down-field-plan.md D2): {@code opts.stoodField} blends weather-stood
- * places into the colour at one star, in the list {@code paint} receives and nowhere else. The
- * regression the plan review caught is pinned here: the places must NOT enter the rated mask, or the
- * stand-down hatch would vanish at every stood place.
+ * The stood-down field (stood-down-field-plan.md D2): {@code opts.stoodField} blends weather-ruled-out places into the
+ * colour at one star, in the list {@code paint} receives and nowhere else (the unrated hatch yields to them through
+ * the mask, which `heatFieldStandDown.test.js` pins).
  *
- * The context is a local recording stub (jsdom has no 2d context), as in heatFieldStandDown.test.js.
+ * The context is a local recording stub (jsdom has no 2d context).
  */
 
-const STAND_FILL = 'rgba(16,15,19,.66)';
-
-const stub = installCanvasStub((c) => ({ fillStyle: c.fillStyle }));
+installCanvasStub((c) => ({ fillStyle: c.fillStyle }));
 
 function canvasWithContext(w = 300, h = 200) {
   const cv = document.createElement('canvas');
@@ -131,52 +128,14 @@ describe('the stood field colours the field (the Sunday 15 November case)', () =
   });
 });
 
-describe('the stand-down mask still paints with stoodField given (regression)', () => {
-  const layerOf = (sourceCanvas) => {
-    const calls = stub.contexts.get(sourceCanvas)?.calls ?? [];
-    return calls.some((c) => c.name === 'fillRect' && c.fillStyle === STAND_FILL) ? 'stood' : 'other';
-  };
-  const firstPutImage = () => stub.allContexts.flatMap((c) => c.calls).find((c) => c.name === 'putImageData').args[0];
+describe('drawGeo without a stoodField', () => {
+  const SPOTS = [{ lat: 54.5, lng: -2.5, r: [4], rid: 'north' }];
+  const STOOD = [{ lat: 55.2, lng: -1.6, rid: 'north' }];
+  const FIT = bbox([...SPOTS, ...STOOD]);
 
-  describe('drawTiles', () => {
-    const RATED = [at(30, 100, { r: [4] })];
-    const STOOD = [at(220, 100)];
-    const OPTS = { radius: 40, grid: 6, stood: STOOD, standRadius: 20 };
-
-    it('draws the stood layer and builds an identical mask, so the hatch is not erased', () => {
-      const a = canvasWithContext();
-      drawTiles(a.cv, fakeMap(300, 200), RATED, 0, OPTS);
-      const plain = Array.from(firstPutImage().data);
-      stub.allContexts.length = 0;
-      const b = canvasWithContext();
-      drawTiles(b.cv, fakeMap(300, 200), RATED, 0, { ...OPTS, stoodField: STOOD });
-      const layers = b.ctx.calls.filter((c) => c.name === 'drawImage').map((c) => layerOf(c.args[0]));
-      expect(layers).toContain('stood');
-      expect(Array.from(firstPutImage().data)).toEqual(plain);
-      expect(Math.max(...plain.filter((_, i) => i % 4 === 3))).toBe(255);
-    });
+  beforeEach(async () => {
+    await load();
   });
-
-  describe('drawGeo', () => {
-    const SPOTS = [{ lat: 54.5, lng: -2.5, r: [4], rid: 'north' }];
-    const STOOD = [{ lat: 55.2, lng: -1.6, rid: 'north' }];
-    const FIT = bbox([...SPOTS, ...STOOD]);
-
-    beforeEach(async () => {
-      await load();
-    });
-
-    it('still paints the stood layer, with an identical mask', () => {
-      const a = canvasWithContext(200, 140);
-      drawGeo(a.cv, 200, 140, SPOTS, 0, { fit: FIT, stood: STOOD, standRadius: 20 });
-      const plain = Array.from(firstPutImage().data);
-      stub.allContexts.length = 0;
-      const b = canvasWithContext(200, 140);
-      drawGeo(b.cv, 200, 140, SPOTS, 0, { fit: FIT, stood: STOOD, standRadius: 20, stoodField: STOOD });
-      const layers = b.ctx.calls.filter((c) => c.name === 'drawImage').map((c) => layerOf(c.args[0]));
-      expect(layers).toEqual(['stood', 'other']);
-      expect(Array.from(firstPutImage().data)).toEqual(plain);
-    });
 
     it('draws exactly what it drew before when the option is absent, empty or undefined', () => {
       const names = (ctx) => ctx.calls.map((c) => c.name).filter((n) => !PATH_METHODS.includes(n));
@@ -189,5 +148,4 @@ describe('the stand-down mask still paints with stoodField given (regression)', 
       expect(names(b.ctx)).toEqual(names(a.ctx));
       expect(names(c.ctx)).toEqual(names(a.ctx));
     });
-  });
 });

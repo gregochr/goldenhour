@@ -462,14 +462,10 @@ describe('MapView rating floor marks — shape, one fixed colour per word', () =
     expect(screen.getByTestId('star-filter-1').querySelector('.wf-rmark')).toBeNull();
   });
 
-  it('stand-down pill is keyed with the Legend panel\'s hatch swatch, not a per-location colour dot', () => {
-    // Pins mode was the only thing that painted a stand-down location in a flat colour; the map now
-    // shows stand-down as the hatch, so the pill borrows the Legend's swatch for it.
+  it('ruled-out pill carries no hatch swatch and no colour dot (the hatch is gone)', () => {
     renderMap({ locations: [...makeLocations(), makeStandDownLocation()] });
     const pill = screen.getByTestId('star-filter-standdown');
-    const swatch = pill.querySelector('.wf-legend-swatch.wf-legend-swatch-standdown');
-    expect(swatch).not.toBeNull();
-    expect(swatch).toHaveAttribute('aria-hidden', 'true');
+    expect(pill.querySelector('.wf-legend-swatch')).toBeNull();
     expect(pill.querySelector('.wf-filters-dot')).toBeNull();
   });
 
@@ -489,12 +485,12 @@ describe('MapView rating floor marks — shape, one fixed colour per word', () =
     expect(style).toMatch(/1px dashed/);
   });
 
-  it('stand-down pill text is "— stand-down" (em dash + word)', () => {
+  it('ruled-out pill text is "— ruled out" (em dash + words)', () => {
     renderMap();
     // \u2014 = em dash. textContent collapses whitespace but keeps the dash char.
     expect(screen.getByTestId('star-filter-standdown').textContent).toContain('\u2014');
     expect(screen.getByTestId('star-filter-standdown').textContent.toLowerCase())
-      .toContain('stand-down');
+      .toContain('ruled out');
   });
 });
 

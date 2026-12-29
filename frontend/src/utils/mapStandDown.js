@@ -144,24 +144,6 @@ export function standDownRegions({
 }
 
 /**
- * The footer's stood-down count: the scope pool's places the window stood down for the weather,
- * joined by {@link heatSpotKey}. The footer's own population, with no Heat/Pins split.
- *
- * @param {Array<{id: *, name: ?string}>} scopePool {@code scopeBasePool}
- * @param {Array<{key: string, reason: ?string}>} stood the window's full {@code stood} list
- * @returns {number} how many of the pool stood down for the weather
- */
-export function standDownFooterCount(scopePool, stood) {
-  const keys = new Set(weatherStoodOf(stood).map((p) => p.key));
-  if (keys.size === 0) return 0;
-  let n = 0;
-  for (const spot of Array.isArray(scopePool) ? scopePool : []) {
-    if (keys.has(heatSpotKey(spot))) n += 1;
-  }
-  return n;
-}
-
-/**
  * The Plan thumbnail's spoken clause for its stood-down ground (big-seas plan F4): "N locations stood
  * down by the weather", singular for one, and nothing at all for none.
  *
@@ -170,5 +152,5 @@ export function standDownFooterCount(scopePool, stood) {
  */
 export function stoodPhrase(count) {
   if (!Number.isInteger(count) || count <= 0) return [];
-  return [count === 1 ? '1 location stood down by the weather' : `${count} locations stood down by the weather`];
+  return [count === 1 ? '1 location ruled out by the weather' : `${count} locations ruled out by the weather`];
 }

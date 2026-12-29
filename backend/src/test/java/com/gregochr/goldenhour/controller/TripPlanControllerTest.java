@@ -128,11 +128,11 @@ class TripPlanControllerTest extends AbstractControllerTest {
                         "baselinePassed":false,"latestForecastAt":null,"places":[
                         {"locationId":7,"name":null,"state":"UNAVAILABLE","stars":null,"tooChangeable":false,
                         "before":null,"reason":null,"latestAt":null,"fresh":false,
-                        "history":{"points":[],"move":null,"reason":null}},
+                        "history":{"points":[],"move":null,"reason":null,"tooChangeable":false}},
                         {"locationId":4,"name":"Example Bay","state":"RATED","stars":3,"tooChangeable":false,
                         "before":{"state":"STOOD_DOWN","stars":null},"reason":null,
                         "latestAt":"2026-12-27T22:00:00Z","fresh":true,
-                        "history":{"points":[],"move":null,"reason":null}}],
+                        "history":{"points":[],"move":null,"reason":null,"tooChangeable":false}}],
                         "best":[4],"bestBefore":[]}""", JsonCompareMode.STRICT));
     }
 

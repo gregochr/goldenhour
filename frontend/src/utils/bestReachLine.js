@@ -422,7 +422,7 @@ function restLine(card) {
     muted: true,
     // The plain meaning, for a pointer: the card's own sentence already carries the note's reason, so the spoken
     // form does not repeat it.
-    title: card.blankedReason === 'FOG' ? 'Stood down for fog' : 'Stood down by the weather',
+    title: card.blankedReason === 'FOG' ? 'Ruled out by fog' : 'Ruled out by the weather',
     tideGood: false,
     tideState: null,
     spoken: `best, ${value}`,

@@ -212,6 +212,15 @@ describe('buildPickCards — the star and the verdict are the served ones', () =
     expect(card.verdictLabel).not.toBe('Too few rated');
   });
 
+  it('reads an unrated slot\'s STAND_DOWN as "Not rated", never "Poor": the slot alone may be the tide\'s', () => {
+    const days = briefing().days;
+    const slot = days[0].eventSummaries[0].regions[0].slots[0];
+    slot.displayVerdict = 'STAND_DOWN';
+    slot.claudeRating = null;
+
+    expect(buildPickCards([pick()], days, null)[0]).toMatchObject({ verdict: 'UNRATED', verdictLabel: 'Not rated' });
+  });
+
   it('reads an unknown display verdict as not scored rather than as a verdict', () => {
     const days = briefing().days;
     days[0].eventSummaries[0].regions[0].slots[0].displayVerdict = 'SPLENDID';

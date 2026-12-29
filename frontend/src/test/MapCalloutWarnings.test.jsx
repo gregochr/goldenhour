@@ -99,12 +99,12 @@ describe('MapCallout warnings', () => {
     expect(screen.getByTestId('map-callout-verdict')).not.toContainElement(screen.getByTestId('map-callout-warnings'));
   });
 
-  it('keeps a stood-down window\'s warning, and the verdict still says it was stood down', async () => {
+  it('keeps a ruled-out window\'s warning, and the verdict still says Poor', async () => {
     const stoodDown = buildScoreIndex([
-      { locationId: 7, locationName: 'Bamburgh', date: TODAY, targetType: 'SUNSET', displayVerdict: 'STAND_DOWN' },
+      { locationId: 7, locationName: 'Bamburgh', date: TODAY, targetType: 'SUNSET', displayVerdict: 'STAND_DOWN', triageReason: 'HIGH_CLOUD' },
     ]);
     await mount(response([YELLOW, RED]), { rating: null, scoreIndex: stoodDown });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Stood down');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Poor$/);
     expect(screen.getAllByTestId('warning-chip')).toHaveLength(2);
   });
 

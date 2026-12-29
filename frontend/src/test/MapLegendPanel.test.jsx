@@ -5,7 +5,7 @@
  * so this file tests the component as a pure, fully-controlled one instead.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import MapLegendPanel, { handoverPhase } from '../components/map/MapLegendPanel.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
 import { AURORA_RAMP } from '../utils/auroraRamp.js';
@@ -52,41 +52,26 @@ describe('MapLegendPanel — the ground key (thin-sample plan F4)', () => {
   });
 });
 
-describe('MapLegendPanel — the stand-down key (big-seas plan F3)', () => {
-  it('names the hatch with the shared 26x13 swatch while a stand-down is drawn', () => {
-    render(<MapLegendPanel {...baseProps({ open: true })} stoodKey />);
-    const key = screen.getByTestId('wf-legend-standdown');
-    expect(key).toHaveTextContent('ruled out by the weather, cause named on the ground');
-    expect(key.querySelectorAll('.wf-legend-swatch-standdown')).toHaveLength(1);
-    // Beside, not instead of, the thin-sample ground key.
-    expect(screen.getByTestId('wf-legend-ground')).toBeInTheDocument();
+describe('MapLegendPanel: ruled-out places painted on an unscored window', () => {
+  const unscored = {
+    windowUnscored: true,
+    unscoredLineShown: true,
+    unscoredLineText: 'Ruled out by the weather',
+    colourKey: { label: 'Sky colour', aurora: false, low: 'Poor', high: 'Worth it', gradient: 'linear-gradient(red, blue)' },
+  };
+
+  it('keeps the line and shows the ramp beside it, so the painted colour is explained', () => {
+    render(<MapLegendPanel {...baseProps()} {...unscored} ruledOutPainted />);
+    const bar = screen.getByTestId('wf-legend-chip');
+    expect(bar).toHaveTextContent('Ruled out by the weather');
+    expect(within(bar).getByTestId('wf-map-heat-legend-ramp')).toBeInTheDocument();
   });
 
-  it('is absent without a stand-down, and on an aurora night', () => {
-    const { rerender } = render(<MapLegendPanel {...baseProps({ open: true })} />);
-    expect(screen.queryByTestId('wf-legend-standdown')).toBeNull();
-    rerender(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" stoodKey />);
-    expect(screen.queryByTestId('wf-legend-standdown')).toBeNull();
-  });
-
-  it('says the hatch is not a weather warning, whenever the hatch is drawn (WG: with or without a warning on the window)', () => {
-    const { rerender } = render(<MapLegendPanel {...baseProps({ open: true })} stoodKey />);
-    const note = screen.getByTestId('wf-legend-standdown-note');
-    expect(note).toHaveTextContent('Hatched: a region stood down for this window. Not a weather warning.');
-    expect(screen.getByTestId('wf-legend-standdown')).toContainElement(note);
-    // Also on a whole-window stand-down (no ground key), and never without the hatch or on an aurora night.
-    rerender(<MapLegendPanel {...baseProps({ open: true })} groundKey={false} stoodKey />);
-    expect(screen.getByTestId('wf-legend-standdown-note')).toBeInTheDocument();
-    rerender(<MapLegendPanel {...baseProps({ open: true })} />);
-    expect(screen.queryByTestId('wf-legend-standdown-note')).toBeNull();
-    rerender(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" stoodKey />);
-    expect(screen.queryByTestId('wf-legend-standdown-note')).toBeNull();
-  });
-
-  it('opens on a whole-window stand-down: the stood key without the unrated ground key', () => {
-    render(<MapLegendPanel {...baseProps({ open: true })} groundKey={false} stoodKey />);
-    expect(screen.getByTestId('wf-legend-standdown')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-legend-ground')).toBeNull();
+  it('shows the line alone where nothing is painted', () => {
+    render(<MapLegendPanel {...baseProps()} {...unscored} />);
+    const bar = screen.getByTestId('wf-legend-chip');
+    expect(bar).toHaveTextContent('Ruled out by the weather');
+    expect(within(bar).queryByTestId('wf-map-heat-legend-ramp')).toBeNull();
   });
 });
 
@@ -389,12 +374,6 @@ describe('MapLegendPanel — the big-seas key (big-seas plan F2)', () => {
     expect(screen.queryByTestId('wf-legend-bigseas')).toBeNull();
   });
 
-  it('shows beside the stand-down key when both are drawn', () => {
-    render(<MapLegendPanel {...baseProps({ open: true })} seasKey stoodKey />);
-    expect(screen.getByTestId('wf-legend-bigseas')).toHaveTextContent(KEY_TEXT);
-    expect(screen.getByTestId('wf-legend-standdown')).toBeInTheDocument();
-  });
-
   it('is not drawn on an aurora night, which has no chips', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" seasKey />);
     expect(screen.queryByTestId('wf-legend-bigseas')).toBeNull();
@@ -509,7 +488,7 @@ const COUNTS_PROPS = {
   bigSeasCount: 0,
   filterActiveCount: 0,
   counts: {
-    noPicks: false, scopedOwnCount: 4, scopeOwnCount: 9, scopedRatedCount: 4, standFooterCount: 0,
+    noPicks: false, scopedOwnCount: 4, scopeOwnCount: 9, scopedRatedCount: 4,
   },
   secondLine: null,
 };

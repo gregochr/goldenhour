@@ -569,10 +569,6 @@
   padding: 0;
   border: 0;
 }
-/* The footer's stood-down count (big-seas plan F3). */
-.wf-map-counts-standdown {
-  color: var(--color-standdown-count);
-}
 .wf-map-counts-flag {
   color: var(--color-close-to-home-light);
 }
@@ -2928,7 +2924,7 @@
   transition: opacity 0.2s;
 }
 /* A quiet name takes the stronger colour under the dim, so it is no less readable than before. */
-.wf-map-tab[data-topic-selected] .wf-maplab-layer .wf-plabel:is([data-mark='poor'], [data-mark='unrated'], [data-mark='outside'], [data-mark='stood']):not([data-ask]):not([data-topic-mark]):not([data-warn]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+.wf-map-tab[data-topic-selected] .wf-maplab-layer .wf-plabel:is([data-mark='poor'], [data-mark='unrated'], [data-mark='outside']):not([data-ask]):not([data-topic-mark]):not([data-warn]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   color: var(--color-rate-name-maybe);
 }
 
@@ -3112,8 +3108,7 @@
 .wf-maplab-region[data-hot='true'] {
   color: var(--color-ink);
 }
-/* A stood-down region's label (big-seas plan F3): the name over `stood down · cause`, in the cool ink
-   the hatch is ruled in. Replaces the region's ordinary label, so it keeps that label's box rules
+/* A ruled-out region's label (big-seas plan F3): the name over `Poor · cause`. Replaces the region's ordinary label, so it keeps that label's box rules
    (sentence case, nowrap); two lines, centred, the cause a size smaller. */
 .wf-maplab-region.wf-maplab-standdown {
   display: flex;
@@ -3121,7 +3116,6 @@
   align-items: center;
   gap: 2px;
   line-height: 1.2;
-  color: var(--color-standdown-ink);
   text-shadow: 0 1px 3px color-mix(in srgb, var(--color-halo) 95%, transparent), 0 0 9px color-mix(in srgb, var(--color-halo) 85%, transparent);
 }
 .wf-maplab-region[data-picks] {
@@ -3152,7 +3146,6 @@
 .wf-maplab-region-picks[data-picked='false'] { color: var(--color-outside-dot); }
 .wf-maplab-standdown-cause {
   font-size: 10px;
-  color: var(--color-standdown-ink-2);
 }
 /* README §6: "Short names below 430px width" — CSS truncation of the served name for now; a
    curated short form is decision D-11. Capped rather than left to wrap, because a wrapped region
@@ -3319,8 +3312,8 @@
   font-weight: 600;
   color: var(--color-ink);
 }
-/* A stood-down PLACE's cause words (stood-down-place-labels-plan.md). The label's own style is
-   `.wf-plabel[data-mark='stood']` below: quietened as "ruled out" and NEVER by opacity. */
+/* A ruled-out PLACE's cause words (stood-down-place-labels-plan.md). The label's own style is
+   It wears the ordinary Poor label (`data-mark='poor'`, stood-down-is-poor-plan.md), and NEVER by opacity. */
 .wf-maplab-stood-w {
   font-variant-numeric: tabular-nums;
 }
@@ -3428,14 +3421,14 @@
   color: var(--color-bg);
   font-weight: 700;
 }
-.wf-plabel:is([data-mark='worth-it'], [data-mark='standout'], [data-mark='stood']) .wf-plabel-mark {
+.wf-plabel:is([data-mark='worth-it'], [data-mark='standout']) .wf-plabel-mark {
   width: 1.2em;
   height: 1.2em;
   border-radius: 0.6em 0.2em 0.2em 0.6em;
   background: var(--color-rate-mark-worth);
 }
 .wf-plabel[data-mark='standout'] .wf-plabel-mark { background: var(--color-rate-flip-mark); }
-.wf-plabel:is([data-mark='unrated'], [data-mark='outside'], [data-mark='stood']) { color: var(--color-rate-name-poor); }
+.wf-plabel:is([data-mark='unrated'], [data-mark='outside']) { color: var(--color-rate-name-poor); }
 .wf-plabel[data-mark='unrated'] .wf-plabel-mark {
   width: 0.8em;
   height: 0.8em;
@@ -3449,10 +3442,6 @@
   height: 0.8em;
   margin-left: 0.2em;
   color: var(--color-rate-quiet);
-}
-.wf-plabel[data-mark='stood'] { border: 0.151em dotted var(--color-edge); }
-.wf-plabel[data-mark='stood'] .wf-plabel-mark {
-  background: repeating-linear-gradient(135deg, var(--color-rate-quiet) 0 0.15em, transparent 0.15em 0.4em);
 }
 .wf-plabel[data-tide='match'] {
   border-color: var(--color-rate-tide-edge);
@@ -3480,10 +3469,6 @@
   .wf-plabel:is([data-mark='poor'], [data-mark='maybe'], [data-mark='worth-it']) .wf-plabel-mark { background: CanvasText; }
   .wf-plabel[data-mark='unrated'] .wf-plabel-mark { border-color: CanvasText; }
   .wf-plabel[data-mark='outside'] .wf-plabel-mark { color: CanvasText; }
-  .wf-plabel[data-mark='stood'] .wf-plabel-mark {
-    background: repeating-linear-gradient(135deg, CanvasText 0 0.15em, transparent 0.15em 0.4em);
-  }
-  .wf-plabel[data-mark='stood'] { border-color: CanvasText; }
   .wf-plabel[data-mark='standout'] {
     forced-color-adjust: none;
     border-color: CanvasText;
@@ -4242,8 +4227,6 @@
     repeating-linear-gradient(-45deg, color-mix(in srgb, var(--color-ink) 32%, transparent) 0 0.8px, transparent 0.8px 5px),
     var(--color-surface);
 }
-/* The stand-down key (big-seas plan F3): the map's own veil with the cool 45 degree rule; it sets no size, so it takes the shared 26x13 swatch
-   size like the other legend keys. */
 /* The sub-regions key (S5a): the veil's plate with the grey rim, and the outline's dashed bone line. */
 .wf-legend-swatch-outside {
   background: var(--color-outside-plate);
@@ -4254,14 +4237,9 @@
   box-shadow: none;
   border: 1px dashed var(--color-picks-outline);
 }
-.wf-legend-swatch-standdown {
-  background:
-    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--color-standdown-ink-2) 50%, transparent) 0 1px, transparent 1px 4px),
-    color-mix(in srgb, var(--color-hatch-plate) 66%, transparent);
-}
 /* Forced colours drop backgrounds and box-shadows, so all three swatches would vanish: a CanvasText
-   border on each, and the hatch swatches keep their own colours so they stay distinguishable from the
-   plain one (dashed for "not rated yet", dotted for "stood down"). */
+   border on each, and the hatch swatch keeps its own colours so it stays distinguishable from the
+   plain one (dashed for "not rated yet"). */
 @media (forced-colors: active) {
   .wf-legend-swatch {
     border: 1px solid CanvasText;
@@ -4270,10 +4248,6 @@
   .wf-legend-swatch-hatch {
     forced-color-adjust: none;
     border-style: dashed;
-  }
-  .wf-legend-swatch-standdown {
-    forced-color-adjust: none;
-    border-style: dotted;
   }
   .wf-legend-swatch-picks {
     border-style: dashed;

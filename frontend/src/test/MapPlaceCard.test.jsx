@@ -438,10 +438,10 @@ describe('a step to a window still loading', () => {
 });
 
 describe('the unrated words', () => {
-  const unrated = (displayVerdict) => ({
+  const unrated = (displayVerdict, over = {}) => ({
     rating: null,
     ratingFor: () => null,
-    scoreIndex: buildScoreIndex([scoreRow({ rating: null, displayVerdict })]),
+    scoreIndex: buildScoreIndex([scoreRow({ rating: null, displayVerdict, ...over })]),
   });
 
   it('says "Not rated in this window" in the headline only, once the ratings are in', async () => {
@@ -452,7 +452,7 @@ describe('the unrated words', () => {
   });
 
   it.each([
-    ['stood down', unrated('STAND_DOWN'), 'Stood down'],
+    ['ruled out by the weather', unrated('STAND_DOWN', { triageReason: 'HIGH_CLOUD' }), 'Poor'],
     ['still loading', { ...unrated('UNRATED'), ratingKnown: false }, 'Loading…'],
   ])('keeps its own words when %s', async (_, props, words) => {
     await mount(props);

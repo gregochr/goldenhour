@@ -10,13 +10,16 @@ import java.util.List;
  * ({@code docs/engineering/forecast-moved-plan.md} section 3).
  *
  * <p>Null fields are written, not omitted. With no points, {@code move} and {@code reason} are null.
+ * {@code tooChangeable} stands on its own: a place never rated has no points, and it can still be true.
  *
  * @param points what the reader could have seen for the slot, oldest first
  * @param move   the last change of star, or null when there has been none
  * @param reason why the star moved, or null when there is no honest reason to give
+ * @param tooChangeable true when the slot is not rated now, the newest stability skip was for changeable
+ *                      weather two or three days ahead, and nothing has been sent to Claude since
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
-public record ForecastHistory(List<Point> points, Move move, String reason) {
+public record ForecastHistory(List<Point> points, Move move, String reason, boolean tooChangeable) {
 
     /** A slot with nothing to show. */
     public static final ForecastHistory EMPTY = new ForecastHistory(List.of(), null, null);
@@ -24,12 +27,34 @@ public record ForecastHistory(List<Point> points, Move move, String reason) {
     /**
      * Copies the points so the record cannot be changed after it is built.
      *
+     * @param points        the points
+     * @param move          the move, or null
+     * @param reason        the reason, or null
+     * @param tooChangeable whether it is not rated because the weather was too changeable
+     */
+    public ForecastHistory {
+        points = List.copyOf(points);
+    }
+
+    /**
+     * A history that says nothing about changeable weather.
+     *
      * @param points the points
      * @param move   the move, or null
      * @param reason the reason, or null
      */
-    public ForecastHistory {
-        points = List.copyOf(points);
+    public ForecastHistory(List<Point> points, Move move, String reason) {
+        this(points, move, reason, false);
+    }
+
+    /**
+     * This history with the changeable-weather answer set.
+     *
+     * @param value the answer
+     * @return a copy carrying it, or this history where nothing changes
+     */
+    public ForecastHistory withTooChangeable(boolean value) {
+        return value == tooChangeable ? this : new ForecastHistory(points, move, reason, value);
     }
 
     /** What the card showed at one instant. */

@@ -6,6 +6,7 @@
  * the callout consulted only the forecast row, so a slot could render a 4★ marker
  * whose callout said "Stand-down".
  */
+import { VERDICT_WORDS } from './verdictWords.js';
 
 /**
  * True when the *winning* score source says this slot was triaged.
@@ -52,6 +53,21 @@ export const STAND_DOWN_MIXED_WORD = 'weather';
 export const TIDE_STAND_DOWN_REASON = 'TIDE_MISALIGNED';
 
 /**
+ * Whether a SCORE row says the weather check ruled the place out, so that Claude was never asked: a
+ * {@code STAND_DOWN} row with no rating and a reason other than the tide's (stood-down-is-poor-plan.md P2). Only then
+ * does the place read "Poor". A briefing slot's {@code STAND_DOWN} alone never counts: the slot stands a coastal
+ * place down for the tide under a clear sky, and "Poor" there would be false.
+ *
+ * @param {?{displayVerdict: ?string, rating: ?number, triageReason: ?string}} score a score-row entry, its reason
+ *        normalised
+ * @returns {boolean}
+ */
+export function isRuledOut(score) {
+  return score?.displayVerdict === 'STAND_DOWN' && score.rating == null
+    && score.triageReason != null && score.triageReason !== TIDE_STAND_DOWN_REASON;
+}
+
+/**
  * The cause word for a set of stood places: their single shared reason's word, or {@code weather}
  * for any mix of two or more distinct reasons (owner, Q2: no majority vote). An unknown reason
  * also reads {@code weather}.
@@ -86,8 +102,8 @@ export function stoodPlaceCauseWord(reason) {
 }
 
 /**
- * The accessible name of a stood place's map label: {@code "Tynemouth, stood down: poor visibility"},
- * {@code "…: cloud"}, {@code "…: rain"}, and just {@code "Tynemouth, stood down"} when the cause is
+ * The accessible name of a stood place's map label: {@code "Tynemouth, Poor: poor visibility"},
+ * {@code "…: cloud"}, {@code "…: rain"}, and just {@code "Tynemouth, Poor"} when the cause is
  * generic or unknown.
  *
  * @param {string} name the place's name
@@ -96,8 +112,8 @@ export function stoodPlaceCauseWord(reason) {
  */
 export function stoodPlaceAriaLabel(name, reason) {
   const word = stoodPlaceCauseWord(reason);
-  if (word == null) return `${name}, stood down`;
-  return `${name}, stood down: ${word === 'visibility' ? 'poor visibility' : word}`;
+  if (word == null) return `${name}, ${VERDICT_WORDS.STAND_DOWN}`;
+  return `${name}, ${VERDICT_WORDS.STAND_DOWN}: ${word === 'visibility' ? 'poor visibility' : word}`;
 }
 
 /** A score row's weather stand-down: a non-blank {@code triageReason}, served as a string or an object. */
@@ -124,7 +140,7 @@ export function triageReasonOf(row) {
   return typeof named === 'string' && named.trim() !== '' ? named.trim() : 'GENERIC';
 }
 
-/** The sentence under a "Stood down" verdict, by served reason (near-term-cloud-line-plan.md §2, owner-approved). */
+/** The sentence under a ruled-out place's "Poor", by served reason (near-term-cloud-line-plan.md §2, owner-approved). */
 const STAND_DOWN_SENTENCE = Object.freeze({
   HIGH_CLOUD: 'Low cloud is forecast where the sun meets the horizon, so its light is unlikely to get through.',
   PRECIPITATION: 'Rain is forecast around this time.',
@@ -132,7 +148,7 @@ const STAND_DOWN_SENTENCE = Object.freeze({
 });
 
 /**
- * Why a place is stood down, in one plain sentence, or null for {@code GENERIC}, {@code TIDE_MISALIGNED}, a missing or an
+ * Why the weather check ruled a place out, in one plain sentence, or null for {@code GENERIC}, {@code TIDE_MISALIGNED}, a missing or an
  * unknown reason. Whether the sentence may be shown at all is the caller's question.
  *
  * <p>Licensed client derivation: a lexical map over a served reason, with {@link stoodPlaceCauseWord} in

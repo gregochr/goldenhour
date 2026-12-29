@@ -17,7 +17,7 @@ const COLOUR_KEY = {
 };
 const COUNTS = {
   activeMapEvent: null,
-  counts: { noPicks: false, scopedOwnCount: 3, scopeOwnCount: 3, scopedRatedCount: 3, standFooterCount: 0 },
+  counts: { noPicks: false, scopedOwnCount: 3, scopeOwnCount: 3, scopedRatedCount: 3 },
 };
 const PICKS_NONE = { allowed: 0, total: 6 };
 const PICKS_SOME = { allowed: 2, total: 6 };
@@ -55,15 +55,14 @@ describe('MapLegendPanel: the panel\'s sections, in order', () => {
     ['unscored without one', { ...UNSCORED, unscoredLineShown: false }, [...HEAD, 'wf-legend-ground', ...CONTROLS, ...SOLAR_TAIL]],
     ['a line while scored', { ...UNSCORED, windowUnscored: false }, [...HEAD, 'wf-legend-ground', ...CONTROLS, ...SOLAR_TAIL]],
     ['every solar key, no picks yet', {
-      stoodKey: true, seasKey: true, picks: PICKS_NONE,
-    }, [...HEAD, 'wf-legend-ground', 'wf-legend-picks', 'wf-legend-standdown', 'wf-legend-bigseas', ...CONTROLS,
+      seasKey: true, picks: PICKS_NONE,
+    }, [...HEAD, 'wf-legend-ground', 'wf-legend-picks', 'wf-legend-bigseas', ...CONTROLS,
       'wf-legend-picks-note', ...SOLAR_TAIL]],
-    ['a stand-down alone', { stoodKey: true }, [...HEAD, 'wf-legend-ground', 'wf-legend-standdown', ...CONTROLS, ...SOLAR_TAIL]],
     ['big seas alone', { seasKey: true }, [...HEAD, 'wf-legend-ground', 'wf-legend-bigseas', ...CONTROLS, ...SOLAR_TAIL]],
     ['no ground key, no home, no counts', { groundKey: false, hasHome: false, countsProps: null }, [
       ...HEAD, 'wf-legend-hand', 'wf-legend-note', 'wf-legend-guide']],
     ['aurora with the viewline', {
-      variant: 'aurora', viewlineShown: true, stoodKey: true, seasKey: true, picks: PICKS_NONE,
+      variant: 'aurora', viewlineShown: true, ruledOutPainted: true, seasKey: true, picks: PICKS_NONE,
     }, ['wf-legend-ramp-label', ...HEAD, ...CONTROLS, 'wf-legend-note', 'wf-legend-guide', 'wf-map-counts-footer']],
     ['aurora without it', { variant: 'aurora' }, [
       'wf-legend-ramp-label', ...HEAD, ...CONTROLS, 'wf-legend-guide', 'wf-map-counts-footer']],
@@ -162,7 +161,7 @@ describe('MapLegendPanel: identity, focus and the counts', () => {
     const spans = Array.from(panel().querySelector('.wf-legend-ramp-row').children);
     [
       { variant: 'aurora', viewlineShown: true },
-      { stoodKey: true, seasKey: true, picks: PICKS_NONE, viewlineShown: true },
+      { seasKey: true, picks: PICKS_NONE, viewlineShown: true },
       { ...UNSCORED, groundKey: false, viewlineShown: true },
       { handoverFraction: 0.99, ringsEnabled: false, viewlineShown: true },
     ].forEach((props) => {
@@ -178,7 +177,7 @@ describe('MapLegendPanel: identity, focus and the counts', () => {
     const { rerender } = render(strict({}));
     const toggle = screen.getByTestId('wf-legend-rings-toggle');
     act(() => toggle.focus());
-    rerender(strict({ ringsEnabled: false, stoodKey: true, picks: PICKS_SOME }));
+    rerender(strict({ ringsEnabled: false, seasKey: true, picks: PICKS_SOME }));
     expect(document.activeElement).toBe(toggle);
   });
 

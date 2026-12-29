@@ -3,7 +3,7 @@
  * data: nothing here re-derives a rating or a verdict. The derivations they do make (the row of windows, the amber
  * "best here" dot, the tide's cost, the conditions line) are licensed in architecture-decisions.md "Backend-heavy".
  */
-import { lookupForWindow, shortDow, slotVerdictOf, unratedSlotWord } from './locationSheet.js';
+import { lookupForWindow, shortDow, unratedSlotWord } from './locationSheet.js';
 import { formatTemperature, formatWind } from './hourlyComfort.js';
 import { formatInstantUk, isTravelDate } from './conversions.js';
 import { modelLabel } from './modelLabels.js';
@@ -99,7 +99,7 @@ export function cellText({ state, rating, word }, words = false, eventType) {
 
 /** The unrated word a solar window carries: its score row's served verdict, else its briefing slot's. */
 export function unratedWordFor(row, scoreEntry, slotEntry) {
-  return pastUnratedWord(unratedSlotWord(slotVerdictOf(scoreEntry, slotEntry)), row.past);
+  return pastUnratedWord(unratedSlotWord(scoreEntry, slotEntry), row.past);
 }
 
 /** This place's rating in a night window's served list, or null. */

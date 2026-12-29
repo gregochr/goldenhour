@@ -77,14 +77,14 @@ RatingRow.propTypes = {
   children: PropTypes.node,
 };
 
-/** The stand-down toggle's tooltip: what it would do, or why it cannot. */
+/** The ruled-out toggle's tooltip: what it would do, or why it cannot. */
 function standDownTitle(hasStandDown, showStandDown) {
-  if (!hasStandDown) return 'No stand-down locations in view';
-  if (showStandDown) return 'Hide stand-down locations';
-  return 'Show stand-down locations';
+  if (!hasStandDown) return 'No ruled out locations in view';
+  if (showStandDown) return 'Hide ruled out locations';
+  return 'Show ruled out locations';
 }
 
-/** The Admin's two state toggles: stand-down locations, and locations with no evaluation. */
+/** The Admin's two state toggles: ruled out locations, and locations with no evaluation. */
 function AdminStates({
   showStandDown, onToggleStandDown, hasStandDown, showUnrated, onToggleUnrated, hasUnrated,
 }) {
@@ -99,10 +99,7 @@ function AdminStates({
         title={standDownTitle(hasStandDown, showStandDown)}
         className={`wf-filters-chip-btn${showStandDown ? ' on' : ''}${hasStandDown ? '' : ' disabled'}`}
       >
-        {/* The same hatch swatch the Legend panel keys stand-down with: the map paints stand-down as
-            that hatch, and no longer as a per-location colour. */}
-        <span aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-standdown" />
-        &mdash; stand-down
+        &mdash; ruled out
       </button>
       <button
         type="button"

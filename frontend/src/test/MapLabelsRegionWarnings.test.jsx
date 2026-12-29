@@ -128,7 +128,7 @@ describe('a region label that carries a warning (WG1)', () => {
   });
 
   it('puts the warning line after the existing lines in all three body variants', async () => {
-    // Plain: covered above. Stood down: after "stood down · cause".
+    // Plain: covered above. Ruled out: after "Poor · cause".
     await mount({
       warnRegions: linesFor(YELLOW_RAIN),
       standRegions: [{
@@ -141,7 +141,7 @@ describe('a region label that carries a warning (WG1)', () => {
     expect([...stood.children].map((c) => c.className)).toEqual([
       'wf-maplab-standdown-name', 'wf-maplab-standdown-cause', 'wf-maplab-region-warns',
     ]);
-    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('stood down · rain');
+    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('Poor · rain');
     expect(stood).toHaveAttribute('data-warn', 'true');
   });
 

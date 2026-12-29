@@ -183,7 +183,7 @@ describe('the named pick\'s own symbol', () => {
     })], {
       stoodSets: new Map([[`${TODAY}:SUNRISE`, [{ lat: 55.4, lng: -1.6, reason: 'HIGH_CLOUD', rid: 'North York Moors & Coast', key: '#9' }]]]),
     });
-    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('stood down by the weather');
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('ruled out by the weather');
     expect(screen.getByTestId('wf-heat-best').querySelector('svg')).toBeNull();
     expect(nameOf()).not.toContain('at the best place');
   });

@@ -139,10 +139,6 @@ export const HEAT_PLATE = '#1C2631';
 export const HEAT_COAST_STROKE = '#3A4A5C';
 /** The hatch ink over the land plate: `--color-ink` at .18, the coastline's own colour at a lower alpha. */
 export const HEAT_HATCH_INK = 'rgba(237, 242, 247,.18)';
-/** The stand-down fill, a dark veil under the rule so the hatch reads on any basemap (`--color-hatch-plate` at .66). */
-export const HEAT_STAND_FILL = 'rgba(16,15,19,.66)';
-/** The stand-down rule's ink: `--color-standdown-ink-2` at .5, a cool grey off the score ramp. */
-export const HEAT_STAND_HATCH_INK = 'rgba(184,197,220,.5)';
 /** The outside-the-picks veil: a neutral grey (R, G and B within 4) at .18, clear of `--color-topic-air`. */
 export const HEAT_VEIL_FILL = 'rgba(156,158,160,.18)';
 /** The allowed-region outline: `--color-picks-outline`. */
@@ -232,8 +228,6 @@ const DARK = deepFreeze({
     plate: HEAT_PLATE,
     coastStroke: HEAT_COAST_STROKE,
     hatchInk: HEAT_HATCH_INK,
-    standFill: HEAT_STAND_FILL,
-    standHatchInk: HEAT_STAND_HATCH_INK,
     veilFill: HEAT_VEIL_FILL,
     outlineInk: HEAT_OUTLINE_INK,
   },
@@ -281,8 +275,6 @@ const LIGHT = deepFreeze({
     plate: '#EEEFF0',
     coastStroke: '#8A9BB0',
     hatchInk: 'rgba(19, 32, 48,.18)',
-    standFill: 'rgba(233,238,243,.66)',
-    standHatchInk: 'rgba(74,92,120,.5)',
     veilFill: 'rgba(110,112,114,.16)',
     outlineInk: 'rgba(19, 32, 48,.85)',
   },

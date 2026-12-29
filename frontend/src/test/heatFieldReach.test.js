@@ -118,11 +118,11 @@ describe('drawGeo beyond layer', () => {
     expect(alphas[1]).toBe(1);
   });
 
-  it('multiplies the hatch fade into a host opacity and fades the beyond stood hatch too', () => {
-    const S_BEYOND = { lat: 55.6, lng: -1.2, rid: 'north', id: 4 };
+  it('multiplies the hatch fade into a host opacity and fades the beyond hatch too', () => {
+    const U_BEYOND = { lat: 55.6, lng: -1.2, rid: 'north', id: 4 };
     const { cv, ctx } = canvasWithContext();
     drawGeo(cv, 200, 140, SPOTS, 0, {
-      fit: FIT, radius: 20, opacity: 0.5, beyond: { points: [], stood: [S_BEYOND] },
+      fit: FIT, radius: 20, opacity: 0.5, beyond: { points: [], unrated: [U_BEYOND] },
     });
     const alphas = ctx.calls.filter((c) => c.name === 'drawImage').map((c) => c.globalAlpha);
     expect(alphas[0]).toBeCloseTo(0.5 * REACH_FADE, 5);

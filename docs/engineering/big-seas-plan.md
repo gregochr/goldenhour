@@ -1,5 +1,7 @@
 # Big seas and the stand-down hatch: build plan
 
+> **Superseded in part 2026-12-29** by `stood-down-is-poor-plan.md`: the stand-down hatch, its legend and Layers keys and the footer count (F3, F4, Q9) are removed. Ruled-out places read **Poor** and are coloured at 1 star.
+
 Owner ask, 2026-10-22: a storm on **Saturday 24 Oct** never showed on the Map tab. The handoff in
 `docs/design/big-seas/` (README, prototype `Map Storm Stand-down.html` + `map-storm.js`, five
 screenshots) adds two things to the Map tab:

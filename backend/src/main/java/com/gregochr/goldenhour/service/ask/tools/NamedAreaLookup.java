@@ -29,7 +29,7 @@ import static com.gregochr.goldenhour.service.ask.AskTools.MAX_AREA_WINDOWS;
 import static com.gregochr.goldenhour.service.ask.tools.AskToolContext.joinNotes;
 import static com.gregochr.goldenhour.service.ask.tools.LookUpPlaceTool.LOOK_UP;
 import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.classify;
-import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.statusReason;
+import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.addStatusReason;
 
 /**
  * The named-area branch of {@code look_up_place}: how an area's places rate in each requested window.
@@ -48,8 +48,8 @@ final class NamedAreaLookup {
         this.ctx = ctx;
     }
 
-    /** One named-area member at one window: what is listed, and the region its reason is read from. */
-    private record AreaMember(AreaPlace place, AskSnapshot.Region region) {
+    /** One named-area member at one window: what is listed, and what its reason is read from. */
+    private record AreaMember(AreaPlace place, AskSnapshot.Region region, boolean ruledOut) {
     }
 
     /**
@@ -108,10 +108,8 @@ final class NamedAreaLookup {
         walk.placesCut |= members.size() > MAX_AREA_PLACES;
         List<AreaMember> listed = members.stream().limit(MAX_AREA_PLACES).toList();
         for (AreaMember member : listed) {
-            String reason = statusReason(PlaceStatus.valueOf(member.place().status()), member.region());
-            if (reason != null) {
-                walk.reasons.putIfAbsent(member.place().status(), reason);
-            }
+            addStatusReason(walk.reasons, PlaceStatus.valueOf(member.place().status()), member.region(),
+                    member.ruledOut());
         }
         walk.windows.add(new AreaWindow(w.id(), ctx.dayWord(w.date()), w.targetType().name().toLowerCase(Locale.ROOT),
                 found.rated, found.fourPlus, listed.stream().map(AreaMember::place).toList()));
@@ -131,7 +129,8 @@ final class NamedAreaLookup {
             walk.inScopeMembers.add(slot.locationId());
             PlaceStatus status = classify(r, slot);
             found.members.add(new AreaMember(new AreaPlace(slot.locationId(), slot.name(),
-                    status == PlaceStatus.UNRATED ? null : slot.rating(), status.name()), r));
+                    status == PlaceStatus.UNRATED ? null : slot.rating(), status.name()), r,
+                    slot.ruledOutByWeather()));
             if (status != PlaceStatus.UNRATED && status != PlaceStatus.CANOPY) {
                 found.rated++;
                 found.fourPlus += slot.rating() >= AskSnapshot.Spread.GAME_ON_FROM ? 1 : 0;

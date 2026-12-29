@@ -73,7 +73,7 @@ describe('a rating picks the label style', () => {
     expect(cross).toHaveClass('wf-plabel-mark');
   });
 
-  it('a stood-down place wears the stood style, the hatched mark and its cause words', () => {
+  it('a ruled-out place wears the Poor mark and its cause words', () => {
     render(
       <StoodLabel
         place={{ name: 'Tynemouth', reason: 'LOW_VISIBILITY' }}
@@ -85,9 +85,9 @@ describe('a rating picks the label style', () => {
     const stood = screen.getByTestId('map-label-stood');
 
     expect(stood).toHaveClass('wf-plabel', 'wf-maplab-stood');
-    expect(stood).toHaveAttribute('data-mark', 'stood');
+    expect(stood).toHaveAttribute('data-mark', 'poor');
     expect(stood.firstElementChild).toHaveClass('wf-plabel-mark');
-    expect(stood).toHaveTextContent('stood down · visibility');
+    expect(stood).toHaveTextContent('Poor · visibility');
   });
 });
 

@@ -72,7 +72,8 @@ class ForecastHistoryControllerTest extends AbstractControllerTest {
                         {"points":[{"at":"2026-12-27T02:00:00Z","state":"RATED","stars":3,
                         "tooChangeable":false}],
                         "move":{"from":4,"to":3,"at":"2026-12-27T02:00:00Z","acrossGap":false},
-                        "reason":"why"}""", org.springframework.test.json.JsonCompareMode.STRICT));
+                        "reason":"why",
+                        "tooChangeable":false}""", org.springframework.test.json.JsonCompareMode.STRICT));
     }
 
     @Test

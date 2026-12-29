@@ -47,11 +47,6 @@ describe('buildScopeCounts', () => {
     expect(counts({ heatArea: false, activeStates: new Map([['#2', GATED_STATE]]) }).scopeOwnCount).toBe(1);
   });
 
-  it('counts the pool places this window stood down for the weather', () => {
-    const stood = [{ key: '#1', reason: 'CLOUD' }, { key: '#2', reason: 'CLOUD' }];
-    expect(counts({ standGround: { entry: { stood } } }).standFooterCount).toBe(1);
-  });
-
   it('names the regions beyond the usual drive in My area', () => {
     expect(counts().countsSecondLine).toBe('Beyond 3h: Borders · Fife');
   });
@@ -74,12 +69,12 @@ describe('buildLegendCountsProps', () => {
     const activeMapEvent = { id: 'x' };
     expect(buildLegendCountsProps({
       activeMapEvent, bigSeasChips: [1, 2], filterActiveCountWithDoor: 3, noPicks: true, scopedOwnCount: 4,
-      scopeOwnCount: 5, scopedRatedCount: 6, standFooterCount: 7, countsSecondLine: 'line',
+      scopeOwnCount: 5, scopedRatedCount: 6, countsSecondLine: 'line',
     })).toEqual({
       activeMapEvent,
       bigSeasCount: 2,
       filterActiveCount: 3,
-      counts: { noPicks: true, scopedOwnCount: 4, scopeOwnCount: 5, scopedRatedCount: 6, standFooterCount: 7 },
+      counts: { noPicks: true, scopedOwnCount: 4, scopeOwnCount: 5, scopedRatedCount: 6 },
       secondLine: 'line',
     });
   });

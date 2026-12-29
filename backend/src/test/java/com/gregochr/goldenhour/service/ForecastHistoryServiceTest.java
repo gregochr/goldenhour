@@ -289,8 +289,31 @@ class ForecastHistoryServiceTest {
 
         ForecastHistoryService.Reading reading = service(BEFORE).read(FARM, DATE, TargetType.SUNRISE);
 
-        assertThat(reading.history()).isEqualTo(ForecastHistory.EMPTY);
+        assertThat(reading.history()).isEqualTo(ForecastHistory.EMPTY.withTooChangeable(expected));
         assertThat(reading.tooChangeable()).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("a slot sent to Claude since the skip is waiting for its answer, so the weather is not blamed")
+    void sentSinceTheSkipIsNotTooChangeable() {
+        given(List.of(), List.of(new StabilitySkip(SCORED, 3)));
+        serves(view(Source.NONE, null, null, null));
+        when(forecastEvaluationRepository.existsSubmittedSince(7L, DATE, TargetType.SUNRISE,
+                LocalDateTime.ofInstant(SCORED, ZoneOffset.UTC))).thenReturn(true);
+
+        ForecastHistoryService.Reading reading = service(BEFORE).read(FARM, DATE, TargetType.SUNRISE);
+
+        assertThat(reading.tooChangeable()).isFalse();
+        assertThat(reading.history().tooChangeable()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a tide-only stand-down is not the weather being changeable")
+    void standDownIsNotTooChangeable() {
+        given(List.of(), List.of(new StabilitySkip(SCORED, 3)));
+        serves(view(Source.CACHED_EVALUATION, null, TriageReason.TIDE_MISALIGNED, CACHED));
+
+        assertThat(service(BEFORE).read(FARM, DATE, TargetType.SUNRISE).tooChangeable()).isFalse();
     }
 
     @Test

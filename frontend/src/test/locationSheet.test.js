@@ -752,16 +752,26 @@ describe('buildScoreIndex', () => {
 });
 
 describe('unratedSlotWord (unrated-verdict-plan.md U2)', () => {
-  it('says "Not rated" for UNRATED and "Stood down" for a weather STAND_DOWN', () => {
-    expect(unratedSlotWord('UNRATED')).toBe('Not rated');
-    expect(unratedSlotWord('STAND_DOWN')).toBe('Stood down');
+  const ruledOut = { displayVerdict: 'STAND_DOWN', rating: null, triageReason: 'HIGH_CLOUD' };
+
+  it('says "Poor" only for a score row the weather ruled out', () => {
+    expect(unratedSlotWord(ruledOut, null)).toBe('Poor');
+  });
+
+  it.each([
+    ['a tide stand-down', { ...ruledOut, triageReason: 'TIDE_MISALIGNED' }, null],
+    ['a row with no reason', { ...ruledOut, triageReason: null }, null],
+    ['the briefing slot alone', null, { displayVerdict: 'STAND_DOWN' }],
+    ['an UNRATED slot', null, { displayVerdict: 'UNRATED' }],
+  ])('says "Not rated", never "Poor", for %s', (_, score, slot) => {
+    expect(unratedSlotWord(score, slot)).toBe('Not rated');
   });
 
   it('keeps "Not scored yet" for AWAITING, null, a legacy row and any word it does not know', () => {
     // Unknown never claims more than it knew — including a rated word on a row whose rating the
     // index discarded as out of bounds.
     for (const v of ['AWAITING', null, undefined, '', 'WORTH_IT', 'MAYBE', 'SOMETHING_NEW']) {
-      expect(unratedSlotWord(v)).toBe('Not scored yet');
+      expect(unratedSlotWord(v == null ? null : { displayVerdict: v }, null)).toBe('Not scored yet');
     }
   });
 });

@@ -133,6 +133,21 @@ describe('headlineFor, several places', () => {
   });
 });
 
+describe('headlineFor with ruled-out places', () => {
+  const out = (id) => place(id, 'x', null, { state: 'STOOD_DOWN', before: null });
+
+  it('says neither place looks promising so far when none is rated and one is ruled out', () => {
+    expect(headline(update([out(1), place(2, 'y', null, { state: 'NOT_RATED', before: null })], { best: [] })).headline)
+      .toBe('Neither place looks promising so far.');
+  });
+
+  it('gives no "highest rated" line beside a ruled-out place', () => {
+    const rows = headline(update([place(1, 'A', 2), out(2)], { best: [1] }));
+    expect(rows.headline).toBe('Neither place looks promising.');
+    expect(rows.sub).toBeNull();
+  });
+});
+
 describe('headlineFor, one place', () => {
   const one = (p, over) => headline(update([p], over));
 
@@ -173,7 +188,8 @@ describe('headlineFor, one place', () => {
     const early = (p) => headline(update([p]), false);
     expect(early(place(1, 'Sample Tor', 4))).toStrictEqual({ headline: 'Sample Tor: Worth it.', sub: null, bestId: null });
     expect(early(place(1, 'Sample Tor', 4, { before: { state: 'RATED', stars: 3 } })).headline).toBe('Sample Tor: Worth it.');
-    expect(early(place(1, 'Sample Tor', null, { state: 'STOOD_DOWN' })).headline).toBe('Sample Tor: stood down.');
+    expect(early(place(1, 'Sample Tor', null, { state: 'STOOD_DOWN' })).headline)
+      .toBe('Sample Tor: Poor. Ruled out by the weather.');
   });
 
   it('claims nothing without a baseline or a newer forecast', () => {
@@ -181,11 +197,11 @@ describe('headlineFor, one place', () => {
     expect(one(place(1, 'Sample Tor', 4, { fresh: false }), { baselinePassed: false }).headline).toBe('Sample Tor: Worth it.');
     expect(one(place(1, 'Sample Tor', 4, { fresh: false })).headline)
       .toBe('Sample Tor: Worth it. No new forecast since 04:30.');
-    expect(one(place(1, 'Sample Tor', 4, { before: { state: 'STOOD_DOWN', stars: 4 } })).headline)
-      .toBe('Sample Tor: Worth it.');
+    expect(one(place(1, 'Sample Tor', 4, { before: { state: 'STOOD_DOWN', stars: null } })).headline)
+      .toBe('Sample Tor: Worth it, up from Poor.');
     expect(one(place(1, 'Sample Tor', null, { state: 'NOT_RATED' })).headline).toBe('Sample Tor: not rated.');
     expect(one(place(1, 'Sample Tor', null, { state: 'STOOD_DOWN', before: { state: 'RATED', stars: 4 } })).headline)
-      .toBe('Sample Tor: stood down. The weather looked poor. Previously Worth it.');
+      .toBe('Sample Tor: Poor. Ruled out by the weather. Previously Worth it.');
   });
 });
 
@@ -238,7 +254,7 @@ describe('changeLines', () => {
       place(4, 'D', null, { state: 'NOT_RATED', ...was(3) }),
     ])).toStrictEqual([
       'A: Worth it, improved slightly since last night.',
-      'B: stood down. The weather looked poor. Previously Maybe.',
+      'B: Poor. Ruled out by the weather. Previously Maybe.',
       'C: not rated. The weather was too changeable.',
       'D: not rated. Previously Maybe.',
     ]);
@@ -246,9 +262,14 @@ describe('changeLines', () => {
       .toContain('A: now rated Worth it.');
   });
 
-  it('says only how it stands when the state changed under the same word', () => {
-    expect(texts([place(1, 'A', 4, { before: { state: 'STOOD_DOWN', stars: 4 } }), place(2, 'B', 4)]))
-      .toContain('A: Worth it.');
+  it('takes a rated Poor that is then ruled out for no change, and still says why', () => {
+    expect(texts([place(1, 'A', null, { state: 'STOOD_DOWN', ...was(2) }), place(2, 'B', 4)]))
+      .toContain('A: still Poor. Ruled out by the weather.');
+  });
+
+  it('says what a ruled-out place was when it is rated Maybe or better again', () => {
+    expect(texts([place(1, 'A', 4, { before: { state: 'STOOD_DOWN', stars: null } }), place(2, 'B', 4)]))
+      .toContain('A: Worth it, up from Poor.');
   });
 
   it('names a place with no newer forecast only when another has one', () => {

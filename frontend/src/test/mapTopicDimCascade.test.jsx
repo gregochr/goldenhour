@@ -187,7 +187,7 @@ describe('a stood-down place label', () => {
 });
 
 describe('a quiet name under the dim (lit-end-labels-plan.md)', () => {
-  it.each(['poor', 'unrated', 'outside', 'stood'])('%s takes the stronger name colour, so it reads no worse', (kind) => {
+  it.each(['poor', 'unrated', 'outside'])('%s takes the stronger name colour, so it reads no worse', (kind) => {
     const dimmed = mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': kind });
     const plain = mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': kind }, { selectedTopic: false });
 

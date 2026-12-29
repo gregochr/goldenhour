@@ -7,7 +7,7 @@ import { dayWord, stampWords } from './dayWords.js';
 import { ukDateStr } from './mapDates.js';
 import { ratingFace } from './ratingFace.js';
 import {
-  changed, changedLine, nameOf, standing, timeWords,
+  changed, changedLine, nameOf, ruledOutWhy, standing, timeWords,
 } from './tripPlanWords.js';
 import { steadyWordParts } from './verdictSentences.js';
 import { VERDICT_WORDS } from './verdictWords.js';
@@ -18,11 +18,14 @@ function placeLine(place, { anyFresh, now, sunset }) {
   if (!place.fresh) {
     if (!anyFresh || !place.latestAt) return null;
     const since = stampWords(place.latestAt, now);
-    return { id: place.locationId, changed: false, text: `${nameOf(place)}: ${standing(place)}. No new forecast since ${since}.` };
+    return {
+      id: place.locationId, changed: false,
+      text: `${nameOf(place)}: ${standing(place)}.${ruledOutWhy(place)} No new forecast since ${since}.`,
+    };
   }
   if (!place.before) return null;
   if (!changed(place)) {
-    return { id: place.locationId, changed: false, text: `${nameOf(place)}: still ${standing(place)}.` };
+    return { id: place.locationId, changed: false, text: `${nameOf(place)}: still ${standing(place)}.${ruledOutWhy(place)}` };
   }
   return { id: place.locationId, changed: true, text: changedLine(place, sunset) };
 }

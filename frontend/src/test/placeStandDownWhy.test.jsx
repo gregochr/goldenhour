@@ -87,17 +87,25 @@ describe('the place card\'s stand-down sentence', () => {
   it.each([['HIGH_CLOUD', CLOUD], ['PRECIPITATION', RAIN], ['LOW_VISIBILITY', FOG]])(
     'says %s directly under the verdict', async (triageReason, sentence) => {
       await mount({ row: stoodRow({ triageReason }) });
-      expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Stood down');
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Poor$/);
       expect(why().textContent).toBe(sentence);
       expect(screen.getByTestId('map-callout-verdict').nextElementSibling).toBe(why());
     },
   );
 
-  it.each([['GENERIC'], ['TIDE_MISALIGNED'], ['NOVEL'], [null]])('says nothing for %s', async (triageReason) => {
+  it.each([['GENERIC'], ['NOVEL']])('reads "Poor" for %s, with no sentence', async (triageReason) => {
     await mount({ row: stoodRow({ triageReason }) });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Stood down');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Poor$/);
     expect(why()).toBeNull();
   });
+
+  it.each([['TIDE_MISALIGNED', 'PRO_USER'], ['TIDE_MISALIGNED', 'LITE_USER'], [null, 'PRO_USER']])(
+    'reads "Not rated", never "Poor", with no sentence for a %s reason (%s)', async (triageReason, userRole) => {
+      await mount({ row: stoodRow({ triageReason }), userRole });
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Not rated/);
+      expect(why()).toBeNull();
+    },
+  );
 
   it.each([
     ['the place is rated', { rating: 3 }],
@@ -139,7 +147,7 @@ describe('the place card\'s stand-down sentence', () => {
       }],
     }]);
     await mount({ row: stoodRow({ displayVerdict: null }), slotIndex });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Stood down');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Not rated/);
     expect(why()).toBeNull();
   });
 

@@ -509,17 +509,15 @@ describe('hwEventSweep: no heat, no stand-down, no fetch, no light-window chrome
     expect(getAuroraForecastResults).not.toHaveBeenCalled();
   });
 
-  it('the footer says what is drawn and why there is no score, with no "0 of N shown", rated or stood-down clause', async () => {
+  it('the footer says what is drawn and why there is no score, with no "0 of N shown", or rated clause', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
-    // Control: the sunset's footer counts places and the triaged one as stood down.
+    // Control: the sunset's footer counts places.
     expect(screen.getByTestId('wf-map-counts-footer')).toHaveTextContent(/of \d+ shown/);
-    expect(screen.getByTestId('wf-map-counts-standdown')).toHaveTextContent('1 stood down');
     await choose(HW_ID);
     const footer = screen.getByTestId('wf-map-counts-footer');
     expect(footer).toHaveTextContent('3 big-seas structures · high water has no light score');
-    expect(footer).not.toHaveTextContent(/shown|rated|stood down/);
+    expect(footer).not.toHaveTextContent(/shown|rated|ruled out/);
     expect(screen.queryByTestId('wf-map-counts-rated')).toBeNull();
-    expect(screen.queryByTestId('wf-map-counts-standdown')).toBeNull();
   });
 
   it('the admin "unknown" and stand-down toggles are not actionable on the row (control: both are on the sunset)', async () => {

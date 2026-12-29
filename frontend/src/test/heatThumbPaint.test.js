@@ -166,12 +166,12 @@ describe('withinLayers', () => {
     expect(withinLayers({ unratedSplit: { within: unrated }, stoodSplit: { within: null } })).toEqual({ unrated });
   });
 
-  it('adds the stood ground and a weather-only stood field when stood places are present', () => {
+  it('adds only the weather-ruled-out colour field when stood places are present', () => {
     const fog = { id: 1, reason: 'FOG' };
     const tide = { id: 2, reason: TIDE_STAND_DOWN_REASON };
     const stood = [fog, tide];
     expect(withinLayers({ unratedSplit: { within: [] }, stoodSplit: { within: stood } }))
-      .toEqual({ stood, stoodField: [fog] });
+      .toEqual({ stoodField: [fog] });
   });
 });
 
@@ -191,7 +191,7 @@ describe('beyondLayer', () => {
     })).toEqual({ beyond: { points: far } });
   });
 
-  it('carries the unrated, stood and stood-field lists when each has a beyond half', () => {
+  it('carries the unrated and stood-field lists when each has a beyond half', () => {
     const far = [{ id: 2 }];
     const unrated = [{ id: 3 }];
     const stood = [{ id: 4 }];
@@ -204,7 +204,7 @@ describe('beyondLayer', () => {
       beyondStoodField: field,
     })).toEqual({
       beyond: {
-        points: far, unrated, stood, stoodField: field,
+        points: far, unrated, stoodField: field,
       },
     });
   });

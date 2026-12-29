@@ -91,8 +91,9 @@ public class ForecastHistoryService {
      * @param state         what kind of answer the card shows
      * @param stars         the star, null unless rated
      * @param history       how it moved, empty where there is nothing honest to show
-     * @param tooChangeable true when it is not rated and the latest skip was for changeable weather; carried
-     *                      here because the history drops the skips of a slot that was only ever skipped
+     * @param tooChangeable true when it is not rated, the latest skip was for changeable weather and nothing has
+     *                      been sent to Claude since; the history carries the same answer, since it drops the
+     *                      skips of a slot that was only ever skipped
      */
     public record Reading(State state, Integer stars, ForecastHistory history, boolean tooChangeable) {
 
@@ -126,9 +127,22 @@ public class ForecastHistoryService {
                 : servedNow(evaluationViewService.forLocation(location.getId(), date, type), rows);
         List<StabilitySkip> skips = dispositionRepository
                 .findStabilitySkipsOfSlot(location.getName(), date, type.name(), event);
+        boolean tooChangeable = served.state() == State.NOT_RATED && tooChangeable(location, date, type, event, skips);
         return new Reading(served.state(), served.stars(),
-                ForecastHistoryBuilder.build(rows, skips, event, served),
-                served.state() == State.NOT_RATED && ForecastHistoryBuilder.latestSkipTooChangeable(skips, event));
+                ForecastHistoryBuilder.build(rows, skips, event, served).withTooChangeable(tooChangeable),
+                tooChangeable);
+    }
+
+    /**
+     * Whether changeable weather is why there is no rating: the newest skip says so and nothing has been sent
+     * since, or a result still on its way would be blamed on the weather.
+     */
+    private boolean tooChangeable(LocationEntity location, LocalDate date, TargetType type, Instant event,
+            List<StabilitySkip> skips) {
+        return ForecastHistoryBuilder.latestChangeableSkip(skips, event)
+                .map(at -> !forecastEvaluationRepository.existsSubmittedSince(location.getId(), date, type,
+                        LocalDateTime.ofInstant(at, ZoneOffset.UTC)))
+                .orElse(false);
     }
 
     /** A passed slot: the served result, else the as-of-event row. */

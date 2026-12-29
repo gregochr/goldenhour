@@ -242,20 +242,31 @@ describe('MapCallout — header and verdict', () => {
    * or STAND_DOWN, while the pill and the Plan card above it say otherwise.
    */
   describe('names an unrated slot by its own served verdict', () => {
-    const indexOf = (displayVerdict) => buildScoreIndex([
-      scoreRow({ rating: null, displayVerdict }),
+    const indexOf = (displayVerdict, over = {}) => buildScoreIndex([
+      scoreRow({ rating: null, displayVerdict, ...over }),
     ]);
 
-    it('says "Not rated" for UNRATED and "Stood down" for STAND_DOWN once the source has answered', async () => {
+    it('says "Not rated" for UNRATED and "Poor" for a ruled-out row once the source has answered', async () => {
       const { unmount } = await mount({
         rating: null, ratingKnown: true, scoresKnown: true, scoreIndex: indexOf('UNRATED'),
       });
       expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Not rated');
       unmount();
       await mount({
-        rating: null, ratingKnown: true, scoresKnown: true, scoreIndex: indexOf('STAND_DOWN'),
+        rating: null, ratingKnown: true, scoresKnown: true,
+        scoreIndex: indexOf('STAND_DOWN', { triageReason: 'HIGH_CLOUD' }),
       });
-      expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Stood down');
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Poor$/);
+    });
+
+    it.each([
+      ['with no reason', {}],
+      ['for the tide', { triageReason: 'TIDE_MISALIGNED' }],
+    ])('says "Not rated", never "Poor", for a STAND_DOWN row %s', async (_, over) => {
+      await mount({
+        rating: null, ratingKnown: true, scoresKnown: true, scoreIndex: indexOf('STAND_DOWN', over),
+      });
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Not rated/);
     });
 
     it('keeps "Not scored yet" for AWAITING, a legacy row and no row at all', async () => {
@@ -307,21 +318,21 @@ describe('MapCallout — header and verdict', () => {
       }]);
       const known = { rating: null, ratingKnown: true, scoresKnown: true };
 
-      it('says "Not rated" for a briefing UNRATED slot and "Stood down" for a briefing STAND_DOWN one', async () => {
+      it('says "Not rated" for a briefing UNRATED slot and for a briefing STAND_DOWN one', async () => {
         const { unmount } = await mount({ ...known, scoreIndex: null, slotIndex: slotIndexOf('UNRATED') });
         expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Not rated');
         unmount();
         await mount({ ...known, scoreIndex: buildScoreIndex([]), slotIndex: slotIndexOf('STAND_DOWN') });
-        expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Stood down');
+        expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Not rated/);
       });
 
-      it('⚠️ the score row wins when both speak: STAND_DOWN beside a briefing UNRATED is "Stood down"', async () => {
+      it('⚠️ the score row wins when both speak: a ruled-out row beside a briefing UNRATED is "Poor"', async () => {
         await mount({
           ...known,
-          scoreIndex: buildScoreIndex([scoreRow({ rating: null, displayVerdict: 'STAND_DOWN' })]),
+          scoreIndex: indexOf('STAND_DOWN', { triageReason: 'HIGH_CLOUD' }),
           slotIndex: slotIndexOf('UNRATED'),
         });
-        expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Stood down');
+        expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Poor$/);
       });
 
       it('keeps "Not scored yet" with no verdict on either side', async () => {

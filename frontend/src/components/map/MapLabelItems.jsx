@@ -3,6 +3,7 @@ import { pickedLineText } from '../../utils/pickGeography.js';
 import { regionCountText } from '../../utils/warningLens.js';
 import { levelClasses } from '../../utils/warnings.js';
 import { stoodPlaceAriaLabel } from '../../utils/standDown.js';
+import { VERDICT_WORDS } from '../../utils/verdictWords.js';
 import { PlannedMark } from './MapLabelChips.jsx';
 import {
   regionLabelModel, stoodLabelText, warnName, warnOf,
@@ -85,7 +86,7 @@ function RegionBody({ item, regionPicks, warned }) {
     return (
       <>
         <span className="wf-maplab-standdown-name">{item.rid}</span>
-        <span className="wf-maplab-standdown-cause">{`stood down · ${item.standDown}`}</span>
+        <span className="wf-maplab-standdown-cause">{`${VERDICT_WORDS.STAND_DOWN} · ${item.standDown}`}</span>
       </>
     );
   }
@@ -215,7 +216,7 @@ export function StoodLabel({
       type="button"
       ref={refCallback}
       className="wf-maplab-chip wf-plabel wf-maplab-stood"
-      data-mark="stood"
+      data-mark="poor"
       data-testid="map-label-stood"
       data-selected={selected ? 'true' : undefined}
       data-tiny={tiny ? 'true' : undefined}

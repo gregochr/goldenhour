@@ -8,7 +8,7 @@ import MapLegendCounts from '../components/map/MapLegendCounts.jsx';
 import { EVENT_KIND } from '../utils/mapEvents.js';
 
 const COUNTS = {
-  noPicks: false, scopedOwnCount: 5, scopeOwnCount: 8, scopedRatedCount: 5, standFooterCount: 0,
+  noPicks: false, scopedOwnCount: 5, scopeOwnCount: 8, scopedRatedCount: 5,
 };
 
 function props(overrides = {}) {
@@ -27,7 +27,6 @@ describe('MapLegendCounts', () => {
     render(<MapLegendCounts {...props()} />);
     expect(screen.getByTestId('wf-map-counts-footer')).toHaveTextContent('5 of 8 shown');
     expect(screen.queryByTestId('wf-map-counts-rated')).toBeNull();
-    expect(screen.queryByTestId('wf-map-counts-standdown')).toBeNull();
     expect(screen.queryByTestId('wf-map-counts-filtered')).toBeNull();
     expect(screen.queryByTestId('wf-map-counts-second')).toBeNull();
     expect(screen.queryByTestId('wf-map-counts-hw')).toBeNull();
@@ -38,10 +37,10 @@ describe('MapLegendCounts', () => {
     expect(screen.getByTestId('wf-map-counts-rated')).toHaveTextContent('3 rated');
   });
 
-  it('adds the stood-down clause above zero and the filtered flag when a filter is active', () => {
-    render(<MapLegendCounts {...props({ counts: { ...COUNTS, standFooterCount: 2 }, filterActiveCount: 1 })} />);
-    expect(screen.getByTestId('wf-map-counts-standdown')).toHaveTextContent('2 stood down');
+  it('adds the filtered flag when a filter is active, and says nothing of ruled-out places', () => {
+    render(<MapLegendCounts {...props({ filterActiveCount: 1 })} />);
     expect(screen.getByTestId('wf-map-counts-filtered')).toHaveTextContent('filtered');
+    expect(screen.getByTestId('wf-map-counts-footer')).not.toHaveTextContent(/ruled|stood/i);
   });
 
   it('keeps the footer but drops the main span when there are no picks', () => {

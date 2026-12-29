@@ -147,7 +147,7 @@ export function graphLayout({
 function pointWords(point, now) {
   const when = `${onDay(point.at, now)} at ${formatInstantUk(point.at, { hour: '2-digit', minute: '2-digit', hour12: false })}`;
   if (point.state === 'RATED') return `${point.stars}★ ${when}`;
-  return `${point.state === 'NOT_RATED' ? 'not rated' : 'stood down'} ${when}`;
+  return `${point.state === 'NOT_RATED' ? 'not rated' : 'ruled out by the weather'} ${when}`;
 }
 
 /** The graph's accessible name: every point in words, and the reader's own rating. */

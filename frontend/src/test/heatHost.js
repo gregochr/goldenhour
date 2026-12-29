@@ -3,7 +3,7 @@
  *
  * <p>The kernel and its painters no longer carry a default ramp, bloom colour or palette (a host that forgot the
  * theme must fail loudly, not paint dark), so every host passes `palette`, `ramp` and, with a bloom, `bloomRGB`. The
- * heat tests exercise geometry, hatches and field maths, not the theme, so they call these wrappers, which add the DARK
+ * heat tests exercise geometry, the hatch and field maths, not the theme, so they call these wrappers, which add the DARK
  * theme's values to the options and let the caller's own options win. The tests about the theme plumbing itself
  * (`heatFieldThemeHosts.test.js`) call the real functions.
  */
@@ -41,8 +41,4 @@ export const hatchPlate = (ctx, w, h, clip, opts) => masks.hatchPlate(ctx, w, h,
 export const paintUnknownLayer = (target, unrated, rated, opts) => masks.paintUnknownLayer(
   target, unrated, rated, darkHost(opts),
 );
-export const paintStandDownLayer = (target, stood, rated, opts) => masks.paintStandDownLayer(
-  target, stood, rated, darkHost(opts),
-);
 export const paintUnknown = (ctx, w, h, ...rest) => paintUnknownLayer({ ctx, w, h }, ...rest);
-export const paintStandDown = (ctx, w, h, ...rest) => paintStandDownLayer({ ctx, w, h }, ...rest);

@@ -69,7 +69,7 @@ describe.each(THEMES)('text colours clear 4.5:1 on bg, surface and chip (%s)', (
  */
 describe('the light theme\'s text roles clear 4.5:1 on bg, surface and chip', () => {
   it.each(['topic-aurora', 'topic-air', 'topic-night-sky', 'nudge', 'nudge-2', 'away', 'away-2', 'dawn', 'home',
-    'close-to-home', 'close-to-home-light', 'standdown-ink', 'standdown-ink-2', 'standdown-count', 'outside-ink',
+    'close-to-home', 'close-to-home-light', 'outside-ink',
     'picks-label', 'skyeval-version', 'snow', 'tide-pale', 'astro-bright', 'badge-rare', 'badge-nlc', 'badge-snow',
     'badge-eclipse', 'eclipse-ink', 'tone-amber', 'tone-violet', 'tone-violet-deep', 'tone-blue', 'tone-indigo',
     'aurora-bright', 'aurora-strong-bright', 'test-sky', 'test-ask', 'test-smoke', 'tide-light', 'topic-marker', 'star'])('%s', (name) => {

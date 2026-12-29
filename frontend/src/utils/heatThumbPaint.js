@@ -73,7 +73,7 @@ export function splitCardPlaces(card, {
 }
 
 /**
- * The per-place layers inside the reach: "not rated yet" ground, stood-down ground, and the stood field.
+ * The per-place layers inside the reach: "not rated yet" ground and the ruled-out places' colour.
  * Each key is spread only when its list is non-empty.
  *
  * @param {{unratedSplit: object, stoodSplit: object}} splits the card's splits
@@ -86,12 +86,10 @@ export function withinLayers({ unratedSplit, stoodSplit }) {
     // A shaped, unscored window (S5b-1) has no evidence to hatch from (`unratedSets` needs a rated or stood place),
     // so it hatches around the reader's own unrated places alone, from the grounds below.
     ...(unratedSplit.within?.length ? { unrated: unratedSplit.within } : null),
-    // Stood-down ground (big-seas plan F4): the Map's list, never on an away cell. Unlike the
-    // unrated layer it is NOT withheld on an unscored window: a window where every place stood
-    // down has no rating, and is the one this exists for. Disc radius = the field's `radius`.
-    ...(stoodSplit.within?.length ? { stood: stoodSplit.within } : null),
-    // The same list, same guards, blended into the colour at 1 star (draw time only; stood-down-field
-    // plan D2): the field then agrees with the hatch and the count instead of reading the rated few alone.
+    // Ruled-out places (big-seas plan F4): the Map's list, never on an away cell, blended into the colour at 1 star
+    // (draw time only; stood-down-field plan D2). Unlike the unrated layer it is NOT withheld on an unscored window: a
+    // window where every place was ruled out has no rating, and is the one this exists for. The unrated hatch yields
+    // to them (heatFieldDraw), so ruled-out ground is colour and never hatch.
     ...(stoodSplit.within?.length ? { stoodField: stoodFieldPointsFor(stoodSplit.within) } : null),
   };
 }
@@ -111,7 +109,7 @@ export function beyondLayer({
     beyond: {
       points: pointSplit.beyond,
       ...(unratedSplit.beyond.length ? { unrated: unratedSplit.beyond } : null),
-      ...(stoodSplit.beyond.length ? { stood: stoodSplit.beyond, stoodField: beyondStoodField } : null),
+      ...(stoodSplit.beyond.length ? { stoodField: beyondStoodField } : null),
     },
   };
 }
@@ -190,9 +188,9 @@ export function thumbDrawOptions(card, {
     conf: fieldConfidence(tier, card.verdict),
     // Off the same Set the markup reads, rather than off `points.length` here: one predicate,
     // so a hatched plate and an unmarked cell can never describe the same window.
-    // ...except where the window stood places down: the plate's "not rated yet" would then lie
+    // ...except where the window ruled places out: the plate's "not rated yet" would then lie
     // over ground that was looked at, so the plate hatch is withdrawn and the per-place layers
-    // (stood, and any still-unrated places) say it instead (big-seas F4, Map parity).
+    // (ruled-out colour, and any still-unrated places) say it instead (big-seas F4, Map parity).
     hatch: splits.hatched,
     ...withinLayers(splits),
     ...beyondLayer(splits),

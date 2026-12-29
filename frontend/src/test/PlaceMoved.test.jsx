@@ -242,10 +242,11 @@ describe('the full view', () => {
       reason: null,
     });
     await mount(panel());
-    expect(screen.getByTestId('moved-key').textContent).toBe('○ not rated– stood down');
+    expect(screen.getByTestId('moved-key').textContent).toBe('○ not rated– ruled out by the weather');
     expect(screen.getAllByTestId('moved-point').map((p) => p.getAttribute('data-state')))
       .toEqual(['rated', 'not-rated', 'stood-down', 'rated']);
-    expect(line()).toBeNull();
+    // Ruled out is not a gap: the last two points (Poor, then Maybe) compare.
+    expect(line()).toHaveTextContent(/slightly since/);
   });
 
   it('draws no graph for one forecast', async () => {
@@ -410,5 +411,53 @@ describe('Try again', () => {
     await mount(panel());
     expect(slot()).not.toHaveAttribute('tabindex');
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('why a place reads Not rated: the too changeable sentence', () => {
+  const SENTENCE = 'The weather is too changeable to call this far ahead. We\'ll look again nearer the time.';
+  const skipped = { points: [], move: null, reason: null, tooChangeable: true };
+  const why = () => screen.queryByTestId('map-callout-changeable-why');
+  const unrated = {
+    rating: null,
+    slotIndex: { byId: new Map([[`7|${TODAY}|SUNSET`, { confidence: 'MEDIUM', displayVerdict: 'UNRATED' }]]), byName: new Map() },
+  };
+
+  it('says so under "Not rated" for a place never rated, whose history is empty', async () => {
+    fetchForecastHistory.mockResolvedValue(skipped);
+    await mount(panel(unrated));
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Not rated/);
+    expect(why()).toHaveTextContent(SENTENCE);
+  });
+
+  it('says so for a place rated and then withdrawn', async () => {
+    fetchForecastHistory.mockResolvedValue({
+      ...skipped, points: [rated('2026-06-12T12:00:00Z', 4), { at: AT, state: 'NOT_RATED', stars: null }],
+    });
+    await mount(panel(unrated));
+    expect(why()).toHaveTextContent(SENTENCE);
+  });
+
+  it('says nothing when the server does not flag it, as for a place sent and still waiting', async () => {
+    fetchForecastHistory.mockResolvedValue({ ...skipped, tooChangeable: false });
+    await mount(panel(unrated));
+    expect(why()).toBeNull();
+  });
+
+  it.each([
+    ['a rated place', { rating: 3 }],
+    ['a past window', { event: PAST, rating: null }],
+    ['a Lite reader', { rating: null, userRole: 'LITE_USER' }],
+    ['a wildlife hide', { rating: null, location: { ...LOCATION, locationType: ['WILDLIFE'] } }],
+  ])('says nothing on %s', async (_name, over) => {
+    fetchForecastHistory.mockResolvedValue(skipped);
+    await mount(panel({ ...unrated, ...over }));
+    expect(why()).toBeNull();
+  });
+
+  it('says nothing after a failed read', async () => {
+    fetchForecastHistory.mockRejectedValue(new Error('no'));
+    await mount(panel(unrated));
+    expect(why()).toBeNull();
   });
 });

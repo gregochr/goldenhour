@@ -1,5 +1,5 @@
 import { isCoastalTidalLocation, filterCalloutTopics, regionGlossFor } from '../../../utils/mapCallout.js';
-import { lookupForWindow, slotVerdictOf } from '../../../utils/locationSheet.js';
+import { lookupForWindow } from '../../../utils/locationSheet.js';
 import {
   buildPlaceCells, hasProWords, scoresClash, tideReason, unratedWordFor, windowState,
 } from '../../../utils/placeCard.js';
@@ -7,8 +7,12 @@ import { windowKey } from '../../../utils/windowKeys.js';
 import { appNow } from '../../../utils/rewind.js';
 import { firstViewLine } from '../../../utils/movedWords.js';
 import { standDownSentence } from '../../../utils/standDown.js';
+import { SLOT_VERDICT_LABEL } from '../../../utils/windowFirstCards.js';
 
 const NO_REASONS = { ownReason: null, regionReason: null, region: null };
+
+/** What the card says under "Not rated" when the weather was too changeable to rate (owner, 2026-12-29). */
+const TOO_CHANGEABLE_SENTENCE = "The weather is too changeable to call this far ahead. We'll look again nearer the time.";
 
 /** Places under a canopy or carpet: overcast suits them, so triage's sky reason is not said of them. */
 const NO_SENTENCE_TYPES = ['WOODLAND', 'BLUEBELL'];
@@ -68,7 +72,7 @@ function headline(props, { isHide, away, scoreEntry, slotEntry }) {
 }
 
 /**
- * Why this place is stood down, in a sentence: only where the SCORE row itself says {@code STAND_DOWN} and the card's
+ * Why the weather check ruled this place out, in a sentence: only where the SCORE row itself says {@code STAND_DOWN} and the card's
  * verdict is that unrated word, on a solar window still to come. A travel day has no score row; a rated, hide, outside
  * or unanswered window is not the {@code word} state.
  */
@@ -80,12 +84,23 @@ function standDownWhy({ event, location }, verdict, scoreEntry) {
 }
 
 /**
- * The headline's own words for the served "Not rated" of a window whose answer is in: the cell keeps the short word.
+ * The headline's own words for the "Not rated" of a window whose answer is in: the cell keeps the short word.
  */
-function headlineWords(verdict, { ratingKnown }, { scoreEntry, slotEntry }) {
-  return verdict?.state === 'word' && ratingKnown && slotVerdictOf(scoreEntry, slotEntry) === 'UNRATED'
+function headlineWords(verdict, { ratingKnown }) {
+  return verdict?.state === 'word' && ratingKnown && verdict.word === SLOT_VERDICT_LABEL.UNRATED
     ? { ...verdict, word: 'Not rated in this window' }
     : verdict;
+}
+
+/**
+ * Why a place reads "Not rated", where the served history says changeable weather is why (the one served reason the card
+ * may give; stood-down-is-poor-plan.md §3 C1). A sunrise or sunset still ahead only, never a hide, and only beside the
+ * words "Not rated": a Lite reader has no history, so sees none.
+ */
+function tooChangeableWhy({ event, state }, verdict, isHide) {
+  if (isHide || event?.kind !== 'solar' || event.past) return null;
+  if (verdict?.state !== 'word' || !verdict.word?.startsWith(SLOT_VERDICT_LABEL.UNRATED)) return null;
+  return state.moved?.history?.tooChangeable ? TOO_CHANGEABLE_SENTENCE : null;
 }
 
 /** The row's cells; none in day mode, which has no window. */
@@ -188,7 +203,8 @@ export function placeView(rawProps) {
     movedLine: firstViewLine(props.state.moved?.history, { past: Boolean(event?.past), now }),
     isHide,
     away,
-    verdict: headlineWords(verdict, props, entries),
+    verdict: headlineWords(verdict, props),
+    tooChangeableWhy: tooChangeableWhy(props, verdict, isHide),
     standDownWhy: standDownWhy(props, verdict, entries.scoreEntry),
     isPro: gates.isPro,
     scoresLocked: gates.locked,

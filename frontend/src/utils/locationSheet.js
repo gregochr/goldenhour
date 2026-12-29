@@ -4,7 +4,7 @@ import { GLANCE_MINUTES } from './planningArea.js';
 import { leaveByParts, setupMinutesFor } from './leaveBy.js';
 import { SLOT_VERDICT_LABEL } from './windowFirstCards.js';
 import { formatDate } from './intlFormat.js';
-import { triageReasonOf } from './standDown.js';
+import { isRuledOut, triageReasonOf } from './standDown.js';
 
 export { windowsOf };
 
@@ -350,33 +350,33 @@ export function buildEclipseIndex(days) {
 
 /**
  * The word a SLOT with no rating of its own prints once its ratings source HAS answered — the one
- * home of the three-way choice, read by the place card's window row and verdict
+ * home of the choice, read by the place card's window row and verdict
  * (unrated-verdict-plan.md U2; the Codex review of #1140, P1).
  *
  * <p>Why it exists: U2 gave the client a slot-level vocabulary ({@code SLOT_VERDICT_LABEL}) and
  * wired only Ask's pick card to it, so the two surfaces that looked at ONE place's windows (the since-deleted
  * sheet and the callout) still hardcoded "Not scored yet" for every unrated slot. For a slot the weather
  * screen passed and no rating called, that is a false statement ("nothing has looked yet" — the
- * pipeline did look, and the server now says UNRATED); for a weather stand-down it hid a decision
- * the place was never asked to rate. The server already serves the answer
+ * pipeline did look, and the server now says UNRATED). The server already serves the answer
  * per slot ({@code LocationEvaluationView.displayVerdict}); this reads it, deriving nothing.
  *
  * <ul>
- *   <li>{@code UNRATED} → "Not rated" (the weather passed it; no rating called it).</li>
- *   <li>{@code STAND_DOWN} → "Stood down" — for a slot with no rating the stand-down is the whole
- *       fact: the model was never asked, so it is not a 1-2 star "Poor". (Region and window levels
- *       still print "Poor" for a mix of low ratings; this is the single unrated slot.)</li>
+ *   <li>A score row the weather ruled out ({@link isRuledOut}) → "Poor" (stood-down-is-poor-plan.md P2).</li>
+ *   <li>{@code UNRATED}, and a {@code STAND_DOWN} that is not such a row (the briefing slot's own, a tide
+ *       stand-down, a retracted row) → "Not rated": nothing has called it, and the weather was not why.</li>
  *   <li>Anything else — {@code AWAITING}, null, a legacy row with no field, a verdict this build
  *       does not know, even a rated verdict on a row whose rating was out of bounds — keeps
  *       "Not scored yet": unknown never claims more than it knew.</li>
  * </ul>
  *
- * @param {?string} displayVerdict the score row's served {@code displayVerdict}, or null
+ * @param {?object} score the slot's score-index entry ({@link buildScoreIndex}), or null
+ * @param {?object} slot  the slot's briefing-index entry ({@link buildSlotIndex}), or null
  * @returns {string} the word to print for an unrated slot
  */
-export function unratedSlotWord(displayVerdict) {
-  if (displayVerdict === 'STAND_DOWN') return 'Stood down';
-  return displayVerdict === 'UNRATED' ? SLOT_VERDICT_LABEL[displayVerdict] : 'Not scored yet';
+export function unratedSlotWord(score, slot) {
+  if (isRuledOut(score)) return SLOT_VERDICT_LABEL.STAND_DOWN;
+  const verdict = slotVerdictOf(score, slot);
+  return verdict === 'UNRATED' || verdict === 'STAND_DOWN' ? SLOT_VERDICT_LABEL.UNRATED : 'Not scored yet';
 }
 
 /**
@@ -430,7 +430,7 @@ export function slotVerdictOf(score, slot) {
  * @param {Array} scoreRows raw {@code LocationEvaluationView} rows
  * <p>And the slot's served {@code displayVerdict} (unrated-verdict-plan.md U2, Codex review of
  * #1140), kept beside the rating as the raw string: it is what lets a row with NO rating say
- * "Not rated" / "Stood down" / "Not scored yet" by the slot's own served word ({@link unratedSlotWord})
+ * "Not rated" / "Poor" / "Not scored yet" by the slot's own served word ({@link unratedSlotWord})
  * instead of one hardcoded phrase. Fail-soft: a legacy row with no field, or a non-string, is null,
  * which reads "Not scored yet" as before.
  *

@@ -506,9 +506,6 @@ neutrally when on (no level colour). It replaced WW2's collapsed meta line, so t
 
 **On a phone (PT1, 2026-12-01, `useIsMobile`)** the box collapses to the rows and the footer: each warning is one disclosure row of at least 44px with the short chip (`Yellow rain`, `cardMarker`'s words via `WarningChip compact`; the button's spoken name still carries "Yellow warning of rain"), the Updated tag, the compact validity and the chevron, two rows before "+N more warning(s)" (three elsewhere). The Where row is not drawn collapsed: it is the first content inside the opened `map-warning-region` (names, then `N places · M hidden` under them, **Show on map** on the right as a 34px secondary `rounded-ctl` button, still `aria-pressed`, same testids), then the full validity, the detail and the two Met Office links. The attribution footer stays under the rows, open or closed. A laptop or tablet draws the WG2 row under the disclosure button exactly as above.
 
-**The legend** gains "Hatched: a region stood down for this window. Not a weather warning." whenever the stand-down hatch is drawn (`stoodKey`), not only
-when a warning applies.
-
 Tests: `MapLabelsRegionWarnings.test.jsx`, `regionLabelWarningCss.test.jsx`, `MapWarningChips.test.jsx`, `MapViewWarningLens.test.jsx`,
 `warningLens.test.js`, `warnings.test.js`, `MapLegendPanel.test.jsx`, `WarningRegionsTest` (backend `totalPlaces`).
 

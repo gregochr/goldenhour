@@ -119,7 +119,9 @@ function LayersTide({ locked, mode, onModePress }) {
 LayersTide.propTypes = TIDE_ROW_PROP_TYPES;
 
 /** The heat field's rows: the unscored line, then the colour key, each on its own gate. */
-function LayersHeatKey({ heatOffered, unscoredLineShown, unscoredLineText = null, windowUnscored, colourKey }) {
+function LayersHeatKey({
+  heatOffered, unscoredLineShown, unscoredLineText = null, windowUnscored, ruledOutPainted, colourKey,
+}) {
   return (
     <>
       {heatOffered && unscoredLineShown && (
@@ -127,7 +129,7 @@ function LayersHeatKey({ heatOffered, unscoredLineShown, unscoredLineText = null
           <span className="wf-map-peek-lay-label">{unscoredLineText}</span>
         </div>
       )}
-      {heatOffered && !windowUnscored && (
+      {heatOffered && (!windowUnscored || ruledOutPainted) && (
         <div
           data-testid="wf-map-peek-legend"
           className="wf-map-peek-lay-row"
@@ -156,6 +158,7 @@ LayersHeatKey.propTypes = {
   unscoredLineShown: PropTypes.bool.isRequired,
   unscoredLineText: PropTypes.string,
   windowUnscored: PropTypes.bool.isRequired,
+  ruledOutPainted: PropTypes.bool.isRequired,
   colourKey: COLOUR_KEY_PROP_TYPE.isRequired,
 };
 
@@ -199,44 +202,24 @@ LayersPicks.propTypes = {
   legendPicks: PropTypes.shape({ allowed: PropTypes.number, total: PropTypes.number }).isRequired,
 };
 
-/**
- * The ground key (thin-sample plan F4), solar and rated windows only: the hatch is
- * not drawn on a night or an unscored window, so neither is its key. Big-seas plan F3: the row also
- * opens for a stand-down hatch, on a whole-window stand-down (`windowUnscored`), each item on its own gate.
- */
-function LayersGround({ heatOffered, windowUnscored, standDownCount }) {
+/** The ground key (thin-sample plan F4), solar and rated windows only: a night or an unscored window draws no hatch. */
+function LayersGround() {
   return (
     <div data-testid="wf-map-peek-ground" className="wf-map-peek-lay-row">
       <span className="wf-map-peek-lay-label">Ground</span>
       <span className="wf-legend-ground">
-        {heatOffered && !windowUnscored && (
-          <>
-            <span className="wf-legend-ground-item">
-              <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-hatch" />
-              not rated yet
-            </span>
-            <span className="wf-legend-ground-item">
-              <i aria-hidden="true" className="wf-legend-swatch" />
-              no places
-            </span>
-          </>
-        )}
-        {standDownCount > 0 && (
-          <span data-testid="wf-map-peek-standdown" className="wf-legend-ground-item">
-            <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-standdown" />
-            stood down by the weather
-          </span>
-        )}
+        <span className="wf-legend-ground-item">
+          <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-hatch" />
+          not rated yet
+        </span>
+        <span className="wf-legend-ground-item">
+          <i aria-hidden="true" className="wf-legend-swatch" />
+          no places
+        </span>
       </span>
     </div>
   );
 }
-
-LayersGround.propTypes = {
-  heatOffered: PropTypes.bool.isRequired,
-  windowUnscored: PropTypes.bool.isRequired,
-  standDownCount: PropTypes.number.isRequired,
-};
 
 /** The big-seas key (big-seas plan F2), while chips are drawn. */
 function LayersBigSeas() {
@@ -268,8 +251,7 @@ function LayersBigSeas() {
 export default function MapPhonePeekLayers({ layers, tide, setOpenMapMenu }) {
   const { heatOffered, windowUnscored, isAuroraMode, isAstroMode, legendPicks, stoodPoints } = layers;
   const picksShown = Boolean(legendPicks) && !isAuroraMode;
-  const groundShown = heatOffered && !isAstroMode && !isAuroraMode
-    && (!windowUnscored || stoodPoints.length > 0);
+  const groundShown = heatOffered && !isAstroMode && !isAuroraMode && !windowUnscored;
   return (
     <div data-testid="wf-map-peek-layers" className="wf-map-peek-pane">
       <LayersTriggers
@@ -283,14 +265,13 @@ export default function MapPhonePeekLayers({ layers, tide, setOpenMapMenu }) {
         unscoredLineShown={layers.unscoredLineShown}
         unscoredLineText={layers.unscoredLineText}
         windowUnscored={windowUnscored}
+        ruledOutPainted={stoodPoints.length > 0}
         colourKey={layers.colourKey}
       />
       {layers.words && <MarkKey eventType={layers.eventType} />}
       {layers.bigSeasShown && <LayersBigSeas />}
       {picksShown && <LayersPicks legendPicks={legendPicks} />}
-      {groundShown && (
-        <LayersGround heatOffered={heatOffered} windowUnscored={windowUnscored} standDownCount={stoodPoints.length} />
-      )}
+      {groundShown && <LayersGround />}
     </div>
   );
 }
