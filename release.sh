@@ -328,8 +328,8 @@ if [[ -n "$UNRELEASED_BODY" || -n "$PENDING_AT_TARGET" ]]; then
     #
     # Reachable without any race, because the script's own exits create the state: the
     # promotion PR merges to main, and then the run stops before tagging — the user answers
-    # "n" at the final confirmation, or Ctrl-Cs the poll, or hits the 15-minute timeout
-    # whose message says "merge it, then re-run ./release.sh". main now carries the heading
+    # "n" at the final confirmation, or Ctrl-Cs the poll, or hits the 40-minute timeout
+    # and the PR merges afterwards. main now carries the heading
     # with no tag. Later entries land under [Unreleased], the user re-runs at the same
     # version (correctly — step 7 confirms the tag is still free), and the duplicate lands.
     #
@@ -422,7 +422,7 @@ if [[ -n "$UNRELEASED_BODY" || -n "$PENDING_AT_TARGET" ]]; then
     # From here the script owns a branch and a checkout. Any exit before the final
     # cleanup must put the user back on main rather than stranding them mid-promotion.
     #
-    # INT and TERM as well as EXIT: the longest window here is a 15-minute poll, which is
+    # INT and TERM as well as EXIT: the longest window here is a 40-minute poll, which is
     # exactly where a Ctrl-C is likely, and that is the worst moment to leave someone on a
     # promotion branch with a half-applied rewrite.
     #
@@ -471,11 +471,12 @@ if [[ -n "$UNRELEASED_BODY" || -n "$PENDING_AT_TARGET" ]]; then
     fi
     echo "Auto-merge enabled. Waiting for the required checks..."
 
-    # Bounded. A promotion that has not merged in 15 minutes has hit something this
+    # Bounded. A promotion that has not merged in 40 minutes has hit something this
     # script cannot resolve, and silently waiting longer is worse than saying so: the
     # branch is already pushed, so finishing by hand costs one merge.
+    # 40 because v2.47.1's required checks took 19 minutes.
     POLL_SECONDS=15
-    MAX_WAIT=900
+    MAX_WAIT=2400
     WAITED=0
     while true; do
         PR_STATE=$(gh pr view "$PR_URL" --json state --jq .state 2>/dev/null || echo "UNKNOWN")
@@ -488,7 +489,8 @@ if [[ -n "$UNRELEASED_BODY" || -n "$PENDING_AT_TARGET" ]]; then
         if [[ "$WAITED" -ge "$MAX_WAIT" ]]; then
             echo ""
             echo "Error: $PR_URL has not merged after $((MAX_WAIT / 60)) minutes."
-            echo "The branch is pushed and the PR is open — merge it, then re-run ./release.sh."
+            echo "The branch is pushed, the PR is open and auto-merge stays on."
+            echo "Once the PR has merged, re-run ./release.sh $VERSION to go straight to tagging."
             gh pr checks "$PR_URL" 2>&1 | head -10 || true
             exit 1
         fi
