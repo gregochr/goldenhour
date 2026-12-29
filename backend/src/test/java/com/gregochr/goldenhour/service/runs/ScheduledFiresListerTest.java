@@ -165,7 +165,7 @@ class ScheduledFiresListerTest {
         ScheduledFiresLister.Fire cycle = new ScheduledFiresLister.Fire("n", "Overnight", nightly,
                 ScheduledFiresLister.Role.CYCLE, FIRE, "a", com.gregochr.goldenhour.entity.CycleType.NIGHTLY);
         ScheduledFiresLister.Fire astroFire = new ScheduledFiresLister.Fire("as", "Astro conditions", astro,
-                ScheduledFiresLister.Role.ASTRO, FIRE.plusSeconds(10_000), "b", null);
+                ScheduledFiresLister.Role.PLAIN, FIRE.plusSeconds(10_000), "b", null);
         ScheduledFiresLister.Fire aurora = new ScheduledFiresLister.Fire("au", "Aurora batch", null,
                 ScheduledFiresLister.Role.PLAIN, FIRE.plusSeconds(100), "c", null);
         RunStats stats = new RunStats(Map.of(nightly, samples(3, 1000, 7L), briefing, samples(3, 100, 8L),
@@ -190,11 +190,7 @@ class ScheduledFiresListerTest {
                         "Runs after Overnight", FIRE.plusSeconds(1005), true, 50L, 9L, FIRE.plusSeconds(1055)),
                 new ScheduledFiresLister.Upcoming("sched-as-" + (epoch + 10_000),
                         RunDeepType.OTHER, "Astro conditions", "b",
-                        FIRE.plusSeconds(10_000), false, null, null, null),
-                new ScheduledFiresLister.Upcoming("sched-as-" + (epoch + 10_000) + "-ask",
-                        RunDeepType.ASK_READY, "Ask ready answers",
-                        "After Astro conditions", FIRE.plusSeconds(10_005), true, 50L, 9L,
-                        FIRE.plusSeconds(10_055)));
+                        FIRE.plusSeconds(10_000), false, null, null, null));
     }
 
     @Test

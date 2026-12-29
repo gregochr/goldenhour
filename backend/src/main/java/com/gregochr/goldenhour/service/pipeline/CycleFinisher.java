@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.pipeline;
 
+import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.PipelinePhase;
 import com.gregochr.goldenhour.entity.PipelinePhaseStatus;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
@@ -11,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
 
 /**
  * How a forecast cycle's run ends, on behalf of {@link PipelineOrchestrator}: it is recorded COMPLETED or
@@ -28,6 +30,7 @@ final class CycleFinisher {
     private final AlmanacService almanacService;
     private final AskReadyPrecompute askReadyPrecompute;
     private final Executor backgroundExecutor;
+    private BiConsumer<Long, Runnable> afternoonStep;
 
     /**
      * @param pipelineRunService run status writes and lookups
@@ -46,15 +49,35 @@ final class CycleFinisher {
     }
 
     /**
-     * Records the end of a run whose briefing was built, then hands over the Coming up refresh and the Ready
-     * precompute, in that order.
-     *
-     * @param runId pipeline run id
+     * @param step what the afternoon cycle runs ahead of its Ready precompute, which it is handed
      */
-    void finish(Long runId) {
+    void setAfternoonStep(BiConsumer<Long, Runnable> step) {
+        this.afternoonStep = step;
+    }
+
+    /**
+     * Records the end of a run whose briefing was built, then hands over the Coming up refresh and the Ready
+     * precompute, in that order. The afternoon cycle scores the astro conditions before the precompute, in the
+     * same background task.
+     *
+     * @param runId     pipeline run id
+     * @param cycleType the run's cycle
+     */
+    void finish(Long runId, CycleType cycleType) {
         finishRun(runId);
         dispatchAlmanacRefresh(runId);
-        dispatchAskReady(runId);
+        if (cycleType == CycleType.INTRADAY && afternoonStep != null) {
+            dispatchAfterRun(runId, "the astro conditions and Ask Ready precompute",
+                    () -> afternoonStep.accept(runId, () -> precomputeAsk(runId)));
+        } else {
+            dispatchAskReady(runId);
+        }
+    }
+
+    private void precomputeAsk(Long runId) {
+        if (askReadyPrecompute != null) {
+            askReadyPrecompute.precompute(runId);
+        }
     }
 
     /**
@@ -197,7 +220,7 @@ final class CycleFinisher {
         if (askReadyPrecompute == null) {
             return;
         }
-        dispatchAfterRun(runId, "the Ask Ready precompute", () -> askReadyPrecompute.precompute(runId));
+        dispatchAfterRun(runId, "the Ask Ready precompute", () -> precomputeAsk(runId));
     }
 
     /**

@@ -1,0 +1,145 @@
+package com.gregochr.goldenhour.service.pipeline;
+
+import com.gregochr.goldenhour.service.AstroConditionsRefreshJob;
+import com.gregochr.goldenhour.service.OpenMeteoSource;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** The astro step before the afternoon cycle's Ask precompute. */
+@ExtendWith(MockitoExtension.class)
+@Timeout(20)
+class CycleAstroTest {
+
+    @Mock
+    private AstroConditionsRefreshJob job;
+
+    private final List<String> steps = new ArrayList<>();
+
+    @Test
+    @DisplayName("the scoring finishes before the follow-up, under the afternoon source, and nothing is re-asked")
+    void scoresThenFollows() throws Exception {
+        when(job.runForCycle(7L)).thenAnswer(call -> {
+            steps.add("astro " + OpenMeteoSource.current());
+            return 4;
+        });
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            new CycleAstro(job, executor, Duration.ofSeconds(5)).scoreThen(7L, () -> steps.add("ask"));
+        }
+
+        assertThat(steps).containsExactly("astro AFTERNOON", "ask");
+        verify(job, never()).refreshNightAnswer();
+    }
+
+    @Test
+    @DisplayName("a scoring that throws still hands over")
+    void failureDoesNotLoseTheFollowUp() throws Exception {
+        when(job.runForCycle(7L)).thenThrow(new IllegalStateException("boom"));
+
+        new CycleAstro(job, Runnable::run, Duration.ofSeconds(5)).scoreThen(7L, () -> steps.add("ask"));
+
+        assertThat(steps).containsExactly("ask");
+    }
+
+    @Test
+    @DisplayName("an interrupted wait still hands over and keeps the interrupt")
+    void interruptedWaitStillFollows() {
+        Thread.currentThread().interrupt();
+        boolean[] interrupted = new boolean[1];
+
+        new CycleAstro(job, task -> { }, Duration.ofSeconds(5)).scoreThen(7L, () -> {
+            steps.add("ask");
+            interrupted[0] = Thread.interrupted();
+        });
+
+        assertThat(steps).containsExactly("ask");
+        assertThat(interrupted[0]).isTrue();
+    }
+
+    @Test
+    @DisplayName("a scoring interrupted while it waits its turn does not lose the follow-up")
+    void interruptedScoringStillFollows() throws Exception {
+        when(job.runForCycle(7L)).thenThrow(new InterruptedException());
+
+        new CycleAstro(job, Runnable::run, Duration.ofSeconds(5)).scoreThen(7L,
+                () -> steps.add("ask " + Thread.interrupted()));
+
+        assertThat(steps).containsExactly("ask true");
+    }
+
+    @Test
+    @DisplayName("the Spring step registers itself with the orchestrator")
+    void registersItself() {
+        PipelineOrchestrator orchestrator = mock(PipelineOrchestrator.class);
+
+        new CycleAstro(job, orchestrator).register();
+
+        verify(orchestrator).setAfternoonStep(any());
+    }
+
+    @Test
+    @DisplayName("an executor that refuses the scoring still hands over")
+    void rejectedScoringStillFollows() {
+        new CycleAstro(job, task -> {
+            throw new RejectedExecutionException("full");
+        }, Duration.ofSeconds(5)).scoreThen(7L, () -> steps.add("ask"));
+
+        assertThat(steps).containsExactly("ask");
+    }
+
+    @Test
+    @DisplayName("scoring that outlasts the limit does not hold the follow-up, and the night is asked again after")
+    void slowScoringIsNotWaitedFor() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        when(job.runForCycle(7L)).thenAnswer(call -> {
+            release.await(10, TimeUnit.SECONDS);
+            return 4;
+        });
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            new CycleAstro(job, executor, Duration.ofMillis(20)).scoreThen(7L, () -> steps.add("ask"));
+            assertThat(steps).containsExactly("ask");
+            verify(job, never()).refreshNightAnswer();
+            release.countDown();
+            verify(job, timeout(5000)).refreshNightAnswer();
+        }
+    }
+
+    @Test
+    @DisplayName("late scoring that wrote nothing asks nothing again")
+    void lateButEmptyAsksNothing() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        when(job.runForCycle(7L)).thenAnswer(call -> {
+            release.await(10, TimeUnit.SECONDS);
+            return 0;
+        });
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            new CycleAstro(job, executor, Duration.ofMillis(20)).scoreThen(7L, () -> steps.add("ask"));
+            release.countDown();
+        }
+
+        verify(job, never()).refreshNightAnswer();
+    }
+}

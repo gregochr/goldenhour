@@ -414,9 +414,10 @@ public final class SchedulerJobCatalogue {
                 "On a repeating interval, matching how often the app checks."));
         add(draft("astro_conditions_refresh", "Stargazing scores", Purpose.NIGHT_SKY, false,
                 List.of("Open-Meteo"),
-                "Scores tonight's and tomorrow night's stargazing conditions (cloud, visibility, moonlight)"
-                        + " for every place with a Bortle rating. Open-Meteo only, no Claude.",
-                "Mid-afternoon: after the afternoon refresh, and before dusk at every time of year."));
+                "The safety net for tonight's and tomorrow night's stargazing scores (cloud, visibility, moonlight)"
+                        + " for every place with a Bortle rating. The afternoon refresh normally works them out; this"
+                        + " does only if it did not. Open-Meteo only, no Claude.",
+                "A little before sunset, after the afternoon refresh and before dusk at every time of year."));
     }
 
     /** Declares the wildlife comfort and snow state refreshes. */

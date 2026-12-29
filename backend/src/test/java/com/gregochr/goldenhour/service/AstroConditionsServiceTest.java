@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -30,11 +31,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -1043,5 +1047,159 @@ class AstroConditionsServiceTest {
 
         response.setHourly(hourly);
         return response;
+    }
+
+    // -------------------------------------------------------------------------
+    // Reusing the cycle's forecasts (open-meteo-savings-plan S2)
+    // -------------------------------------------------------------------------
+
+    @Nested
+    @DisplayName("Reusing the afternoon cycle's forecasts")
+    class ReusingCycleForecasts {
+
+        private final LocalDate night = LocalDate.of(2026, 12, 29);
+        private final List<LocalDate> nights = List.of(night);
+        private final AtomicLong ticks = new AtomicLong();
+        private final RecentForecastCache cache = new RecentForecastCache(ticks::get);
+        private AstroConditionsService reusing;
+        private final LocationEntity first = inCell(1L, "First", 54.70, -2.10, 10, 10);
+        private final LocationEntity sameCell = inCell(2L, "Same cell", 54.71, -2.11, 10, 10);
+        private final LocationEntity otherCell = inCell(3L, "Other cell", 55.00, -1.60, 11, 11);
+
+        @BeforeEach
+        void setUp() {
+            reusing = new AstroConditionsService(openMeteoClient, solarService, lunarCalculator,
+                    locationRepository, astroConditionsRepository, cache);
+            lenient().when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue())
+                    .thenReturn(List.of(first, sameCell, otherCell));
+            lenient().when(solarService.nauticalDuskUtc(anyDouble(), anyDouble(), eq(night)))
+                    .thenReturn(night.atTime(17, 20));
+            lenient().when(solarService.nauticalDawnUtc(anyDouble(), anyDouble(), eq(night.plusDays(1))))
+                    .thenReturn(night.plusDays(1).atTime(7, 10));
+            lenient().when(lunarCalculator.calculate(any(), anyDouble(), anyDouble()))
+                    .thenReturn(lunarPosition(-10, 20, LunarPhase.WAXING_CRESCENT));
+        }
+
+        private LocationEntity inCell(long id, String name, double lat, double lon, double gridLat,
+                double gridLng) {
+            LocationEntity loc = buildLocation(id, name, 4);
+            loc.setLat(lat);
+            loc.setLon(lon);
+            loc.setGridLat(gridLat);
+            loc.setGridLng(gridLng);
+            return loc;
+        }
+
+        private OpenMeteoForecastResponse night(int cloud) {
+            return uniform(night.atTime(0, 0), 48, cloud);
+        }
+
+        @Test
+        @DisplayName("held cells are not fetched and every place in them is scored from the one forecast")
+        void allHeld_noRequest() {
+            cache.put(RecentForecastCache.cellKey(first), night(10));
+            cache.put(RecentForecastCache.cellKey(otherCell), night(90));
+
+            assertThat(reusing.evaluateAndPersistReusingCycle(nights)).isEqualTo(3);
+
+            verifyNoInteractions(openMeteoClient);
+            assertThat(saved()).extracting(e -> e.getLocation().getName(), e -> e.getMeanCloudPct())
+                    .containsExactlyInAnyOrder(tuple("First", 10), tuple("Same cell", 10),
+                            tuple("Other cell", 90));
+        }
+
+        @Test
+        @DisplayName("a cell the cycle did not hold is fetched once, at its first place")
+        void partialCells_fetchOnlyTheMisses() {
+            cache.put(RecentForecastCache.cellKey(otherCell), night(90));
+            when(openMeteoClient.fetchForecastBatch(any())).thenReturn(List.of(night(30)));
+
+            assertThat(reusing.evaluateAndPersistReusingCycle(nights)).isEqualTo(3);
+
+            assertThat(requested()).containsExactly(new double[]{54.70, -2.10});
+        }
+
+        @Test
+        @DisplayName("an expired cache is fetched once per cell, not once per place")
+        void expiredCache_oneRequestPerCell() {
+            cache.put(RecentForecastCache.cellKey(first), night(10));
+            cache.put(RecentForecastCache.cellKey(otherCell), night(10));
+            ticks.addAndGet(RecentForecastCache.TTL.plusSeconds(1).toNanos());
+            when(openMeteoClient.fetchForecastBatch(any())).thenReturn(List.of(night(30), night(40)));
+
+            assertThat(reusing.evaluateAndPersistReusingCycle(nights)).isEqualTo(3);
+
+            assertThat(requested()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("a held forecast lacking a variable in a night hour is fetched instead")
+        void missingVariable_fetched() {
+            OpenMeteoForecastResponse lacking = night(10);
+            List<Double> visibility = new ArrayList<>(lacking.getHourly().getVisibility());
+            visibility.set(20, null);
+            lacking.getHourly().setVisibility(visibility);
+            cache.put(RecentForecastCache.cellKey(first), lacking);
+            cache.put(RecentForecastCache.cellKey(otherCell), night(90));
+            when(openMeteoClient.fetchForecastBatch(any())).thenReturn(List.of(night(30)));
+
+            reusing.evaluateAndPersistReusingCycle(nights);
+
+            assertThat(requested()).containsExactly(new double[]{54.70, -2.10});
+        }
+
+        @Test
+        @DisplayName("a held forecast that does not reach the dawn is fetched instead")
+        void tooShort_fetched() {
+            cache.put(RecentForecastCache.cellKey(first),
+                    uniform(night.atTime(0, 0), 23, 10));
+            cache.put(RecentForecastCache.cellKey(otherCell), night(90));
+            when(openMeteoClient.fetchForecastBatch(any())).thenReturn(List.of(night(30)));
+
+            reusing.evaluateAndPersistReusingCycle(nights);
+
+            assertThat(requested()).containsExactly(new double[]{54.70, -2.10});
+        }
+
+        @Test
+        @DisplayName("a failed fetch still scores the cells the cycle held")
+        void fetchFailure_keepsHeldCells() {
+            cache.put(RecentForecastCache.cellKey(otherCell), night(90));
+            when(openMeteoClient.fetchForecastBatch(any())).thenThrow(new IllegalStateException("429"));
+
+            assertThat(reusing.evaluateAndPersistReusingCycle(nights)).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("Run now's route never reads the held forecasts")
+        void freshRouteIgnoresCache() {
+            cache.put(RecentForecastCache.cellKey(first), night(10));
+            cache.put(RecentForecastCache.cellKey(otherCell), night(10));
+            when(openMeteoClient.fetchForecastBatch(any()))
+                    .thenReturn(List.of(night(30), night(30), night(30)));
+
+            reusing.evaluateAndPersist(nights);
+
+            assertThat(requested()).hasSize(3);
+        }
+
+        private OpenMeteoForecastResponse uniform(LocalDateTime from, int hours, int cloud) {
+            return buildForecast(from, from.plusHours(hours), Collections.nCopies(hours, cloud),
+                    Collections.nCopies(hours, 25000.0));
+        }
+
+        @SuppressWarnings("unchecked")
+        private List<double[]> requested() {
+            ArgumentCaptor<List<double[]>> coords = ArgumentCaptor.forClass(List.class);
+            verify(openMeteoClient).fetchForecastBatch(coords.capture());
+            return coords.getValue();
+        }
+
+        @SuppressWarnings("unchecked")
+        private List<AstroConditionsEntity> saved() {
+            ArgumentCaptor<List<AstroConditionsEntity>> rows = ArgumentCaptor.forClass(List.class);
+            verify(astroConditionsRepository).saveAll(rows.capture());
+            return rows.getValue();
+        }
     }
 }
