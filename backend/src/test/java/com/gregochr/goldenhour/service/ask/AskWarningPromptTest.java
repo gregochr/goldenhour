@@ -40,18 +40,19 @@ class AskWarningPromptTest {
      * All four were re-pinned for the summary rule stating its 60-word limit.
      * All four were re-pinned when the stay-home sentence allowed for a forecast with no pick ("if it has one").
      * The two typed entries were re-pinned when the tide line lost its heights (the "2.6 m of 4.3 m" sentence went).
-     * The two typed entries were re-pinned when the tide line lost its heights (the "2.6 m of 4.3 m" sentence went).
      * All four were re-pinned when {@code RULES} gained the whose-clock-time rule (a named place gets its own row's
      * time; a window's time is only "from HH:mm").
      * All four were re-pinned when sunrise and sunset ratings came to be written in words: {@code RULES} gained the
      * rating-words rule, and the star figures in it and in the with-user, user-less, thread and typed-only texts
      * were reworded.
+     * All four were re-pinned for nights in words: the rating-words rule covers a night, the night bullet says what an
+     * aurora rating is and is not, and the thread rules no longer allow a night figure's star.
      */
     private static final Map<String, String> PRE_W6 = Map.of(
-            "true,true", "15122:579958ba764f7b0e97f470cd0d863fe888b76a87b98d8c1b4fa3df83484e5e6e",
-            "true,false", "13826:a4735a2bdca7728cfed2bf704a831d42a370a194f112ac3e1432d1e6f27cc02d",
-            "false,true", "8420:b4d5d8fc68bb78b032436e417e32d6253eb41f9520ed87391f3a14366bcb6829",
-            "false,false", "7124:bcef58b64c36a29f838428f0c961945a7326c16e06fc537deb0346835cc288b9");
+            "true,true", "15178:2ff8afcbd4cb55c402dadbc2ff9c1abcf21518b24eb906656c2255d0df0fe0a8",
+            "true,false", "13918:ec2c68b86bd5de678b5623714ffc0695c8a001e41a40b722d49a49ed7675b3d4",
+            "false,true", "8476:62a2a62fb60c6e973122b89a646342b12729950ddb83f967b98241063cde84fc",
+            "false,false", "7216:bb9e9955717e393195da9052c567886bf8640cfed698c556cbaf60489c8bb227");
 
     private static String fingerprint(String text) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
