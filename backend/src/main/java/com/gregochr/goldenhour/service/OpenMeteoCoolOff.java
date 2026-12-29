@@ -47,6 +47,9 @@ final class OpenMeteoCoolOff {
 
     private final LongSupplier clockMs;
 
+    /** Run when a daily-limit refusal is seen, so the day's count can record it. */
+    private final Runnable onDailyLimit;
+
     /**
      * The client-wide cool-off, or {@code null} when none has been started. Read on every request,
      * but the clock is read only while this is non-null.
@@ -60,7 +63,19 @@ final class OpenMeteoCoolOff {
      *                clock after construction is honoured
      */
     OpenMeteoCoolOff(LongSupplier clockMs) {
+        this(clockMs, () -> { });
+    }
+
+    /**
+     * As {@link #OpenMeteoCoolOff(LongSupplier)}, telling {@code onDailyLimit} about each daily-limit
+     * refusal.
+     *
+     * @param clockMs      the client's elapsed-time source
+     * @param onDailyLimit run when a daily-limit refusal is seen
+     */
+    OpenMeteoCoolOff(LongSupplier clockMs, Runnable onDailyLimit) {
         this.clockMs = clockMs;
+        this.onDailyLimit = onDailyLimit;
     }
 
     /** Fails fast with {@link OpenMeteoCoolOffException} while a cool-off is in force. */
@@ -152,7 +167,8 @@ final class OpenMeteoCoolOff {
             Instant now = Instant.ofEpochMilli(clockMs.getAsLong());
             startCoolOffUntil(CoolOffReason.HOURLY_LIMIT,
                     now.truncatedTo(ChronoUnit.HOURS).plus(1, ChronoUnit.HOURS).toEpochMilli());
-        } else if (lower.contains("daily api request limit")) {
+        } else if (OpenMeteoFailures.isDailyLimitText(lower)) {
+            onDailyLimit.run();
             Instant now = Instant.ofEpochMilli(clockMs.getAsLong());
             startCoolOffUntil(CoolOffReason.DAILY_LIMIT,
                     now.truncatedTo(ChronoUnit.DAYS).plus(1, ChronoUnit.DAYS).toEpochMilli());

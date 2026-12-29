@@ -119,6 +119,21 @@ class AstroConditionsRefreshJobTest {
     }
 
     @Test
+    @DisplayName("the job's Open-Meteo calls count to astro")
+    void callsCountToAstro() {
+        stubRun(false);
+        List<OpenMeteoSource> seen = new java.util.ArrayList<>();
+        when(astroConditionsService.evaluateAndPersist(List.of(TODAY, TODAY.plusDays(1)))).thenAnswer(call -> {
+            seen.add(OpenMeteoSource.current());
+            return 0;
+        });
+
+        jobAt(Instant.parse("2026-10-11T15:30:00Z")).run(false);
+
+        assertThat(seen).containsExactly(OpenMeteoSource.ASTRO);
+    }
+
+    @Test
     @DisplayName("in the afternoon the nights are tonight and tomorrow night")
     void afternoon_scoresTonightAndTomorrowNight() {
         stubRun(false);

@@ -182,7 +182,7 @@ public class AstroConditionsRefreshJob {
             return;
         }
         try {
-            doRun(manual);
+            OpenMeteoSource.ASTRO.run(() -> doRun(manual));
         } finally {
             running.set(false);
         }

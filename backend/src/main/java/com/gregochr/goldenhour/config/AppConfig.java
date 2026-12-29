@@ -9,9 +9,12 @@ import com.gregochr.goldenhour.client.OpenMeteoAirQualityApi;
 import com.gregochr.goldenhour.client.OpenMeteoArchiveApi;
 import com.gregochr.goldenhour.client.OpenMeteoForecastApi;
 import com.gregochr.goldenhour.client.OpenMeteoMarineApi;
+import com.gregochr.goldenhour.service.OpenMeteoRefusalInterceptor;
+import com.gregochr.goldenhour.service.OpenMeteoUsage;
 import com.gregochr.solarutils.LunarCalculator;
 import com.gregochr.solarutils.MoonriseMoonsetCalculator;
 import com.gregochr.solarutils.SolarCalculator;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -83,17 +86,19 @@ public class AppConfig {
      * threads permanently. Give a specific API its own longer-lived client rather than removing
      * the timeouts here.
      *
+     * @param openMeteoUsage the Open-Meteo day count, told of a daily-limit refusal made through this client
      * @return a RestClient instance with connect and read timeouts applied
      */
     @Bean
-    public RestClient restClient() {
+    public RestClient restClient(ObjectProvider<OpenMeteoUsage> openMeteoUsage) {
         return RestClient.builder()
                 .requestFactory(timeoutRequestFactory())
+                .requestInterceptor(new OpenMeteoRefusalInterceptor(openMeteoUsage::getIfAvailable))
                 .build();
     }
 
     /**
-     * A {@link RestClient.Builder} carrying the same connect and read timeouts as {@link #restClient()}, for a
+     * A {@link RestClient.Builder} carrying the same connect and read timeouts as {@link #restClient}, for a
      * client that wants its own base URL or configuration (the IMO calendar client). Prototype scope: each
      * injection point gets a fresh builder, so one client's changes never reach another's. Boot 4 does not
      * auto-configure a builder bean here.
@@ -325,7 +330,7 @@ public class AppConfig {
 
     /**
      * HTTP request factory carrying the default outbound timeouts, used by every REST client
-     * this class builds — the Open-Meteo proxies and the shared {@link #restClient()} alike.
+     * this class builds — the Open-Meteo proxies and the shared {@link #restClient} alike.
      *
      * <p>Without explicit timeouts the default factory has no read timeout, causing individual
      * location calls to hang for minutes when Open-Meteo is slow (as seen in 181-second hang).

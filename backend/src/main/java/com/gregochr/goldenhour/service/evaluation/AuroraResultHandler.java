@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.JobRunService;
+import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.aurora.AuroraStateCache;
 import com.gregochr.goldenhour.service.aurora.ClaudeAuroraInterpreter;
 import com.gregochr.goldenhour.service.aurora.WeatherTriageService;
@@ -142,7 +143,7 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
 
         WeatherTriageService.TriageResult triage;
         try {
-            triage = weatherTriageService.triage(candidates);
+            triage = OpenMeteoSource.AURORA.call(() -> weatherTriageService.triage(candidates));
         } catch (Exception e) {
             LOG.warn("Aurora batch result: weather re-triage failed: {}", e.getMessage());
             return AuroraBatchOutcome.failure("Weather re-triage failed: " + e.getMessage());

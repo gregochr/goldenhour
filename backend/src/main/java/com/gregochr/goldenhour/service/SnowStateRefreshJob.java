@@ -158,7 +158,7 @@ public class SnowStateRefreshJob {
             return;
         }
         try {
-            doRun(manual);
+            OpenMeteoSource.SNOW.run(() -> doRun(manual));
         } finally {
             running.set(false);
         }

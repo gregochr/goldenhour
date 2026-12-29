@@ -14,6 +14,7 @@ import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
 import com.gregochr.goldenhour.service.OpenMeteoClient;
+import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome;
 import com.gregochr.goldenhour.service.aurora.AuroraOrchestrator;
 import com.gregochr.goldenhour.service.aurora.TriggerType;
@@ -691,7 +692,8 @@ public class ScheduledBatchEvaluationService {
             return;
         }
 
-        WeatherTriageService.TriageResult triage = weatherTriageService.triage(candidates);
+        WeatherTriageService.TriageResult triage =
+                OpenMeteoSource.AURORA.call(() -> weatherTriageService.triage(candidates));
         if (triage.viable().isEmpty()) {
             LOG.info("Aurora batch skipped: no locations passed weather triage");
             SchedulerFireOutcome.report(SchedulerFireStatus.SUCCEEDED,

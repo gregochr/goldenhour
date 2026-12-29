@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.service.BriefingDigestService;
 import com.gregochr.goldenhour.service.BriefingRoleShaper;
 import com.gregochr.goldenhour.service.BriefingService;
 import com.gregochr.goldenhour.service.LitePickShaper;
+import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.PickScope;
 import com.gregochr.goldenhour.util.Authorities;
 import org.springframework.http.HttpStatus;
@@ -153,7 +154,8 @@ public class BriefingController {
     @PostMapping("/run")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, String>> runBriefing() {
-        if (!briefingService.refreshBriefingIfIdle()) {
+        boolean ran = OpenMeteoSource.ADMIN_RUN.call(briefingService::refreshBriefingIfIdle);
+        if (!ran) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("status", "A briefing refresh is already running."));
         }

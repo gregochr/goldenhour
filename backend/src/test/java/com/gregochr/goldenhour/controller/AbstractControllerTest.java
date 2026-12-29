@@ -226,6 +226,10 @@ abstract class AbstractControllerTest {
     @MockitoBean
     protected com.gregochr.goldenhour.service.runs.RunsTimingService runsTimingService;
 
+    /** Builds the Weather calls view for {@code AdminRunsController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.runs.RunsWeatherCallsService runsWeatherCallsService;
+
     /** Reads the runs a scheduled job wrote, for {@code SchedulerController}. */
     @MockitoBean
     protected SchedulerRunsService schedulerRunsService;

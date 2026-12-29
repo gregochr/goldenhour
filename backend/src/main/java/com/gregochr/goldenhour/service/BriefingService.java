@@ -403,7 +403,7 @@ public class BriefingService {
             refreshLock.lock();
         }
         try {
-            doRefreshBriefing(pipelineRunId);
+            OpenMeteoSource.BRIEFING.run(() -> doRefreshBriefing(pipelineRunId));
         } finally {
             refreshLock.unlock();
         }
@@ -424,7 +424,7 @@ public class BriefingService {
             return false;
         }
         try {
-            doRefreshBriefing(null);
+            OpenMeteoSource.BRIEFING.run(() -> doRefreshBriefing(null));
             return true;
         } finally {
             refreshLock.unlock();

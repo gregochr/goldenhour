@@ -207,6 +207,23 @@ class SnowStateRefreshJobTest {
     }
 
     @Test
+    @DisplayName("the job's Open-Meteo calls count to snow")
+    void callsCountToSnow() {
+        stubRun();
+        stubPlaces();
+        List<OpenMeteoSource> seen = new java.util.ArrayList<>();
+        when(openMeteoClient.fetchSnowStateBatch(argThat(
+                points -> points != null && points.size() == SUMMITS))).thenAnswer(call -> {
+                    seen.add(OpenMeteoSource.current());
+                    return nulls(SUMMITS);
+                });
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(seen).containsExactly(OpenMeteoSource.SNOW);
+    }
+
+    @Test
     @DisplayName("summits are fetched first at their OS height, then places at their recorded height")
     void pointsAreSummitsFirstThenPlaces() {
         stubRun();

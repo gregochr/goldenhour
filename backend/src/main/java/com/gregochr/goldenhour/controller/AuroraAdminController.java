@@ -8,6 +8,7 @@ import com.gregochr.goldenhour.model.AuroraSimulationRequest;
 import com.gregochr.goldenhour.model.AuroraSimulationResponse;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.JobRunService;
+import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.service.aurora.AuroraAlertSnapshotStore;
 import com.gregochr.goldenhour.service.aurora.AuroraPollOutcome;
@@ -145,7 +146,7 @@ public class AuroraAdminController {
      */
     @PostMapping("/run")
     public ResponseEntity<Map<String, Object>> triggerRun() {
-        Optional<AuroraPollOutcome> ran = pollingJob.runCycleIfIdle();
+        Optional<AuroraPollOutcome> ran = OpenMeteoSource.ADMIN_RUN.call(pollingJob::runCycleIfIdle);
         if (ran.isEmpty()) {
             LOG.warn("Admin aurora cycle refused — a cycle is already running");
             return ResponseEntity.status(HttpStatus.CONFLICT)
