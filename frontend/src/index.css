@@ -6046,6 +6046,24 @@ div.wf-lane { cursor: default; }
   .wf-sec-bar-week > .wf-sec-jump { min-height: 28px; padding: 2px 6px; }
   .wf-sec-bar-week > .wf-guide-link { margin: 0 0 0 -2px; }
   .wf-sec-best { flex: 1 1 0; justify-content: flex-start; padding: 2px 2px; font-size: var(--fs-meta); }
+  /* Too narrow a line to show the rating: the ellipsis hid it, but its box stayed where the clipped words would run,
+     past the screen edge after a long name. Below this width (a short name's line, "Tonight sunset, Embleton, Maybe",
+     does not fit) the rating is a 1px box at the START of the line, still spoken, and its comma takes no room. A size
+     container only here, where the button's width never comes from its words (`flex: 1 1 0`). */
+  .wf-sec-best { container: wf-sec-best / inline-size; }
+  @container wf-sec-best (max-width: 179px) {
+    .wf-sec-best-t > .wf-sec-best-sep { font-size: 0; }
+    .wf-sec-best-t > [data-rating] {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
 }
 
 /* Your places (D15; docs/engineering/your-places-line-plan.md): ONE LINE OF TEXT above This week, a sibling of its section,

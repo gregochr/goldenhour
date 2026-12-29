@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import ThisWeekBar from '../components/shell/ThisWeekBar.jsx';
 import { mockOpenGuide } from './guideContextMock.js';
 
@@ -80,6 +80,13 @@ describe('ThisWeekBar', () => {
     renderBar({ weekBest: BEST });
     expect(screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach, Worth it, the week\'s best, opens the map' }))
       .toHaveAttribute('data-testid', 'this-week-best');
+  });
+
+  it('draws the rating and its comma where the narrow-line rules reach them', () => {
+    renderBar({ weekBest: BEST });
+    const button = screen.getByTestId('this-week-best');
+    expect(within(button).getByText('Worth it', { exact: false }).closest('.wf-sec-best-t > [data-rating]')).not.toBeNull();
+    expect(within(button).getByText(',', { selector: '.wf-sec-best-t > .wf-sec-best-sep' })).toHaveTextContent(/^,$/);
   });
 
   it('names a Standout best, printing that word and saying Worth it after it', () => {

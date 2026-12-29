@@ -58,7 +58,11 @@ export default function ThisWeekBar({
             {`${weekBest.name}, ${weekBest.place}`}
             {weekBest.rating != null && (
               <>
-                {', '}
+                {/* The comma is wrapped so a narrow line can take it out with the rating. The space is written twice and
+                    drawn once: a browser names the button from the one inside the span, jsdom (which trims a span's
+                    text) from the one outside it. */}
+                <span className="wf-sec-best-sep">{', '}</span>
+                {' '}
                 <MarkedRating rating={weekBest.rating} />
               </>
             )}
