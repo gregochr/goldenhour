@@ -172,9 +172,13 @@ at each restart and is readable only in the log.
 
 ## 7. Order
 
-One PR each: **S1, U1, U2, S2, S3, S4**. S1 goes first because it is the largest, and the next shower window is days away.
-U1 follows so the tab measures the rest. Each follows `CLAUDE.md`'s workflow, updates its `reference/` doc and adds a
+**Owner, 2026-12-29: S1 merges alone, then the other five phases in one combined PR** (each phase its own reviewed
+commit on the combined branch). Combined order: **U1, U2, S2, S3, S4**. S1 goes first because it is the largest, and the next shower window is days away.
+U1 follows so the tab measures the rest. Each phase follows `CLAUDE.md`'s build and review steps, updates its `reference/` doc and adds a
 changelog entry.
+
+**After the savings:** a small morning refresh of today's sunset is being tested against stored forecasts first
+(`cost-queries/morning-refresh-value.sql`, which holds the decision rule). Not approved to build.
 
 ## 8. Reviews (2026-12-29)
 
