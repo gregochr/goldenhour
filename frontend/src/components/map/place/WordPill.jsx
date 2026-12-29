@@ -11,7 +11,7 @@ import { ratingFace } from '../../../utils/ratingFace.js';
  * @param {string} props.standoutClass the caller's styling for the Standout
  * @param {string} [props.standoutTestId]
  * @param {string} [props.markTestId]
- * @param {string} [props.eventType] the window's kind: the mark's colour and Standout follow it; the pill keeps the score ramp
+ * @param {string} [props.eventType] the window's kind: the pill's and mark's colour, and Standout, follow it
  */
 export default function WordPill({
   rating, standoutClass, standoutTestId, markTestId, eventType,
@@ -19,7 +19,7 @@ export default function WordPill({
   const { standout, text } = ratingFace(rating, true, eventType);
   return (
     <>
-      <RatingPill rating={rating} words />
+      <RatingPill rating={rating} words eventType={eventType} />
       {standout && (
         <>
           {' '}

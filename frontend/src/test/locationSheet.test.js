@@ -626,8 +626,8 @@ describe('buildScoreIndex', () => {
   });
 
   it('discards a rating outside 1–5 rather than displaying it', () => {
-    // The projector's own bounds. A 0 or a 6 would otherwise reach `spotBadgeStyle`, which clamps,
-    // and paint a badge for a rating the pipeline never produced.
+    // The projector's own bounds. A 0 or a 6 would otherwise reach the ramp, which clamps,
+    // and paint a rating the pipeline never produced.
     for (const bad of [0, 6, 2.5, null, undefined, '4']) {
       const idx = buildScoreIndex(rows([{ date: '2026-08-14', targetType: 'SUNSET', rating: bad }]));
       expect(lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNSET').rating).toBeNull();

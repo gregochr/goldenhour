@@ -5,6 +5,24 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
+## Screenshots that show the old rating colours (`verdict-green-plan.md`, 2026-12-29)
+
+The rating colours are now grey (Poor), amber (Maybe) and green (Worth it and Standout; the Standout label green all
+over, no longer reversed). Every picture that shows a rating mark, a verdict word or the rating pill predates this and needs
+retaking; none was retaken with the change. Keep file names, sizes and pins, and rewrite each alt text with its picture
+(`map.html#shot-warn-region-label` still says "solid orange end", as its picture does).
+
+- [ ] `map-phone.webp` (home page)
+- [ ] `guide/shots/map-phone.webp`, `map-book.webp` (also on the home page), `map-split.webp`, `map-sunset.webp`,
+  `ask-on-map.webp`, `map-window.webp`, `map-hot-topics.webp`, `open-map.webp`
+- [ ] `guide/shots/map-place-panel.webp`, `bookmark-undo.webp`, `warn-callout.webp`, `warn-map-chips.webp`,
+  `warn-map-open.webp`, `warn-places.webp`, `warn-region-label.webp`
+- [ ] `guide/shots/menu.webp`, `this-week-top.webp`, `this-week-days.webp`, `this-week-warning.webp`,
+  `this-week-phone.webp` (also on the home page), `quiet-days.webp`, `your-places-row.webp`, `find-open.webp`
+- [ ] `guide/shots/aurora-strip.webp`, `aurora-banner.webp`
+
+`further-ahead-*`, `map-tide`, `tide-match`, `warn-where` and `shot-ahead` show no ratings.
+
 ## Screenshots that show stars where the app now says words (`verdict-words-plan.md`, `night-words-plan.md`, 2026-12-28)
 
 The captions and the guide's text say words; these pictures still show stars. Retake each from the

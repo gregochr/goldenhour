@@ -1396,13 +1396,13 @@
    room to scroll, which is the same visible behaviour the bundle's figure was aiming for on its
    own full-bleed map. */
 /* ── The verdict cell, the medallion and the stepper ticks (map-landing-plan.md §3 L2) ─────────
-   `docs/design/map-landing/README.md` §2 "The window control". The fill is the pill's inset bar and the word
-   its colour (Fell F3b, from the ramp): WORTH_IT is `heat-5`, MAYBE `heat-4` and STAND_DOWN `ink-4`, the dimmest, so
-   the order reads Worth it > Maybe > Poor (`heat-2` is 1.5:1 on the chip and would read as no tier). ⚠️ A tinted pill
-   KEEPS its `edge` border: a ramp mix sits below `edge`, so the bar alone carries the tier. The v2 rule holds throughout: the fill carries the colour, never the ink,
-   so no verdict colour is drawn as text on a coloured fill. */
-.wf-win-pill[data-tier="WORTH_IT"] { box-shadow: inset 3px 0 0 var(--color-heat-5); }
-.wf-win-pill[data-tier="MAYBE"] { box-shadow: inset 3px 0 0 var(--color-heat-4); }
+   `docs/design/map-landing/README.md` §2 "The window control". The fill is the pill's inset bar, in the
+   colour of the rating marks (verdict-green-plan.md): WORTH_IT is `rate-mark-worth` (green), MAYBE `rate-mark-maybe`
+   (amber) and STAND_DOWN `ink-4`, the dimmest, so the bar never sits red beside a green "Worth it". ⚠️ A tinted pill
+   KEEPS its `edge` border, so the bar alone carries the tier. The v2 rule holds throughout: the fill carries the
+   colour, never the ink, so no verdict colour is drawn as text on a coloured fill. */
+.wf-win-pill[data-tier="WORTH_IT"] { box-shadow: inset 3px 0 0 var(--color-rate-mark-worth); }
+.wf-win-pill[data-tier="MAYBE"] { box-shadow: inset 3px 0 0 var(--color-rate-mark-maybe); }
 .wf-win-pill[data-tier="STAND_DOWN"] { box-shadow: inset 3px 0 0 var(--color-ink-4); }
 /* No `[data-tier]` arm for a night or unscored row on purpose — the attribute is simply absent and
    the pill keeps its plain border, which is the design's "night events get no tint". */
@@ -1438,7 +1438,7 @@
   font-size: 10px;
   letter-spacing: 0.02em;
   white-space: nowrap;
-  color: var(--color-verdict-4);
+  color: var(--color-verdict-5);
   cursor: pointer;
 }
 /* The same sentence on the phone, as the last row of the map's top-left group: the chip's own tokens, and a press
@@ -1665,8 +1665,8 @@
 /* The pick medallion — OUTLINE ONLY, never filled. A filled chip became the loudest thing on a
    control whose job is the verdict; it was built and cut, and the rejection is part of the spec.
 
-   The inks are the ramp's verdict tokens (Fell F3b): `verdict-5` for BEST BET and `verdict-4` for ALSO GOOD, the same
-   pair as the Plan matrix's notch label (`.wf-hc-lg`). */
+   The ink is `verdict-5`, the Worth it green, for both picks (verdict-green-plan.md), as on the Plan matrix's notch
+   label (`.wf-hc-lg`). */
 .wf-win-pick {
   display: inline-flex;
   align-items: center;
@@ -1695,9 +1695,9 @@
 }
 .wf-win-pick[data-pick="also"],
 .wf-land-pick[data-pick="also"] {
-  color: var(--color-verdict-4);
+  color: var(--color-verdict-5);
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-verdict-4) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-verdict-5) 45%, transparent);
 }
 /* ⚠️ Glyph and words are SEPARATE elements so the phone rule can drop one and keep the other.
    `font-size: 0` plus `::first-letter` does not work here: these glyphs are symbols rather than
@@ -2371,8 +2371,8 @@
   height: 3px;
   border-radius: 2px;
 }
-.wf-win-tick[data-tier="WORTH_IT"] { background: var(--color-heat-5); }
-.wf-win-tick[data-tier="MAYBE"] { background: var(--color-heat-4); }
+.wf-win-tick[data-tier="WORTH_IT"] { background: var(--color-rate-mark-worth); }
+.wf-win-tick[data-tier="MAYBE"] { background: var(--color-rate-mark-maybe); }
 .wf-win-tick[data-tier="STAND_DOWN"] { background: var(--color-ink-4); }
 /* UNRATED (unrated-verdict-plan.md U2): deliberately NO arm here — no tick is drawn for a window no rating has called, exactly as for an unscored one. Stated rather than left as an
    accident of the cascade; `test/unratedVerdictWords.test.jsx` pins that no rule matching UNRATED sets a
@@ -3268,7 +3268,9 @@
    because §5 #2's own rule is that a rated miss shows its STAR dimmed; §7 check 12 pins that the
    star's computed colour is untouched, only its opacity (confirmed live: a real 2★ miss chip's
    swatch `background-color` matched `rampHex(2)` exactly, opacity aside). */
-.wf-maplab-chip[data-tide='miss'] {
+/* A Standout is left out (verdict-green-plan.md): it fades by its plate, under "Lit end" below. `:where` adds no
+   specificity, so Ask's fade still wins. */
+.wf-maplab-chip[data-tide='miss']:not(:where([data-mark='standout'])) {
   opacity: .72;
 }
 .wf-maplab-chip[data-tide='miss']:hover,
@@ -3416,18 +3418,18 @@
   font-weight: 700;
 }
 .wf-plabel[data-mark='standout'] {
+  padding: 0 0.5em;
   border-color: var(--color-bg);
   background: var(--color-rate-flip-fill);
   color: var(--color-bg);
   font-weight: 700;
 }
-.wf-plabel:is([data-mark='worth-it'], [data-mark='standout']) .wf-plabel-mark {
+.wf-plabel[data-mark='worth-it'] .wf-plabel-mark {
   width: 1.2em;
   height: 1.2em;
   border-radius: 0.6em 0.2em 0.2em 0.6em;
   background: var(--color-rate-mark-worth);
 }
-.wf-plabel[data-mark='standout'] .wf-plabel-mark { background: var(--color-rate-flip-mark); }
 .wf-plabel:is([data-mark='unrated'], [data-mark='outside']) { color: var(--color-rate-name-poor); }
 .wf-plabel[data-mark='unrated'] .wf-plabel-mark {
   width: 0.8em;
@@ -3447,6 +3449,11 @@
   border-color: var(--color-rate-tide-edge);
   box-shadow: 0 0 0 0.05em var(--color-rate-tide-edge);
 }
+/* A Standout whose tide suits keeps its page-colour border, the teal line outside it: teal on the green is 1.9:1. */
+.wf-plabel:where([data-mark='standout'])[data-tide='match'] {
+  border-color: var(--color-bg);
+  box-shadow: 0 0 0 0.15em var(--color-rate-tide-edge);
+}
 .wf-plabel[data-mark='standout'] .wf-maplab-chip-tw { color: var(--color-rate-tide-wave-flip); }
 .wf-plabel[data-tide='miss']:is([data-mark='poor'], [data-mark='unrated'], [data-mark='outside']) {
   color: var(--color-rate-name-maybe);
@@ -3462,8 +3469,17 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+/* A Standout outside the picked-out warning is under "The warning lens" below; one whose tide does not suit it fades
+   the same way here, to a pale OPAQUE plate and not by opacity (over the heat field its name would fall under 2:1). */
+.wf-maplab-layer .wf-maplab-chip.wf-plabel[data-mark='standout'][data-tide='miss']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+  background: color-mix(in srgb, var(--color-rate-flip-fill) 35%, var(--color-bg));
+  color: var(--color-ink);
+}
+.wf-maplab-layer .wf-maplab-chip.wf-plabel[data-mark='standout'][data-tide='miss']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-tw {
+  color: var(--color-ink-2);
+}
 /* Forced colours drop backgrounds: the marks are drawn in `CanvasText`, and a Standout is a `CanvasText` plate with
-   `Canvas` ink, so all four still differ. */
+   `Canvas` ink, faded or not (hence `!important` over the fades), so all four still differ. */
 @media (forced-colors: active) {
   .wf-plabel-mark { forced-color-adjust: none; }
   .wf-plabel:is([data-mark='poor'], [data-mark='maybe'], [data-mark='worth-it']) .wf-plabel-mark { background: CanvasText; }
@@ -3471,12 +3487,11 @@
   .wf-plabel[data-mark='outside'] .wf-plabel-mark { color: CanvasText; }
   .wf-plabel[data-mark='standout'] {
     forced-color-adjust: none;
-    border-color: CanvasText;
-    background: CanvasText;
-    color: Canvas;
+    border-color: CanvasText !important;
+    background: CanvasText !important;
+    color: Canvas !important;
   }
-  .wf-plabel[data-mark='standout'] .wf-plabel-mark { background: Canvas; }
-  .wf-plabel[data-mark='standout'] .wf-maplab-chip-tw { color: Canvas; }
+  .wf-plabel[data-mark='standout'] :is(.wf-maplab-chip-n, .wf-maplab-chip-tw) { color: Canvas !important; }
 }
 /* The big-seas chip (big-seas plan F2; docs/design/big-seas/README.md "Big-seas chip (.bsc)"): a
    `.wf-maplab-chip` in the teal family, so every shared behaviour (placement, the Ask fade, focus, the
@@ -3764,7 +3779,7 @@
    than a class jsdom cannot resolve) — this class carries only the shape. */
 .wf-seg-btn .wf-filters-dot,
 .wf-filters-row .wf-seg-btn .wf-rmark { margin-right: 5px; }
-/* A pressed button is a pale fill in dark, where the orange end is 1.8:1: the marks take a rim in the button's ink. */
+/* A pressed button is a pale fill in dark, where the green is 1.7:1: the marks take a rim in the button's ink. */
 .wf-filters-row .wf-seg-btn.on .wf-rmark::before { box-shadow: 0 0 0 1px currentColor; }
 .wf-filters-dot {
   display: inline-block;
@@ -3875,10 +3890,15 @@
   border-color: color-mix(in srgb, var(--color-edge) 30%, transparent);
   transition: border-color 0.2s;
 }
-/* A Standout stays flipped while faded: its plate is 65% of the flip fill and its name keeps the flip ink (4.5:1 on the
-   page in both themes; `--color-ink-2` would be 1.2:1 there). Its rules are one attribute heavier than the fades above. */
+/* A faded Standout is a pale opaque green plate with its name in the ink (verdict-green-plan.md), as under a tide miss.
+   The plate sets the ink too: the chip's own ink is the page colour, which the .3 parts (wave, bookmark, tick) would
+   otherwise keep and lose on the pale green. Its rules are one attribute heavier than the fades above. */
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-warn='out'][data-mark='standout']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
-  background: color-mix(in srgb, var(--color-rate-flip-fill) 65%, transparent);
+  background: color-mix(in srgb, var(--color-rate-flip-fill) 35%, var(--color-bg));
+  color: var(--color-ink);
+}
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-warn='out'][data-mark='standout']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-tw {
+  color: var(--color-ink-2);
 }
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out'].wf-bsc:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tide) 30%, transparent);
@@ -3903,7 +3923,7 @@
 }
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-warn='out'][data-mark='standout']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-n,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-warn='out'][data-mark='standout']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-r {
-  color: var(--color-bg);
+  color: var(--color-ink);
 }
 
 /* ── Ask PhotoCast's picks on the map (F3, docs/engineering/ask-photocast-plan.md §2.7) ──────────
@@ -3919,7 +3939,7 @@
 
    The pick's plate is the design's `.lc.pick`: a 1px home-gold ring, and the chosen pick a 2px pale-gold
    ring (`--color-ink`, the design's #C8D6EA) with a 4px halo. The rank circle is the card's
-   own (`.wf-ask-rk`), 17px here. The rating is the word's mark, green where the pick's own kind is aurora. */
+   own (`.wf-ask-rk`), 17px here. The rating is the word's mark, in the aurora's greens where the pick's own kind is aurora. */
 .wf-maplab-layer .wf-maplab-chip[data-ask='fade'] {
   opacity: 0.25;
   transition: opacity 0.25s;

@@ -78,7 +78,7 @@ describe('.ramp-night (the aurora key)', () => {
 const TWINS = {
   bg: 'bg', surface: 'surface', chip: 'chip', ink: 'ink', 'ink-2': 'ink-2', 'ink-3': 'ink-3', line: 'line', edge: 'edge', on: 'on',
   'on-ink': 'on-ink', 'on-hover': 'on-hover', focus: 'focus', danger: 'danger', yours: 'yours', tide: 'tide',
-  'heat-4': 'heat-4', 'heat-5': 'heat-5', 'verdict-4': 'verdict-4', 'verdict-5': 'verdict-5',
+  'verdict-4': 'verdict-4', 'verdict-5': 'verdict-5',
 };
 
 describe('the site tokens that mirror the app', () => {
@@ -110,7 +110,7 @@ describe('the site tokens that mirror the app', () => {
     expect(declarations(phone[phone.length - 1].body).get('white-space')).toBe('normal');
     expect(readLanding('guide/guide.css')).toMatch(/@media\s*\(max-width:639px\)\{\.ui\{white-space:normal\}\}/);
   });
-  it('draws the three example chips as the app does: Worth it verdict-5 on heat-5, Maybe verdict-4 on heat-4, Poor ink-3 on the hatch', () => {
+  it('draws the three example chips as the app does: Worth it verdict-5 on its own wash, Maybe verdict-4 on its own, Poor ink-3 on the hatch', () => {
     expect(rule('.v.go', false).get('color')).toBe('var(--verdict-5)');
     expect(rule('.v.go', false).get('background')).toBe('var(--wash-5)');
     expect(rule('.v.maybe', false).get('color')).toBe('var(--verdict-4)');
@@ -118,8 +118,8 @@ describe('the site tokens that mirror the app', () => {
     expect(rule('.v.poor', false).get('color')).toBe('var(--ink-3)');
     expect(rule('.v.poor', false).get('background')).toContain('var(--hatch)');
     const t = siteTokens('dark');
-    expect(t.get('--wash-5')).toContain('var(--heat-5)');
-    expect(t.get('--wash-4')).toContain('var(--heat-4)');
+    expect(t.get('--wash-5')).toContain('var(--verdict-5)');
+    expect(t.get('--wash-4')).toContain('var(--verdict-4)');
   });
 });
 
@@ -191,7 +191,7 @@ const GUIDE_PHRASES = {
     ui(`${MAYBE} · ${worthItCount(8, 38, false)}`),
     ui(worthItCount(23, 38, true, 'Northumberland')),
     ui(wordUntilLine(WORTH_IT, 'last night')),
-    `for ${STANDOUT_WORD}, the whole label reversed`,
+    `for ${STANDOUT_WORD}, the whole label in green`,
   ],
   'this-week': [
     `The first, a ${STAND_DOWN} sunrise`,

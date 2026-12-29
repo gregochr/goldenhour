@@ -4,6 +4,9 @@ Status: **chosen by the owner 2026-12-28.** The handoff is `docs/design/lit-end-
 the exact values, and `reference.html`). It replaces the diamond, circle, half circle and bar of
 `verdict-words-plan.md` phase 3. One PR, frontend and docs only, no flag. The owner sees phone screenshots before the merge.
 
+*Amended 2026-12-29 (`verdict-green-plan.md`): the colours are now grey, amber and green, and a Standout label is green all
+over with no mark inside it, replacing the flipped plate and the amber and orange pair described below.*
+
 ## 1. What changes
 
 The light fills more of a label as the rating improves: Poor a flat grey dash and a quieter name, Maybe a thin amber

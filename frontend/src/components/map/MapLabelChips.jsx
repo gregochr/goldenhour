@@ -106,7 +106,7 @@ function labelMark({
 /**
  * The mark ahead of a label's name: a small cross for a place outside the reader's sub-regions, else the element
  * `map.css` shapes from the label's `data-mark` (a hollow ring for a place with no rating yet, or the word's own
- * shape), and on a past window the ramp's swatch.
+ * shape), and on a past window the ramp's swatch. A Standout draws none: its whole plate is the mark.
  *
  * @param {object} props
  * @param {boolean} props.outside whether the place is outside the reader's sub-regions
@@ -114,11 +114,13 @@ function labelMark({
  * @param {?number} props.rating the rating
  * @param {boolean} props.words whether the window speaks words
  * @param {Function} props.rampHex score to {@code '#rrggbb'}
- * @returns {import('react').ReactElement} the mark
+ * @param {string} [props.mark] the label's {@code data-mark}
+ * @returns {?import('react').ReactElement} the mark
  */
 function ChipMark({
-  outside, hasRating, rating, words, rampHex,
+  outside, hasRating, rating, words, rampHex, mark,
 }) {
+  if (mark === 'standout') return null;
   if (outside) {
     return (
       <svg
@@ -147,6 +149,7 @@ ChipMark.propTypes = {
   rating: PropTypes.number,
   words: PropTypes.bool.isRequired,
   rampHex: PropTypes.func.isRequired,
+  mark: PropTypes.string,
 };
 
 /** The ✓ of a planned place (plan-a-shoot-plan.md §4): a mark only, its words in the chip's name. */
@@ -185,15 +188,16 @@ function placeButton({
     spot, selectedName, askActive, warnCovered, bookmarked, planned, words, eventType,
   });
   const { tideTier } = model;
+  const mark = labelMark({
+    outside: model.outside, hasRating: model.hasRating, rating: spot.rating, words, eventType,
+  });
   return (
     <button
       type="button"
       ref={refCallback}
       className="wf-maplab-chip wf-plabel"
-      data-mark={labelMark({
-        outside: model.outside, hasRating: model.hasRating, rating: spot.rating, words, eventType,
-      })}
-      // An aurora night's marks are green (index.css).
+      data-mark={mark}
+      // An aurora night's marks are its own greens (index.css).
       data-night={eventType === NIGHT_TYPE.AURORA ? 'aurora' : undefined}
       data-testid="map-label-chip"
       data-selected={model.dataSelected}
@@ -216,7 +220,14 @@ function placeButton({
       onPointerMove={onTipMove}
       onPointerLeave={onTipLeave}
     >
-      <ChipMark outside={model.outside} hasRating={model.hasRating} rating={spot.rating} words={words} rampHex={rampHex} />
+      <ChipMark
+        outside={model.outside}
+        hasRating={model.hasRating}
+        rating={spot.rating}
+        words={words}
+        rampHex={rampHex}
+        mark={mark}
+      />
       {/* The topics marking this place follow the mark, inside its own element so the placer measures them. */}
       <TopicBadges marks={spot.topicMarks} />
       <b className="wf-maplab-chip-n">{spot.name}</b>

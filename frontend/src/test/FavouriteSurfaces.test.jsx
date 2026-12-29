@@ -152,6 +152,22 @@ describe('the toggle in the area sheet', () => {
 
 describe('the mark on a popup spot card', () => {
   const SPOT = { locationId: 3, locationName: 'Bamburgh', regionName: 'North', rating: 4 };
+  it.each([
+    [2, 'poor', 'Poor'], [3, 'maybe', 'Maybe'], [4, 'worth-it', 'Worth it'], [5, 'standout', 'Standout'],
+  ])('badges a %s as its mark, with no inline ramp colour', (rating, mark, word) => {
+    render(withFavourites(<WindowSpotCard spot={{ ...SPOT, rating }} typeLabels={[]} onOpen={vi.fn()} />, { places: [] }));
+    const badge = screen.getByTestId('window-spot-rating');
+    expect(badge).toHaveAttribute('data-mark', mark);
+    expect(badge).toHaveClass('wf-spot-rating');
+    expect(badge).toHaveTextContent(word);
+    expect(badge).not.toHaveAttribute('style');
+  });
+
+  it.each([null, 0, 6, 2.5])('draws no badge for a rating of %s', (rating) => {
+    render(withFavourites(<WindowSpotCard spot={{ ...SPOT, rating }} typeLabels={[]} onOpen={vi.fn()} />, { places: [] }));
+    expect(screen.queryByTestId('window-spot-rating')).toBeNull();
+  });
+
   it('adds the bookmark mark and a spoken "bookmarked" for a bookmarked place only; the rating is untouched', () => {
     const { rerender } = render(withFavourites(<WindowSpotCard spot={SPOT} typeLabels={[]} onOpen={vi.fn()} />, { places: [3] }));
     expect(screen.getByTestId('favourite-mark')).toBeInTheDocument();

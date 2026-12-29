@@ -13,7 +13,6 @@ import { LIGHT_RGB, setFakeTheme } from './themeFakes.js';
 import MapRegionPanel from '../components/map/MapRegionPanel.jsx';
 import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import RegionsJump from '../components/map/RegionsJump.jsx';
-import WindowSpotSheet from '../components/WindowSpotSheet.jsx';
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import {
   LOCATION, SUNSET_EVENT, makeMap,
@@ -91,32 +90,14 @@ describe('the ramp-coloured sites repaint when the theme changes', () => {
     );
   });
 
-  it('WindowSpotCard (in the window spot sheet) badges its rating from the theme ramp', () => {
-    const spot = {
-      key: '1', locationId: 1, locationName: 'Bamburgh Beach', regionName: 'Northumberland & Tyneside', rating: 4,
-      driveMinutes: 30, distanceMiles: 21,
-    };
-    followsTheme(
-      <WindowSpotSheet
-        card={{
-          key: '2026-08-08:SUNSET', kicker: 'Tonight', when: 'Sunset', time: '20:41', allSpots: [spot], spots: [spot],
-        }}
-        barTierId="45"
-        barFloorId="any"
-        typesByName={new Map([['Bamburgh Beach', ['SEASCAPE']]])}
-        onClose={() => {}}
-      />,
-    );
-  });
-
-  it('MapPlaceBody (the docked place panel) badges and tints from the theme ramp', async () => {
+  it('MapPlaceBody (the docked place panel) badges a past window\'s stars from the theme ramp', async () => {
     currentMap = makeMap();
     let view;
     await act(async () => {
       view = render(
         <MapPlacePanel
           location={LOCATION}
-          event={SUNSET_EVENT}
+          event={{ ...SUNSET_EVENT, past: true }}
           rating={4}
           ratingKnown
         />,

@@ -40,8 +40,11 @@ Red for Poor was considered and rejected: most places are Poor on most days, and
 6. **The verdict words follow the marks**, by the values of `verdict-5` and `verdict-4`, or an orange "Worth it" would sit beside a green
    mark. Those tokens also colour three things that are not Maybe: "Also good", a rise in the forecast and the "better window" link take
    `verdict-5` instead of the amber. A tint behind a verdict word is a tint of that word's colour. No word changes.
+   The window pill's edge bar and the stepper ticks draw the served tier as a fill, so they take the marks' colours too
+   (`rate-mark-worth` green, `rate-mark-maybe` amber), not the score ramp.
 7. **The place card's rating pill, in words,** takes the same colours (grey, amber, green; aurora's on an aurora night) with a readable ink,
-   and so does the ruled-out pill. With stars, on a past window, it stays on the score ramp.
+   and so does the ruled-out pill. With stars, on a past window, it stays on the score ramp. The map's List card badges its
+   word by the same rule (it lists only windows still to come, so it never shows stars).
 8. **Unchanged:** the heat field's ramp, past windows' stars and swatches, Met Office colours, the go button, tide colours elsewhere,
    every word and accessible name, the forced-colours drawing.
 

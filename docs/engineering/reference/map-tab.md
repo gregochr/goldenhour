@@ -213,11 +213,12 @@ The behaviour is in `screen-spec.md`; older passages here that print `N★` for 
 - **Nights** (night-words-plan.md). Which kinds mark a 5 as Standout is one table, `usesStandout` in the same file:
   aurora yes, astro no (owner, 2026-12-28: any clear, moonless night scores 5, so whole regions would be Standout at
   once). `markKeyFor(eventType)` drops the key's Standout row with it. Nights wear the same labels and small mark as
-  a sunset, with no figure. An aurora night's marks are green: the label or `.wf-rmark` carries `data-night="aurora"`
-  and one rule in `index.css` swaps `rate-mark-maybe`, `rate-mark-worth` (the Worth it edge with it) and
-  `rate-flip-mark` for the `aurora-*-mark` tokens (dark, light and the night island); delete the rule and they are
-  orange. `VerdictMark` takes `eventType` for both, so a caller that can show a night passes it. Contrast is held by
-  `nightMarkContrast.test.jsx`. The place card's rating pill keeps the score ramp. The words
+  a sunset, with no figure. An aurora night's marks are the aurora's own greens: the label, `.wf-rmark` or rating pill
+  carries `data-night="aurora"` and one rule in `index.css` swaps `rate-mark-maybe`, `rate-mark-worth` (the Worth it
+  edge with it) and `rate-flip-fill` (Standout's plate, to the aurora Worth it green) for the `aurora-mark-*` tokens
+  (dark, light and the night island). In light the two greens are nearly alike, which is accepted: green means Worth it
+  everywhere. `VerdictMark` takes `eventType` for both, so a caller that can show a night passes it. Contrast is held by
+  `nightMarkContrast.test.jsx`. The words
   are `utils/verdictWords.js`, the sentences built from them `utils/verdictSentences.js` (lazy chunks only) and the day
   words `utils/dayWords.js`, so the first load carries no sentence. A spoken Standout is always "Worth it, Standout".
 - **Two drawings of the word** (`lit-end-labels-plan.md`, "Lit end"). On a place label (`.wf-plabel` in `map.css`,
@@ -228,6 +229,15 @@ The behaviour is in `screen-spec.md`; older passages here that print `N★` for 
   colour per word from the `--color-rate-*` tokens). The key is `MarkKey.jsx`, a row's best-place word
   `BestWord.jsx`. The label layer re-measures when `words` changes and when the web fonts finish loading.
   `place/RatingPill.jsx` is its own module because Plan a shoot draws it outside the map chunk.
+- **Grey, amber, green** (`verdict-green-plan.md`, 2026-12-29). `rate-mark-worth` and `rate-flip-fill` are the same green
+  in every theme block (a literal: a `var()` alias would miss the night island). A Standout label draws **no mark**
+  (`ChipMark` decides by the label's `data-mark`, never by a rating of 5: an astro 5 keeps its Worth it end) and is
+  padded `0 0.5em`, its border the page colour, with the teal tide line outside that border. Faded (warning lens, tide
+  miss, or both) it is `color-mix(flip-fill 35%, page)`, name in `--color-ink`, wave in `--color-ink-2`: opaque, so the
+  heat field cannot show through. It is therefore left out of the tide miss's `.72`; Ask's `.25`, selected, hover and
+  focus show the full green, and the topic dim's `.5` still applies. The place card's pill **in words** takes the mark's
+  colour from its own `data-mark` with the page colour as ink (grey and amber mixed 10% towards the ink so they clear
+  4.5:1 in light); in stars, on a past window, it stays on the score ramp.
 - **The floor** is 1, 3 or 4. `normaliseFloor` runs on every read, set and door of the stored `mapFilterMinStars`.
 - **Format at the map's edge.** `bestReachLine` and `planSearch` also serve This week and still speak stars;
   `utils/mapHeader.js` builds the header's own line from the served parts: the name, then the word in brackets where it

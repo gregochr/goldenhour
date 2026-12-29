@@ -4,8 +4,8 @@ import { readAppCss } from './appCss.js';
 
 /**
  * The warm heat colours are copied into stylesheets that cannot import `palette.js`. This file is the sync guard for
- * the copies inside `index.css` that no other test reads (the guide's `.ramp` gradients and photocast.css's
- * `--heat-4/5` are pinned by `landingGuideKeys.test.js`, which reads the same `--color-heat-*` tokens):
+ * the copies inside `index.css` that no other test reads (the guide's `.ramp` gradients are pinned by
+ * `landingGuideKeys.test.js`):
  *
  * <p>`--color-heat-1..5` is declared three times, in this order: the dark `@theme static` block, the light theme's block
  * and the copy that restores the dark values on the light page's night island (the aurora window on a light page).

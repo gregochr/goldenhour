@@ -117,7 +117,7 @@ export const STOPS_LIGHT = [
  *
  * <p>It lives beside the ramp rather than in `heatField.js` (where the prototype kept it) because
  * it is a colour concern with no geometry in it, and because the DOM consumers that need it —
- * P3's region swatches, P5's `spotBadgeStyle` — would otherwise import the kernel and drag its
+ * P3's region swatches, P5's spot badge — would otherwise import the kernel and drag its
  * static `d3-geo` import into a module graph that only wanted a string template. `heatField.js`
  * re-exports it so the ported surface is unchanged.
  *
