@@ -9,12 +9,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * The forecast each grid cell was last fetched with by a forecast cycle's batch prefetch, kept so the
  * cycle's briefing can reuse it instead of fetching the same cells from Open-Meteo again
  * ({@code docs/engineering/open-meteo-budget-plan.md}, Phase 1).
+ *
+ * <p>The same {@link #cellKey} also indexes the build's own forecasts ({@link #byCell}) for the aurora and
+ * meteor steps.
  *
  * <p>One direction only: {@code BatchWeatherPrefetcher} writes, {@code BriefingWeatherLoader} reads. The
  * briefing never writes its own fetches back, and the cycle never reads.
@@ -77,6 +83,24 @@ public class RecentForecastCache {
         return loc.hasGridCell()
                 ? "cell:" + loc.gridCellKey()
                 : "coord:" + OpenMeteoService.coordKey(loc.getLat(), loc.getLon());
+    }
+
+    /**
+     * Indexes the forecasts a briefing build holds by {@link #cellKey(LocationEntity)}, so a later step of the
+     * same build can read a place's cell without asking Open-Meteo again. Pairs with no forecast are left out.
+     * This reads nothing from the cache: it covers the cells the briefing fetched itself too.
+     *
+     * @param pairings the build's location-weather pairs
+     * @return forecasts by cell key; read-only for callers, like the cached responses
+     */
+    static Map<String, OpenMeteoForecastResponse> byCell(List<BriefingSlotBuilder.LocationWeather> pairings) {
+        Map<String, OpenMeteoForecastResponse> byCell = new HashMap<>();
+        for (BriefingSlotBuilder.LocationWeather pairing : pairings) {
+            if (pairing.forecast() != null) {
+                byCell.putIfAbsent(cellKey(pairing.location()), pairing.forecast());
+            }
+        }
+        return byCell;
     }
 
     /**

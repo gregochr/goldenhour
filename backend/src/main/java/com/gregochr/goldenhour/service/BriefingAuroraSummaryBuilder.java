@@ -23,15 +23,18 @@ import org.springframework.stereotype.Component;
 
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * Builds aurora summary sections for the daily briefing.
  *
  * <p>Tonight's summary comes from the in-memory {@link AuroraStateCache} FSM,
- * enriched with live weather from Open-Meteo via {@link AuroraWeatherEnricher}.
+ * enriched with weather via {@link AuroraWeatherEnricher}: from the forecasts the briefing build holds,
+ * else fetched from Open-Meteo.
  * Tomorrow's summary comes from a NOAA SWPC 3-day Kp forecast lookup with
  * per-region weather and verdicts.
  */
@@ -40,10 +43,10 @@ public class BriefingAuroraSummaryBuilder {
 
     private static final Logger LOG = LoggerFactory.getLogger(BriefingAuroraSummaryBuilder.class);
 
-    /** Cache duration for tonight's weather enrichment (5 minutes). */
+    /** How long a fetched answer for tonight's unheld cells is reused (5 minutes). */
     private static final long TONIGHT_CACHE_TTL_MS = 5 * 60 * 1000L;
 
-    /** Cache duration for tomorrow's weather enrichment (30 minutes). */
+    /** How long a fetched answer for tomorrow's unheld cells is reused (30 minutes). */
     private static final long TOMORROW_CACHE_TTL_MS = 30 * 60 * 1000L;
 
     /** Durham, UK — representative UK reference latitude for lunar calculations. */
@@ -59,18 +62,20 @@ public class BriefingAuroraSummaryBuilder {
     private final LunarCalculator lunarCalculator;
     private final AuroraGlossService auroraGlossService;
 
+    /** The weather the last fetching build served, read by the no-HTTP serve path. */
     private volatile Map<Long, AuroraWeatherEnricher.AuroraWeather> tonightWeatherCache;
-    private volatile long tonightWeatherCacheTimestamp;
-
     private volatile Map<Long, AuroraWeatherEnricher.AuroraWeather> tomorrowWeatherCache;
-    private volatile long tomorrowWeatherCacheTimestamp;
+
+    /** The last Open-Meteo answer for cells a build did not hold, so a quick rebuild does not ask twice. */
+    private volatile FetchedWeather tonightFetched;
+    private volatile FetchedWeather tomorrowFetched;
 
     /**
      * Constructs a {@code BriefingAuroraSummaryBuilder}.
      *
      * @param auroraStateCache   aurora FSM cache for tonight's active-alert data
      * @param noaaSwpcClient     NOAA SWPC client for tomorrow's Kp forecast and solar wind
-     * @param weatherEnricher    fetches weather from Open-Meteo for aurora locations
+     * @param weatherEnricher    fetches the weather a build does not hold
      * @param locationRepository repository for finding Bortle-eligible locations
      * @param lunarCalculator    lunar position calculator for moon phase/illumination
      * @param auroraGlossService aurora gloss generation service
@@ -90,14 +95,16 @@ public class BriefingAuroraSummaryBuilder {
     }
 
     /**
-     * Builds tonight's aurora summary, fetching weather from Open-Meteo if the cache is stale.
+     * Builds tonight's aurora summary, reading weather from the build's forecasts and fetching from
+     * Open-Meteo only the cells they cannot answer.
      * Returns {@code null} when the state machine is idle (no active alert), and also when an
      * admin simulation is active — this must never surface fake data as a real summary.
      *
+     * @param locationWeathers the build's per-location weather pairings
      * @return tonight's aurora summary, or null
      */
-    public AuroraTonightSummary buildAuroraTonight() {
-        return buildAuroraTonight(true);
+    public AuroraTonightSummary buildAuroraTonight(List<BriefingSlotBuilder.LocationWeather> locationWeathers) {
+        return buildAuroraTonight(true, locationWeathers);
     }
 
     /**
@@ -107,10 +114,11 @@ public class BriefingAuroraSummaryBuilder {
      * @return tonight's aurora summary, or null
      */
     public AuroraTonightSummary buildAuroraTonightCached() {
-        return buildAuroraTonight(false);
+        return buildAuroraTonight(false, List.of());
     }
 
-    private AuroraTonightSummary buildAuroraTonight(boolean allowFetch) {
+    private AuroraTonightSummary buildAuroraTonight(boolean allowFetch,
+            List<BriefingSlotBuilder.LocationWeather> locationWeathers) {
         // An admin's aurora simulation must never surface as a real tonight summary — not on the
         // (currently write-only) briefing payload, and not to AuroraHotTopicStrategy, which reads
         // this method's cached variant for the Plan cards' clear-location count and moon data.
@@ -122,9 +130,8 @@ public class BriefingAuroraSummaryBuilder {
             Double kp = auroraStateCache.getLastTriggerKp();
             List<AuroraForecastScore> scores = auroraStateCache.getCachedScores();
 
-            // Fetch weather for tonight's locations (cached 5 min)
             Map<Long, AuroraWeatherEnricher.AuroraWeather> weatherMap =
-                    fetchTonightWeather(scores, allowFetch);
+                    fetchTonightWeather(scores, allowFetch, locationWeathers);
 
             List<AuroraRegionSummary> regions = tonightRegions(scores, weatherMap);
 
@@ -201,12 +208,15 @@ public class BriefingAuroraSummaryBuilder {
     }
 
     /**
-     * Builds tomorrow night's aurora forecast summary, fetching from NOAA/Open-Meteo if needed.
+     * Builds tomorrow night's aurora forecast summary, fetching from NOAA if needed. Weather is read from the
+     * build's forecasts; Open-Meteo is asked only for the cells they cannot answer.
      *
+     * @param locationWeathers the build's per-location weather pairings
      * @return tomorrow's aurora forecast summary, or null
      */
-    public AuroraTomorrowSummary buildAuroraTomorrow() {
-        return buildAuroraTomorrow(true);
+    public AuroraTomorrowSummary buildAuroraTomorrow(
+            List<BriefingSlotBuilder.LocationWeather> locationWeathers) {
+        return buildAuroraTomorrow(true, locationWeathers);
     }
 
     /**
@@ -216,10 +226,11 @@ public class BriefingAuroraSummaryBuilder {
      * @return tomorrow's aurora forecast summary, or null
      */
     public AuroraTomorrowSummary buildAuroraTomorrowCached() {
-        return buildAuroraTomorrow(false);
+        return buildAuroraTomorrow(false, List.of());
     }
 
-    private AuroraTomorrowSummary buildAuroraTomorrow(boolean allowFetch) {
+    private AuroraTomorrowSummary buildAuroraTomorrow(boolean allowFetch,
+            List<BriefingSlotBuilder.LocationWeather> locationWeathers) {
         try {
             List<KpForecast> forecast = allowFetch
                     ? noaaSwpcClient.fetchKpForecast()
@@ -246,7 +257,8 @@ public class BriefingAuroraSummaryBuilder {
                 label = "Quiet";
             }
 
-            List<AuroraRegionSummary> regions = buildTomorrowRegions(now, allowFetch);
+            List<AuroraRegionSummary> regions = buildTomorrowRegions(now, allowFetch,
+                    locationWeathers);
 
             // Moon data for tomorrow night's dark window
             MoonTransitionData moon = computeTomorrowMoonTransition();
@@ -335,19 +347,18 @@ public class BriefingAuroraSummaryBuilder {
     }
 
     /**
-     * Returns tonight's weather from cache, optionally fetching from Open-Meteo if stale.
+     * Returns tonight's weather: for a build, from its forecasts plus any cells that must be fetched; for the
+     * serve path, whatever the last build served.
      *
-     * @param scores     aurora forecast scores with location references
-     * @param allowFetch if false, returns stale/empty data instead of making HTTP calls
+     * @param scores           aurora forecast scores with location references
+     * @param allowFetch       if false, returns stale/empty data instead of making HTTP calls
+     * @param locationWeathers the build's per-location weather pairings
      */
     private Map<Long, AuroraWeatherEnricher.AuroraWeather> fetchTonightWeather(
-            List<AuroraForecastScore> scores, boolean allowFetch) {
-        long now = System.currentTimeMillis();
-        Map<Long, AuroraWeatherEnricher.AuroraWeather> cached = tonightWeatherCache;
-        if (cached != null && (now - tonightWeatherCacheTimestamp) < TONIGHT_CACHE_TTL_MS) {
-            return cached;
-        }
+            List<AuroraForecastScore> scores, boolean allowFetch,
+            List<BriefingSlotBuilder.LocationWeather> locationWeathers) {
         if (!allowFetch) {
+            Map<Long, AuroraWeatherEnricher.AuroraWeather> cached = tonightWeatherCache;
             return cached != null ? cached : Map.of();
         }
         try {
@@ -359,10 +370,11 @@ public class BriefingAuroraSummaryBuilder {
             ZonedDateTime targetHour = utcNow.getHour() >= 6
                     ? utcNow.toLocalDate().plusDays(1).atStartOfDay(ZoneOffset.UTC)
                     : utcNow.toLocalDate().atStartOfDay(ZoneOffset.UTC);
-            cached = weatherEnricher.fetchWeather(locations, targetHour);
-            tonightWeatherCache = cached;
-            tonightWeatherCacheTimestamp = now;
-            return cached;
+            Weather weather = weatherFor(locations, targetHour, locationWeathers,
+                    tonightFetched, TONIGHT_CACHE_TTL_MS);
+            tonightFetched = weather.fetched();
+            tonightWeatherCache = weather.byLocation();
+            return weather.byLocation();
         } catch (Exception e) {
             LOG.debug("Tonight aurora weather enrichment failed: {}", e.getMessage());
             return Map.of();
@@ -370,11 +382,53 @@ public class BriefingAuroraSummaryBuilder {
     }
 
     /**
+     * Held forecasts first, so a build never shows older weather than it holds. Places they cannot answer
+     * take the last fetched answer when it covers them, for the same hour, inside {@code ttlMs}; otherwise
+     * they are fetched.
+     */
+    private Weather weatherFor(List<LocationEntity> locations, ZonedDateTime targetHour,
+            List<BriefingSlotBuilder.LocationWeather> locationWeathers, FetchedWeather last, long ttlMs) {
+        Map<Long, AuroraWeatherEnricher.AuroraWeather> byLocation = new HashMap<>(
+                AuroraWeatherEnricher.fromForecasts(locations, targetHour,
+                        RecentForecastCache.byCell(locationWeathers)));
+        List<LocationEntity> missing = locations.stream()
+                .filter(loc -> !byLocation.containsKey(loc.getId()))
+                .toList();
+        if (missing.isEmpty()) {
+            return new Weather(byLocation, last);
+        }
+        Set<Long> missingIds = missing.stream().map(LocationEntity::getId).collect(Collectors.toSet());
+        long nowMs = System.currentTimeMillis();
+        FetchedWeather fetched = last;
+        if (fetched == null || nowMs - fetched.atMs() >= ttlMs || !fetched.targetHour().equals(targetHour)
+                || !fetched.asked().containsAll(missingIds)) {
+            fetched = new FetchedWeather(targetHour, missingIds,
+                    weatherEnricher.fetchWeather(missing, targetHour), nowMs);
+        }
+        for (Long id : missingIds) {
+            AuroraWeatherEnricher.AuroraWeather w = fetched.byLocation().get(id);
+            if (w != null) {
+                byLocation.put(id, w);
+            }
+        }
+        return new Weather(byLocation, fetched);
+    }
+
+    /** One Open-Meteo answer: the hour and places asked for, what came back, and when. */
+    private record FetchedWeather(ZonedDateTime targetHour, Set<Long> asked,
+            Map<Long, AuroraWeatherEnricher.AuroraWeather> byLocation, long atMs) {
+    }
+
+    /** A build's weather, with the fetched answer to remember. */
+    private record Weather(Map<Long, AuroraWeatherEnricher.AuroraWeather> byLocation, FetchedWeather fetched) {
+    }
+
+    /**
      * Builds per-region summaries for tomorrow using Bortle-eligible locations
-     * with weather enrichment (30-minute cache).
+     * with weather enrichment.
      */
     private List<AuroraRegionSummary> buildTomorrowRegions(ZonedDateTime now,
-            boolean allowFetch) {
+            boolean allowFetch, List<BriefingSlotBuilder.LocationWeather> locationWeathers) {
         try {
             List<LocationEntity> bortleLocations =
                     locationRepository.findByBortleClassIsNotNullAndEnabledTrue();
@@ -383,7 +437,7 @@ public class BriefingAuroraSummaryBuilder {
             }
 
             Map<Long, AuroraWeatherEnricher.AuroraWeather> weatherMap =
-                    fetchTomorrowWeather(bortleLocations, now, allowFetch);
+                    fetchTomorrowWeather(bortleLocations, now, allowFetch, locationWeathers);
 
             RegionGroupingUtils.GroupResult<LocationEntity> grouped =
                     RegionGroupingUtils.groupByRegion(bortleLocations, loc ->
@@ -401,29 +455,29 @@ public class BriefingAuroraSummaryBuilder {
     }
 
     /**
-     * Returns tomorrow's weather from cache, optionally fetching from Open-Meteo if stale.
+     * Returns tomorrow's weather: for a build, from its forecasts plus any cells that must be fetched; for the
+     * serve path, whatever the last build served.
      *
-     * @param locations  Bortle-eligible locations to fetch weather for
-     * @param now        current UTC time
-     * @param allowFetch if false, returns stale/empty data instead of making HTTP calls
+     * @param locations        Bortle-eligible locations
+     * @param now              current UTC time
+     * @param allowFetch       if false, returns stale/empty data instead of making HTTP calls
+     * @param locationWeathers the build's per-location weather pairings
      */
     private Map<Long, AuroraWeatherEnricher.AuroraWeather> fetchTomorrowWeather(
-            List<LocationEntity> locations, ZonedDateTime now, boolean allowFetch) {
-        long currentMs = System.currentTimeMillis();
-        Map<Long, AuroraWeatherEnricher.AuroraWeather> cached = tomorrowWeatherCache;
-        if (cached != null && (currentMs - tomorrowWeatherCacheTimestamp) < TOMORROW_CACHE_TTL_MS) {
-            return cached;
-        }
+            List<LocationEntity> locations, ZonedDateTime now, boolean allowFetch,
+            List<BriefingSlotBuilder.LocationWeather> locationWeathers) {
         if (!allowFetch) {
+            Map<Long, AuroraWeatherEnricher.AuroraWeather> cached = tomorrowWeatherCache;
             return cached != null ? cached : Map.of();
         }
         // Use midnight UTC of tomorrow night (2 nights ahead if afternoon, 1 if early morning)
         ZonedDateTime targetHour = now.getHour() >= 6
                 ? now.toLocalDate().plusDays(2).atStartOfDay(ZoneOffset.UTC)
                 : now.toLocalDate().plusDays(1).atStartOfDay(ZoneOffset.UTC);
-        cached = weatherEnricher.fetchWeather(locations, targetHour);
-        tomorrowWeatherCache = cached;
-        tomorrowWeatherCacheTimestamp = currentMs;
-        return cached;
+        Weather weather = weatherFor(locations, targetHour, locationWeathers,
+                tomorrowFetched, TOMORROW_CACHE_TTL_MS);
+        tomorrowFetched = weather.fetched();
+        tomorrowWeatherCache = weather.byLocation();
+        return weather.byLocation();
     }
 }
