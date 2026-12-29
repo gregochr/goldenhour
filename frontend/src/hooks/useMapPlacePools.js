@@ -47,7 +47,7 @@ function useTypeFiltered({
 function useVisibleLocations({
   typeFiltered, focusLensNames, activeStates, isStandDownLocation, showStandDown, getTideOnLightForLocation,
   getRatingForLocation, anySolarRowServed, eventType, solarWindowOnScreen, showUnrated, minStars,
-  effectiveDriveTimeFilter, driveMinutesFor, darkSkyFilter, isAstroMode,
+  passesDrive, darkSkyFilter, isAstroMode,
 }) {
   // Full filter pipeline → the locations actually drawn. Memoised so a re-render that touches no
   // filter input (e.g. a zoom change) reuses the same location list.
@@ -109,17 +109,9 @@ function useVisibleLocations({
       return rating >= minStars;
     });
 
-    // ⚠️ The Map's field filter is still a DELIBERATE exception to the Plan's rule (reach-scoped-card-plan R1): it
-    // drops EVERY place without a drive time, unroutable or merely unmeasured (`mins != null`), where the Plan's
-    // `gateSpotsByReach` keeps a PENDING place and drops only an UNROUTABLE one. R3 shared the TIER with the Plan
-    // bar and the pill's words (which use the Plan's gate, `reachPool`), not this pin filter: what is DRAWN is
-    // unchanged by it, and a place waiting for its first measurement is simply not drawn under a finite tier.
-    const driveFiltered = effectiveDriveTimeFilter === 0
-      ? ratingFiltered
-      : ratingFiltered.filter((loc) => {
-          const mins = driveMinutesFor(loc.id);
-          return mins != null && mins <= effectiveDriveTimeFilter;
-        });
+    // The Plan's reach rule (`useMapReach.passesDrive`): a finite tier drops a place beyond it, and an UNROUTABLE one;
+    // a place whose drive is not measured yet (PENDING, or missing from the map) is unknown and stays drawn.
+    const driveFiltered = ratingFiltered.filter((loc) => passesDrive(loc.id));
 
     // Dark sky filter: show only locations with Bortle class 4 or darker.
     const darkSkyFiltered = darkSkyFilter
@@ -133,7 +125,7 @@ function useVisibleLocations({
     return focusLensNames ? pool.filter((loc) => focusLensNames.has(loc.name)) : pool;
   }, [
     typeFiltered, isStandDownLocation, getRatingForLocation, getTideOnLightForLocation,
-    showStandDown, showUnrated, minStars, effectiveDriveTimeFilter, driveMinutesFor,
+    showStandDown, showUnrated, minStars, passesDrive,
     darkSkyFilter, isAstroMode, focusLensNames, activeStates,
     anySolarRowServed, solarWindowOnScreen, eventType,
   ]);
@@ -258,7 +250,7 @@ function useScopedCounts({
 export function useMapPlacePools({
   activeTypeFilters, locations, eventType, isStandDownLocation, getRatingForLocation, getTideOnLightForLocation,
   focusLensNames, activeStates, showStandDown, anySolarRowServed, solarWindowOnScreen, showUnrated, minStars,
-  effectiveDriveTimeFilter, driveMinutesFor, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
+  passesDrive, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
   heatArea, heat, isAuroraMode, heatWindow,
 }) {
   const {
@@ -270,7 +262,7 @@ export function useMapPlacePools({
   const visibleLocations = useVisibleLocations({
     typeFiltered, focusLensNames, activeStates, isStandDownLocation, showStandDown, getTideOnLightForLocation,
     getRatingForLocation, anySolarRowServed, eventType, solarWindowOnScreen, showUnrated, minStars,
-    effectiveDriveTimeFilter, driveMinutesFor, darkSkyFilter, isAstroMode,
+    passesDrive, darkSkyFilter, isAstroMode,
   });
   const {
     selectedLoc, scopedVisibleLocations,

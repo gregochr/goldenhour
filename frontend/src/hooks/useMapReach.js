@@ -4,11 +4,13 @@
  * are built below `MapView`'s early return (`utils/mapReachFacts.js`).
  */
 import { useCallback, useState } from 'react';
-import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
+import {
+  ANY_TIER_ID, reachIsMeasured, spotPassesReach, tierById,
+} from '../utils/reachLens.js';
 
 /**
- * @returns {object} {@code driveOverride}, the five per-place accessors, the drive tier and its setter, the effective
- *   filter in minutes (0 is Any) and {@code setDriveRelaxedFor}
+ * @returns {object} {@code driveOverride}, the five per-place accessors, {@code passesDrive}, the drive tier and its
+ *   setter, the effective filter in minutes (0 is Any) and {@code setDriveRelaxedFor}
  *
  * <p>{@code driveOff} sets the tier aside without writing it: a door whose named places must all be seen.
  */
@@ -83,6 +85,20 @@ export function useMapReach({
   const driveRelaxed = driveRelaxedFor != null && driveRelaxedFor === selectedLocationName;
   const effectiveDriveTimeFilter = driveLocked || !driveTierMeasured || driveRelaxed || driveOff
     ? 0 : (driveTier?.limitMinutes ?? 0);
+  /**
+   * Whether the drive tier in force leaves a place on the map: the Plan's own gate ({@code spotPassesReach}) over the
+   * reach map in force (the away origin's override, never falling back to home). Only an over-limit place and an
+   * UNROUTABLE one (for a measured reader) are dropped; a place with no drive time yet (PENDING, or missing from the
+   * map) is unknown and stays.
+   */
+  const passesDrive = useCallback((locId) => {
+    const entry = reachEntryFor(locId);
+    return spotPassesReach(
+      { driveMinutes: entry?.driveMinutes ?? null, driveStatus: entry?.driveStatus ?? null },
+      effectiveDriveTimeFilter > 0 ? effectiveDriveTimeFilter : null,
+      driveTierMeasured,
+    );
+  }, [reachEntryFor, effectiveDriveTimeFilter, driveTierMeasured]);
   /** Sets the shared tier from the popover's minutes (0 is Any). */
   const setDriveTimeFilter = useCallback((minutes) => {
     selectDriveTier(minutes > 0 ? String(minutes) : ANY_TIER_ID);
@@ -121,6 +137,6 @@ export function useMapReach({
 
   return {
     driveOverride, driveMinutesFor, reachEntryFor, driveToFor, walkMinutesFor, distanceMilesFor, driveTier, driveTierMeasured,
-    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
+    passesDrive, effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
   };
 }

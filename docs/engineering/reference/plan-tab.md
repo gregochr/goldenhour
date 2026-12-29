@@ -440,7 +440,7 @@ tooltip appends `N places have no route from home` (or `from <base>`), and the B
 (`verdictBeyondReach`) never calls an unroutable place far (`no route from home`, or `beyond 45 min / no route`
 when both kinds were removed). `isFarSpot` marks nothing for an unroutable place (no drive to be long), and
 `poolWithinReach` / the A28 qualifier stay silent for a pool that still holds a PENDING place. The Map's own drive
-filter keeps dropping every place without a drive: a deliberate exception until R3.
+filter follows the same gate (amended 2026-12-29; until then it dropped every place without a drive).
 
 **The reach-scoped headline (reach-scoped-card-plan R2, D4).** Under a finite tier the card's verdict word, its mean, the haze
 confidence, the `unsettled` note, the `· N rated` count and the BEST BET / ALSO GOOD pick are the server's recomputation over

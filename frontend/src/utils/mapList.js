@@ -8,11 +8,12 @@ import { foreignModalOver } from './mapForeignModal.js';
 
 /**
  * The places the Map holds in scope, as {@code heatSpotKey}s: the scope segment, the door's or Find's named-spot lens,
- * the subject and dark-sky filters, and (under a finite drive tier) a measured drive. The rating floor and the tier
- * are NOT in it: the list opens on them and its own controls may loosen them. A plain function read at press time.
+ * the subject and dark-sky filters. The rating floor and the drive tier are NOT in it: the list opens on them, gates
+ * on reach itself (the Plan's rule, so a place with no drive time yet stays) and its own controls may loosen them.
+ * A plain function read at press time.
  */
 function mapListScopeKeys({
-  heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor,
+  heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter,
 }) {
   const areaKeys = heatOffered && heatArea ? new Set((heat?.areaSpots || []).map(heatSpotKey)) : null;
   const keys = new Set();
@@ -21,7 +22,6 @@ function mapListScopeKeys({
     if (areaKeys && !areaKeys.has(key)) continue;
     if (focusLensNames && !focusLensNames.has(loc.name)) continue;
     if (darkSkyFilter && !isDarkSkyLocation(loc)) continue;
-    if (effectiveDriveTimeFilter !== 0 && driveMinutesFor(loc.id) == null) continue;
     keys.add(key);
   }
   return keys;
