@@ -1,7 +1,7 @@
 # A stood-down place reads "Poor" (plan)
 
-**Status:** plan, 2026-12-29, not built. **Follows** `near-term-cloud-line-plan.md` Part A (the reason sentence), which merges
-first. Revised the same day after two adversarial reviews.
+**Status:** plan, 2026-12-29, not built. **Follows** `near-term-cloud-line-plan.md` Part A (the reason sentence), which merged
+first (#2784). Revised the same day after two adversarial reviews.
 
 ## 1. What the owner decided (2026-12-29)
 
@@ -27,7 +27,8 @@ The aim is one scale and a simpler screen: **Worth it**, **Maybe**, **Poor**, an
 - **P4. Same word, same treatment.** A stood-down Poor and a rated Poor look alike and follow the same filters. No separate
   label style, count, key or toggle.
 - **P5. The "not rated yet" hatch stays.** It becomes the only hatch, with one meaning: nobody has looked here yet.
-- **P6. Nights, past-window stars and "How was it?" do not change** (R12, R13), except for the words in §3 C1.
+- **P6. Nights, past-window stars and "How was it?" do not change**, except for the words in §3 C1. Nights already speak words
+  (`night-words-plan.md`), but nothing is ever stood down on one.
 - **P7. Poor is the verdict; "ruled out by the weather" is the reason.** Do not join them where one will do. "Stood down" and
   "stand-down" leave all reader copy, spoken names included. They stay in code, in Operations and in the API.
 
@@ -39,6 +40,7 @@ The aim is one scale and a simpler screen: **Worth it**, **Maybe**, **Poor**, an
 |---|---|---|
 | Place card, Ask pick card, every caller of `unratedSlotWord` | Stood down | Poor (P2) |
 | Map place label, seen and spoken | stood down · cloud | Poor · cloud |
+| Map place label's glyph | the hatch swatch | the Poor mark other Poor labels wear |
 | Map region label | stood down · cloud | Poor · cloud |
 | History graph key and spoken points | stood down | ruled out by the weather |
 | Trip plan pill and lines | stood down. The weather looked poor. | Poor. Ruled out by the weather. |
