@@ -228,7 +228,7 @@ function MapView(props) {
   });
   const {
     driveOverride, driveMinutesFor, reachEntryFor, driveTier, driveTierMeasured,
-    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
+    passesDrive, effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
   } = reach;
   // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
   const [travelRanges, setTravelRanges] = useState([]);
@@ -419,7 +419,7 @@ function MapView(props) {
   } = useMapPlacePools({
     activeTypeFilters, locations, eventType, isStandDownLocation, getRatingForLocation, getTideOnLightForLocation,
     focusLensNames, activeStates, showStandDown, anySolarRowServed, solarWindowOnScreen, showUnrated, minStars,
-    effectiveDriveTimeFilter, driveMinutesFor, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
+    passesDrive, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
     heatArea, heat, isAuroraMode, heatWindow,
   });
 
@@ -619,7 +619,7 @@ function MapView(props) {
   } = useMapFind({
     findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
     focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
-    setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
+    setActiveTypeFilters, darkSkyFilter, passesDrive, setDriveRelaxedFor,
     getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
     ratingWords,
   });
@@ -854,7 +854,7 @@ function MapView(props) {
     selectMapLocation, clearSelectionKeepingFocus, backToAsk, handlePeekPress,
   } = selectionActions;
   const { mapListSpotCount, pressMapList } = buildMapList({
-    heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor,
+    heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter,
     selectedCard, minStars, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
     isMobile, setOpenMapMenu, setOpenWarningId, setBestBetKey,
   });
