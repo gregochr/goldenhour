@@ -14,8 +14,8 @@ The aim is one scale and a simpler screen: **Worth it**, **Maybe**, **Poor**, an
 ## 2. Rules
 
 - **P1. A word, never a star.** No rating is stored or served for these places. Averages, Best picks, "k of m worth it", the
-  verdict sample gate, the calibration data and every API payload stay as they are, with one exception: Ask's status
-  text for a place (C1). No Claude call is added.
+  verdict sample gate, the calibration data and every API payload stay as they are, with two exceptions, both in C1:
+  Ask's status text for a place, and one new field on the forecast history answer. No Claude call is added.
 - **P2. Only a weather stand-down becomes Poor:** a **score row** whose `displayVerdict` is `STAND_DOWN`, with no rating and a
   reason other than `TIDE_MISALIGNED`. On a sunrise or sunset only, never an astro or aurora night.
   - A `STAND_DOWN` known only from the briefing slot reads **Not rated**, not Poor. The slot is the briefing's own pre-screen, and it
@@ -70,6 +70,24 @@ sentence covers every case, whatever came before:
 - No place rated, at least one ruled out: "Neither place looks promising so far."
 - The "A is highest rated, Poor" line goes when any place is ruled out.
 
+**Why a place is not rated (owner, 2026-12-29).** When changeable weather is the reason, the place card says so under
+"Not rated", in the same spot as the Part A sentence:
+
+> The weather is too changeable to call this far ahead. We'll look again nearer the time.
+
+- **"Nearer the time", not "once the weather settles":** today and tomorrow are rated even in unsettled weather, unless ruled
+  out, so the weather does not have to settle first.
+- **Source.** The card's existing `GET /api/forecast/history` read, with no new request. Its points cannot carry the reason:
+  the builder drops not-rated points that come before any rating, so a place never rated has an empty history. Add one
+  boolean, `tooChangeable`, to `ForecastHistory` itself. `ForecastHistoryBuilder.latestSkipTooChangeable` already works it
+  out, and trip plans already serve it.
+- **When it is true.** The place is not rated now, the newest skip was for changeable weather two or three days ahead, and
+  nothing has been sent to Claude since. Without the last test, a place waiting for its result would wrongly blame the weather.
+- **When it shows.** Only beside the word "Not rated", on a sunrise or sunset still ahead. Not while loading, after a failed
+  read, on wildlife hides, or outside a Lite reader's picks.
+- **Pro and Admin only**, because that endpoint is. Lite readers see "Not rated" alone.
+- Every other cause (still on its way, failed, tide off and not yet looked at) stays plain "Not rated". We do not guess.
+
 **The hatch:**
 
 - Delete the stand-down paint (`paintStandDown`, `paintStandDownLayer`, `standRule`, the kernel's `stood` option and its faded
@@ -122,6 +140,8 @@ and j go; the word rule joins), a superseded note at the top of the plans named 
 - Trip plan: one ruled out with one not rated; one rated Poor with one ruled out; ruled out to Worth it; one place alone.
 - Field: a wholly ruled-out window has cool colour and no hatch; an unrated place beside a ruled-out one hatches only its own
   ground.
+- Too changeable: never rated and skipped (the empty-history case); rated then withdrawn; skipped then sent and still waiting
+  (no line); a slot-only tide stand-down; rated; past; Lite; a failed read.
 - C2: each filter step; the coastal exemption; a selected ruled-out place; a wholly ruled-out region with a warning under Maybe
   and up; a stargazing 4★ after a ruled-out sunset; and each pool reader with a null rating (label, tooltip, region panel,
   list, Find, warning view, counts).
