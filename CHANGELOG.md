@@ -5,6 +5,70 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.47.1] - 2026-12-29
+
+### Fixed — new accounts record the terms version the page shows
+
+A new account was recorded as accepting the "April 2026" Terms while the Terms page said "Last updated:
+November 2026". The app now records "November 2026", and a backend test fails if the two differ again; CI
+no longer skips the suites for a change to `landing/terms.html` alone. Existing accounts keep the version
+they were recorded with.
+
+### Added — a stood-down place says why
+
+The place card now puts one plain sentence under "Stood down", for a sunrise or sunset still to come: low cloud where
+the sun meets the horizon, rain around that time, or fog or thick haze. Woodland and bluebell places have none, as
+overcast suits them. The small print at the foot now reads "Forecast checked" and the time, and no longer says the place
+was not evaluated by Claude. No new forecasting cost: the reason was already served.
+
+### Docs — a plan to explain stood-down places, and to check the 60% cloud line
+
+`docs/engineering/near-term-cloud-line-plan.md`. A place we stand down would say why in one plain sentence on its card, with no
+invented rating and no Claude call. The 60% low cloud line for today and tomorrow stays for now: the prompt caps the same
+skies at 1–2★, so moving the line alone would buy only Poor ratings. A read-only query,
+`cost-queries/near-term-60-line-check.sql`, checks whether that cloud is really there. Nothing is built yet.
+
+### Changed — the dependency scan no longer reports a JavaScript CVE against the Java OpenTelemetry library
+
+CVE-2026-54285 is a defect in the JavaScript OpenTelemetry client, which the scanner matched to Java OpenTelemetry jars by name alone. It is now suppressed for the Java `io.opentelemetry` libraries, for this CVE only.
+
+### Fixed — the plan page's unlabelled graph and its "opens by itself" line
+
+A place's card on the plan page drew a graph with no labels, which looked like a slider. It now says "Steady at “Maybe”
+since yesterday." (the word coloured as the map colours it, and quoted on the map's place card too) where the rating has
+not moved, shows the labelled graph from the map's place card where it has, and
+shows nothing where there is no history to tell. Many forecasts at a large text size now draw smaller instead of over
+the row labels. The line under the headline, "Your plan opens by itself from about 13:45.", now reads "Check back from
+about 13:45 on Wed for the latest forecast before you set off."
+
+### Changed — aurora and dark-sky nights speak words, not stars
+
+- On the map view an aurora or astro night now says Worth it, Maybe or Poor with the matching mark, on labels, the window
+  menu, the Regions menu, the place card, the filter and the legend, as sunrise and sunset already do. An aurora 5 is
+  also Standout; an astro night never is, because any clear, moonless night rates 5.
+- Night marks are the same "Lit end" marks as sunset's. On an aurora night the amber and orange ones are green.
+- The aurora banner names the best place with its mark and word. On a narrow phone it draws the mark alone and still
+  speaks the word (Poor is always printed), and at 320px the place name takes a line of its own so that it can be read.
+- The phone's "Other windows" button names a night's kind ("Aurora Tonight"), and the legend uses the plain words.
+- Past sunrises and sunsets, "How was it?" and the history graph keep their stars. No rating or threshold changed.
+- Ask PhotoCast says night ratings in words too: in its summary and reasons, on its night cards and on its map picks,
+  where an aurora pick's mark stays green whatever the map is showing. The prompt now says that a rating is
+  about how good a place would be, never that the aurora will be seen. Stored Ready answers change wording when the
+  next precompute replaces them.
+- The guide and FAQ say the same, including why a dark-sky night stops at Worth it.
+- Ask never calls a dark-sky (astro) night a Standout: the prompt says so, and the server rewrites the model's text
+  where it does so anyway.
+
+### Changed — the map's place labels fill with light as the rating improves
+
+Each word now has one fixed look and colour. Poor is a short grey dash and a quieter name, Maybe a thin amber sliver,
+Worth it a solid orange end with an orange edge and a bold name, and Standout the whole label reversed. The same small
+marks appear in the map's key, the rating filter, the place card, the region panel, the best place's word and Ask
+PhotoCast's picks, replacing the diamond, circle, half circle and bar. The heat field, the words and the screen
+reader's names are unchanged, and aurora, astro and past sunrises and sunsets keep their star numbers.
+
+The ring round a selected place now paints beneath the place labels, so it no longer erases letters of the name.
+
 ## [v2.47.0] - 2026-12-28
 
 ### Changed — the window cards no longer carry a ranking mean that nothing read
