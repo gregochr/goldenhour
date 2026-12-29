@@ -16,22 +16,28 @@ retake.
 Map marks are a short grey dash (Poor), a thin amber bar (Maybe), a solid orange end on the label (Worth it) and the
 whole label reversed (Standout); elsewhere a small 16px mark of the same shapes (`lit-end-labels-plan.md`).
 
-- [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars; the night in "Other windows" keeps its stars
-- [ ] `guide/shots/map-phone.webp` — header best in words; marks on the chips
-- [ ] `guide/shots/map-book.webp` (also on the home page) — header best in words, the day row and rating line in words, marks on the chips; How it's changed says words over its starred graph
-- [ ] `guide/shots/map-split.webp` — header best, day row and rating line in words; marks on the chips
-- [ ] `guide/shots/map-sunset.webp`, `ask-on-map.webp` — header best in words; marks on the chips
-- [ ] `guide/shots/map-window.webp` — header best in words (annotated: re-pin if the line moves)
+Retaken from a local build on 2026-12-29 (seeded fixture, illustrative ratings; `capture.mjs`):
+
+- [x] `guide/shots/map-phone.webp` — header best in words; marks on the chips
+- [x] `guide/shots/map-book.webp` (also on the home page), `map-split.webp` — header best, day row and rating line in words; marks on the chips; How it's changed over its starred graph
+- [x] `guide/shots/map-sunset.webp`, `ask-on-map.webp` — header best in words; marks on the chips
+- [x] `guide/shots/map-window.webp` — header best in words (pins unchanged)
+- [x] `guide/shots/map-hot-topics.webp` — marks on the chips
+- [x] `guide/shots/open-map.webp`, `warn-callout.webp` — the rating as a word with its mark in the panel; header best and chips
+- [x] `guide/shots/warn-map-chips.webp`, `warn-map-open.webp`, `warn-places.webp`, `warn-region-label.webp` — marks on the chips and header best in words
+- [x] `guide/shots/menu.webp`, `this-week-top.webp` — the filter as Any, Maybe and up, Worth it
+- [x] `guide/shots/your-places-row.webp` — each place's rating as a mark and word
+- [x] `guide/shots/quiet-days.webp` — "nothing better than Poor"
+- [x] `guide/shots/this-week-days.webp`, `this-week-warning.webp` — no stars on the week's best or the cards, lanes naming a best place in words
+
+These need a production capture:
+
+- [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars
 - [ ] `guide/shots/map-place-panel.webp` — day row and rating in words, no "4★ sky" line, Red Sky and Golden Hour as Strong, Moderate or Weak, the tide as Good or Off
 - [ ] `guide/shots/bookmark-undo.webp` — the same panel changes as `map-place-panel`, with marks on the chips
-- [ ] `guide/shots/map-hot-topics.webp` — marks on the chips
-- [ ] `guide/shots/open-map.webp`, `warn-callout.webp` — the rating as a word with its mark in the panel; header best and chips
-- [ ] `guide/shots/warn-map-chips.webp`, `warn-map-open.webp`, `warn-places.webp`, `warn-region-label.webp` — marks on the chips and header best in words
 - [ ] `guide/shots/find-open.webp` — each result's rating as a mark and word
-- [ ] `guide/shots/menu.webp`, `this-week-top.webp` — the filter as Any, Maybe and up, Worth it
-- [ ] `guide/shots/your-places-row.webp` — each place's rating as a mark and word
-- [ ] `guide/shots/quiet-days.webp` — "nothing better than Poor"
-- [ ] `guide/shots/this-week-days.webp`, `this-week-warning.webp`, `this-week-phone.webp` (also on the home page) — the week's best and every card without stars, with the count of places worth it in the region that looks best (named on a wide card); lanes naming a best place in words
+- [ ] `guide/shots/this-week-phone.webp` (also on the home page) — the week's best and every card without stars, with the count of places worth it in the region that looks best
+- [ ] `field-*.webp` (home page) — genuine historical captures and never replaced by this list; see the notes below
 
 `further-ahead-*`, `map-tide`, `tide-match`, `warn-where` and `shot-ahead` show no ratings.
 
@@ -79,13 +85,13 @@ A local capture has made-up ratings, so these wait for a production capture. The
 picture today and must be rewritten with the new image.
 
 - [x] `guide/shots/map-place-panel.webp` (`map#shot-map-place-panel`) — retaken from production 2026-12-23
-- [ ] `guide/shots/warn-callout.webp` (`map#shot-warn-callout`) — the old card, with its Low, Mid, High and Rain bars
+- [x] `guide/shots/warn-callout.webp` (`map#shot-warn-callout`) — retaken 2026-12-29, the current card
 
 The two `map-phone.webp` images show the map with no place open, so this change does not touch them.
 
 ## Guide screenshots likely from local builds (confirm, replace when convenient)
 
-`map-book` (guide and home page) and `map-split` were captured from the local seeded build on 2026-12-28.
+`map-book` (guide and home page) and `map-split` were retaken from the local seeded build on 2026-12-29.
 
 Committed with the one-screen and screen-spec series (2026-11-24/25) and probably captured
 locally: `ask-on-map`, `further-ahead-filters`, `further-ahead-list`, `further-ahead-tide`,
@@ -171,8 +177,7 @@ card, and no "Four days here" link, "Every event here" toggle or "Show in This w
 keeping the file name and figure id, and rewrite the alt text to match the new picture:
 
 - [x] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): retaken from production 2026-12-23
-- [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): the warning chip is unchanged, but the sky block
-  under it is the old one, with bars
+- [x] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): retaken 2026-12-29 with the current card
 - [ ] `field-decide.webp` (home page): a historical Steel Rigg capture with a place panel open. It is a genuine capture,
   so per the rule above never replace it; listed only so it is known that the panel in it is an older one
 
@@ -186,13 +191,11 @@ height. Retake from production, keeping the file name and figure id, and rewrite
 
 ## Ask footer and allowance wording (2026-12-26)
 
-- [ ] `guide/shots/ask-on-map.webp` (`ask-photocast.html#shot-ask`): shows the old allowance label "30 of 30 left today";
-  it now reads "30 of 30 questions left today". Retake it, and change the alt text then (it describes today's picture).
+- [x] `guide/shots/ask-on-map.webp` (`ask-photocast.html#shot-ask`): retaken 2026-12-29 ("30 of 30 questions left today")
 
 ## Ask question buttons (2026-12-26)
 
-- [ ] `guide/shots/ask-on-map.webp` (`ask-photocast.html#shot-ask`): retaken for the footer wording above, it should also
-  show the question buttons; rewrite the alt text to match.
+- [x] `guide/shots/ask-on-map.webp` (`ask-photocast.html#shot-ask`): retaken 2026-12-29, showing the question buttons
 
 ## How a forecast has changed (`forecast-moved-plan.md`, 2026-12-27)
 
@@ -209,7 +212,7 @@ The button now has a ↗ at the right in place of the navigation arrow, and the 
 and the destination. Retake from production, keeping the file name and figure id, and rewrite the alt text if needed:
 
 - [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`)
-- [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`)
+- [x] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): retaken 2026-12-29; its crop holds no button
 - [ ] `field-decide.webp` (home page): a genuine historical capture, so per the rule above never replace it; listed only
   so it is known
 
