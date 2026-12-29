@@ -1801,9 +1801,9 @@
    `.wf-map-chrome-tl` is `position: absolute` with a non-auto `z-index: 1100`, so `.wf-win-menu`'s
    `z-index: 1500` is LOCAL to that context and composites at the parent's 1100 slot while the menu is
    closed or the corner is not lifted (while a menu is OPEN its corner takes 1500 itself, #1060). The
-   effective ladder inside `#map-container` (itself `position: relative; z-index: 0`) is: heat 410 /
-   ring pane 415 / labels 650 / chrome 1100 — and everything nested in it, menus included — / ring
-   `.wf-selmk` 1200 / place sheet `.wf-psheet` 1350 / tooltip 1400, EXCEPT a corner holding an open
+   effective ladder inside `#map-container` (itself `position: relative; z-index: 0`) is: heat 350 /
+   selection ring pane 640 / labels 650 / chrome 1100 — and everything nested in it, menus included — /
+   place sheet `.wf-psheet` 1350 / tooltip 1400, EXCEPT a corner holding an open
    menu, which sits at 1500 (above all of these). */
 /* The pick medallion. Its INK and WEIGHT come from the grouped `[data-pick]` rules above, shared
    with `.wf-win-pick`; only the box is its own — see this class's note there for why the pill's
@@ -4571,16 +4571,13 @@
 
 /* ── Selection: the ring + the callout (map-tab-v2-plan.md §3 P9, README §7) ───────────────────
    Replaces the Leaflet popup and the mobile `BottomSheet` on this tab — "a popup covers exactly the
-   ground you just asked about". Both portal into the SAME chrome wrapper `MapLabels.jsx`'s hover
-   tooltip already uses (`map.getContainer().parentElement`), not a Leaflet pane — see
-   `MapCallout.jsx`'s own class doc for why. Positioned above the chrome (1100) rather than inside
-   the bundle's `410/415/420` ladder, which assumed a heat view with no real Leaflet markers ever
-   rendering underneath it (this app keeps them mounted at z600 regardless — `MapLabels.jsx`'s
-   `LABEL_PANE_Z` note). `z-index: 1500` on `.wf-win-menu`/`.wf-filters-panel` still beats the
-   callout, per the plan's own z-ladder note (a menu must win over a card behind it). */
+   ground you just asked about". The callout portals into the SAME chrome wrapper `MapLabels.jsx`'s
+   hover tooltip already uses (`map.getContainer().parentElement`); the RING paints into its own
+   Leaflet pane under the label layer (`utils/selectionRingPane.js`), so it never covers a name.
+   `z-index: 1500` on `.wf-win-menu`/`.wf-filters-panel` still beats the callout, per the plan's own
+   z-ladder note (a menu must win over a card behind it). */
 .wf-selmk {
   position: absolute;
-  z-index: 1200;
   width: 34px;
   height: 34px;
   margin-left: -17px;

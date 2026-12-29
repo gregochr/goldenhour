@@ -399,6 +399,8 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   the fixed head and the scroller, never inside it.
 - **The ring.** The panel's `.wf-selmk--panel`: 2px `ink` (#EDF2F7), two pulses (the element is keyed per place), static under
   `prefers-reduced-motion`; re-projected on move/zoom/resize through `hooks/useMapPoint`. The phone ring is unchanged.
+  Both rings paint into their own Leaflet pane, `wf-selring` (z 640, `utils/selectionRingPane.js`): above the heat field
+  (350) and markers (600), **under the label pane (650)**, so a ring never covers a name (and so under the chrome too).
 - **Chrome follows `--wf-place-w`.** While the panel is open the pane carries `data-place-panel="open"`, which defines
   `--wf-place-w: min(384px, 50%)`. Leaflet's right corner (`.leaflet-right`), the scored-locations
   toast (`.wf-map-scored-legend`, no longer a Tailwind `right-[54px]`; `components/map/MapScoredToast.jsx`) and `.wf-map-empty` (`MapEmptyPills.jsx`) move by it
