@@ -38,8 +38,10 @@ export function pressAndFocus(event, handler) {
  * @param {?string} props.section the open section
  * @param {Function} props.onPress the press handler
  * @param {React.ReactNode} props.content the value line
+ * @param {?string} [props.nightName] a rated night row's name, printed in the caption's place; "Other windows" is then
+ *        spoken only
  */
-export function PeekWindowsButton({ buttonRef, section, onPress, content }) {
+export function PeekWindowsButton({ buttonRef, section, onPress, content, nightName = null }) {
   return (
     <button
       ref={buttonRef}
@@ -54,7 +56,12 @@ export function PeekWindowsButton({ buttonRef, section, onPress, content }) {
           carries a close word, `aria-expanded` carries the state and the chevron (docked at the bottom, so
           it points up when closed) is the visible cue (ui-controls-plan.md C3). */}
       <span className="wf-map-peek-k">
-        Other windows
+        {nightName ? (
+          <>
+            <span className="sr-only">Other windows </span>
+            <span className="wf-map-peek-k-night">{nightName}</span>
+          </>
+        ) : 'Other windows'}
         <Chevron open={section === 'win'} docked="bottom" size={12} />
       </span>
       <span className="wf-map-peek-v">{content}</span>
@@ -67,6 +74,7 @@ PeekWindowsButton.propTypes = {
   section: PropTypes.string,
   onPress: PropTypes.func,
   content: PropTypes.node,
+  nightName: PropTypes.string,
 };
 
 /**

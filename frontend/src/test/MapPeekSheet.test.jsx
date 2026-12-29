@@ -4,7 +4,7 @@ import {
   render, screen, fireEvent, within, cleanup, waitFor,
 } from '@testing-library/react';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
-import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
+import MapPeekSheet, { OtherWindowValue, otherWindowNightName, MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
 import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
@@ -465,6 +465,23 @@ describe('MapPeekSheet — the Tide button (map-mobile-sheet-plan.md §3 M3 task
   });
 });
 
+describe('the "Other windows" caption', () => {
+  it('prints a night\'s name in its place and keeps "Other windows" spoken', () => {
+    render(<MapPeekSheet otherWindowName="Aurora Tonight" otherWindowContent={<b>Standout</b>} />);
+    const button = screen.getByTestId('wf-map-peek-btn-win');
+
+    expect(within(button).getByText('Other windows')).toHaveClass('sr-only');
+    expect(within(button).getByText('Aurora Tonight')).toHaveClass('wf-map-peek-k-night');
+    expect(button).toHaveAccessibleName(/^Other windows ?Aurora Tonight ?Standout$/);
+  });
+
+  it('prints "Other windows" with no night name', () => {
+    render(<MapPeekSheet />);
+
+    expect(within(screen.getByTestId('wf-map-peek-btn-win')).getByText('Other windows')).not.toHaveClass('sr-only');
+  });
+});
+
 describe('OtherWindowValue', () => {
   it('renders an em-dash placeholder when there is no other window', () => {
     render(<OtherWindowValue row={null} />);
@@ -542,12 +559,22 @@ describe('OtherWindowValue', () => {
 
   it.each([
     ['ASTRO', 'astro', 'Astro'], ['AURORA', 'aur', 'Aurora'],
-  ])('names a %s night\'s kind ahead of the day, so "Tonight" is not read as the sunset', (eventType, kind, word) => {
-    const { container } = render(
-      <OtherWindowValue row={{ kind, eventType, dayLabel: 'Tonight', label: 'Tonight', scored: true, bestRating: 4 }} />,
-    );
-    // Ahead of the day inside the part that truncates, so the ellipsis takes the day first. One text, printed and spoken.
-    expect(container.querySelector('.wf-map-peek-v-day').textContent).toBe(`${word} Tonight`);
+  ])('a rated %s night is named by the button, so the value is the mark and word, "best" spoken only', (eventType, kind, word) => {
+    const row = { kind, eventType, dayLabel: 'Tonight', label: 'Tonight', scored: true, bestRating: 4 };
+    const { container } = render(<OtherWindowValue row={row} />);
+
+    expect(otherWindowNightName(row)).toBe(`${word} Tonight`);
+    expect(container.querySelector('.wf-map-peek-v-day')).toBeNull();
+    const best = screen.getByTestId('wf-map-peek-other-best');
+    expect(best).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}`);
+    expect(within(best).getByText('best')).toHaveClass('sr-only');
+  });
+
+  it('leaves "Other windows" as the caption for a solar row, an unscored night and no row', () => {
+    expect(otherWindowNightName({ kind: 'solar', eventType: 'SUNSET', dayLabel: 'Friday' })).toBeNull();
+    expect(otherWindowNightName({ kind: 'aur', eventType: 'AURORA', dayLabel: 'Friday', scored: false })).toBeNull();
+    expect(otherWindowNightName({ kind: 'astro', eventType: 'ASTRO', dayLabel: 'Friday', scored: true })).toBeNull();
+    expect(otherWindowNightName(null)).toBeNull();
   });
 
   it('an unscored night row renders no verdict/star clause at all — no AM/PM either', () => {

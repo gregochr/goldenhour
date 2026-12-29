@@ -170,6 +170,7 @@ function useFontLoads() {
 function useLabelRepaint(args) {
   const {
     map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words,
+    eventType,
   } = args;
   const fontLoads = useFontLoads();
   const { paintedZoomRef } = nodes;
@@ -235,9 +236,10 @@ function useLabelRepaint(args) {
   // `starKey`: the bookmark mark widens a chip, so bookmarking a place must produce a new frame to re-measure.
   // `warnRegions`: a region label's warning lines change its box, so they too produce a new frame.
   // `plannedKey`: the ✓ widens a chip as the bookmark mark does.
-  // `words` and `fontLoads`: a label's width depends on its rating's style (mark shape, 700 weight) and on the font.
+  // `words`, `eventType` and `fontLoads`: a label's width depends on its rating's style (mark shape, 700 weight, and
+  // whether a 5 on this kind of window is a Standout) and on the font.
   useEffect(() => { repaintNow(); },
-    [paint, repaintNow, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words, fontLoads]);
+    [paint, repaintNow, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words, eventType, fontLoads]);
 }
 
 /**
@@ -374,6 +376,7 @@ export function useLabelEngine(args) {
   });
   useLabelRepaint({
     map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words: paintInputs.words,
+    eventType: paintInputs.eventType,
   });
   useLabelPlacement({
     frame, placement, setPlacement, map, nodes, bottomInset, pillClearance, selectedName,

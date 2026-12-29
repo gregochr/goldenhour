@@ -6956,10 +6956,8 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   font-weight: 600;
   color: var(--color-ink);
 }
-/* The best site's rating: its mark (the aurora ramp) and its word in the severity ink (never a ramp colour: it is
-   text). */
+/* The best site's rating: its green mark and its word in the severity ink (never a mark colour: it is text). */
 .wf-aurora-rating {
-  font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--acc-ink);
 }
@@ -7148,6 +7146,8 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
 .wf-aurora-strip-l2-best {
   display: flex;
   align-items: baseline;
+  padding-block: 1px;
+  margin-block: -1px;
 }
 .wf-aurora-strip-l2-best > b,
 .wf-aurora-strip-l2-best > .wf-aurora-rating,

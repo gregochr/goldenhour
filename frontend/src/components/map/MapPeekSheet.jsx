@@ -83,6 +83,7 @@ import { kindText } from './windowControlModel.js';
  *        class can be removed once it has played (never removed by a timer, which could race a
  *        SECOND transition arriving mid-animation).
  * @param {React.ReactNode} [props.otherWindowContent] the "Other windows" button's value line.
+ * @param {?string} [props.otherWindowName] a night row's name, printed as that button's caption.
  * @param {React.ReactNode} [props.tideButtonContent] the Tide button's value line
  *        (`utils/mapPeek.js#tideSummary`, after the `TideWave` glyph).
  * @param {React.ReactNode} [props.windowsBody] the Windows section's body, rendered while
@@ -121,7 +122,7 @@ import { kindText } from './windowControlModel.js';
 export default function MapPeekSheet(props) {
   const {
     section, onPressWindows, onPressLayers, onPressTide, tideVisible, tidePulse, onTidePulseEnd,
-    otherWindowContent, tideButtonContent, windowsBody, tideBody, layersBody,
+    otherWindowContent, otherWindowName, tideButtonContent, windowsBody, tideBody, layersBody,
     layersButtonRef, windowsButtonRef, tideButtonRef, onTideButtonFocus, onTideButtonBlur,
     askMode, askButton, ask, fallbackFocusRef,
   } = applyDefaults(props, peekSheetDefaults());
@@ -151,6 +152,7 @@ export default function MapPeekSheet(props) {
             section={section}
             onPress={onPressWindows}
             content={otherWindowContent}
+            nightName={otherWindowName}
           />
           {tideButtonGate(tideVisible, onPressTide) && (
             <PeekTideButton
@@ -266,6 +268,7 @@ MapPeekSheet.propTypes = {
   tidePulse: PropTypes.bool,
   onTidePulseEnd: PropTypes.func,
   otherWindowContent: PropTypes.node,
+  otherWindowName: PropTypes.string,
   tideButtonContent: PropTypes.node,
   windowsBody: PropTypes.node,
   tideBody: PropTypes.node,
@@ -293,9 +296,22 @@ MapPeekSheet.propTypes = {
 };
 
 /**
+ * The name a rated night row's "Other windows" button prints as its caption (`{kind} {dayLabel}`), or null where the
+ * button keeps "Other windows". The value line has no room for the kind beside the mark and the word at 320px.
+ *
+ * @param {?object} row from {@link module:utils/mapPeek.otherWindow}, or null
+ * @returns {?string}
+ */
+export function otherWindowNightName(row) {
+  if (!row || !isNightRow(row) || !row.scored || row.bestRating == null) return null;
+  return `${kindText(row)} ${row.dayLabel ?? row.label}`;
+}
+
+/**
  * The peek row's "Other windows" value — `{dayLabel} {AM|PM}` plus the verdict word for a solar
- * row, or `{kind} {dayLabel}` plus the licensed `bestOfNight` place's mark and word for a night row (plan §4 #3: a night
- * carries no per-region rollup, so this is the best place's own rating, never a window verdict).
+ * row, or the licensed `bestOfNight` place's mark and word for a night row (plan §4 #3: a night carries no per-region
+ * rollup, so this is the best place's own rating, never a window verdict). A night with such a rating is named by the
+ * button's caption instead ({@link otherWindowNightName}); one without keeps `{kind} {dayLabel}` here.
  *
  * <p>The day text truncates (`min-width: 0`, CSS); the verdict clause never does
  * (`flex: none`, CSS) — README Verify 5, "the verdict never cuts".
@@ -307,22 +323,25 @@ MapPeekSheet.propTypes = {
 export function OtherWindowValue({ row, verdict = null }) {
   if (!row) return <span className="wf-map-peek-v-empty" data-testid="wf-map-peek-other-empty">&mdash;</span>;
   const night = isNightRow(row);
+  // A rated night's mark and word take the whole line: its name is the caption's (`otherWindowNightName`), and "best"
+  // is spoken only.
+  if (otherWindowNightName(row)) {
+    return (
+      <b className="wf-map-peek-v-verdict" data-testid="wf-map-peek-other-best">
+        <BestWord rating={row.bestRating} eventType={row.eventType} quiet />
+      </b>
+    );
+  }
   return (
     <>
       <span className="wf-map-peek-v-day">
-        {/* A night names its kind ahead of the day: "Tonight best Worth it" reads as tonight's sunset. First, so the
-            day is what the ellipsis cuts. */}
+        {/* A night names its kind ahead of the day: "Tonight" alone reads as tonight's sunset. First, so the day is
+            what the ellipsis cuts. */}
         {night && `${kindText(row)} `}
         {row.dayLabel ?? row.label}
         {!night && ` ${meridiemOf(row.eventType)}`}
       </span>
-      {night ? (
-        row.scored && row.bestRating != null ? (
-          <b className="wf-map-peek-v-verdict" data-testid="wf-map-peek-other-best">
-            <BestWord rating={row.bestRating} eventType={row.eventType} />
-          </b>
-        ) : null
-      ) : (
+      {!night && (
         verdict && (
           // ⚠️ The SHORT form for UNRATED (unrated-verdict-plan.md U2, review F4): this cell is
           // `flex: none` ("the verdict never cuts"), so the full word took the room the day label

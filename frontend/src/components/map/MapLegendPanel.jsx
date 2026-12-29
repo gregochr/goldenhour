@@ -501,7 +501,7 @@ LegendBarContent.propTypes = {
   colourKey: COLOUR_KEY_SHAPE,
 };
 
-LegendRampLabels.propTypes = { aurora: PropTypes.bool.isRequired, words: PropTypes.bool.isRequired };
+LegendRampLabels.propTypes = { words: PropTypes.bool.isRequired };
 
 LegendRampKey.propTypes = {
   aurora: PropTypes.bool.isRequired,

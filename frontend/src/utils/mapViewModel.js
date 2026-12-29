@@ -254,7 +254,7 @@ function askPickFor(loc, picks, askSelectedRank) {
     rating: shown.rating,
     label: shown.label,
     selected: chosen !== undefined,
-    // The pick's own kind, not the window's on screen: it chooses the mark's ramp and whether a 5 is Standout.
+    // The pick's own kind, not the window's on screen: it chooses the mark's green and whether a 5 is Standout.
     eventType: shown.eventType,
   };
   if (picks.length > 1) {
