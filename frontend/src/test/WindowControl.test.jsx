@@ -15,7 +15,6 @@ import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
 import { readAppCss } from './appCss.js';
 import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
-// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 function row(overrides = {}) {
   return {
     id: 'solar:2026-09-02:SUNRISE',
@@ -250,10 +249,7 @@ describe('WindowControl — the dropdown', () => {
     expect(rows[0]).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('states a scored row\'s best place as a word, its its mark carrying no ramp colour', () => {
-    // Adversarial review, minor #9: the swatch's own colour was never asserted, only that some
-    // `<i>` existed — a swatch painted the wrong colour (an interpolated pool-mean, say, rather
-    // than the whole-star fill the README's labelled-fill rule requires) would have passed.
+  it('states a scored row\'s best place as a word, its mark carrying no ramp colour', () => {
     renderControl();
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     const rows = screen.getAllByTestId('wf-win-row');

@@ -2531,9 +2531,10 @@
   font-size: var(--fs-meta);
   color: var(--color-ink-3);
 }
-/* As wide as its widest rating, "best ◆ Standout", so every rated row starts at one x: each row is its own grid. */
+/* As wide as its widest rating, "best", the Standout mark and its word, so every rated row starts at one x: each row
+   is its own grid. */
 .wf-win-row-score {
-  min-width: 8.5em;
+  min-width: 8.75em;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -3321,7 +3322,7 @@
    rendered at all (it stays in the accessible name and the callout). */
 .wf-maplab-stood[data-tiny='true'] .wf-maplab-chip-n {
   display: block;
-  max-width: 90px;
+  max-width: 9em;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -3386,6 +3387,8 @@
   height: 0.9em;
   color: inherit;
 }
+/* A past window the reader rated: room for the corner badge, so it covers no tick, bookmark or wave. */
+.wf-maplab-chip.wf-plabel[data-rated='true'] { padding-right: 1.5em; }
 .wf-plabel-mark {
   display: block;
   flex: none;
@@ -3490,8 +3493,7 @@
    `TopicIcon`, the name in the ink and the height behind a left rule in
    `--color-tide-pale`. Figtree 10px. Every teal is a `--color-tide*` token.
    ALIGNED (high water on the light, `data-aligned`) takes the 1.5px lighter ring plus a 3px halo.
-   ⚠️ Written at (0,2,0) AFTER `.wf-maplab-chip:hover` and `[data-selected]` (same specificity), so these
-   override their gold ring: the teal ring is this chip's identity, and hover only lifts the plate. */
+   Hover only lifts the plate: the teal ring is this chip's identity. */
 .wf-maplab-chip.wf-bsc {
   gap: 5px;
   padding: 2px 6px 2px 4px;

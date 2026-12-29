@@ -137,19 +137,27 @@ function useLabelPaint(args) {
 }
 
 /**
- * Whether the web fonts have finished loading (true at once where the page has no font loading API, as in jsdom). A
- * label's width is its text in Figtree, the Worth it and Standout names in its 700 weight, so a frame measured in a
- * fallback font is measured again when the real one lands.
+ * A count that moves each time web fonts finish loading (0 and still where the page has no font loading API, as in
+ * jsdom). A label's width is its text in Figtree, and a weight is fetched only when some text first asks for it:
+ * `document.fonts.status` already reads `loaded` before any 500 or 700 label exists, so the label layer listens for
+ * every later load and measures again.
  */
-function useFontsReady() {
-  const [ready, setReady] = useState(() => !globalThis.document?.fonts || document.fonts.status === 'loaded');
+function useFontLoads() {
+  const [loads, setLoads] = useState(0);
   useEffect(() => {
-    if (ready) return undefined;
+    const fonts = globalThis.document?.fonts;
+    if (!fonts) return undefined;
     let live = true;
-    void document.fonts.ready.then(() => { if (live) setReady(true); });
-    return () => { live = false; };
-  }, [ready]);
-  return ready;
+    const bump = () => { if (live) setLoads((n) => n + 1); };
+    fonts.addEventListener?.('loadingdone', bump);
+    // A load already under way when this mounts may end without a further `loadingdone` reaching the listener.
+    if (fonts.status !== 'loaded') void fonts.ready.then(bump);
+    return () => {
+      live = false;
+      fonts.removeEventListener?.('loadingdone', bump);
+    };
+  }, []);
+  return loads;
 }
 
 /**
@@ -163,7 +171,7 @@ function useLabelRepaint(args) {
   const {
     map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words,
   } = args;
-  const fontsReady = useFontsReady();
+  const fontLoads = useFontLoads();
   const { paintedZoomRef } = nodes;
   const paintRef = useRef(paint);
   useLayoutEffect(() => { paintRef.current = paint; }, [paint]);
@@ -227,9 +235,9 @@ function useLabelRepaint(args) {
   // `starKey`: the bookmark mark widens a chip, so bookmarking a place must produce a new frame to re-measure.
   // `warnRegions`: a region label's warning lines change its box, so they too produce a new frame.
   // `plannedKey`: the ✓ widens a chip as the bookmark mark does.
-  // `words` and `fontsReady`: a label's width depends on its rating's style (mark shape, 700 weight) and on the font.
+  // `words` and `fontLoads`: a label's width depends on its rating's style (mark shape, 700 weight) and on the font.
   useEffect(() => { repaintNow(); },
-    [paint, repaintNow, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words, fontsReady]);
+    [paint, repaintNow, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words, fontLoads]);
 }
 
 /**

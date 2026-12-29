@@ -130,9 +130,9 @@ describe('the stood-down place label (stood-down-place-labels-plan.md, lit-end-l
     expect(ruleFor(`${STOOD} .wf-plabel-mark`, 'forced-colors')).toContain('CanvasText');
   });
 
-  it('the phone\'s tiny frame clips the name to 90px with an ellipsis', () => {
+  it('the phone\'s tiny frame clips the name to 9em (90px at a 16px root) with an ellipsis', () => {
     const tiny = ruleFor('.wf-maplab-stood[data-tiny=\'true\'] .wf-maplab-chip-n');
-    expect(tiny).toContain('max-width: 90px');
+    expect(tiny).toContain('max-width: 9em');
     expect(tiny).toContain('text-overflow: ellipsis');
   });
 });

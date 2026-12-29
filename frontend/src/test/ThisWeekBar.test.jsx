@@ -88,6 +88,15 @@ describe('ThisWeekBar', () => {
     expect(button.querySelector('[data-rating="5"] .wf-rmark')).toHaveAttribute('data-mark', 'standout');
   });
 
+  it('truncates the name and place, never the rating: two parts that read as one line', () => {
+    renderBar({ weekBest: BEST });
+    const line = screen.getByTestId('this-week-best').querySelector('.wf-sec-best-t');
+
+    expect(line.querySelector('.wf-sec-best-n').textContent).toBe('Mon 10 sunrise, Crimdon Beach,');
+    expect(line.querySelector('.wf-sec-best-r [data-rating="4"]')).not.toBeNull();
+    expect(line.textContent.replace(/\s+/g, ' ')).toBe('Mon 10 sunrise, Crimdon Beach, Worth it');
+  });
+
   it('leaves the word out when the best has no rating', () => {
     renderBar({ weekBest: { ...BEST, rating: null } });
     expect(screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach, the week\'s best, opens the map' }))

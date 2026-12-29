@@ -21,7 +21,7 @@ import { StoodLabel } from '../components/map/MapLabelItems.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
 import { composite, contrast } from './colourContrast.js';
 import { hexToken, ISLAND, tokenValue } from './themeCss.js';
-import { sliceRules } from './cssTestKit.js';
+import { flattenRules, sliceRules } from './cssTestKit.js';
 
 const draw = (spot, props = {}) => render(
   <LocationChip
@@ -123,6 +123,49 @@ const rgb = (name) => {
   probe.style.color = hexToken(name);
   return probe.style.color;
 };
+
+describe('hover and keyboard focus, on the real rules', () => {
+  // jsdom matches neither pseudo-class, so each is rewritten to an attribute of the same specificity.
+  let style;
+  beforeAll(() => {
+    style = document.createElement('style');
+    style.textContent = literalRules().replace(/:hover/g, '[data-hover]').replace(/:focus-visible/g, '[data-focus]');
+    document.head.appendChild(style);
+  });
+  afterAll(() => style.remove());
+
+  it('a hovered Standout keeps its flipped plate and ink, and gets the ring', () => {
+    draw({ rating: 5 });
+    const plate = getComputedStyle(label()).backgroundColor;
+    label().setAttribute('data-hover', '');
+
+    expect(plate).toBe(rgb('rate-flip-fill'));
+    expect(getComputedStyle(label()).backgroundColor).toBe(plate);
+    expect(getComputedStyle(label()).color).toBe(rgb('bg'));
+    expect(getComputedStyle(label()).boxShadow).toBe(`${rgb('bg')} 0px 0px 0px 1px, ${rgb('home')} 0px 0px 0px 2.5px`);
+  });
+
+  it('the focus outline sits 2px outside the label', () => {
+    draw({ rating: 5 });
+    label().setAttribute('data-focus', '');
+
+    expect(getComputedStyle(label()).outlineOffset).toBe('2px');
+  });
+});
+
+describe('a past window the reader rated', () => {
+  it('marks the label so map.css pads the end under the corner badge', () => {
+    draw({ rating: 3, myRating: 3 }, { words: false });
+    expect(label()).toHaveAttribute('data-rated', 'true');
+    expect(flattenRules(literalRules()).find((r) => r.selector.includes("[data-rated='true']")).body)
+      .toContain('padding-right: 1.5em');
+  });
+
+  it('leaves an unrated-by-the-reader label unpadded', () => {
+    draw({ rating: 3 }, { words: false });
+    expect(label()).not.toHaveAttribute('data-rated');
+  });
+});
 
 describe('the cascade, on the real rules', () => {
   let style;

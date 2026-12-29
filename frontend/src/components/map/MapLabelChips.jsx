@@ -198,6 +198,8 @@ function placeButton({
       data-testid="map-label-chip"
       data-selected={model.dataSelected}
       data-gated={model.dataGated}
+      // The corner badge hangs over the label's end: map.css pads that end so the last item clears it.
+      data-rated={!model.outside && hasRatedBadge(spot) ? 'true' : undefined}
       data-tide={model.dataTide}
       data-rating={model.hasRating && !model.outside ? spot.rating : undefined}
       // A place the selected hot topics mark keeps full strength while the rest step back: the dim rule excludes it.

@@ -2220,7 +2220,11 @@
   color: var(--color-ink);
   cursor: pointer;
 }
-.wf-sec-best-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A row: the name and place (`-n`) take the ellipsis, the rating (`-r`) is never cut. `clip` on the inline axis only, so
+   the 16px mark is not shaved top or bottom. */
+.wf-sec-best-t { display: inline-flex; align-items: center; min-width: 0; overflow-x: clip; white-space: nowrap; }
+.wf-sec-best-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-sec-best-r { flex: none; white-space: pre; }
 /* The button AND its clipped text are positioned. The spoken parts (`.sr-only`, absolutely positioned) sit at their static
    position at the END of the text; with no positioned ancestor of their own they escape this clip, and when a wider font
    pushes that point past the viewport they widen the page (a phone's layout viewport grew to 379px in CI). */
@@ -3981,17 +3985,18 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 
 /* The small rating mark (`shared/VerdictMark.jsx`; lit-end-labels-plan.md, `.pc-mark` in
-   docs/design/lit-end-labels/place-label.css): a 1rem box holding one `::before` shape per word. The negative
-   `margin-block` keeps a line from growing. Here and not in `map.css` because the plan page draws it outside the
+   docs/design/lit-end-labels/place-label.css): a 16px box holding one `::before` shape per word. The negative
+   `margin-block` keeps a line from growing. In px, not rem: the text beside it is px-sized,
+   so a rem mark alone would grow at a larger root and clip in the This week bar. Here and not in `map.css` because the plan page draws it outside the
    map's chunk. */
 .wf-rmark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 1rem;
-  height: 1rem;
-  margin-block: -0.1875rem;
+  width: 16px;
+  height: 16px;
+  margin-block: -3px;
   vertical-align: middle;
 }
 .wf-rmark::before {
@@ -3999,31 +4004,31 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   display: block;
 }
 .wf-rmark[data-mark='poor']::before {
-  width: 0.625rem;
-  height: 0.15625rem;
+  width: 10px;
+  height: 2.5px;
   border-radius: 999px;
   background: var(--color-rate-quiet);
 }
 .wf-rmark[data-mark='maybe']::before {
-  width: 0.25rem;
-  height: 0.75rem;
+  width: 4px;
+  height: 12px;
   border-radius: 999px;
   background: var(--color-rate-mark-maybe);
 }
 .wf-rmark[data-mark='worth-it']::before {
-  width: 0.8125rem;
-  height: 0.8125rem;
-  border-radius: 0.40625rem 0.125rem 0.125rem 0.40625rem;
+  width: 13px;
+  height: 13px;
+  border-radius: 6.5px 2px 2px 6.5px;
   background: var(--color-rate-mark-worth);
 }
 .wf-rmark[data-mark='standout'] {
-  border-radius: 0.5rem 0.1875rem 0.1875rem 0.5rem;
+  border-radius: 8px 3px 3px 8px;
   background: var(--color-rate-flip-fill);
 }
 .wf-rmark[data-mark='standout']::before {
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 0.3125rem 0.09375rem 0.09375rem 0.3125rem;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px 1.5px 1.5px 5px;
   background: var(--color-rate-flip-mark);
 }
 /* Forced colours drop backgrounds, which are all these shapes are: draw them in `CanvasText`, and a Standout as a

@@ -296,7 +296,7 @@ MapLabels.propTypes = {
     lng: PropTypes.number.isRequired,
     rid: PropTypes.string.isRequired,
     rating: PropTypes.number,
-    /** Outside the reader's sub-regions (the server's `gated`, S5a): a grey dot, no star. */
+    /** Outside the reader's sub-regions (the server's `gated`, S5a): a small cross, no star. */
     gated: PropTypes.bool,
     bortleClass: PropTypes.number,
     driveMinutes: PropTypes.number,

@@ -59,7 +59,7 @@ function useVisibleLocations({
       // filters (floor, reach, subject, dark sky), which still apply below (C4 review).
       const named = focusLensNames?.has(loc.name) === true;
       // A place OUTSIDE the reader's sub-regions (the server's `gated`, S5a) is drawn as a small grey
-      // dot with its name, whatever the star floor says: it has no star to compare, and dropping it
+      // cross with its name, whatever the star floor says: it has no star to compare, and dropping it
       // would leave the dashed outline and the veil explaining nothing. Type, drive, dark-sky, scope
       // and the lens still narrow it like anything else, further down.
       if (isGatedIn(activeStates, loc)) return true;
@@ -215,7 +215,7 @@ function useScopedCounts({
   );
   /**
    * The drawn locations the counts are ABOUT: those not outside the reader's sub-regions (S5a). A gated
-   * place is drawn (a grey dot and its name) but is in neither half of "x of y shown" or "n rated" — it
+   * place is drawn (a small cross and its name) but is in neither half of "x of y shown" or "n rated" — it
    * is not unrated, it is not this reader's, and counting it would print "2 of 260". Equal to
    * `scopedVisibleLocations.length` for everyone who is not shaped.
    */

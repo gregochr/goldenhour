@@ -1,6 +1,6 @@
 /**
  * The Map tab for a body the server shaped by a Lite reader's sub-region picks (sub-regions-plan S5a-1):
- * the veil and outline grounds handed to the field, the gated places kept on the map as grey dots, the
+ * the veil and outline grounds handed to the field, the gated places kept on the map as crossed labels, the
  * counts that leave them out, the verdict word that survives the stripped means, and the legend rows.
  *
  * The two layers (`MapHeatLayer`, `MapLabels`) are probes that record what `MapView` hands them, as in
@@ -291,7 +291,7 @@ describe('MapView, shaped — the veil is narrowed as the colour is', () => {
   });
 });
 
-describe('MapView, shaped — the places stay on the map as grey dots', () => {
+describe('MapView, shaped — the places stay on the map as crossed labels', () => {
   it('keeps every gated place in the named pool even under the default star floor, marked gated', async () => {
     await renderMap({ heat: shapedHeat() });
     await screen.findByTestId('map-labels-stub');

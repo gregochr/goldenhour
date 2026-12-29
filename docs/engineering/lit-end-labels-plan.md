@@ -32,7 +32,10 @@ sliver, Worth it a solid orange end with an orange edge and a bold name, Standou
 9. **Forced colours** remove backgrounds, which are all these marks are: the marks are drawn in `CanvasText`, and a Standout is a
    `CanvasText` plate with `Canvas` ink, so all four still differ.
 10. **One small mark**, `shared/VerdictMark.jsx`, a 16px (1rem) box, takes only a rating. `RampMark` existed to look up a ramp colour
-    and is deleted. It is used by the map's key, the rating filter, the place card's window row, the region panel, the best place's word,
+    and is deleted. ⚠️ Deviation from the
+    design's rem values: the small mark's box, shapes and margins are px (the same numbers at a 16px root), because the
+    text beside it is px-sized and a rem mark alone would double at a 200% root and clip in the This week bar. Map
+    labels keep em on 0.625rem, so there the mark and name scale together. It is used by the map's key, the rating filter, the place card's window row, the region panel, the best place's word,
     Ask's picks (card, facts and numbered map pick), and everywhere `MarkedRating` and `WordPill` already draw a mark.
 11. **The `○` beside "Worth it" in the map's top bar is the "Also good" pick** (`PICK_TEXT` in `WindowControlParts.jsx`; `◎` is Best bet),
     not a rating. It stays.

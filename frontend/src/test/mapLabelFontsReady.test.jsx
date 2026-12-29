@@ -37,4 +37,22 @@ describe('the label layer and the web fonts', () => {
 
     expect(reads).toHaveBeenCalled();
   });
+
+  it('measures again when a weight loads late, after the fonts already read as loaded', async () => {
+    const fonts = Object.assign(new EventTarget(), { status: 'loaded', ready: Promise.resolve() });
+    const removed = vi.spyOn(fonts, 'removeEventListener');
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+    h.measure(60, 14);
+    currentMap = makeStubMap({ zoom: 12 });
+    const view = await renderLabels(h, <MapLabels spots={[spot('Bamburgh', 55.6, -1.7, { rating: 4 })]} />);
+    const reads = vi.spyOn(currentMap, 'getSize');
+    expect(reads).not.toHaveBeenCalled();
+
+    await act(async () => { fonts.dispatchEvent(new Event('loadingdone')); });
+    await h.frames.run();
+
+    expect(reads).toHaveBeenCalled();
+    view.unmount();
+    expect(removed).toHaveBeenCalledWith('loadingdone', expect.any(Function));
+  });
 });

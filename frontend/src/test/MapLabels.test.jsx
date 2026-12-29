@@ -1732,7 +1732,7 @@ describe('MapLabels — Your places marks (find-and-favourites-plan.md F4)', () 
   });
 });
 
-describe('MapLabels chip mark — the unrated ring and the gated dot (Fell F3a)', () => {
+describe('MapLabels chip mark — the unrated ring and the gated cross (Fell F3a)', () => {
   const chipFor = (name) => [...document.querySelectorAll('[data-testid="map-label-chip"]')]
     .find((el) => el.textContent.includes(name));
   it('a rating-less place draws a hollow ring, not gated, and its accessible name is the name alone', async () => {

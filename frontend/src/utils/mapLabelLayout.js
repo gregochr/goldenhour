@@ -477,7 +477,7 @@ export function placeChipModel(args) {
     spot, selectedName, askActive, warnCovered, bookmarked, planned, words,
   } = args;
   const hasRating = Number.isFinite(spot.rating);
-  // Outside the reader's sub-regions (the server's `gated`, S5a): a grey dot and the name, no star.
+  // Outside the reader's sub-regions (the server's `gated`, S5a): a small cross and the name, no star.
   const outside = spot.gated === true;
   // The served PREFERENCE-axis tier; null for "not a coastal slot with a served tide state".
   const tideTier = spot.tideTier ?? null;
