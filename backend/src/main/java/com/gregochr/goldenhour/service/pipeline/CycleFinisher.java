@@ -12,7 +12,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.Executor;
-import java.util.function.BiConsumer;
 
 /**
  * How a forecast cycle's run ends, on behalf of {@link PipelineOrchestrator}: it is recorded COMPLETED or
@@ -30,7 +29,7 @@ final class CycleFinisher {
     private final AlmanacService almanacService;
     private final AskReadyPrecompute askReadyPrecompute;
     private final Executor backgroundExecutor;
-    private BiConsumer<Long, Runnable> afternoonStep;
+    private AfternoonStep afternoonStep;
 
     /**
      * @param pipelineRunService run status writes and lookups
@@ -51,26 +50,47 @@ final class CycleFinisher {
     /**
      * @param step what the afternoon cycle runs ahead of its Ready precompute, which it is handed
      */
-    void setAfternoonStep(BiConsumer<Long, Runnable> step) {
+    void setAfternoonStep(AfternoonStep step) {
         this.afternoonStep = step;
     }
 
     /**
      * Records the end of a run whose briefing was built, then hands over the Coming up refresh and the Ready
      * precompute, in that order. The afternoon cycle scores the astro conditions before the precompute, in the
-     * same background task.
+     * same background task. The step is told before the run is marked finished, and told again when its follow-up
+     * is over, however that ends.
      *
      * @param runId     pipeline run id
      * @param cycleType the run's cycle
      */
     void finish(Long runId, CycleType cycleType) {
-        finishRun(runId);
-        dispatchAlmanacRefresh(runId);
         if (cycleType == CycleType.INTRADAY && afternoonStep != null) {
-            dispatchAfterRun(runId, "the astro conditions and Ask Ready precompute",
-                    () -> afternoonStep.accept(runId, () -> precomputeAsk(runId)));
+            finishAfternoon(runId);
         } else {
+            finishRun(runId);
+            dispatchAlmanacRefresh(runId);
             dispatchAskReady(runId);
+        }
+    }
+
+    private void finishAfternoon(Long runId) {
+        AfternoonStep step = afternoonStep;
+        step.begin();
+        boolean handedOver = false;
+        try {
+            finishRun(runId);
+            dispatchAlmanacRefresh(runId);
+            handedOver = dispatchAfterRun(runId, "the astro conditions and Ask Ready precompute", () -> {
+                try {
+                    step.run(runId, () -> precomputeAsk(runId));
+                } finally {
+                    step.end();
+                }
+            });
+        } finally {
+            if (!handedOver) {
+                step.end();
+            }
         }
     }
 
@@ -233,8 +253,9 @@ final class CycleFinisher {
      * @param runId the pipeline run that has just finished
      * @param what  what the work is, for the log line
      * @param work  the work to run off the run's thread
+     * @return false when it could not be queued
      */
-    private void dispatchAfterRun(Long runId, String what, Runnable work) {
+    private boolean dispatchAfterRun(Long runId, String what, Runnable work) {
         try {
             backgroundExecutor.execute(() -> {
                 try {
@@ -244,9 +265,11 @@ final class CycleFinisher {
                             + "(the run is already finished): {}", runId, what, e.toString());
                 }
             });
+            return true;
         } catch (RuntimeException e) {
             LOG.warn("Pipeline run {}: {} could not be dispatched — logged and ignored "
                     + "(the run is already finished): {}", runId, what, e.toString());
+            return false;
         }
     }
 }

@@ -12,6 +12,7 @@ import com.gregochr.goldenhour.repository.AstroConditionsRepository;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.PipelineRunRepository;
+import com.gregochr.goldenhour.service.AfternoonNightAnswer;
 import com.gregochr.goldenhour.service.AstroConditionsRefreshJob;
 import com.gregochr.goldenhour.service.AstroConditionsService;
 import com.gregochr.goldenhour.service.AstroCycleCoverage;
@@ -116,6 +117,7 @@ class PipelineOrchestratorAstroTest {
     private final LocationEntity place = LocationEntity.builder().id(1L).name("Dark").lat(54.7).lon(-2.1)
             .bortleClass(3).enabled(true).build();
     private AstroConditionsRefreshJob job;
+    private AfternoonNightAnswer nightAnswer;
 
     @BeforeEach
     void setUp() {
@@ -146,8 +148,9 @@ class PipelineOrchestratorAstroTest {
                 locationRepository, astroRepository, cache);
         AstroCycleCoverage coverage = new AstroCycleCoverage(pipelineRunRepository, astroRepository,
                 locationRepository, clock);
+        nightAnswer = new AfternoonNightAnswer(coverage);
         job = new AstroConditionsRefreshJob(scorer, nightSelector, jobRunService, mock(DynamicSchedulerService.class),
-                askReadyPrecompute, clock, coverage);
+                askReadyPrecompute, clock, coverage, nightAnswer);
     }
 
     private static PipelineRunEntity run(CycleType type) {
@@ -178,7 +181,7 @@ class PipelineOrchestratorAstroTest {
                 scheduledBatchEvaluationService, briefingService, forecastBatchRepository, clock, Runnable::run,
                 Duration.ofMillis(1), Duration.ofSeconds(10), null, batchRetryService, adminAlertService,
                 locationFailureService, askReadyPrecompute);
-        orchestrator.setAfternoonStep(new CycleAstro(job, Runnable::run, CycleAstro.LIMIT)::scoreThen);
+        orchestrator.finisher().setAfternoonStep(new CycleAstro(job, nightAnswer, Runnable::run, CycleAstro.LIMIT));
         return orchestrator;
     }
 
@@ -193,7 +196,7 @@ class PipelineOrchestratorAstroTest {
         order.verify(astroRepository).saveAll(org.mockito.ArgumentMatchers.<List<AstroConditionsEntity>>any());
         order.verify(askReadyPrecompute).precompute(RUN_ID);
 
-        when(pipelineRunRepository.findFirstTriggerTime(eq(CycleType.INTRADAY), any()))
+        when(pipelineRunRepository.findLatestTriggerTime(eq(CycleType.INTRADAY), any()))
                 .thenReturn(Optional.of(T0));
         when(astroRepository.countFresh(any(), eq(T0))).thenReturn(2L);
         SchedulerFireOutcome.capture(() -> job.run(false));
@@ -214,7 +217,7 @@ class PipelineOrchestratorAstroTest {
         verifyNoInteractions(astroRepository, askReadyPrecompute);
         verify(pipelineRunService).failPhase(RUN_ID, PipelinePhase.BRIEFING, "briefing down");
 
-        when(pipelineRunRepository.findFirstTriggerTime(eq(CycleType.INTRADAY), any()))
+        when(pipelineRunRepository.findLatestTriggerTime(eq(CycleType.INTRADAY), any()))
                 .thenReturn(Optional.of(T0));
         when(openMeteoClient.fetchForecastBatch(any())).thenReturn(List.of(forecast()));
         when(jobRunService.startRun(RunType.WEATHER, false, null)).thenReturn(JobRunEntity.builder().id(10L).build());

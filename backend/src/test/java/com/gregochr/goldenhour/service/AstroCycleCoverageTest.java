@@ -88,6 +88,17 @@ class AstroCycleCoverageTest {
     }
 
     @Test
+    @DisplayName("an earlier run's scores do not count once a later afternoon cycle has started and written nothing")
+    void latestCycleCounts() {
+        LocationEntity a = place("A", true);
+        cycle(CycleType.INTRADAY, "2027-06-15T09:00:00Z", PipelineRunStatus.COMPLETED);
+        scoredBoth(a, "2027-06-15T09:30:00Z");
+        cycle(CycleType.INTRADAY, "2027-06-15T18:20:00Z", PipelineRunStatus.FAILED);
+
+        assertThat(coverage().refreshedByCycle(NIGHTS)).isEmpty();
+    }
+
+    @Test
     @DisplayName("with nowhere to score there is nothing to cover")
     void noPlaces() {
         cycle(CycleType.INTRADAY, "2027-06-15T18:20:00Z", PipelineRunStatus.COMPLETED);

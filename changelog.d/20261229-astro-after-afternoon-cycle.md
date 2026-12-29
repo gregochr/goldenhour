@@ -9,3 +9,5 @@ grid cell now share one forecast for these scores.
 does, which in midsummer is the early evening rather than 16:30 UK. The stargazing job stays as a fallback,
 moved to 60 minutes before sunset (V251, only if it still held the seeded 15:30), and runs only when the
 cycle has not scored every place. "Run now" still fetches fresh and always runs.
+The Scheduler panel now offers "Switch back to a fixed time" for this job, and no longer shows it the
+forecast cycles' preview or restart notes.

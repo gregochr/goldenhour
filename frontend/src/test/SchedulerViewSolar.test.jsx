@@ -591,3 +591,46 @@ describe('How sun-relative timing works', () => {
     expect(screen.queryByTestId('solar-notes-toggle')).not.toBeInTheDocument();
   });
 });
+
+describe('a sun-relative job that is not a forecast cycle', () => {
+  const ASTRO = 'astro_conditions_refresh';
+  const astro = () => solarJob({
+    jobKey: ASTRO, displayName: 'Stargazing fallback', solarEvent: 'SUNSET', solarOffsetMinutes: 60,
+    cronExpression: '0 30 19 * * *',
+  });
+
+  it('shows no preview section and no forecast-cycle timing notes', async () => {
+    mount([astro()]);
+    await openJob(ASTRO);
+
+    expect(screen.getByTestId(`solar-rule-${ASTRO}`)).toHaveTextContent('1h before sunset');
+    expect(screen.queryByTestId('scheduler-panel-next-fires')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('scheduler-panel-timing')).not.toBeInTheDocument();
+  });
+
+  it('offers the way back to a fixed time, worded without the cycle claims, and sends it', async () => {
+    switchScheduleType.mockResolvedValue({});
+    mount([astro()]);
+    await openJob(ASTRO);
+
+    const button = screen.getByTestId(`switch-btn-${ASTRO}`);
+    expect(button).toHaveTextContent('Switch back to a fixed time…');
+    fireEvent.click(button);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Switch back to a fixed time?' });
+    expect(dialog).toHaveTextContent('This changes when "Stargazing fallback" runs.');
+    expect(dialog).toHaveTextContent('does not offer to make this job sun-relative again');
+    expect(dialog).not.toHaveTextContent('forecast cycle');
+    expect(dialog).not.toHaveTextContent('proposed rule');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Switch to fixed time' }));
+
+    await waitFor(() => expect(switchScheduleType).toHaveBeenCalledWith(ASTRO, { scheduleType: 'CRON' }));
+  });
+
+  it('offers no switch once it is on a fixed time', async () => {
+    mount([job({ id: 9, jobKey: ASTRO, displayName: 'Stargazing fallback' })]);
+    await openJob(ASTRO);
+
+    expect(screen.queryByTestId(`switch-btn-${ASTRO}`)).not.toBeInTheDocument();
+  });
+});

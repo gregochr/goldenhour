@@ -14,13 +14,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntSupplier;
 
 /**
@@ -33,8 +39,8 @@ import java.util.function.IntSupplier;
  * is the fallback: it fires a little before sunset (V251) and reports {@code SKIPPED} when the cycle has already
  * refreshed every place for both nights ({@link AstroCycleCoverage}); otherwise it fetches and scores as before,
  * so a cycle that failed, aborted or was skipped does not lose the night. "Run now" always fetches fresh and
- * always runs. {@code running} is held by whichever is scoring, so two never overlap: the schedule and the
- * button skip, the cycle waits.
+ * always runs. {@code running} is held by whichever is scoring, so two never overlap: the button skips, the
+ * cycle waits, and a scheduled fire skips another fire but waits (10 minutes at most) for the cycle's scoring.
  *
  * <p>The class makes no Claude call of its own.
  *
@@ -76,8 +82,9 @@ import java.util.function.IntSupplier;
  * cycle's run dispatches nothing: the cycle's own Ready precompute follows it and answers the night question
  * once. A fallback or "Run now" run that scored something dispatches a precompute of {@link #NIGHT_ONLY}, after
  * the job run is complete, on a background executor ({@link #dispatchReady}). The one exception: a fallback run
- * while today's afternoon cycle is still running leaves the answer to that cycle's precompute, rather than pay
- * twice and risk the two refusing each other. A scheduled run's precompute counts against
+ * while today's afternoon cycle, or its precompute, is still to finish leaves the answer to that cycle
+ * ({@link AfternoonNightAnswer}),
+ * rather than pay twice and risk the two refusing each other. A scheduled run's precompute counts against
  * {@code photocast.ask.ready.max-cycles-per-day}; an administrator's "Run now" is on demand and does not.
  */
 @Service
@@ -110,8 +117,31 @@ public class AstroConditionsRefreshJob {
     /** How often a cycle looks again while another run holds {@link #running}. */
     private static final long WAIT_STEP_MILLIS = 200;
 
-    /** Set while a run is in progress; a second fire is skipped rather than queued, a cycle waits. */
-    private final AtomicBoolean running = new AtomicBoolean(false);
+    /** How long a scheduled fire waits for the cycle's scoring before it gives up. */
+    private static final Duration CYCLE_WAIT = Duration.ofMinutes(10);
+
+    /** The mark {@link #running} carries while a scheduled or manual fire holds it. */
+    private static final CompletableFuture<Void> FIRE = new CompletableFuture<>();
+
+    /**
+     * Null while no run is in progress. A cycle's run holds a future of its own, completed when it releases, so
+     * a scheduled fire can wait for it; a fire holds {@link #FIRE}.
+     */
+    private final AtomicReference<CompletableFuture<Void>> running = new AtomicReference<>();
+
+    private final AfternoonNightAnswer nightAnswer;
+    private final CycleWait cycleWait;
+
+    /** How a scheduled fire waits for the cycle's scoring. */
+    @FunctionalInterface
+    interface CycleWait {
+
+        /**
+         * @param cycleRun completes when the cycle releases the job
+         * @return true when it released in time
+         */
+        boolean await(Future<?> cycleRun);
+    }
 
     /**
      * Creates the job.
@@ -123,14 +153,16 @@ public class AstroConditionsRefreshJob {
      * @param askReadyPrecompute      Ask PhotoCast's Ready precompute, dispatched after a successful run
      * @param clock                   clock resolving "today" on the UK civil calendar
      * @param coverage                what today's afternoon cycle has already scored
+     * @param nightAnswer             whether the afternoon cycle will answer the night question
      */
     @Autowired
     public AstroConditionsRefreshJob(AstroConditionsService astroConditionsService,
             AuroraForecastRunService nightSelector, JobRunService jobRunService,
             DynamicSchedulerService dynamicSchedulerService, AskReadyPrecompute askReadyPrecompute,
-            Clock clock, AstroCycleCoverage coverage) {
+            Clock clock, AstroCycleCoverage coverage, AfternoonNightAnswer nightAnswer) {
         this(astroConditionsService, nightSelector, jobRunService, dynamicSchedulerService,
-                askReadyPrecompute, Executors.newVirtualThreadPerTaskExecutor(), clock, coverage);
+                askReadyPrecompute, Executors.newVirtualThreadPerTaskExecutor(), clock, coverage, nightAnswer,
+                held -> awaitCycle(held, CYCLE_WAIT));
     }
 
     /**
@@ -144,11 +176,16 @@ public class AstroConditionsRefreshJob {
      * @param backgroundExecutor      where the precompute runs, off the job's thread
      * @param clock                   clock resolving "today" on the UK civil calendar
      * @param coverage                what today's afternoon cycle has already scored
+     * @param nightAnswer             whether the afternoon cycle will answer the night question
+     * @param cycleWait               how a scheduled fire waits for the cycle's scoring
      */
     AstroConditionsRefreshJob(AstroConditionsService astroConditionsService,
             AuroraForecastRunService nightSelector, JobRunService jobRunService,
             DynamicSchedulerService dynamicSchedulerService, AskReadyPrecompute askReadyPrecompute,
-            Executor backgroundExecutor, Clock clock, AstroCycleCoverage coverage) {
+            Executor backgroundExecutor, Clock clock, AstroCycleCoverage coverage, AfternoonNightAnswer nightAnswer,
+            CycleWait cycleWait) {
+        this.nightAnswer = nightAnswer;
+        this.cycleWait = cycleWait;
         this.coverage = coverage;
         this.astroConditionsService = astroConditionsService;
         this.nightSelector = nightSelector;
@@ -169,12 +206,13 @@ public class AstroConditionsRefreshJob {
     }
 
     /**
-     * Runs one refresh unless one is already running.
+     * Runs one refresh unless one is already running. A scheduled fire that finds the afternoon cycle scoring waits
+     * for it, then looks again at whether it is still needed.
      *
      * @param manual true when fired by an administrator rather than by the schedule
      */
     public void run(boolean manual) {
-        if (!running.compareAndSet(false, true)) {
+        if (!acquire(manual)) {
             LOG.info("Astro conditions refresh already running — skipping concurrent trigger");
             SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Already running — skipped");
             return;
@@ -182,7 +220,36 @@ public class AstroConditionsRefreshJob {
         try {
             OpenMeteoSource.ASTRO.run(() -> fireRun(manual));
         } finally {
-            running.set(false);
+            running.set(null);
+        }
+    }
+
+    private boolean acquire(boolean manual) {
+        if (running.compareAndSet(null, FIRE)) {
+            return true;
+        }
+        CompletableFuture<Void> holder = running.get();
+        if (holder == null) {
+            return running.compareAndSet(null, FIRE);
+        }
+        return !manual && holder != FIRE && cycleWait.await(holder) && running.compareAndSet(null, FIRE);
+    }
+
+    /**
+     * @param cycleRun completes when the cycle releases the job
+     * @param limit    how long to wait
+     * @return true when it released in time
+     */
+    static boolean awaitCycle(Future<?> cycleRun, Duration limit) {
+        try {
+            cycleRun.get(limit.toMillis(), TimeUnit.MILLISECONDS);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (ExecutionException | TimeoutException e) {
+            LOG.warn("Astro conditions refresh: gave up waiting for the afternoon cycle's scoring: {}", e.toString());
+            return false;
         }
     }
 
@@ -195,7 +262,8 @@ public class AstroConditionsRefreshJob {
      * @throws InterruptedException if interrupted while waiting for the other run
      */
     public int runForCycle(long pipelineRunId) throws InterruptedException {
-        while (!running.compareAndSet(false, true)) {
+        CompletableFuture<Void> mine = new CompletableFuture<>();
+        while (!running.compareAndSet(null, mine)) {
             Thread.sleep(WAIT_STEP_MILLIS);
         }
         try {
@@ -203,7 +271,8 @@ public class AstroConditionsRefreshJob {
             JobRunEntity jobRun = jobRunService.startRun(RunType.WEATHER, false, null, null, pipelineRunId);
             return score(dates, jobRun, () -> astroConditionsService.evaluateAndPersistReusingCycle(dates));
         } finally {
-            running.set(false);
+            running.set(null);
+            mine.complete(null);
         }
     }
 
@@ -229,8 +298,8 @@ public class AstroConditionsRefreshJob {
         }
         JobRunEntity jobRun = jobRunService.startRun(RunType.WEATHER, manual, null);
         if (score(dates, jobRun, () -> astroConditionsService.evaluateAndPersist(dates)) > 0) {
-            if (!manual && coverage.cycleStillRunning()) {
-                LOG.info("Astro conditions refresh: the afternoon cycle is still running; its Ask precompute"
+            if (!manual && nightAnswer.deferToCycle()) {
+                LOG.info("Astro conditions refresh: the afternoon cycle has not finished; its Ask precompute"
                         + " will answer the night question");
             } else {
                 dispatchReady(manual);

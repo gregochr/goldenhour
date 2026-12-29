@@ -4,7 +4,7 @@ import ConfirmDialog from './shared/ConfirmDialog.jsx';
 import SunOffsetField from './scheduler/SunOffsetField.jsx';
 import { SLIDER_MIN, snapToGrid } from '../utils/schedulerEdit.js';
 import { switchScheduleType, updateJobSchedule } from '../api/schedulerApi.js';
-import { validateOffset } from '../utils/schedulerSolar.js';
+import { isForecastCycleJob, validateOffset } from '../utils/schedulerSolar.js';
 import {
   AlertLine,
   CronField,
@@ -46,6 +46,7 @@ import { PANEL_SAVE_OUT_ATTR } from '../hooks/usePanelEscape.js';
  */
 export function ScheduleSwitchDialog({ job, previewJob, cronWords, onCancel, onSwitched, onSend, onFailed }) {
   const toCron = job.scheduleType === 'SOLAR_OFFSET';
+  const isCycle = isForecastCycleJob(job.jobKey);
   const [event, setEvent] = useState(previewJob?.solarEvent ?? 'SUNRISE');
   const [offset, setOffset] = useState(String(previewJob?.offsetMinutes ?? ''));
   const [error, setError] = useState(null);
@@ -82,7 +83,9 @@ export function ScheduleSwitchDialog({ job, previewJob, cronWords, onCancel, onS
   return (
     <ConfirmDialog
       title={title}
-      message={`This changes when the production forecast cycle "${job.displayName}" runs.`}
+      message={isCycle
+        ? `This changes when the production forecast cycle "${job.displayName}" runs.`
+        : `This changes when "${job.displayName}" runs.`}
       confirmLabel={toCron ? 'Switch to fixed time' : 'Switch to sun-relative'}
       onConfirm={handleConfirm}
       onCancel={onCancel}
@@ -98,7 +101,7 @@ export function ScheduleSwitchDialog({ job, previewJob, cronWords, onCancel, onS
           offsetError={check.ok ? null : check.message}
         />
       )}
-      <SwitchSummary before={before} after={after} toCron={toCron} />
+      <SwitchSummary before={before} after={after} toCron={toCron} oneWay={!isCycle} />
       {error && <AlertLine testId="switch-error" text={error} />}
     </ConfirmDialog>
   );

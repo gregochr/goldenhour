@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service.pipeline;
 
+import com.gregochr.goldenhour.entity.CycleType;
+import com.gregochr.goldenhour.service.AfternoonNightAnswer;
 import com.gregochr.goldenhour.service.AstroConditionsRefreshJob;
 import com.gregochr.goldenhour.service.OpenMeteoSource;
 import org.junit.jupiter.api.DisplayName;
@@ -20,9 +22,11 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,7 +38,56 @@ class CycleAstroTest {
     @Mock
     private AstroConditionsRefreshJob job;
 
+    @Mock
+    private AfternoonNightAnswer answer;
+
     private final List<String> steps = new ArrayList<>();
+
+    private CycleAstro step() {
+        return new CycleAstro(job, answer, Runnable::run, Duration.ofSeconds(5));
+    }
+
+    @Test
+    @DisplayName("the precompute runs through the night answer, which is told the step is pending")
+    void runsThePrecomputeThroughTheHolder() throws Exception {
+        doAnswer(call -> {
+            call.<Runnable>getArgument(0).run();
+            return null;
+        }).when(answer).answerWith(any());
+        CycleAstro step = step();
+
+        step.begin();
+        step.run(7L, () -> steps.add("ask"));
+
+        assertThat(steps).containsExactly("ask");
+        verify(answer).followUpPending();
+    }
+
+    @Test
+    @DisplayName("an owed answer is asked when the follow-up ends, and only then")
+    void endPaysWhatIsOwed() {
+        when(answer.followUpEnded()).thenReturn(false, true);
+        CycleAstro step = step();
+
+        step.end();
+        verify(job, never()).refreshNightAnswer();
+        step.end();
+        verify(job).refreshNightAnswer();
+    }
+
+    @Test
+    @DisplayName("an afternoon run that ends early pays an owed answer; another cycle's does not")
+    void endedEarlyPays() {
+        when(answer.claim()).thenReturn(true, false);
+        CycleAstro step = step();
+
+        step.cycleEndedEarly(CycleType.NIGHTLY);
+        verify(job, never()).refreshNightAnswer();
+        step.cycleEndedEarly(CycleType.INTRADAY);
+        step.cycleEndedEarly(CycleType.INTRADAY);
+
+        verify(job, times(1)).refreshNightAnswer();
+    }
 
     @Test
     @DisplayName("the scoring finishes before the follow-up, under the afternoon source, and nothing is re-asked")
@@ -45,7 +98,7 @@ class CycleAstroTest {
         });
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            new CycleAstro(job, executor, Duration.ofSeconds(5)).scoreThen(7L, () -> steps.add("ask"));
+            new CycleAstro(job, answer, executor, Duration.ofSeconds(5)).scoreThen(7L, () -> steps.add("ask"));
         }
 
         assertThat(steps).containsExactly("astro AFTERNOON", "ask");
@@ -57,7 +110,7 @@ class CycleAstroTest {
     void failureDoesNotLoseTheFollowUp() throws Exception {
         when(job.runForCycle(7L)).thenThrow(new IllegalStateException("boom"));
 
-        new CycleAstro(job, Runnable::run, Duration.ofSeconds(5)).scoreThen(7L, () -> steps.add("ask"));
+        new CycleAstro(job, answer, Runnable::run, Duration.ofSeconds(5)).scoreThen(7L, () -> steps.add("ask"));
 
         assertThat(steps).containsExactly("ask");
     }
@@ -68,7 +121,7 @@ class CycleAstroTest {
         Thread.currentThread().interrupt();
         boolean[] interrupted = new boolean[1];
 
-        new CycleAstro(job, task -> { }, Duration.ofSeconds(5)).scoreThen(7L, () -> {
+        new CycleAstro(job, answer, task -> { }, Duration.ofSeconds(5)).scoreThen(7L, () -> {
             steps.add("ask");
             interrupted[0] = Thread.interrupted();
         });
@@ -82,7 +135,7 @@ class CycleAstroTest {
     void interruptedScoringStillFollows() throws Exception {
         when(job.runForCycle(7L)).thenThrow(new InterruptedException());
 
-        new CycleAstro(job, Runnable::run, Duration.ofSeconds(5)).scoreThen(7L,
+        new CycleAstro(job, answer, Runnable::run, Duration.ofSeconds(5)).scoreThen(7L,
                 () -> steps.add("ask " + Thread.interrupted()));
 
         assertThat(steps).containsExactly("ask true");
@@ -93,15 +146,21 @@ class CycleAstroTest {
     void registersItself() {
         PipelineOrchestrator orchestrator = mock(PipelineOrchestrator.class);
 
-        new CycleAstro(job, orchestrator).register();
+        PipelineRunService runs = mock(PipelineRunService.class);
 
-        verify(orchestrator).setAfternoonStep(any());
+        CycleFinisher finisher = mock(CycleFinisher.class);
+        when(orchestrator.finisher()).thenReturn(finisher);
+
+        new CycleAstro(job, orchestrator, runs, answer).register();
+
+        verify(finisher).setAfternoonStep(any());
+        verify(runs).setEndedEarlyListener(any());
     }
 
     @Test
     @DisplayName("an executor that refuses the scoring still hands over")
     void rejectedScoringStillFollows() {
-        new CycleAstro(job, task -> {
+        new CycleAstro(job, answer, task -> {
             throw new RejectedExecutionException("full");
         }, Duration.ofSeconds(5)).scoreThen(7L, () -> steps.add("ask"));
 
@@ -118,7 +177,7 @@ class CycleAstroTest {
         });
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            new CycleAstro(job, executor, Duration.ofMillis(20)).scoreThen(7L, () -> steps.add("ask"));
+            new CycleAstro(job, answer, executor, Duration.ofMillis(20)).scoreThen(7L, () -> steps.add("ask"));
             assertThat(steps).containsExactly("ask");
             verify(job, never()).refreshNightAnswer();
             release.countDown();
@@ -136,7 +195,7 @@ class CycleAstroTest {
         });
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            new CycleAstro(job, executor, Duration.ofMillis(20)).scoreThen(7L, () -> steps.add("ask"));
+            new CycleAstro(job, answer, executor, Duration.ofMillis(20)).scoreThen(7L, () -> steps.add("ask"));
             release.countDown();
         }
 

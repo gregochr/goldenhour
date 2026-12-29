@@ -15,6 +15,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -342,5 +344,61 @@ class PipelineRunServiceTest {
         assertThat(run.getCompletedAt()).isEqualTo(T0);
         assertThat(run.getTriggerTime()).isEqualTo(T0);
         assertThat(run.getCurrentPhase()).isNull();
+    }
+
+    private PipelineRunEntity intradayRun() {
+        PipelineRunEntity run = new PipelineRunEntity(CycleType.INTRADAY, T0);
+        run.setId(RUN_ID);
+        return run;
+    }
+
+    @Test
+    @DisplayName("failed, degraded and never-run cycles are announced; a completed one is not")
+    void announcesRunsThatEndEarly() {
+        List<CycleType> told = new java.util.ArrayList<>();
+        service.setEndedEarlyListener(told::add);
+        when(runRepository.findById(RUN_ID)).thenReturn(Optional.of(intradayRun()));
+        when(runRepository.save(any(PipelineRunEntity.class))).thenReturn(intradayRun());
+
+        service.completeRun(RUN_ID);
+        assertThat(told).isEmpty();
+        service.failRun(RUN_ID, "boom");
+        service.degradeRun(RUN_ID, "lost a batch");
+        service.recordFailedRun(CycleType.INTRADAY, "guard held");
+
+        assertThat(told).containsExactly(CycleType.INTRADAY, CycleType.INTRADAY, CycleType.INTRADAY);
+    }
+
+    @Test
+    @DisplayName("inside a transaction the listener is told only after the commit")
+    void announcesAfterCommit() {
+        List<CycleType> told = new java.util.ArrayList<>();
+        service.setEndedEarlyListener(told::add);
+        when(runRepository.findById(RUN_ID)).thenReturn(Optional.of(intradayRun()));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.failRun(RUN_ID, "boom");
+            assertThat(told).isEmpty();
+
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+
+            assertThat(told).containsExactly(CycleType.INTRADAY);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    @DisplayName("a listener that throws does not fail the status write")
+    void throwingListenerIsContained() {
+        service.setEndedEarlyListener(type -> {
+            throw new IllegalStateException("boom");
+        });
+        PipelineRunEntity run = intradayRun();
+        when(runRepository.findById(RUN_ID)).thenReturn(Optional.of(run));
+
+        service.failRun(RUN_ID, "boom");
+
+        assertThat(run.getStatus()).isEqualTo(PipelineRunStatus.FAILED);
     }
 }

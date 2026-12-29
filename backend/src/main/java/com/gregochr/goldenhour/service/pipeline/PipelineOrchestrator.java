@@ -43,7 +43,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -378,13 +377,12 @@ public class PipelineOrchestrator {
     }
 
     /**
-     * Sets the step the afternoon cycle runs after its briefing, ahead of the Ask precompute it is handed.
-     * {@link CycleAstro} registers itself here.
+     * The end of a run, where {@link CycleAstro} registers the step the afternoon cycle runs after its briefing.
      *
-     * @param step receives the run id and the precompute
+     * @return the finisher
      */
-    void setAfternoonStep(BiConsumer<Long, Runnable> step) {
-        finisher.setAfternoonStep(step);
+    CycleFinisher finisher() {
+        return finisher;
     }
 
     /**

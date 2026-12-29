@@ -1,0 +1,90 @@
+package com.gregochr.goldenhour.service.pipeline;
+
+import com.gregochr.goldenhour.entity.CycleType;
+import com.gregochr.goldenhour.service.ask.AskReadyPrecompute;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+/** The afternoon step is pending from before the run is finished until its follow-up is over. */
+@ExtendWith(MockitoExtension.class)
+class CycleFinisherFollowUpTest {
+
+    @Mock
+    private PipelineRunService runs;
+    @Mock
+    private AskReadyPrecompute askReadyPrecompute;
+    @Mock
+    private AfternoonStep step;
+
+    private CycleFinisher finisher(Executor executor) {
+        CycleFinisher finisher = new CycleFinisher(runs, null, null, askReadyPrecompute, executor);
+        finisher.setAfternoonStep(step);
+        return finisher;
+    }
+
+    @Test
+    @DisplayName("begun before the run is completed, ended only after the queued follow-up has run")
+    void pendingUntilTheFollowUpEnds() {
+        List<Runnable> queued = new ArrayList<>();
+
+        finisher(queued::add).finish(5L, CycleType.INTRADAY);
+
+        InOrder order = inOrder(step, runs);
+        order.verify(step).begin();
+        order.verify(runs).completeRun(5L);
+        verify(step, never()).end();
+
+        queued.getFirst().run();
+
+        order.verify(step).run(eq(5L), any());
+        order.verify(step).end();
+    }
+
+    @Test
+    @DisplayName("a follow-up that throws still ends")
+    void throwingFollowUpEnds() {
+        doThrow(new IllegalStateException("boom")).when(step).run(eq(5L), any());
+
+        finisher(Runnable::run).finish(5L, CycleType.INTRADAY);
+
+        verify(step).end();
+    }
+
+    @Test
+    @DisplayName("a follow-up that cannot be queued ends at once")
+    void rejectedFollowUpEnds() {
+        finisher(task -> {
+            throw new RejectedExecutionException("full");
+        }).finish(5L, CycleType.INTRADAY);
+
+        verify(step).end();
+    }
+
+    @Test
+    @DisplayName("a status write that fails ends the step before the failure propagates")
+    void failedStatusWriteEnds() {
+        doThrow(new IllegalStateException("db down")).when(runs).completeRun(5L);
+
+        assertThatThrownBy(() -> finisher(Runnable::run).finish(5L, CycleType.INTRADAY))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(step).end();
+    }
+}

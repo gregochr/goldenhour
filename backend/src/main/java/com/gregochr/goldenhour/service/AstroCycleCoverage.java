@@ -45,14 +45,14 @@ public class AstroCycleCoverage {
     }
 
     /**
-     * Whether every scored place already has a row for every one of the dates written since today's first
+     * Whether every scored place already has a row for every one of the dates written since today's latest
      * afternoon cycle started. A cycle that wrote only some of them does not count.
      *
      * @param dates the nights the fallback would score
      * @return the number of location-nights already refreshed, or empty when the fallback is still needed
      */
     public Optional<Integer> refreshedByCycle(List<LocalDate> dates) {
-        Optional<Instant> cycleStart = pipelineRuns.findFirstTriggerTime(CycleType.INTRADAY, todayStart());
+        Optional<Instant> cycleStart = pipelineRuns.findLatestTriggerTime(CycleType.INTRADAY, todayStart());
         if (cycleStart.isEmpty()) {
             return Optional.empty();
         }
