@@ -10,7 +10,7 @@ const VIEW_W_FALLBACK = 800;
 const HEIGHT = 240;
 const LEFT = 46;
 const RIGHT = 8;
-const TOP = 18;
+const TOP = 12;
 const BOTTOM = 24;
 const MAX_BAR = 40;
 const TICKS = 5;
@@ -160,7 +160,6 @@ export default function WeatherCallsChart({ daily, dailyLimit }) {
             strokeDasharray="6 4"
             data-testid="runs-weather-limit-line"
           />
-          <text x={LEFT + 4} y={y(dailyLimit) - 4} fontSize="10" className="fill-ink-2">Limit {formatCalls(dailyLimit)}</text>
           {daily.map((day, i) => (day.limitReachedAt ? (
             <RefusalMark key={day.date} date={day.date} cx={LEFT + i * slot + slot / 2} cy={y(day.total ?? 0)} />
           ) : null))}

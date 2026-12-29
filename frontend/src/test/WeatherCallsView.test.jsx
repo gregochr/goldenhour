@@ -112,12 +112,13 @@ describe('WeatherCallsView chart and tables', () => {
     expect(screen.queryByTestId('runs-weather-partial-2026-12-28')).toBeNull();
   });
 
-  it('draws only the groups that made calls, and names the limit line', () => {
+  it('draws only the groups that made calls, and names the limit off the plot', () => {
     draw();
     const today = screen.getByTestId('runs-weather-bar-2026-12-29');
     expect([...today.querySelectorAll('[data-group]')].map((r) => r.dataset.group))
       .toEqual(['overnight', 'night_snow_wildlife', 'other']);
-    expect(screen.getByTestId('runs-weather-svg')).toHaveTextContent('Limit 10,000');
+    expect(screen.getByTestId('runs-weather-legend')).toHaveTextContent('Daily limit 10,000');
+    expect(screen.getByTestId('runs-weather-svg')).not.toHaveTextContent('Limit 10,000');
     expect(screen.getByRole('img', { name: /line at the daily limit of 10,000/ })).toBeInTheDocument();
   });
 
