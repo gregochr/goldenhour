@@ -2,7 +2,7 @@
  * The place card's conditions box, light line and forecast stamp (one-place-card-plan.md §5): the slot's weather line
  * and its wet, fog or mist word, the per-window detail badges fetched only while the block is mounted, no line held for them,
  * and the stamp. What breaks if these fail: a fetch from a collapsed sheet, a jump when a badgeless detail lands, or a
- * stand-down's reason said as an ordinary forecast.
+ * stand-down stamped as an ordinary forecast.
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -72,7 +72,7 @@ describe('PlaceConditions', () => {
     expect(screen.getByTestId('map-callout-weather')).toBeInTheDocument();
   });
 
-  it('says a stood-down window was not evaluated, naming its run and no model, before and after the detail', async () => {
+  it('stamps a stood-down window with when it was checked, before and after the detail, and names no reason', async () => {
     let land;
     getForecastDetail.mockReturnValue(new Promise((resolve) => { land = resolve; }));
     box({
@@ -81,21 +81,9 @@ describe('PlaceConditions', () => {
       rated: false,
     });
     const stamp = () => screen.getByTestId('map-callout-stamp').textContent;
-    const first = stamp();
-    expect(first).toMatch(/^Not evaluated by Claude in the .+ forecast run, due to /);
-    expect(first).not.toContain('Forecast generated');
+    expect(stamp()).toBe('Forecast checked 22 Dec 2026 05:04');
     await act(async () => { land({ evaluationModel: 'SONNET' }); });
-    expect(stamp()).toBe(first);
-  });
-
-  it('gives a Lite reader the generic reason for a tide stand-down', () => {
-    box({
-      forecast: { forecastRunAt: '2026-12-22T05:04:00', triageReason: 'TIDE_MISALIGNED' },
-      scoreEntry: null,
-      rated: false,
-      isPro: false,
-    });
-    expect(screen.getByTestId('map-callout-stamp').textContent).not.toMatch(/tide/i);
+    expect(stamp()).toBe('Forecast checked 22 Dec 2026 05:04');
   });
 
   it('keeps the score stamp on a rated window that once stood down', () => {

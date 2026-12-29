@@ -578,8 +578,12 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
   again from where the place was before it, so both arrival orders end alike; only until the reader presses, keys or
   wheels anywhere in the map view, header included (`MapTouchWatch`), and only while the place is still where the pan left it. In every shape cut prose in the first view fades: `useCutMark` marks each element carrying `data-cut-prose` (the Pro words, the why, the best-bet section) whose lines the foot hides with `data-cut` and `--wf-cut-at`, so its last whole line fades and no half line is painted. The verdict, a warning chip and the controls are never masked. Where the Pro words are present, compact and the split tighten the card's own spacing (`map.css`), for the map's room above a compact card and the words' room under the verdict in a fixed lower half. The marks may only paint, or they flip and loop the observers; the hook watches the box, its blocks and arriving content, so reflowed text is judged again. Where the Pro words sit above a warning, and in compact, the warning's source line is drawn last in the first view, in the DOM as on screen. **Compact** (`COMPACT_QUERY`, `foldable-layout-plan.md` §5): under 620px tall and not split, the header is one line while a place is open, the picker row hidden (`focusPill` falls back to the pane), the pull-down and window menu closed, `.wf-psheet` takes `data-compact` (240px minimum; the Pro words stay under the verdict), the ⌄ sits in the head and topics, notes, outside picks and the score line open the full view. The full view's cap is never less than the first
   view's, so "More" cannot shorten the sheet on a short phone with warning rows up.
-- A stood-down window's stamp is "Not evaluated by Claude in the … forecast run, due to …" (the weather above it is
-  the slot's, so the row's run time dates only the stand-down). The headline alone says "Not rated in this window" for
+- A stood-down window's stamp is "Forecast checked <time>" (the weather above it is the slot's, so the row's run time
+  dates only the stand-down; it names no model and no reason). The reason is one sentence directly under the verdict
+  (`data-testid="map-callout-standdown-why"`, `standDown.standDownSentence`; `near-term-cloud-line-plan.md` §2), for
+  `HIGH_CLOUD`, `PRECIPITATION` and `LOW_VISIBILITY` only. It is read from the SCORE row alone, and only when that row's
+  `displayVerdict` is `STAND_DOWN` and the card says so: never on a past window, a travel day, a Lite reader's
+  outside-picks place, or a woodland or bluebell place. The headline alone says "Not rated in this window" for
   a served `UNRATED` whose ratings are in; a bluebell location never gets the tide reason; a step to a window still
   loading announces its answer once when it lands.
 - On the card the rising-tide badge is dropped when the card's Tide line carries the served fit phrase; storm surge
