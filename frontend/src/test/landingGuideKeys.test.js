@@ -191,7 +191,7 @@ const GUIDE_PHRASES = {
     ui(`${MAYBE} · ${worthItCount(8, 38, false)}`),
     ui(worthItCount(23, 38, true, 'Northumberland')),
     ui(wordUntilLine(WORTH_IT, 'last night')),
-    `a diamond for ${STANDOUT_WORD}`,
+    `for ${STANDOUT_WORD}, the whole label reversed`,
   ],
   'this-week': [
     `The first, a ${STAND_DOWN} sunrise`,

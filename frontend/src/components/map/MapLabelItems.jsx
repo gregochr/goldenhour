@@ -214,7 +214,8 @@ export function StoodLabel({
     <button
       type="button"
       ref={refCallback}
-      className="wf-maplab-chip wf-maplab-stood"
+      className="wf-maplab-chip wf-plabel wf-maplab-stood"
+      data-mark="stood"
       data-testid="map-label-stood"
       data-selected={selected ? 'true' : undefined}
       data-tiny={tiny ? 'true' : undefined}
@@ -227,12 +228,13 @@ export function StoodLabel({
       )}
       onClick={onPress}
     >
-      <i className="wf-legend-swatch wf-legend-swatch-standdown wf-maplab-stood-sw" aria-hidden="true" />
-      {planned && <PlannedMark />}
+      <i className="wf-plabel-mark" aria-hidden="true" />
       <b className="wf-maplab-chip-n">{place.name}</b>
+      {' '}
       <span className="wf-maplab-stood-w" aria-hidden="true">
         {stoodLabelText(place, tiny)}
       </span>
+      {planned && <PlannedMark />}
     </button>
   );
 }

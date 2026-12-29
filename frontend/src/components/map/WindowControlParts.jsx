@@ -238,7 +238,7 @@ function WindowRowScore({ row, shaped, verdict = null }) {
   const cell = scoreCellKind(row, shaped, verdict);
   return (
     <span className="wf-win-row-score">
-      {cell === 'scored' && speaksWords(row) && <BestWord rating={row.bestRating} color={ramp.hex(row.bestRating)} />}
+      {cell === 'scored' && speaksWords(row) && <BestWord rating={row.bestRating} />}
       {cell === 'scored' && !speaksWords(row) && (
         <>
           <i aria-hidden="true" style={{ background: ramp.hex(row.bestRating) }} />

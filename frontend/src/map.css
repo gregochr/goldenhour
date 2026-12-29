@@ -2920,6 +2920,10 @@
   opacity: 0.5;
   transition: opacity 0.2s;
 }
+/* A quiet name takes the stronger colour under the dim, so it is no less readable than before. */
+.wf-map-tab[data-topic-selected] .wf-maplab-layer .wf-plabel:is([data-mark='poor'], [data-mark='unrated'], [data-mark='outside'], [data-mark='stood']):not([data-ask]):not([data-topic-mark]):not([data-warn]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+  color: var(--color-rate-name-maybe);
+}
 
 /* ── The EARLIER group (outcome-rating-plan.md §2 #2, O3b) ──────────────────────────────────────
    Header, Load row, sub-headers and past rows, every value the prototype's (`.wday.ear`, `.wr.more`,
@@ -3247,15 +3251,6 @@
   pointer-events: auto;
   cursor: pointer;
 }
-/* The tide-alignment ring (bundle rev 2's tide-chip tweak) — inset teal at the bundle's own
-   strength (rgba(111,168,176,.45)), placed BEFORE `:hover`/`[data-selected]` below so the cascade's
-   own last-rule-wins tie-break (all three share one specificity) gives hover and selection their
-   existing precedence over this static ring unchanged. ⚠️ `[data-tide='match']`, not the bundle's
-   `'true'` (tide-window-plan.md §3 T4 item 2) — the chip now answers the served PREFERENCE
-   question, and a miss gets its OWN treatment below rather than the absence this used to mean. */
-.wf-maplab-chip[data-tide='match'] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tide) 45%, transparent);
-}
 /* The miss de-emphasis (design §3: `opacity:.72`, restored by hover and selection) — `.72` WON
    over the since-deleted sheet row's own `.8` precedent. See T4's phase log for the full
    working: analytically, not pixel-sampled (the Esri tile is cross-origin, so a canvas sample of
@@ -3280,44 +3275,16 @@
 .wf-maplab-chip[data-tide='miss'][data-selected='true'] {
   opacity: 1;
 }
-.wf-maplab-chip:hover {
-  background: color-mix(in srgb, var(--color-bg) 94%, transparent);
-  box-shadow: inset 0 0 0 1.5px var(--color-home);
-}
-.wf-maplab-chip[data-selected='true'] {
-  box-shadow: inset 0 0 0 1.5px var(--color-home);
-}
 .wf-maplab-chip:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
-/* The 5px ramp-coloured square — a FILL, so the ramp colour is safe here (README's own ink rule:
-   "as a fill, the ramp colour has ink placed on top of it … and it passes"). */
+/* The 5px ramp-coloured square a night or a past window keeps — a FILL, so the ramp colour is safe here (README's
+   own ink rule: "as a fill, the ramp colour has ink placed on top of it … and it passes"). */
 .wf-maplab-chip-m {
   width: 5px;
   height: 5px;
   flex: none;
-}
-/* A place with no rating yet (Fell F3a): a hollow ring in the muted ink, never a filled dot, so it cannot be
-   mistaken for the grey cross of a place outside the reader's sub-regions below, and stays visible against
-   a 3-star slate field that a filled `edge` dot sat at about 1.1:1 on. */
-.wf-maplab-chip-m[data-unrated='true'] {
-  box-sizing: border-box;
-  width: 6px;
-  height: 6px;
-  border: 1.25px solid var(--color-ink-2);
-  border-radius: 50%;
-  background: transparent;
-}
-/* A place outside the reader's sub-regions (S5a): a small solid grey dot in place of the square (r 1.8),
-   no star, and its name label as ever. */
-/* A small cross: a dot would read as a rating, the ring means unrated and a dash is Poor. */
-.wf-maplab-chip-m[data-gated='true'] {
-  width: 6px;
-  height: 6px;
-  background:
-    linear-gradient(var(--color-outside-dot) 0 0) center / 100% 2px no-repeat,
-    linear-gradient(var(--color-outside-dot) 0 0) center / 2px 100% no-repeat;
 }
 /* The wave glyph (bundle rev 2) — a glyph, not a second number, sitting between the name and the
    star exactly like the design bundle's own chip markup. `currentColor` + `--color-tide` rather
@@ -3339,41 +3306,16 @@
   width: 19px;
   height: 8px;
 }
-.wf-maplab-chip[data-tide='miss'] .wf-maplab-chip-tw {
-  color: var(--color-ink-3);
-}
 .wf-maplab-chip-n {
   font-variant-numeric: tabular-nums;
   font-size: 10px;
   font-weight: 600;
   color: var(--color-ink);
 }
-/* A stood-down PLACE's label (stood-down-place-labels-plan.md): the chip's own plate and behaviour (it
-   carries `.wf-maplab-chip` too, so the Ask fade, the topic dim, hover and focus all apply), quietened
-   as "ruled out" and NEVER by opacity - opacity is how the map dims a chip. The cool stand-down ink, a
-   dotted hairline in place of the solid ring, and the hatch swatch where a chip has its ramp square.
-   Written after `.wf-maplab-chip`'s hover/selected rules at the same specificity-plus-one, so the dotted
-   ring yields to them only where they say so below. */
-.wf-maplab-chip.wf-maplab-stood {
-  padding: 1px 4px;
-  border: 1px dotted color-mix(in srgb, var(--color-standdown-ink-2) 50%, transparent);
-  box-shadow: none;
-}
-.wf-maplab-chip.wf-maplab-stood:hover,
-.wf-maplab-chip.wf-maplab-stood[data-selected='true'] {
-  box-shadow: inset 0 0 0 1.5px var(--color-home);
-}
-.wf-maplab-stood .wf-maplab-chip-n {
-  color: var(--color-standdown-ink);
-}
-.wf-maplab-stood .wf-maplab-stood-sw {
-  width: 14px;
-  height: 9px;
-}
+/* A stood-down PLACE's cause words (stood-down-place-labels-plan.md). The label's own style is
+   `.wf-plabel[data-mark='stood']` below: quietened as "ruled out" and NEVER by opacity. */
 .wf-maplab-stood-w {
   font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  color: var(--color-standdown-ink-2);
 }
 /* The phone's narrow frame: the name is clipped as the region label's is, and the cause word is not
    rendered at all (it stays in the accessible name and the callout). */
@@ -3382,11 +3324,6 @@
   max-width: 90px;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-@media (forced-colors: active) {
-  .wf-maplab-chip.wf-maplab-stood {
-    border: 1px dotted CanvasText;
-  }
 }
 /* ⚠️ `--color-ink` (this app's `--ink`), NEVER the ramp colour — map-tab-v2-plan.md §3 P8:
    the design bundle's own HTML wins over its README §6 ("N★ in ramp colour"), which contradicts
@@ -3404,6 +3341,148 @@
   color: var(--color-ink);
   padding-left: 5px;
   border-left: 1px solid var(--color-edge);
+}
+/* ── The "Lit end" place label (docs/engineering/lit-end-labels-plan.md; exact values in
+   docs/design/lit-end-labels/place-label.css). Ordinary place labels and stood-down ones wear it beside
+   `.wf-maplab-chip`; Ask's picks and the big-seas chips do not. The light fills more of the label as the rating
+   improves, so `data-mark` (the word) picks the style and each word has one fixed colour. Sizes are in em on a
+   0.625rem name. A night or a past window carries no `data-mark` when rated: the same plate with its ramp swatch
+   and stars. Order matters: ratings, tide, then the hover and selected ring, which replaces the tide's outer line. */
+.wf-maplab-chip.wf-plabel {
+  box-sizing: content-box;
+  min-height: 1.6em;
+  padding: 0 0.5em 0 0.2em;
+  gap: 0.4em;
+  border: 0.1em solid var(--color-edge);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg) 84%, transparent);
+  box-shadow: none;
+  color: var(--color-rate-name-maybe);
+  font-size: 0.625rem;
+  font-weight: 500;
+  line-height: 1.6;
+}
+/* The name, stars and cause speak in the label's own size, weight and ink. */
+.wf-plabel .wf-maplab-chip-n,
+.wf-plabel .wf-maplab-chip-r {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+.wf-plabel .wf-maplab-chip-r { padding-left: 0.4em; }
+.wf-plabel .wf-maplab-chip-m { margin-left: 0.2em; }
+.wf-plabel .wf-maplab-chip-tw {
+  width: 1.3em;
+  height: 0.7em;
+  color: var(--color-rate-tide-wave);
+}
+.wf-plabel .wf-maplab-chip-tw[data-wide='true'] {
+  width: 1.9em;
+  height: 0.8em;
+}
+.wf-plabel .wf-fav-mark { margin: 0; }
+.wf-plabel .wf-bookmark {
+  width: 0.7em;
+  height: 0.9em;
+  color: inherit;
+}
+.wf-plabel-mark {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+}
+.wf-plabel[data-mark='poor'] { color: var(--color-rate-name-poor); }
+.wf-plabel[data-mark='poor'] .wf-plabel-mark {
+  width: 0.7em;
+  height: 0.2em;
+  margin-left: 0.3em;
+  border-radius: 999px;
+  background: var(--color-rate-quiet);
+}
+.wf-plabel[data-mark='maybe'] .wf-plabel-mark {
+  width: 0.4em;
+  height: 1em;
+  margin-left: 0.2em;
+  border-radius: 0.2em;
+  background: var(--color-rate-mark-maybe);
+}
+.wf-plabel[data-mark='worth-it'] {
+  padding: 0 0.45em 0 0.15em;
+  border: 0.151em solid var(--color-rate-mark-worth);
+  background: var(--color-bg);
+  color: var(--color-rate-name-worth);
+  font-weight: 700;
+}
+.wf-plabel[data-mark='standout'] {
+  border-color: var(--color-bg);
+  background: var(--color-rate-flip-fill);
+  color: var(--color-bg);
+  font-weight: 700;
+}
+.wf-plabel:is([data-mark='worth-it'], [data-mark='standout'], [data-mark='stood']) .wf-plabel-mark {
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: 0.6em 0.2em 0.2em 0.6em;
+  background: var(--color-rate-mark-worth);
+}
+.wf-plabel[data-mark='standout'] .wf-plabel-mark { background: var(--color-rate-flip-mark); }
+.wf-plabel:is([data-mark='unrated'], [data-mark='outside'], [data-mark='stood']) { color: var(--color-rate-name-poor); }
+.wf-plabel[data-mark='unrated'] .wf-plabel-mark {
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: 0.2em;
+  border: 0.151em solid var(--color-rate-quiet);
+  border-radius: 50%;
+}
+/* The cross is an svg, 0.8em square. */
+.wf-plabel[data-mark='outside'] .wf-plabel-mark {
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: 0.2em;
+  color: var(--color-rate-quiet);
+}
+.wf-plabel[data-mark='stood'] { border: 0.151em dotted var(--color-edge); }
+.wf-plabel[data-mark='stood'] .wf-plabel-mark {
+  background: repeating-linear-gradient(135deg, var(--color-rate-quiet) 0 0.15em, transparent 0.15em 0.4em);
+}
+.wf-plabel[data-tide='match'] {
+  border-color: var(--color-rate-tide-edge);
+  box-shadow: 0 0 0 0.05em var(--color-rate-tide-edge);
+}
+.wf-plabel[data-mark='standout'] .wf-maplab-chip-tw { color: var(--color-rate-tide-wave-flip); }
+.wf-plabel[data-tide='miss']:is([data-mark='poor'], [data-mark='unrated'], [data-mark='outside']) {
+  color: var(--color-rate-name-maybe);
+}
+.wf-plabel[data-tide='miss'] .wf-maplab-chip-tw { color: var(--color-rate-tide-off); }
+.wf-plabel[data-mark='standout'][data-tide='miss'] .wf-maplab-chip-tw { color: var(--color-rate-tide-off-flip); }
+.wf-plabel:hover,
+.wf-plabel[data-selected='true'] {
+  box-shadow: 0 0 0 0.1em var(--color-bg), 0 0 0 0.25em var(--color-home);
+}
+/* Outside the label: inset, the ring is 1.9:1 on a dark-mode Standout. */
+.wf-plabel:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* Forced colours drop backgrounds: the marks are drawn in `CanvasText`, and a Standout is a `CanvasText` plate with
+   `Canvas` ink, so all four still differ. */
+@media (forced-colors: active) {
+  .wf-plabel-mark { forced-color-adjust: none; }
+  .wf-plabel:is([data-mark='poor'], [data-mark='maybe'], [data-mark='worth-it']) .wf-plabel-mark { background: CanvasText; }
+  .wf-plabel[data-mark='unrated'] .wf-plabel-mark { border-color: CanvasText; }
+  .wf-plabel[data-mark='outside'] .wf-plabel-mark { color: CanvasText; }
+  .wf-plabel[data-mark='stood'] .wf-plabel-mark {
+    background: repeating-linear-gradient(135deg, CanvasText 0 0.15em, transparent 0.15em 0.4em);
+  }
+  .wf-plabel[data-mark='stood'] { border-color: CanvasText; }
+  .wf-plabel[data-mark='standout'] {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: CanvasText;
+    color: Canvas;
+  }
+  .wf-plabel[data-mark='standout'] .wf-plabel-mark { background: Canvas; }
+  .wf-plabel[data-mark='standout'] .wf-maplab-chip-tw { color: Canvas; }
 }
 /* The big-seas chip (big-seas plan F2; docs/design/big-seas/README.md "Big-seas chip (.bsc)"): a
    `.wf-maplab-chip` in the teal family, so every shared behaviour (placement, the Ask fade, focus, the
@@ -3692,6 +3771,8 @@
    than a class jsdom cannot resolve) — this class carries only the shape. */
 .wf-seg-btn .wf-filters-dot,
 .wf-filters-row .wf-seg-btn .wf-rmark { margin-right: 5px; }
+/* A pressed button is a pale fill in dark, where the orange end is 1.8:1: the marks take a rim in the button's ink. */
+.wf-filters-row .wf-seg-btn.on .wf-rmark::before { box-shadow: 0 0 0 1px currentColor; }
 .wf-filters-dot {
   display: inline-block;
   border-radius: 999px;
@@ -3717,7 +3798,7 @@
   height: 8px;
   border-radius: 50%;
 }
-.wf-maplab-chip-m:not([data-unrated='true']):not([data-gated='true']) {
+.wf-maplab-chip-m {
   box-shadow: 0 0 0 1px var(--color-mark-rim);
 }
 .wf-filters-admin-row {
@@ -3805,12 +3886,14 @@
    Pinned against this stylesheet by `warningLensCascade.test.jsx`. */
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   background: color-mix(in srgb, var(--color-bg) 50%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-edge) 30%, transparent);
-  transition: box-shadow 0.2s;
-}
-.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-maplab-stood[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   box-shadow: none;
-  border-color: color-mix(in srgb, var(--color-standdown-ink-2) 30%, transparent);
+  border-color: color-mix(in srgb, var(--color-edge) 30%, transparent);
+  transition: border-color 0.2s;
+}
+/* A Standout stays flipped while faded: its plate is 65% of the flip fill and its name keeps the flip ink (4.5:1 on the
+   page in both themes; `--color-ink-2` would be 1.2:1 there). Its rules are one attribute heavier than the fades above. */
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-warn='out'][data-mark='standout']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+  background: color-mix(in srgb, var(--color-rate-flip-fill) 65%, transparent);
 }
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out'].wf-bsc:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tide) 30%, transparent);
@@ -3819,7 +3902,8 @@
   opacity: 1;
 }
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-m,
-.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-rmark,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-plabel-mark,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-plan-tick,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-tw,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-fav-mark,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-bsc-bolt,
@@ -3831,6 +3915,10 @@
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-bsc-n,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-bsc-h {
   color: var(--color-ink-2);
+}
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-warn='out'][data-mark='standout']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-n,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-warn='out'][data-mark='standout']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-r {
+  color: var(--color-bg);
 }
 
 /* ── Ask PhotoCast's picks on the map (F3, docs/engineering/ask-photocast-plan.md §2.7) ──────────
@@ -5391,10 +5479,6 @@
   font-size: var(--fs-row);
   font-weight: 700;
   white-space: nowrap;
-}
-.wf-pw-value .wf-rmark {
-  width: 11px;
-  height: 11px;
 }
 .wf-pw-value.quiet {
   font-size: var(--fs-meta);

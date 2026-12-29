@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import RampMark from '../../shared/RampMark.jsx';
+import VerdictMark from '../../shared/VerdictMark.jsx';
 import RatingPill from './RatingPill.jsx';
 import { ratingFace } from '../../../utils/ratingFace.js';
 
@@ -23,7 +23,7 @@ export default function WordPill({
         <>
           {' '}
           <b className={standoutClass} data-testid={standoutTestId}>
-            <RampMark rating={rating} testId={markTestId} />
+            <VerdictMark rating={rating} testId={markTestId} />
             {` ${text}`}
           </b>
         </>

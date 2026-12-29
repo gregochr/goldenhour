@@ -85,7 +85,7 @@ describe('ThisWeekBar', () => {
   it('names a Standout best, printing that word and saying Worth it after it', () => {
     renderBar({ weekBest: { ...BEST, rating: 5 } });
     const button = screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach, Standout, Worth it, the week\'s best, opens the map' });
-    expect(button.querySelector('[data-rating="5"] svg')).toHaveAttribute('data-mark', 'standout');
+    expect(button.querySelector('[data-rating="5"] .wf-rmark')).toHaveAttribute('data-mark', 'standout');
   });
 
   it('leaves the word out when the best has no rating', () => {

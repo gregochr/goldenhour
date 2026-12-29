@@ -54,7 +54,9 @@ describe('a stood-down place label', () => {
     expect(label).toHaveTextContent('stood down · visibility');
     expect(label).toHaveAttribute('aria-label', 'Tynemouth, stood down: poor visibility');
     expect(label).toHaveClass('wf-maplab-chip', 'wf-maplab-stood');
-    expect(label.querySelector('.wf-legend-swatch-standdown')).toHaveAttribute('aria-hidden', 'true');
+    expect(label).toHaveClass('wf-plabel');
+    expect(label).toHaveAttribute('data-mark', 'stood');
+    expect(label.querySelector('.wf-plabel-mark')).toHaveAttribute('aria-hidden', 'true');
     expect(label.querySelector('.wf-maplab-chip-r')).toBeNull();
     expect(label.querySelector('.wf-maplab-chip-m')).toBeNull();
     expect(hidden(label)).toBe(false);

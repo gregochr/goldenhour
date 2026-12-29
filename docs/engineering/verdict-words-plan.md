@@ -4,6 +4,8 @@ Status: **APPROVED by the owner 2026-12-28, all phases, each merged once CI, Son
 waived the trial's wait: phase 3 stays one PR, so it can still be reverted. The requirements had an adversarial functional
 review (§5) and the plan two technical ones (§6). Where §6 and an earlier section differ, **§6 wins**.
 
+Phase 3's marks (diamond, circle, half circle, bar) are superseded by the "Lit end" labels of `lit-end-labels-plan.md`.
+
 ## 1. Why
 
 The owner reads 1-2★ as "don't go", 3★ as "maybe, a punt if you're keen" and 4-5★ as "go". The screen should say that,

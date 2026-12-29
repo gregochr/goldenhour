@@ -127,6 +127,21 @@
    a prefix and a variable is pruned however many times it is used, and the property just
    inherits. Build badge colours as classes here, referencing each token by its whole name. */
 @theme static {
+  /* The place labels' own rating colours (docs/engineering/lit-end-labels-plan.md; values from
+     docs/design/lit-end-labels/place-label.css). Each word has one fixed colour; the heat field keeps its ramp. */
+  --color-rate-quiet: #8FA1B5;
+  --color-rate-name-poor: #9FAEBE;
+  --color-rate-name-maybe: #DCE3EA;
+  --color-rate-name-worth: #EDF2F7;
+  --color-rate-mark-maybe: #C4883A;
+  --color-rate-mark-worth: #FF9F40;
+  --color-rate-flip-fill: #F2F5F8;
+  --color-rate-flip-mark: #C43E10;
+  --color-rate-tide-edge: #3E8FA3;
+  --color-rate-tide-wave: #5CC4DC;
+  --color-rate-tide-wave-flip: #0B6B80;
+  --color-rate-tide-off: #A3AFBB;
+  --color-rate-tide-off-flip: #5A6A7A;
   /* Warmth means good light. `sun` is a sunset or sunrise date and `accent` the "Best this week" text; `go` and
      `go-ink` the primary action's fill and text; `ring-best` and its glow the best window's ring (the only card that
      glows). 9.3 / 8.3 / 7.3 on bg / surface / chip; go-ink on go 9.3. */
@@ -443,6 +458,19 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --color-bg: #F2F5F8;
+  --color-rate-quiet: #66788C;
+  --color-rate-name-poor: #4D5E70;
+  --color-rate-name-maybe: #2A3744;
+  --color-rate-name-worth: #16202B;
+  --color-rate-mark-maybe: #A46D0E;
+  --color-rate-mark-worth: #DE561A;
+  --color-rate-flip-fill: #0E141B;
+  --color-rate-flip-mark: #FFD27A;
+  --color-rate-tide-edge: #3FA0B5;
+  --color-rate-tide-wave: #0B7189;
+  --color-rate-tide-wave-flip: #5CC4DC;
+  --color-rate-tide-off: #5F6E7E;
+  --color-rate-tide-off-flip: #A3AFBB;
   --color-surface: #FFFFFF;
   --color-chip: #E5EAF0;
   --color-ink: #132030;
@@ -601,6 +629,19 @@
 :root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .wf-selmk--panel {
   color-scheme: dark;
   --color-bg: #0E141B;
+  --color-rate-quiet: #8FA1B5;
+  --color-rate-name-poor: #9FAEBE;
+  --color-rate-name-maybe: #DCE3EA;
+  --color-rate-name-worth: #EDF2F7;
+  --color-rate-mark-maybe: #C4883A;
+  --color-rate-mark-worth: #FF9F40;
+  --color-rate-flip-fill: #F2F5F8;
+  --color-rate-flip-mark: #C43E10;
+  --color-rate-tide-edge: #3E8FA3;
+  --color-rate-tide-wave: #5CC4DC;
+  --color-rate-tide-wave-flip: #0B6B80;
+  --color-rate-tide-off: #A3AFBB;
+  --color-rate-tide-off-flip: #5A6A7A;
   --color-surface: #172029;
   --color-chip: #1F2A36;
   --color-ink: #EDF2F7;
@@ -3939,37 +3980,62 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   flex: none;
 }
 
-/* The verdict's shape (`VerdictMark`), wherever a sunrise or sunset rating is marked. `color` is the ramp's, set
-   inline; the rim keeps a light 1★ or a slate 3★ findable against either surface, as on the map's swatches. Here and not in
-   `map.css` because the plan page draws the Standout mark too, outside the map's chunk. */
+/* The small rating mark (`shared/VerdictMark.jsx`; lit-end-labels-plan.md, `.pc-mark` in
+   docs/design/lit-end-labels/place-label.css): a 1rem box holding one `::before` shape per word. The negative
+   `margin-block` keeps a line from growing. Here and not in `map.css` because the plan page draws it outside the
+   map's chunk. */
 .wf-rmark {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  vertical-align: -0.5px;
-  fill: currentColor;
-  overflow: visible;
+  width: 1rem;
+  height: 1rem;
+  margin-block: -0.1875rem;
+  vertical-align: middle;
 }
-.wf-rmark-solid,
-.wf-rmark-under {
-  stroke: var(--color-mark-rim);
-  stroke-width: 1;
-  paint-order: stroke;
+.wf-rmark::before {
+  content: '';
+  display: block;
 }
-.wf-rmark-under {
-  fill: none;
-  stroke-width: 2.8;
+.wf-rmark[data-mark='poor']::before {
+  width: 0.625rem;
+  height: 0.15625rem;
+  border-radius: 999px;
+  background: var(--color-rate-quiet);
 }
-.wf-rmark-ring {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
+.wf-rmark[data-mark='maybe']::before {
+  width: 0.25rem;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--color-rate-mark-maybe);
 }
-/* "Poor" is the bottom of the ramp, within 1.5:1 of a chip: its bar is outlined in the muted ink so the shape reads. */
-.wf-rmark[data-mark='poor'] .wf-rmark-solid {
-  stroke: var(--color-ink-2);
-  stroke-width: 1.6;
+.wf-rmark[data-mark='worth-it']::before {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  border-radius: 0.40625rem 0.125rem 0.125rem 0.40625rem;
+  background: var(--color-rate-mark-worth);
+}
+.wf-rmark[data-mark='standout'] {
+  border-radius: 0.5rem 0.1875rem 0.1875rem 0.5rem;
+  background: var(--color-rate-flip-fill);
+}
+.wf-rmark[data-mark='standout']::before {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0.3125rem 0.09375rem 0.09375rem 0.3125rem;
+  background: var(--color-rate-flip-mark);
+}
+/* Forced colours drop backgrounds, which are all these shapes are: draw them in `CanvasText`, and a Standout as a
+   `CanvasText` plate with `Canvas` inside, so the four still differ. */
+@media (forced-colors: active) {
+  .wf-rmark { forced-color-adjust: none; }
+  .wf-rmark::before,
+  .wf-rmark[data-mark='poor']::before,
+  .wf-rmark[data-mark='maybe']::before,
+  .wf-rmark[data-mark='worth-it']::before { background: CanvasText; }
+  .wf-rmark[data-mark='standout'] { background: CanvasText; }
+  .wf-rmark[data-mark='standout']::before { background: Canvas; }
 }
 .wf-callout-verdict-score {
   font-variant-numeric: tabular-nums;

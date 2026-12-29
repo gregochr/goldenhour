@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import TideWave from '../map/TideWave.jsx';
 import SkySymbol from '../shared/SkySymbol.jsx';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
-import RampMark from '../shared/RampMark.jsx';
+import VerdictMark from '../shared/VerdictMark.jsx';
 import { standoutLead } from '../../utils/verdictWords.js';
 
 /** The row's words, a Standout named ahead of its place behind its mark. A stood-down row never is one. */
@@ -11,7 +11,7 @@ function PlaceName({ best }) {
   if (!best.standout) return best.value;
   return (
     <>
-      <RampMark rating={best.rating} />
+      <VerdictMark rating={best.rating} />
       {' '}
       {standoutLead(best.value)}
     </>

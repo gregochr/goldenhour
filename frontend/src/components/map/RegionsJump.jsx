@@ -152,7 +152,7 @@ function scoreCell(row, ramp, words) {
   if (row.bestRating == null) return <span className="wf-jump-unscored">&mdash;</span>;
   if (words) {
     return saysBest(row.bestRating, row.verdictLabel)
-      ? <BestWord rating={row.bestRating} color={ramp.hex(row.bestRating)} />
+      ? <BestWord rating={row.bestRating} />
       : null;
   }
   return (

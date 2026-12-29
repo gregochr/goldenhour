@@ -1,4 +1,4 @@
-import VerdictMark from './VerdictMark.jsx';
+import VerdictMark from '../shared/VerdictMark.jsx';
 import { FLOORS, floorLabel } from '../../utils/ratingFace.js';
 import PropTypes from 'prop-types';
 import GuideLink, { GuideWhy } from '../guide/GuideLink.jsx';
@@ -55,7 +55,7 @@ function RatingRow({
             onClick={() => onSelectMinStars(floor)}
           >
             {/* "Any" wears no mark where the floors are words: it asks for none of them. */}
-            {words && floor > FLOORS[0] && <VerdictMark rating={floor} color={ramp.hex(floor)} />}
+            {words && floor > FLOORS[0] && <VerdictMark rating={floor} />}
             {!words && (
               <i aria-hidden="true" className="wf-filters-dot wf-filters-dot-key" style={{ background: ramp.hex(floor) }} />
             )}

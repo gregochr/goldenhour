@@ -24,8 +24,7 @@ describe('ramp swatches carry a rim', () => {
     expect(ruleFor(selector)).toMatch(/inset 0 0 0 1px var\(--color-mark-rim\)/);
   });
 
-  it('the filled chip square has an outer 1px rim, and never on the unrated ring or the gated dot', () => {
-    const selector = ".wf-maplab-chip-m:not([data-unrated='true']):not([data-gated='true'])";
-    expect(ruleFor(selector)).toMatch(/0 0 0 1px var\(--color-mark-rim\)/);
+  it('the filled chip square has an outer 1px rim (the unrated ring and the cross are other elements)', () => {
+    expect(ruleFor('.wf-maplab-chip-m')).toMatch(/0 0 0 1px var\(--color-mark-rim\)/);
   });
 });

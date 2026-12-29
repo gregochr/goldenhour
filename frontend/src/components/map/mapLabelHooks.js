@@ -137,6 +137,22 @@ function useLabelPaint(args) {
 }
 
 /**
+ * Whether the web fonts have finished loading (true at once where the page has no font loading API, as in jsdom). A
+ * label's width is its text in Figtree, the Worth it and Standout names in its 700 weight, so a frame measured in a
+ * fallback font is measured again when the real one lands.
+ */
+function useFontsReady() {
+  const [ready, setReady] = useState(() => !globalThis.document?.fonts || document.fonts.status === 'loaded');
+  useEffect(() => {
+    if (ready) return undefined;
+    let live = true;
+    void document.fonts.ready.then(() => { if (live) setReady(true); });
+    return () => { live = false; };
+  }, [ready]);
+  return ready;
+}
+
+/**
  * The rAF-guarded throttle/settle pair, mirroring the heat field's own (`useHeatCanvas.js`, with its settle rule in
  * `useHeatGesture.js`) — "never their own listener storm"
  * (map-tab-v2-plan.md §3 P8) — and the repaint that follows every input the map's own events cannot see.
@@ -145,8 +161,9 @@ function useLabelPaint(args) {
  */
 function useLabelRepaint(args) {
   const {
-    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions,
+    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words,
   } = args;
+  const fontsReady = useFontsReady();
   const { paintedZoomRef } = nodes;
   const paintRef = useRef(paint);
   useLayoutEffect(() => { paintRef.current = paint; }, [paint]);
@@ -210,7 +227,9 @@ function useLabelRepaint(args) {
   // `starKey`: the bookmark mark widens a chip, so bookmarking a place must produce a new frame to re-measure.
   // `warnRegions`: a region label's warning lines change its box, so they too produce a new frame.
   // `plannedKey`: the ✓ widens a chip as the bookmark mark does.
-  useEffect(() => { repaintNow(); }, [paint, repaintNow, bottomInset, chromeKey, starKey, plannedKey, warnRegions]);
+  // `words` and `fontsReady`: a label's width depends on its rating's style (mark shape, 700 weight) and on the font.
+  useEffect(() => { repaintNow(); },
+    [paint, repaintNow, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words, fontsReady]);
 }
 
 /**
@@ -346,7 +365,7 @@ export function useLabelEngine(args) {
     map, ...paintInputs, selectedName, setFrame, nodes,
   });
   useLabelRepaint({
-    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions,
+    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words: paintInputs.words,
   });
   useLabelPlacement({
     frame, placement, setPlacement, map, nodes, bottomInset, pillClearance, selectedName,

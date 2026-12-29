@@ -208,7 +208,7 @@ describe('FiltersPopover — rows', () => {
     render(<FiltersPopover {...baseProps({ open: true, minStars: 4, words: true })} />);
     const group = screen.getByRole('group', { name: 'Minimum rating' });
     expect([...group.children].map((b) => b.textContent)).toEqual(['Any', 'Maybe and up', 'Worth it']);
-    expect(screen.getByTestId('star-filter-4').querySelector('svg')).toHaveAttribute('data-mark', 'worth-it');
+    expect(screen.getByTestId('star-filter-4').querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'worth-it');
   });
 
   it('the subject row renders every chip passed in and calls onToggleType with its key', () => {

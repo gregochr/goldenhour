@@ -13,7 +13,8 @@ describe the old capture on purpose). Stars are correct, and should stay, on an 
 sunset that has passed, in How was it? and in the graph of How it's changed: `aurora-banner` and `aurora-strip` need no
 retake.
 
-Map marks are a bar (Poor), a half-filled circle (Maybe), a filled circle (Worth it) and a diamond (Standout).
+Map marks are a short grey dash (Poor), a thin amber bar (Maybe), a solid orange end on the label (Worth it) and the
+whole label reversed (Standout); elsewhere a small 16px mark of the same shapes (`lit-end-labels-plan.md`).
 
 - [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars; the night in "Other windows" keeps its stars
 - [ ] `guide/shots/map-phone.webp` — header best in words; marks on the chips

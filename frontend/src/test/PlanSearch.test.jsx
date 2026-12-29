@@ -321,7 +321,7 @@ describe('PlanSearch', () => {
         .find((r) => r.dataset.kind === 'location');
 
       expect(figureWord(row)).toBe('Standout, Worth it');
-      expect(row.querySelector('[data-rating="5"] svg')).toHaveAttribute('data-mark', 'standout');
+      expect(row.querySelector('[data-rating="5"] .wf-rmark')).toHaveAttribute('data-mark', 'standout');
       expect(within(row).getByText('Thursday Sunrise')).toBeInTheDocument();
     });
 

@@ -513,17 +513,24 @@ describe('MapRegionPanel — what it announces', () => {
       .toHaveAccessibleName('Close the drilldown');
   });
 
-  it('paints each row\'s swatch from that row\'s OWN rating', () => {
+  it('paints each row\'s swatch from that row\'s OWN rating, by shape where the window speaks words', () => {
     renderPanel();
+
+    const swatches = screen.getAllByTestId('wf-reg-panel-swatch').map((i) => i.dataset.mark);
+    expect(swatches.slice(0, 2)).toEqual(['standout', 'worth-it']);
+  });
+
+  it('keeps each row\'s ramp swatch from its OWN rating on a past window', () => {
+    renderPanel({ row: { ...ROW, past: true } });
 
     // ⚠️ jsdom normalises a hex colour to `rgb(...)`, so the expectation is normalised the
     // same way rather than compared against the raw token.
     const asRgb = (hex) => {
       const probe = document.createElement('i');
-      probe.style.color = hex;
-      return probe.style.color;
+      probe.style.background = hex;
+      return probe.style.background;
     };
-    const swatches = screen.getAllByTestId('wf-reg-panel-swatch').map((i) => i.style.color);
+    const swatches = screen.getAllByTestId('wf-reg-panel-swatch').map((i) => i.style.background);
     expect(swatches[0]).toBe(asRgb(rampHex(5)));
     expect(swatches[1]).toBe(asRgb(rampHex(4)));
     expect(swatches[0]).not.toBe(swatches[1]);

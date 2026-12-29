@@ -102,7 +102,7 @@ Drawn **only for a body the server shaped** (`photocast.sub-regions.enforce` on 
 - **Outline**, drawn last: a dashed ink line (`rgba(237,242,247,.85)`, dash 5/3, 1.4px zoomed out to 1.6px zoomed in, `outlineWidthAt`) at the 0.42 contour of allowed coverage (radius x 0.9), clipped to land. The contour is a hand-written marching squares (`contourLines`), joined into polylines because a canvas dash pattern restarts at every sub-path. One allowed-coverage grid (radius x 0.9) serves both the outline and the veil's suppressor (the handoff suppresses at radius x 1.0; sharing the grid was asked for). The grids are sampled at `max(grid, min(radius / 4, 12))` px, because planning is redone on every frame of a pan: on a 260-place roster that is about 7 to 13 ms at radii of 30 to 90 px (it was 12 to 42 ms at the field's own pitch).
 - Both honour `opacity` (the handover fade and Ask's dim) and `focus`, and are passed only below `LAND_CLIP_MAX_ZOOM` with the land path in hand. They apply on astro nights too (the conditions rows carry `gated`); aurora is Pro-only and is never gated. With zero picks the veil covers the land and there is no outline.
 
-**Markers.** A gated place keeps its name chip, which is the tap target and opens the place card as ever; its marker is a small solid grey dot (`.wf-maplab-chip-m[data-gated]`, `--color-outside-dot`), it shows no star, its accessible name is "<name>, outside your sub-regions" and it never takes the outcome-rating clause. The star floor does not hide it (the rating filter lets a gated place through; type, drive, dark-sky, scope and the lens still narrow it).
+**Markers.** A gated place keeps its name chip, which is the tap target and opens the place card as ever; its label's mark is a small grey cross (`.wf-plabel[data-mark='outside']`, `--color-rate-quiet`), it shows no star, its accessible name is "<name>, outside your sub-regions" and it never takes the outcome-rating clause. The star floor does not hide it (the rating filter lets a gated place through; type, drive, dark-sky, scope and the lens still narrow it).
 
 **The pill.** The shaper strips every region `meanRating`, which `pickTopEligibleRegion` ranks by and skips without, so `mapVerdict.windowVerdict` takes the served `shapedLeadRegion` (`buildShapedLeadIndex`) when the body is shaped, falling back to the same order (verdict-eligible, tier, name) over the in-scope records when the lead lies outside the scope. A region that scored nothing states no verdict, as an unshaped one without a mean does not. No star is shown for a shaped reader.
 
@@ -209,8 +209,14 @@ The behaviour is in `screen-spec.md`; older passages here that print `N★` for 
   window row derives the kind from it (`PlaceWindowRow`, the window menu's rows); one without the row is told. The words
   are `utils/verdictWords.js`, the sentences built from them `utils/verdictSentences.js` (lazy chunks only) and the day
   words `utils/dayWords.js`, so the first load carries no sentence. A spoken Standout is always "Worth it, Standout".
-- **The mark** is `components/map/VerdictMark.jsx` (styled in `map.css`), the key `MarkKey.jsx`, a row's best-place word
-  `BestWord.jsx`. `place/RatingPill.jsx` is its own module because Plan a shoot draws it outside the map chunk.
+- **Two drawings of the word** (`lit-end-labels-plan.md`, "Lit end"). On a place label (`.wf-plabel` in `map.css`,
+  ordinary and stood-down labels only; Ask picks and big-seas chips keep their own plates) the button's `data-mark`
+  (`standout`, `worth-it`, `maybe`, `poor`, or `unrated`, `outside`, `stood`; absent on a rated night or past window,
+  which keeps the ramp swatch and stars) styles the whole plate; sizes are in em on a 10px name. Everywhere else it is
+  the small 1rem mark `components/shared/VerdictMark.jsx` (`.wf-rmark` in `index.css`, takes only a rating, one fixed
+  colour per word from the `--color-rate-*` tokens). The key is `MarkKey.jsx`, a row's best-place word
+  `BestWord.jsx`. The label layer re-measures when `words` changes and when the web fonts finish loading.
+ `place/RatingPill.jsx` is its own module because Plan a shoot draws it outside the map chunk.
 - **The floor** is 1, 3 or 4. `normaliseFloor` runs on every read, set and door of the stored `mapFilterMinStars`.
 - **Format at the map's edge.** `bestReachLine` and `planSearch` also serve This week and still speak stars;
   `utils/mapHeader.js` builds the header's own line from the served parts: the name, then the word in brackets where it
