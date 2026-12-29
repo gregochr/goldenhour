@@ -2,7 +2,7 @@
 
 **Status:** plan, 2026-12-29, revised the same day after an adversarial review. Two independent parts. **A** explains a
 stand-down in plain words: built 2026-12-29. **B** is a free production query that decides whether the 60% line is wrong:
-not run yet. Moving the line back to 80% on its own is **not** recommended (§1).
+first run 2026-12-29, too few dates to close, line kept meanwhile (§3, Results). Moving the line back to 80% on its own is **not** recommended (§1).
 
 ## 1. Why the line should not simply move back
 
@@ -102,7 +102,7 @@ changelog entry, and `reference/map-tab.md` updated (line 572 quotes the old sma
 ## 3. Part B: is the cloud really there at 61-80%? (owner runs one query, no spend, no build)
 
 `cost-queries/near-term-60-line-check.sql`, read-only, on production. Checked on 2026-12-29 against the migrated schema
-with seeded rows; it has not run on production data.
+with seeded rows, then run on production the same day (Results, below).
 
 | Section | Question |
 |---|---|
@@ -130,6 +130,20 @@ through when it is.
 - **Section 3 does not decide either.** There are few ratings, and people choose which evenings to go out. Any 3 stars or more
   is worth reading by hand.
 - ERA5 is a model too, and neighbouring places on one date share one sky. Read the dates count, not the slot count.
+
+### Results, first run (production, 2026-12-29)
+
+| Band | Slots | Dates | Mean forecast | Mean observed | Not blocked | Open (under 40%) |
+|---|---|---|---|---|---|---|
+| a. 41-60%, rated | 1,371 | 25 | 50 | 39 | 70.4% | 54.6% |
+| b. 61-80% blanket, stood down | 1,113 | 26 | 71 | 61 | 43.0% | 27.6% |
+| c. over 80% blanket, stood down | 3,281 | 24 | 94 | 84 | 14.4% | 8.6% |
+
+- **Section 2: too few dates** (26 of the 30 needed), so run it again. As it stands b also misses the 50% test. It passes
+  the other two: 28.6 points above c, and closer to a (27.4) than to c (28.6), narrowly.
+- **Section 1 confirms §1.** Haiku 5.5 (thinking) rated 183 such skies: 95 at 1 star, 88 at 2, none at 3 or more. Moving
+  the triage line alone would gain nothing.
+- **Section 3: no ratings.** Nobody has rated one of these slots.
 
 **No paid replay.** A stood-down slot never gets as far as a stored prompt, so there is nothing to replay for T+0/T+1.
 The stored T+2/T+3 answers in section 1 are the same test, already paid for.
