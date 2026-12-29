@@ -1441,6 +1441,33 @@ class OpenMeteoServiceTest {
     // --- Batch prefetch and cache tests ---
 
     @Test
+    @DisplayName("getAtmosphericDataFromCache() reads aerosols at the forecast's hour when the air-quality "
+            + "response starts a day earlier")
+    void getAtmosphericDataFromCache_airQualityStartingEarlier_matchesByHour() {
+        // Forecast requested after midnight UTC, air quality just before it.
+        OpenMeteoForecastResponse forecast = buildForecastResponse(
+                List.of("2026-06-21T03:00", "2026-06-21T04:00"), List.of(10, 10), List.of(20, 20),
+                List.of(30, 30), List.of(10000.0, 10000.0), List.of(5.0, 5.0), List.of(180, 180),
+                List.of(0.0, 0.0), List.of(3, 3), List.of(80, 80), List.of(500.0, 500.0),
+                List.of(200.0, 200.0));
+        OpenMeteoAirQualityResponse aq = buildAirQualityResponse(
+                List.of("2026-06-20T03:00", "2026-06-20T04:00", "2026-06-21T03:00", "2026-06-21T04:00"),
+                List.of(1.0, 2.0, 3.0, 4.0), List.of(11.0, 12.0, 13.0, 14.0), List.of(0.1, 0.2, 0.3, 0.4));
+
+        var cache = java.util.Map.of("55.0,-1.5",
+                new com.gregochr.goldenhour.model.WeatherExtractionResult(null, forecast, aq));
+        ForecastRequest request = new ForecastRequest(55.0, -1.5, "Durham",
+                LocalDate.of(2026, 6, 21), TargetType.SUNRISE);
+
+        var result = openMeteoService.getAtmosphericDataFromCache(request,
+                LocalDateTime.of(2026, 6, 21, 3, 30), cache);
+
+        assertThat(result.atmosphericData().aerosol().pm25()).isEqualByComparingTo("4.00");
+        assertThat(result.atmosphericData().aerosol().dustUgm3()).isEqualByComparingTo("14.00");
+        assertThat(result.atmosphericData().aerosol().aerosolOpticalDepth()).isEqualByComparingTo("0.400");
+    }
+
+    @Test
     @DisplayName("getAtmosphericDataFromCache() extracts data from pre-fetched cache")
     void getAtmosphericDataFromCache_extractsFromPrefetched() {
         OpenMeteoForecastResponse forecast = buildForecastResponse(
