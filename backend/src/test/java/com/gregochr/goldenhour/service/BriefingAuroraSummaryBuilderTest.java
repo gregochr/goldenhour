@@ -88,7 +88,7 @@ class BriefingAuroraSummaryBuilderTest {
     @DisplayName("buildAuroraTonight returns null when state machine is idle")
     void tonightNull_whenIdle() {
         when(auroraStateCache.isActive()).thenReturn(false);
-        assertThat(builder.buildAuroraTonight()).isNull();
+        assertThat(builder.buildAuroraTonight(List.of())).isNull();
     }
 
     @Test
@@ -104,7 +104,7 @@ class BriefingAuroraSummaryBuilderTest {
                 realCache, noaaSwpcClient, weatherEnricher, locationRepository,
                 lunarCalculator, auroraGlossService);
 
-        assertThat(simBuilder.buildAuroraTonight()).isNull();
+        assertThat(simBuilder.buildAuroraTonight(List.of())).isNull();
         assertThat(simBuilder.buildAuroraTonightCached()).isNull();
     }
 
@@ -123,7 +123,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(Map.of(1L, new AuroraWeatherEnricher.AuroraWeather(
                         40, 3.5, 4.2, 2)));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.alertLevel()).isEqualTo(AlertLevel.MODERATE);
@@ -154,7 +154,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(weatherEnricher.fetchWeather(anyList(), any(ZonedDateTime.class)))
                 .thenThrow(new RuntimeException("Open-Meteo down"));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.regions()).hasSize(1);
@@ -170,7 +170,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue())
                 .thenReturn(List.of());
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.label()).isEqualTo("Quiet");
@@ -187,7 +187,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue())
                 .thenReturn(List.of());
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.label()).isEqualTo("Worth watching");
@@ -202,7 +202,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue())
                 .thenReturn(List.of());
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.label()).isEqualTo("Potentially strong");
@@ -214,7 +214,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(noaaSwpcClient.fetchKpForecast())
                 .thenThrow(new RuntimeException("NOAA unavailable"));
 
-        assertThat(builder.buildAuroraTomorrow()).isNull();
+        assertThat(builder.buildAuroraTomorrow(List.of())).isNull();
     }
 
     @Test
@@ -232,7 +232,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(Map.of(2L, new AuroraWeatherEnricher.AuroraWeather(
                         30, 1.0, 3.0, 0)));
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.regions()).hasSize(1);
@@ -251,7 +251,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue())
                 .thenThrow(new RuntimeException("DB error"));
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.regions()).isNull();
@@ -271,7 +271,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(weatherEnricher.fetchWeather(anyList(), any(ZonedDateTime.class)))
                 .thenReturn(Map.of());
 
-        builder.buildAuroraTonight();
+        builder.buildAuroraTonight(List.of());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<LocationEntity>> locCaptor = ArgumentCaptor.forClass(List.class);
@@ -298,7 +298,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(weatherEnricher.fetchWeather(anyList(), any(ZonedDateTime.class)))
                 .thenReturn(Map.of());
 
-        builder.buildAuroraTomorrow();
+        builder.buildAuroraTomorrow(List.of());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<LocationEntity>> locCaptor = ArgumentCaptor.forClass(List.class);
@@ -332,7 +332,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(Map.of(1L, new AuroraWeatherEnricher.AuroraWeather(
                         30, 2.0, 15.0, 63)));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary.clearLocationCount()).isZero();
         AuroraRegionSummary region = summary.regions().get(0);
@@ -360,7 +360,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(Map.of(1L, new AuroraWeatherEnricher.AuroraWeather(
                         90, 5.0, 3.0, 0)));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary.clearLocationCount()).isEqualTo(1);
         AuroraRegionSummary region = summary.regions().get(0);
@@ -385,7 +385,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(weatherEnricher.fetchWeather(anyList(), any(ZonedDateTime.class)))
                 .thenReturn(Map.of());
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         // Should fall back to score's 40% cloud (clear)
         assertThat(summary.clearLocationCount()).isEqualTo(1);
@@ -422,7 +422,7 @@ class BriefingAuroraSummaryBuilderTest {
                         2L, new AuroraWeatherEnricher.AuroraWeather(30, 3.5, 5.0, 0),
                         3L, new AuroraWeatherEnricher.AuroraWeather(40, 4.0, 12.0, 61)));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         // Total: 2 clear (both in Northumberland) — driven by the transect scores.
         assertThat(summary.clearLocationCount()).isEqualTo(2);
@@ -463,7 +463,7 @@ class BriefingAuroraSummaryBuilderTest {
                         1L, new AuroraWeatherEnricher.AuroraWeather(50, 3.0, 18.0, 65),
                         2L, new AuroraWeatherEnricher.AuroraWeather(50, 3.5, 16.0, 63)));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary.clearLocationCount()).isZero();
         AuroraRegionSummary region = summary.regions().get(0);
@@ -497,7 +497,7 @@ class BriefingAuroraSummaryBuilderTest {
                         1L, new AuroraWeatherEnricher.AuroraWeather(50, 4.0, 3.0, 2),
                         2L, new AuroraWeatherEnricher.AuroraWeather(50, 4.0, 3.0, 3)));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary.clearLocationCount()).isEqualTo(1);
         AuroraRegionSummary region = summary.regions().get(0);
@@ -528,7 +528,7 @@ class BriefingAuroraSummaryBuilderTest {
                         1L, new AuroraWeatherEnricher.AuroraWeather(30, 3.0, 4.0, 0),
                         2L, new AuroraWeatherEnricher.AuroraWeather(40, 4.0, 5.0, 0)));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary.regions().get(0).bestBortleClass()).isEqualTo(2);
     }
@@ -554,7 +554,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(new LunarPosition(
                         25.0, 180.0, 0.73, LunarPhase.WAXING_GIBBOUS, 384400));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary.moonPhase()).isEqualTo("WAXING_GIBBOUS");
         assertThat(summary.moonIlluminationPct()).isEqualTo(73.0);
@@ -589,7 +589,7 @@ class BriefingAuroraSummaryBuilderTest {
                             LunarPhase.WAXING_GIBBOUS, 384400);
                 });
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         // The whole point: user should see "go before 23:xx — moon rises then"
         assertThat(summary.windowQuality()).isEqualTo("DARK_THEN_MOONLIT");
@@ -636,7 +636,7 @@ class BriefingAuroraSummaryBuilderTest {
                             LunarPhase.FIRST_QUARTER, 384400);
                 });
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary.windowQuality()).isEqualTo("MOONLIT_THEN_DARK");
         assertThat(summary.moonSetTime()).isNotNull();
@@ -664,7 +664,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(new LunarPosition(
                         -20.0, 180.0, 0.05, LunarPhase.NEW_MOON, 384400));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary.windowQuality()).isEqualTo("DARK_ALL_WINDOW");
         assertThat(summary.moonRiseTime()).isNull();
@@ -687,7 +687,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(lunarCalculator.calculate(any(ZonedDateTime.class), anyDouble(), anyDouble()))
                 .thenThrow(new RuntimeException("Ephemeris error"));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.moonPhase()).isNull();
@@ -717,7 +717,7 @@ class BriefingAuroraSummaryBuilderTest {
                 new SolarWindReading(now.minusMinutes(10), -4.0, 450.0, 5.0),
                 new SolarWindReading(now, -6.0, 520.0, 8.0)));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         // Should use the last reading's speed
         assertThat(summary.solarWindSpeedKmPerSec()).isEqualTo(520.0);
@@ -737,7 +737,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(Map.of());
         when(noaaSwpcClient.getCachedSolarWind()).thenReturn(null);
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary.solarWindSpeedKmPerSec()).isNull();
     }
@@ -762,7 +762,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(new LunarPosition(
                         25.0, 180.0, 0.73, LunarPhase.WAXING_GIBBOUS, 384400));
 
-        builder.buildAuroraTonight();
+        builder.buildAuroraTonight(List.of());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<AuroraRegionSummary>> regionsCaptor =
@@ -801,7 +801,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(auroraGlossService.enrichGlosses(anyList(), any(), any(), any()))
                 .thenThrow(new RuntimeException("Gloss service down"));
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         // The summary should still be returned — gloss failure must not break the briefing
         assertThat(summary).isNotNull();
@@ -823,7 +823,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(Map.of(2L, new AuroraWeatherEnricher.AuroraWeather(
                         30, 1.0, 3.0, 0)));
 
-        builder.buildAuroraTomorrow();
+        builder.buildAuroraTomorrow(List.of());
 
         verify(auroraGlossService, never()).enrichGlosses(anyList(), any(), any(), any());
     }
@@ -842,7 +842,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(new LunarPosition(
                         25.0, 180.0, 0.73, LunarPhase.WAXING_GIBBOUS, 384400));
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.moonPhase()).isEqualTo("WAXING_GIBBOUS");
@@ -861,7 +861,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(new LunarPosition(
                         -10.0, 90.0, 0.02, LunarPhase.NEW_MOON, 356500));
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         assertThat(summary.moonPhase()).isEqualTo("NEW_MOON");
         assertThat(summary.moonIlluminationPct()).isEqualTo(2.0);
@@ -878,7 +878,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(lunarCalculator.calculate(any(ZonedDateTime.class), anyDouble(), anyDouble()))
                 .thenThrow(new RuntimeException("Ephemeris error"));
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.moonPhase()).isNull();
@@ -920,7 +920,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(new LunarPosition(
                         25.0, 180.0, 0.73, LunarPhase.WAXING_GIBBOUS, 384400));
 
-        builder.buildAuroraTomorrow();
+        builder.buildAuroraTomorrow(List.of());
 
         // sampleWindow calls calculate() once per hour across the window —
         // verify every call used Durham coordinates, not some other location.
@@ -947,7 +947,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(List.of());
         // lunarCalculator not stubbed — returns null → NPE → caught → null moon
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         assertThat(summary).isNotNull();
         assertThat(summary.moonPhase()).isNull();
@@ -971,7 +971,7 @@ class BriefingAuroraSummaryBuilderTest {
                 .thenReturn(new LunarPosition(
                         -5.0, 150.0, 0.95, LunarPhase.FULL_MOON, 357000));
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         // Moon fields populated alongside regions and Kp
         assertThat(summary.moonPhase()).isEqualTo("FULL_MOON");
@@ -1012,7 +1012,7 @@ class BriefingAuroraSummaryBuilderTest {
         stubGlossPassthroughFor(regions);
         when(weatherEnricher.fetchWeather(eq(List.of(loc)), midnightUtc())).thenReturn(Map.of());
 
-        AuroraTonightSummary summary = builder.buildAuroraTonight();
+        AuroraTonightSummary summary = builder.buildAuroraTonight(List.of());
 
         assertThat(summary.regions()).hasSize(1);
         AuroraRegionSummary region = summary.regions().get(0);
@@ -1049,8 +1049,8 @@ class BriefingAuroraSummaryBuilderTest {
         when(weatherEnricher.fetchWeather(eq(List.of(loc)), midnightUtc()))
                 .thenReturn(Map.of(1L, new AuroraWeatherEnricher.AuroraWeather(40, 3.5, 4.2, 2)));
 
-        AuroraTonightSummary first = builder.buildAuroraTonight();
-        AuroraTonightSummary second = builder.buildAuroraTonight();
+        AuroraTonightSummary first = builder.buildAuroraTonight(List.of());
+        AuroraTonightSummary second = builder.buildAuroraTonight(List.of());
         AuroraTonightSummary cachedOnly = builder.buildAuroraTonightCached();
 
         verify(weatherEnricher, org.mockito.Mockito.times(1)).fetchWeather(eq(List.of(loc)), midnightUtc());
@@ -1070,7 +1070,7 @@ class BriefingAuroraSummaryBuilderTest {
         when(noaaSwpcClient.getCachedSolarWind()).thenReturn(List.of(
                 new SolarWindReading(ZonedDateTime.now(ZoneOffset.UTC), -2.0, 0.0, 3.0)));
 
-        assertThat(builder.buildAuroraTonight().solarWindSpeedKmPerSec()).isNull();
+        assertThat(builder.buildAuroraTonight(List.of()).solarWindSpeedKmPerSec()).isNull();
     }
 
     @Test
@@ -1079,17 +1079,17 @@ class BriefingAuroraSummaryBuilderTest {
         when(auroraStateCache.isActive()).thenReturn(true);
         when(auroraStateCache.getCurrentLevel()).thenThrow(new IllegalStateException("cache corrupt"));
 
-        assertThat(builder.buildAuroraTonight()).isNull();
+        assertThat(builder.buildAuroraTonight(List.of())).isNull();
     }
 
     @Test
     @DisplayName("A null or empty Kp forecast gives no tomorrow summary")
     void tomorrow_nullOrEmptyForecast_givesNull() {
         when(noaaSwpcClient.fetchKpForecast()).thenReturn(null);
-        assertThat(builder.buildAuroraTomorrow()).isNull();
+        assertThat(builder.buildAuroraTomorrow(List.of())).isNull();
 
         when(noaaSwpcClient.fetchKpForecast()).thenReturn(List.of());
-        assertThat(builder.buildAuroraTomorrow()).isNull();
+        assertThat(builder.buildAuroraTomorrow(List.of())).isNull();
     }
 
     @Test
@@ -1102,7 +1102,7 @@ class BriefingAuroraSummaryBuilderTest {
                 new KpForecast(now.plusHours(24), now.plusHours(27), 2.0)));
         when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(List.of());
 
-        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary summary = builder.buildAuroraTomorrow(List.of());
 
         assertThat(summary.peakKp()).isEqualTo(2.0);
         assertThat(summary.label()).isEqualTo("Quiet");
@@ -1139,8 +1139,8 @@ class BriefingAuroraSummaryBuilderTest {
         when(weatherEnricher.fetchWeather(eq(List.of(loc)), midnightUtc()))
                 .thenReturn(Map.of(2L, new AuroraWeatherEnricher.AuroraWeather(100, 1.0, 3.0, 3)));
 
-        AuroraTomorrowSummary first = builder.buildAuroraTomorrow();
-        AuroraTomorrowSummary second = builder.buildAuroraTomorrow();
+        AuroraTomorrowSummary first = builder.buildAuroraTomorrow(List.of());
+        AuroraTomorrowSummary second = builder.buildAuroraTomorrow(List.of());
 
         verify(weatherEnricher, org.mockito.Mockito.times(1)).fetchWeather(eq(List.of(loc)), midnightUtc());
         assertThat(first.regions().get(0).verdict()).isEqualTo("STANDDOWN");
@@ -1190,7 +1190,7 @@ class BriefingAuroraSummaryBuilderTest {
 
         AuroraTonightSummary summary;
         try (org.mockito.MockedStatic<ZonedDateTime> pinned = pinNow(now)) {
-            summary = builder.buildAuroraTonight();
+            summary = builder.buildAuroraTonight(List.of());
         }
 
         assertThat(summary.moonPhase()).isEqualTo("WAXING_GIBBOUS");
@@ -1222,7 +1222,7 @@ class BriefingAuroraSummaryBuilderTest {
 
         AuroraTomorrowSummary summary;
         try (org.mockito.MockedStatic<ZonedDateTime> pinned = pinNow(now)) {
-            summary = builder.buildAuroraTomorrow();
+            summary = builder.buildAuroraTomorrow(List.of());
         }
 
         assertThat(summary.moonPhase()).isEqualTo("WAXING_GIBBOUS");

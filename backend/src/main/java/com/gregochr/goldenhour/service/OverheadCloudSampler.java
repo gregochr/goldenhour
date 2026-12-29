@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Samples total-column cloud cover <b>directly overhead</b> at each location (its own grid cell) for
@@ -79,6 +80,36 @@ public class OverheadCloudSampler {
             result.put(loc, cloud != null ? cloud : defaults(hourKeys.size()));
         }
         return result;
+    }
+
+    /**
+     * The same figures read from a forecast already held, sending nothing.
+     *
+     * @param forecast a location's forecast, or {@code null}
+     * @param hourKeys UTC hour keys, as for {@link #sample}
+     * @return one total-column figure per hour key, or empty when the forecast lacks any hour or any of the
+     *         three layers there, so the caller should {@link #sample} instead
+     */
+    static Optional<int[]> fromForecast(OpenMeteoForecastResponse forecast, List<String> hourKeys) {
+        if (forecast == null || forecast.getHourly() == null || forecast.getHourly().getTime() == null) {
+            return Optional.empty();
+        }
+        OpenMeteoForecastResponse.Hourly hourly = forecast.getHourly();
+        int[] out = new int[hourKeys.size()];
+        for (int i = 0; i < hourKeys.size(); i++) {
+            int idx = hourly.getTime().indexOf(hourKeys.get(i));
+            if (idx < 0 || !has(hourly.getCloudCoverLow(), idx) || !has(hourly.getCloudCoverMid(), idx)
+                    || !has(hourly.getCloudCoverHigh(), idx)) {
+                return Optional.empty();
+            }
+            out[i] = NorthwardTransectSampler.LayerCombiner.SUM_CAPPED.combine(hourly.getCloudCoverLow().get(idx),
+                    hourly.getCloudCoverMid().get(idx), hourly.getCloudCoverHigh().get(idx));
+        }
+        return Optional.of(out);
+    }
+
+    private static boolean has(List<Integer> list, int idx) {
+        return list != null && idx < list.size() && list.get(idx) != null;
     }
 
     private Map<String, int[]> fetchGridCloud(Map<String, double[]> gridKeyToCoord,
