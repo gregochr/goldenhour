@@ -462,7 +462,7 @@ Skipped when the open place is covered or a region panel or jump holds the camer
 ink, because axe counts opacity in contrast; the order with the other fades is Ask .25 < warning .3 < topic .5 < tide miss .72 (the topic dim now
 excludes `[data-warn='out']`; a miss outside the warning reads 1). A faded chip stays tappable and focusable, and its accessible name ends ", not in
 this warning". A gated chip inside the warning stays gated and unfaded. Covered in-view places carry `warnIn` and are offered outside the label
-budget (`chipCandidates`, `stoodPlaceCandidates`). The heat field, bookmarks, selection, window, filters and every other control are unchanged.
+budget (`chipCandidates`; a ruled-out place is an ordinary chip). The heat field, bookmarks, selection, window, filters and every other control are unchanged.
 Pinned by `warningLensCascade.test.jsx`.
 
 **The strip.** `N places inside` is served; with a region ` · 14 in Northumberland & Tyneside` (served `placeCount`); ` · M hidden by your

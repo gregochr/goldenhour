@@ -42,6 +42,7 @@ export default function useShellMapList({
         spotKeys: request.spotKeys,
         floorId: request.floorId,
         ratedOnly: Boolean(request.ratedOnly),
+        ruledOutKeys: request.ruledOutKeys instanceof Set ? request.ruledOutKeys : null,
         tierId: request.tierId,
         onPick: request.onPick ?? null,
         // The places inside the warning the Map has picked out, or null (weather-warnings-plan.md section 16.6).

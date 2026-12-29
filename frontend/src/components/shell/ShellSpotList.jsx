@@ -19,6 +19,7 @@ export default function ShellSpotList({
       barTierId={sheetScope.tierId}
       barFloorId={sheetScope.floorId}
       ratedOnly={sheetScope.ratedOnly}
+      ruledOutKeys={sheetScope.ruledOutKeys ?? null}
       warnIds={sheetScope.warnIds ?? null}
       // A boolean, never the role — plan §5c's rule that `role` enters this arm at the provider
       // and stops there. The sheet's reach control is the same PRO control the bar is (§7), so

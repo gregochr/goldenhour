@@ -208,7 +208,7 @@ function MapView(props) {
   // dark-sky) live in `hooks/useMapFilters.js`, which owns the state and the two storage keys.
   const filters = useMapFilters();
   const {
-    activeTypeFilters, minStars, showUnrated, showStandDown, darkSkyFilter,
+    activeTypeFilters, minStars, showUnrated, darkSkyFilter,
     setActiveTypeFilters, setShowUnrated, setDarkSkyFilter,
   } = filters;
   /**
@@ -388,7 +388,7 @@ function MapView(props) {
   // The heat field's model: the window it paints, its points and whether anything there is rated.
   const field = useMapField({
     heat, date, eventType, activeWindowPast, darkSkyFilter, focusLensNames, isAstroMode, isAuroraMode, astroScores,
-    liveAuroraOnScreen, auroraScores, storedAuroraResults, nightDate, mapTodayStr, regionVerdictIndex, ramp, zoom,
+    liveAuroraOnScreen, auroraScores, storedAuroraResults, nightDate, mapTodayStr, ramp, zoom,
   });
   const { heatOffered, heatWindow, shaped, activeStates, standGround, windowUnscored } = field;
 
@@ -403,22 +403,22 @@ function MapView(props) {
 
   // What the map reads about each place in the window on screen.
   const ratings = useMapRatings({
-    eventType, date, heat, forecastDates, solarRowExists, briefingScoreIndex, activeWindowPast, standGround,
-    locations, driveMinutesFor, storedAuroraResults, auroraScores, astroScores, liveAuroraOnScreen, astroAnswer,
+    eventType, date, heat, forecastDates, solarRowExists, briefingScoreIndex, activeWindowPast, scoreIndex,
+    locations, activeStates, storedAuroraResults, auroraScores, astroScores, liveAuroraOnScreen, astroAnswer,
     storedAuroraAnswer, astroRetry, storedAuroraRetry, nightDate, scoresKnown, mapTideIndex, eclipseIndex,
   });
   const {
-    solarWindowOnScreen, anySolarRowServed, isStandDownLocation, stoodPlaces, getRatingForLocation,
+    solarWindowOnScreen, anySolarRowServed, isRuledOutLocation, ruledOutLocations, getRatingForLocation,
     ratingRetrying, getTideOnLightForLocation,
   } = ratings;
 
   // The place pools: typed, drawn and scoped, with their counts.
   const {
-    typeFiltered, hasStandDown, hasUnrated, visibleLocations, selectedLoc, scopedVisibleLocations, scopedRatedCount,
-    scopedOwnCount, fillerHasRatings,
+    typeFiltered, hasUnrated, visibleLocations, selectedLoc, scopedVisibleLocations, scopedRatedCount,
+    scopedOwnCount, fillerHasRatings, hiddenPoorCount, ruledOutPool,
   } = useMapPlacePools({
-    activeTypeFilters, locations, eventType, isStandDownLocation, getRatingForLocation, getTideOnLightForLocation,
-    focusLensNames, activeStates, showStandDown, anySolarRowServed, solarWindowOnScreen, showUnrated, minStars,
+    activeTypeFilters, locations, eventType, isRuledOutLocation, ruledOutLocations, getRatingForLocation,
+    getTideOnLightForLocation, focusLensNames, activeStates, anySolarRowServed, solarWindowOnScreen, showUnrated, minStars,
     passesDrive, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
     heatArea, heat, isAuroraMode, heatWindow,
   });
@@ -505,7 +505,7 @@ function MapView(props) {
     lensWarning, warnCoverage, warnApplies, warnCovered, warnHidden, warnHiddenById,
   } = useWarningLensFacts({
     warnFilter, mapServed, mapWarnings, mapWarningsApply, locations, visibleLocations, getRatingForLocation,
-    isStandDownLocation, activeStates,
+    isRuledOutLocation, activeStates,
   });
   // The region labels' warning lines (WG1): only while a warning applies to the window on screen, so they come and go
   // with the warning row.
@@ -620,7 +620,8 @@ function MapView(props) {
     findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
     focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
     setActiveTypeFilters, darkSkyFilter, passesDrive, setDriveRelaxedFor,
-    getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
+    getRatingForLocation, isRuledOutLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
+    arrivalOpenNameRef,
     ratingWords,
   });
 
@@ -674,10 +675,10 @@ function MapView(props) {
   const [tideModeSaveFailed, setTideModeSaveFailed] = useState(false);
 
   // The label spots and Ask's pick spots among them (`hooks/useMapSpots.js`).
-  const { spotOf, labelSpots, askPickSpots, askActive } = useMapSpots({
+  const { spotOf, labelSpots, ruledOutSpots, panelRuledOutSpots, askPickSpots, askActive } = useMapSpots({
     getTideOnLightForLocation, getRatingForLocation, driveMinutesFor, tideCuesOn, activeStates, activeWindowPast,
     outcomeRatings, date, eventType, scopedVisibleLocations, selectedLoc, locations, askPicks, askSelectedRank,
-    stoodPlaces,
+    isRuledOutLocation, ruledOutPool, ruledOutLocations,
   });
   const plannedNames = usePlannedNames(locations, activeMapEvent);
   // The pools on screen, handed to the bounds handler in a layout effect (`hooks/useMapTide.js`).
@@ -855,7 +856,7 @@ function MapView(props) {
   } = selectionActions;
   const { mapListSpotCount, pressMapList } = buildMapList({
     heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter,
-    selectedCard, minStars, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
+    selectedCard, minStars, ruledOutLocations, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
     isMobile, setOpenMapMenu, setOpenWarningId, setBestBetKey,
   });
 
@@ -893,7 +894,9 @@ function MapView(props) {
     planDoor, dropPlanDoor, filters, words: ratingWords, clearDoorLens,
     drive: { effectiveDriveTimeFilter, setDriveTimeFilter },
     scope: { jumpFitOverride, resetToMyArea },
-    spots: { focusLensNames, findAreaShown, visibleLocations, locations, getRatingForLocation },
+    spots: {
+      focusLensNames, findAreaShown, visibleLocations, locations, getRatingForLocation, isRuledOutLocation,
+    },
     focus: { mapScreen, mapPaneRef },
   });
   // The Filters count and the popover's "Clear all" (`utils/mapFilterSummary.js`).
@@ -908,7 +911,7 @@ function MapView(props) {
     // Only a VISIBLE match: a label the placer has hidden (`display: none`, or still off-screen
     // measuring) is not focusable, and focusing it would drop focus to <body>.
     const origin = [...(mapPaneRef.current?.querySelectorAll(
-      '[data-testid="map-label-chip"][data-selected="true"], [data-testid="map-label-stood"][data-selected="true"], [data-testid="map-topic-alone"][data-selected="true"]',
+      '[data-testid="map-label-chip"][data-selected="true"], [data-testid="map-topic-alone"][data-selected="true"]',
     ) ?? [])].find((el) => el.style.display !== 'none' && el.style.visibility !== 'hidden');
     return origin instanceof HTMLElement && origin.isConnected ? origin : null;
   }
@@ -1004,7 +1007,7 @@ function MapView(props) {
     toggleTypeFilter, seasonalFeatures,
     role, driveLocked, driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, heat, heatArea,
     resetToMyArea, setJumpFitOverride, dropRegionJump, setPicksView, setHeatArea, bumpHeatFit, picksSegment, picksView,
-    isAuroraMode, isAstroMode, showStandDown, toggleShowStandDown: filters.toggleShowStandDown, hasStandDown,
+    isAuroraMode, isAstroMode,
     showUnrated, toggleShowUnrated: filters.toggleShowUnrated,
     hasUnrated, filterActiveCountWithDoor, isMobile, doorLens, scopedOwnCount, scopeOwnCount, clearAllMapFilters,
     ratingWords, eventType,
@@ -1025,11 +1028,12 @@ function MapView(props) {
   escapeCloseRef.current = closeInnerLayer;
   const legendCountsProps = buildLegendCountsProps({
     activeMapEvent, bigSeasChips, filterActiveCountWithDoor, noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
-    countsSecondLine,
+    countsSecondLine, hiddenPoorCount, activeWindowPast,
   });
   // What each child of the screen is handed, one builder each beside the component it feeds (`components/map/`).
   const canvasProps = buildMapCanvasProps({
-    field, night, marks, ratings, camera, frame, tideUpsell, selectionActions, isAuroraMode, isAstroMode, isMobile,
+    field, night, marks, ratings, ruledOutSpots, camera, frame, tideUpsell, selectionActions, isAuroraMode, isAstroMode,
+    isMobile,
     askActive, panelShown, placePanelOpen, homeGeo, ringsEnabled, zoom, jumpFitOverride, keepViewMark,
     tideUpsellMoveClocks, heat, planHandoff, tappedMark, bounds, activeWindowTier, mapReachMeasured,
     selectedLocationName, onSelectAskPick, handleSelectAskPick, mapEventLabel, ratingWords, bigSeasChips, chromeTlNonce,
@@ -1241,6 +1245,7 @@ function MapView(props) {
           region={{
             row: panelRegionRow,
             points: panelPoints,
+            ruledOut: panelRuledOutSpots,
             driveMap: activeDriveMap,
             scoreIndex,
             tideIndex: mapTideIndex,

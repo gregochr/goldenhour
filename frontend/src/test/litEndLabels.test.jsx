@@ -17,7 +17,6 @@ vi.mock('../context/FavouritesContext.jsx', () => ({
 }));
 
 import { LocationChip } from '../components/map/MapLabelChips.jsx';
-import { StoodLabel } from '../components/map/MapLabelItems.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
 import { composite, contrast } from './colourContrast.js';
 import { hexToken, ISLAND, tokenValue } from './themeCss.js';
@@ -80,21 +79,14 @@ describe('a rating picks the label style', () => {
     expect(cross).toHaveClass('wf-plabel-mark');
   });
 
-  it('a ruled-out place wears the Poor mark and its cause words', () => {
-    render(
-      <StoodLabel
-        place={{ name: 'Tynemouth', reason: 'LOW_VISIBILITY' }}
-        refCallback={() => {}}
-        style={{}}
-        onPress={() => {}}
-      />,
-    );
-    const stood = screen.getByTestId('map-label-stood');
+  it.each([true, false])('a ruled-out place wears the Poor mark, with no star or cause (words %s)', (words) => {
+    draw({ rating: null, ruledOut: true }, { words });
 
-    expect(stood).toHaveClass('wf-plabel', 'wf-maplab-stood');
-    expect(stood).toHaveAttribute('data-mark', 'poor');
-    expect(stood.firstElementChild).toHaveClass('wf-plabel-mark');
-    expect(stood).toHaveTextContent('Poor · visibility');
+    expect(label()).toHaveAttribute('data-mark', 'poor');
+    expect(label().firstElementChild).toHaveClass('wf-plabel-mark');
+    expect(label()).toHaveAccessibleName('Bamburgh, Poor');
+    expect(label()).not.toHaveAttribute('data-rating');
+    expect(label()).toHaveTextContent(/^Bamburgh\s*$/);
   });
 });
 
@@ -351,8 +343,8 @@ describe.each(['dark', 'light'])('every name reads at 4.5:1 on its plate (%s)', 
   const page = token('bg');
   /**
    * Name ink token, its plate (null for the see-through plate: the page at .84 over the heat field) and the strengths it
-   * is drawn at. A tide miss draws the whole label at .72, and gives every quiet name the stronger ink; a stood-down
-   * place carries no tide fact.
+   * is drawn at. A tide miss draws the whole label at .72, and gives every quiet name the stronger ink; a ruled-out
+   * place reads as a rated Poor.
    */
   const PLATES = {
     poor: ['rate-name-poor', null, [1]],
@@ -365,7 +357,6 @@ describe.each(['dark', 'light'])('every name reads at 4.5:1 on its plate (%s)', 
     'not rated': ['rate-name-poor', null, [1]],
     'not rated or outside, tide miss': ['rate-name-maybe', null, [0.72]],
     outside: ['rate-name-poor', null, [1]],
-    stood: ['rate-name-poor', null, [1]],
   };
 
   it.each(Object.entries(PLATES))('%s, over every ramp stop', (_, [ink, plate, strengths]) => {

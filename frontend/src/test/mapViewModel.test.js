@@ -132,8 +132,6 @@ function groundArgs(overrides = {}) {
     heat: { spots: [spotA, spotB, spotC], windowStates: new Map([['w1', entry]]) },
     heatSpotPool: null,
     focusLensNames: null,
-    regionVerdictIndex: new Map(),
-    date: DATE,
     eventType: 'SUNSET',
     ...overrides,
   };
@@ -170,13 +168,13 @@ describe('standGroundFor', () => {
     expect(standGroundFor(groundArgs({ heat }))).toBe(NO_STAND_GROUND);
   });
 
-  it('names the weather-stood places and the region that stood down whole', () => {
+  it('names the weather-stood places', () => {
     const args = groundArgs();
     const ground = standGroundFor(args);
     const entry = args.heat.windowStates.get('w1');
     expect(ground.entry).toBe(entry);
     expect(ground.stood).toEqual(entry.stood);
-    expect(ground.regions).toEqual([{ rid: 'north', cause: 'cloud', points: entry.stood }]);
+    expect(ground).not.toHaveProperty('regions');
   });
 
   it('drops a tide-stood place from the stood list', () => {
@@ -191,7 +189,6 @@ describe('standGroundFor', () => {
     const ground = standGroundFor(groundArgs({ heat }));
     expect(ground.entry).toBe(entry);
     expect(ground.stood).toBe(EMPTY_POINTS);
-    expect(ground.regions).toBe(EMPTY_POINTS);
   });
 
   it('holds the stood points to the dark-sky pool', () => {
@@ -199,12 +196,10 @@ describe('standGroundFor', () => {
     expect(ground.stood.map((p) => p.key)).toEqual(['#1']);
   });
 
-  it('holds the stood points and the region spots to the door lens', () => {
+  it('holds the stood points to the door lens', () => {
     const args = groundArgs({ focusLensNames: new Set(['Bamburgh']) });
-    const ground = standGroundFor(args);
     const stoodB = args.heat.windowStates.get('w1').stood[1];
-    expect(ground.stood).toEqual([stoodB]);
-    expect(ground.regions).toEqual([{ rid: 'north', cause: 'cloud', points: [stoodB] }]);
+    expect(standGroundFor(args).stood).toEqual([stoodB]);
   });
 
   it('intersects the dark-sky pool with the door lens', () => {
@@ -214,27 +209,13 @@ describe('standGroundFor', () => {
     expect(ground.stood.map((p) => p.key)).toEqual(['#1']);
   });
 
-  it('falls back to an empty pool when the heat roster has no spots', () => {
+  it('keeps every stood point when the heat roster has no spots and no pool is asked for', () => {
     const args = groundArgs();
     args.heat.spots = undefined;
-    expect(standGroundFor(args).regions).toEqual([{ rid: 'north', cause: 'cloud', points: args.heat.windowStates.get('w1').stood }]);
+    expect(standGroundFor(args).stood.map((p) => p.key)).toEqual(['#1', '#2']);
   });
 
-  it('withholds a region the served verdict gives a mean for, on a served window', () => {
-    const regionVerdictIndex = new Map([[`${DATE}|SUNSET|north`, { meanRating: 3 }]]);
-    expect(standGroundFor(groundArgs({ regionVerdictIndex })).regions).toEqual([]);
-  });
 
-  it('ignores the served mean on a past window', () => {
-    const regionVerdictIndex = new Map([[`${DATE}|SUNSET|north`, { meanRating: 3 }]]);
-    const ground = standGroundFor(groundArgs({ regionVerdictIndex, heatWindow: { key: 'w1', past: true } }));
-    expect(ground.regions.map((r) => r.rid)).toEqual(['north']);
-  });
-
-  it('keys the served mean by the window event', () => {
-    const regionVerdictIndex = new Map([[`${DATE}|SUNRISE|north`, { meanRating: 3 }]]);
-    expect(standGroundFor(groundArgs({ regionVerdictIndex })).regions.map((r) => r.rid)).toEqual(['north']);
-  });
 });
 
 // ── buildSpot ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -271,6 +252,7 @@ describe('buildSpot', () => {
       rid: 'North East',
       rating: 4,
       gated: false,
+      ruledOut: false,
       bortleClass: 3,
       driveMinutes: 35,
       onTheLight: true,
@@ -289,10 +271,16 @@ describe('buildSpot', () => {
 
   it('lists the spot fields in the order the label layers have always read them', () => {
     expect(Object.keys(buildSpot(spotArgs()))).toEqual([
-      'id', 'name', 'lat', 'lng', 'rid', 'rating', 'gated', 'bortleClass', 'driveMinutes', 'onTheLight',
+      'id', 'name', 'lat', 'lng', 'rid', 'rating', 'gated', 'ruledOut', 'bortleClass', 'driveMinutes', 'onTheLight',
       'nearestSolarOffsetPhrase', 'tideTypes', 'coastal', 'tideTier', 'tideShortfall', 'tideState', 'tideTimed', 'tideAssessed',
       'tideFitPhrase', 'myRating',
     ]);
+  });
+
+  it('marks a ruled-out place, with no rating, only when it is told it is one', () => {
+    const spot = buildSpot(spotArgs({ rating: null, ruledOut: true }));
+    expect([spot.ruledOut, spot.rating]).toEqual([true, null]);
+    expect(buildSpot(spotArgs({ ruledOut: 'yes' })).ruledOut).toBe(false);
   });
 
   it('carries null for a missing id, empty string for a missing region and null for a missing Bortle class', () => {
@@ -339,6 +327,7 @@ describe('buildSpot', () => {
       rid: 'North East',
       rating: 4,
       gated: false,
+      ruledOut: false,
       bortleClass: 3,
       driveMinutes: 35,
       onTheLight: true,
@@ -939,14 +928,13 @@ describe('the shared empties', () => {
     expect(fresh.EMPTY_POINTS).toEqual([]);
     expect(fresh.EMPTY_POINTS).not.toBe(EMPTY_POINTS);
     expect(fresh.NO_STAND_GROUND.stood).toBe(fresh.EMPTY_POINTS);
-    expect(fresh.NO_STAND_GROUND.regions).toBe(fresh.EMPTY_POINTS);
     const ground = fresh.standGroundFor({ isAstroMode: true });
     expect(ground).toBe(fresh.NO_STAND_GROUND);
     expect(ground.stood).toBe(fresh.EMPTY_POINTS);
   });
 
   it('shares one frozen empty stand-down ground', () => {
-    expect(NO_STAND_GROUND).toEqual({ stood: [], regions: [], entry: null });
+    expect(NO_STAND_GROUND).toEqual({ stood: [], entry: null });
     expect(Object.isFrozen(NO_STAND_GROUND)).toBe(true);
   });
 });

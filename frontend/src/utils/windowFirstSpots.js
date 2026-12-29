@@ -1,5 +1,6 @@
 import { isFarSpot } from './reachLens.js';
 import { BADGE_INK_DARK, BADGE_INK_LIGHT } from './palette.js';
+import { filterRankOf } from './standDown.js';
 
 /**
  * The spots in a shooting window — the spot sheet's descriptors, their ordering, and the badge.
@@ -112,8 +113,9 @@ export function compareSpots(a, b) {
   // Outside the reader's sub-regions (S5b-1): a gated place has no star to rank by, and sorts after every place
   // the reader holds, whatever its name. Absent on every Pro, Admin and flag-off spot, so their order is as it was.
   if (Boolean(a.gated) !== Boolean(b.gated)) return a.gated ? 1 : -1;
-  const ratingA = a.rating ?? -Infinity;
-  const ratingB = b.rating ?? -Infinity;
+  // A place the weather ruled out sorts with the Poor places, by drive time (it has no rating).
+  const ratingA = filterRankOf(a.rating, a.ruledOut) ?? -Infinity;
+  const ratingB = filterRankOf(b.rating, b.ruledOut) ?? -Infinity;
   if (ratingA !== ratingB) return ratingB - ratingA;
   const driveA = a.driveMinutes ?? Infinity;
   const driveB = b.driveMinutes ?? Infinity;
@@ -135,7 +137,7 @@ export function compareSpots(a, b) {
  */
 export function spotOrderStatement(spots) {
   const keys = [];
-  if (spots.some((s) => s.rating != null)) keys.push('rating');
+  if (spots.some((s) => filterRankOf(s.rating, s.ruledOut) != null)) keys.push('rating');
   if (spots.some((s) => s.driveMinutes != null)) keys.push('drive time');
   return keys.length === 0 ? 'Listed alphabetically.' : `Ranked by ${keys.join(', then ')}.`;
 }

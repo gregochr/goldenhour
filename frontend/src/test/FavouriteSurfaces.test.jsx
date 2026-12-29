@@ -163,6 +163,15 @@ describe('the mark on a popup spot card', () => {
     expect(badge).not.toHaveAttribute('style');
   });
 
+  it('badges a ruled-out place "Poor" in the grey a rated Poor wears', () => {
+    const spot = { ...SPOT, rating: null, ruledOut: true };
+    render(withFavourites(<WindowSpotCard spot={spot} typeLabels={[]} onOpen={vi.fn()} />, { places: [] }));
+    const badge = screen.getByTestId('window-spot-rating');
+    expect(badge).toHaveAttribute('data-mark', 'poor');
+    expect(badge).toHaveTextContent(/^Poor$/);
+    expect(badge).not.toHaveAttribute('style');
+  });
+
   it.each([null, 0, 6, 2.5])('draws no badge for a rating of %s', (rating) => {
     render(withFavourites(<WindowSpotCard spot={{ ...SPOT, rating }} typeLabels={[]} onOpen={vi.fn()} />, { places: [] }));
     expect(screen.queryByTestId('window-spot-rating')).toBeNull();

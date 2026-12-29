@@ -77,30 +77,11 @@ RatingRow.propTypes = {
   children: PropTypes.node,
 };
 
-/** The ruled-out toggle's tooltip: what it would do, or why it cannot. */
-function standDownTitle(hasStandDown, showStandDown) {
-  if (!hasStandDown) return 'No ruled out locations in view';
-  if (showStandDown) return 'Hide ruled out locations';
-  return 'Show ruled out locations';
-}
-
-/** The Admin's two state toggles: ruled out locations, and locations with no evaluation. */
-function AdminStates({
-  showStandDown, onToggleStandDown, hasStandDown, showUnrated, onToggleUnrated, hasUnrated,
-}) {
+/** The Admin's one state toggle: locations with no evaluation. */
+function AdminStates({ showUnrated, onToggleUnrated, hasUnrated }) {
   return (
     <div className="wf-filters-admin-row">
       <span className="wf-filters-admin-tag">Admin</span>
-      <button
-        type="button"
-        onClick={onToggleStandDown}
-        disabled={!hasStandDown}
-        data-testid="star-filter-standdown"
-        title={standDownTitle(hasStandDown, showStandDown)}
-        className={`wf-filters-chip-btn${showStandDown ? ' on' : ''}${hasStandDown ? '' : ' disabled'}`}
-      >
-        &mdash; ruled out
-      </button>
       <button
         type="button"
         onClick={onToggleUnrated}
@@ -121,9 +102,6 @@ function AdminStates({
 }
 
 AdminStates.propTypes = {
-  showStandDown: PropTypes.bool,
-  onToggleStandDown: PropTypes.func,
-  hasStandDown: PropTypes.bool,
   showUnrated: PropTypes.bool,
   onToggleUnrated: PropTypes.func,
   hasUnrated: PropTypes.bool,
@@ -425,9 +403,6 @@ export default function FiltersRows({
       <RatingRow minStars={rows.minStars} onSelectMinStars={rows.onSelectMinStars} words={rows.words} eventType={rows.eventType} ramp={rows.ramp}>
         {rows.showAdminRow && (
           <AdminStates
-            showStandDown={rows.showStandDown}
-            onToggleStandDown={rows.onToggleStandDown}
-            hasStandDown={rows.hasStandDown}
             showUnrated={rows.showUnrated}
             onToggleUnrated={rows.onToggleUnrated}
             hasUnrated={rows.hasUnrated}

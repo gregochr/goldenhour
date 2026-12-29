@@ -54,7 +54,7 @@ export function useMapDates({ heat, forecastDates, pastSolarWindows, eventType, 
    *
    * <p>Memoised rather than rebuilt per render — unlike {@code useMapEventRows}' {@code mapEvents}, whose cost is one
    * pass over a few tens of rows, this is asked once per location on each of five separate passes
-   * ({@code hasStandDown}, {@code hasUnrated}, {@code visibleLocations}, {@code scopedRatedCount},
+   * ({@code hasUnrated}, {@code visibleLocations}, {@code scopedRatedCount},
    * {@code labelSpots}), and a new identity every render would additionally re-run all five of
    * those memos.
    *

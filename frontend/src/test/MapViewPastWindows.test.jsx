@@ -328,23 +328,23 @@ describe('ratings on a past window read the forecast row ALONE', () => {
       forecastDates: [YESTERDAY, TODAY],
     });
 
-    // Stood down → hidden behind the stand-down toggle; with the briefing consulted they would be
+    // Ruled out → hidden by the rating floor; with the briefing consulted they would be
     // two rated 4★ spots instead.
     expect(labelSpotsSeen.last).toEqual([]);
   });
 
-  it('draws the forecast-triaged past places once the stand-down toggle is pressed', async () => {
+  it('draws the forecast-triaged past places under Any, ruled out by the forecast row', async () => {
+    localStorage.setItem('mapFilterMinStars', '1');
     await renderMap({
       locations: makeLocations({
-        [YESTERDAY]: { sunset: sunset(YESTERDAY, { rating: null, triageReason: 'Overcast' }) },
+        [YESTERDAY]: { sunset: sunset(YESTERDAY, { rating: null, triageReason: 'HIGH_CLOUD' }) },
       }),
       briefingScores: briefingFor(YESTERDAY, 4),
       date: YESTERDAY,
       forecastDates: [YESTERDAY, TODAY],
     });
-    fireEvent.click(screen.getByTestId('wf-filters-chip'));
-    fireEvent.click(screen.getByTestId('star-filter-standdown'));
     expect(labelSpotsSeen.last).toHaveLength(2);
+    expect(labelSpotsSeen.last.every((spot) => spot.ruledOut === true && spot.rating == null)).toBe(true);
   });
 
   it('control: the same pair on a served window is NOT a stand-down (the briefing\'s rating wins)', async () => {

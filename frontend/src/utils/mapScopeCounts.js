@@ -59,7 +59,7 @@ export function buildScopeCounts({
 /** The counts the legend popover's footer (and the phone's hidden line) say: "N of M shown" and its clauses. */
 export function buildLegendCountsProps({
   activeMapEvent, bigSeasChips, filterActiveCountWithDoor, noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
-  countsSecondLine,
+  countsSecondLine, hiddenPoorCount, activeWindowPast,
 }) {
   return {
     activeMapEvent,
@@ -67,6 +67,8 @@ export function buildLegendCountsProps({
     filterActiveCount: filterActiveCountWithDoor,
     counts: {
       noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
+      // A past window speaks stars, so it names no hidden "Poor" places (stood-down-is-poor-plan.md P6).
+      hiddenPoorCount: activeWindowPast ? 0 : hiddenPoorCount,
     },
     secondLine: countsSecondLine,
   };

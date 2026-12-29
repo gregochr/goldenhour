@@ -5,6 +5,7 @@ import { departureWithDay } from '../utils/locationSheet.js';
 import { isBadgeRating } from '../utils/windowFirstSpots.js';
 import { ratingFace } from '../utils/ratingFace.js';
 import RatingText from './map/RatingText.jsx';
+import { RULED_OUT_FACE, filterRankOf } from '../utils/standDown.js';
 import { FavouriteMark, useIsStarredPlace } from './shared/FavouriteToggle.jsx';
 import Facts from './shared/Facts.jsx';
 
@@ -37,8 +38,9 @@ function SpotHead({
           className="wf-spot-rating flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
         >
           {/* The sheet lists a sunrise or sunset window still to come (a past one has no card), so its rating is
-              always a word, filled as the place card's pill is. */}
-          <RatingText rating={badge} />
+              always a word, filled as the place card's pill is. A place the weather ruled out has no rating: the word
+              "Poor", in the badge a rated Poor wears. */}
+          {spot.ruledOut ? RULED_OUT_FACE.word : <RatingText rating={badge} />}
         </span>
       )}
     </span>
@@ -50,6 +52,7 @@ SpotHead.propTypes = {
     locationId: PropTypes.number,
     locationName: PropTypes.string.isRequired,
     rating: PropTypes.number,
+    ruledOut: PropTypes.bool,
   }).isRequired,
   bookmarked: PropTypes.bool.isRequired,
   outside: PropTypes.bool.isRequired,
@@ -116,7 +119,7 @@ export default function WindowSpotCard({
   const bookmarked = useIsStarredPlace(spot.locationId);
   // Outside the reader's sub-regions (S5b-1): no star, no badge, no unrated word — only where the place lies.
   const outside = spot.gated === true;
-  const badge = outside ? null : spot.rating;
+  const badge = outside ? null : filterRankOf(spot.rating, spot.ruledOut);
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
   const leave = departureWithDay(spot.solarEventTime, spot.driveMinutes, spot.walkMinutes);
   // The region and the types share one line and one separator, so a spot with no region still

@@ -4,7 +4,8 @@ import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { regionStatSegments, PANEL_STAR_FLOOR } from '../../utils/mapDrilldown.js';
 import RatingText from './RatingText.jsx';
-import VerdictMark from '../shared/VerdictMark.jsx';
+import VerdictMark, { RuledOutMark } from '../shared/VerdictMark.jsx';
+import { RULED_OUT_FACE } from '../../utils/standDown.js';
 import { speaksWords } from '../../utils/ratingFace.js';
 import { VERDICT_WORDS } from '../../utils/verdictWords.js';
 import { glossLead } from '../../utils/regionGloss.js';
@@ -54,7 +55,9 @@ const REGION_SHAPE = PropTypes.shape({
 const SPOT_SHAPE = PropTypes.shape({
   id: PropTypes.any,
   name: PropTypes.string.isRequired,
-  rating: PropTypes.number.isRequired,
+  /** Null for a place the weather ruled out, which carries {@code ruledOut}. */
+  rating: PropTypes.number,
+  ruledOut: PropTypes.bool,
   driveLabel: PropTypes.string,
   leaveTime: PropTypes.string,
   leaveDayWord: PropTypes.string,
@@ -223,8 +226,19 @@ function SubRegionIntro({ regionName, picks, outsideSlot }) {
   );
 }
 
-/** A place row's rating: its mark and word, or on a past window its swatch and stars. */
-function PlaceRating({ rating, words, ramp }) {
+/** A place row's rating: its mark and word, or on a past window its swatch and stars; "Poor" for a ruled-out one. */
+function PlaceRating({
+  rating, ruledOut, words, ramp,
+}) {
+  if (ruledOut) {
+    return (
+      <span className="wf-win-panel-best wf-reg-stars" data-testid="wf-reg-panel-stars">
+        <RuledOutMark />
+        {' '}
+        {RULED_OUT_FACE.word}
+      </span>
+    );
+  }
   const color = ramp.hex(rating);
   return (
     <span className="wf-win-panel-best wf-reg-stars" data-testid="wf-reg-panel-stars">
@@ -287,7 +301,7 @@ function RegionPlaceRow({ spot, words, ramp, onSelectLocation }) {
         {spot.leaveTime && spot.leaveDayWord ? ` (${spot.leaveDayWord})` : ''}
       </span>
       {' '}
-      <PlaceRating rating={spot.rating} words={words} ramp={ramp} />
+      <PlaceRating rating={spot.rating} ruledOut={spot.ruledOut} words={words} ramp={ramp} />
     </button>
   );
 }
@@ -538,7 +552,8 @@ RegionPanelHead.propTypes = {
 };
 RegionStats.propTypes = { region: REGION_SHAPE.isRequired, picks: PICKS_SHAPE, words: PropTypes.bool.isRequired };
 PlaceRating.propTypes = {
-  rating: PropTypes.number.isRequired,
+  rating: PropTypes.number,
+  ruledOut: PropTypes.bool,
   words: PropTypes.bool.isRequired,
   ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
 };

@@ -1,9 +1,10 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { readMapFilter, writeMapFilter, clearMapFilter } from '../utils/mapFilterStorage.js';
 import { normaliseFloor } from '../utils/ratingFace.js';
 
 const MIN_STARS_KEY = 'mapFilterMinStars';
-const SHOW_STAND_DOWN_KEY = 'mapFilterShowStandDown';
+/** The retired Admin stand-down toggle's saved key, cleared on the first visit after it went. */
+const RETIRED_STAND_DOWN_KEY = 'mapFilterShowStandDown';
 
 /** The rating floor when the reader has chosen none (3★ and above). */
 export const DEFAULT_MIN_STARS = 3;
@@ -17,7 +18,7 @@ function readInitialMinStars() {
 /**
  * The map's reader filters and the two of them that persist: the place-type set, the rating floor
  * (`mapFilterMinStars`, one of the three "this and above" floors, `ratingFace.FLOORS`), the unrated
- * switch, the admin stand-down lens (`mapFilterShowStandDown`, '1' when on) and the dark-sky toggle.
+ * switch and the dark-sky toggle.
  * Owns the state and the storage; the derived memos that read the values stay in `MapView`.
  *
  * @returns {object} The values, the raw setters and the named actions (each pairs a state change with
@@ -27,8 +28,8 @@ export function useMapFilters() {
   const [activeTypeFilters, setActiveTypeFilters] = useState(() => new Set());
   const [minStars, setMinStars] = useState(readInitialMinStars);
   const [showUnrated, setShowUnrated] = useState(false);
-  const [showStandDown, setShowStandDown] = useState(() => readMapFilter(SHOW_STAND_DOWN_KEY) === '1');
   const [darkSkyFilter, setDarkSkyFilter] = useState(false);
+  useEffect(() => { clearMapFilter(RETIRED_STAND_DOWN_KEY); }, []);
 
   /** Sets the floor and persists it. Every way in goes through {@link normaliseFloor}, so a door cannot set a 2 or a 5. */
   const setMinStarsPersisted = useCallback((n) => {
@@ -48,22 +49,6 @@ export function useMapFilters() {
     clearMapFilter(MIN_STARS_KEY);
   }, []);
 
-  /** Flips the stand-down lens; the write or clear happens inside the updater, as it always has. */
-  const toggleShowStandDown = useCallback(() => {
-    setShowStandDown((v) => {
-      const next = !v;
-      if (next) writeMapFilter(SHOW_STAND_DOWN_KEY, '1');
-      else clearMapFilter(SHOW_STAND_DOWN_KEY);
-      return next;
-    });
-  }, []);
-
-  /** Turns the stand-down lens off and forgets the saved choice. */
-  const resetShowStandDown = useCallback(() => {
-    setShowStandDown(false);
-    clearMapFilter(SHOW_STAND_DOWN_KEY);
-  }, []);
-
   /** Flips the unrated switch. */
   const toggleShowUnrated = useCallback(() => {
     setShowUnrated((v) => !v);
@@ -78,7 +63,6 @@ export function useMapFilters() {
     activeTypeFilters,
     minStars,
     showUnrated,
-    showStandDown,
     darkSkyFilter,
     setActiveTypeFilters,
     setShowUnrated,
@@ -86,8 +70,6 @@ export function useMapFilters() {
     setMinStarsPersisted,
     setMinStarsInMemory,
     resetMinStars,
-    toggleShowStandDown,
-    resetShowStandDown,
     toggleShowUnrated,
     toggleDarkSky,
   };

@@ -1,13 +1,11 @@
 /**
  * Edge behaviour of `utils/mapLabels.js`: the hottest-region tie and mean rules, unprojectable
- * centroids, the ring-label frame margins, the chip ordering tie-breaks, the selected/pick handling
- * and the stood-down place budget. Companion to mapLabels.test.js; each case pins an answer the
+ * centroids, the ring-label frame margins, the chip ordering tie-breaks and the selected/pick handling. Companion to mapLabels.test.js; each case pins an answer the
  * happy-path suite never asks for.
  */
 import { describe, it, expect } from 'vitest';
 import {
   chipCandidates, fallbackChipSpots, hottestRegion, regionLabelItems, ringLabelItems,
-  standDownRegionItems, stoodPlaceCandidates,
 } from '../utils/mapLabels.js';
 
 const spot = (name, rid, rating, over = {}) => ({
@@ -71,29 +69,6 @@ describe('regionLabelItems — unprojectable centroids', () => {
   it('keeps a region whose centroid is finite', () => {
     expect(regionLabelItems(one, at(3, 4), 9)).toEqual([{
       key: 'region:North', rid: 'North', x: 3, y: 4, hot: true,
-    }]);
-  });
-});
-
-describe('standDownRegionItems — unprojectable and empty regions', () => {
-  const region = (points) => [{ rid: 'North', cause: 'rain', points }];
-  const pt = { rid: 'North' };
-
-  it('skips a region with no points at all', () => {
-    expect(standDownRegionItems(region([]), () => [1, 2], 9)).toEqual([]);
-  });
-
-  it('skips a region whose centroid x is not finite', () => {
-    expect(standDownRegionItems(region([pt]), () => [NaN, 2], 9)).toEqual([]);
-  });
-
-  it('skips a region whose centroid y is not finite', () => {
-    expect(standDownRegionItems(region([pt]), () => [1, Infinity], 9)).toEqual([]);
-  });
-
-  it('keeps a projectable region', () => {
-    expect(standDownRegionItems(region([pt]), () => [1, 2], 9)).toEqual([{
-      key: 'region:North', rid: 'North', x: 1, y: 2, hot: false, standDown: 'rain',
     }]);
   });
 });
@@ -209,55 +184,5 @@ describe('fallbackChipSpots', () => {
   it('keeps only the suppressed names', () => {
     const spots = [spot('A', 'R1', 5), spot('B', 'R2', 4)];
     expect(names(fallbackChipSpots({ suppressedNames: new Set(['B']), spots, zoom: 9 }))).toEqual(['B']);
-  });
-});
-
-describe('stoodPlaceCandidates — selection and budget', () => {
-  const place = (key, name) => ({
-    key, name, lat: 55, lng: -1.5,
-  });
-  const ALL = { contains: () => true };
-
-  it('lists the selected place once and the rest after it, within a roomy budget', () => {
-    const result = stoodPlaceCandidates({
-      stoodPlaces: [place('#1', 'A'), place('#2', 'B'), place('#3', 'C')],
-      zoom: 12,
-      bounds: ALL,
-      budgetLeft: 5,
-      selectedName: 'B',
-    });
-    expect(names(result)).toEqual(['B', 'A', 'C']);
-  });
-
-  it('lists every place when none is selected', () => {
-    const result = stoodPlaceCandidates({
-      stoodPlaces: [place('#1', 'A'), place('#2', 'B')],
-      zoom: 12,
-      bounds: ALL,
-      budgetLeft: 5,
-    });
-    expect(names(result)).toEqual(['A', 'B']);
-  });
-
-  it('lists a place with no name when nothing is selected', () => {
-    const result = stoodPlaceCandidates({
-      stoodPlaces: [{ key: '#1', name: null, lat: 55, lng: -1.5 }],
-      zoom: 12,
-      bounds: ALL,
-      budgetLeft: 5,
-      selectedName: null,
-    });
-    expect(result.map((p) => p.key)).toEqual(['#1']);
-  });
-
-  it('selects nothing when no name is asked for, even for a place with no name', () => {
-    const result = stoodPlaceCandidates({
-      stoodPlaces: [{ key: '#1', name: null, lat: 55, lng: -1.5 }],
-      zoom: 5,
-      bounds: ALL,
-      budgetLeft: 5,
-      selectedName: null,
-    });
-    expect(result).toEqual([]);
   });
 });

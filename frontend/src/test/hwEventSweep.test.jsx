@@ -520,16 +520,14 @@ describe('hwEventSweep: no heat, no stand-down, no fetch, no light-window chrome
     expect(screen.queryByTestId('wf-map-counts-rated')).toBeNull();
   });
 
-  it('the admin "unknown" and stand-down toggles are not actionable on the row (control: both are on the sunset)', async () => {
+  it('the admin "unknown" toggle is not actionable on the row (control: it is on the sunset)', async () => {
     mockRole = 'ADMIN';
     await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
     await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-chip')); });
     expect(screen.getByTestId('star-filter-unrated')).not.toBeDisabled();
-    expect(screen.getByTestId('star-filter-standdown')).not.toBeDisabled();
     await choose(HW_ID);
     await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-chip')); });
     expect(screen.getByTestId('star-filter-unrated')).toBeDisabled();
-    expect(screen.getByTestId('star-filter-standdown')).toBeDisabled();
   });
 
   it('Bamburgh is among the spots (rated 5 on the sunset), so "no stars" is not just "no spots"', async () => {

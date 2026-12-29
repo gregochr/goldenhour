@@ -212,7 +212,7 @@ export function useMapWindowResets({
     void (async () => {
       setEventType(land ? next.eventType : fallback);
       // ⚠️ No reader asked for this change, so it leaves what the reader set alone — an owner
-      // decision. The rating floor and the stand-down lens keep their values and their saved
+      // decision. The rating floor keeps its value and its saved
       // copies, and the subject, drive-time and dark-sky filters stand; only the admin "unknown"
       // lens and the kept-local night reset. It used to set the floor to `null` and clear the saved
       // one. `null` meant "no floor" when that was written (a5a23f2e), but since 7618a02c the floor
@@ -417,8 +417,8 @@ export function useMapRowWriters({
    * <p>Filters reset only when the KIND actually changes — the same condition
    * the removed {@code ForecastTypeSelector}'s {@code onChange} reset unconditionally on, since
    * every one of its presses IS a kind change. Stepping between two dates of the same kind (the
-   * old {@code DateStrip}'s entire job) must not silently clear a star floor or the stand-down/
-   * unknown toggles the reader only just set.
+   * old {@code DateStrip}'s entire job) must not silently clear a star floor or the
+   * unknown toggle the reader only just set.
    */
   function selectEvRow(row, options) {
     // The reader's own press: it overtakes any Ask choice made before it.
@@ -449,7 +449,6 @@ export function useMapRowWriters({
     if (typeChanged && !keepFilters) {
       filters.resetMinStars();
       setShowUnrated(false);
-      filters.resetShowStandDown();
     }
     // ⚠️ <b>`App`'s own acceptance rule, stated on the row — never a looser one.</b>
     // `localNightDate` exists for "a row whose date `App` would reject", and `App` rejects a date
