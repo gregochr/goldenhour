@@ -282,6 +282,46 @@ class LocationRepositoryTest {
     }
 
     @Test
+    @DisplayName("updateSurfaceHeight writes only the height and its coordinates; a stale save cannot rewrite them")
+    void updateSurfaceHeight_isColumnScoped() {
+        LocationEntity saved = repository.save(buildLocation("Helvellyn", 54.527, -3.016));
+        entityManager.flush();
+        entityManager.clear();
+        LocationEntity stale = repository.findById(saved.getId()).orElseThrow();
+        entityManager.clear();
+
+        assertThat(repository.updateSurfaceHeight(saved.getId(), 54.527, -3.016, 913.0)).isEqualTo(1);
+        stale.setName("Helvellyn Summit");
+        stale.setSurfaceHeightMetres(1.0);
+        stale.setSurfaceHeightLat(2.0);
+        stale.setSurfaceHeightLon(3.0);
+        repository.save(stale);
+        entityManager.flush();
+
+        LocationEntity found = reload(saved.getId());
+        assertThat(found.getName()).isEqualTo("Helvellyn Summit");
+        assertThat(found.getSurfaceHeightMetres()).isEqualTo(913.0);
+        assertThat(found.getSurfaceHeightLat()).isEqualTo(54.527);
+        assertThat(found.getSurfaceHeightLon()).isEqualTo(-3.016);
+        assertThat(found.getElevationMetres()).isNull();
+    }
+
+    @Test
+    @DisplayName("updateSurfaceHeight writes nothing once the place has moved from the coordinates looked up")
+    void updateSurfaceHeight_refusesAMovedPlace() {
+        LocationEntity saved = repository.save(buildLocation("Helvellyn", 54.527, -3.016));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(repository.updateSurfaceHeight(saved.getId(), 54.5, -3.016, 913.0)).isZero();
+        assertThat(repository.updateSurfaceHeight(saved.getId(), 54.527, -3.0, 913.0)).isZero();
+
+        LocationEntity found = reload(saved.getId());
+        assertThat(found.getSurfaceHeightMetres()).isNull();
+        assertThat(found.getSurfaceHeightLat()).isNull();
+    }
+
+    @Test
     @DisplayName("updateSkyBrightness writes only the SQM and Bortle class")
     void updateSkyBrightness_doesNotRewriteOtherColumns() {
         LocationEntity saved = repository.save(buildLocation("Bamburgh Castle", 55.6090, -1.7099));

@@ -69,6 +69,33 @@ class LocationControllerTest extends AbstractControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("the stored surface height is in neither the roster nor a saved-location response")
+    void surfaceHeightIsNeverServed() throws Exception {
+        LocationEntity entity = buildEntity(1L, "Ambleside", 54.43, -2.96);
+        entity.setSurfaceHeightMetres(94.6);
+        entity.setSurfaceHeightLat(54.43);
+        entity.setSurfaceHeightLon(-2.96);
+        when(locationService.findAll()).thenReturn(List.of(entity));
+        when(locationService.add(any(AddLocationRequest.class))).thenReturn(entity);
+
+        mockMvc.perform(get("/api/locations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Ambleside"))
+                .andExpect(jsonPath("$[0].surfaceHeightMetres").doesNotExist())
+                .andExpect(jsonPath("$[0].surfaceHeightLat").doesNotExist())
+                .andExpect(jsonPath("$[0].surfaceHeightLon").doesNotExist());
+        mockMvc.perform(post("/api/locations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Ambleside\",\"lat\":54.43,\"lon\":-2.96}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Ambleside"))
+                .andExpect(jsonPath("$.surfaceHeightMetres").doesNotExist())
+                .andExpect(jsonPath("$.surfaceHeightLat").doesNotExist())
+                .andExpect(jsonPath("$.surfaceHeightLon").doesNotExist());
+    }
+
+    @Test
     @WithMockUser
     @DisplayName("GET /api/locations returns 200 with empty list when no locations exist")
     void getLocations_noLocations_returnsEmptyList() throws Exception {

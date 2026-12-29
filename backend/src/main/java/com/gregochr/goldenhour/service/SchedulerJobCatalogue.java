@@ -432,7 +432,7 @@ public final class SchedulerJobCatalogue {
                 "Works out how much snow is lying at each place, and on each of the reviewed fell summits, from "
                         + "its own last seven days of weather, for the next five sunrises and sunsets. The snow "
                         + "topics read these figures. Open-Meteo only, no Claude.",
-                "Three times a day, the middle run half an hour after the afternoon refresh because both share "
+                "Run after the forecast runs, at the times set here, and kept clear of them because they share "
                         + "Open-Meteo's rate limit."));
     }
 
