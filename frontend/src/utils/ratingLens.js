@@ -35,6 +35,7 @@
  * coercion is the one §5e caught rendering {@code ☆☆☆☆☆} for an unrated spot.
  */
 import { FLOORS, floorLabel, normaliseFloor } from './ratingFace.js';
+import { filterRankOf } from './standDown.js';
 
 /** The floor that floors nothing. Its own id, so a stored value can name it. */
 export const ANY_RATING_ID = 'any';
@@ -124,7 +125,10 @@ export function writeStoredRatingFloorId(floorId) {
  */
 export function gateSpotsByRating(spots, minRating) {
   if (minRating == null) return spots;
-  return spots.filter((spot) => spot.rating != null && spot.rating >= minRating);
+  return spots.filter((spot) => {
+    const rank = filterRankOf(spot.rating, spot.ruledOut);
+    return rank != null && rank >= minRating;
+  });
 }
 
 /*

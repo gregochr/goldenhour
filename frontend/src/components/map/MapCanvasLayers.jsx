@@ -165,8 +165,7 @@ function LabelsLayer({
       <Suspense fallback={null}>
         <MapLabels
           spots={labels.spots}
-          standRegions={labels.standRegions}
-          stoodPlaces={labels.stoodPlaces}
+          ruledOutSpots={labels.ruledOutSpots}
           markOnlySpots={labels.markOnlySpots}
           homeCoords={homeGeo}
           rings={ringsEnabled}
@@ -201,8 +200,7 @@ function LabelsLayer({
 LabelsLayer.propTypes = {
   labels: PropTypes.shape({
     spots: PropTypes.any,
-    standRegions: PropTypes.any,
-    stoodPlaces: PropTypes.any,
+    ruledOutSpots: PropTypes.any,
     markOnlySpots: PropTypes.any,
     reachMeasured: PropTypes.any,
     selectedName: PropTypes.string,

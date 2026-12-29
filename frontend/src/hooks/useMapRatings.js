@@ -1,15 +1,14 @@
 /**
- * What the Map reads about each place in the window on screen: whether the window has rows, stand-downs, ratings, the
+ * What the Map reads about each place in the window on screen: whether the window has rows, ratings, the places the weather ruled out, the
  * tide on the light and the eclipse line.
  */
 import { useCallback, useMemo } from 'react';
-import { lookupBriefingScore } from '../utils/briefingScoreIndex.js';
 import { lookupForWindow } from '../utils/locationSheet.js';
 import { isWildlifeOnly } from '../utils/locationTypes.js';
 import { anySolarRow, HIGH_WATER } from '../utils/mapEvents.js';
-import { NO_STOOD_PLACES } from '../utils/mapViewConstants.js';
 import { ratingForLocation } from '../utils/mapViewModel.js';
-import { resolveStandDown } from '../utils/standDown.js';
+import { isRuledOutWindow } from '../utils/placeCard.js';
+import { isGatedIn } from '../utils/pickScope.js';
 
 /** Whether the window on screen has a forecast row, and whether any solar row is served. */
 function useSolarWindow({
@@ -25,10 +24,10 @@ function useSolarWindow({
    * question {@code MapCallout}'s own {@code activeMapEvent} gate asks.
    *
    * <p>⚠️ <b>Solar-only, enforced HERE rather than trusted at each call site.</b> The rating
-   * accessor returns before the gate for ASTRO and AURORA, but the stand-down accessor early-returns
-   * for AURORA alone — so an astro night reached {@code solarRowExists(date, 'ASTRO')}, a key
+   * accessor returns before the gate for ASTRO and AURORA, but a caller that returned early for AURORA
+   * alone would let an astro night reach {@code solarRowExists(date, 'ASTRO')}, a key
    * {@code served} can never hold, leaving a night judged by the SOLAR domain arm. It could only
-   * suppress, never invent, and the slot it suppressed was already that day's sunset triage; but
+   * suppress, never invent; but
    * {@code solarRowPredicate} documents itself as solar-only, and a category error that reads as
    * deliberate is worse than one that reads as a bug. Answering {@code true} for any non-solar
    * event makes the scope true at the boundary instead of asking every caller to remember it —
@@ -55,75 +54,32 @@ function useSolarWindow({
   };
 }
 
-/** The weather stand-down of a place, and the places the hatch names. */
-function useStandDownPlaces({
-  eventType, date, briefingScoreIndex, solarWindowOnScreen, activeWindowPast, standGround, locations,
-  driveMinutesFor,
+
+/**
+ * The places the weather ruled out on the window on screen (stood-down-is-poor-plan.md C2): the one helper behind
+ * the {@code ruledOut} flag every Map reader carries. Sunrise and sunset only (a night never is), a place with no
+ * rating, never a wildlife hide and never a place outside the reader's sub-regions; the test itself is
+ * {@code placeCard.isRuledOutWindow}, the place card's own, so the map and the card cannot disagree.
+ */
+function useRuledOutPlaces({
+  eventType, date, scoreIndex, solarWindowOnScreen, activeWindowPast, activeStates, getRatingForLocation, locations,
 }) {
-  /** True when this location's forecast for the current event was triaged (stand-down). */
-  const isStandDownLocation = useCallback((loc) => {
-    if (eventType === 'AURORA' || eventType === HIGH_WATER) return false;
-    const types = loc.locationType ?? [];
-    const isPureWildlife = isWildlifeOnly(types);
-    if (isPureWildlife) return false;
-    // Same gate as the rating below, and for the same reason: "this window was triaged" is a
-    // claim about a window, so a window the EV list has no row for has no triage to report
-    // either. Without it a stand-down pin outlived the forecast whose stars had gone.
-    if (!solarWindowOnScreen()) return false;
-    // A PAST window reads the forecast row ALONE (outcome-rating-plan.md §2 #2): the briefing score
-    // index serves the latest result, which for a passed slot may be one that landed after the
-    // event, while the forecast rows for a passed slot are served as of it.
-    const briefingScore = activeWindowPast
-      ? null : lookupBriefingScore(briefingScoreIndex, loc.name, date, eventType);
-    const dayData = loc.forecastsByDate.get(date);
-    const solarType = eventType === 'SUNRISE' ? 'sunrise' : 'sunset';
-    const forecast = dayData?.[solarType];
-    return resolveStandDown(briefingScore, forecast);
-  }, [eventType, date, briefingScoreIndex, solarWindowOnScreen, activeWindowPast]);
+  const isRuledOutLocation = useCallback((loc) => {
+    if (eventType !== 'SUNRISE' && eventType !== 'SUNSET') return false;
+    if (isWildlifeOnly(loc.locationType ?? []) || isGatedIn(activeStates, loc)) return false;
+    // Same gate as the rating: a window the EV list has no row for has no stand-down to report either.
+    if (!solarWindowOnScreen() || getRatingForLocation(loc) != null) return false;
+    return isRuledOutWindow(
+      { date, eventType, past: activeWindowPast },
+      loc,
+      lookupForWindow(scoreIndex, loc.id, loc.name, date, eventType),
+    );
+  }, [eventType, date, scoreIndex, activeWindowPast, activeStates, solarWindowOnScreen, getRatingForLocation]);
 
-  /**
-   * The weather-stood places the map NAMES from zoom 11.2 (stood-down-place-labels-plan.md): the list the
-   * hatch paints ({@code standGround.stood}), kept only where {@link isStandDownLocation} agrees (the hatch
-   * reads briefing score rows alone, the callout lets a forecast-row rating win, so a place rated 1-2 stars
-   * in the forecast row is never labelled "stood down" over a callout that rates it), joined to its drive
-   * time and pre-sorted by it (unknown last, then name) as the placer's priority. A filter, join and sort
-   * over served state: nothing here rates or thresholds. Memoised so {@code MapLabels} sees a stable
-   * identity; empty is one frozen constant. (A separate memo from {@code standGround}, which {@code MapView}
-   * builds before {@link isStandDownLocation} exists and so cannot call it.)
-   */
-  const stoodPlaces = useMemo(() => {
-    const stood = standGround.stood;
-    if (!stood || stood.length === 0) return NO_STOOD_PLACES;
-    const byId = new Map();
-    const byName = new Map();
-    for (const loc of locations) {
-      byId.set(loc.id, loc);
-      byName.set(loc.name, loc);
-    }
-    const places = [];
-    for (const point of stood) {
-      const loc = (point.id == null ? undefined : byId.get(point.id)) ?? byName.get(point.name);
-      if (!loc || !isStandDownLocation(loc)) continue;
-      const mins = driveMinutesFor(loc.id);
-      places.push({
-        key: point.key,
-        // The location's own name (what `selectMapLocation` and the chips key on), not the heat spot's.
-        name: loc.name,
-        reason: point.reason ?? null,
-        lat: point.lat,
-        lng: point.lng,
-        driveMinutes: Number.isFinite(mins) ? mins : null,
-      });
-    }
-    if (places.length === 0) return NO_STOOD_PLACES;
-    const minutes = (p) => (p.driveMinutes ?? Infinity);
-    places.sort((a, b) => (minutes(a) === minutes(b) ? a.name.localeCompare(b.name) : minutes(a) - minutes(b)));
-    return places;
-  }, [standGround, locations, isStandDownLocation, driveMinutesFor]);
+  /** Every ruled-out place in the catalogue, whatever the filters: what keeps a region's name on the map. */
+  const ruledOutLocations = useMemo(() => locations.filter(isRuledOutLocation), [locations, isRuledOutLocation]);
 
-  return {
-    isStandDownLocation, stoodPlaces,
-  };
+  return { isRuledOutLocation, ruledOutLocations };
 }
 
 /** The star of a place, and whether the window's answer has arrived. */
@@ -266,8 +222,8 @@ function useLightFacts({
 
 /** The rating accessors, as one object. */
 export function useMapRatings({
-  eventType, date, heat, forecastDates, solarRowExists, briefingScoreIndex, activeWindowPast, standGround,
-  locations, driveMinutesFor, storedAuroraResults, auroraScores, astroScores, liveAuroraOnScreen, astroAnswer,
+  eventType, date, heat, forecastDates, solarRowExists, briefingScoreIndex, activeWindowPast, scoreIndex,
+  locations, activeStates, storedAuroraResults, auroraScores, astroScores, liveAuroraOnScreen, astroAnswer,
   storedAuroraAnswer, astroRetry, storedAuroraRetry, nightDate, scoresKnown, mapTideIndex, eclipseIndex,
 }) {
   const {
@@ -276,17 +232,14 @@ export function useMapRatings({
     eventType, date, heat, forecastDates, solarRowExists,
   });
   const {
-    isStandDownLocation, stoodPlaces,
-  } = useStandDownPlaces({
-    eventType, date, briefingScoreIndex, solarWindowOnScreen, activeWindowPast, standGround, locations,
-    driveMinutesFor,
-  });
-  const {
     getRatingForLocation, getRowRating, ratingKnown, ratingRetrying,
   } = useRatingAccessors({
     eventType, date, briefingScoreIndex, storedAuroraResults, auroraScores, astroScores, solarWindowOnScreen,
     liveAuroraOnScreen, activeWindowPast, astroAnswer, storedAuroraAnswer, astroRetry, storedAuroraRetry, nightDate,
     scoresKnown,
+  });
+  const { isRuledOutLocation, ruledOutLocations } = useRuledOutPlaces({
+    eventType, date, scoreIndex, solarWindowOnScreen, activeWindowPast, activeStates, getRatingForLocation, locations,
   });
   const {
     getTideOnLightForLocation, getEclipseForLocation,
@@ -295,7 +248,7 @@ export function useMapRatings({
   });
 
   return {
-    solarWindowOnScreen, anySolarRowServed, isStandDownLocation, stoodPlaces, getRatingForLocation, getRowRating,
+    solarWindowOnScreen, anySolarRowServed, isRuledOutLocation, ruledOutLocations, getRatingForLocation, getRowRating,
     ratingKnown, ratingRetrying, getTideOnLightForLocation, getEclipseForLocation,
   };
 }

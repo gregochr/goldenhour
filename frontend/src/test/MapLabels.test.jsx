@@ -1484,42 +1484,34 @@ describe('MapLabels — the "you rated this" badge (outcome-rating-plan.md §2 #
   });
 });
 
-describe('MapLabels — a stood-down region\'s label (big-seas plan F3)', () => {
-  const STOOD_REGIONS = [{
-    rid: 'North East',
-    cause: 'rain',
-    points: [{ lat: 55.0, lng: -1.5, rid: 'North East' }, { lat: 55.2, lng: -1.7, rid: 'North East' }],
-  }];
+describe('MapLabels — a wholly ruled-out region keeps its name label (stood-down-is-poor-plan.md C2)', () => {
+  const RULED_OUT = [
+    { name: 'Ruled A', lat: 57.0, lng: -1.5, rid: 'Cheviots', rating: null, ruledOut: true },
+    { name: 'Ruled B', lat: 57.2, lng: -1.7, rid: 'Cheviots', rating: null, ruledOut: true },
+  ];
+  const regionNames = () => [...document.querySelectorAll('[data-testid="map-label-region"]')]
+    .map((r) => r.textContent).sort();
 
-  it('replaces that region\'s ordinary label with its name over "Poor · cause"', async () => {
+  it('names it when no drawn place is left in it, with no second line', async () => {
     h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mountPainted({ standRegions: STOOD_REGIONS });
-    const regions = [...document.querySelectorAll('[data-testid="map-label-region"]')];
-    expect(regions).toHaveLength(2);
-    const stood = regions.find((r) => r.dataset.standdown);
-    expect(stood.dataset.standdown).toBe('rain');
-    expect(stood.querySelector('.wf-maplab-standdown-name')).toHaveTextContent('North East');
-    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('Poor · rain');
-    expect(stood).toHaveAttribute('aria-hidden', 'true');
-    // The other region keeps its ordinary label.
-    const other = regions.find((r) => !r.dataset.standdown);
-    expect(other).toHaveTextContent('The Lakes');
-    expect(other.className).not.toContain('wf-maplab-standdown');
+    await mountPainted({ ruledOutSpots: RULED_OUT });
+    expect(regionNames()).toEqual(['Cheviots', 'North East', 'The Lakes']);
+    expect(document.querySelector('[data-standdown]')).toBeNull();
   });
 
-  it('is absent at or above the region zoom gate, like every region label', async () => {
+  it('counts a place drawn AND ruled out once', async () => {
     h.measure(60, 12);
-    currentMap = makeFullMap({ zoom: 12 });
-    await mountPainted({ standRegions: STOOD_REGIONS });
-    expect(document.querySelectorAll('[data-testid="map-label-region"]')).toHaveLength(0);
+    currentMap = makeFullMap({ zoom: 9 });
+    await mountPainted({ spots: [...SPOTS, RULED_OUT[0]], ruledOutSpots: RULED_OUT });
+    expect(regionNames()).toEqual(['Cheviots', 'North East', 'The Lakes']);
   });
 
-  it('changes nothing without the prop', async () => {
+  it('is absent without the prop', async () => {
     h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
     await mountPainted();
-    expect(document.querySelector('[data-standdown]')).toBeNull();
+    expect(regionNames()).toEqual(['North East', 'The Lakes']);
   });
 });
 
@@ -1608,26 +1600,6 @@ describe('MapLabels — the region labels of a body shaped by the reader\'s pick
     await mountPainted({ regionPicks: new Map() });
 
     regionsOf().forEach((label) => expect(lineOf(label)).toHaveTextContent('outside your sub-regions'));
-  });
-
-  it('lets a stood-down label win: it keeps its two lines and carries no picks line', async () => {
-    h.measure(60, 12);
-    currentMap = makeFullMap({ zoom: 9 });
-    await mountPainted({
-      regionPicks: new Map([['North East', 2], ['The Lakes', 0]]),
-      standRegions: [{
-        rid: 'North East',
-        cause: 'rain',
-        points: [{ lat: 55.0, lng: -1.5, rid: 'North East' }, { lat: 55.2, lng: -1.7, rid: 'North East' }],
-      }],
-    });
-
-    const stood = regionsOf().find((r) => r.dataset.standdown);
-    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('Poor · rain');
-    expect(lineOf(stood)).toBeNull();
-    expect(stood).not.toHaveAttribute('data-picks');
-    // The other region still gets its line.
-    expect(lineOf(nameOf('The Lakes'))).toHaveTextContent('outside your sub-regions');
   });
 
   it('draws the labels exactly as before without the prop (Pro, Admin, flag off)', async () => {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   bottomInsetRect, chipMeasurer, collectObstacles, fallbackChipsFor, measureFrame, measureItem, obstacleSelector,
-  placeBadgesAlone, placeLabelFrame, placePickDots, placeStood, restoreBadgedBoxes,
+  placeBadgesAlone, placeLabelFrame, placePickDots, restoreBadgedBoxes,
 } from '../utils/mapLabelPlacement.js';
 
 /**
@@ -25,7 +25,6 @@ const emptyFrame = (over = {}) => ({
   bigSeasItems: [],
   chips: [],
   fallbackChips: [],
-  stood: [],
   ...over,
 });
 const emptyRefs = (over = {}) => ({
@@ -34,7 +33,6 @@ const emptyRefs = (over = {}) => ({
   regionRefs: store(),
   chipRefs: store(),
   seasRefs: store(),
-  stoodRefs: store(),
   ...over,
 });
 const spot = (name, over = {}) => ({ name, rid: 'R', rating: 3, ...over });
@@ -468,59 +466,6 @@ describe('placePickDots', () => {
   });
 });
 
-describe('placeStood', () => {
-  const stoodAt = (key, x, y) => ({ place: { key, name: key }, x, y });
-
-  it('places each measured stood label at its point', () => {
-    const frame = emptyFrame({ stood: [stoodAt('@S1', 100, 100), stoodAt('@S2', 400, 300)] });
-    const placed = new Map();
-    placeStood(frame, placed, [], store([['@S1', node(60, 20)], ['@S2', node(80, 20)]]));
-    expect([...placed]).toEqual([
-      ['stood:@S1', {
-        x: 70, y: 90, w: 60, h: 20,
-      }],
-      ['stood:@S2', {
-        x: 360, y: 290, w: 80, h: 20,
-      }],
-    ]);
-  });
-
-  it('works around everything already committed', () => {
-    const frame = emptyFrame({ stood: [stoodAt('@S1', 100, 100)] });
-    const placed = new Map([['chip:A', {
-      x: 70, y: 90, w: 60, h: 20,
-    }]]);
-    placeStood(frame, placed, [], store([['@S1', node(60, 20)]]));
-    expect(placed.get('stood:@S1')).toEqual({
-      x: 70, y: 64, w: 60, h: 20,
-    });
-  });
-
-  it('works around the chrome obstacles', () => {
-    const frame = emptyFrame({ stood: [stoodAt('@S1', 100, 100)] });
-    const placed = new Map();
-    placeStood(frame, placed, [{
-      x: 70, y: 90, w: 60, h: 20,
-    }], store([['@S1', node(60, 20)]]));
-    expect(placed.get('stood:@S1')).toEqual({
-      x: 70, y: 64, w: 60, h: 20,
-    });
-  });
-
-  it('places nothing for a label that is not rendered or has no size', () => {
-    const frame = emptyFrame({ stood: [stoodAt('@S1', 100, 100), stoodAt('@S2', 400, 300)] });
-    const placed = new Map();
-    placeStood(frame, placed, [], store([['@S2', node(0, 20)]]));
-    expect(placed.size).toBe(0);
-  });
-
-  it('leaves the committed boxes alone when there is nothing to place', () => {
-    const placed = new Map([['chip:A', { x: 1, y: 2, w: 3, h: 4 }]]);
-    placeStood(emptyFrame(), placed, [], store());
-    expect([...placed.keys()]).toEqual(['chip:A']);
-  });
-});
-
 describe('restoreBadgedBoxes', () => {
   it('draws a badged chip back inside its reserved box: dropping the 7px above and the 9px right', () => {
     const frame = emptyFrame({
@@ -540,7 +485,7 @@ describe('restoreBadgedBoxes', () => {
     });
   });
 
-  it('leaves an unbadged chip, a pick, an unplaced chip and a stood label', () => {
+  it('leaves an unbadged chip, a pick and an unplaced chip', () => {
     const frame = emptyFrame({
       chips: [
         chip('Plain', 0, 0),
@@ -550,12 +495,10 @@ describe('restoreBadgedBoxes', () => {
     });
     const plain = { x: 1, y: 2, w: 60, h: 17 };
     const pick = { x: 3, y: 4, w: 60, h: 17 };
-    const stood = { x: 5, y: 6, w: 60, h: 17 };
-    const placed = new Map([['chip:Plain', plain], ['chip:Pick', pick], ['stood:x', stood]]);
+    const placed = new Map([['chip:Plain', plain], ['chip:Pick', pick]]);
     restoreBadgedBoxes(frame, placed);
     expect(placed.get('chip:Plain')).toBe(plain);
     expect(placed.get('chip:Pick')).toBe(pick);
-    expect(placed.get('stood:x')).toBe(stood);
     expect(placed.has('chip:Unplaced')).toBe(false);
   });
 });
@@ -719,24 +662,6 @@ describe('placeLabelFrame', () => {
     expect([...placed.keys()]).toEqual(['chip:Pier']);
   });
 
-  it('places stood-down labels after everything else, in the air nothing wanted', () => {
-    const frame = emptyFrame({
-      chips: [chip('A', 100, 100)],
-      stood: [{ place: { key: '@S1', name: 'S1' }, x: 100, y: 100 }],
-    });
-    const refs = emptyRefs({
-      chipRefs: store([['A', node(60, 20)]]),
-      stoodRefs: store([['@S1', node(60, 20)]]),
-    });
-    const { placed } = run(frame, refs);
-    expect(placed.get('chip:A')).toEqual({
-      x: 70, y: 90, w: 60, h: 20,
-    });
-    expect(placed.get('stood:@S1')).toEqual({
-      x: 70, y: 64, w: 60, h: 20,
-    });
-  });
-
   it('places a badged chip as its reserved box and draws it back inside', () => {
     const frame = emptyFrame({ chips: [chip('Badged', 100, 100, { myRating: 4 })] });
     const refs = emptyRefs({ chipRefs: store([['Badged', node(60, 20)]]) });
@@ -861,20 +786,11 @@ describe('placeBadgesAlone', () => {
     expect(untouched.size).toBe(0);
   });
 
-  it('runs inside the whole pass before the stood labels, which then keep clear of the committed badges', () => {
-    const frame = emptyFrame({
-      marked: [marked('Lost', 400, 250)],
-      stood: [{ place: { key: 'S', name: 'Stoodland' }, x: 400, y: 250 }],
-    });
-    const refs = emptyRefs({ stoodRefs: store([['S', node(60, 14)]]) });
+  it('runs inside the whole pass, committing the badges for a place that lost its chip', () => {
+    const frame = emptyFrame({ marked: [marked('Lost', 400, 250)] });
     const { placed } = placeLabelFrame({
-      frame, refs, selectedName: null, seedFor: () => [],
+      frame, refs: emptyRefs(), selectedName: null, seedFor: () => [],
     });
     expect(placed.get('topic:Lost')).toEqual(box(389, 239, 22, 22));
-    const stood = placed.get('stood:S');
-    const badges = placed.get('topic:Lost');
-    const overlap = stood.x < badges.x + badges.w && badges.x < stood.x + stood.w
-      && stood.y < badges.y + badges.h && badges.y < stood.y + stood.h;
-    expect(overlap).toBe(false);
   });
 });

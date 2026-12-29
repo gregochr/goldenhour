@@ -18,7 +18,7 @@ export function useMapFind({
   findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
   focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
   setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
-  getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
+  getRatingForLocation, isRuledOutLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
   ratingWords,
 }) {
   /**
@@ -112,7 +112,7 @@ export function useMapFind({
       const loc = findPickLocation(findPick, locations);
       if (!loc) return;
       const plan = findPickRelaxation(loc, {
-        rating: getRatingForLocation(loc), minStars, words: ratingWords, activeTypeFilters, darkSkyFilter, effectiveDriveTimeFilter,
+        rating: getRatingForLocation(loc), ruledOut: isRuledOutLocation(loc), minStars, words: ratingWords, activeTypeFilters, darkSkyFilter, effectiveDriveTimeFilter,
         driveMinutesFor, heatArea, heat,
       });
       // In memory only: `setMinStarsInMemory` never writes `mapFilterMinStars`, so the reader's saved floor survives a reload.

@@ -10,10 +10,10 @@ const under = (prefix, keys) => keys.map((key) => `${prefix}${key}`);
 const FILTERS_KEYS = words(`
   eventType words
   activeCount activeTypeFilters areaLabel darkSkyFilter darkSkyThreshold doorLens driveLocked
-  driveTimeFilter driveUnmeasured filteredCount hasHome hasStandDown hasUnrated heatArea isAstroMode
+  driveTimeFilter driveUnmeasured filteredCount hasHome hasUnrated heatArea isAstroMode
   isAuroraMode minStars onClearAll onOpenChange onSelectDriveTime onSelectMinStars onSelectScope
-  onToggleDarkSky onToggleStandDown onToggleType onToggleUnrated open picksScope role scopeCount
-  seasonalFeatures showAdminRow showStandDown showUnrated subjectChips
+  onToggleDarkSky onToggleType onToggleUnrated open picksScope role scopeCount
+  seasonalFeatures showAdminRow showUnrated subjectChips
 `);
 const FILTERS_NEW = words(`
   onClearAll onOpenChange onSelectScope onToggleDarkSky onToggleType
@@ -36,7 +36,7 @@ const COLOUR = words(`
   gradient high label low
 `);
 const COUNTS = words(`
-  noPicks scopeOwnCount scopedOwnCount scopedRatedCount
+  hiddenPoorCount noPicks scopeOwnCount scopedOwnCount scopedRatedCount
 `);
 
 export const ON_EVERY_WIDTH = {
@@ -65,8 +65,8 @@ export const ON_EVERY_WIDTH = {
       heatLayer.heatWindow heatLayer.isAstroMode heatLayer.outsideGround heatLayer.points heatLayer.stood
       heatLayer.unrated heatOffered homeGeo isAuroraMode isMobile labels.bigSeasChips labels.chromeBlNonce
       labels.chromeTlNonce labels.eventLabel labels.eventType labels.markOnlySpots labels.onSelect labels.onSelectAskPick
-      labels.openMapMenu labels.peekTarget labels.plannedNames labels.reachMeasured labels.regionPicks
-      labels.selectedName labels.spots labels.standRegions labels.stoodPlaces labels.topicChipsKey
+      labels.openMapMenu labels.peekTarget labels.plannedNames labels.reachMeasured labels.regionPicks labels.ruledOutSpots
+      labels.selectedName labels.spots labels.topicChipsKey
       labels.warnCovered labels.warnRegions labels.words panelShown placePanelOpen ringsEnabled selection.activeMapEvent
       selection.eventType selection.hideDayCard selection.loc selection.sunriseAzimuth selection.sunsetAzimuth
       viewline.eligible viewline.viewline zoom
@@ -115,7 +115,7 @@ export const ON_EVERY_WIDTH = {
     names: words(`
       activeMapEvent bestBet.onClose bestBet.pick bestBet.shown region.doorFacts region.driveMap
       region.glossIndex region.onClose region.onJumpToRegion region.onSelectLocation region.onSetRegion
-      region.onSetReturnTo region.picks region.points region.row region.scoreIndex region.tideIndex
+      region.onSetReturnTo region.picks region.points region.row region.ruledOut region.scoreIndex region.tideIndex
       region.winPillRef window.focusRegion window.onClose window.onSetRegion window.reachVerdictSource
       window.regionPicks window.rows window.scopeIsArea window.verdicts windowPanelOpen
     `),
@@ -374,8 +374,9 @@ export const SHARED_VALUES = [
   'canvas:dismiss.setSelectedLocationName phonePeek:ask.setSelectedLocationName',
   'canvas:dismiss.tideUpsellMoveClocks canvas:heatBounds.ownMoveUntil',
   'canvas:heatBounds.bounds container:bounds',
-  `canvas:heatLayer.stood canvas:heatLayer.unrated canvas:labels.standRegions drilldown:region.points
+  `canvas:heatLayer.stood canvas:heatLayer.unrated drilldown:region.points
     phonePeek:layers.stoodPoints`,
+  'canvas:labels.ruledOutSpots drilldown:region.ruledOut',
   'drilldown:region.onClose drilldown:window.onClose',
   'drilldown:region.onJumpToRegion phonePeek:hosts.regionsJumpProps.onSelectRegion toolbar:regionsJumpProps.onSelectRegion',
   'drilldown:region.onSetRegion drilldown:window.onSetRegion',

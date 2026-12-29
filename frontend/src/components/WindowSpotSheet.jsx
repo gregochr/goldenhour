@@ -378,13 +378,14 @@ SheetFoot.propTypes = {
  * @param {'modal'|'sheet'} [props.presentation] {@code 'sheet'} hosts the card in a bottom sheet (the Map's phone list)
  * @param {?Set<number>} [props.warnIds] the places inside the warning the Map has picked out (the warning lens, plan
  *        section 16.6): the list then shows "In this warning" first and "Others" after, each in the usual order
- * @param {boolean}  [props.ratedOnly] lists only rated places, as the Map that opened it does
+ * @param {boolean}  [props.ratedOnly] lists only rated and ruled-out places, as the Map that opened it does
+ * @param {?Set<string>} [props.ruledOutKeys] the places the Map says the weather ruled out
  */
 export default function WindowSpotSheet({
   card, barTierId, barFloorId, reachLocked = false, typesByName, onClose, onOpenSpot, escapeEnabled = true,
-  presentation = 'modal', warnIds = null, ratedOnly = false,
+  presentation = 'modal', warnIds = null, ratedOnly = false, ruledOutKeys = null,
 }) {
-  const spots = listedSpots(card, ratedOnly);
+  const spots = listedSpots(card, ratedOnly, ruledOutKeys);
   // Inherited from the bar, exactly as the tier below is, and local from there on. Type is the one
   // that starts loose rather than inheriting, because the bar has no type control to inherit from.
   const [ratingFloorId, setRatingFloorId] = useState(() => floorIdFor(barFloorId));
@@ -504,4 +505,5 @@ WindowSpotSheet.propTypes = {
   presentation: PropTypes.oneOf(['modal', 'sheet']),
   warnIds: PropTypes.instanceOf(Set),
   ratedOnly: PropTypes.bool,
+  ruledOutKeys: PropTypes.instanceOf(Set),
 };

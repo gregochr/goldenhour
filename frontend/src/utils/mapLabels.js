@@ -23,6 +23,7 @@ import {
   MAP_NUDGES, mapDxOffsets, placeWithNudges,
 } from './labelPlacement.js';
 import { MAYBE_THRESHOLD, WORTH_IT_THRESHOLD, verdictWord } from './verdictWord.js';
+import { filterRankOf } from './standDown.js';
 
 /**
  * Re-exported for `MapLabels.jsx`, whose existing `from '../../utils/mapLabels.js'`
@@ -143,53 +144,6 @@ export function regionLabelItems(spots, project, zoom) {
   return items;
 }
 
-/**
- * The "stood down · cause" region labels (big-seas plan F3): one per qualified region, at the
- * projected centroid of its STOOD places, tier and zoom gate those of {@link regionLabelItems}.
- * Each carries the ordinary region label's key, so {@link withStandDownLabels} can replace it.
- *
- * @param {Array<{rid: string, cause: string, points: Array<object>}>} regions the qualified regions
- *        ({@code utils/mapStandDown.js standDownRegions})
- * @param {Function} project {@code (spot) => [x, y]} — a projected point in frame px
- * @param {number} zoom the map's current zoom
- * @returns {Array<{key: string, rid: string, x: number, y: number, hot: boolean, standDown: string}>}
- */
-export function standDownRegionItems(regions, project, zoom) {
-  if (zoom >= REGION_LABEL_MAX_ZOOM) return [];
-  const items = [];
-  for (const region of Array.isArray(regions) ? regions : []) {
-    const at = centroid(region.points, region.rid, project);
-    if (!at || !Number.isFinite(at[0]) || !Number.isFinite(at[1])) continue;
-    items.push({
-      key: `region:${region.rid}`, rid: region.rid, x: at[0], y: at[1], hot: false, standDown: region.cause,
-    });
-  }
-  return items;
-}
-
-/**
- * The region label list with each stood-down region's label REPLACING that region's ordinary one.
- *
- * @param {Array<{key: string}>} ordinary {@link regionLabelItems}' output
- * @param {Array<{key: string}>} standDown {@link standDownRegionItems}' output
- * @returns {Array<object>} the combined list
- */
-export function withStandDownLabels(ordinary, standDown) {
-  if (!standDown.length) return ordinary;
-  // In place by key: the stood label takes the ordinary label's slot, so the greedy pass meets it at
-  // the same priority and the region order is unchanged. Only a stood label with no ordinary
-  // counterpart (every place of its region stood down) is appended.
-  const byKey = new Map(standDown.map((it) => [it.key, it]));
-  const used = new Set();
-  const merged = ordinary.map((it) => {
-    const swap = byKey.get(it.key);
-    if (!swap) return it;
-    used.add(it.key);
-    return swap;
-  });
-  return [...merged, ...standDown.filter((it) => !used.has(it.key))];
-}
-
 // ── Home marker ──────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -308,8 +262,9 @@ export function chipCandidates({
   spots, inViewNames = null, zoom, selectedName = null,
 }) {
   const sorted = [...spots].sort((a, b) => {
-    const ra = Number.isFinite(a.rating) ? a.rating : -Infinity;
-    const rb = Number.isFinite(b.rating) ? b.rating : -Infinity;
+    // A place the weather ruled out ranks with the Poor places.
+    const ra = filterRankOf(a.rating, a.ruledOut) ?? -Infinity;
+    const rb = filterRankOf(b.rating, b.ruledOut) ?? -Infinity;
     if (rb !== ra) return rb - ra;
     const ta = a.tideTier === 'match' ? 1 : 0;
     const tb = b.tideTier === 'match' ? 1 : 0;
@@ -389,54 +344,6 @@ export function fallbackChipSpots({ suppressedNames, ...rest }) {
   if (suppressedNames.size === 0) return [];
   return chipCandidates(rest).filter((spot) => suppressedNames.has(spot.name));
 }
-
-// ── Stood-down place labels ─────────────────────────────────────────────────────────────────────────
-
-/**
- * A stood-down place is named from this zoom up: exactly where the region stand-down labels stop
- * ({@link REGION_LABEL_MAX_ZOOM}), so a reader sees the region's name or the places', never neither.
- */
-export const STOOD_PLACE_LABEL_MIN_ZOOM = REGION_LABEL_MAX_ZOOM;
-
-/**
- * The stood-down places to offer the placer: the zoom gate, the SAME unpadded in-view test chips use,
- * a de-dup against the places that already have a chip, and the density budget the ordinary chips
- * left over. A pure filter over {@code stoodPlaces}, which arrive pre-sorted (drive time, then name);
- * it rates and thresholds nothing.
- *
- * <p>The selected place is exempt from the zoom gate, the view test and the budget, and leads the list, so
- * a stood label never unmounts under the reader; only the de-dup still applies.
- *
- * @param {object} args
- * @param {Array<{key: string, name: string, lat: number, lng: number}>} args.stoodPlaces the places the
- *        hatch paints, pre-sorted
- * @param {number} args.zoom the map's current zoom
- * @param {?{contains: Function}} [args.bounds] the map's bounds; null treats every place as in view
- * @param {?Set<string>} [args.takenKeys] {@code heatSpotKey}s of places that already carry a chip
- * @param {number} args.budgetLeft how many more labels the density budget allows
- * @param {?string} [args.selectedName] the selected place's name
- * @param {?Set<string>} [args.warnNames] the places inside a picked-out warning: the ones in view are offered outside
- *        the budget (still behind the zoom gate), as {@link chipCandidates} offers a covered ordinary chip
- * @returns {Array<object>} the stood places to measure and place, in priority order
- */
-export function stoodPlaceCandidates({
-  stoodPlaces, zoom, bounds = null, takenKeys = null, budgetLeft, selectedName = null, warnNames = null,
-}) {
-  if (!Array.isArray(stoodPlaces) || stoodPlaces.length === 0) return [];
-  const free = stoodPlaces.filter((p) => !takenKeys || !takenKeys.has(p.key));
-  // The selection is picked out first and exempt from the zoom gate, the view test and the budget, as
-  // `chipCandidates` guarantees it a chip at any zoom; only the de-dup still applies.
-  const selected = selectedName == null ? [] : free.filter((p) => p.name === selectedName);
-  if (zoom < STOOD_PLACE_LABEL_MIN_ZOOM) return selected;
-  const rest = free.filter((p) => (selectedName == null || p.name !== selectedName)
-    && (!bounds || bounds.contains([p.lat, p.lng])));
-  const covered = warnNames ? rest.filter((p) => warnNames.has(p.name)) : [];
-  const budgeted = (warnNames ? rest.filter((p) => !warnNames.has(p.name)) : rest)
-    .slice(0, Math.max(0, budgetLeft));
-  return [...selected, ...covered, ...budgeted];
-}
-
-// ── The placement pass ───────────────────────────────────────────────────────────────────────────
 
 /**
  * The one greedy pass, in priority order (README §6). Every {@code item} must already carry a

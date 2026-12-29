@@ -15,7 +15,7 @@ import { addAskPickSpots, buildSpot } from '../utils/mapViewModel.js';
 export function useMapSpots({
   getTideOnLightForLocation, getRatingForLocation, driveMinutesFor, tideCuesOn, activeStates, activeWindowPast,
   outcomeRatings, date, eventType, scopedVisibleLocations, selectedLoc, locations, askPicks, askSelectedRank,
-  stoodPlaces,
+  isRuledOutLocation, ruledOutPool,
 }) {
   /**
    * The Map tab's label catalogue (map-tab-v2-plan.md §3 P8) — `MapLabels`' own "named" pool,
@@ -34,6 +34,7 @@ export function useMapSpots({
     loc,
     tide: getTideOnLightForLocation(loc),
     rating: getRatingForLocation(loc),
+    ruledOut: isRuledOutLocation(loc),
     driveMinutes: driveMinutesFor(loc.id),
     tideCuesOn,
     activeStates,
@@ -42,15 +43,12 @@ export function useMapSpots({
     date,
     eventType,
   }), [
-    getRatingForLocation, getTideOnLightForLocation, driveMinutesFor, tideCuesOn,
+    getRatingForLocation, isRuledOutLocation, getTideOnLightForLocation, driveMinutesFor, tideCuesOn,
     activeWindowPast, outcomeRatings, date, eventType, activeStates,
   ]);
   const labelSpots = useMemo(() => {
     const spots = scopedVisibleLocations.map(spotOf);
-    // A selected stood-down place stays its stood label (MapLabels keeps it, `data-selected`), so it is not
-    // pushed here as an ordinary chip - that would unmount the focused label (stood-down-place-labels-plan.md).
-    if (selectedLoc && !spots.some((s) => s.name === selectedLoc.name)
-      && !stoodPlaces.some((p) => p.name === selectedLoc.name)) {
+    if (selectedLoc && !spots.some((s) => s.name === selectedLoc.name)) {
       spots.push(spotOf(selectedLoc));
     }
     // ⚠️ Ask PhotoCast's picks (F3, plan §2.7). Every pick is on the map: one the reader's rating
@@ -70,14 +68,17 @@ export function useMapSpots({
     if (askPicks.length > 0) addAskPickSpots(spots, { askPicks, askSelectedRank, locations, spotOf });
     return spots;
   }, [
-    scopedVisibleLocations, selectedLoc, spotOf, locations, askPicks, askSelectedRank, stoodPlaces,
+    scopedVisibleLocations, selectedLoc, spotOf, locations, askPicks, askSelectedRank,
   ]);
+
+  /** The ruled-out places a region's name label is built over, whatever the filters left (and the region panel's). */
+  const ruledOutSpots = useMemo(() => ruledOutPool.map(spotOf), [ruledOutPool, spotOf]);
 
   /** The pick spots that actually reached the map — what dims the rest and what the camera frames. */
   const askPickSpots = labelSpots.filter((spot) => spot.askPick);
   const askActive = askPickSpots.length > 0;
 
-  return { spotOf, labelSpots, askPickSpots, askActive };
+  return { spotOf, labelSpots, ruledOutSpots, askPickSpots, askActive };
 }
 
 /** The big-seas chips for the window on screen, and the selection the callout's High-water lead reads. */
@@ -87,7 +88,7 @@ export function useBigSeasChips({
   // ── The big-seas chips (big-seas plan F2) ─────────────────────────────────────────────────────────
   // ONE list, which both label layers draw and the legend key's condition reads, so the key can never
   // name chips that are not there. Joined to the FULL roster by id, never to `labelSpots`, which drops
-  // stood-down places and anything under the star floor (the storm-day case). Imported from the leaf
+  // ruled-out places and anything under the star floor (the storm-day case). Imported from the leaf
   // `bigSeasChips.js`, not `mapLabels.js`, so this file keeps clear of `d3-geo` (the lazy chunks').
   const bigSeasSelection = bigSeasFor(bigSeas, activeMapEvent, mapEvents, appNow());
   const bigSeasDay = bigSeasSelection.form === 'full' ? bigSeasSelection.day : null;

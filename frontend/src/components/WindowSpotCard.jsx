@@ -4,6 +4,7 @@ import { formatDriveDuration } from '../utils/briefingDisplay.js';
 import { departureWithDay } from '../utils/locationSheet.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
 import RatingText from './map/RatingText.jsx';
+import { RULED_OUT_FACE, filterRankOf } from '../utils/standDown.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { FavouriteMark, useIsStarredPlace } from './shared/FavouriteToggle.jsx';
@@ -37,8 +38,9 @@ function SpotHead({
           className="flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
           style={badge}
         >
-          {/* The sheet lists a sunrise or sunset window, so its rating is always a word. */}
-          <RatingText rating={spot.rating} />
+          {/* The sheet lists a sunrise or sunset window, so its rating is always a word. A place the weather ruled
+              out has none: the word "Poor", in the badge a rated Poor wears. */}
+          {spot.ruledOut ? RULED_OUT_FACE.word : <RatingText rating={spot.rating} />}
         </span>
       )}
     </span>
@@ -50,6 +52,7 @@ SpotHead.propTypes = {
     locationId: PropTypes.number,
     locationName: PropTypes.string.isRequired,
     rating: PropTypes.number,
+    ruledOut: PropTypes.bool,
   }).isRequired,
   bookmarked: PropTypes.bool.isRequired,
   outside: PropTypes.bool.isRequired,
@@ -117,7 +120,7 @@ export default function WindowSpotCard({
   const ramp = rampFor(useTheme());
   // Outside the reader's sub-regions (S5b-1): no star, no badge, no unrated word — only where the place lies.
   const outside = spot.gated === true;
-  const badge = outside ? null : spotBadgeStyle(spot.rating, ramp);
+  const badge = outside ? null : spotBadgeStyle(filterRankOf(spot.rating, spot.ruledOut), ramp);
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
   const leave = departureWithDay(spot.solarEventTime, spot.driveMinutes, spot.walkMinutes);
   // The region and the types share one line and one separator, so a spot with no region still

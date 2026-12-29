@@ -176,16 +176,6 @@ describe('hit-testing in the top-left chrome group', () => {
   });
 });
 
-describe('a stood-down place label', () => {
-  const STOOD = 'wf-maplab-chip wf-maplab-stood';
-
-  it('steps back with the other chips while a topic is selected, and is kept by the same exclusions', () => {
-    expect(opacityOf(mark('button', STOOD))).toBe('0.5');
-    expect(opacityOf(mark('button', STOOD, { 'data-ask': 'fade' }))).toBe('0.25');
-    expect(opacityOf(mark('button', STOOD, { 'data-selected': 'true' }))).not.toBe('0.5');
-  });
-});
-
 describe('a quiet name under the dim (lit-end-labels-plan.md)', () => {
   it.each(['poor', 'unrated', 'outside'])('%s takes the stronger name colour, so it reads no worse', (kind) => {
     const dimmed = mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': kind });

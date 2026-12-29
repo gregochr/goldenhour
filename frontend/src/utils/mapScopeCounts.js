@@ -59,14 +59,14 @@ export function buildScopeCounts({
 /** The counts the legend popover's footer (and the phone's hidden line) say: "N of M shown" and its clauses. */
 export function buildLegendCountsProps({
   activeMapEvent, bigSeasChips, filterActiveCountWithDoor, noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
-  countsSecondLine,
+  countsSecondLine, hiddenPoorCount,
 }) {
   return {
     activeMapEvent,
     bigSeasCount: bigSeasChips.length,
     filterActiveCount: filterActiveCountWithDoor,
     counts: {
-      noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
+      noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount, hiddenPoorCount,
     },
     secondLine: countsSecondLine,
   };

@@ -1,7 +1,8 @@
 /**
  * The Map tab's stand-down ground (big-seas-plan.md F3): the point set the hatch is drawn around,
- * the unscored line's wording, the keys on desktop and on the phone, the footer's
- * no hatch key or count (stood-down-is-poor-plan.md), and the regions that earn a "Poor · cause" label.
+ * the unscored line's wording, the keys on desktop and on the phone, the footer
+ * carrying no hatch key or count (stood-down-is-poor-plan.md), and focus when a callout closes. Ruled-out places as
+ * labels and list rows are `MapViewRuledOut.test.jsx`'s.
  *
  * The two layers (`MapHeatLayer`, `MapLabels`) are probes that record what
  * `MapView` hands them, as in `MapViewHeat.test.jsx`: their own pixels are `heatFieldStandDown`'s
@@ -28,7 +29,6 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
 import MapView from '../components/MapView.jsx';
-import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
 import { getAuroraLocations } from '../api/auroraApi.js';
 
@@ -86,16 +86,6 @@ function heatFor({ rated = [], stood = {}, bestRating = null }, overrides = {}) 
     ...overrides,
   };
 }
-
-const verdictIndex = (regions) => buildRegionVerdictIndex([{
-  date: TODAY,
-  eventSummaries: [{
-    targetType: 'SUNSET',
-    regions: regions.map(([regionName, meanRating]) => ({
-      regionName, meanRating, displayVerdict: 'MAYBE', slots: [{ canopy: false }],
-    })),
-  }],
-}]);
 
 let nonce = 0;
 const makeLocations = (triaged = {}) => SPOTS.map((s) => ({
@@ -285,130 +275,7 @@ describe('MapView stand-down — no hatch, so no key and no count', () => {
   });
 });
 
-describe('MapView stand-down — the regions that earn a label', () => {
-  const regionsOf = () => labelProps.last.standRegions.map((r) => [r.rid, r.cause]);
-
-  it('qualifies a region with a stood place and no rated place (zero-rated)', async () => {
-    await renderMap({ heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }) });
-    expect(regionsOf()).toEqual([['The Lakes', 'cloud']]);
-  });
-
-  it('one rated place disqualifies its region, even a 1-star one', async () => {
-    // Tynemouth rated; Bamburgh (same region) stood.
-    await renderMap({ heat: heatFor({ rated: [2], stood: { 1: 'PRECIPITATION' }, bestRating: 4 }) });
-    expect(regionsOf()).toEqual([]);
-  });
-
-  it('a finite served mean disqualifies it, even with no rated place in the states', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }),
-      regionVerdictIndex: verdictIndex([['The Lakes', 2.5]]),
-    });
-    expect(regionsOf()).toEqual([]);
-  });
-
-  it('an absent served entry counts as no mean, so the label stands', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }),
-      regionVerdictIndex: verdictIndex([['North East', 3]]),
-    });
-    expect(regionsOf()).toEqual([['The Lakes', 'cloud']]);
-  });
-
-  it('names the single shared cause, and any mix of two or more reasons as weather', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [3], stood: { 1: 'PRECIPITATION', 2: 'PRECIPITATION', 5: 'HIGH_CLOUD' }, bestRating: 4 }),
-    });
-    expect(regionsOf()).toEqual([['North East', 'weather']]);
-  });
-
-  it('a shared cause across several places reads that cause', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [3], stood: { 1: 'LOW_VISIBILITY', 2: 'LOW_VISIBILITY' }, bestRating: 4 }),
-    });
-    expect(regionsOf()).toEqual([['North East', 'visibility']]);
-  });
-
-  it('is judged over the states map, not the star floor: a stood-only region qualifies with nothing drawn', async () => {
-    // Every place stood: no rated place anywhere, so every stood region qualifies.
-    const stood = Object.fromEntries(SPOTS.map((s) => [s.id, 'PRECIPITATION']));
-    await renderMap({ heat: heatFor({ stood }) });
-    expect(regionsOf().sort()).toEqual([
-      ['North East', 'rain'], ['The Borders', 'rain'], ['The Lakes', 'rain'],
-    ]);
-  });
-
-  it('is narrowed by the dark-sky pool, as the hatch is', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD', 4: 'HIGH_CLOUD' }, bestRating: 4 }),
-    });
-    expect(regionsOf().map(([r]) => r).sort()).toEqual(['The Borders', 'The Lakes']);
-    openFilters();
-    fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
-    // Kelso (Bortle 5) leaves the pool, and with it its region's label.
-    expect(regionsOf()).toEqual([['The Lakes', 'cloud']]);
-  });
-
-  it('a tide stand-down earns no label', async () => {
-    await renderMap({ heat: heatFor({ rated: [1], stood: { 3: 'TIDE_MISALIGNED' }, bestRating: 4 }) });
-    expect(regionsOf()).toEqual([]);
-  });
-
-  it('hands none on an astro night', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }), autoEventType: 'ASTRO',
-    });
-    expect(labelProps.last.standRegions).toEqual([]);
-  });
-
-  it('a PAST window consults no served mean: the label stands though the index holds one', async () => {
-    const pastKey = `${YESTERDAY}:SUNSET`;
-    const locations = SPOTS.map((s) => ({
-      id: s.id,
-      name: `${s.name}-${nonce}`,
-      lat: s.lat,
-      lon: s.lng,
-      regionName: s.rid,
-      bortleClass: s.bortleClass,
-      locationType: ['LANDSCAPE'],
-      forecastsByDate: new Map([[YESTERDAY, { sunset: { rating: 4, solarEventTime: `${YESTERDAY}T16:10:00` } }]]),
-    }));
-    const { entry } = entryFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' } });
-    const heat = heatFor({ rated: [1], bestRating: 4 }, {
-      windows: [...windows(4), {
-        key: pastKey, date: YESTERDAY, targetType: 'SUNSET', past: true, bestRating: 4, conf: 0.82,
-      }],
-      pointsByKey: new Map([[KEY, []], [pastKey, [pointOf(SPOTS[0], 4)]]]),
-      windowStates: new Map([[pastKey, entry]]),
-    });
-    const sameDayIndex = buildRegionVerdictIndex([{
-      date: YESTERDAY,
-      eventSummaries: [{
-        targetType: 'SUNSET',
-        regions: [{
-          regionName: 'The Lakes', meanRating: 2.5, displayVerdict: 'MAYBE', slots: [{ canopy: false }],
-        }],
-      }],
-    }]);
-    await act(async () => {
-      render(
-        <MapView
-          locations={locations}
-          date={YESTERDAY}
-          autoEventType="SUNSET"
-          forecastDates={[YESTERDAY, TODAY]}
-          pastSolarWindows={buildPastSolarWindows(locations, TODAY)}
-          heat={heat}
-          regionVerdictIndex={sameDayIndex}
-        />,
-      );
-    });
-    expect(regionsOf()).toEqual([['The Lakes', 'cloud']]);
-  });
-});
-
 describe('MapView stand-down — review corrections', () => {
-  const regionsOf = () => labelProps.last.standRegions.map((r) => [r.rid, r.cause]);
   const darkSky = () => {
     openFilters();
     fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
@@ -439,26 +306,7 @@ describe('MapView stand-down — review corrections', () => {
     expect(screen.queryByTestId('wf-legend-ground')).toBeNull();
   });
 
-  it('the region label\'s rated side is narrowed too: a rated place dark sky hides cannot block it', async () => {
-    // Tynemouth (Bortle 6) is rated, Bamburgh (Bortle 4) stood, same region.
-    await renderMap({ heat: heatFor({ rated: [2], stood: { 1: 'PRECIPITATION' }, bestRating: 4 }) });
-    expect(regionsOf()).toEqual([]);
-    darkSky();
-    expect(regionsOf()).toEqual([['North East', 'rain']]);
-  });
-
-  it('is NOT narrowed by the rating floor: a floor of 5 leaves the hatch and the labels as they were', async () => {
-    const heat = heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD', 4: 'PRECIPITATION' }, bestRating: 4 });
-    const { unmount } = await renderMap({ heat });
-    const before = [heatLayerProps.last.stood.map((p) => p.key), regionsOf()];
-    expect(before[0]).toEqual(['#3', '#4']);
-    unmount();
-    localStorage.setItem('mapFilterMinStars', '5');
-    await renderMap({ heat });
-    expect([heatLayerProps.last.stood.map((p) => p.key), regionsOf()]).toEqual(before);
-  });
-
-  it('an aurora night has no ruled-out colour and no labels', async () => {
+  it('an aurora night has no ruled-out colour', async () => {
     shaped.auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
     getAuroraLocations.mockResolvedValue([{ location: { name: SPOTS[0].name }, stars: 4 }]);
     await renderMap({
@@ -466,172 +314,10 @@ describe('MapView stand-down — review corrections', () => {
     });
     await screen.findByTestId('map-heat-layer');
     expect(heatLayerProps.last.stood).toEqual([]);
-    expect(labelProps.last.standRegions).toEqual([]);
   });
 });
 
-describe('MapView stand-down — the stood place labels MapLabels names', () => {
-  const placesOf = () => labelProps.last.stoodPlaces.map((p) => p.key);
-  const TRIAGE_ALL = {
-    1: 'HIGH_CLOUD', 2: 'HIGH_CLOUD', 3: 'HIGH_CLOUD', 4: 'HIGH_CLOUD', 5: 'HIGH_CLOUD', 6: 'HIGH_CLOUD',
-  };
-
-  it('hands a weather stand-down the callout agrees with, named, caused and joined to its drive time', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'LOW_VISIBILITY' }, bestRating: 4 }),
-      triaged: { 3: 'LOW_VISIBILITY' },
-      reachById: new Map([[3, { driveMinutes: 95 }]]),
-    });
-    expect(labelProps.last.stoodPlaces).toHaveLength(1);
-    expect(labelProps.last.stoodPlaces[0]).toMatchObject({
-      key: '#3', name: `Wastwater-${nonce}`, reason: 'LOW_VISIBILITY', driveMinutes: 95,
-    });
-  });
-
-  it('hands only the weather place of a mixed window (HIGH_CLOUD with TIDE_MISALIGNED)', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'TIDE_MISALIGNED', 4: 'HIGH_CLOUD' }, bestRating: 4 }),
-      triaged: { 3: 'TIDE_MISALIGNED', 4: 'HIGH_CLOUD' },
-    });
-    expect(placesOf()).toEqual(['#4']);
-  });
-
-  it('orders by drive time ascending, unknown last, then name', async () => {
-    const stood = { 2: 'HIGH_CLOUD', 3: 'HIGH_CLOUD', 4: 'HIGH_CLOUD', 5: 'HIGH_CLOUD' };
-    await renderMap({
-      heat: heatFor({ rated: [1], stood, bestRating: 4 }),
-      triaged: stood,
-      reachById: new Map([[3, { driveMinutes: 20 }], [2, { driveMinutes: 60 }]]),
-    });
-    // Wastwater (20), Tynemouth (60), then the unknown two by name: Alnmouth, Kelso.
-    expect(placesOf()).toEqual(['#3', '#2', '#5', '#4']);
-  });
-
-  it('is narrowed by the dark-sky pool, as the hatch is', async () => {
-    const stood = { 2: 'HIGH_CLOUD', 3: 'HIGH_CLOUD' };
-    await renderMap({ heat: heatFor({ rated: [1], stood, bestRating: 4 }), triaged: stood });
-    expect(placesOf().sort()).toEqual(['#2', '#3']);
-    openFilters();
-    fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
-    expect(placesOf()).toEqual(['#3']);
-  });
-
-  it('shares the hatch\'s pool: the same places, so the lens that narrows one narrows the other', async () => {
-    const stood = { 2: 'HIGH_CLOUD', 3: 'HIGH_CLOUD' };
-    await renderMap({ heat: heatFor({ rated: [1], stood, bestRating: 4 }), triaged: stood });
-    expect(placesOf().sort()).toEqual(heatLayerProps.last.stood.map((p) => p.key).sort());
-  });
-
-  it('hands none on an astro night', async () => {
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }),
-      triaged: TRIAGE_ALL,
-      autoEventType: 'ASTRO',
-    });
-    expect(labelProps.last.stoodPlaces).toEqual([]);
-  });
-
-  it('hands none on an aurora night', async () => {
-    shaped.auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
-    getAuroraLocations.mockResolvedValue([{ location: { name: SPOTS[0].name }, stars: 4 }]);
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }),
-      triaged: TRIAGE_ALL,
-      autoEventType: 'AURORA',
-    });
-    await screen.findByTestId('map-heat-layer');
-    expect(labelProps.last.stoodPlaces).toEqual([]);
-  });
-
-  it('⚠️ the agreement guard: triaged in the briefing row but rated 4 stars in the forecast row is not labelled', async () => {
-    // The hatch (heat states) says stood; the forecast row the callout reads says 4 stars.
-    await renderMap({ heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }) });
-    expect(heatLayerProps.last.stood.map((p) => p.key)).toEqual(['#3']);
-    expect(labelProps.last.stoodPlaces).toEqual([]);
-  });
-
-  it('⚠️ the agreement guard also drops a place rated 2 stars in the forecast row', async () => {
-    const triagedLocations = makeLocations();
-    triagedLocations[2].forecastsByDate.get(TODAY).sunset = { rating: 2, solarEventTime: `${TODAY}T16:12:00` };
-    await act(async () => {
-      render(<MapView
-        locations={triagedLocations}
-        date={TODAY}
-        autoEventType={null}
-        heat={heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 })}
-      />);
-    });
-    expect(heatLayerProps.last.stood.map((p) => p.key)).toEqual(['#3']);
-    expect(labelProps.last.stoodPlaces).toEqual([]);
-  });
-
-  it('a PAST window reads the forecast row alone: a triaged row still yields the stood place', async () => {
-    const pastKey = `${YESTERDAY}:SUNSET`;
-    const locations = SPOTS.map((s) => ({
-      id: s.id,
-      name: `${s.name}-${nonce}`,
-      lat: s.lat,
-      lon: s.lng,
-      regionName: s.rid,
-      bortleClass: s.bortleClass,
-      locationType: ['LANDSCAPE'],
-      forecastsByDate: new Map([[YESTERDAY, {
-        sunset: s.id === 3
-          ? { rating: null, triageReason: 'HIGH_CLOUD', solarEventTime: `${YESTERDAY}T16:10:00` }
-          : { rating: 4, solarEventTime: `${YESTERDAY}T16:10:00` },
-      }]]),
-    }));
-    const { entry } = entryFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' } });
-    const heat = heatFor({ rated: [1], bestRating: 4 }, {
-      windows: [...windows(4), {
-        key: pastKey, date: YESTERDAY, targetType: 'SUNSET', past: true, bestRating: 4, conf: 0.82,
-      }],
-      pointsByKey: new Map([[KEY, []], [pastKey, [pointOf(SPOTS[0], 4)]]]),
-      windowStates: new Map([[pastKey, entry]]),
-    });
-    await act(async () => {
-      render(
-        <MapView
-          locations={locations}
-          date={YESTERDAY}
-          autoEventType="SUNSET"
-          forecastDates={[YESTERDAY, TODAY]}
-          pastSolarWindows={buildPastSolarWindows(locations, TODAY)}
-          heat={heat}
-        />,
-      );
-    });
-    expect(labelProps.last.stoodPlaces.map((p) => p.key)).toEqual(['#3']);
-  });
-
-  it('keeps the same list across a re-render with the same inputs (the label pass is not repainted)', async () => {
-    const locations = makeLocations({ 3: 'HIGH_CLOUD' });
-    const heat = heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 });
-    const element = <MapView locations={locations} date={TODAY} autoEventType={null} heat={heat} />;
-    let view;
-    await act(async () => { view = render(element); });
-    const first = labelProps.last.stoodPlaces;
-    expect(first).toHaveLength(1);
-    await act(async () => { view.rerender(<MapView locations={locations} date={TODAY} autoEventType={null} heat={heat} />); });
-    expect(labelProps.last.stoodPlaces).toBe(first);
-  });
-
-  it('the selected stood place is not pushed as an ordinary chip, and closing the callout refocuses its label', async () => {
-    labelProps.extra = <button type="button" data-testid="map-label-stood" data-selected="true">stood label</button>;
-    await renderMap({
-      heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }),
-      triaged: { 3: 'HIGH_CLOUD' },
-      autoEventType: 'SUNSET',
-    });
-    const name = `Wastwater-${nonce}`;
-    await act(async () => { labelProps.last.onSelect(name); });
-    // Without the skip the selection would be appended as a chip and unmount the focused stood label.
-    expect(labelProps.last.spots.map((s) => s.name)).not.toContain(name);
-    const close = await screen.findByTestId('map-callout-close');
-    await act(async () => { fireEvent.click(close); });
-    expect(document.activeElement).toBe(screen.getByText('stood label'));
-  });
-
+describe('MapView stand-down — focus when a callout closes', () => {
   /**
    * Presses, and books the test's two frames in the same synchronous turn. The app books its look for a dropped chip
    * two frames from the press, so anything done in a later turn can fall behind one or both on a busy machine.
@@ -742,16 +428,4 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
-  it('a selected place that is NOT stood is still pushed as a chip, as ever', async () => {
-    await renderMap({ heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }), triaged: { 3: 'HIGH_CLOUD' } });
-    const name = `Kelso-${nonce}`;
-    await act(async () => { labelProps.last.onSelect(name); });
-    expect(labelProps.last.spots.map((s) => s.name)).toContain(name);
-  });
-
-  it('the empty answer is one frozen list', async () => {
-    await renderMap({ heat: heatFor({ rated: [1], bestRating: 4 }) });
-    expect(labelProps.last.stoodPlaces).toEqual([]);
-    expect(Object.isFrozen(labelProps.last.stoodPlaces)).toBe(true);
-  });
 });

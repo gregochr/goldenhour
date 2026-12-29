@@ -32,6 +32,9 @@ const mapListTierId = (effectiveDriveTimeFilter) => (
   effectiveDriveTimeFilter > 0 ? String(effectiveDriveTimeFilter) : ANY_TIER_ID
 );
 
+/** The places the weather ruled out, as {@code heatSpotKey}s: the list shows them as Poor. */
+const ruledOutKeysOf = (ruledOutLocations) => new Set((ruledOutLocations ?? []).map(heatSpotKey));
+
 /**
  * How many places the list shows first: the card's spots in the Map's scope, at the Map's own rating floor and drive
  * tier (the very call the sheet opens with), so the phone row's "See all N" is the number the list then prints.
@@ -40,7 +43,7 @@ function mapListSpotCount(args) {
   const { selectedCard, minStars, effectiveDriveTimeFilter } = args;
   if (!selectedCard) return 0;
   const keys = mapListScopeKeys(args);
-  const inScope = listedSpots(selectedCard, true).filter((spot) => keys.has(
+  const inScope = listedSpots(selectedCard, true, ruledOutKeysOf(args.ruledOutLocations)).filter((spot) => keys.has(
     heatSpotKey({ id: spot.locationId, name: spot.locationName }),
   ));
   return placesOf(browseSpots({
@@ -74,6 +77,7 @@ function pressMapList(args) {
     // The stored floor, already one of the filters' three; the sheet reads Any's '1' as no floor.
     floorId: String(minStars),
     ratedOnly: true,
+    ruledOutKeys: ruledOutKeysOf(args.ruledOutLocations),
     tierId: mapListTierId(effectiveDriveTimeFilter),
     onPick: (spot) => selectMapLocation(askPlaceName(spot.locationId, spot.locationName)),
   });

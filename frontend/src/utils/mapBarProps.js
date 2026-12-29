@@ -94,7 +94,7 @@ function filterScopeProps({
 
 /** The popover's admin rows, badge, narrowing line, counts and Clear all. */
 function filterFooterProps({
-  isAuroraMode, isAstroMode, role, showStandDown, toggleShowStandDown, hasStandDown, showUnrated,
+  isAuroraMode, isAstroMode, role, showUnrated,
   toggleShowUnrated, hasUnrated, filterActiveCountWithDoor, isMobile, doorLens, scopedOwnCount, scopeOwnCount,
   clearAllMapFilters,
 }) {
@@ -102,9 +102,6 @@ function filterFooterProps({
     isAuroraMode,
     isAstroMode,
     showAdminRow: role === 'ADMIN' && !isAuroraMode && !isAstroMode,
-    showStandDown,
-    onToggleStandDown: toggleShowStandDown,
-    hasStandDown,
     showUnrated,
     onToggleUnrated: toggleShowUnrated,
     hasUnrated,

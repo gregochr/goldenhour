@@ -7,7 +7,7 @@
  * <p>Order of the passes: measure every candidate; a first pass over the tiers up to the big-seas chips says
  * which of those cannot be placed (their places get their ordinary chip back); the full pass; the Ask picks
  * that did not fit get a bare rank circle; a marked place with no placed label gets its topic badges alone (forced
- * when nothing is clear); the stood-down places go last; a badged chip is drawn back inside
+ * when nothing is clear); a badged chip is drawn back inside
  * its reserved box.
  */
 
@@ -289,7 +289,7 @@ function hasPlacedLabel(frame, placed, compact, spot) {
 /**
  * A marked place's badges ALONE, for every marked place in view with no placed label (its chip lost the collision,
  * it is a compact pick, or its big-seas chip is not drawn). Sized by arithmetic, walked down their own ladder (no dx)
- * after the picks' dots and before the stood labels; a group that fits nowhere is still drawn, clamped into the frame,
+ * after the picks' dots; a group that fits nowhere is still drawn, clamped into the frame,
  * and its box committed, so a symbol is never dropped. Writes {@code topic:<name>} boxes into {@code placed}.
  *
  * @param {object} frame the frame
@@ -318,24 +318,6 @@ export function placeBadgesAlone(frame, placed, obstacles, compact) {
 }
 
 /**
- * The stood-down place labels: a THIRD pass, after everything else is committed, so a stood label can only
- * ever take air nothing else wanted. Never part of `labelTierOrder`. Writes into {@code placed}.
- *
- * @param {object} frame the frame
- * @param {Map<string, object>} placed the committed boxes by key (written to)
- * @param {Array<object>} obstacles the seeded chrome obstacles
- * @param {{current: Map<string, object>}} stoodRefs the stood label nodes by place key
- */
-export function placeStood(frame, placed, obstacles, stoodRefs) {
-  const stoodItems = frame.stood
-    .map(({ place, x, y }) => measureItem({ key: `stood:${place.key}`, x, y }, stoodRefs.current.get(place.key)))
-    .filter(Boolean);
-  if (stoodItems.length === 0) return;
-  const stoodPlaced = placeLabelPass(stoodItems, frame.width, frame.height, [...obstacles, ...placed.values()]);
-  for (const [key, box] of stoodPlaced) placed.set(key, box);
-}
-
-/**
  * A badged chip was placed as its badge-inclusive box; the chip is DRAWN inside it. Done last, so every pass
  * saw the whole reserved box and only the style reads this one. Writes into {@code placed}.
  *
@@ -355,7 +337,7 @@ export function restoreBadgedBoxes(frame, placed) {
 /**
  * The whole measure-then-place pass for one frame.
  *
- * @param {object} args {@code frame}, {@code refs} (as {@link measureFrame}, plus {@code stoodRefs}),
+ * @param {object} args {@code frame}, {@code refs} (as {@link measureFrame}),
  *   {@code selectedName}, and {@code seedFor}, a function that reads the live obstacles (called once per
  *   placement pass)
  * @returns {{placed: Map<string, object>, compact: Set<string>}} the boxes by key and the compact picks
@@ -392,7 +374,6 @@ export function placeLabelFrame(args) {
   const placed = placeLabelPass(items, frame.width, frame.height, obstacles);
   const compact = placePickDots(frame, placed, obstacles);
   placeBadgesAlone(frame, placed, obstacles, compact);
-  placeStood(frame, placed, obstacles, refs.stoodRefs);
   restoreBadgedBoxes(frame, placed);
   return { placed, compact };
 }
