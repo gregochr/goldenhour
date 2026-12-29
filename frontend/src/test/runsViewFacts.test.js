@@ -13,7 +13,7 @@ describe('runsListFacts', () => {
   it('names the day tab after the day the server showed, not today', () => {
     const facts = runsListFacts(
       { view: 'day' },
-      { day: view({ date: '2026-12-20', isToday: false }), cost: view(), timing: view() },
+      { day: view({ date: '2026-12-20', isToday: false }), cost: view(), timing: view(), weather: view() },
       null,
     );
     expect(facts.dayWord).toContain('20');

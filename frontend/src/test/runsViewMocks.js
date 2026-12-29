@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 
 vi.mock('../api/runsApi.js', () => ({
   fetchRuns: vi.fn(), fetchJobRun: vi.fn(), fetchRunDay: vi.fn(), fetchRunCalendar: vi.fn(), fetchRunCalls: vi.fn(),
-  fetchRunCost: vi.fn(), fetchRunTiming: vi.fn(),
+  fetchRunCost: vi.fn(), fetchRunTiming: vi.fn(), fetchRunWeatherCalls: vi.fn(),
 }));
 vi.mock('../api/pipelineRunApi.js', () => ({ fetchPipelineRunDetail: vi.fn() }));
 vi.mock('../api/metricsApi', () => ({

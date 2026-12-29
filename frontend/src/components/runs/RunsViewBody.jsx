@@ -3,10 +3,11 @@ import AskReadyPanel from './cost/AskReadyPanel.jsx';
 import RunsCostView from './cost/RunsCostView.jsx';
 import RunsDayView from './day/RunsDayView.jsx';
 import RunsTimingView from './timing/RunsTimingView.jsx';
+import WeatherCallsView from './weather/WeatherCallsView.jsx';
 import { DEFAULT_MEASURE } from '../../utils/runsQuery.js';
 
 /**
- * The view under the tabs: Day, Cost trends or Timing, whichever the address names.
+ * The view under the tabs: Day, Cost trends, Timing or Weather calls, whichever the address names.
  *
  * @param {object} props
  * @param {object} props.address the address's query and its handlers ({@code useRunsAddress})
@@ -48,6 +49,15 @@ export default function RunsViewBody({ address, views, selectedKey = null, panel
       </>
     );
   }
+  if (query.view === 'weather') {
+    return (
+      <WeatherCallsView
+        weather={views.weather}
+        range={views.weatherRange}
+        onRangeChange={(range) => handleParams({ range })}
+      />
+    );
+  }
   return (
     <RunsTimingView
       timing={views.timing}
@@ -79,6 +89,8 @@ RunsViewBody.propTypes = {
     timingType: PropTypes.string.isRequired,
     timingRange: PropTypes.number.isRequired,
     timingMeasure: PropTypes.string.isRequired,
+    weather: PropTypes.object.isRequired,
+    weatherRange: PropTypes.number.isRequired,
   }).isRequired,
   selectedKey: PropTypes.string,
   panelOpen: PropTypes.bool.isRequired,

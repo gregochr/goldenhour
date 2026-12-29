@@ -155,6 +155,16 @@ database (access-notes-plan D2).
 - **States (F13)**: a loading skeleton (once a Cost period has been answered, a change of period keeps the chart card and its period buttons mounted, so the pressed one keeps focus; skeletons stand where the verdict, the drawing and the table will be, and the verdict slot, the view and the header's "Updated" line keep their size so the button does not move; a Retry that works puts focus on the pressed period button), an error with Retry, no runs (no chart), one run (a bar and the median, no curve and no 9-in-10, no suggestion), Afternoon without a sunset trigger, an all-zero cost period, a failed refresh that keeps the answer.
 - Tests: `RunsCostTimingViews.test.jsx`, `runsTiming.test.js`, `runsCost.test.js`, `runsQuery.test.js`.
 
+## Operations → Runs → Weather calls (open-meteo-savings-plan.md U2)
+
+The fourth Runs tab (`?view=weather&range=14|30|60`, default 30): Open-Meteo's weighted calls against the free daily allowance. `RunsViewBody` renders `components/runs/weather/WeatherCallsView` from `useRunsWeatherCalls` (`GET /api/admin/runs/weather-calls?days=`, see `api-endpoints.md`), fetched like Cost and Timing (on a change of range and on Refresh, **no poll**; "Updated" follows the view).
+
+- **The server works out every figure**; `utils/runsWeather.js` only words them (and compares a served total with the served `dailyLimit` to say it is above it). Days are **UTC days**; the refusal time is on the UK clock.
+- **Strip** (`components/runs/StatStrip.jsx`, shared with Timing): Used today, Expected by midnight, Busiest day, Typical day, Limit reached. Above the limit with no refused call, a line says so.
+- **Chart** (`WeatherCallsChart`, its own, not the spend chart): one stacked bar per day in the five served groups, a dashed limit line, a gap for a day with no count, part days faded and dashed, a triangle on a refused day. Bars are **not** clickable (the Day view uses UK days). Its text equivalent is the "Daily figures" disclosure under it, newest first; "Calls by job" lists every source.
+- **Phone tabs**: "Cost trends" and "Weather calls" show as "Cost" and "Weather" (`shortLabel` in `UnderlineTabs`; the accessible names stay long) so four tabs fit at 375px.
+- Tests: `WeatherCallsView.test.jsx`, `RunsWeatherWiring.test.jsx`, `runsWeather.test.js`.
+
 ## Operations → Runs → Start a run (runs-redesign-plan.md §5.3, R3)
 
 `components/runs/StartRunPanel.jsx` at `#manage/runs/start` (ADMIN only; the `isAdmin` guard stays) is a choice of runs, not a card of buttons. The panel holds the chosen option and the two dialogs; `hooks/useStartRunScope.js` reads the locations and regions and holds the region choice, `hooks/useStartRun.js` sends each run, and `StartRunOptions.jsx`, `StartRunSimulationRow.jsx`, `StartRunStatus.jsx` and `StartRunFooter.jsx` draw it. The forecast dialog's state is `hooks/useAuroraForecastRun.js`.

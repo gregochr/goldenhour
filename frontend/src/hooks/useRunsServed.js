@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchRunCost, fetchRunTiming } from '../api/runsApi.js';
+import { fetchRunCost, fetchRunTiming, fetchRunWeatherCalls } from '../api/runsApi.js';
 import { getAskMetrics } from '../api/metricsApi.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 
@@ -85,6 +85,17 @@ export function useRunsCost(days, { enabled = true } = {}) {
  */
 export function useRunsTiming(type, days, measure, { enabled = true } = {}) {
   return useServed(`timing:${type}:${days}:${measure}`, () => fetchRunTiming({ type, days, measure }), enabled);
+}
+
+/**
+ * The Weather calls view's data ({@code GET /api/admin/runs/weather-calls}) for a range.
+ *
+ * @param {number} days 14, 30 or 60
+ * @param {{enabled?: boolean}} [options] {@code enabled: false} makes the hook inert
+ * @returns {{data: object|null, loading: boolean, error: string|null, updatedAt: Date|null, refresh: () => void}}
+ */
+export function useRunsWeatherCalls(days, { enabled = true } = {}) {
+  return useServed(`weather:${days}`, () => fetchRunWeatherCalls(days), enabled);
 }
 
 /** The window of the Ask ready-questions panel, in UK civil days. */
