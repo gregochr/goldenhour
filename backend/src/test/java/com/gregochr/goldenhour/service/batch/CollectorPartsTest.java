@@ -51,7 +51,7 @@ class CollectorPartsTest {
                 mock(TravelDayService.class), 0.5, 0,
                 Clock.fixed(Instant.parse("2026-06-01T05:00:00Z"), ZoneOffset.UTC),
                 new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL"),
-                new RecentForecastCache(), new RecentCloudCache(Clock.systemUTC()));
+                new RecentForecastCache(), new RecentCloudCache());
     }
 
     @Test

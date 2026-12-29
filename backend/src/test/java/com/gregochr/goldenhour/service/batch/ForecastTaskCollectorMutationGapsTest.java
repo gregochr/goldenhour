@@ -853,7 +853,7 @@ class ForecastTaskCollectorMutationGapsTest {
                 stabilitySnapshotProvider, travelDayService,
                 minRatio, forceCap, clock, BLUEBELL_SEASON,
                 new com.gregochr.goldenhour.service.RecentForecastCache(),
-                new com.gregochr.goldenhour.service.RecentCloudCache(java.time.Clock.systemUTC()));
+                new com.gregochr.goldenhour.service.RecentCloudCache());
     }
 
     private ScheduledBatchTasks collect(LocalDate clockDay, double minRatio, int forceCap) {

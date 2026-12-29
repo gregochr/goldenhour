@@ -5,10 +5,7 @@ import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -16,14 +13,12 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Unit tests for {@link RecentCloudCache}: what is kept, the 30-minute window, and the UTC-date check.
+ * Unit tests for {@link RecentCloudCache}: what is kept and the 30-minute window.
  */
 class RecentCloudCacheTest {
 
-    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-16T13:00:00Z"), ZoneOffset.UTC);
-
     private final AtomicLong nanos = new AtomicLong();
-    private final RecentCloudCache cache = new RecentCloudCache(CLOCK, nanos::get);
+    private final RecentCloudCache cache = new RecentCloudCache(nanos::get);
 
     private static OpenMeteoForecastResponse startingAt(String firstHour) {
         OpenMeteoForecastResponse response = new OpenMeteoForecastResponse();
@@ -64,23 +59,5 @@ class RecentCloudCacheTest {
 
         nanos.set(Duration.ofMinutes(30).toNanos());
         assertThat(cache.get("550_-15")).isEmpty();
-    }
-
-    @Test
-    @DisplayName("a response that starts on another UTC date, or has no hours, is treated as absent")
-    void get_refusesAResponseThatDoesNotStartToday() {
-        cache.putAll(new CloudPointCache(Map.of(
-                "yesterday", startingAt("2026-11-15T00:00"),
-                "noHourly", new OpenMeteoForecastResponse())));
-        OpenMeteoForecastResponse noTimes = startingAt("2026-11-16T00:00");
-        noTimes.getHourly().setTime(List.of());
-        OpenMeteoForecastResponse nullTimes = startingAt("2026-11-16T00:00");
-        nullTimes.getHourly().setTime(null);
-        cache.putAll(new CloudPointCache(Map.of("noTimes", noTimes, "nullTimes", nullTimes)));
-
-        assertThat(cache.get("yesterday")).isEmpty();
-        assertThat(cache.get("noHourly")).isEmpty();
-        assertThat(cache.get("noTimes")).isEmpty();
-        assertThat(cache.get("nullTimes")).isEmpty();
     }
 }

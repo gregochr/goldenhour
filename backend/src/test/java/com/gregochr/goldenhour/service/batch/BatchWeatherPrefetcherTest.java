@@ -60,7 +60,7 @@ class BatchWeatherPrefetcherTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 6, 21, 12, 0);
 
     private final RecentForecastCache cache = new RecentForecastCache();
-    private final RecentCloudCache cloudCache = new RecentCloudCache(clock);
+    private final RecentCloudCache cloudCache = new RecentCloudCache();
     private BatchWeatherPrefetcher prefetcher;
 
     @BeforeEach

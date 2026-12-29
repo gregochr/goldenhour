@@ -20,11 +20,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -74,8 +71,7 @@ class BriefingWeatherLoaderHorizonReuseTest {
     @Mock
     private SolarService solarService;
 
-    private final RecentCloudCache cloudCache = new RecentCloudCache(
-            Clock.fixed(Instant.parse("2026-11-16T13:00:00Z"), ZoneOffset.UTC));
+    private final RecentCloudCache cloudCache = new RecentCloudCache();
     private final LocationEntity location = LocationEntity.builder()
             .id(1L).name("Loc1").lat(54.51).lon(-1.51).enabled(true).build();
     private BriefingWeatherLoader loader;
@@ -112,7 +108,11 @@ class BriefingWeatherLoaderHorizonReuseTest {
     }
 
     private static OpenMeteoForecastResponse cloud() {
-        LocalDateTime start = DATE.atStartOfDay();
+        return cloudFrom(DATE);
+    }
+
+    private static OpenMeteoForecastResponse cloudFrom(LocalDate firstDay) {
+        LocalDateTime start = firstDay.atStartOfDay();
         OpenMeteoForecastResponse.Hourly hourly = new OpenMeteoForecastResponse.Hourly();
         hourly.setTime(IntStream.range(0, HOURS).mapToObj(i -> start.plusHours(i).toString()).toList());
         hourly.setCloudCoverLow(layer());
@@ -149,6 +149,21 @@ class BriefingWeatherLoaderHorizonReuseTest {
         assertThat(data.getAntiSunForLocation(1L, TargetType.SUNRISE)).isSameAs(held.get(1));
         assertThat(data.getForLocation(1L, TargetType.SUNSET)).isSameAs(held.get(2));
         assertThat(data.getAntiSunForLocation(1L, TargetType.SUNSET)).isSameAs(held.get(3));
+        verifyNoInteractions(openMeteoClient, jobRunService);
+    }
+
+    @Test
+    @DisplayName("cells held from before midnight UTC, starting a day earlier, are still used")
+    void heldFromBeforeMidnight_isUsed() {
+        stubAzimuths();
+        List<double[]> points = fourPoints();
+        OpenMeteoForecastResponse yesterday = cloudFrom(DATE.minusDays(1));
+        hold(Map.of(points.get(0), yesterday, points.get(1), cloudFrom(DATE.minusDays(1)),
+                points.get(2), cloudFrom(DATE.minusDays(1)), points.get(3), cloudFrom(DATE.minusDays(1))));
+
+        BriefingWeatherLoader.HorizonCloudData data = loader.fetchHorizonCloud(List.of(location), DATE, jobRun);
+
+        assertThat(data.getForLocation(1L, TargetType.SUNRISE)).isSameAs(yesterday);
         verifyNoInteractions(openMeteoClient, jobRunService);
     }
 

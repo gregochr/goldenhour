@@ -111,7 +111,7 @@ class ForecastTaskCollectorEveningDeferralTest {
                 0.5, 0, CLOCK,
                 new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL"),
                 new com.gregochr.goldenhour.service.RecentForecastCache(),
-                new com.gregochr.goldenhour.service.RecentCloudCache(java.time.Clock.systemUTC()));
+                new com.gregochr.goldenhour.service.RecentCloudCache());
     }
 
     @Test
@@ -319,7 +319,7 @@ class ForecastTaskCollectorEveningDeferralTest {
                 0.5, 0, springClock,
                 new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL"),
                 new com.gregochr.goldenhour.service.RecentForecastCache(),
-                new com.gregochr.goldenhour.service.RecentCloudCache(java.time.Clock.systemUTC()));
+                new com.gregochr.goldenhour.service.RecentCloudCache());
         LocationEntity wood = location();
         wood.setLocationType(Set.of(com.gregochr.goldenhour.entity.LocationType.WOODLAND,
                 com.gregochr.goldenhour.entity.LocationType.BLUEBELL));

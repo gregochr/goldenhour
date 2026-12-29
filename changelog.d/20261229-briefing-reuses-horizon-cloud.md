@@ -8,3 +8,7 @@ saving has not been measured.
 
 **Input change:** a reused horizon reading comes from the cycle's finer 0.1° cell rather than the briefing's 0.25°
 cell, so a briefing verdict can move slightly.
+
+The horizon readings are now matched to the location's forecast by hour rather than by position. Before, a forecast
+reused from before midnight UTC beside a horizon fetch made after it read the horizon cloud 24 hours out, which in
+summer the overnight cycle's timing could cause.

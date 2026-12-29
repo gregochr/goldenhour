@@ -8,11 +8,7 @@ import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -30,9 +26,8 @@ import java.util.Optional;
  * cycle saw in the cell, so it can be up to a cell's width from the briefing's point.
  *
  * <p><strong>Same request:</strong> both sides call {@code OpenMeteoClient.fetchCloudOnlyBatch}, so the
- * variables (low, mid and high cloud), units, UTC hours and day range are the same. A response whose first hour
- * is not today's UTC date is treated as absent: the briefing reads horizon hours by position in the location's
- * forecast, so a response held over midnight UTC would be a day out.
+ * variables (low, mid and high cloud), units, UTC hours and day range are the same. A response held over midnight
+ * UTC starts a day earlier than a fresh one; that is fine, because the briefing finds its hours by their time.
  *
  * <p><strong>Shared and read-only:</strong> a held response is the very object the cycle holds, so every reader
  * must treat it, and its {@code Hourly} lists, as read-only.
@@ -54,26 +49,18 @@ public class RecentCloudCache {
 
     private final Cache<String, OpenMeteoForecastResponse> cache;
 
-    private final Clock clock;
-
-    /**
-     * Creates a cache that expires on the system ticker.
-     *
-     * @param clock supplies today's UTC date
-     */
+    /** Creates a cache that expires on the system ticker. */
     @Autowired
-    public RecentCloudCache(Clock clock) {
-        this(clock, Ticker.systemTicker());
+    public RecentCloudCache() {
+        this(Ticker.systemTicker());
     }
 
     /**
      * Creates a cache on the given ticker (tests).
      *
-     * @param clock  supplies today's UTC date
      * @param ticker the time source that drives expiry
      */
-    RecentCloudCache(Clock clock, Ticker ticker) {
-        this.clock = clock;
+    RecentCloudCache(Ticker ticker) {
         this.cache = Caffeine.newBuilder()
                 .expireAfterWrite(TTL)
                 .maximumSize(MAX_ENTRIES)
@@ -93,21 +80,12 @@ public class RecentCloudCache {
     }
 
     /**
-     * Returns the response remembered for a grid cell, if it is inside the window and starts today (UTC).
+     * Returns the response remembered for a grid cell, if it is inside the window.
      *
      * @param gridKey the key from {@link CloudPointCache#gridKey}
      * @return the shared, read-only response, or empty
      */
     public Optional<OpenMeteoForecastResponse> get(String gridKey) {
-        return Optional.ofNullable(cache.getIfPresent(gridKey)).filter(this::startsToday);
-    }
-
-    private boolean startsToday(OpenMeteoForecastResponse response) {
-        if (response.getHourly() == null) {
-            return false;
-        }
-        List<String> times = response.getHourly().getTime();
-        LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
-        return times != null && !times.isEmpty() && times.getFirst().startsWith(today.toString());
+        return Optional.ofNullable(cache.getIfPresent(gridKey));
     }
 }
