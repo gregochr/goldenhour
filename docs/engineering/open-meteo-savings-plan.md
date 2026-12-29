@@ -4,7 +4,7 @@
 **Built, 2026-12-29:** S1 (#2793), then U1, U2, S2, S3 and S4 in one PR. Found in review and fixed there: the astro
 fallback could collide with a finishing cycle or leave Ask's night answer unanswered (`AfternoonNightAnswer`), and the
 briefing read horizon cloud by position, a day out when a build crossed midnight UTC. No saving is measured yet: read
-the Weather calls tab. Still open: aerosols are read by position too (`OpenMeteoResponseParser.extractAtmosphericData`).
+the Weather calls tab. Aerosols were read by position too; that is fixed (`OpenMeteoResponseParser.extractAtmosphericData` matches by hour).
 **Not in scope:** a fourth forecast run (owner, 2026-12-29), and the paid plan.
 
 ## 1. Why
