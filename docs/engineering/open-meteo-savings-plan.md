@@ -58,6 +58,10 @@ pressure-level item in §5.
 
 ### S1. The briefing stops refetching weather for aurora and meteors (about 790 a day, all year)
 
+**Built, 2026-12-29** (not yet released, so no saving has been measured). Beyond the list below: a held cell that lacks the
+hour, a variable or the cloud figure is fetched; and the builder's memo now covers only fetched cells, keyed by hour and
+places, so it cannot hide a newer build's forecast.
+
 Every briefing build calls `BriefingAuroraSummaryBuilder.buildAuroraTomorrow`, which asks `AuroraWeatherEnricher` for every
 dark-sky place, one request each, whatever the aurora activity. Its memo lasts 30 minutes, so no two cycles share it.
 The four variables it reads are all in the forecast the same build already holds.
