@@ -33,7 +33,7 @@ function secondCountLine(heatOffered, heatArea, heat) {
 /**
  * The scope-only pool and the figures read off it.
  *
- * @returns {{scopeOwnCount: number, standFooterCount: number, countsSecondLine: ?string}}
+ * @returns {{scopeOwnCount: number, countsSecondLine: ?string}}
  */
 export function buildScopeCounts({
   heatOffered, heatArea, heat, activeStates,

@@ -5,13 +5,20 @@ import { useRowFocusRescue } from '../../../hooks/useRowFocusRescue.js';
 import { shortDow } from '../../../utils/locationSheet.js';
 import { kindWord, spokenWindow } from '../../../utils/placeCard.js';
 import { speaksWords } from '../../../utils/ratingFace.js';
-import VerdictMark from '../../shared/VerdictMark.jsx';
+import VerdictMark, { RuledOutMark } from '../../shared/VerdictMark.jsx';
 
 /** The sun or moon of a solar cell; a night or high-water cell prints its word instead. */
 function cellMark(row) {
   if (row.kind !== 'solar') return kindWord(row);
   return row.eventType === 'SUNRISE' ? '☀' : '☾';
 }
+
+/** A rated cell's mark, or for a ruled-out place the mark a rated Poor wears. */
+function CellMark({ ruledOut = false, rating = null, eventType }) {
+  return ruledOut ? <RuledOutMark /> : <VerdictMark rating={rating} eventType={eventType} />;
+}
+
+CellMark.propTypes = { ruledOut: PropTypes.bool, rating: PropTypes.number, eventType: PropTypes.string };
 
 /** Whether a cell has no answer yet. */
 function isAwaiting(cell) {
@@ -24,9 +31,9 @@ function isAwaiting(cell) {
  */
 function Cell({ cell, planned, onPick }) {
   const {
-    row, text, spoken, current, best, state, rating,
+    row, text, spoken, current, best, state, rating, ruledOut,
   } = cell;
-  const marked = state === 'rating' && speaksWords(row);
+  const marked = (state === 'rating' || ruledOut) && speaksWords(row);
   const name = [spokenWindow(row), spoken, best ? 'best here' : null, planned ? 'in your plan' : null]
     .filter(Boolean).join(', ');
   return (
@@ -46,8 +53,8 @@ function Cell({ cell, planned, onPick }) {
         {`${shortDow(row.date) ?? ''} ${cellMark(row)}`.trim()}
         {planned && <span className="wf-plan-tick wf-pw-tick" data-testid="map-callout-planned">{' ✓'}</span>}
       </span>
-      <span className={`wf-pw-value${state === 'rating' ? '' : ' quiet'}`} aria-hidden="true">
-        {marked ? <VerdictMark rating={rating} eventType={row.eventType} /> : text}
+      <span className={`wf-pw-value${state === 'rating' || ruledOut ? '' : ' quiet'}`} aria-hidden="true">
+        {marked ? <CellMark ruledOut={ruledOut} rating={rating} eventType={row.eventType} /> : text}
       </span>
       {best && <i className="wf-pw-dot" data-testid="map-callout-best-dot" aria-hidden="true" />}
     </button>
@@ -62,6 +69,7 @@ Cell.propTypes = {
     state: PropTypes.string.isRequired,
     text: PropTypes.string,
     rating: PropTypes.number,
+    ruledOut: PropTypes.bool,
     spoken: PropTypes.string,
     current: PropTypes.bool,
     best: PropTypes.bool,

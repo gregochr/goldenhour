@@ -118,7 +118,7 @@ function LegendRampLabels({ words }) {
  * what the four marks mean.
  */
 function LegendRampKey({
-  aurora, words, eventType, unscored, unscoredText, ramp,
+  aurora, words, eventType, unscored, unscoredText, ramp, ruledOutPainted,
 }) {
   return (
     <>
@@ -126,7 +126,8 @@ function LegendRampKey({
       {unscored && (
         <div data-testid="wf-legend-unscored" className="wf-legend-ground">
           <span className="wf-legend-ground-item">
-            <i aria-hidden="true" className="wf-legend-swatch" />
+            {/* A line saying places were ruled out has no ground of its own to key: they are painted on the ramp. */}
+            {!ruledOutPainted && <i aria-hidden="true" className="wf-legend-swatch" />}
             {unscoredText}
           </span>
         </div>
@@ -267,7 +268,7 @@ function LegendNotes({ aurora, picks, viewlineShown }) {
         )
       ) : (
         <div data-testid="wf-legend-note" className="wf-legend-note">
-          Colour appears only near rated locations, and only over land. Later days look
+          Colour appears only near places we&apos;ve checked, and only over land. Later days look
           hazier &mdash; lower confidence.
         </div>
       )}
@@ -279,7 +280,7 @@ function LegendNotes({ aurora, picks, viewlineShown }) {
 function LegendPanelBody({
   variant = 'solar', ramp, windowUnscored, unscoredLineShown, unscoredLineText, handoverFraction, ringsEnabled,
   onToggleRings, hasHome = false, reachMeasured = false, viewlineShown = false, groundKey = true,
-  seasKey = false, picks = null, words = false, eventType,
+  seasKey = false, picks = null, words = false, eventType, ruledOutPainted = false,
 }) {
   const aurora = variant === 'aurora';
   return (
@@ -291,6 +292,7 @@ function LegendPanelBody({
         unscored={windowUnscored && unscoredLineShown}
         unscoredText={unscoredLineText}
         ramp={ramp}
+        ruledOutPainted={ruledOutPainted}
       />
       <LegendGroundKeys aurora={aurora} groundKey={groundKey} picks={picks} seasKey={seasKey} />
       <LegendHandover fraction={handoverFraction} />
@@ -434,6 +436,7 @@ export default function MapLegendPanel({
             windowUnscored={windowUnscored}
             unscoredLineShown={unscoredLineShown}
             unscoredLineText={unscoredLineText}
+            ruledOutPainted={ruledOutPainted}
           />
           <div className="wf-legend-guide">
             <GuideLink section="colour" label="What the map colours mean" />
@@ -492,6 +495,7 @@ LegendBarContent.propTypes = {
 LegendRampLabels.propTypes = { words: PropTypes.bool.isRequired };
 
 LegendRampKey.propTypes = {
+  ruledOutPainted: PropTypes.bool.isRequired,
   aurora: PropTypes.bool.isRequired,
   words: PropTypes.bool.isRequired,
   eventType: PropTypes.string,
@@ -522,6 +526,7 @@ LegendNotes.propTypes = {
 };
 
 LegendPanelBody.propTypes = {
+  ruledOutPainted: PropTypes.bool,
   ...BODY_PROP_TYPES,
   ramp: RAMP_SHAPE.isRequired,
   windowUnscored: PropTypes.bool.isRequired,

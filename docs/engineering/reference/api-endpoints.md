@@ -137,7 +137,8 @@
 > `forecast_evaluation` rows at `scored_at`; NOT_RATED is a `SKIPPED_STABILITY` disposition at `created_at`, with
 > `tooChangeable` true only for a skip two or three days ahead. Leading NOT_RATED points and late results are dropped.
 > The top-level `tooChangeable` (stood-down-is-poor-plan.md C1) is true only when the slot is not rated now, the newest skip
-> was for changeable weather two or three days ahead, and nothing has been sent to Claude since; it is set on an empty
+> was for changeable weather two or three days ahead, the event is still two or more days off, and nothing has been sent
+> to Claude or recorded as `SKIPPED_ERROR` since; it is set on an empty
 > `points` list too.
 > `move` runs from the last RATED point before the final run of equal stars to that run's first point; `acrossGap` says an
 > unrated point lies between. `reason` is "more low cloud expected on the horizon" or "less low cloud expected on the horizon"

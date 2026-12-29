@@ -1,5 +1,6 @@
 import { originAction } from './planOrigin.js';
 import { lookupForWindow, outsideLabel } from './locationSheet.js';
+import { isRuledOut } from './standDown.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { verdictScopeText } from './reachLens.js';
 import { favouriteFirst, YOUR_PLACES } from './favourites.js';
@@ -232,6 +233,22 @@ export function topWindowFor(spot, windows, scoreIndex) {
     }
   }
   return best;
+}
+
+/**
+ * Whether the weather ruled this place out in every window it has an answer for: at least one ruled out and none
+ * unrated (a rated window means it has a figure to say instead). Away days are not forecast, so they do not count.
+ *
+ * @param {object}  spot       a heat spot
+ * @param {?Array}  windows    the strip's descriptors
+ * @param {?object} scoreIndex from {@code buildScoreIndex}
+ * @returns {boolean}
+ */
+export function onlyRuledOut(spot, windows, scoreIndex) {
+  if (!scoreIndex || spot?.skySubject === false) return false;
+  const answers = (windows || []).filter((card) => card && !card.away)
+    .map((card) => lookupForWindow(scoreIndex, spot?.id ?? null, spot?.name ?? '', card.date, card.targetType));
+  return answers.length > 0 && answers.every(isRuledOut);
 }
 
 /**

@@ -99,7 +99,24 @@ describe('the place card\'s stand-down sentence', () => {
     expect(why()).toBeNull();
   });
 
-  it.each([['TIDE_MISALIGNED', 'PRO_USER'], ['TIDE_MISALIGNED', 'LITE_USER'], [null, 'PRO_USER']])(
+  const tideSlotIndex = () => buildSlotIndex([{
+    date: TODAY,
+    eventSummaries: [{
+      targetType: 'SUNSET',
+      regions: [{ slots: [{
+        locationId: LOCATION.id, locationName: LOCATION.name, solarEventTime: `${TODAY}T20:10:00`, displayVerdict: 'STAND_DOWN',
+      }] }],
+    }],
+  }]);
+
+  // A tide-only stand-down reaches Lite as the briefing slot alone: there is no score row for it.
+  it('reads "Not rated", never "Poor", with no sentence for a Lite reader\'s slot-only tide stand-down', async () => {
+    await mount({ row: null, slotIndex: tideSlotIndex(), userRole: 'LITE_USER' });
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Not rated/);
+    expect(why()).toBeNull();
+  });
+
+  it.each([['TIDE_MISALIGNED', 'PRO_USER'], [null, 'PRO_USER']])(
     'reads "Not rated", never "Poor", with no sentence for a %s reason (%s)', async (triageReason, userRole) => {
       await mount({ row: stoodRow({ triageReason }), userRole });
       expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Not rated/);

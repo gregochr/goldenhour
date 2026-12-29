@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   bestCellId, buildPlaceCells, cellText, conditionsLine, forecastStamp, mergeTopics, placeRows, skyHeadline,
-  hasProWords, scoresClash, tideReason, unratedWordFor, verdictWhen, windowState,
+  hasProWords, scoresClash, tideReason, unratedFaceOf, unratedWordFor, verdictWhen, windowState,
 } from '../utils/placeCard.js';
 
 const solar = (date, eventType, extra = {}) => ({
@@ -262,5 +262,35 @@ describe('hasProWords', () => {
     expect(hasProWords({
       fiery: null, golden: null, tide: null, ...figures,
     })).toBe(expected);
+  });
+});
+
+describe('unratedFaceOf: a past window with no score row (stood-down-is-poor-plan.md)', () => {
+  const row = { past: true, date: '2026-12-01', eventType: 'SUNRISE' };
+  const withRow = (forecast) => ({ forecastsByDate: new Map([['2026-12-01', { sunrise: forecast }]]) });
+
+  it.each([['HIGH_CLOUD'], ['PRECIPITATION'], ['LOW_VISIBILITY'], ['GENERIC']])(
+    'reads the forecast row\'s %s stand-down as Poor', (triageReason) => {
+      expect(unratedFaceOf(row, withRow({ triageReason }), null, null)).toEqual({ unratedWord: 'Poor', ruledOut: true });
+    },
+  );
+
+  it.each([
+    ['a tide-only reason', { triageReason: 'TIDE_MISALIGNED' }],
+    ['a rated row', { triageReason: 'HIGH_CLOUD', rating: 3 }],
+    ['no reason', { triageReason: null }],
+    ['no forecast row', undefined],
+  ])('reads %s as Not scored', (_, forecast) => {
+    expect(unratedFaceOf(row, withRow(forecast), null, null)).toEqual({ unratedWord: 'Not scored', ruledOut: false });
+  });
+
+  it('does not read the forecast row for a window still to come', () => {
+    const coming = { ...row, past: false };
+    expect(unratedFaceOf(coming, withRow({ triageReason: 'HIGH_CLOUD' }), null, null).ruledOut).toBe(false);
+  });
+
+  it('lets a score row speak over the forecast row', () => {
+    const score = { displayVerdict: 'UNRATED', rating: null, triageReason: null };
+    expect(unratedFaceOf(row, withRow({ triageReason: 'HIGH_CLOUD' }), score, null).ruledOut).toBe(false);
   });
 });

@@ -38,7 +38,9 @@ The aim is one scale and a simpler screen: **Worth it**, **Maybe**, **Poor**, an
 
 | Where | Today | After |
 |---|---|---|
-| Place card, Ask pick card, every caller of `unratedSlotWord` | Stood down | Poor (P2) |
+| Place card, Ask pick card, every caller of `unratedSlotWord` | Stood down | Poor (P2), drawn as a rated Poor is (the pill, the window row's mark; P4); a past window with no score row reads the forecast row's reason |
+| Your places row, every window ruled out and none unrated | not rated yet | Poor (quiet) |
+| Area sheet spot row, the same | Not rated | Poor |
 | Map place label, seen and spoken | stood down · cloud | Poor · cloud |
 | Map place label's glyph | the hatch swatch | the Poor mark other Poor labels wear |
 | Map region label | stood down · cloud | Poor · cloud |
@@ -49,6 +51,8 @@ The aim is one scale and a simpler screen: **Worth it**, **Maybe**, **Poor**, an
 | Rest line tooltip | Stood down by the weather / for fog | Ruled out by the weather / by fog |
 | Map, unscored window lines (both) | Stood down by the weather … | Ruled out by the weather … |
 | Thumbnail's spoken clause | N locations stood down by the weather | N locations ruled out by the weather |
+| Map legend, the unscored "Ruled out by the weather" line's empty swatch box | box | none |
+| Map legend note | Colour appears only near rated locations | Colour appears only near places we've checked |
 | Map legend, footer count, phone Layers entry | "Stood down" group; "· N stood down" | Removed |
 | Admin toggle | stand-down, with the hatch swatch | ruled out, no swatch (goes in C2) |
 | Ask's status text to the model (`PlaceMatching`) | Not rated for this window | Poor: ruled out by the weather, so not rated |
@@ -83,8 +87,8 @@ sentence covers every case, whatever came before:
   the builder drops not-rated points that come before any rating, so a place never rated has an empty history. Add one
   boolean, `tooChangeable`, to `ForecastHistory` itself. `ForecastHistoryBuilder.latestSkipTooChangeable` already works it
   out, and trip plans already serve it.
-- **When it is true.** The place is not rated now, the newest skip was for changeable weather two or three days ahead, and
-  nothing has been sent to Claude since. Without the last test, a place waiting for its result would wrongly blame the weather.
+- **When it is true.** The place is not rated now, the event is still two or more days off, the newest skip was for
+  changeable weather two or three days ahead, and nothing has been sent to Claude or failed (`SKIPPED_ERROR`) since. Without the last test, a place waiting for its result would wrongly blame the weather.
 - **When it shows.** Only beside the word "Not rated", on a sunrise or sunset still ahead. Not while loading, after a failed
   read, on wildlife hides, or outside a Lite reader's picks.
 - **Pro and Admin only**, because that endpoint is. Lite readers see "Not rated" alone.

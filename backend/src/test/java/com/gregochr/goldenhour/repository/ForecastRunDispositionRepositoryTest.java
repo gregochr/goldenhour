@@ -383,4 +383,19 @@ class ForecastRunDispositionRepositoryTest {
         assertThat(repository.findStabilitySkipsOfSlot("Example Farm shore", DATE, SUNSET, upTo))
                 .containsExactly(new StabilitySkip(upTo.minusSeconds(60), 2), new StabilitySkip(upTo, null));
     }
+
+    @Test
+    @DisplayName("an error counts only for this slot, and only after the instant")
+    void skippedErrorSince() {
+        Instant skip = Instant.parse("2026-09-29T14:00:00Z");
+        insertDisposition(1L, "Example Farm shore", DATE, SUNSET, "SKIPPED_ERROR", skip);
+        insertDisposition(1L, "Example Farm shore", DATE, SUNSET, "SKIPPED_STABILITY", skip.plusSeconds(1));
+        insertDisposition(1L, "Example Farm shore", DATE, "SUNRISE", "SKIPPED_ERROR", skip.plusSeconds(1));
+        insertDisposition(1L, "Example Farm shore", DATE.plusDays(1), SUNSET, "SKIPPED_ERROR", skip.plusSeconds(1));
+        insertDisposition(1L, "Example Hill", DATE, SUNSET, "SKIPPED_ERROR", skip.plusSeconds(1));
+
+        assertThat(repository.existsSkippedErrorSince("Example Farm shore", DATE, SUNSET, skip)).isFalse();
+        assertThat(repository.existsSkippedErrorSince("Example Farm shore", DATE, SUNSET, skip.minusSeconds(1)))
+                .isTrue();
+    }
 }

@@ -3312,8 +3312,8 @@
   font-weight: 600;
   color: var(--color-ink);
 }
-/* A ruled-out PLACE's cause words (stood-down-place-labels-plan.md). The label's own style is
-   It wears the ordinary Poor label (`data-mark='poor'`, stood-down-is-poor-plan.md), and NEVER by opacity. */
+/* A ruled-out PLACE's cause words (stood-down-place-labels-plan.md). The label itself wears the ordinary Poor label
+   (`data-mark='poor'`, stood-down-is-poor-plan.md) and is never quietened by opacity. */
 .wf-maplab-stood-w {
   font-variant-numeric: tabular-nums;
 }

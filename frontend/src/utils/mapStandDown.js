@@ -3,17 +3,17 @@ import { keyOf } from './mapVerdict.js';
 import { TIDE_STAND_DOWN_REASON, standDownCauseWord } from './standDown.js';
 
 /**
- * The Map tab's stand-down ground (big-seas plan F3): which stood places are hatched, which
- * regions earn a "stood down" label, and the footer's count. Filters, joins and a word lookup over
- * served rows: nothing is rated or averaged here, and the label can never contradict a served
- * rating (it is refused whenever the window has a rated place or a finite served mean).
+ * The Map tab's ruled-out ground (big-seas plan F3; stood-down-is-poor-plan.md): which places the weather ruled out,
+ * the points that colour them at 1 star, and which regions earn a "Poor · cause" label. Filters, joins and a word
+ * lookup over served rows: nothing is rated or averaged here, and the label can never contradict a served rating (it
+ * is refused whenever the window has a rated place or a finite served mean).
  *
- * <p>The three licensed members are (g) the footer count, (h) the region qualification and (i) the
- * cause word, in {@code docs/engineering/reference/architecture-decisions.md}, "Backend-heavy".
+ * <p>The two licensed members are (h) the region qualification and (i) the cause word, in
+ * {@code docs/engineering/reference/architecture-decisions.md}, "Backend-heavy".
  */
 
 /**
- * The stood places the hatch is drawn around: the window's stand-downs minus the tide ones
+ * The places the weather ruled out: the window's stand-downs minus the tide ones
  * ({@code TIDE_MISALIGNED} is not "ruled out by the weather", owner Q2).
  *
  * @param {?Array<{reason: ?string}>} stood the window's {@code stood} list ({@code stoodPointsFor})
@@ -24,8 +24,7 @@ export function weatherStoodOf(stood) {
 }
 
 /**
- * The stood places a window's field blends at {@code STOOD_FIELD_SCORE}: exactly the places its
- * stand-down hatch is drawn around, so hatch and colour agree. Passed to the kernel as
+ * The ruled-out places a window's field blends at {@code STOOD_FIELD_SCORE}. Passed to the kernel as
  * {@code stoodField}; never merged into a point set.
  *
  * @param {?Array<{reason: ?string}>} stood the window's {@code stood} list

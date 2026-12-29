@@ -1,4 +1,4 @@
-import { areaFigure, topWindowFor } from './planSearch.js';
+import { areaFigure, onlyRuledOut, topWindowFor } from './planSearch.js';
 import { areaMapWindow } from './areaFind.js';
 import { isOutsidePicks } from './pickScope.js';
 
@@ -54,6 +54,7 @@ export function placesRows({
     const top = gated ? null : topWindowFor(spot, windows, scoreIndex);
     return {
       kind: 'place', key: `place:${spot.id}`, spot, name: spot.name, gated, top,
+      ruledOut: !gated && !top && onlyRuledOut(spot, windows, scoreIndex),
       rating: top?.rating ?? null, drive: reachById?.get(spot.id)?.driveMinutes ?? null,
     };
   });

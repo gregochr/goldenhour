@@ -1,11 +1,12 @@
 import PropTypes from 'prop-types';
 import MovedGraph from '../map/place/MovedGraph.jsx';
+import { RuledOutPill } from '../map/place/RatingPill.jsx';
 import WordPill from '../map/place/WordPill.jsx';
 import { graphName } from '../../utils/movedGraph.js';
 import { cardHistory } from '../../utils/tripPlanPageWords.js';
 
-/** The pill, or the words for a place with no star. */
-const STATE_WORDS = { NOT_RATED: 'Not rated', STOOD_DOWN: 'Poor', UNAVAILABLE: 'No longer available' };
+/** The words for a place with no pill. */
+const STATE_WORDS = { NOT_RATED: 'Not rated', UNAVAILABLE: 'No longer available' };
 
 /**
  * One place on the plan page: its name and the map's verdict pill (with the Standout mark at 5), how the forecast has
@@ -35,7 +36,8 @@ export default function TripPlanCard({
             <WordPill rating={fact.stars} standoutClass="wf-plan-card-standout" standoutTestId="trip-plan-standout" />
           </span>
         )}
-        {fact && fact.state !== 'RATED' && <span className="wf-plan-card-state">{STATE_WORDS[fact.state]}</span>}
+        {fact?.state === 'STOOD_DOWN' && <span className="wf-plan-card-rating"><RuledOutPill /></span>}
+        {fact && STATE_WORDS[fact.state] && <span className="wf-plan-card-state">{STATE_WORDS[fact.state]}</span>}
       </div>
       {history?.line && (
         <p className="wf-plan-card-steady" data-testid="trip-plan-card-steady">

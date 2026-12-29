@@ -4,6 +4,7 @@
  * "best here" dot, the tide's cost, the conditions line) are licensed in architecture-decisions.md "Backend-heavy".
  */
 import { lookupForWindow, shortDow, unratedSlotWord } from './locationSheet.js';
+import { isRuledOut, triageReasonOf } from './standDown.js';
 import { formatTemperature, formatWind } from './hourlyComfort.js';
 import { formatInstantUk, isTravelDate } from './conversions.js';
 import { modelLabel } from './modelLabels.js';
@@ -59,24 +60,31 @@ function awaiting(retrying) {
     : { state: 'loading', rating: null, word: 'Loading…' };
 }
 
+/** A verdict with no rating: what kind it is, and the word it prints. */
+const stateOf = (state, word) => ({ state, rating: null, word });
+
+/** The word state, flagged where the weather ruled the place out. */
+function wordState(word, ruledOut) {
+  return ruledOut ? { ...stateOf('word', word), ruledOut } : stateOf('word', word);
+}
+
 /**
  * The one precedence the verdict line and every cell share, so a cell can never disagree with the headline:
  * high water, travel day, a rating, a wildlife hide, outside the reader's picks, the slot's served word, and only
  * then what the request is doing.
  *
- * @returns {{state: string, rating: ?number, word: ?string}}
+ * @returns {{state: string, rating: ?number, word: ?string, ruledOut: (boolean|undefined)}}
  */
 export function windowState({
   isHighWater = false, away = false, rating = null, comfort = false, outsidePicks = false, known = false,
-  retrying = false, unratedWord = null,
+  retrying = false, unratedWord = null, ruledOut,
 }) {
-  const stateOf = (state, word) => ({ state, rating: null, word });
   if (isHighWater) return stateOf('hw', 'Big seas');
   if (away) return stateOf('away', AWAY_STATE_LABEL);
   if (Number.isFinite(rating)) return { state: 'rating', rating: Math.round(rating), word: null };
   if (comfort) return stateOf('comfort', 'Comfort only');
   if (outsidePicks) return stateOf('outside', 'Outside your sub-regions');
-  if (known) return stateOf('word', unratedWord);
+  if (known) return wordState(unratedWord, ruledOut);
   return awaiting(retrying);
 }
 
@@ -87,19 +95,52 @@ export function windowState({
  * @param {boolean} [words] {@code speaksWords} of the cell's window; a rated cell then draws a mark, so has no text
  * @param {?string} [eventType] the cell's window's kind
  */
-export function cellText({ state, rating, word }, words = false, eventType) {
+export function cellText({
+  state, rating, word, ruledOut,
+}, words = false, eventType) {
   if (state === 'rating') {
     const { text, spoken } = ratingFace(rating, words, eventType);
     return words ? { spoken } : { text, spoken };
   }
   if (state === 'comfort' || state === 'outside') return { text: '—', spoken: word.toLowerCase() };
   if (state === 'loading' || state === 'retry') return { text: '…', spoken: word.replace('…', '').toLowerCase() };
-  return { text: word, spoken: word.toLowerCase() };
+  // A ruled-out place says the verdict word, so it is spoken as a rated Poor is.
+  return { text: word, spoken: ruledOut ? word : word.toLowerCase() };
+}
+
+/** This place's forecast row for a solar window, or undefined. */
+function forecastRowOf(row, location) {
+  const day = location.forecastsByDate?.get?.(row.date);
+  return row.eventType === 'SUNRISE' ? day?.sunrise : day?.sunset;
+}
+
+/**
+ * Whether the weather check ruled this place out for a solar window. A past window older than the scores endpoint
+ * keeps has no score row, so its forecast row speaks, as the map's own label does ({@code buildPastHeat}).
+ */
+export function isRuledOutWindow(row, location, scoreEntry) {
+  if (scoreEntry) return isRuledOut(scoreEntry);
+  if (!row.past) return false;
+  const forecast = forecastRowOf(row, location);
+  return isRuledOut({
+    displayVerdict: 'STAND_DOWN', rating: forecast?.rating ?? null, triageReason: forecast ? triageReasonOf(forecast) : null,
+  });
 }
 
 /** The unrated word a solar window carries: its score row's served verdict, else its briefing slot's. */
 export function unratedWordFor(row, scoreEntry, slotEntry) {
   return pastUnratedWord(unratedSlotWord(scoreEntry, slotEntry), row.past);
+}
+
+/**
+ * The word a solar window with no rating carries, and whether the
+ * weather ruled the place out, which the card draws as it draws a rated Poor.
+ *
+ * @returns {{unratedWord: string, ruledOut: boolean}}
+ */
+export function unratedFaceOf(row, location, scoreEntry, slotEntry) {
+  if (isRuledOutWindow(row, location, scoreEntry)) return { unratedWord: VERDICT_WORDS.STAND_DOWN, ruledOut: true };
+  return { unratedWord: unratedWordFor(row, scoreEntry, slotEntry), ruledOut: false };
 }
 
 /** This place's rating in a night window's served list, or null. */
@@ -113,8 +154,7 @@ export function nightStars(row, location, { astroConditionsByDate, auroraResults
 
 /** A solar window's rating as the map's own accessor reads it, for a caller that hands none. */
 function fallbackSolarRating(row, location, scoreEntry) {
-  const day = location.forecastsByDate?.get?.(row.date);
-  const forecast = row.eventType === 'SUNRISE' ? day?.sunrise : day?.sunset;
+  const forecast = forecastRowOf(row, location);
   const served = row.past ? null : scoreEntry?.rating;
   return served ?? forecast?.rating ?? null;
 }
@@ -156,7 +196,7 @@ function otherCellState(row, args) {
     comfort: isHide,
     outsidePicks,
     known: scoresKnown || Boolean(row.past),
-    unratedWord: unratedWordFor(row, scoreEntry, slotEntry),
+    ...unratedFaceOf(row, location, scoreEntry, slotEntry),
   });
 }
 

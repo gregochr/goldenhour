@@ -13,6 +13,7 @@ import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.ForecastRunDispositionRepository;
 import com.gregochr.goldenhour.service.AsOfEventResolver.AsOfEvent;
 import com.gregochr.goldenhour.service.ForecastHistoryBuilder.Served;
+import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -134,14 +135,19 @@ public class ForecastHistoryService {
     }
 
     /**
-     * Whether changeable weather is why there is no rating: the newest skip says so and nothing has been sent
-     * since, or a result still on its way would be blamed on the weather.
+     * Whether changeable weather is why there is no rating: the newest skip says so and nothing has been sent or
+     * has failed since, or a result on its way (or a failure) would be blamed on the weather. Only for an event
+     * still at least two days off: nearer than that the settledness rule no longer skips it.
      */
     private boolean tooChangeable(LocationEntity location, LocalDate date, TargetType type, Instant event,
             List<StabilitySkip> skips) {
+        if (ForecastHorizon.daysAhead(date, clock) < 2) {
+            return false;
+        }
         return ForecastHistoryBuilder.latestChangeableSkip(skips, event)
                 .map(at -> !forecastEvaluationRepository.existsSubmittedSince(location.getId(), date, type,
-                        LocalDateTime.ofInstant(at, ZoneOffset.UTC)))
+                        LocalDateTime.ofInstant(at, ZoneOffset.UTC))
+                        && !dispositionRepository.existsSkippedErrorSince(location.getName(), date, type.name(), at))
                 .orElse(false);
     }
 

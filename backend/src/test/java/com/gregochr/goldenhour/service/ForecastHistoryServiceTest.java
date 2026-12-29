@@ -51,6 +51,8 @@ class ForecastHistoryServiceTest {
     private static final LocalDateTime EVENT = LocalDateTime.of(2026, 12, 28, 8, 21);
     private static final Instant EVENT_INSTANT = EVENT.toInstant(ZoneOffset.UTC);
     private static final Instant BEFORE = Instant.parse("2026-12-27T12:00:00Z");
+    /** Two days ahead of the event, where the settledness rule still skips it. */
+    private static final Instant TWO_BEFORE = Instant.parse("2026-12-26T12:00:00Z");
     private static final Instant AFTER = Instant.parse("2026-12-28T12:00:00Z");
     private static final Instant SCORED = Instant.parse("2026-12-27T02:00:00Z");
     private static final Instant CACHED = Instant.parse("2026-12-27T06:00:00Z");
@@ -287,7 +289,7 @@ class ForecastHistoryServiceTest {
                 new StabilitySkip(SCORED, daysAhead), new StabilitySkip(AFTER, 3 - (expected ? 0 : 1))));
         serves(view(Source.NONE, null, null, null));
 
-        ForecastHistoryService.Reading reading = service(BEFORE).read(FARM, DATE, TargetType.SUNRISE);
+        ForecastHistoryService.Reading reading = service(TWO_BEFORE).read(FARM, DATE, TargetType.SUNRISE);
 
         assertThat(reading.history()).isEqualTo(ForecastHistory.EMPTY.withTooChangeable(expected));
         assertThat(reading.tooChangeable()).isEqualTo(expected);
@@ -301,7 +303,7 @@ class ForecastHistoryServiceTest {
         when(forecastEvaluationRepository.existsSubmittedSince(7L, DATE, TargetType.SUNRISE,
                 LocalDateTime.ofInstant(SCORED, ZoneOffset.UTC))).thenReturn(true);
 
-        ForecastHistoryService.Reading reading = service(BEFORE).read(FARM, DATE, TargetType.SUNRISE);
+        ForecastHistoryService.Reading reading = service(TWO_BEFORE).read(FARM, DATE, TargetType.SUNRISE);
 
         assertThat(reading.tooChangeable()).isFalse();
         assertThat(reading.history().tooChangeable()).isFalse();
@@ -313,7 +315,7 @@ class ForecastHistoryServiceTest {
         given(List.of(), List.of(new StabilitySkip(SCORED, 3)));
         serves(view(Source.CACHED_EVALUATION, null, TriageReason.TIDE_MISALIGNED, CACHED));
 
-        assertThat(service(BEFORE).read(FARM, DATE, TargetType.SUNRISE).tooChangeable()).isFalse();
+        assertThat(service(TWO_BEFORE).read(FARM, DATE, TargetType.SUNRISE).tooChangeable()).isFalse();
     }
 
     @Test
@@ -322,7 +324,33 @@ class ForecastHistoryServiceTest {
         given(List.of(), List.of(new StabilitySkip(SCORED, 3)));
         serves(view(Source.CACHED_EVALUATION, 4, null, CACHED));
 
-        assertThat(service(BEFORE).read(FARM, DATE, TargetType.SUNRISE).tooChangeable()).isFalse();
+        assertThat(service(TWO_BEFORE).read(FARM, DATE, TargetType.SUNRISE).tooChangeable()).isFalse();
     }
 
+    @ParameterizedTest(name = "read at {0}")
+    @CsvSource({"2026-12-27T12:00:00Z", "2026-12-28T06:00:00Z"})
+    @DisplayName("a slot skipped two days off but read nearer than that is not blamed on changeable weather")
+    void nearerThanTwoDaysIsNotTooChangeable(String readAt) {
+        given(List.of(), List.of(new StabilitySkip(SCORED.minusSeconds(86_400), 2)));
+        serves(view(Source.NONE, null, null, null));
+
+        ForecastHistoryService.Reading reading = service(Instant.parse(readAt)).read(FARM, DATE, TargetType.SUNRISE);
+
+        assertThat(reading.tooChangeable()).isFalse();
+        assertThat(reading.history().tooChangeable()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a failed forecast since the skip is why there is no rating, not the weather")
+    void errorSinceTheSkipIsNotTooChangeable() {
+        given(List.of(), List.of(new StabilitySkip(SCORED, 3)));
+        serves(view(Source.NONE, null, null, null));
+        when(dispositionRepository.existsSkippedErrorSince("Example Farm shore", DATE, "SUNRISE", SCORED))
+                .thenReturn(true);
+
+        ForecastHistoryService.Reading reading = service(TWO_BEFORE).read(FARM, DATE, TargetType.SUNRISE);
+
+        assertThat(reading.tooChangeable()).isFalse();
+        assertThat(reading.history().tooChangeable()).isFalse();
+    }
 }

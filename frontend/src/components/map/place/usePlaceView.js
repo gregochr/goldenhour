@@ -1,7 +1,7 @@
 import { isCoastalTidalLocation, filterCalloutTopics, regionGlossFor } from '../../../utils/mapCallout.js';
 import { lookupForWindow } from '../../../utils/locationSheet.js';
 import {
-  buildPlaceCells, hasProWords, scoresClash, tideReason, unratedWordFor, windowState,
+  buildPlaceCells, hasProWords, scoresClash, tideReason, unratedFaceOf, unratedWordFor, windowState,
 } from '../../../utils/placeCard.js';
 import { windowKey } from '../../../utils/windowKeys.js';
 import { appNow } from '../../../utils/rewind.js';
@@ -67,7 +67,9 @@ function headline(props, { isHide, away, scoreEntry, slotEntry }) {
     outsidePicks: props.outsidePicks,
     known: props.ratingKnown,
     retrying: props.ratingRetrying,
-    unratedWord: unratedWordFor(event, scoreEntry, slotEntry),
+    ...(event.kind === 'solar'
+      ? unratedFaceOf(event, props.location, scoreEntry, slotEntry)
+      : { unratedWord: unratedWordFor(event, scoreEntry, slotEntry) }),
   });
 }
 

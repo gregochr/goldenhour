@@ -112,3 +112,21 @@ describe('nothing to show', () => {
     expect(cardHistory({ history: null }, { baselinePassed: false, now: NOW })).toBeNull();
   });
 });
+
+describe('a place with no star', () => {
+  it('draws a ruled-out Poor in the pill a rated Poor wears, with no rating behind it', () => {
+    const { container } = card({ state: 'STOOD_DOWN', stars: null });
+
+    const pill = container.querySelector('.wf-plan-card-rating .wf-callout-verdict-score');
+    expect(pill).toHaveTextContent(/^Poor$/);
+    expect(container.querySelector('[data-rating]')).toBeNull();
+    expect(container.querySelector('.wf-plan-card-state')).toBeNull();
+  });
+
+  it('keeps "Not rated" as plain words', () => {
+    const { container } = card({ state: 'NOT_RATED', stars: null });
+
+    expect(container.querySelector('.wf-plan-card-state')).toHaveTextContent('Not rated');
+    expect(container.querySelector('.wf-callout-verdict-score')).toBeNull();
+  });
+});

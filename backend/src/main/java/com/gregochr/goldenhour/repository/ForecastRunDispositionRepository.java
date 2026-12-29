@@ -157,6 +157,27 @@ public interface ForecastRunDispositionRepository
             @Param("upTo") Instant upTo);
 
     /**
+     * Whether a {@code SKIPPED_ERROR} disposition was recorded for one slot after {@code after}: the
+     * forecast has failed since, so an earlier skip no longer says why there is no rating.
+     *
+     * @param locationName   the place's name
+     * @param evaluationDate the event date
+     * @param eventType      SUNRISE or SUNSET
+     * @param after          the instant the errors must be later than
+     * @return true if one was recorded
+     */
+    @Query("SELECT COUNT(d) > 0 FROM ForecastRunDispositionEntity d "
+            + "WHERE d.disposition = 'SKIPPED_ERROR' "
+            + "AND d.locationName = :locationName "
+            + "AND d.evaluationDate = :evaluationDate AND d.eventType = :eventType "
+            + "AND d.createdAt > :after")
+    boolean existsSkippedErrorSince(
+            @Param("locationName") String locationName,
+            @Param("evaluationDate") LocalDate evaluationDate,
+            @Param("eventType") String eventType,
+            @Param("after") Instant after);
+
+    /**
      * For every (location name, evaluation date, event type) with at least one disposition in the
      * range OTHER THAN {@code SKIPPED_CACHED}, returns the disposition AND {@code created_at} of
      * the <em>most recent</em> such row.

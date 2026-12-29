@@ -67,6 +67,13 @@ describe('MapLegendPanel: ruled-out places painted on an unscored window', () =>
     expect(within(bar).getByTestId('wf-map-heat-legend-ramp')).toBeInTheDocument();
   });
 
+  it('draws no empty swatch beside the line when the places it names are painted', () => {
+    render(<MapLegendPanel {...baseProps({ open: true })} {...unscored} ruledOutPainted />);
+    const line = screen.getByTestId('wf-legend-unscored');
+    expect(line).toHaveTextContent('Ruled out by the weather');
+    expect(line.querySelector('.wf-legend-swatch')).toBeNull();
+  });
+
   it('shows the line alone where nothing is painted', () => {
     render(<MapLegendPanel {...baseProps()} {...unscored} />);
     const bar = screen.getByTestId('wf-legend-chip');
@@ -266,7 +273,7 @@ describe('MapLegendPanel — the confidence note', () => {
   it('states the exact copy, verbatim', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} />);
     expect(screen.getByTestId('wf-legend-note')).toHaveTextContent(
-      'Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.',
+      "Colour appears only near places we've checked, and only over land. Later days look hazier — lower confidence.",
     );
   });
 });
@@ -278,7 +285,7 @@ describe('MapLegendPanel — the confidence note', () => {
  * plain-ground swatches) on purpose; nothing else moved. The ramp's inline gradient is written the way
  * jsdom 31 serialises it (`0%`, not `0.0%`): the markup is the same, only the serialiser trims the zero.
  */
-const SOLAR_BASELINE_HTML = `<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-bar" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel">Legend<svg class="wf-caret wf-caret--up" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(43, 58, 75) 0%, rgb(52, 73, 95) 30%, rgb(79, 97, 119) 45%, rgb(196, 136, 58) 50%, rgb(207, 140, 54) 55%, rgb(255, 159, 64) 72.5%, rgb(255, 182, 80) 82.5%, rgb(255, 210, 122) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ ${VERDICT_WORDS.STAND_DOWN.toLowerCase()}</span><span>3★</span><span>5★ ${VERDICT_WORDS.WORTH_IT.toLowerCase()}</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i><i aria-hidden="true" class="wf-legend-ring" data-testid="wf-legend-unrated-ring"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.</div></div></div>`;
+const SOLAR_BASELINE_HTML = `<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-bar" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel">Legend<svg class="wf-caret wf-caret--up" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(43, 58, 75) 0%, rgb(52, 73, 95) 30%, rgb(79, 97, 119) 45%, rgb(196, 136, 58) 50%, rgb(207, 140, 54) 55%, rgb(255, 159, 64) 72.5%, rgb(255, 182, 80) 82.5%, rgb(255, 210, 122) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ ${VERDICT_WORDS.STAND_DOWN.toLowerCase()}</span><span>3★</span><span>5★ ${VERDICT_WORDS.WORTH_IT.toLowerCase()}</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i><i aria-hidden="true" class="wf-legend-ring" data-testid="wf-legend-unrated-ring"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near places we've checked, and only over land. Later days look hazier — lower confidence.</div></div></div>`;
 
 describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   afterEach(() => {
@@ -432,7 +439,7 @@ describe('MapLegendPanel — the sub-regions key (sub-regions-plan S5a-1)', () =
 
     expect(screen.queryByTestId('wf-legend-picks')).toBeNull();
     expect(screen.queryByTestId('wf-legend-picks-note')).toBeNull();
-    expect(screen.getByTestId('wf-legend-note')).toHaveTextContent('Colour appears only near rated locations');
+    expect(screen.getByTestId('wf-legend-note')).toHaveTextContent("Colour appears only near places we've checked");
   });
 
   it('shows on an astro night (no ground key there) but never on an aurora night, which is Pro-only', () => {

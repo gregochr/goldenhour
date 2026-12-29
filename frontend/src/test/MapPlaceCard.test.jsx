@@ -460,6 +460,25 @@ describe('the unrated words', () => {
     expect(screen.getByTestId('map-callout-score')).not.toHaveTextContent('in this window');
   });
 
+  it('draws a ruled-out place as it draws a rated Poor: the pill in the headline and the Poor mark in the row', async () => {
+    await mount(unrated('STAND_DOWN', { triageReason: 'HIGH_CLOUD' }));
+
+    const pill = screen.getByTestId('map-callout-score').querySelector('.wf-callout-verdict-score');
+    expect(pill).toHaveTextContent(/^Poor$/);
+    expect(pill).not.toHaveClass('unscored');
+    expect(current().querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'poor');
+    expect(current().querySelector('.wf-pw-value')).not.toHaveClass('quiet');
+    expect(current()).toHaveAccessibleName(/, Poor\b/);
+  });
+
+  it('keeps "Not rated" plain: no pill and no mark', async () => {
+    await mount(unrated('UNRATED'));
+
+    expect(screen.getByTestId('map-callout-score')).toHaveClass('unscored');
+    expect(current().querySelector('.wf-rmark')).toBeNull();
+    expect(current().querySelector('.wf-pw-value')).toHaveClass('quiet');
+  });
+
   it('shows no Pro door to a role it does not know', async () => {
     await mount({ userRole: null, rating: 5 });
     expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();

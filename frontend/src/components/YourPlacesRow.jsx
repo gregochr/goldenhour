@@ -8,7 +8,7 @@ import { QUIET_BELOW, placesRows, windowOfRow } from '../utils/placesRows.js';
 import { YOUR_PLACES } from '../utils/favourites.js';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import MarkedRating from './shared/MarkedRating.jsx';
-import { NOTHING_BETTER } from '../utils/verdictWords.js';
+import { NOTHING_BETTER, VERDICT_WORDS } from '../utils/verdictWords.js';
 import { FavouriteUpsell, upsellEscape, useFavouriteUpsell } from './shared/FavouriteToggle.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 
@@ -39,6 +39,7 @@ function lineOf(row) {
     return best(figure.label, figure.topRating);
   }
   if (row.gated) return { node: 'outside your picks', quiet: true };
+  if (row.ruledOut) return { node: VERDICT_WORDS.STAND_DOWN, quiet: true };
   if (!row.top) return NOT_RATED;
   if (row.top.rating < QUIET_BELOW) return quietLine;
   return best(row.top.label, row.top.rating);
