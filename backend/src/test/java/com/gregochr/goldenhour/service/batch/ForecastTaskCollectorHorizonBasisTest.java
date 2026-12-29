@@ -149,7 +149,8 @@ class ForecastTaskCollectorHorizonBasisTest {
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
                 MIN_PREFETCH_RATIO, 0, BST_PRE_MIDNIGHT,
-                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache());
+                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache(),
+                new com.gregochr.goldenhour.service.RecentCloudCache(java.time.Clock.systemUTC()));
         lenient().when(freshnessResolver.maxAgeFor(any())).thenReturn(Duration.ofHours(6));
         lenient().when(freshnessResolver.maxAgeFor(anyInt(), any())).thenReturn(Duration.ofHours(6));
     }

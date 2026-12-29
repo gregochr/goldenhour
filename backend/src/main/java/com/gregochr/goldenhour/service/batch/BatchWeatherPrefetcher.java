@@ -11,6 +11,7 @@ import com.gregochr.goldenhour.service.DirectionalSamplingGeometry;
 import com.gregochr.goldenhour.service.OpenMeteoResponseParser;
 import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
+import com.gregochr.goldenhour.service.RecentCloudCache;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
 import org.slf4j.Logger;
@@ -46,6 +47,7 @@ public final class BatchWeatherPrefetcher {
     private final SolarService solarService;
     private final Clock clock;
     private final RecentForecastCache recentForecastCache;
+    private final RecentCloudCache recentCloudCache;
 
     /**
      * Constructs a {@code BatchWeatherPrefetcher}.
@@ -54,13 +56,15 @@ public final class BatchWeatherPrefetcher {
      * @param solarService     solar azimuth and event time helpers
      * @param clock            UTC clock supplying "now" for upwind sampling
      * @param recentForecastCache receives each fetched grid cell's forecast for the cycle's briefing to reuse
+     * @param recentCloudCache receives each fetched cloud cell for the cycle's briefing to read horizon points from
      */
     public BatchWeatherPrefetcher(OpenMeteoService openMeteoService, SolarService solarService,
-            Clock clock, RecentForecastCache recentForecastCache) {
+            Clock clock, RecentForecastCache recentForecastCache, RecentCloudCache recentCloudCache) {
         this.openMeteoService = openMeteoService;
         this.solarService = solarService;
         this.clock = clock;
         this.recentForecastCache = recentForecastCache;
+        this.recentCloudCache = recentCloudCache;
     }
 
     /**
@@ -160,7 +164,8 @@ public final class BatchWeatherPrefetcher {
 
     /**
      * Assembles the directional cone and upwind cloud sample points for the candidate
-     * set and pre-fetches cloud cover for them in one batch.
+     * set and pre-fetches cloud cover for them in one batch. The cells fetched are also written to the
+     * {@link RecentCloudCache} for the cycle's briefing. Write only: the cycle never reads that cache.
      *
      * @param candidates        the candidate set
      * @param prefetchedWeather coord-key → prefetched weather (supplies wind for upwind sampling)
@@ -220,6 +225,8 @@ public final class BatchWeatherPrefetcher {
 
         LOG.info("Forecast batch: cloud point pre-fetch — {} raw points from {} tasks",
                 allPoints.size(), candidates.size());
-        return openMeteoService.prefetchCloudBatch(allPoints, farPoints, sink);
+        CloudPointCache cloud = openMeteoService.prefetchCloudBatch(allPoints, farPoints, sink);
+        recentCloudCache.putAll(cloud);
+        return cloud;
     }
 }

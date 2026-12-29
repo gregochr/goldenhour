@@ -63,6 +63,15 @@ public class CloudPointCache {
     }
 
     /**
+     * Returns the cloud responses by grid key (pressure levels not included).
+     *
+     * @return an unmodifiable map; the responses are shared and read-only
+     */
+    public Map<String, OpenMeteoForecastResponse> cells() {
+        return cache;
+    }
+
+    /**
      * Returns the number of unique grid cells in the cloud map (pressure levels not counted).
      *
      * @return cache size

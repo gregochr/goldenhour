@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.service.FreshnessResolver;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
 import com.gregochr.goldenhour.service.OpenMeteoService;
+import com.gregochr.goldenhour.service.RecentCloudCache;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.service.StabilitySnapshotProvider;
@@ -48,6 +49,7 @@ final class CollectorParts {
      * @param clock                     clock supplying "now" and (via London) "today"
      * @param bluebellSeason            the configured bluebell season window
      * @param recentForecastCache       handed to the weather prefetcher so the briefing can reuse its fetch
+     * @param recentCloudCache          handed to the weather prefetcher so the briefing can reuse its cloud cells
      */
     CollectorParts(LocationService locationService, BriefingService briefingService,
             BriefingEvaluationService briefingEvaluationService, EvaluationViewService evaluationViewService,
@@ -56,8 +58,9 @@ final class CollectorParts {
             SolarService solarService, FreshnessResolver freshnessResolver,
             StabilitySnapshotProvider stabilitySnapshotProvider, TravelDayService travelDayService,
             double minPrefetchSuccessRatio, int forceEvalCap, Clock clock, SeasonalWindow bluebellSeason,
-            RecentForecastCache recentForecastCache) {
-        this.prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock, recentForecastCache);
+            RecentForecastCache recentForecastCache, RecentCloudCache recentCloudCache) {
+        this.prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock, recentForecastCache,
+                recentCloudCache);
         ForceEvalHeadlineSelector forceEvalHeadlineSelector = new ForceEvalHeadlineSelector(forceEvalCap, clock);
         BriefingCandidateCollector candidateCollector = new BriefingCandidateCollector(
                 travelDayService, locationService, briefingEvaluationService,
