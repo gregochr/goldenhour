@@ -98,8 +98,8 @@ describe('MapLegendPanel: the panel\'s sections, in order', () => {
     expect(hand.querySelector('.wf-legend-hand-txt').textContent).toBe('Zooming inregions giving way to places');
     const row = () => Array.from(screen.getByTestId('wf-legend-ramp').nextSibling.children, (n) => n.textContent);
     expect(row()).toEqual([`1★ ${VERDICT_WORDS.STAND_DOWN.toLowerCase()}`, '3★', `5★ ${VERDICT_WORDS.WORTH_IT.toLowerCase()}`]);
-    rerender(view({ variant: 'aurora' }));
-    expect(row()).toEqual(['1★ dark sky, no show', '3★', '5★ bright aurora']);
+    rerender(view({ variant: 'aurora', words: true, eventType: 'AURORA' }));
+    expect(row()).toEqual([VERDICT_WORDS.STAND_DOWN, VERDICT_WORDS.MAYBE, VERDICT_WORDS.WORTH_IT]);
     expect(screen.getByText('Colour = aurora rating').getAttribute('class')).toBe('wf-legend-ramp-label');
     expect(screen.getByTestId('wf-legend-ramp').getAttribute('class')).toBe('wf-legend-ramp wf-legend-ramp-aurora');
   });

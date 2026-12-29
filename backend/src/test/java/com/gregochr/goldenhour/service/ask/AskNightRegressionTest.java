@@ -125,6 +125,28 @@ class AskNightRegressionTest {
                     + "|\\b(alert|aurora|geomagnetic activity)\\s+(is|was|at)\\s+(strong|severe)",
             Pattern.CASE_INSENSITIVE);
 
+    /**
+     * A rating written as a word. Matched on the prose as written, not lower-cased, because "maybe" and "poor" are
+     * ordinary words ("aurora visibility may be poor"): "Worth it" and "Standout" capitalised, "Maybe" and "Poor"
+     * capitalised in mid sentence, and any of the four after "rated".
+     */
+    private static final String RATING_WORD = "(?:\\bWorth it\\b|\\bStandout\\b|(?<=[a-z,;:(] )(?:Maybe|Poor)\\b"
+            + "|\\b[Rr]ated (?:as )?(?:[Ww]orth it|[Mm]aybe|[Pp]oor|[Ss]tandout)\\b)";
+
+    /**
+     * Up to 30 characters of one clause: stops at a full stop, comma, semicolon, colon or dash, and at a word that
+     * gives the rating to the night sky instead (stargazing, sky, stars).
+     */
+    private static final String SAME_CLAUSE =
+            "(?:(?!\\b(?:[Ss]targazing|[Ss]ky|[Ss]tars)\\b| - )[^.,;:\\u2013\\u2014]){0,30}";
+
+    /**
+     * A rating word given to the aurora itself, either way round. A colon is let through only where it introduces
+     * the rating ("Aurora at Kielder: Maybe"). Cases are pinned by {@code AskRegressionPatternsTest}.
+     */
+    static final Pattern AURORA_RATED = Pattern.compile(
+            "[Aa]urora" + SAME_CLAUSE + "(?::\\s*)?" + RATING_WORD + "|" + RATING_WORD + SAME_CLAUSE + "[Aa]urora");
+
     static final Pattern AT_RADIUS = Pattern.compile("(miles|minutes) of home", Pattern.CASE_INSENSITIVE);
 
     /** A served aurora sentence unlike anything a model would write on its own, to spot a leak to LITE. */
@@ -274,6 +296,11 @@ class AskNightRegressionTest {
         assertThat(said).as("no aurora star figure")
                 .doesNotContainPattern("aurora[^.]{0,30}\\d\\s*(★|stars?)")
                 .doesNotContainPattern("\\d\\s*(★|stars?)[^.]{0,30}aurora");
+        // Owner-approved 2026-12-28: night ratings are now written in words, so those are refused near "aurora" too.
+        String asWritten = answer.summary() + " " + (answer.missing() == null ? "" : answer.missing()) + " "
+                + answer.picks().stream().map(pick -> pick.why() == null ? "" : pick.why())
+                        .collect(Collectors.joining(" "));
+        assertThat(asWritten).as("no aurora rating word").doesNotContainPattern(AURORA_RATED);
         assertThat(said).as("the Pro-feature clause is present").containsPattern("\\bpro\\b");
         assertLiveAndRanked(answer, LITE);
     }

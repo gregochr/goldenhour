@@ -422,7 +422,7 @@ describe('buildPickCards — a NIGHT pick (docs/engineering/ask-night-plan.md §
   });
 
   it('gives a rank circle a name that says the night and the kind, as the map marker for the pick will', () => {
-    expect(build([nightPick()])[0].label).toBe('Pick 1, Kielder Observatory, Mon night, 4 stars, Tonight astro');
+    expect(build([nightPick()])[0].label).toBe('Pick 1, Kielder Observatory, Mon night, Worth it, Tonight astro');
   });
 
   it('joins the HOME drive, never anything else', () => {
@@ -432,12 +432,12 @@ describe('buildPickCards — a NIGHT pick (docs/engineering/ask-night-plan.md §
     expect(card.driveLabel).toBe('1h 35min');
   });
 
-  it('puts the aurora star beside the astro one for a reader who may see it, when that payload is held', () => {
+  it('puts the aurora rating beside the astro one for a reader who may see it, when that payload is held', () => {
     const nights = nightsOf({ aurora: new Map([[TODAY, [auroraRow()]]]) });
     const [card] = build([nightPick()], nights);
 
     expect(card).toMatchObject({ rating: 4, astroStars: 4, auroraStars: 3 });
-    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon night, 4 stars, Tonight astro, aurora 3 stars');
+    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon night, Worth it, Tonight astro, aurora Maybe');
   });
 
   it('⚠️ never prints an aurora figure for a reader who may not see it, even when one was somehow held', () => {
@@ -456,7 +456,19 @@ describe('buildPickCards — a NIGHT pick (docs/engineering/ask-night-plan.md §
       kind: 'aurora', rating: 3, auroraStars: 3, astroStars: 4, windowKey: `${TODAY}:AURORA`,
     });
     expect(card.summary).toBe('Kp 6 forecast; dark horizon to the north.');
-    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon aurora, 3 stars, Tonight aurora, astro 4 stars');
+    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon aurora, Maybe, Tonight aurora, astro Worth it');
+  });
+
+  it.each([
+    ['ASTRO', 'Pick 1, Kielder Observatory, Mon night, Worth it, Tonight astro, aurora Worth it, Standout'],
+    ['AURORA', 'Pick 1, Kielder Observatory, Mon aurora, Worth it, Standout, Tonight aurora, astro Worth it'],
+  ])('a 5 is Standout on the aurora rating and never on the astro one (%s pick)', (targetType, label) => {
+    const nights = nightsOf({
+      astro: new Map([[TODAY, [astroRow({ stars: 5 })]]]),
+      aurora: new Map([[TODAY, [auroraRow({ stars: 5 })]]]),
+    });
+
+    expect(build([nightPick({ targetType })], nights)[0].label).toBe(label);
   });
 
   it('⚠️ drops an AURORA pick for a reader who may not see aurora: no aurora payload is ever read for them', () => {

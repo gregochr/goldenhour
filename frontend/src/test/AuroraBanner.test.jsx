@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import AuroraBanner, { SEVERITY, formatDetectedAt } from '../components/AuroraBanner.jsx';
 import { auroraRampHex } from '../utils/auroraRamp.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 import { expandBanner } from './auroraBannerHarness.js';
 
 // Mock the useAuroraStatus hook
@@ -999,6 +1000,7 @@ describe('AuroraBanner', () => {
     const driveMap = (entries) => new Map(entries.map(([id, driveMinutes]) => [id, { driveMinutes }]));
     const scored = (...spots) => useAuroraScores.mockReturnValue({ ready: spots.length > 0, spots });
     const FORECAST = { ...MODERATE, forecastKp: 6, triggerType: 'forecast', darkSkyLocationCount: 150, clearLocationCount: 147 };
+    const flat = (el) => el.textContent.replace(/\s+/g, ' ');
     const best = () => screen.getByTestId('aurora-banner-best');
 
     it('asks the score hook about the status it is showing', () => {
@@ -1045,23 +1047,42 @@ describe('AuroraBanner', () => {
         expect(within(screen.getByTestId('aurora-banner-thumb')).getByTestId('aurora-banner-slot')).toBeInTheDocument();
         expect(screen.queryByTestId('aurora-field-stub')).not.toBeInTheDocument();
         // The best line is words, not the picture: it still names the site.
-        expect(best()).toHaveTextContent('Best: Kielder 5★');
+        expect(best()).toHaveTextContent('Best: Kielder, Worth it, Standout');
       } finally {
         spy.mockRestore();
       }
     });
 
-    it('speaks a rating as a number of stars, with the glyph hidden from assistive technology', () => {
+    it('prints a rating as its mark and word, the mark hidden from assistive technology (N6)', () => {
       scored(rated(1, 'Kielder', 4));
       const four = renderBanner(FORECAST);
-      const stars = best().querySelector('.wf-aurora-stars');
-      expect(stars.querySelector('[aria-hidden="true"]').textContent).toBe('★');
-      expect(stars.querySelector('.sr-only').textContent).toBe(' stars');
+      const rating = best().querySelector('.wf-aurora-rating');
+      expect(rating.querySelector('.wf-rmark[data-mark]')).toHaveAttribute('aria-hidden', 'true');
+      expect(rating.textContent.trim()).toBe(VERDICT_WORDS.WORTH_IT);
+      expect(best().textContent).not.toContain('★');
       four.unmount();
 
-      scored(rated(1, 'Kielder', 1));
+      scored(rated(1, 'Kielder', 5));
       renderBanner(FORECAST);
-      expect(best().querySelector('.sr-only').textContent).toBe(' star');
+      const five = best().querySelector('.wf-aurora-word');
+      // Printed "Standout", spoken "Worth it, Standout".
+      expect(five.textContent).toBe(`${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}`);
+      expect(five.querySelector('.sr-only').textContent).toBe(`${VERDICT_WORDS.WORTH_IT},`);
+    });
+
+    it.each([1, 2])('reads "Best: <place>, Poor" on a live alert whose best is %s (N6)', (rating) => {
+      scored(rated(1, 'Kielder', rating));
+      renderBanner({ ...STRONG, triggerType: 'realtime' });
+      expect(flat(best())).toContain(`Best: Kielder, ${VERDICT_WORDS.STAND_DOWN}`);
+    });
+
+    it.each([
+      [1, true], [2, true], [3, false], [5, false],
+    ])('marks a best of %i as one whose word is always drawn: %s (N6)', (rating, poor) => {
+      scored(rated(1, 'Kielder', rating));
+      renderBanner(FORECAST);
+      // The strip hides the word where it is narrow, except under this class (index.css).
+      expect(best().querySelector('.wf-aurora-rating').classList.contains('wf-aurora-rating-poor')).toBe(poor);
     });
 
     it('stops asking for scores once the banner is dismissed, and asks again on escalation', () => {
@@ -1333,33 +1354,33 @@ describe('AuroraBanner', () => {
       it('names the best site, its stars and how many sites are clear', () => {
         scored(rated(1, 'Kielder', 4), rated(2, 'Hackfall Wood', 5), rated(3, 'Bamburgh', 3));
         renderBanner(FORECAST);
-        expect(best().textContent).toBe('Best: Hackfall Wood 5★ stars, 147 sites clear');
+        expect(flat(best())).toBe('Best: Hackfall Wood, Worth it, Standout, 147 sites clear');
         expect(best().querySelector('b').textContent).toBe('Hackfall Wood');
-        expect(best().querySelector('.wf-aurora-stars').textContent).toBe('5★ stars');
+        expect(flat(best().querySelector('.wf-aurora-word'))).toBe('Worth it, Standout');
       });
 
       it('uses the singular for one clear site', () => {
         scored(rated(1, 'Kielder', 4));
         renderBanner({ ...FORECAST, darkSkyLocationCount: 4, clearLocationCount: 1 });
-        expect(best().textContent).toBe('Best: Kielder 4★ stars, 1 site clear');
+        expect(flat(best())).toBe('Best: Kielder, Worth it, 1 site clear');
       });
 
       it('says "dark-sky sites", not "clear", when triage has not run', () => {
         scored(rated(1, 'Kielder', 4));
         renderBanner({ ...FORECAST, darkSkyLocationCount: 20, clearLocationCount: null });
-        expect(best().textContent).toBe('Best: Kielder 4★ stars, 20 dark-sky sites');
+        expect(flat(best())).toBe('Best: Kielder, Worth it, 20 dark-sky sites');
       });
 
       it('names the site alone when the status counts no sites', () => {
         scored(rated(1, 'Kielder', 4));
         renderBanner({ ...FORECAST, darkSkyLocationCount: 0, clearLocationCount: null });
-        expect(best().textContent).toBe('Best: Kielder 4★ stars');
+        expect(flat(best())).toBe('Best: Kielder, Worth it');
       });
 
       it('appends the live Bz reading, with a true minus sign', () => {
         scored(rated(1, 'Kielder', 5));
         renderBanner({ ...FORECAST, triggerType: 'realtime', bzNanoTesla: -9.2 });
-        expect(best().textContent).toBe('Best: Kielder 5★ stars, 147 sites clear, Bz −9.2 nT');
+        expect(flat(best())).toBe('Best: Kielder, Worth it, Standout, 147 sites clear, Bz −9.2 nT');
       });
 
       it('gives way to the overcast sentence when every site is overcast', () => {
@@ -1373,14 +1394,14 @@ describe('AuroraBanner', () => {
         scored(rated(1, 'Far Hide', 5), rated(2, 'Near Hide', 5));
         mockBriefing.reachById = driveMap([[1, 120], [2, 30]]);
         renderBanner(FORECAST);
-        expect(best()).toHaveTextContent('Best: Near Hide 5★');
+        expect(best()).toHaveTextContent('Best: Near Hide, Worth it, Standout');
       });
 
       it('lets a measured drive beat an unknown one', () => {
         scored(rated(1, 'Aaa Unmeasured', 5), rated(2, 'Zzz Measured', 5));
         mockBriefing.reachById = driveMap([[2, 170]]);
         renderBanner(FORECAST);
-        expect(best()).toHaveTextContent('Best: Zzz Measured 5★');
+        expect(best()).toHaveTextContent('Best: Zzz Measured, Worth it, Standout');
       });
 
       it('reads the HOME drive, never the Plan origin\'s', () => {
@@ -1388,13 +1409,13 @@ describe('AuroraBanner', () => {
         mockBriefing.reachById = driveMap([[1, 20], [2, 90]]);
         mockBriefing.effectiveReachById = driveMap([[1, 200], [2, 10]]);
         renderBanner(FORECAST);
-        expect(best()).toHaveTextContent('Best: Home Near 5★');
+        expect(best()).toHaveTextContent('Best: Home Near, Worth it, Standout');
       });
 
       it('breaks a full tie by name', () => {
         scored(rated(1, 'Whitby', 4), rated(2, 'Alnmouth', 4));
         renderBanner(FORECAST);
-        expect(best()).toHaveTextContent('Best: Alnmouth 4★');
+        expect(best()).toHaveTextContent('Best: Alnmouth, Worth it');
       });
     });
 
@@ -1415,7 +1436,7 @@ describe('AuroraBanner', () => {
       it('names the best site inside the area, although a better-rated one lies outside', () => {
         scored(rated(3, 'Skye', 5), rated(1, 'Kielder', 4));
         renderBanner(FORECAST);
-        expect(best()).toHaveTextContent('Best: Kielder 4★');
+        expect(best()).toHaveTextContent('Best: Kielder, Worth it');
         expect(best()).not.toHaveTextContent('Skye');
       });
 
@@ -1439,7 +1460,7 @@ describe('AuroraBanner', () => {
         mockBriefing.heatSpots = [];
         scored(rated(3, 'Skye', 5), rated(1, 'Kielder', 4));
         renderBanner(FORECAST);
-        expect(best()).toHaveTextContent('Best: Skye 5★');
+        expect(best()).toHaveTextContent('Best: Skye, Worth it, Standout');
         const field = await screen.findByTestId('aurora-field-stub');
         expect(field).toHaveAttribute('data-names', 'Skye|Kielder');
         expect(JSON.parse(field.dataset.fit)).toEqual(bbox([rated(3, 'Skye', 5), rated(1, 'Kielder', 4)], 0.25));
@@ -1449,7 +1470,7 @@ describe('AuroraBanner', () => {
         mockBriefing.origin = { name: 'Highlands' };
         scored(rated(3, 'Skye', 3), rated(1, 'Kielder', 5));
         renderBanner(FORECAST);
-        expect(best()).toHaveTextContent('Best: Skye 3★');
+        expect(best()).toHaveTextContent('Best: Skye, Maybe');
       });
     });
 
@@ -1473,12 +1494,12 @@ describe('AuroraBanner', () => {
         scored(rated(1, 'Hackfall Wood', 5));
         renderBanner({ ...STRONG, forecastKp: 8, darkSkyLocationCount: 20, clearLocationCount: 12 });
         const detail = screen.getByTestId('aurora-banner-strip-detail');
-        expect(detail.textContent).toBe('Kp 8, best Hackfall Wood 5★ stars');
+        expect(flat(detail)).toBe('Kp 8, best Hackfall Wood, Worth it, Standout');
         // The name is its own shrinking, ellipsising span and the rating a separate one that never
         // is: on a 320px phone the tail of the line is the answer (index.css, .wf-aurora-strip-l2-best).
         expect(detail).toHaveClass('wf-aurora-strip-l2-best');
         expect(detail.querySelector('.wf-aurora-strip-name').textContent).toBe('Hackfall Wood');
-        expect(detail.querySelector('.wf-aurora-stars')).not.toBeNull();
+        expect(detail.querySelector('.wf-aurora-rating .wf-rmark[data-mark]')).not.toBeNull();
       });
 
       it('leaves line two as it was while no site is rated', () => {
@@ -1504,7 +1525,7 @@ describe('AuroraBanner', () => {
         mockBriefing.reachById = driveMap([[1, 60], [3, 400]]);
         scored(rated(3, 'Skye', 5), rated(1, 'Kielder', 4));
         renderBanner({ ...STRONG, forecastKp: 8 });
-        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8, best Kielder 4★ stars');
+        expect(flat(screen.getByTestId('aurora-banner-strip-detail'))).toBe('Kp 8, best Kielder, Worth it');
       });
     });
   });

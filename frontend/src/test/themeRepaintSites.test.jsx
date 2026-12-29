@@ -14,8 +14,6 @@ import MapRegionPanel from '../components/map/MapRegionPanel.jsx';
 import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import RegionsJump from '../components/map/RegionsJump.jsx';
 import WindowSpotSheet from '../components/WindowSpotSheet.jsx';
-import { PeekLaterCell } from '../components/map/MapPeekSheetParts.jsx';
-import WindowControl from '../components/map/WindowControl.jsx';
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import {
   LOCATION, SUNSET_EVENT, makeMap,
@@ -109,30 +107,6 @@ describe('the ramp-coloured sites repaint when the theme changes', () => {
         onClose={() => {}}
       />,
     );
-  });
-
-  it('PeekLaterCell (the peek sheet\'s later cell) dots a night\'s best from the theme ramp', () => {
-    followsTheme(
-      <PeekLaterCell
-        row={{ id: 'astro:2026-09-02:ASTRO', kind: 'astro', eventType: 'ASTRO', bestRating: 4, scored: true }}
-        night
-        verdict={null}
-        shaped={false}
-      />,
-    );
-  });
-
-  it('WindowControl (its row score cells) swatches a rating from the theme ramp', () => {
-    const events = [{
-      id: 'astro:2026-09-02:ASTRO', kind: 'astro', eventType: 'ASTRO', date: '2026-09-02', label: 'Tonight',
-      time: '19:45', bestRating: 4, scored: true, badges: [],
-    }];
-    const view = render(<WindowControl events={events} activeIndex={0} onSelect={vi.fn()} />);
-    const open = view.container.querySelector('[data-testid="wf-win-pill"]');
-    act(() => { open.click(); });
-    expect(document.body.innerHTML).not.toContain(LIGHT_RGB);
-    act(() => { setFakeTheme('light'); });
-    expect(document.body.innerHTML).toContain(LIGHT_RGB);
   });
 
   it('MapPlaceBody (the docked place panel) badges and tints from the theme ramp', async () => {

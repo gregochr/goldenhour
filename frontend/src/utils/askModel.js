@@ -139,18 +139,19 @@ function pickLabel({ rank, name, date, targetType, rating }) {
 }
 
 /**
- * The accessible name of a NIGHT pick: "Pick 1, Hartside, Sat night, 4 stars, Tonight astro, aurora 3
- * stars". The chip's visible run (rank, place, short window, rating) comes first, as in {@link pickLabel};
- * the night's own word is the Map pill's ({@link nightLabel}), so the card and the window control name one
- * night alike.
+ * The accessible name of a NIGHT pick: "Pick 1, Hartside, Sat night, Worth it, Tonight astro, aurora Maybe".
+ * The chip's visible run (rank, place, short window) comes first, then the rating its mark stands for, as in
+ * {@link pickLabel}; the night's own word is the Map pill's ({@link nightLabel}), so the card and the window
+ * control name one night alike. Each rating is worded by its own kind, so an astro 5 is never Standout.
  */
 function nightPickLabel({
-  rank, name, windowWord, nightWord, kindWord, rating, otherKindWord, otherRating,
+  rank, name, windowWord, nightWord, kindWord, targetType, rating, otherKindWord, otherRating,
 }) {
-  const stars = rating == null ? null : ratingFace(rating, false).spoken;
-  const other = otherRating == null ? null : `${otherKindWord} ${ratingFace(otherRating, false).spoken}`;
+  const otherType = targetType === NIGHT_TYPE.ASTRO ? NIGHT_TYPE.AURORA : NIGHT_TYPE.ASTRO;
+  const said = rating == null ? null : ratingFace(rating, true, targetType).spoken;
+  const other = otherRating == null ? null : `${otherKindWord} ${ratingFace(otherRating, true, otherType).spoken}`;
   const night = `${nightWord} ${kindWord}`;
-  return [`Pick ${rank}`, name, windowWord, stars, night, other].filter(Boolean).join(', ');
+  return [`Pick ${rank}`, name, windowWord, said, night, other].filter(Boolean).join(', ');
 }
 
 /** A served string, trimmed, or null when it is absent or blank. */
@@ -225,7 +226,7 @@ function bortleOf(rows) {
  * the client never asks for an aurora payload unless it may, and never prints one it was not served).
  *
  * <p>{@code verdict} is null: a night has no GO/MARGINAL/STANDDOWN word (the wire's {@code
- * verdictAtAnswer} is null for one), so the card draws the star and the kind instead, and nothing that
+ * verdictAtAnswer} is null for one), so the card words the rating of each kind instead, and nothing that
  * reads a verdict (the map chip's tier colour) is given a made-up one.
  */
 function nightCard(pick, nights, homeReachById) {
@@ -276,6 +277,7 @@ function nightCard(pick, nights, homeReachById) {
       windowWord: shortWindow(pick),
       nightWord,
       kindWord,
+      targetType: pick.targetType,
       rating,
       otherKindWord,
       otherRating,

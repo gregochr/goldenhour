@@ -297,7 +297,7 @@ class AskPromptBuilderTest {
         assertThat(prompt).contains("call rank_night_spots")
                 .contains("\"Clear skies tonight\" is the astro cloud forecast, not the sunrise and sunset one")
                 .contains("before dawn is the night still running")
-                .contains("Never say an aurora is visible without an auroraStars figure")
+                .contains("Never rate or recommend a place for aurora without an auroraStars figure")
                 .contains("aurora ratings are a Pro feature, say so in one clause")
                 .contains("quotes the clearSky and Bortle facts")
                 .contains("astroWindowId for the sky, auroraWindowId for the northern lights");
@@ -369,8 +369,9 @@ class AskPromptBuilderTest {
                 + "rank, compare, or exclude them. Resolve 'closer', 'earlier', 'the other one', 'those' "
                 + "against them. Call `rank_spots` (or `rank_night_spots` for a night question) again when "
                 + "the reader asks for new places; you do not need to for a question only about the earlier picks.")
-                .contains("Never use emoji or symbols in the summary, apart from the ★ of a night figure.")
+                .contains("Never use emoji or symbols in the summary.")
                 .contains("no longer in the forecast, or outside the area, cannot be a pick");
+        assertThat(AskPromptBuilder.THREAD_RULES).doesNotContain("★");
     }
 
     @Test
@@ -482,16 +483,20 @@ class AskPromptBuilderTest {
     }
 
     @Test
-    @DisplayName("typed and Ready prompts alike are told to write a sunrise or sunset rating in words, night figures "
-            + "keeping their stars")
+    @DisplayName("typed and Ready prompts alike are told to write every rating in words, night ones included, and "
+            + "an astro 5 without Standout")
     void rulesSayRatingsAreWrittenInWords() {
         for (boolean hasUser : new boolean[] {true, false}) {
             assertThat(flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, hasUser)))
-                    .contains("give a rating in words, never as a star or a number: 5 is \"Worth it (Standout)\", "
-                            + "4 is \"Worth it\", 3 is \"Maybe\", 1 and 2 are \"Poor\".")
+                    .contains("In everything you write about a sunrise, a sunset or a night, give a rating in words, "
+                            + "never as a star or a number: 5 is \"Worth it (Standout)\", 4 is \"Worth it\", 3 is "
+                            + "\"Maybe\", 1 and 2 are \"Poor\".")
                     .contains("even when the question or an earlier answer uses stars.")
                     .contains("Counts of places are not ratings: keep those as figures.")
-                    .contains("Only a night figure (astroStars, auroraStars) is written with stars");
+                    .contains("A rating says how good a place would be, never that aurora will be seen.")
+                    .contains("A night-sky (astro) rating of 5 is the exception to the rating words: write "
+                            + "\"Worth it\", and never use the word Standout about stargazing.")
+                    .doesNotContain("is written with stars");
         }
         assertThat(flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, true)))
                 .contains("Red Sky and Golden Hour are not ratings: keep them as figures.");

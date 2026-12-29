@@ -19,9 +19,11 @@ sliver, Worth it a solid orange end with an orange edge and a bold name, Standou
 2. **Who wears it.** Ordinary place labels and stood-down place labels, through a new class `wf-plabel` beside
    `wf-maplab-chip`. The base class keeps what every chip shares (position, pointer, focus, fades). Ask's numbered picks and
    the big-seas chips keep their own plates **exactly as they are** (`PICK_DOT_PX` is 25 and measured from their padding).
-3. **Nights and past windows** speak stars, so a rated label there has no word: it takes the same plate and keeps its 5px ramp
+3. *(Amended 2026-12-29: nights now speak words too, `night-words-plan.md`, so an aurora or astro label wears its word's
+   style with no stars, green on an aurora night and never Standout on an astro one. What follows now applies to past
+   windows only.)* **Nights and past windows** speak stars, so a rated label there has no word: it takes the same plate and keeps its 5px ramp
    swatch and its stars. The not-rated ring, the outside cross and the stood-down style are the same on every window.
-4. **Order inside a label**: mark, topic badge, name, stars (nights), wave, tick, bookmark, rated badge. The accessible name does
+4. **Order inside a label**: mark, topic badge, name, stars (past windows), wave, tick, bookmark, rated badge. The accessible name does
    not change.
 5. **Height** is a `min-height`, not a `height`: the app's topic badge is 18px and must not cross the label's edge.
 6. **Hover** draws the selected ring, as today. A selected or hovered label whose tide does not suit it returns to full strength, as
@@ -31,7 +33,7 @@ sliver, Worth it a solid orange end with an orange edge and a bold name, Standou
    stays flipped while faded: its plate is 65% of the flip fill and its name keeps the flip ink, which holds 4.5:1 on the page in both themes.
 9. **Forced colours** remove backgrounds, which are all these marks are: the marks are drawn in `CanvasText`, and a Standout is a
    `CanvasText` plate with `Canvas` ink, so all four still differ.
-10. **One small mark**, `shared/VerdictMark.jsx`, a 16px (1rem) box, takes only a rating. `RampMark` existed to look up a ramp colour
+10. **One small mark**, `shared/VerdictMark.jsx`, a 16px (1rem) box, takes only a rating and the window's kind. `RampMark` existed to look up a ramp colour
     and is deleted. ⚠️ Deviation from the
     design's rem values: the small mark's box, shapes and margins are px (the same numbers at a 16px root), because the
     text beside it is px-sized and a rem mark alone would double at a 200% root and clip in the This week bar. Map

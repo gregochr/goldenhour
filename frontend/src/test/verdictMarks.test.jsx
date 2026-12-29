@@ -22,7 +22,7 @@ describe('a place label’s spoken name', () => {
     expect(chip({ name: 'Bamburgh', rating: 5 }, true).ariaLabel).toBe(`Bamburgh, ${WORTH_IT}, ${STANDOUT_WORD}`);
   });
 
-  it('keeps the number on a night', () => {
+  it('keeps the number on a past window', () => {
     expect(chip({ name: 'Bamburgh', rating: 5 }, false).ariaLabel).toBe('Bamburgh, 5 star');
   });
 
@@ -50,7 +50,7 @@ describe('a place label', () => {
     expect(label).toHaveAttribute('data-rating', '5');
   });
 
-  it('prints the stars after the name on a night', () => {
+  it('prints the stars after the name on a past window', () => {
     draw(false);
 
     expect(screen.getByRole('button', { name: 'Bamburgh, 5 star' }).textContent.trim()).toBe('Bamburgh 5★');
@@ -62,7 +62,7 @@ describe('the hover tooltip’s rating line', () => {
     expect(tipRatingLine({ rating: 3 }, 'Tonight', true)).toBe(`Tonight · ${MAYBE}`);
   });
 
-  it('keeps the stars and their word on a night', () => {
+  it('keeps the stars and their word on a past window', () => {
     expect(tipRatingLine({ rating: 2 }, 'Tonight', false)).toBe(`Tonight · 2★ ${STAND_DOWN}`);
   });
 

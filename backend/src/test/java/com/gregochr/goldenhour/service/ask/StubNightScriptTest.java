@@ -58,7 +58,7 @@ class StubNightScriptTest {
         assertThat(raw.summary()).isEqualTo("Kielder looks best for the night sky tonight.");
         assertThat(raw.picks()).singleElement().satisfies(p -> {
             assertThat(p.windowId()).isEqualTo("2026-10-05_astro");
-            assertThat(p.why()).isEqualTo("Rated 4★ for stargazing: Clear all night. Bortle 3.");
+            assertThat(p.why()).isEqualTo("Rated Worth it for stargazing: Clear all night. Bortle 3.");
         });
     }
 
@@ -87,7 +87,7 @@ class StubNightScriptTest {
 
         assertThat(raw.picks()).singleElement().satisfies(p -> {
             assertThat(p.windowId()).isEqualTo("w-aurora");
-            assertThat(p.why()).isEqualTo("Rated 3★ for the northern lights. Bortle 3.");
+            assertThat(p.why()).isEqualTo("Rated Maybe for the northern lights. Bortle 3.");
         });
     }
 

@@ -428,6 +428,7 @@ function pick(rank, overrides = {}) {
     rank,
     locationId: 1,
     name: 'Alnwick',
+    eventType: 'SUNSET',
     shortWindow: `win${rank}`,
     rating: rank + 1,
     verdict: `verdict${rank}`,
@@ -447,7 +448,7 @@ describe('addAskPickSpots', () => {
         id: 1,
         fromSpotOf: true,
         askPick: {
-          rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false,
+          rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false, eventType: 'SUNSET',
         },
       },
     ]);
@@ -461,7 +462,7 @@ describe('addAskPickSpots', () => {
       name: 'Alnwick',
       rating: 4,
       askPick: {
-        rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: true,
+        rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: true, eventType: 'SUNSET',
       },
     }]);
     expect(original).toEqual({ name: 'Alnwick', rating: 4 });
@@ -503,7 +504,7 @@ describe('addAskPickSpots', () => {
       id: 2,
       fromSpotOf: true,
       askPick: {
-        rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false,
+        rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false, eventType: 'SUNSET',
       },
     }]);
   });
@@ -517,7 +518,7 @@ describe('addAskPickSpots', () => {
       id: 1,
       fromSpotOf: true,
       askPick: {
-        rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false,
+        rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false, eventType: 'SUNSET',
       },
     }]);
   });
@@ -538,6 +539,7 @@ describe('addAskPickSpots', () => {
         selected: true,
         ranks: [1, 3],
         selectedRank: 3,
+        eventType: 'SUNSET',
       },
     }]);
   });
@@ -554,15 +556,21 @@ describe('addAskPickSpots', () => {
       selected: false,
       ranks: [1, 2],
       selectedRank: null,
+      eventType: 'SUNSET',
     });
   });
 
-  it('marks a night pick\'s chip as a night, and names a multi-rank one in stars', () => {
+  it('tells a chip the shown pick\'s own kind, and words a multi-rank name by it', () => {
     const spots = [];
-    const askPicks = [pick(1, { night: true }), pick(2, { night: true })];
+    const askPicks = [pick(1, { eventType: 'ASTRO', rating: 5 }), pick(2, { eventType: 'AURORA', rating: 5 })];
     addAskPickSpots(spots, { askPicks, askSelectedRank: null, locations: askLocations, spotOf });
-    expect(spots[0].askPick.night).toBe(true);
-    expect(spots[0].askPick.label).toBe('Ask picks 1, 2, Alnwick, win1, 2 stars: label1; label2');
+    expect(spots[0].askPick.eventType).toBe('ASTRO');
+    expect(spots[0].askPick.label).toBe('Ask picks 1, 2, Alnwick, win1, Worth it: label1; label2');
+
+    const chosen = [];
+    addAskPickSpots(chosen, { askPicks, askSelectedRank: 2, locations: askLocations, spotOf });
+    expect(chosen[0].askPick.eventType).toBe('AURORA');
+    expect(chosen[0].askPick.label).toBe('Ask picks 1, 2, Alnwick, win2, Worth it, Standout: label1; label2');
   });
 
   it('draws one chip per place for picks that name different places', () => {
@@ -575,7 +583,7 @@ describe('addAskPickSpots', () => {
         id: 1,
         fromSpotOf: true,
         askPick: {
-          rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false,
+          rank: 1, shortWindow: 'win1', rating: 2, label: 'label1', selected: false, eventType: 'SUNSET',
         },
       },
       {
@@ -583,7 +591,7 @@ describe('addAskPickSpots', () => {
         id: 2,
         fromSpotOf: true,
         askPick: {
-          rank: 2, shortWindow: 'win2', rating: 3, label: 'label2', selected: true,
+          rank: 2, shortWindow: 'win2', rating: 3, label: 'label2', selected: true, eventType: 'SUNSET',
         },
       },
     ]);

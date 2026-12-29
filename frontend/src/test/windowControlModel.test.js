@@ -9,7 +9,9 @@ import {
   prevDescribedBy, prevLabel, rowAt, rowTopicIcons, scoreCellKind, showEarlierGroup, splitDayGroups, statusText,
   stepLabel, stepName, stepTarget, topicSlotCount, verdictAt, verdictOfRow, windowPosition, withPropDefaults,
 } from '../components/map/windowControlModel.js';
-import { VERDICT_WORDS } from '../utils/verdictWords.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
+
+const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
 
 const SUNRISE = { id: 'a', kind: 'solar', eventType: 'SUNRISE', date: '2026-09-02', label: 'Today SUNRISE' };
 const SUNSET = { id: 'b', kind: 'solar', eventType: 'SUNSET', date: '2026-09-02', label: 'Today SUNSET' };
@@ -150,15 +152,21 @@ describe('flashPhaseOf', () => {
 });
 
 describe('nightPillName', () => {
-  it('names a night row with kind, day, time and its best star', () => {
-    expect(nightPillName(ASTRO, false)).toBe('Astro, Tue 3, 23:10, best 3 stars');
+  it('names a night row with kind, day, time and its best rating’s word', () => {
+    expect(nightPillName(ASTRO, false)).toBe(`Astro, Tue 3, 23:10, best ${MAYBE}`);
   });
 
-  it('uses the singular for one star', () => {
-    expect(nightPillName({ ...ASTRO, bestRating: 1 }, false)).toBe('Astro, Tue 3, 23:10, best 1 star');
+  it('says Poor for a one', () => {
+    expect(nightPillName({ ...ASTRO, bestRating: 1 }, false)).toBe(`Astro, Tue 3, 23:10, best ${STAND_DOWN}`);
   });
 
-  it('says a night with no best star is not scored yet', () => {
+  it('says a 5 on an aurora night is a Standout, and on an astro night is not (N10)', () => {
+    expect(nightPillName({ ...ASTRO, eventType: 'AURORA', bestRating: 5 }, false))
+      .toBe(`Aurora, Tue 3, 23:10, best ${WORTH_IT}, ${STANDOUT_WORD}`);
+    expect(nightPillName({ ...ASTRO, bestRating: 5 }, false)).toBe(`Astro, Tue 3, 23:10, best ${WORTH_IT}`);
+  });
+
+  it('says a night with no best rating is not scored yet', () => {
     expect(nightPillName({ ...ASTRO, bestRating: undefined }, false)).toBe('Astro, Tue 3, 23:10, not scored yet');
   });
 
@@ -166,21 +174,21 @@ describe('nightPillName', () => {
     expect(nightPillName({ ...ASTRO, bestRating: null }, true)).toBe('Astro, Tue 3, 23:10');
   });
 
-  it('keeps a star count on a shaped body', () => {
-    expect(nightPillName({ ...ASTRO, bestRating: 2 }, true)).toBe('Astro, Tue 3, 23:10, best 2 stars');
+  it('keeps the best word on a shaped body', () => {
+    expect(nightPillName({ ...ASTRO, bestRating: 2 }, true)).toBe(`Astro, Tue 3, 23:10, best ${STAND_DOWN}`);
   });
 
   it('falls back to the label when there is no day label, and omits an empty time', () => {
-    expect(nightPillName({ ...ASTRO, dayLabel: undefined, time: '', bestRating: 4 }, false)).toBe('Astro, Tomorrow, best 4 stars');
+    expect(nightPillName({ ...ASTRO, dayLabel: undefined, time: '', bestRating: 4 }, false)).toBe(`Astro, Tomorrow, best ${WORTH_IT}`);
   });
 
   it('keeps an empty-string day label as its own value, not the label', () => {
-    expect(nightPillName({ ...ASTRO, dayLabel: '', time: undefined, bestRating: 4 }, false)).toBe('Astro, best 4 stars');
+    expect(nightPillName({ ...ASTRO, dayLabel: '', time: undefined, bestRating: 4 }, false)).toBe(`Astro, best ${WORTH_IT}`);
   });
 
   it('names the aurora kind, and an unknown event type by itself', () => {
-    expect(nightPillName({ ...ASTRO, eventType: 'AURORA' }, false)).toBe('Aurora, Tue 3, 23:10, best 3 stars');
-    expect(nightPillName({ ...ASTRO, eventType: 'ODDITY' }, false)).toBe('ODDITY, Tue 3, 23:10, best 3 stars');
+    expect(nightPillName({ ...ASTRO, eventType: 'AURORA' }, false)).toBe(`Aurora, Tue 3, 23:10, best ${MAYBE}`);
+    expect(nightPillName({ ...ASTRO, eventType: 'ODDITY' }, false)).toBe(`ODDITY, Tue 3, 23:10, best ${MAYBE}`);
   });
 
   it('gives a solar, a high-water, a past and an absent row no night name', () => {
@@ -191,11 +199,11 @@ describe('nightPillName', () => {
   });
 
   it('names a night row whose past flag is merely truthy but not true', () => {
-    expect(nightPillName({ ...ASTRO, past: 1 }, false)).toBe('Astro, Tue 3, 23:10, best 3 stars');
+    expect(nightPillName({ ...ASTRO, past: 1 }, false)).toBe(`Astro, Tue 3, 23:10, best ${MAYBE}`);
   });
 
   it('treats a zero best rating as a figure, not as unscored', () => {
-    expect(nightPillName({ ...ASTRO, bestRating: 0 }, false)).toBe('Astro, Tue 3, 23:10, best 0 stars');
+    expect(nightPillName({ ...ASTRO, bestRating: 0 }, false)).toBe(`Astro, Tue 3, 23:10, best ${STAND_DOWN}`);
   });
 });
 

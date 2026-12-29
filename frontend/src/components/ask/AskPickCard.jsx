@@ -14,8 +14,8 @@ import { pickCardShape } from './askShapes.js';
  * is only the {@code why}. Nothing is computed here.
  *
  * <p><b>A night pick's card</b> ({@code card.night}, `docs/engineering/ask-night-plan.md` §2.6) keeps the
- * same two lines: the name with the night's stars ("4★ sky", and "aurora 3★" beside it for a reader who
- * has one) where a sunrise or sunset's verdict word stands, then the kind, "Tonight · 21:40–05:10", "Bortle 4" and the home
+ * same two lines: the name with the night's ratings ("sky" with its mark and word, and "aurora" beside it for a
+ * reader who has one) where a sunrise or sunset's verdict word stands, then the kind, "Tonight · 21:40–05:10", "Bortle 4" and the home
  * drive. A night has no verdict and no tide, so neither is drawn.
  *
  * <p><b>Structure.</b> The rank circle is a sibling of the card's button, not inside it: a button's

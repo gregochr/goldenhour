@@ -14,4 +14,14 @@
         <packageUrl regex="true">^pkg:maven/org\.jetbrains\.kotlin/kotlin\-stdlib.*$</packageUrl>
         <cve>CVE-2020-29582</cve>
     </suppress>
+    <suppress>
+        <notes>False positive (wrong artifact): CVE-2026-54285 is a defect in opentelemetry-js, the
+            JavaScript client (W3CBaggagePropagator.extract() in the npm package @opentelemetry/core
+            before 2.8.0), and NVD limits it to node.js. The scanner matches the Java jars in
+            io.opentelemetry (opentelemetry-api, opentelemetry-common) to it by product name; that is
+            a different codebase. The whole group is covered because suppressing one jar moves the
+            report to the next.</notes>
+        <packageUrl regex="true">^pkg:maven/io\.opentelemetry/.*$</packageUrl>
+        <cve>CVE-2026-54285</cve>
+    </suppress>
 </suppressions>

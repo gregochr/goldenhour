@@ -95,8 +95,10 @@ final class StubNightScript {
 
     private static String nightWhy(NightSpotInfo spot, String windowId) {
         boolean astro = windowId.equals(spot.astroWindowId());
-        StringBuilder why = new StringBuilder("Rated ").append(astro ? spot.astroStars() : spot.auroraStars())
-                .append("★ for ").append(astro ? "stargazing" : "the northern lights");
+        String rating = astro ? AskVerdictWords.phrase(spot.astroStars(), AskWindowKind.ASTRO)
+                : AskVerdictWords.phrase(spot.auroraStars(), AskWindowKind.AURORA);
+        StringBuilder why = new StringBuilder("Rated ").append(rating)
+                .append(" for ").append(astro ? "stargazing" : "the northern lights");
         if (astro && spot.clearSky() != null) {
             why.append(": ").append(spot.clearSky());
         }

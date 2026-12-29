@@ -10,13 +10,14 @@ import { MAP_FILTER_CHIPS } from './mapViewConstants.js';
  */
 export function buildRegionsJumpProps({
   openMapMenu, setOpenMapMenu, jumpRows, jumpToRegion, applyAreaLens, findAreaShown, jumpFitOverride,
-  jumpResetLabel, clearRegionJump, ratingWords,
+  jumpResetLabel, clearRegionJump, ratingWords, eventType,
 }) {
   return {
     open: openMapMenu === 'jump',
     onOpenChange: (next) => setOpenMapMenu(next ? 'jump' : null),
     rows: jumpRows,
     words: ratingWords,
+    eventType,
     onSelectRegion: jumpToRegion,
     // Your places (F4): `My places` and each bookmarked area frame their served member ids as a named-spot lens.
     onSelectFavourite: (entry) => {
@@ -33,11 +34,12 @@ export function buildRegionsJumpProps({
 /** The popover's reader filters: rating, subject, drive and dark sky. */
 function filterChoiceProps({
   minStars, handleMinStarsClick, activeTypeFilters, toggleTypeFilter, seasonalFeatures, role, driveLocked,
-  driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, ratingWords,
+  driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, ratingWords, eventType,
 }) {
   return {
     minStars,
     words: ratingWords,
+    eventType,
     onSelectMinStars: handleMinStarsClick,
     activeTypeFilters,
     onToggleType: toggleTypeFilter,

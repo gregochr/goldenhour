@@ -142,6 +142,11 @@
   --color-rate-tide-wave-flip: #0B6B80;
   --color-rate-tide-off: #A3AFBB;
   --color-rate-tide-off-flip: #5A6A7A;
+  /* The greens of the marks on an aurora night, swapped in by the data-night rule below: the teal and aqua of the
+     aurora ramp on a dark plate, darker aurora greens on the pale light one. */
+  --color-aurora-mark-maybe: #14968A;
+  --color-aurora-mark-worth: #23E3B2;
+  --color-aurora-flip-mark: #00683F;
   /* Warmth means good light. `sun` is a sunset or sunrise date and `accent` the "Best this week" text; `go` and
      `go-ink` the primary action's fill and text; `ring-best` and its glow the best window's ring (the only card that
      glows). 9.3 / 8.3 / 7.3 on bg / surface / chip; go-ink on go 9.3. */
@@ -471,6 +476,9 @@
   --color-rate-tide-wave-flip: #5CC4DC;
   --color-rate-tide-off: #5F6E7E;
   --color-rate-tide-off-flip: #A3AFBB;
+  --color-aurora-mark-maybe: #187749;
+  --color-aurora-mark-worth: #00683F;
+  --color-aurora-flip-mark: #23E3B2;
   --color-surface: #FFFFFF;
   --color-chip: #E5EAF0;
   --color-ink: #132030;
@@ -642,6 +650,9 @@
   --color-rate-tide-wave-flip: #0B6B80;
   --color-rate-tide-off: #A3AFBB;
   --color-rate-tide-off-flip: #5A6A7A;
+  --color-aurora-mark-maybe: #14968A;
+  --color-aurora-mark-worth: #23E3B2;
+  --color-aurora-flip-mark: #00683F;
   --color-surface: #172029;
   --color-chip: #1F2A36;
   --color-ink: #EDF2F7;
@@ -4031,6 +4042,15 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   border-radius: 5px 1.5px 1.5px 5px;
   background: var(--color-rate-flip-mark);
 }
+/* Aurora marks are green, not orange (night-words-plan.md N2): the same shapes, only these three values change, on a
+   label or a small mark that carries `data-night="aurora"`. The Worth it edge is `rate-mark-worth`, so it follows.
+   This rule is the whole switch: delete it and aurora marks are orange. Their values are tokens (dark, light and the
+   night island), as every theme colour is. */
+[data-night='aurora'] {
+  --color-rate-mark-maybe: var(--color-aurora-mark-maybe);
+  --color-rate-mark-worth: var(--color-aurora-mark-worth);
+  --color-rate-flip-mark: var(--color-aurora-flip-mark);
+}
 /* Forced colours drop backgrounds, which are all these shapes are: draw them in `CanvasText`, and a Standout as a
    `CanvasText` plate with `Canvas` inside, so the four still differ. */
 @media (forced-colors: active) {
@@ -6936,9 +6956,8 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   font-weight: 600;
   color: var(--color-ink);
 }
-/* The best site's star rating: mono, in the severity ink (never a ramp colour — it is text). */
-.wf-aurora-stars {
-  font-variant-numeric: tabular-nums;
+/* The best site's rating: its green mark and its word in the severity ink (never a mark colour: it is text). */
+.wf-aurora-rating {
   font-weight: 600;
   color: var(--acc-ink);
 }
@@ -7127,9 +7146,11 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
 .wf-aurora-strip-l2-best {
   display: flex;
   align-items: baseline;
+  padding-block: 1px;
+  margin-block: -1px;
 }
 .wf-aurora-strip-l2-best > b,
-.wf-aurora-strip-l2-best > .wf-aurora-stars,
+.wf-aurora-strip-l2-best > .wf-aurora-rating,
 .wf-aurora-keep {
   flex: none;
   white-space: pre;
@@ -7140,6 +7161,27 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A flex line draws no whitespace between its parts, so "Kp 7" and "best" need their gap said here. */
+.wf-aurora-strip-l2-best > b { margin-right: 0.3em; }
+/* Night words N6, read off the room the two lines get, in ems so it follows the text size. Too narrow for a readable
+   name beside the word: the rating draws its mark alone, and the word is still spoken. A Poor best keeps its word at
+   every width. Narrower still (a 320px phone, 82px of it) the name takes a line of its own, mark beside it, so neither
+   "Kp" nor "best" has to go to make room; a "Poor" that does not fit beside the name takes the line after. */
+.wf-aurora-strip-text { container: wf-aurorastrip / inline-size; font-size: var(--fs-meta); }
+@container wf-aurorastrip (max-width: 19em) {
+  .wf-aurora-strip-l2 .wf-aurora-rating:not(.wf-aurora-rating-poor) .wf-aurora-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container wf-aurorastrip (max-width: 11em) {
+  .wf-aurora-strip-l2-best { flex-wrap: wrap; }
+  .wf-aurora-strip-l2-best > .wf-aurora-strip-name { max-width: calc(100% - 2em); }
 }
 .wf-aurora-strip-cta {
   flex: none;
@@ -7674,6 +7716,9 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   gap: 8px;
 }
 .wf-ask-scs .wf-ask-sc { margin-left: 0; }
+/* Two words and two marks are too wide to share a phone line with a place's name (the name would break mid-word at
+   320px), so a night card's ratings drop to a line of their own when they do not fit beside it. */
+.wf-ask-l1:has(> .wf-ask-scs) { flex-wrap: wrap; row-gap: 2px; }
 .wf-ask-sc-night[data-kind="astro"] { color: var(--color-astro-bright); }
 .wf-ask-sc-night[data-kind="aurora"] { color: var(--color-topic-aurora); }
 .wf-ask-l2 {

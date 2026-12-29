@@ -71,6 +71,7 @@ function renderChip(entry, view) {
       planned={Boolean(view.plannedNames?.has(spot.name))}
       rampHex={view.rampHex}
       words={view.words}
+      eventType={view.eventType}
       onPress={view.press(spot.name)}
       onTipEnter={(e) => tip.showTip(spot.name, e)}
       onTipMove={tip.moveTip}
@@ -341,6 +342,7 @@ MapLabelLayer.propTypes = {
   warnRegions: PropTypes.instanceOf(Map),
   rampHex: PropTypes.func.isRequired,
   words: PropTypes.bool,
+  eventType: PropTypes.string,
   onSelect: PropTypes.func,
   onSelectAskPick: PropTypes.func,
 };
@@ -354,14 +356,17 @@ MapLabelLayer.propTypes = {
  * @param {string|function} props.eventLabel the active event's label, or a function of the hovered spot giving it
  *   (while a place is selected, so another place never reads under that place's time)
  * @param {boolean} [props.words] whether the window's ratings are told in words
+ * @param {string} [props.eventType] the window's kind
  * @returns {import('react').ReactElement} the lines
  */
-export function ChipTipLines({ hover, eventLabel, words }) {
+export function ChipTipLines({
+  hover, eventLabel, words, eventType,
+}) {
   return (
     <>
       <div className="wf-maplab-tip-n">{hover.name}</div>
       <div className="wf-maplab-tip-s">
-        {tipRatingLine(hover, typeof eventLabel === 'function' ? eventLabel(hover) : eventLabel, words)}
+        {tipRatingLine(hover, typeof eventLabel === 'function' ? eventLabel(hover) : eventLabel, words, eventType)}
       </div>
       <div className="wf-maplab-tip-s">{tipPlaceLine(hover)}</div>
       {hover.tideTier && hover.tideFitPhrase && (
@@ -384,4 +389,5 @@ ChipTipLines.propTypes = {
   }).isRequired,
   eventLabel: PropTypes.oneOfType([PropTypes.string, PropTypes.func]),
   words: PropTypes.bool,
+  eventType: PropTypes.string,
 };

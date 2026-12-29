@@ -4,7 +4,7 @@ import GuideLink from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 import Facts from './shared/Facts.jsx';
 import {
-  AuroraCurtain, AuroraToggle, FIELD_SHAPE, MODEL_SHAPE, Stars, ThumbSlot,
+  AuroraCurtain, AuroraToggle, BestRating, FIELD_SHAPE, MODEL_SHAPE, ThumbSlot,
 } from './AuroraBannerParts.jsx';
 import {
   activationProps, buildMeterVars, cardWhenLabel, ctaText, rootClassName, rootVars, siteNoun,
@@ -28,7 +28,7 @@ function cardParts(m) {
     // the count is the dark-sky total, and then it is NOT "clear" (missing triage is not a clear sky).
     parts.push(
       <span key="best">
-        Best: <b>{m.best.name}</b> <Stars n={m.best.stars} />
+        Best: <b>{m.best.name}</b><span className="sr-only">,</span> <BestRating rating={m.best.stars} />
       </span>,
     );
     if (m.siteCount != null) {

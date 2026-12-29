@@ -1,8 +1,8 @@
 # Stood-down places: say why, and check the 60% cloud line
 
-**Status:** plan, 2026-12-29. Part A built 2026-12-29; Part B not run. Two independent parts. Revised the same day after an adversarial
-review. **A** explains a stand-down in plain words and is worth building. **B** is a free production query that decides
-whether the 60% line is wrong. Moving the line back to 80% on its own is **not** recommended (§1).
+**Status:** plan, 2026-12-29, revised the same day after an adversarial review. Two independent parts. **A** explains a
+stand-down in plain words: built 2026-12-29. **B** is a free production query that decides whether the 60% line is wrong:
+not run yet. Moving the line back to 80% on its own is **not** recommended (§1).
 
 ## 1. Why the line should not simply move back
 

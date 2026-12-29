@@ -479,7 +479,7 @@ export function useNightScores({
    * <p><b>Why the preview at all.</b> Drawing nothing until the answer landed left the tab with
    * nothing rated for one request round trip on every night step: the pins, the labels, the counts,
    * the astro field, and a callout reading "Not scored yet" directly above a strip cell that was
-   * already showing the night's star — because the strip and the window control's `N★ best` read
+   * already showing the night's rating — because the strip and the window control's best read
    * this same preview.
    *
    * <p>⚠️ <b>The preview is never a dependency of the fetch effects above, only of these memos.</b>
