@@ -1,16 +1,17 @@
 package com.gregochr.goldenhour.service.batch;
 
+import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
-import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.service.DirectionalSamplingGeometry;
 import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
+import com.gregochr.goldenhour.service.RecentCloudCache;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,11 +60,12 @@ class BatchWeatherPrefetcherTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 6, 21, 12, 0);
 
     private final RecentForecastCache cache = new RecentForecastCache();
+    private final RecentCloudCache cloudCache = new RecentCloudCache();
     private BatchWeatherPrefetcher prefetcher;
 
     @BeforeEach
     void setUp() {
-        prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock, cache);
+        prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock, cache, cloudCache);
     }
 
     @Test
@@ -407,5 +409,30 @@ class BatchWeatherPrefetcherTest {
             points.add(new double[]{latBase + i * 0.5, -1.5});
         }
         return points;
+    }
+
+    @Test
+    @DisplayName("prefetchBatchCloudPoints hands every fetched cloud cell to the cloud cache and returns the fetch")
+    void prefetchBatchCloudPoints_writesCloudCellsToCache() {
+        OpenMeteoForecastResponse today = new OpenMeteoForecastResponse();
+        OpenMeteoForecastResponse.Hourly hourly = new OpenMeteoForecastResponse.Hourly();
+        hourly.setTime(List.of("2026-06-21T00:00"));
+        today.setHourly(hourly);
+        CloudPointCache fetched = new CloudPointCache(Map.of("550_-15", today));
+        Consumer<PrefetchCall> sink = call -> { };
+        when(openMeteoService.prefetchCloudBatch(List.of(), List.of(), sink)).thenReturn(fetched);
+
+        CloudPointCache returned = prefetcher.prefetchBatchCloudPoints(List.of(), Map.of(), sink);
+
+        assertThat(returned).isSameAs(fetched);
+        assertThat(cloudCache.get("550_-15")).containsSame(today);
+    }
+
+    @Test
+    @DisplayName("prefetchBatchCloudPoints copes with a service that returns no cache")
+    void prefetchBatchCloudPoints_nullFetch_writesNothing() {
+        assertThat(prefetcher.prefetchBatchCloudPoints(List.of(), Map.of(), call -> { })).isNull();
+
+        assertThat(cloudCache.get("550_-15")).isEmpty();
     }
 }

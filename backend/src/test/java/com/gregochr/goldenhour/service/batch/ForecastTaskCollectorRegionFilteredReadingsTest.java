@@ -170,7 +170,8 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
                 realForecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver, stabilitySnapshotProvider,
                 travelDayService, 0.5, 0, CLOCK, BLUEBELL_SEASON,
-                new com.gregochr.goldenhour.service.RecentForecastCache());
+                new com.gregochr.goldenhour.service.RecentForecastCache(),
+                new com.gregochr.goldenhour.service.RecentCloudCache());
 
         lenient().when(freshnessResolver.maxAgeFor(any())).thenReturn(java.time.Duration.ofHours(6));
         lenient().when(freshnessResolver.maxAgeFor(anyInt(), any()))

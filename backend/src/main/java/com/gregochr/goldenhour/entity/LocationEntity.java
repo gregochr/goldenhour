@@ -14,6 +14,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.gregochr.goldenhour.model.CoastalParameters;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -46,7 +47,8 @@ import java.util.Set;
  * scoped updates ({@code updateGridCell}, {@code updateSkyBrightness}) so a stale snapshot cannot
  * rewrite what an admin has edited meanwhile. The entity is also {@code @DynamicUpdate}, so a save
  * writes only the columns that changed. The admin enable/disable toggle is a deliberate
- * last-writer-wins on {@code enabled}.
+ * last-writer-wins on {@code enabled}. The three {@code surface_height_*} columns are {@code updatable = false}
+ * too, written only by {@code updateSurfaceHeight}.
  */
 @Entity
 @DynamicUpdate
@@ -244,6 +246,27 @@ public class LocationEntity {
     /** Elevation above sea level in metres, or null if unknown. */
     @Column(name = "elevation_m")
     private Integer elevationMetres;
+
+    /**
+     * The surface height in metres looked up for a place with no {@link #elevationMetres}, so it survives a
+     * restart (open-meteo-savings-plan S4). Read only by {@code SnowStateRefreshJob}, and only while
+     * {@link #surfaceHeightLat} and {@link #surfaceHeightLon} still equal the place's position. Never a substitute
+     * for {@code elevation_m}. All three are set together, not updatable through the entity (written only by
+     * {@code LocationRepository.updateSurfaceHeight}) and never serialised.
+     */
+    @JsonIgnore
+    @Column(name = "surface_height_m", updatable = false)
+    private Double surfaceHeightMetres;
+
+    /** The latitude {@link #surfaceHeightMetres} was looked up for, or null when none is stored. */
+    @JsonIgnore
+    @Column(name = "surface_height_lat", updatable = false)
+    private Double surfaceHeightLat;
+
+    /** The longitude {@link #surfaceHeightMetres} was looked up for, or null when none is stored. */
+    @JsonIgnore
+    @Column(name = "surface_height_lon", updatable = false)
+    private Double surfaceHeightLon;
 
     /** Whether this location overlooks water (lake, sea, reservoir) from elevation. */
     @Column(name = "overlooks_water", nullable = false)

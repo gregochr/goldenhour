@@ -14,7 +14,7 @@ import { ukDateStr } from './mapDates.js';
  */
 
 /** The views, in tab order; the first is the default. */
-export const RUNS_VIEWS = ['day', 'cost', 'timing'];
+export const RUNS_VIEWS = ['day', 'cost', 'timing', 'weather'];
 
 /** The Day filter chips' keys as the hash writes them (lower case); {@code all} is the default and is never written. */
 export const DAY_FILTERS = ['all', 'cycles', 'ask_ready', 'briefing', 'sky_eval', 'other', 'attention'];
@@ -92,7 +92,7 @@ function legacyKindFilter(kind) {
  */
 export function normalizeRunsQuery() {
   const { path, query } = splitHash();
-  // {@code range} is the Cost and Timing views' own key now (a number of days); only the old word form
+  // {@code range} is the Cost, Timing and Weather calls views' own key now (a number of days); only the old word form
   // ({@code today}, {@code week}, {@code month}) is legacy.
   const legacyRange = query.has('range') && !/^(\d+|all)$/i.test(query.get('range') ?? '');
   const legacy = legacyRange || ['kind', 'attention'].some((key) => query.has(key));
@@ -138,7 +138,7 @@ export function toggleType(value, type) {
  * parameters are normalised first.
  *
  * @param {Date} [now] the real clock
- * <p>The Cost and Timing views' keys ride beside them (DD-9): {@code range} (days or {@code all}, validated by the view that reads
+ * <p>The Cost, Timing and Weather calls views' keys ride beside them (DD-9): {@code range} (days or {@code all}, validated by the view that reads
  * it), {@code type} (a display type, or in the Cost view a comma-separated list of them, or null) and {@code measure} ({@code ready} unless {@code cycle}).
  *
  * @returns {{view: string, date: string|null, filter: string, range: number|'all'|null, type: string|null,

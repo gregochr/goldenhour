@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.pipeline;
 
+import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.PipelinePhase;
 import com.gregochr.goldenhour.entity.PipelinePhaseStatus;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
@@ -28,6 +29,7 @@ final class CycleFinisher {
     private final AlmanacService almanacService;
     private final AskReadyPrecompute askReadyPrecompute;
     private final Executor backgroundExecutor;
+    private AfternoonStep afternoonStep;
 
     /**
      * @param pipelineRunService run status writes and lookups
@@ -46,15 +48,56 @@ final class CycleFinisher {
     }
 
     /**
-     * Records the end of a run whose briefing was built, then hands over the Coming up refresh and the Ready
-     * precompute, in that order.
-     *
-     * @param runId pipeline run id
+     * @param step what the afternoon cycle runs ahead of its Ready precompute, which it is handed
      */
-    void finish(Long runId) {
-        finishRun(runId);
-        dispatchAlmanacRefresh(runId);
-        dispatchAskReady(runId);
+    void setAfternoonStep(AfternoonStep step) {
+        this.afternoonStep = step;
+    }
+
+    /**
+     * Records the end of a run whose briefing was built, then hands over the Coming up refresh and the Ready
+     * precompute, in that order. The afternoon cycle scores the astro conditions before the precompute, in the
+     * same background task. The step is told before the run is marked finished, and told again when its follow-up
+     * is over, however that ends.
+     *
+     * @param runId     pipeline run id
+     * @param cycleType the run's cycle
+     */
+    void finish(Long runId, CycleType cycleType) {
+        if (cycleType == CycleType.INTRADAY && afternoonStep != null) {
+            finishAfternoon(runId);
+        } else {
+            finishRun(runId);
+            dispatchAlmanacRefresh(runId);
+            dispatchAskReady(runId);
+        }
+    }
+
+    private void finishAfternoon(Long runId) {
+        AfternoonStep step = afternoonStep;
+        step.begin();
+        boolean handedOver = false;
+        try {
+            finishRun(runId);
+            dispatchAlmanacRefresh(runId);
+            handedOver = dispatchAfterRun(runId, "the astro conditions and Ask Ready precompute", () -> {
+                try {
+                    step.run(runId, () -> precomputeAsk(runId));
+                } finally {
+                    step.end();
+                }
+            });
+        } finally {
+            if (!handedOver) {
+                step.end();
+            }
+        }
+    }
+
+    private void precomputeAsk(Long runId) {
+        if (askReadyPrecompute != null) {
+            askReadyPrecompute.precompute(runId);
+        }
     }
 
     /**
@@ -197,7 +240,7 @@ final class CycleFinisher {
         if (askReadyPrecompute == null) {
             return;
         }
-        dispatchAfterRun(runId, "the Ask Ready precompute", () -> askReadyPrecompute.precompute(runId));
+        dispatchAfterRun(runId, "the Ask Ready precompute", () -> precomputeAsk(runId));
     }
 
     /**
@@ -210,8 +253,9 @@ final class CycleFinisher {
      * @param runId the pipeline run that has just finished
      * @param what  what the work is, for the log line
      * @param work  the work to run off the run's thread
+     * @return false when it could not be queued
      */
-    private void dispatchAfterRun(Long runId, String what, Runnable work) {
+    private boolean dispatchAfterRun(Long runId, String what, Runnable work) {
         try {
             backgroundExecutor.execute(() -> {
                 try {
@@ -221,9 +265,11 @@ final class CycleFinisher {
                             + "(the run is already finished): {}", runId, what, e.toString());
                 }
             });
+            return true;
         } catch (RuntimeException e) {
             LOG.warn("Pipeline run {}: {} could not be dispatched — logged and ignored "
                     + "(the run is already finished): {}", runId, what, e.toString());
+            return false;
         }
     }
 }

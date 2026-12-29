@@ -183,7 +183,9 @@ public class BriefingSlotBuilder {
 
         // Horizon layers: sun side (toward the sun) and anti-sun mid/high, sampled once and reused
         // for the clear-sky test, the horizon demotion and the slot's WeatherConditions.
-        HorizonLayers horizon = HorizonLayers.at(horizonForecast, antiSunHorizonForecast, idx);
+        // Matched by time, not position: the horizon responses are fetched or held separately, so their
+        // hours need not start on the same UTC day as the location's forecast.
+        HorizonLayers horizon = HorizonLayers.at(horizonForecast, antiSunHorizonForecast, times.get(idx));
 
         SkyJudgement judgement = judge(loc, sample, lowCloudTrend, horizon, tideResult);
         BriefingSlot slot = assembleSkySlot(loc, solarTime, sample, horizon, tideResult, judgement);
@@ -398,21 +400,31 @@ public class BriefingSlotBuilder {
             Integer antiSunHigh) {
 
         /**
-         * Samples both horizon forecasts at an hourly index.
+         * Samples both horizon forecasts at one hour. Each response is read where its own time list holds that
+         * hour, never at the location forecast's position; a response without the hour reads as absent.
          *
          * @param sunSide cloud-only forecast at the event's own horizon point (nullable)
          * @param antiSun cloud-only forecast at the anti-sun horizon point (nullable)
-         * @param idx     the hourly index
+         * @param hour    the hour, as the location forecast's time list writes it
          * @return the layers
          */
         static HorizonLayers at(OpenMeteoForecastResponse sunSide, OpenMeteoForecastResponse antiSun,
-                int idx) {
+                String hour) {
+            int idx = indexOfHour(sunSide, hour);
+            int antiIdx = indexOfHour(antiSun, hour);
             return new HorizonLayers(
                     extractLayer(sunSide, OpenMeteoForecastResponse.Hourly::getCloudCoverLow, idx),
                     extractLayer(sunSide, OpenMeteoForecastResponse.Hourly::getCloudCoverMid, idx),
                     extractLayer(sunSide, OpenMeteoForecastResponse.Hourly::getCloudCoverHigh, idx),
-                    extractLayer(antiSun, OpenMeteoForecastResponse.Hourly::getCloudCoverMid, idx),
-                    extractLayer(antiSun, OpenMeteoForecastResponse.Hourly::getCloudCoverHigh, idx));
+                    extractLayer(antiSun, OpenMeteoForecastResponse.Hourly::getCloudCoverMid, antiIdx),
+                    extractLayer(antiSun, OpenMeteoForecastResponse.Hourly::getCloudCoverHigh, antiIdx));
+        }
+
+        private static int indexOfHour(OpenMeteoForecastResponse response, String hour) {
+            if (response == null || response.getHourly() == null || response.getHourly().getTime() == null) {
+                return -1;
+            }
+            return response.getHourly().getTime().indexOf(hour);
         }
     }
 
@@ -450,7 +462,7 @@ public class BriefingSlotBuilder {
             return null;
         }
         List<Integer> values = layer.apply(horizonForecast.getHourly());
-        if (values == null || idx >= values.size()) {
+        if (values == null || idx < 0 || idx >= values.size()) {
             return null;
         }
         return values.get(idx);

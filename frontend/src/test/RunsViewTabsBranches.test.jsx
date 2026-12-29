@@ -14,8 +14,8 @@ describe('RunsViewTabs keyboard', () => {
 
   it('ArrowRight wraps from the last tab to the first', () => {
     const onChange = vi.fn();
-    render(<RunsViewTabs view="timing" onChange={onChange} />);
-    fireEvent.keyDown(screen.getByTestId('runs-view-tab-timing'), { key: 'ArrowRight' });
+    render(<RunsViewTabs view="weather" onChange={onChange} />);
+    fireEvent.keyDown(screen.getByTestId('runs-view-tab-weather'), { key: 'ArrowRight' });
     expect(onChange).toHaveBeenCalledWith('day');
     expect(screen.queryByTestId('runs-view-tab-day-word')).toBeNull();
   });
@@ -24,7 +24,7 @@ describe('RunsViewTabs keyboard', () => {
     const onChange = vi.fn();
     render(<RunsViewTabs view="day" onChange={onChange} />);
     fireEvent.keyDown(screen.getByTestId('runs-view-tab-day'), { key: 'ArrowLeft' });
-    expect(onChange).toHaveBeenCalledWith('timing');
+    expect(onChange).toHaveBeenCalledWith('weather');
   });
 
   it('ArrowLeft steps back one tab', () => {
@@ -38,7 +38,7 @@ describe('RunsViewTabs keyboard', () => {
     const onChange = vi.fn();
     render(<RunsViewTabs view="cost" onChange={onChange} />);
     fireEvent.keyDown(screen.getByTestId('runs-view-tab-cost'), { key: 'End' });
-    expect(onChange).toHaveBeenLastCalledWith('timing');
+    expect(onChange).toHaveBeenLastCalledWith('weather');
     fireEvent.keyDown(screen.getByTestId('runs-view-tab-cost'), { key: 'Home' });
     expect(onChange).toHaveBeenLastCalledWith('day');
   });
@@ -52,5 +52,13 @@ describe('RunsViewTabs keyboard', () => {
     fireEvent.keyDown(tab, { key: 'ArrowRight', metaKey: true });
     fireEvent.keyDown(tab, { key: 'ArrowRight', altKey: true });
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('RunsViewTabs on a phone', () => {
+  it('keeps the long names for the two tabs it shows shortened', () => {
+    render(<RunsViewTabs view="day" onChange={vi.fn()} />);
+    expect(screen.getByRole('tab', { name: 'Cost trends' })).toHaveTextContent('Cost');
+    expect(screen.getByRole('tab', { name: 'Weather calls' })).toBeInTheDocument();
   });
 });

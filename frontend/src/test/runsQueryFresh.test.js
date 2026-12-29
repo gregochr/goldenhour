@@ -10,8 +10,8 @@ beforeEach(async () => {
 });
 
 describe('runsQuery tables', () => {
-  it('has the three views in tab order and the filter chips with attention last', () => {
-    expect(query.RUNS_VIEWS).toStrictEqual(['day', 'cost', 'timing']);
+  it('has the four views in tab order and the filter chips with attention last', () => {
+    expect(query.RUNS_VIEWS).toStrictEqual(['day', 'cost', 'timing', 'weather']);
     expect(query.DAY_FILTERS).toStrictEqual([
       'all', 'cycles', 'ask_ready', 'briefing', 'sky_eval', 'other', 'attention',
     ]);

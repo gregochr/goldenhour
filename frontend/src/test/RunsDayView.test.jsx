@@ -1342,7 +1342,7 @@ describe('Day view: states (F13)', () => {
     expect(day).toHaveAttribute('tabindex', '0');
     expect(screen.getByTestId('runs-view-tab-cost')).toHaveAttribute('tabindex', '-1');
     fireEvent.keyDown(day, { key: 'End' });
-    expect(screen.getByTestId('runs-view-tab-timing')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('runs-view-tab-timing')).toHaveFocus();
+    expect(screen.getByTestId('runs-view-tab-weather')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('runs-view-tab-weather')).toHaveFocus();
   });
 });

@@ -30,7 +30,7 @@ const TAB = 'runs';
 
 /**
  * Operations → Runs (runs-deep-dive-plan.md D2): the Runs header, the progress panel and the running-cycle banner, the
- * view tabs (Day, Cost trends, Timing) and the view, on the shared Data list-and-panel shell. The server serves
+ * view tabs (Day, Cost trends, Timing, Weather calls) and the view, on the shared Data list-and-panel shell. The server serves
  * every row, status, figure and count (R-D1); this view asks and renders.
  *
  * <p>The view, the Day's date and its filter chip ride the hash query ({@code ?view=day&date=2026-11-01&filter=cycles},

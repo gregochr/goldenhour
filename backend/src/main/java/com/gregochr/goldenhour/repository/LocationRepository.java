@@ -322,6 +322,25 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
             @Param("gridLng") double gridLng);
 
     /**
+     * Stores the looked-up surface height of one location with the coordinates it was read for, touching no other
+     * column. The three {@code LocationEntity.surfaceHeight*} fields are {@code updatable = false}, so this is
+     * their only writer after the insert (the column-scoped writes invariant). It writes only while the place is
+     * still at those coordinates: one moved during the lookup is left alone, to be looked up again.
+     *
+     * @param id     the location id
+     * @param lat    the latitude the height was looked up for
+     * @param lon    the longitude the height was looked up for
+     * @param metres the surface height in metres
+     * @return rows updated (0 when the place has moved or gone)
+     */
+    @Transactional
+    @Modifying
+    @Query("UPDATE LocationEntity l SET l.surfaceHeightMetres = :metres, l.surfaceHeightLat = :lat, "
+            + "l.surfaceHeightLon = :lon WHERE l.id = :id AND l.lat = :lat AND l.lon = :lon")
+    int updateSurfaceHeight(@Param("id") Long id, @Param("lat") double lat, @Param("lon") double lon,
+            @Param("metres") double metres);
+
+    /**
      * Sets the measured sky brightness and Bortle class of one location and touches no other column.
      *
      * @param id                the location id

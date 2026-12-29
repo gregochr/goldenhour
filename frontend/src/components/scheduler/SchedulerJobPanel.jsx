@@ -140,7 +140,8 @@ export default function SchedulerJobPanel({
 }) {
   const { detail, loading: detailLoading, error: detailError } = useJobDetail(job.jobKey);
   const solar = job.scheduleType === SCHEDULE_SOLAR;
-  const showNextFires = solar || isForecastCycleJob(job.jobKey);
+  // The solar preview and the timing notes describe the forecast cycles only, whatever else is sun-relative.
+  const showNextFires = isForecastCycleJob(job.jobKey);
   const c = job.catalogue;
   return (
     <PanelShell
@@ -176,7 +177,7 @@ export default function SchedulerJobPanel({
       {c && <ClaudeCostSection catalogue={c} detail={detail} loading={detailLoading} error={detailError} />}
       {c && <CallsOutSection services={c.services ?? []} />}
       {c && <ConnectedJobsSection catalogue={c} jobs={jobs} onSelectJob={onSelectJob} />}
-      {(solar || isCycleJob(job.jobKey)) && <SunTimingNotes jobKey={job.jobKey} />}
+      {isCycleJob(job.jobKey) && <SunTimingNotes jobKey={job.jobKey} />}
       <JobActions job={job} actions={actions} onRunNow={onRunNow} onPause={onPause} onResume={onResume} />
       <TechnicalSection job={job} />
     </PanelShell>

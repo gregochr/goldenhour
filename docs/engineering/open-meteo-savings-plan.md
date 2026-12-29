@@ -1,6 +1,10 @@
 # Open-Meteo: cut repeat fetches, and show the day's count in Operations
 
 **Status:** plan, 2026-12-29, revised the same day after two adversarial reviews (§8). **Owner, 2026-12-29: build every phase, in the order of §7, with S2 design A.** Follows `open-meteo-budget-plan.md` (Phases 1 and 2a, shipped).
+**Built, 2026-12-29:** S1 (#2793), then U1, U2, S2, S3 and S4 in one PR. Found in review and fixed there: the astro
+fallback could collide with a finishing cycle or leave Ask's night answer unanswered (`AfternoonNightAnswer`), and the
+briefing read horizon cloud by position, a day out when a build crossed midnight UTC. No saving is measured yet: read
+the Weather calls tab. Still open: aerosols are read by position too (`OpenMeteoResponseParser.extractAtmosphericData`).
 **Not in scope:** a fourth forecast run (owner, 2026-12-29), and the paid plan.
 
 ## 1. Why

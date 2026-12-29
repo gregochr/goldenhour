@@ -112,7 +112,8 @@ class CollectForecastTasksCachedGateTest {
                 modelSelectionService, openMeteoService, solarService,
                 freshnessResolver, stabilitySnapshotProvider,
                 travelDayService, 0.5, 0, CLOCK,
-                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache());
+                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache(),
+                new com.gregochr.goldenhour.service.RecentCloudCache());
     }
 
     @SuppressWarnings("unchecked")

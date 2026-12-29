@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
+import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import com.gregochr.goldenhour.util.PointSnowpack;
 import com.gregochr.goldenhour.util.SnowSummits;
@@ -26,6 +27,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 
 /**
- * Records the point snowpack at every enabled place and every reviewed summit, three times a day
+ * Records the point snowpack at every enabled place and every reviewed summit, on the job's schedule
  * (snow-topics-truth-plan §3.2, phase S2). The snow topics read these rows ({@code SnowStateReader}).
  *
  * <p><b>Why its own fetch.</b> The pack needs seven days of history, which the main forecast fetch must never
@@ -50,10 +52,12 @@ import java.util.stream.IntStream;
  * writer keeps only for events still ahead.
  *
  * <p><b>Every place at its own height, never the grid cell's.</b> A place's recorded {@code elevation_m} always
- * wins. One with none is run at its looked-up DEM height ({@link LocationEnrichmentService#lookupSurfaceHeights},
- * held in memory by location id and reused while its position is unchanged; nothing is written to
- * {@code locations}). With no height (lookup failed, or Open-Meteo cooling off) it is skipped this run, writes
- * nothing and counts as failed, so it is never sent as {@code nan}, the model's cell height.
+ * wins. One with none is run at its looked-up DEM height ({@link LocationEnrichmentService#lookupSurfaceHeights}),
+ * stored in the {@code surface_height_*} columns with the coordinates it was read for, so a restart buys it once;
+ * {@code elevation_m} is never read or written for this. It is also held in memory, so a failed write costs nothing
+ * until the next restart and is retried each run. A place that has moved matches neither and is looked up again.
+ * With no height (lookup failed or invalid, or Open-Meteo cooling off) it is skipped this run, writes nothing and
+ * counts as failed, so it is never sent as {@code nan}, the model's cell height.
  *
  * <p><b>Partial runs never erase.</b> A point that was not fetched, or whose lookback was not covered, writes
  * nothing for that slot, so its previous row stays; and the writer never lets a null overwrite a stored value.
@@ -76,9 +80,16 @@ public class SnowStateRefreshJob {
     /** The solar events recorded. */
     private static final List<TargetType> EVENTS = List.of(TargetType.SUNRISE, TargetType.SUNSET);
 
+    /** The lowest looked-up surface height, in metres, taken as real; anything outside the two is discarded. */
+    private static final double MIN_HEIGHT_M = -500;
+
+    /** The highest looked-up surface height, in metres, taken as real. */
+    private static final double MAX_HEIGHT_M = 9000;
+
     private static final DateTimeFormatter HOUR_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
     private final LocationService locationService;
+    private final LocationRepository locationRepository;
     private final OpenMeteoClient openMeteoClient;
     private final SolarService solarService;
     private final SnowStateWriter writer;
@@ -88,7 +99,7 @@ public class SnowStateRefreshJob {
     private final LocationEnrichmentService enrichmentService;
     private final Clock clock;
 
-    /** Looked-up heights by location id; reused only while the place's position is unchanged. */
+    /** Heights looked up since startup, by location id; a fallback for one that could not be stored. */
     private final Map<Long, Height> heightCache = new ConcurrentHashMap<>();
 
     /** Set while a run is in progress; a second fire is skipped rather than queued. */
@@ -120,13 +131,15 @@ public class SnowStateRefreshJob {
      * @param dynamicSchedulerService the DB-backed scheduler this job registers with
      * @param servedEpoch             bumped after a write, so served topics and the Ask snapshot refresh
      * @param enrichmentService       looks up the surface height of a place with no recorded one
+     * @param locationRepository      stores each looked-up height (a column-scoped write)
      * @param clock                   clock resolving "today" on the UK civil calendar
      */
     public SnowStateRefreshJob(LocationService locationService, OpenMeteoClient openMeteoClient,
             SolarService solarService, SnowStateWriter writer, JobRunService jobRunService,
             DynamicSchedulerService dynamicSchedulerService, ServedBriefingEpoch servedEpoch,
-            LocationEnrichmentService enrichmentService, Clock clock) {
+            LocationEnrichmentService enrichmentService, LocationRepository locationRepository, Clock clock) {
         this.locationService = locationService;
+        this.locationRepository = locationRepository;
         this.openMeteoClient = openMeteoClient;
         this.solarService = solarService;
         this.writer = writer;
@@ -158,7 +171,7 @@ public class SnowStateRefreshJob {
             return;
         }
         try {
-            doRun(manual);
+            OpenMeteoSource.SNOW.run(() -> doRun(manual));
         } finally {
             running.set(false);
         }
@@ -240,7 +253,7 @@ public class SnowStateRefreshJob {
     }
 
     /**
-     * Summits first, then every enabled place at a height: its recorded one, else a cached or looked-up DEM
+     * Summits first, then every enabled place at a height: its recorded one, else a stored or looked-up DEM
      * height. A place with none is skipped (never sent as the model's cell height) and counted.
      */
     private Plan plan(JobRunEntity jobRun) {
@@ -250,16 +263,23 @@ public class SnowStateRefreshJob {
         }
         List<LocationEntity> locations = locationService.findAllEnabled();
         List<LocationEntity> unknown = new ArrayList<>();
+        Map<Long, Height> unstored = new LinkedHashMap<>();
         for (LocationEntity location : locations) {
-            if (location.getElevationMetres() == null && cachedHeight(location) == null) {
+            if (location.getElevationMetres() != null || storedHeight(location) != null) {
+                continue;
+            }
+            Height held = heldHeight(location);
+            if (held == null) {
                 unknown.add(location);
+            } else {
+                unstored.put(location.getId(), held);
             }
         }
-        lookUp(unknown, jobRun);
+        unstored.putAll(lookUp(unknown, jobRun));
+        store(unstored);
         int skipped = 0;
         for (LocationEntity location : locations) {
-            Double height = location.getElevationMetres() != null
-                    ? Double.valueOf(location.getElevationMetres()) : cachedHeight(location);
+            Double height = heightOf(location);
             if (height == null) {
                 skipped++;
                 LOG.warn("Snow state refresh: no height for location {} — skipped this run", location.getId());
@@ -271,26 +291,77 @@ public class SnowStateRefreshJob {
         return new Plan(points, skipped);
     }
 
-    /** The place's cached looked-up height, or null when none is held or the place has moved since. */
-    private Double cachedHeight(LocationEntity location) {
-        Height cached = heightCache.get(location.getId());
-        if (cached != null && cached.lat() == location.getLat() && cached.lon() == location.getLon()) {
-            return cached.metres();
+    /** The height to run the place at, or null when there is none. */
+    private Double heightOf(LocationEntity location) {
+        if (location.getElevationMetres() != null) {
+            return location.getElevationMetres().doubleValue();
+        }
+        Double stored = storedHeight(location);
+        if (stored != null) {
+            return stored;
+        }
+        Height held = heldHeight(location);
+        return held == null ? null : held.metres();
+    }
+
+    /** The place's stored looked-up height, or null when none is stored or the place has moved since. */
+    private static Double storedHeight(LocationEntity location) {
+        Double metres = location.getSurfaceHeightMetres();
+        Double lat = location.getSurfaceHeightLat();
+        Double lon = location.getSurfaceHeightLon();
+        if (!isRealHeight(metres) || lat == null || lon == null
+                || lat != location.getLat() || lon != location.getLon()) {
+            return null;
+        }
+        return metres;
+    }
+
+    /** The height looked up since startup, or null when none is held or the place has moved since. */
+    private Height heldHeight(LocationEntity location) {
+        Height held = heightCache.get(location.getId());
+        if (held != null && held.lat() == location.getLat() && held.lon() == location.getLon()) {
+            return held;
         }
         return null;
     }
 
+    private static boolean isRealHeight(Double metres) {
+        return metres != null && metres >= MIN_HEIGHT_M && metres <= MAX_HEIGHT_M;
+    }
+
+    /** Stores each height with the coordinates it was read for. A failure is logged and never fails the run. */
+    private void store(Map<Long, Height> heights) {
+        int failures = 0;
+        String lastError = null;
+        for (Map.Entry<Long, Height> entry : heights.entrySet()) {
+            Height height = entry.getValue();
+            try {
+                locationRepository.updateSurfaceHeight(entry.getKey(), height.lat(), height.lon(), height.metres());
+            } catch (Exception e) {
+                failures++;
+                lastError = e.getMessage();
+            }
+        }
+        if (failures > 0) {
+            LOG.warn("Snow state refresh: {} of {} looked-up height(s) not stored, held until restart: {}",
+                    failures, heights.size(), lastError);
+        }
+    }
+
     /**
-     * Looks up the heights of places that have none, remembering each one found. Skipped while Open-Meteo is
+     * Looks up the heights of places that have none, remembering each real one found. Skipped while Open-Meteo is
      * cooling off. A failure only leaves its places without a height; it never starts or extends the cool-off.
+     *
+     * @return the heights found, by location id
      */
-    private void lookUp(List<LocationEntity> places, JobRunEntity jobRun) {
+    private Map<Long, Height> lookUp(List<LocationEntity> places, JobRunEntity jobRun) {
+        Map<Long, Height> found = new LinkedHashMap<>();
         if (places.isEmpty()) {
-            return;
+            return found;
         }
         if (openMeteoClient.isCoolingOff()) {
             LOG.warn("Snow state refresh: Open-Meteo cooling off — {} height lookup(s) skipped", places.size());
-            return;
+            return found;
         }
         List<double[]> coordinates = places.stream().map(l -> new double[]{l.getLat(), l.getLon()}).toList();
         long startMs = System.currentTimeMillis();
@@ -302,17 +373,20 @@ public class SnowStateRefreshJob {
             boolean ok = true;
             for (int i = from; i < to; i++) {
                 Double metres = i < heights.size() ? heights.get(i) : null;
-                if (metres == null) {
+                if (!isRealHeight(metres)) {
                     ok = false;
                 } else {
                     LocationEntity place = places.get(i);
-                    heightCache.put(place.getId(), new Height(place.getLat(), place.getLon(), metres));
+                    Height height = new Height(place.getLat(), place.getLon(), metres);
+                    heightCache.put(place.getId(), height);
+                    found.put(place.getId(), height);
                 }
             }
             jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
                     HttpExchange.get("elevation-lookup(" + (to - from) + ")", durationMs, ok ? 200 : null),
                     CallOutcome.of(ok, ok ? null : "elevation lookup failed for part of the chunk"));
         }
+        return found;
     }
 
     /** The point's slots for the dates; never throws, so one malformed response loses only its own point. */

@@ -44,10 +44,13 @@ public class SolarTriggerFactory {
             String storedCron) {
         double lat = referencePoint.lat();
         double lon = referencePoint.lon();
-        return new SolarOffsetTrigger(jobKey, event, offsetMinutes, storedCron,
-                (solarEvent, date) -> solarEvent == SolarEvent.SUNRISE
-                        ? solarService.sunriseUtc(lat, lon, date)
-                        : solarService.sunsetUtc(lat, lon, date));
+        SolarOffsetTrigger.EventSource events = (solarEvent, date) -> solarEvent == SolarEvent.SUNRISE
+                ? solarService.sunriseUtc(lat, lon, date)
+                : solarService.sunsetUtc(lat, lon, date);
+        return AstroConditionsRefreshJob.JOB_KEY.equals(jobKey)
+                ? new SolarOffsetTrigger(jobKey, event, offsetMinutes, storedCron, events,
+                        SolarOffsetTrigger.LATEST_EVENING_FIRE)
+                : new SolarOffsetTrigger(jobKey, event, offsetMinutes, storedCron, events);
     }
 
     /**

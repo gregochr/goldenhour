@@ -14,6 +14,7 @@ import com.gregochr.goldenhour.service.runs.RunsCostService;
 import com.gregochr.goldenhour.service.runs.RunsDayService;
 import com.gregochr.goldenhour.service.runs.RunsRequestException;
 import com.gregochr.goldenhour.service.runs.RunsTimingService;
+import com.gregochr.goldenhour.service.runs.RunsWeatherCallsService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -47,6 +48,7 @@ public class AdminRunsController {
     private final RunsCostService costService;
     private final RunsTimingService timingService;
     private final CiSpendCostService ciSpendService;
+    private final RunsWeatherCallsService weatherCallsService;
 
     /**
      * Constructs the controller.
@@ -58,10 +60,12 @@ public class AdminRunsController {
      * @param costService     builds the Cost trends view
      * @param timingService   builds the Timing view
      * @param ciSpendService  builds the CI prompt-regression spend, composed beside the app's figures
+     * @param weatherCallsService builds the Weather calls view
      */
     public AdminRunsController(AdminRunsService runsService, RunsDayService dayService,
             RunsCalendarService calendarService, RunsCallsService callsService, RunsCostService costService,
-            RunsTimingService timingService, CiSpendCostService ciSpendService) {
+            RunsTimingService timingService, CiSpendCostService ciSpendService,
+            RunsWeatherCallsService weatherCallsService) {
         this.runsService = runsService;
         this.dayService = dayService;
         this.calendarService = calendarService;
@@ -69,6 +73,7 @@ public class AdminRunsController {
         this.costService = costService;
         this.timingService = timingService;
         this.ciSpendService = ciSpendService;
+        this.weatherCallsService = weatherCallsService;
     }
 
     /**
@@ -193,6 +198,17 @@ public class AdminRunsController {
     public ResponseEntity<?> timing(@RequestParam(required = false) String type,
             @RequestParam(required = false) Integer days, @RequestParam(required = false) String measure) {
         return ResponseEntity.ok(timingService.timing(type, days, measure));
+    }
+
+    /**
+     * The Weather calls view: Open-Meteo's weighted calls by UTC day and job.
+     *
+     * @param days 14, 30 (default) or 60
+     * @return the figures, or 400 for any other value
+     */
+    @GetMapping("/weather-calls")
+    public ResponseEntity<?> weatherCalls(@RequestParam(required = false) String days) {
+        return ResponseEntity.ok(weatherCallsService.weatherCalls(days));
     }
 
     /**

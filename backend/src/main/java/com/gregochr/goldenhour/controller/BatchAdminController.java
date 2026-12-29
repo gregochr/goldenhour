@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.model.BatchSubmitRequest;
 import com.gregochr.goldenhour.model.RegionSummaryDto;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.service.LocationService;
+import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.service.batch.ForceSubmitBatchService;
 import com.gregochr.goldenhour.service.batch.BatchSubmitResult;
@@ -173,7 +174,8 @@ public class BatchAdminController {
             Function<List<Long>, BatchSubmitResult> submit) {
         PaidWork.Claim claim = paidWork.begin(PaidWork.Kind.FORECAST);
         try {
-            BatchSubmitResult result = submit.apply(request != null ? request.regionIds() : null);
+            BatchSubmitResult result = OpenMeteoSource.ADMIN_RUN.call(
+                    () -> submit.apply(request != null ? request.regionIds() : null));
             if (result == null) {
                 return ResponseEntity.unprocessableContent().build();
             }

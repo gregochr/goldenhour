@@ -231,8 +231,11 @@ class BriefingSlotBuilderStepsTest {
     @DisplayName("HorizonLayers.at")
     class HorizonLayersTests {
 
+        private static final String HOUR = "2026-03-25T18:00";
+
         private OpenMeteoForecastResponse cloudOnly(int low, int mid, int high) {
             OpenMeteoForecastResponse.Hourly h = new OpenMeteoForecastResponse.Hourly();
+            h.setTime(List.of("2026-03-25T17:00", HOUR));
             h.setCloudCoverLow(ints(0, low));
             h.setCloudCoverMid(ints(0, mid));
             h.setCloudCoverHigh(ints(0, high));
@@ -242,29 +245,41 @@ class BriefingSlotBuilderStepsTest {
         @Test
         @DisplayName("no responses at all gives five nulls")
         void noResponses() {
-            assertThat(HorizonLayers.at(null, null, 1))
+            assertThat(HorizonLayers.at(null, null, HOUR))
                     .isEqualTo(new HorizonLayers(null, null, null, null, null));
         }
 
         @Test
         @DisplayName("sun side only fills the three sun-side layers")
         void sunSideOnly() {
-            assertThat(HorizonLayers.at(cloudOnly(11, 22, 33), null, 1))
+            assertThat(HorizonLayers.at(cloudOnly(11, 22, 33), null, HOUR))
                     .isEqualTo(new HorizonLayers(11, 22, 33, null, null));
         }
 
         @Test
         @DisplayName("anti-sun only fills just mid and high, and never its low")
         void antiSunOnly() {
-            assertThat(HorizonLayers.at(null, cloudOnly(44, 55, 66), 1))
+            assertThat(HorizonLayers.at(null, cloudOnly(44, 55, 66), HOUR))
                     .isEqualTo(new HorizonLayers(null, null, null, 55, 66));
         }
 
         @Test
         @DisplayName("both responses fill all five, each from its own forecast")
         void both() {
-            assertThat(HorizonLayers.at(cloudOnly(11, 22, 33), cloudOnly(44, 55, 66), 1))
+            assertThat(HorizonLayers.at(cloudOnly(11, 22, 33), cloudOnly(44, 55, 66), HOUR))
                     .isEqualTo(new HorizonLayers(11, 22, 33, 55, 66));
+        }
+
+        @Test
+        @DisplayName("a response without the hour, or without a time list, reads as absent")
+        void hourNotHeld() {
+            OpenMeteoForecastResponse noTimes = cloudOnly(44, 55, 66);
+            noTimes.getHourly().setTime(null);
+
+            assertThat(HorizonLayers.at(cloudOnly(11, 22, 33), noTimes, "2026-03-26T18:00"))
+                    .isEqualTo(new HorizonLayers(null, null, null, null, null));
+            assertThat(HorizonLayers.at(new OpenMeteoForecastResponse(), noTimes, HOUR))
+                    .isEqualTo(new HorizonLayers(null, null, null, null, null));
         }
     }
 

@@ -76,6 +76,14 @@ RuleFields.propTypes = {
   offsetError: PropTypes.string,
 };
 
+/** What the switch dialog says about the way back. */
+function switchNote(toCron, oneWay) {
+  if (!toCron) return 'Switching back to a fixed time later drops this rule; the stored cron then runs the job.';
+  return oneWay
+    ? 'Switching back to a fixed time drops the sun-relative rule. This screen does not offer to make this job sun-relative again.'
+    : 'Switching back to a fixed time drops the sun-relative rule. Switching to sun-relative again starts from the plan\'s proposed rule, which you can edit before confirming.';
+}
+
 /**
  * The before/after next-fire summary and the explanatory note of the switch dialog.
  *
@@ -83,8 +91,9 @@ RuleFields.propTypes = {
  * @param {string} props.before - the "Next fire before" text
  * @param {string} props.after - the "Next fire after" text
  * @param {boolean} props.toCron - true when switching back to a fixed time
+ * @param {boolean} [props.oneWay] - true for a job this screen does not offer to make sun-relative again
  */
-export function SwitchSummary({ before, after, toCron }) {
+export function SwitchSummary({ before, after, toCron, oneWay = false }) {
   return (
     <>
       <dl className="text-xs text-ink-2 flex flex-col gap-1" data-testid="switch-summary">
@@ -102,9 +111,7 @@ export function SwitchSummary({ before, after, toCron }) {
         </div>
       </dl>
       <p className="text-xs text-ink-2">
-        {toCron
-          ? 'Switching back to a fixed time drops the sun-relative rule. Switching to sun-relative again starts from the plan\'s proposed rule, which you can edit before confirming.'
-          : 'Switching back to a fixed time later drops this rule; the stored cron then runs the job.'}
+        {switchNote(toCron, oneWay)}
       </p>
     </>
   );
@@ -114,6 +121,7 @@ SwitchSummary.propTypes = {
   before: PropTypes.string.isRequired,
   after: PropTypes.string.isRequired,
   toCron: PropTypes.bool.isRequired,
+  oneWay: PropTypes.bool,
 };
 
 /**

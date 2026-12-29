@@ -279,7 +279,8 @@ class BriefingServiceTest {
      */
     private BriefingWeatherLoader weatherLoader() {
         return new BriefingWeatherLoader(openMeteoClient, locationRepository, jobRunService,
-                loaderEpoch, new SolarService(), new RecentForecastCache());
+                loaderEpoch, new SolarService(), new RecentForecastCache(),
+                new RecentCloudCache());
     }
 
     /** NLC clarity service wired with a real transect sampler over the mocked Open-Meteo client. */

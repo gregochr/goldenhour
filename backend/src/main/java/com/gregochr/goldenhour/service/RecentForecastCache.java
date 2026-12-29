@@ -22,8 +22,9 @@ import java.util.Optional;
  * <p>The same {@link #cellKey} also indexes the build's own forecasts ({@link #byCell}) for the aurora and
  * meteor steps.
  *
- * <p>One direction only: {@code BatchWeatherPrefetcher} writes, {@code BriefingWeatherLoader} reads. The
- * briefing never writes its own fetches back, and the cycle never reads.
+ * <p>One direction only: {@code BatchWeatherPrefetcher} writes; {@code BriefingWeatherLoader} and, at the end of
+ * the afternoon cycle, {@code AstroConditionsService} read. Neither writes its own fetches back, and the cycle's
+ * ratings never read.
  *
  * <p><strong>Why 30 minutes:</strong> the cycle's batch wait is at most 15 minutes and the evening
  * refresh's was 13, so the briefing the cycle chains always lands inside the window. A briefing built

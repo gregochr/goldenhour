@@ -12,6 +12,7 @@ import com.gregochr.goldenhour.service.FreshnessResolver;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
 import com.gregochr.goldenhour.service.OpenMeteoService;
+import com.gregochr.goldenhour.service.RecentCloudCache;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.service.StabilitySnapshotProvider;
@@ -108,6 +109,7 @@ public class ForecastTaskCollector {
      *                                     directly so the woodland/bluebell fork does not
      *                                     hang off an augmentor side effect
      * @param recentForecastCache          handed to the weather prefetcher so the briefing can reuse its fetch
+     * @param recentCloudCache             handed to the weather prefetcher so the briefing can reuse its cloud cells
      */
     public ForecastTaskCollector(LocationService locationService,
             BriefingService briefingService,
@@ -127,12 +129,13 @@ public class ForecastTaskCollector {
             int forceEvalCap,
             java.time.Clock clock,
             SeasonalWindow bluebellSeason,
-            RecentForecastCache recentForecastCache) {
+            RecentForecastCache recentForecastCache,
+            RecentCloudCache recentCloudCache) {
         this.parts = new CollectorParts(locationService, briefingService, briefingEvaluationService,
                 evaluationViewService, forecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver, stabilitySnapshotProvider,
                 travelDayService, minPrefetchSuccessRatio, forceEvalCap, clock, bluebellSeason,
-                recentForecastCache);
+                recentForecastCache, recentCloudCache);
     }
 
     /**

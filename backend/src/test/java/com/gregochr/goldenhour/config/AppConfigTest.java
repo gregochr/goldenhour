@@ -2,16 +2,19 @@ package com.gregochr.goldenhour.config;
 
 import com.anthropic.client.AnthropicClient;
 import okhttp3.Protocol;
+import com.gregochr.goldenhour.service.OpenMeteoUsage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.util.concurrent.Executor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 /**
  * Unit tests for {@link AppConfig} bean factory methods.
@@ -26,7 +29,10 @@ class AppConfigTest {
     @Test
     @DisplayName("restClient returns non-null RestClient")
     void restClient_returnsNonNull() {
-        RestClient result = config.restClient();
+        @SuppressWarnings("unchecked")
+        ObjectProvider<OpenMeteoUsage> usage = mock(ObjectProvider.class);
+
+        RestClient result = config.restClient(usage);
 
         assertThat(result).isNotNull();
     }
