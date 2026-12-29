@@ -99,3 +99,48 @@ export function stoodPlaceAriaLabel(name, reason) {
   if (word == null) return `${name}, stood down`;
   return `${name}, stood down: ${word === 'visibility' ? 'poor visibility' : word}`;
 }
+
+/** A score row's weather stand-down: a non-blank {@code triageReason}, served as a string or an object. */
+export function hasTriageReason(row) {
+  const reason = row.triageReason;
+  if (reason == null) return false;
+  return typeof reason === 'string' ? reason.trim() !== '' : true;
+}
+
+/**
+ * The stand-down reason a row carries, normalised the way {@link hasTriageReason} reads it: a
+ * string trimmed, or an object's {@code name} / {@code reason} field. A reason that is present but
+ * unreadable (an object with neither) is {@code GENERIC}, the served enum's own catch-all, so a
+ * stood place never loses its reason to a shape. Null when the row is not a stand-down at all.
+ *
+ * @param {object} row a score row
+ * @returns {?string} the reason (e.g. {@code HIGH_CLOUD}), or null
+ */
+export function triageReasonOf(row) {
+  if (!hasTriageReason(row)) return null;
+  const raw = row.triageReason;
+  if (typeof raw === 'string') return raw.trim();
+  const named = raw.name ?? raw.reason;
+  return typeof named === 'string' && named.trim() !== '' ? named.trim() : 'GENERIC';
+}
+
+/** The sentence under a "Stood down" verdict, by served reason (near-term-cloud-line-plan.md §2, owner-approved). */
+const STAND_DOWN_SENTENCE = Object.freeze({
+  HIGH_CLOUD: 'Low cloud is forecast where the sun meets the horizon, so its light is unlikely to get through.',
+  PRECIPITATION: 'Rain is forecast around this time.',
+  LOW_VISIBILITY: 'Fog or thick haze is forecast, so there may be little to see.',
+});
+
+/**
+ * Why a place is stood down, in one plain sentence, or null for {@code GENERIC}, {@code TIDE_MISALIGNED}, a missing or an
+ * unknown reason. Whether the sentence may be shown at all is the caller's question.
+ *
+ * <p>Licensed client derivation: a lexical map over a served reason, with {@link stoodPlaceCauseWord} in
+ * {@code docs/engineering/reference/architecture-decisions.md}.
+ *
+ * @param {?string} reason the place's served {@code triageReason}, normalised
+ * @returns {?string}
+ */
+export function standDownSentence(reason) {
+  return reason != null && Object.hasOwn(STAND_DOWN_SENTENCE, reason) ? STAND_DOWN_SENTENCE[reason] : null;
+}

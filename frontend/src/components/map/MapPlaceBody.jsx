@@ -99,6 +99,9 @@ function Head({
         auroraLevel={auroraChipLevel(event, chipAlertNight, chipAlertLevel)}
         movedLine={view.movedLine}
       />
+      {view.standDownWhy && (
+        <p className="wf-callout-note" data-testid="map-callout-standdown-why" data-cut-prose>{view.standDownWhy}</p>
+      )}
     </>
   );
 }

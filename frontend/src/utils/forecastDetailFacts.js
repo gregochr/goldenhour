@@ -1,5 +1,5 @@
 /**
- * The forecast-detail facts of one window (badges and the generated footer), shown on the map's place card
+ * The forecast-detail facts of one window (badges and the stood-down stamp), shown on the map's place card
  * (overlay convergence C2, `docs/engineering/overlay-convergence-plan.md` §3 C2, owner decision D3).
  *
  * <p><b>Nothing here derives a verdict, a rating or a score.</b> Every figure is a field already
@@ -16,7 +16,6 @@
  * rising tide carry no gate (the API serves them to every role).
  */
 import { formatEventTimeUk, formatGeneratedAtFull } from './conversions.js';
-import { modelLabel } from './modelLabels.js';
 
 /** The rising-tide window, minutes either side of the solar event — the popup's own constant. */
 const RISING_TIDE_WINDOW_MINUTES = 90;
@@ -30,15 +29,6 @@ const DUST_PM25_CEILING = 35;
 const BLUEBELL_MIN_SCORE = 2;
 /** Bluebell score from which the badge is emphasised. */
 const BLUEBELL_STRONG_SCORE = 4;
-
-/** User-facing label for each TriageReason enum value - one table. */
-const TRIAGE_REASON_LABELS = {
-  HIGH_CLOUD: 'heavy low cloud at the solar horizon',
-  PRECIPITATION: 'active precipitation forecast at event time',
-  LOW_VISIBILITY: 'visibility too low (fog or heavy haze)',
-  TIDE_MISALIGNED: 'tide not aligned with location preference',
-  GENERIC: 'regional conditions predicted poor',
-};
 
 /**
  * Minutes from one ISO datetime to another.
@@ -220,47 +210,14 @@ export function detailBadges(detail, { eventType, isPro }) {
   ].filter(Boolean);
 }
 
-/** The footer of a stood-down row: the run that stood it down, and why Claude was not invoked. */
-function triagedFooter(forecast, base, model, isPro, weatherFromSlot) {
-  // A Lite reader is not told the tide missed the location's light (tide-light-pro-plan.md A9):
-  // the stand-down stays, the tide wording goes.
-  const reasonKey = !isPro && forecast.triageReason === 'TIDE_MISALIGNED'
-    ? 'GENERIC' : forecast.triageReason;
-  const reason = TRIAGE_REASON_LABELS[reasonKey] ?? TRIAGE_REASON_LABELS.GENERIC;
-  if (weatherFromSlot) return `Not evaluated by Claude in the ${base} forecast run, due to ${reason}`;
-  return model
-    ? `Forecast generated: ${base} (${model} run, but not evaluated by Claude due to ${reason})`
-    : `Forecast generated: ${base} (not evaluated by Claude due to ${reason})`;
-}
-
 /**
- * The "Forecast generated" footer: when, by which model, and — for a triaged row that no live
- * evaluation outranks — that Claude was not invoked. Null without a run time.
+ * The stamp under a stood-down window: when the run that stood it down looked. The figures above it are the briefing
+ * slot's, so the row's run time dates the stand-down and nothing else; the reason is said under the verdict.
  *
- * <p><b>When the briefing slot supplied the weather</b> the row's time would date figures it did not produce, and
- * it does not reliably date the star either (that can come from {@code cached_evaluation}, a different run; see
- * {@code docs/engineering/reference/ratings-stores.md}). It does date the row's own stand-down (the run that wrote
- * the reason onto that row), so a stand-down names that run, with no model, so that its reason is not read as a
- * statement about the slot's newer figures. Every other row has no footer.
- *
- * @param {?object} forecast the slim forecast row ({@code forecastRunAt}, {@code triageReason})
- * @param {?object} detail the detail row ({@code evaluationModel}), or null
- * @param {boolean} triageSuperseded true when a live rating outranks this row's triage verdict, so
- *   the "not evaluated by Claude" clause would contradict the rating shown
- * @param {boolean} [isPro] false for a Lite reader, who gets the generic reason for a tide stand-down
- * @param {boolean} [weatherFromSlot] true when the figures above the footer are the briefing slot's
- * @returns {?string}
+ * @param {?object} forecast the slim forecast row ({@code forecastRunAt})
+ * @returns {?string} null without a readable run time
  */
-export function generatedFooter(forecast, detail, triageSuperseded = false, isPro = true,
-  weatherFromSlot = false) {
-  if (!forecast?.forecastRunAt) return null;
-  const base = formatGeneratedAtFull(forecast.forecastRunAt);
-  if (!base) return null;
-  const evaluationModel = detail?.evaluationModel;
-  const model = evaluationModel && evaluationModel !== 'WILDLIFE' ? modelLabel(evaluationModel) : null;
-  if (forecast.triageReason && !triageSuperseded) {
-    return triagedFooter(forecast, base, model, isPro, weatherFromSlot);
-  }
-  if (weatherFromSlot) return null;
-  return model ? `Forecast generated: ${base} by ${model}` : `Forecast generated: ${base}`;
+export function checkedStamp(forecast) {
+  const base = forecast?.forecastRunAt ? formatGeneratedAtFull(forecast.forecastRunAt) : null;
+  return base ? `Forecast checked ${base}` : null;
 }

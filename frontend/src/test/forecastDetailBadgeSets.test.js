@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detailBadges, generatedFooter } from '../utils/forecastDetailFacts.js';
+import { detailBadges } from '../utils/forecastDetailFacts.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
 
 /** The whole badge list for each tier, field for field and in order: no field may appear, vanish or move. */
@@ -64,24 +64,5 @@ describe('detailBadges — the whole list per tier', () => {
       SURGE,
     ]);
     expect(keysOf(badges)[1]).toEqual(['key', 'tone', 'icon', 'locked', 'text']);
-  });
-});
-
-describe('generatedFooter — a stand-down and a plain row, with and without a model', () => {
-  const forecast = { forecastRunAt: '2026-08-14T05:00:00', triageReason: 'TIDE_MISALIGNED' };
-
-  it.each([
-    [null, true, false, 'not evaluated by Claude due to tide not aligned with location preference'],
-    ['WILDLIFE', false, false, 'not evaluated by Claude due to regional conditions predicted poor'],
-  ])('model %s, pro %s', (evaluationModel, isPro, fromSlot, clause) => {
-    const text = generatedFooter(forecast, { evaluationModel }, false, isPro, fromSlot);
-
-    expect(text.startsWith('Forecast generated: ')).toBe(true);
-    expect(text.endsWith(`(${clause})`)).toBe(true);
-  });
-
-  it('says nothing about a stand-down that a live rating outranks', () => {
-    expect(generatedFooter(forecast, null, true, true, true)).toBeNull();
-    expect(generatedFooter(forecast, null, true)).not.toContain('Claude');
   });
 });

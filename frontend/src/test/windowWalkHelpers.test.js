@@ -213,7 +213,7 @@ describe('buildScoreIndex: the whole entry, under both pipe-form keys', () => {
       evaluatedAt: `${DATE}T03:00:00`, evaluationModel: 'SONNET',
     }]);
     const entry = {
-      rating: 4, displayVerdict: null, summary: null, fierySky: null, goldenHour: null,
+      rating: 4, displayVerdict: null, triageReason: null, summary: null, fierySky: null, goldenHour: null,
       evaluatedAt: `${DATE}T03:00:00`, evaluationModel: 'SONNET',
       goldenHourStart: null, goldenHourEnd: null, blueHourStart: null, blueHourEnd: null,
     };
