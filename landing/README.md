@@ -40,8 +40,10 @@ and publishing a landing change does not need a version tag. The two are indepen
 
 CI does not build or deploy it, but a change under `landing/guide/`, `nginx.conf`, `Dockerfile` or
 `security-headers.conf` runs the frontend suite (which pins the nginx headers) and the landing
-`nginx -t` step plus the access-log canary. The container is built **on the production host** from the
-files in this directory, and the release is a command you run from your laptop:
+`nginx -t` step plus the access-log canary. A change to `terms.html` also runs the suites: its
+"Last updated:" date must match `TermsConstants.CURRENT_TERMS_VERSION` in the backend. The container
+is built **on the production host** from the files in this directory, and the release is a command you
+run from your laptop:
 
 ```bash
 ./release-landing.sh                  # deploy origin/main
