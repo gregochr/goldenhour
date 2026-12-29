@@ -67,7 +67,7 @@ class AskThreadContextNightTest {
 
         assertThat(context.fact().picks()).containsExactly(new AskEvidence.Pair(1L, ASTRO));
         assertThat(context.exchanges().getFirst().pickLines()).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId 2026-10-05_astro · tonight astro · 5★ · Bortle 3"
+                "1. Whitby (Coast) · locationId 1 · windowId 2026-10-05_astro · tonight astro · rated 5 · Bortle 3"
                         + " · Clear skies");
     }
 
@@ -113,7 +113,7 @@ class AskThreadContextNightTest {
         AskThreadContext lite = context(snapshot(), AskScope.ALL, false, exchange);
 
         assertThat(pro.fact().picks()).containsExactly(new AskEvidence.Pair(1L, AURORA));
-        assertThat(pro.exchanges().getFirst().pickLines().getFirst()).contains("tonight aurora").contains("4★")
+        assertThat(pro.exchanges().getFirst().pickLines().getFirst()).contains("tonight aurora").contains("rated 4")
                 .contains("alert moderate").contains("max Kp 6.0").contains("Aurora summary 4");
         assertThat(lite.exchanges().getFirst().pickLines().getFirst()).doesNotContain("Kp")
                 .doesNotContain("alert").doesNotContain("Aurora summary");

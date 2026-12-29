@@ -8,16 +8,18 @@ import VerdictMark from '../shared/VerdictMark.jsx';
  * @param {object} props
  * @param {number} props.rating the best rating, 1 to 5
  * @param {string} [props.testId] the mark's test id
+ * @param {string} [props.eventType] the window's kind
+ * @param {boolean} [props.quiet] speak "best" without printing it, where the room is short
  * @returns {import('react').ReactElement}
  */
-export default function BestWord({ rating, testId }) {
+export default function BestWord({ rating, testId, eventType, quiet = false }) {
   return (
     <>
-      best
+      {quiet ? <span className="sr-only">best</span> : 'best'}
       {' '}
-      <VerdictMark rating={rating} testId={testId} />
+      <VerdictMark rating={rating} testId={testId} eventType={eventType} />
       {' '}
-      <RatingText rating={rating} />
+      <RatingText rating={rating} eventType={eventType} />
     </>
   );
 }
@@ -25,4 +27,6 @@ export default function BestWord({ rating, testId }) {
 BestWord.propTypes = {
   rating: PropTypes.number.isRequired,
   testId: PropTypes.string,
+  eventType: PropTypes.string,
+  quiet: PropTypes.bool,
 };

@@ -76,6 +76,67 @@ class AskVerdictWordsTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"ASTRO, 5, Worth it", "ASTRO, 4, Worth it", "ASTRO, 3, Maybe", "ASTRO, 2, Poor",
+        "AURORA, 5, Worth it (Standout)", "AURORA, 4, Worth it", "SUNRISE, 5, Worth it (Standout)",
+        "SUNSET, 5, Worth it (Standout)"})
+    @DisplayName("a rating is phrased by its kind of window: only an astro 5 loses Standout")
+    void phrasesByKind(AskWindowKind kind, int rating, String phrase) {
+        assertThat(AskVerdictWords.phrase(rating, kind)).isEqualTo(phrase);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Clear skies, Bortle 4, rated Worth it (Standout).|Clear skies, Bortle 4, rated Worth it.",
+        "Worth it (Standout) astro conditions: 3% low cloud, Bortle 3 dark sky.|"
+            + "Worth it astro conditions: 3% low cloud, Bortle 3 dark sky.",
+        "Allenheads Dark Sky Site offers standout conditions|Allenheads Dark Sky Site offers great conditions",
+        "Kielder is worth it and standout.|Kielder is worth it.",
+        "Kielder is Worth it, Standout.|Kielder is Worth it.",
+        "Kielder is rated Standout tonight.|Kielder is rated Worth it tonight.",
+        "Rated as stand-out.|Rated as Worth it.",
+        "Kielder is a standout for stargazing.|Kielder is a top spot for stargazing.",
+        "The Standout is Kielder.|The top spot is Kielder.",
+        "Standouts: Kielder and Allenheads.|Top spots: Kielder and Allenheads.",
+        "Two standouts tonight.|Two top spots tonight.",
+        "Standout. Clear all night.|Great. Clear all night.",
+        "Clear all night. Standout skies.|Clear all night. Great skies."
+    })
+    @DisplayName("an astro night's prose loses every Standout and still reads")
+    void removesStandoutFromAstroProse(String written, String shown) {
+        assertThat(AskVerdictWords.withoutAstroStandout(written, AskWindowKind.ASTRO)).isEqualTo(shown);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", "Clear all night, Worth it.", "Places that stand out from the glow.",
+        "Outstanding darkness at Kielder."})
+    @DisplayName("astro prose with no Standout in it is untouched")
+    void leavesOtherAstroProseAlone(String written) {
+        assertThat(AskVerdictWords.withoutAstroStandout(written, AskWindowKind.ASTRO)).isEqualTo(written);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"AURORA", "SUNRISE", "SUNSET"})
+    @DisplayName("other kinds keep their Standout")
+    void keepsStandoutForOtherKinds(AskWindowKind kind) {
+        String written = "Worth it (Standout), a standout night.";
+
+        assertThat(AskVerdictWords.withoutAstroStandout(written, kind)).isEqualTo(written);
+    }
+
+    @Test
+    @DisplayName("no text stays no text")
+    void keepsNull() {
+        assertThat(AskVerdictWords.withoutAstroStandout(null, AskWindowKind.ASTRO)).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 6})
+    @DisplayName("a rating off the scale is refused, for an astro night too")
+    void refusesARatingOffTheScaleByKind(int rating) {
+        assertThatIllegalArgumentException().isThrownBy(() -> AskVerdictWords.phrase(rating, AskWindowKind.ASTRO));
+    }
+
+    @ParameterizedTest
     @ValueSource(ints = {0, 6})
     @DisplayName("a rating off the scale is refused")
     void refusesARatingOffTheScale(int rating) {

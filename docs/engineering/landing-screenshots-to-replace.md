@@ -5,13 +5,13 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
-## Screenshots that show stars where the app now says words (`verdict-words-plan.md`, 2026-12-28)
+## Screenshots that show stars where the app now says words (`verdict-words-plan.md`, `night-words-plan.md`, 2026-12-28)
 
-The captions and the guide's text say words; these pictures still show stars for a sunrise or sunset. Retake each from the
+The captions and the guide's text say words; these pictures still show stars. Retake each from the
 finished app, keep the file name, size and annotation pins, and rewrite its alt text with the picture (the alt texts still
-describe the old capture on purpose). Stars are correct, and should stay, on an aurora or astro night, on a sunrise or
-sunset that has passed, in How was it? and in the graph of How it's changed: `aurora-banner` and `aurora-strip` need no
-retake.
+describe the old capture on purpose). Stars are correct, and should stay, on a sunrise or sunset that has passed, in How was it? and in the graph of How it's
+changed. Aurora and astro nights speak words too (`night-words-plan.md`), so `aurora-banner`, `aurora-strip` and the night
+in `map-phone` need retaking.
 
 Map marks are a short grey dash (Poor), a thin amber bar (Maybe), a solid orange end on the label (Worth it) and the
 whole label reversed (Standout); elsewhere a small 16px mark of the same shapes (`lit-end-labels-plan.md`).
@@ -32,7 +32,9 @@ Retaken from a local build on 2026-12-29 (seeded fixture, illustrative ratings; 
 
 These need a production capture:
 
-- [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars
+- [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars; the night in "Other windows" named ("Aurora Tonight"), with its mark and word
+- [ ] `guide/shots/aurora-strip.webp` (`night-sky.html#shot-strip`) — the best place with its mark and word, not "4 stars"
+- [ ] `guide/shots/aurora-banner.webp` (`night-sky.html#shot-banner`) — the best site with its mark and word, not "1 star"
 - [ ] `guide/shots/map-place-panel.webp` — day row and rating in words, no "4★ sky" line, Red Sky and Golden Hour as Strong, Moderate or Weak, the tide as Good or Off
 - [ ] `guide/shots/bookmark-undo.webp` — the same panel changes as `map-place-panel`, with marks on the chips
 - [ ] `guide/shots/find-open.webp` — each result's rating as a mark and word

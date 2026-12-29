@@ -1307,7 +1307,7 @@ describe('App — the aurora banner is inside the briefing provider', () => {
     // The roster, scores and briefing settle in the provider; until then the banner degrades to every
     // rated site, so the wait is for the NARROWING.
     await waitFor(() => {
-      expect(within(banner).getByTestId('aurora-banner-best')).toHaveTextContent(/Best: Bamburgh 4★/);
+      expect(within(banner).getByTestId('aurora-banner-best')).toHaveTextContent(/Best: Bamburgh, Worth it/);
     });
     expect(within(banner).queryByText('Off The Roster')).toBeNull();
     expect(await within(banner).findByTestId('aurora-field-stub')).toBeInTheDocument();

@@ -85,10 +85,11 @@ export function windowState({
  *
  * @param {object} state {@code windowState}'s answer
  * @param {boolean} [words] {@code speaksWords} of the cell's window; a rated cell then draws a mark, so has no text
+ * @param {?string} [eventType] the cell's window's kind
  */
-export function cellText({ state, rating, word }, words = false) {
+export function cellText({ state, rating, word }, words = false, eventType) {
   if (state === 'rating') {
-    const { text, spoken } = ratingFace(rating, words);
+    const { text, spoken } = ratingFace(rating, words, eventType);
     return words ? { spoken } : { text, spoken };
   }
   if (state === 'comfort' || state === 'outside') return { text: '—', spoken: word.toLowerCase() };
@@ -176,7 +177,7 @@ export function buildPlaceCells(args) {
   const { event, current } = args;
   const cells = placeRows({ ...args, currentId: event.id }).map((row) => {
     const state = row.id === event.id ? current : otherCellState(row, args);
-    return { row, current: row.id === event.id, ...state, ...cellText(state, speaksWords(row)) };
+    return { row, current: row.id === event.id, ...state, ...cellText(state, speaksWords(row), row.eventType) };
   });
   const bestId = bestCellId(cells);
   return cells.map((c) => ({ ...c, best: c.row.id === bestId }));

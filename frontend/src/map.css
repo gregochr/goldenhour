@@ -942,7 +942,19 @@
   white-space: nowrap;
   font-weight: 600;
 }
+.wf-map-peek-k:has(.wf-map-peek-k-night) {
+  max-width: 100%;
+}
+/* A night's name where "Other windows" sat: the kind leads, so the ellipsis takes the day. */
+.wf-map-peek-k-night {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .wf-map-peek-v {
+  /* The 16px mark is taller than the line, which `overflow: hidden` would cut: 2px of room, taken back outside. */
+  padding-block: 2px;
+  margin-block: -2px;
   font-size: var(--fs-row);
   font-weight: 600;
   white-space: nowrap;
@@ -2544,12 +2556,6 @@
   color: var(--color-ink-2);
   white-space: nowrap;
 }
-.wf-win-row-score i {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-}
 /* ⚠️ Its own colour, not the muted TOKEN. §6 sets muted == secondary inside a panel, and this
    span sits inside `.wf-win-row-score`, which is already secondary — so reading the token made the
    "nothing is scored here" dash the same ink as a real score (a review lens caught the flattening).
@@ -3280,7 +3286,7 @@
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
-/* The 5px ramp-coloured square a night or a past window keeps — a FILL, so the ramp colour is safe here (README's
+/* The 5px ramp-coloured square a past window keeps — a FILL, so the ramp colour is safe here (README's
    own ink rule: "as a fill, the ramp colour has ink placed on top of it … and it passes"). */
 .wf-maplab-chip-m {
   width: 5px;
@@ -3347,7 +3353,7 @@
    docs/design/lit-end-labels/place-label.css). Ordinary place labels and stood-down ones wear it beside
    `.wf-maplab-chip`; Ask's picks and the big-seas chips do not. The light fills more of the label as the rating
    improves, so `data-mark` (the word) picks the style and each word has one fixed colour. Sizes are in em on a
-   0.625rem name. A night or a past window carries no `data-mark` when rated: the same plate with its ramp swatch
+   0.625rem name. A past window carries no `data-mark` when rated: the same plate with its ramp swatch
    and stars. Order matters: ratings, tide, then the hover and selected ring, which replaces the tide's outer line. */
 .wf-maplab-chip.wf-plabel {
   box-sizing: content-box;
@@ -3789,16 +3795,8 @@
    `--color-mark-rim` (`edge` in dark), so a light 1★ stays findable on Light Gray. */
 .wf-filters-dot,
 .wf-jump-score i,
-.wf-win-row-score i,
-.wf-win-panel-swatch,
-.wf-map-peek-wr-verdict > i {
+.wf-win-panel-swatch {
   box-shadow: inset 0 0 0 1px var(--color-mark-rim);
-}
-/* The peek sheet's best-of-night dot (an inline `<i>` with only a background): given a size so it shows at all. */
-.wf-map-peek-wr-verdict > i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
 }
 .wf-maplab-chip-m {
   box-shadow: 0 0 0 1px var(--color-mark-rim);
@@ -3936,9 +3934,7 @@
 
    The pick's plate is the design's `.lc.pick`: a 1px home-gold ring, and the chosen pick a 2px pale-gold
    ring (`--color-ink`, the design's #C8D6EA) with a 4px halo. The rank circle is the card's
-   own (`.wf-ask-rk`), 17px here. The rating is in the verdict's own TEXT colour — the badge tokens the
-   card's `.wf-ask-sc` uses, which were chosen for contrast on this plate — and never the ramp colour, the
-   rule `.wf-maplab-chip-r` records. */
+   own (`.wf-ask-rk`), 17px here. The rating is the word's mark, green where the pick's own kind is aurora. */
 .wf-maplab-layer .wf-maplab-chip[data-ask='fade'] {
   opacity: 0.25;
   transition: opacity 0.25s;
@@ -4007,15 +4003,6 @@
   font-size: 10px;
   color: var(--color-ink-2);
 }
-.wf-maplab-pick-r {
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 600;
-  padding-left: 5px;
-  border-left: 1px solid var(--color-edge);
-  color: var(--color-ink);
-}
 /* The bare rank circle a pick falls back to when the placer cannot fit its chip: the same button, its
    words not drawn (their accessible name is the button's own aria-label, so nothing is lost to a
    screen reader). */
@@ -4024,7 +4011,6 @@
 }
 .wf-maplab-pick[data-compact='true'] .wf-maplab-pick-n,
 .wf-maplab-pick[data-compact='true'] .wf-maplab-pick-w,
-.wf-maplab-pick[data-compact='true'] .wf-maplab-pick-r,
 .wf-maplab-pick[data-compact='true'] .wf-rmark {
   display: none;
 }

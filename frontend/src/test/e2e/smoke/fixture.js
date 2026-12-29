@@ -177,7 +177,7 @@ export const test = base.extend({
 
 /**
  * A chip's accessible name is "{name}, {its rating}" plus optional ", ..." clauses: the verdict word on a sunrise or
- * sunset still to come, "{n} star" on a night or a past window. Seeded names carry no ", ".
+ * sunset still to come, "{n} star" on a past window. Seeded names carry no ", ".
  */
 const CHIP_NAME = new RegExp(`^(.+?), (${Object.values(VERDICT_WORDS).join('|')}|\\d star)(?:,|$)`);
 

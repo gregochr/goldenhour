@@ -18,7 +18,6 @@ describe('ramp swatches carry a rim', () => {
   it.each([
     '.wf-filters-dot',
     '.wf-jump-score i',
-    '.wf-win-row-score i',
     '.wf-win-panel-swatch',
   ])('%s has an inset 1px --color-mark-rim ring', (selector) => {
     expect(ruleFor(selector)).toMatch(/inset 0 0 0 1px var\(--color-mark-rim\)/);

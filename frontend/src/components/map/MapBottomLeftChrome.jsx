@@ -26,6 +26,7 @@ function BottomLeftLegend({ legend }) {
       // outline are actually drawn (the land clip is live below LAND_CLIP_MAX_ZOOM).
       picks={legend.picks}
       words={legend.words}
+      eventType={legend.eventType}
       colourKey={legend.colourKey}
       windowUnscored={legend.windowUnscored}
       unscoredLineShown={legend.unscoredLineShown}
@@ -51,6 +52,7 @@ BottomLeftLegend.propTypes = {
     seasKey: PropTypes.bool,
     picks: PropTypes.any,
     words: PropTypes.bool,
+    eventType: PropTypes.string,
     colourKey: PropTypes.shape({}),
     windowUnscored: PropTypes.bool,
     unscoredLineShown: PropTypes.bool,

@@ -25,7 +25,7 @@ describe('verdictWords', () => {
     expect(everyRegionPoorSentence(5, ' in your area'))
       .toBe('Poor in all 5 regions in your area — nothing here is worth the drive on this window.');
     expect(regionsPoorSentence(4, '')).toBe('4 regions are poor for this window — nothing there is worth the drive.');
-    expect(NO_NIGHT_VERDICT_SENTENCE).toBe('It has no Worth it / Maybe / Poor of its own and cannot be the week’s Best bet.');
+    expect(NO_NIGHT_VERDICT_SENTENCE).toBe('Each place is rated, but a night has no overall verdict and cannot be the week’s Best bet.');
   });
 
   it('imports nothing, so no reader of a word can reach d3-geo through it', () => {

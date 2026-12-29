@@ -113,7 +113,7 @@ describe('a pick paints above, and keeps a focus ring of its own', () => {
 describe('a pick', () => {
   it('is never faded, and the bare circle hides its words', () => {
     const pick = mark('button', 'wf-maplab-chip wf-maplab-pick', { 'data-ask': 'pick', 'data-compact': 'true' });
-    for (const cls of ['wf-maplab-pick-n', 'wf-maplab-pick-w', 'wf-maplab-pick-r']) {
+    for (const cls of ['wf-maplab-pick-n', 'wf-maplab-pick-w']) {
       const word = document.createElement('span');
       word.className = cls;
       pick.appendChild(word);

@@ -47,7 +47,7 @@ function Cell({ cell, planned, onPick }) {
         {planned && <span className="wf-plan-tick wf-pw-tick" data-testid="map-callout-planned">{' ✓'}</span>}
       </span>
       <span className={`wf-pw-value${state === 'rating' ? '' : ' quiet'}`} aria-hidden="true">
-        {marked ? <VerdictMark rating={rating} /> : text}
+        {marked ? <VerdictMark rating={rating} eventType={row.eventType} /> : text}
       </span>
       {best && <i className="wf-pw-dot" data-testid="map-callout-best-dot" aria-hidden="true" />}
     </button>

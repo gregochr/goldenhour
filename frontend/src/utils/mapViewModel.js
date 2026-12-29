@@ -254,8 +254,8 @@ function askPickFor(loc, picks, askSelectedRank) {
     rating: shown.rating,
     label: shown.label,
     selected: chosen !== undefined,
-    // A night pick's chip keeps its stars.
-    ...(shown.night && { night: true }),
+    // The pick's own kind, not the window's on screen: it chooses the mark's green and whether a 5 is Standout.
+    eventType: shown.eventType,
   };
   if (picks.length > 1) {
     askPick.ranks = picks.map((p) => p.rank);

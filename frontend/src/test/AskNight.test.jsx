@@ -33,7 +33,6 @@ import { getAuroraForecastResults } from '../api/auroraApi.js';
 
 import { AskProvider } from '../context/AskContext.jsx';
 import { CaptureAsk as Capture, latestAsk as conv } from './askProbe.jsx';
-import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const TODAY = '2026-10-05';
 const TOMORROW = '2026-10-06';
@@ -95,7 +94,7 @@ afterEach(() => {
 });
 
 describe('the night pick card', () => {
-  it('draws the night: the place, "4★ sky", the kind, "Tonight, 20:40–05:10", the Bortle class and the HOME drive', async () => {
+  it('draws the night: the place, "sky Worth it", the kind, "Tonight, 20:40–05:10", the Bortle class and the HOME drive', async () => {
     ask.mockResolvedValue(nightAnswer());
     await renderAsk();
 
@@ -103,7 +102,7 @@ describe('the night pick card', () => {
 
     expect(await screen.findByTestId('ask-pick-1')).toBeInTheDocument();
     expect(screen.getByTestId('ask-pick-name-1')).toHaveTextContent('Kielder Observatory');
-    expect(screen.getByTestId('ask-pick-score-1-sky')).toHaveTextContent('4★ sky');
+    expect(screen.getByTestId('ask-pick-score-1-sky')).toHaveTextContent('sky Worth it');
     expect(within(screen.getByTestId('ask-pick-1')).getByText('Astro')).toHaveAttribute('data-target', 'ASTRO');
     expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Tonight, 20:40–05:10');
     expect(screen.getByTestId('ask-pick-bortle-1')).toHaveTextContent('Bortle 3');
@@ -111,33 +110,32 @@ describe('the night pick card', () => {
     expect(screen.getByTestId('ask-pick-drive-1')).toHaveTextContent('Drive from home');
   });
 
-  it('has no verdict word and no tide: a night has neither', async () => {
+  it('has no served verdict tier and no tide: a night has neither', async () => {
     ask.mockResolvedValue(nightAnswer());
     await renderAsk();
     await askTyped('Clear skies tonight?');
     await screen.findByTestId('ask-pick-1');
 
-    // A trailing boundary only: textContent glues neighbouring spans, so a leading one could never match.
-    const words = Object.values(VERDICT_WORDS).join('|');
-    expect(screen.getByTestId('ask-pick-1')).not.toHaveTextContent(new RegExp(`(?:${words})(?![a-z])|[Nn]ot scored`));
+    expect(screen.getByTestId('ask-pick-1').querySelector('[data-tier]')).toBeNull();
+    expect(screen.getByTestId('ask-pick-1')).not.toHaveTextContent(/[Nn]ot scored/);
     expect(screen.queryByTestId('ask-pick-tide-1')).toBeNull();
   });
 
-  it('says each star once to a screen reader, and names the night and kind on the rank circle', async () => {
+  it('says each rating once to a screen reader, and names the night and kind on the rank circle', async () => {
     ask.mockResolvedValue(nightAnswer());
     await renderAsk();
     await askTyped('Clear skies tonight?');
     await screen.findByTestId('ask-pick-1');
 
     const pill = screen.getByTestId('ask-pick-score-1-sky');
-    expect(within(pill).getByText('4★ sky')).toHaveAttribute('aria-hidden', 'true');
-    expect(pill).toHaveTextContent('Sky forecast 4 stars');
+    expect(pill.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^sky Worth it$/);
+    expect(pill.querySelector('.sr-only')).toHaveTextContent(/^Sky forecast Worth it$/);
     expect(screen.getByTestId('ask-pick-rank-1')).toHaveAccessibleName(
-      'Pick 1, Kielder Observatory, Mon night, 4 stars, Tonight astro',
+      'Pick 1, Kielder Observatory, Mon night, Worth it, Tonight astro',
     );
   });
 
-  it('for PRO, shows "aurora 3★" beside the sky star when an aurora pick makes that night\'s payload held', async () => {
+  it('for PRO, shows "aurora Maybe" beside the sky rating when an aurora pick makes that night\'s payload held', async () => {
     ask.mockResolvedValue(nightAnswer({
       picks: [
         nightPick({ rank: 1 }),
@@ -149,11 +147,11 @@ describe('the night pick card', () => {
     await askTyped('Aurora or stars tonight?');
 
     await screen.findByTestId('ask-pick-2');
-    expect(screen.getByTestId('ask-pick-score-1-aurora')).toHaveTextContent('aurora 3★');
-    // The aurora pick leads with its own star.
+    expect(screen.getByTestId('ask-pick-score-1-aurora')).toHaveTextContent('aurora Maybe');
+    // The aurora pick leads with its own rating.
     const aurora = within(screen.getByTestId('ask-pick-2')).getAllByTestId(/ask-pick-score-2-/);
     expect(aurora.map((n) => n.textContent)).toEqual([
-      expect.stringContaining('aurora 3★'), expect.stringContaining('4★ sky'),
+      expect.stringContaining('Aurora forecast Maybe'), expect.stringContaining('Sky forecast Worth it'),
     ]);
   });
 
@@ -267,14 +265,14 @@ describe('the night payloads are fetched by the dates the picks name', () => {
     const view = await renderAsk();
     await askTyped('Clear skies tonight?');
     await screen.findByTestId('ask-pick-1');
-    expect(screen.getByTestId('ask-pick-score-1-sky')).toHaveTextContent('4★ sky');
-    getAstroConditions.mockImplementation(async () => [astroRow({ stars: 5 })]);
+    expect(screen.getByTestId('ask-pick-score-1-sky')).toHaveTextContent('sky Worth it');
+    getAstroConditions.mockImplementation(async () => [astroRow({ stars: 3 })]);
 
     // A new run: the briefing's own `generatedAt` moves.
     ctx = baseCtx({ briefing: { ...briefing(), generatedAt: '2026-10-05T14:31:00' } });
     view.rerender(tree());
 
-    await waitFor(() => expect(screen.getByTestId('ask-pick-score-1-sky')).toHaveTextContent('5★ sky'));
+    await waitFor(() => expect(screen.getByTestId('ask-pick-score-1-sky')).toHaveTextContent('sky Maybe'));
     expect(getAstroConditions).toHaveBeenCalledTimes(2);
   });
 
@@ -424,7 +422,7 @@ describe('"Plan this" for a night pick', () => {
 
     expect(screen.getByTestId('ask-plan-name')).toHaveTextContent('Kielder Observatory');
     expect(screen.getByTestId('ask-plan-when')).toHaveTextContent('Tonight, 20:40–05:10');
-    expect(screen.getByTestId('ask-plan-score-sky')).toHaveTextContent('4★ sky');
+    expect(screen.getByTestId('ask-plan-score-sky')).toHaveTextContent('sky Worth it');
     // 20:40 BST dusk, a 95-minute drive and the sheet's own setup allowance (leaveByParts).
     expect(screen.getByTestId('ask-plan-leave-value')).toHaveTextContent(/\d{2}:\d{2}/);
     expect(screen.getByTestId('ask-plan-drive-value')).toHaveTextContent('1h 35min');

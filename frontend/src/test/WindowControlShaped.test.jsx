@@ -9,6 +9,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import WindowControl from '../components/map/WindowControl.jsx';
 import { MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const DAY = '2026-10-28';
 const SUNSET = {
@@ -38,7 +39,7 @@ describe('WindowControl, shaped', () => {
     expect(screen.getByTestId('wf-win-pill').getAttribute('aria-label')).toMatch(/not scored yet/i);
   });
 
-  it('keeps a night best star on the pill name when there is one', () => {
+  it('keeps a night best on the pill name, as its word, when there is one', () => {
     render(
       <WindowControl
         shaped
@@ -48,7 +49,7 @@ describe('WindowControl, shaped', () => {
       />,
     );
 
-    expect(screen.getByTestId('wf-win-pill').getAttribute('aria-label')).toMatch(/best 3 stars/);
+    expect(screen.getByTestId('wf-win-pill').getAttribute('aria-label')).toContain(`best ${VERDICT_WORDS.MAYBE}`);
   });
 
   it('draws no dash in a row that has a verdict or is a night', () => {

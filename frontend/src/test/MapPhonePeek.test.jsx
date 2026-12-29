@@ -41,6 +41,7 @@ vi.mock('../components/map/MapPeekSheet.jsx', () => ({
     );
   },
   OtherWindowValue: (p) => <span data-testid="stub-other" data-row={p.row?.id} data-verdict={p.verdict} />,
+  otherWindowNightName: (row) => row?.nightName ?? null,
   MapPeekWindowsSection: (p) => {
     seen.windowsSection = p;
     return <div data-testid="stub-windows-section" data-heading={p.heading} />;

@@ -38,7 +38,7 @@ const TIDE_STATE_LABEL = { HIGH: 'High', MID: 'Mid', LOW: 'Low' };
  * <p>Night rows are eligible — they carry no verdict at all (`verdicts` is built only for solar
  * rows, `utils/mapVerdict.js#buildEvVerdicts`), so a missing entry reads as "not `STAND_DOWN`" and
  * passes the filter exactly like an unscored solar row does. The caller renders a night row's cell
- * differently (`{bestRating}★ best` rather than a verdict word — the design's own §4 #3 rule), but
+ * differently (the best place's own mark and word rather than a window verdict — the design's own §4 #3 rule), but
  * this function does not need to know that: it only picks the row.
  *
  * @param {Array<{id: string, kind: string}>} events the EV list (`utils/mapEvents.js`'s rows)
@@ -74,8 +74,8 @@ export function otherWindow(events, activeIndex, verdicts) {
   return null;
 }
 
-/** Whether `row` is a night row (astro or aurora) — the peek's own "no verdict, show a star
- * figure instead" branch, keyed by KIND rather than by a `windowVerdict` miss (the same rule
+/** Whether `row` is a night row (astro or aurora) — the peek's own "no verdict, show the best
+ * place's rating instead" branch, keyed by KIND rather than by a `windowVerdict` miss (the same rule
  * `utils/mapVerdict.js#buildEvVerdicts` states for itself). */
 export function isNightRow(row) {
   // The daylight High-water row is neither a solar window nor a night: it takes the neutral cell.

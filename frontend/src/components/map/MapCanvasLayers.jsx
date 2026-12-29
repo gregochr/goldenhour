@@ -176,6 +176,7 @@ function LabelsLayer({
           onSelectAskPick={labels.onSelectAskPick}
           eventLabel={labels.eventLabel}
           words={labels.words}
+          eventType={labels.eventType}
           rampHex={isAuroraMode ? AURORA_RAMP.hex : themeRamp.hex}
           omitUnrated={isAuroraMode}
           bigSeasChips={labels.bigSeasChips}
@@ -209,6 +210,7 @@ LabelsLayer.propTypes = {
     onSelectAskPick: PropTypes.func,
     eventLabel: PropTypes.any,
     words: PropTypes.bool,
+    eventType: PropTypes.string,
     bigSeasChips: PropTypes.any,
     chromeTlNonce: PropTypes.any,
     chromeBlNonce: PropTypes.any,

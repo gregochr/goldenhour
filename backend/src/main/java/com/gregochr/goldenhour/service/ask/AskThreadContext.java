@@ -332,8 +332,9 @@ final class AskThreadContext {
                 .append("locationId ").append(spot.locationId()).append(" · windowId ").append(night.id())
                 .append(" · ").append(night.date().equals(snapshot.nights().tonight()) ? "tonight"
                         : "tomorrow night")
-                .append(' ').append(night.kind().name().toLowerCase(Locale.ROOT)).append(" · ")
-                .append(AskSnapshot.nightRating(night.kind(), spot)).append('★');
+                .append(' ').append(night.kind().name().toLowerCase(Locale.ROOT))
+                // A bare number, as the solar line has it: the answer is written in words.
+                .append(" · rated ").append(AskSnapshot.nightRating(night.kind(), spot));
         if (spot.bortleClass() != null) {
             line.append(" · Bortle ").append(spot.bortleClass());
         }
