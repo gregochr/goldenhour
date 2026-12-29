@@ -140,16 +140,16 @@ public class AskPromptBuilder {
 
     /**
      * How an answer writes a rating, by day or night. The model still reasons over the numbers the tools return;
-     * only what the reader is shown is in words. An astro 5 is never Standout.
+     * only what the reader is shown is in words. The one exception, an astro 5, is in the night bullet of
+     * {@link #RULES}.
      */
     static final String RATING_WORDS_RULE = """
             - Tool results rate places from 1 to 5. In everything you write about a sunrise, a sunset or a night, \
             give a rating in words, never as a star or a number: 5 is "%s", 4 is "%s", 3 is "%s", 1 and 2 are \
-            "%s". A 5 for an astro night (astroStars) is only "%s", never Standout. That holds for the summary \
-            and every "why", even when the question or an earlier answer uses stars. Counts of places are not ratings: \
-            keep those as figures.
+            "%s". That holds for the summary and every "why", even when the question or an earlier answer uses \
+            stars. Counts of places are not ratings: keep those as figures.
             """.formatted(AskVerdictWords.phrase(5), AskVerdictWords.phrase(4), AskVerdictWords.phrase(3),
-                    AskVerdictWords.phrase(1), AskVerdictWords.phrase(5, AskWindowKind.ASTRO));
+                    AskVerdictWords.phrase(1));
 
     /** The rules every conversation runs under. */
     static final String RULES = """
@@ -216,7 +216,8 @@ public class AskPromptBuilder {
             says aurora ratings are a Pro feature, say so in one clause. A night pick's "why" quotes \
             the clearSky and Bortle facts the tool returned, and the pick is at the window id of the \
             figure it cites: astroWindowId for the sky, auroraWindowId for the northern lights. A rating says how \
-            good a place would be, never that aurora will be seen.
+            good a place would be, never that aurora will be seen. A night-sky (astro) rating of 5 is the \
+            exception to the rating words: write "Worth it", and never use the word Standout about stargazing.
             - For a general "best" question lead with the window list_windows marks bestBet, when \
             it is in scope: its pick comes first, named as the forecast's pick even when that window \
             is a stay-home one, and any exceptions worth going to on other windows follow as exceptions. If \

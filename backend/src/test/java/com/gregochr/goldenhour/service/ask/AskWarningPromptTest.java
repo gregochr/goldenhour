@@ -47,12 +47,13 @@ class AskWarningPromptTest {
      * were reworded.
      * All four were re-pinned for nights in words: the rating-words rule covers a night, the night bullet says what an
      * aurora rating is and is not, and the thread rules no longer allow a night figure's star.
+     * All four were re-pinned when the astro-5 wording moved from the rating-words rule to the night bullet.
      */
     private static final Map<String, String> PRE_W6 = Map.of(
-            "true,true", "15178:2ff8afcbd4cb55c402dadbc2ff9c1abcf21518b24eb906656c2255d0df0fe0a8",
-            "true,false", "13918:ec2c68b86bd5de678b5623714ffc0695c8a001e41a40b722d49a49ed7675b3d4",
-            "false,true", "8476:62a2a62fb60c6e973122b89a646342b12729950ddb83f967b98241063cde84fc",
-            "false,false", "7216:bb9e9955717e393195da9052c567886bf8640cfed698c556cbaf60489c8bb227");
+            "true,true", "15244:b36114c40e9e969a9e3d81d258b96b31145dd7c6da51b2301997ff4068aee465",
+            "true,false", "13984:20431bd8f26ababea79d0dbb47b3cf76b4366afea978f7f107e27a8c3f14803d",
+            "false,true", "8542:1a366aee961a8ee61d3fafeb688e736107e1c5ac87906d96696f32e465196523",
+            "false,false", "7282:0f5a20c33092af85ee75790e003e83c86fb45c9c1e105905110e40062bc36c3d");
 
     private static String fingerprint(String text) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

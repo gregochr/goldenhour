@@ -491,10 +491,11 @@ class AskPromptBuilderTest {
                     .contains("In everything you write about a sunrise, a sunset or a night, give a rating in words, "
                             + "never as a star or a number: 5 is \"Worth it (Standout)\", 4 is \"Worth it\", 3 is "
                             + "\"Maybe\", 1 and 2 are \"Poor\".")
-                    .contains("A 5 for an astro night (astroStars) is only \"Worth it\", never Standout.")
                     .contains("even when the question or an earlier answer uses stars.")
                     .contains("Counts of places are not ratings: keep those as figures.")
                     .contains("A rating says how good a place would be, never that aurora will be seen.")
+                    .contains("A night-sky (astro) rating of 5 is the exception to the rating words: write "
+                            + "\"Worth it\", and never use the word Standout about stargazing.")
                     .doesNotContain("is written with stars");
         }
         assertThat(flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, true)))

@@ -12,3 +12,5 @@
   about how good a place would be, never that the aurora will be seen. Stored Ready answers change wording when the
   next precompute replaces them.
 - The guide and FAQ say the same, including why a dark-sky night stops at Worth it.
+- Ask never calls a dark-sky (astro) night a Standout: the prompt says so, and the server rewrites the model's text
+  where it does so anyway.

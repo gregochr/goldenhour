@@ -35,16 +35,22 @@ Reviewed once before any code (2026-12-28); this is the corrected version.
 - **N7.** Ask writes a night rating in words in the summary, every "why", its cards and its map picks. Follow-up questions are
   sunrise and sunset only and do not change. An aurora pick's mark uses the aurora ramp whatever window the map shows.
   The model still reads the numbers. The prompt gains one sentence: a rating says how good a place would be, never that aurora
-  will be seen.
+  will be seen. N10 is also enforced on the server, because the model did not keep to it (below).
 - **N8.** Every accessible name says the word that is printed. The night's kind is named where the window is not already named
   (the pill, window rows, the place card's cells, Ask's cards), not on every map label.
 - **N9.** The guide, FAQ, screenshot list and `aurora.md`, `map-tab.md`, `ask-photocast.md`, `screen-spec.md` and
   `architecture-decisions.md` are corrected in the same PR.
 - **N10.** A dark-sky (astro) night has no Standout: a 5 reads "Worth it" with the Worth it mark, printed and spoken, on
   every surface, and its key and legend list no Standout. The rule is `usesStandout` in `ratingFace.js`.
+  In Ask's prose the prompt asks for it in the night bullet and the server enforces it: the first full paid run wrote
+  "rated Worth it (Standout)" for astro picks rated 5, and "standout conditions" in a summary, with every test green.
+  `AskVerdictWords.withoutAstroStandout` rewrites each astro pick's "why" in `AskAnswerValidator`, and the summary only
+  when there is at least one pick and every pick is astro, since a mixed answer may rightly call a sunrise or an aurora a
+  Standout.
 
 ## Where the prompt changes (Ask)
-`AskPromptBuilder.RATING_WORDS_RULE` and `THREAD_RULES` (the exception for night figures goes), the night bullet (N7's sentence),
+`AskPromptBuilder.RATING_WORDS_RULE` and `THREAD_RULES` (the exception for night figures goes), the night bullet (N7's sentence and
+N10's),
 `AskThreadContext.nightPickLine` (says "rated 4", as the solar line does), `StubNightScript`, and the `AskVerdictWords` Javadoc.
 Left alone: `AskToolSchemas`, `ReadyIntentRules` (there "stars" is the sky), the sanitiser and `AskCompanionLine`.
 Stored Ready night answers keep stars until the next precompute, as in the first round.
