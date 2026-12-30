@@ -159,6 +159,50 @@ describe('unratedPointsFor', () => {
   });
 });
 
+describe('a place never forecast for one light (one-light-places-plan.md §8)', () => {
+  // EVENTS is [sunrise, sunset].
+  const sunriseOnly = location({ solarEventType: ['SUNRISE'] });
+  const beside = location({ id: 2, name: 'Both' });
+  const evidence = EVENTS.map(({ targetType }) => row({ locationId: 2, locationName: 'Both', targetType }));
+  const statesOf = (overrides, rows = [], allowed = null) => (
+    buildHeatSpots([location(overrides)], rows, EVENTS, allowed)[0].states);
+
+  it('takes no part at sunset and is never hatched there, while its unrated sunrise still is', () => {
+    const spots = buildHeatSpots([sunriseOnly, beside], evidence, EVENTS);
+    expect(spots[0].states).toEqual(['unrated', 'na']);
+    expect(unratedPointsFor(spots, 0).map((p) => p.name)).toEqual(['Bamburgh']);
+    expect(unratedPointsFor(spots, 1)).toEqual([]);
+  });
+
+  it('takes no part at sunrise when sunset only, a bare string included', () => {
+    expect(statesOf({ solarEventType: ['SUNSET'] })).toEqual(['na', 'unrated']);
+    expect(statesOf({ solarEventType: 'SUNSET' })).toEqual(['na', 'unrated']);
+  });
+
+  it('keeps a rating, a stand-down and the gate it holds on the other light', () => {
+    const only = { solarEventType: ['SUNRISE'] };
+    expect(statesOf(only, [row({ targetType: 'SUNSET' })])[1]).toBe('rated');
+    expect(statesOf(only, [row({ targetType: 'SUNSET', rating: null, triageReason: 'RAIN' })])[1]).toBe('stood');
+    expect(statesOf(only, [row({ targetType: 'SUNSET', rating: null, gated: true })])[1]).toBe('gated');
+    expect(statesOf(only, [], new Set([99]))).toEqual(['gated', 'gated']);
+  });
+
+  it.each([
+    ['both lights', ['SUNRISE', 'SUNSET']],
+    ['ALLDAY', ['ALLDAY']],
+    ['an empty list', []],
+    ['no setting', undefined],
+  ])('leaves %s unrated at both', (_name, solarEventType) => {
+    expect(statesOf({ solarEventType })).toEqual(['unrated', 'unrated']);
+  });
+
+  it('gives a past window, built from forecast rows, the same rule', () => {
+    const past = [{ ...sunriseOnly, forecastsByDate: new Map([['2026-10-24', { sunset: { rating: null } }]]) }];
+    const [spot] = buildHeatSpots(past, forecastScoreRows(past, [EVENTS[1]]), [EVENTS[1]]);
+    expect(spot.states).toEqual(['na']);
+  });
+});
+
 describe('forecastScoreRows — the triage field for a past window', () => {
   const windows = [{ date: '2026-10-24', targetType: 'SUNSET' }];
   const loc = (sunset) => [{
