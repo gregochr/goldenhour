@@ -236,7 +236,7 @@ The behaviour is in `screen-spec.md`; older passages here that print `N★` for 
   edge, ink or strength, and a miss with no served direction draws an up-and-down arrow. Faded by the warning lens, a
   Standout is `color-mix(flip-fill 35%, page)` with its name in `--color-ink`, a Worth it a 15% tint with half its edge,
   a Maybe half its edge; a topic dim gives a Worth it the page colour as plate. Forced colours tell the four apart by
-  edge (dashed, thin, thick) and by Standout's solid plate, on labels and on `.wf-rmark`. The place card draws no mark before `Standout` beside its pill. The place card's pill **in
+  edge (dashed, thin, thick) and by Standout's solid plate, on labels and on `.wf-rmark`. The place card and Plan a shoot's card draw no mark before `Standout` beside the pill. The place card's pill **in
   words** (and the List badge) takes the label's look from its own `data-mark`: solid for Standout only, Worth it the tint
   with an orange edge and Worth it ink, Maybe an amber edge and Poor a grey one on the page colour. The edge is an inset
   shadow (no size change); forced colours draw it as an outline (dashed, thin, thick) with Standout solid. In stars, on a
