@@ -125,3 +125,15 @@ One read-only reviewer, barred from computing any skill. Changed as a result: ha
 reports only 57% of the time); fog counted, having been mostly lost or read as clear; the smoothed Met Office added as something to beat; the
 "give the Met Office the next run" rule removed, first as unfair and then as unnecessary, since hourly runs are published; no-harm rules
 judged on bounds rather than sign; extraction traps and ties settled.
+
+## 8. Settled before scoring (2026-12-30)
+
+Data collected and scoring code reviewed with no forecast compared with any observation. Confirmed then:
+
+- The 1,500-hour rule counts airport-report hours only, which gives **55** stations, not 58 (minimum 50). Last day 27 December. No reports exist for
+  10 to 12 November, so tuning has 37 days and 9,543 units; test has 43 days and 11,590.
+- Hourly and archived Met Office values agree to 0.2 points. Every grid was proved against the Met Office one.
+- A forecast calls low cloud at or above its fitted line; ours today is above 60. An unusable report gives way to the next nearest within 40 minutes.
+- Rule 4 is seven checks against the Met Office at the point: missed, false, sunrise, sunset and each look. Harm means a one-sided 95% bound on extra
+  errors above zero.
+- Not built, all descriptive: rain days, the 10 km global model, three stations on a sun line.
