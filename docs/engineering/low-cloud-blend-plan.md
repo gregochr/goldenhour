@@ -1,6 +1,6 @@
 # Would blending weather models forecast low cloud better?
 
-**Status:** plan, 2026-12-30, revised after one adversarial review (§7). Nothing built, no result seen. **Measurement only:** no production code, no Claude spend, no
+**Status:** **PASSED**, 2026-12-30 (§9). The plan below was fixed before any score was computed (§7, §8). Next: §5 step 1. **Measurement only:** no production code, no Claude spend, no
 Open-Meteo API calls. A pass leads to a second plan, never straight to a rating change.
 
 ## 1. Why
@@ -125,3 +125,43 @@ One read-only reviewer, barred from computing any skill. Changed as a result: ha
 reports only 57% of the time); fog counted, having been mostly lost or read as clear; the smoothed Met Office added as something to beat; the
 "give the Met Office the next run" rule removed, first as unfair and then as unnecessary, since hourly runs are published; no-harm rules
 judged on bounds rather than sign; extraction traps and ties settled.
+
+## 8. Settled before scoring (2026-12-30)
+
+Data collected and scoring code reviewed with no forecast compared with any observation. Confirmed then:
+
+- The 1,500-hour rule counts airport-report hours only, which gives **55** stations, not 58 (minimum 50). Last day 27 December. No reports exist for
+  10 to 12 November, so tuning has 37 days and 9,543 units; test has 43 days and 11,590.
+- Hourly and archived Met Office values agree to 0.2 points. Every grid was proved against the Met Office one.
+- A forecast calls low cloud at or above its fitted line; ours today is above 60. An unusable report gives way to the next nearest within 40 minutes.
+- Rule 4 is seven checks against the Met Office at the point: missed, false, sunrise, sunset and each look. Harm means a one-sided 95% bound on extra
+  errors above zero.
+- Not built, all descriptive: rain days, the 10 km global model, three stations on a sun line.
+
+## 9. Result (2026-12-30): PASS
+
+Chosen on tuning days: the **equal mean of the Met Office, ICON-EU, ARPEGE and ECMWF, without GFS** (2,051 wrong calls of 9,543, against 2,753 for the Met
+Office). Scored once on the 43 test days, 11,590 units, 55 stations. Full tables: `scripts/low-cloud-blend/data/result.md`. The wrong-call counts were
+recomputed with separate code and agree to within 11 calls (line rounding at ties).
+
+| | Wrong calls | Missed low cloud | Low cloud that never came |
+|---|---|---|---|
+| Blend | 21.5% | 1,027 | 1,468 |
+| Met Office at the point, own line | 26.6% | 1,344 | 1,733 |
+| Met Office at 60%, as now | 26.8% | 1,194 | 1,913 |
+| Met Office averaged within 10 km | 25.7% | 1,301 | 1,672 |
+
+(The first column is from the scorer; the two error counts are from the recomputation.)
+
+- **Rule 1:** 19.1% fewer than the Met Office at its own line (needs 15%), and fewer than at 60%. **Rule 2:** lower bound 15.9%.
+- **Rule 3:** 16.0% fewer than the smoothed Met Office, lower bound 12.1%. Smoothing alone gave 3.7%.
+- **Rule 4:** no harm in any of the seven checks; the blend had fewer errors in every one. Leaving fog out also passes (19.5%).
+
+**Read with care**
+
+- About one call in five is still wrong. The average error in points hardly moves (29.5 against 29.9), so the gain is in which side of the line
+  a forecast falls, not in a precise percentage. **The blend's own line is 47, not 60:** putting the blend behind today's 60% rule was not tested.
+- Production averages three points 113 km towards the sun, which is already some smoothing. The smoothed comparison (16%) is the safer guide.
+- October to December only.
+- Descriptive: when the five models were within 20 points of each other the blend was wrong 4.6% of the time; when they were 50 or more apart, 31.5%.
+  That is a possible confidence signal, and a new question with its own plan.

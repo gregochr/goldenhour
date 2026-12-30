@@ -1,0 +1,91 @@
+{
+ "bucket_vs_openmeteo": {
+  "mean10": {
+   "files": 205,
+   "max": 0.33632659912109375,
+   "mean_abs": 0.025822745636105537,
+   "pairs": 14145,
+   "within_1_point": 1.0,
+   "within_5_points": 1.0
+  },
+  "point": {
+   "files": 205,
+   "max": 0.5,
+   "mean_abs": 0.1674310714006424,
+   "pairs": 14145,
+   "within_1_point": 1.0,
+   "within_5_points": 1.0
+  }
+ },
+ "counts": {
+  "afternoon_ukmo_source_bucket": 2728,
+  "afternoon_ukmo_source_om": 1837
+ },
+ "rows": 28635,
+ "runs": {
+  "arpege": {
+   "created_from_file": 0,
+   "days_short_of_runs": {
+    "20261029": 1,
+    "20261121": 1
+   },
+   "days_without_runs": [],
+   "file_15min_after_created": 3,
+   "lag_h_max": 8.0,
+   "lag_h_median": 4.32,
+   "runs": 346,
+   "runs_per_day": 4
+  },
+  "ecmwf": {
+   "created_from_file": 0,
+   "days_short_of_runs": {},
+   "days_without_runs": [],
+   "file_15min_after_created": 10,
+   "lag_h_max": 11.4,
+   "lag_h_median": 7.71,
+   "runs": 348,
+   "runs_per_day": 4
+  },
+  "gfs": {
+   "created_from_file": 0,
+   "days_short_of_runs": {
+    "20261021": 1,
+    "20261123": 1,
+    "20261208": 1,
+    "20261211": 1
+   },
+   "days_without_runs": [],
+   "file_15min_after_created": 0,
+   "lag_h_max": 7.3,
+   "lag_h_median": 5.42,
+   "runs": 344,
+   "runs_per_day": 4
+  },
+  "icon": {
+   "created_from_file": 0,
+   "days_short_of_runs": {
+    "20261006": 2
+   },
+   "days_without_runs": [
+    "2026-10-05"
+   ],
+   "file_15min_after_created": 29,
+   "lag_h_max": 10.5,
+   "lag_h_median": 3.21,
+   "runs": 662,
+   "runs_per_day": 8
+  },
+  "ukmo": {
+   "created_from_file": 0,
+   "days_short_of_runs": {
+    "20261122": 1
+   },
+   "days_without_runs": [],
+   "file_15min_after_created": 66,
+   "lag_h_max": 6.6,
+   "lag_h_median": 4.41,
+   "runs": 695,
+   "runs_per_day": 8
+  }
+ }
+}
