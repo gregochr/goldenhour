@@ -87,8 +87,8 @@ export function isNightRow(row) {
  * state as one word, an arrow ONLY when the state is `MID` (a rising or falling mid-tide is the one
  * state where "which way" changes what a reader does — a HIGH or LOW tide is a peak, not a trend, so
  * neither carries an arrow, mirroring `TideWave`'s own "arrow only when there is a shortfall
- * direction to draw" rule one level up), and the strip's own dimmed-count clause, omitted entirely
- * at zero rather than printed as "· 0 dim" (a count of nothing is not a fact worth stating on an
+ * direction to draw" rule one level up), and the strip's own count of misses (`· N off`), omitted entirely
+ * at zero rather than printed as "· 0 off" (a count of nothing is not a fact worth stating on an
  * 11.5px line).
  *
  * @param {?{state: ?('HIGH'|'MID'|'LOW'), direction: ?('RISING'|'FALLING')}} tide the window's own
@@ -104,7 +104,7 @@ export function tideSummary(tide, dimmedCount = 0) {
   const arrow = tide.state === 'MID'
     ? (tide.direction === 'RISING' ? ' ↑' : tide.direction === 'FALLING' ? ' ↓' : '')
     : '';
-  const dim = dimmedCount > 0 ? ` · ${dimmedCount} dim` : '';
+  const dim = dimmedCount > 0 ? ` · ${dimmedCount} off` : '';
   return `${label}${arrow}${dim}`;
 }
 

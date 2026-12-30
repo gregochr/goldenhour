@@ -534,19 +534,23 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       expect(chip).toHaveAttribute('aria-label', 'Bamburgh, 5 star, wants the water lower');
     });
 
-    it('⚠️ a MISS with no served shortfall (a straddling want) draws the PLAIN wave, never a guessed arrow', async () => {
+    it('⚠️ a MISS with no served shortfall (a straddling want) draws an up-and-down arrow, never a guessed direction', async () => {
       await zoomedIn({
         spots: [bamburgh({ tideTier: 'miss', tideShortfall: null })],
       });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip).toHaveAttribute('data-tide', 'miss');
       const glyph = chip.querySelector('[data-testid="map-label-chip-tide"]');
-      expect(glyph).not.toHaveAttribute('data-wide');
-      expect(glyph.querySelectorAll('path')).toHaveLength(1);
+      // Colour alone would part it from the plain wave of a match not timed to the light.
+      expect(glyph).toHaveAttribute('data-wide', 'true');
+      expect(glyph.querySelectorAll('path')).toHaveLength(2);
+      const arrow = glyph.querySelectorAll('path')[1].getAttribute('d');
+      expect(arrow).toContain('M15.4 3.3L17.5 1.2');
+      expect(arrow).toContain('M15.4 4.7L17.5 6.8');
       expect(chip).toHaveAttribute('aria-label', 'Bamburgh, 5 star, wrong water');
     });
 
-    it('the star numeral is drawn on a miss chip — dimming is a container opacity, never a re-colour (§7 check 12)', async () => {
+    it('the star numeral is drawn on a miss chip — a miss never re-colours it (§7 check 12)', async () => {
       await zoomedIn({
         spots: [bamburgh({ rating: 3, tideTier: 'miss' })],
       });
@@ -555,8 +559,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       expect(star).toHaveTextContent('3★');
       // Same assertion `MapLabels.test.jsx`'s own ink test makes for an ordinary chip — the star's
       // colour comes ONLY from the `.wf-maplab-chip-r` CSS rule, never an inline style, on a miss
-      // exactly as on a match: the rule dims the whole `.wf-maplab-chip[data-tide='miss']` box via
-      // CSS `opacity`, so nothing here re-colours the numeral.
+      // exactly as on a match: the tide speaks through its glyph alone.
       expect(star.style.color).toBe('');
       // The swatch half of §7 check 12 — "the swatch's background equals the ramp's for the same
       // rating" — not only the star's ink. A mutation that fell back to the unrated

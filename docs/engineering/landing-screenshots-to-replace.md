@@ -5,6 +5,17 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
+## Screenshots that show the old map labels (`golden-labels-plan.md`, 2026-12-30)
+
+Rating colours are now grey (Poor), amber (Maybe), orange (Worth it) and gold (Standout), a label fills up as the rating
+improves, no label has a filled end, and a tide that does not suit a place no longer fades its label. The pictures listed
+in the next section predate this too, so retake them once. Alt text changes only with a new capture; these describe the
+old look:
+
+- [ ] `map.html#shot-warn-region-label` ("solid orange end for Worth it")
+- [ ] `map.html#shot-tide` ("1 of 3 coastal spots are dimmed")
+- [ ] `map.html#shot-tide-match` ("6 of 21 coastal spots are dimmed"); `map-tide` and `tide-match` also show the old footer
+
 ## Screenshots that show the old rating colours (`verdict-green-plan.md`, 2026-12-29)
 
 The rating colours are now grey (Poor), amber (Maybe) and green (Worth it and Standout; the Standout label green all

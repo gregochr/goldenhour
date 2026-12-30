@@ -20,8 +20,8 @@ function StarPill({ rating }) {
 StarPill.propTypes = { rating: PropTypes.number.isRequired };
 
 /**
- * The map's rating pill: the star on the score ramp in a readable ink, or in words the verdict in its mark's colour
- * ({@code index.css}, verdict-green-plan.md), the aurora's greens on an aurora night.
+ * The map's rating pill: the star on the score ramp in a readable ink, or in words the verdict in its label's look
+ * ({@code index.css}, golden-labels-plan.md), the aurora's greens on an aurora night.
  *
  * <p>Its own module because Plan a shoot draws it too, without the rest of the place card's verdict.
  */

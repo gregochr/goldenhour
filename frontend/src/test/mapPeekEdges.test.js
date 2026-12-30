@@ -16,12 +16,12 @@ describe('mapPeek edges', () => {
 
   it('puts no arrow on a mid tide with no direction', () => {
     expect(tideSummary({ state: 'MID' })).toBe('Mid');
-    expect(tideSummary({ state: 'MID', direction: 'SIDEWAYS' }, 2)).toBe('Mid · 2 dim');
+    expect(tideSummary({ state: 'MID', direction: 'SIDEWAYS' }, 2)).toBe('Mid · 2 off');
   });
 
   it('puts an arrow only on a mid tide, by direction', () => {
     expect(tideSummary({ state: 'MID', direction: 'RISING' })).toBe('Mid ↑');
-    expect(tideSummary({ state: 'MID', direction: 'FALLING' }, 1)).toBe('Mid ↓ · 1 dim');
+    expect(tideSummary({ state: 'MID', direction: 'FALLING' }, 1)).toBe('Mid ↓ · 1 off');
     expect(tideSummary({ state: 'HIGH', direction: 'RISING' })).toBe('High');
     expect(tideSummary({ state: 'LOW' }, 0)).toBe('Low');
     expect(tideSummary({ state: 'BOGUS' })).toBeNull();

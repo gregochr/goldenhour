@@ -4,17 +4,18 @@ import RatingPill from './RatingPill.jsx';
 import { ratingFace } from '../../../utils/ratingFace.js';
 
 /**
- * A rating's word in its pill, with "Standout" and its mark beside it at 5: the place card's and Plan a shoot's card's.
+ * A rating's word in its pill, with "Standout" beside it at 5: the place card's and Plan a shoot's card's. The plan card
+ * draws the word's mark before "Standout"; the place card does not, its pill carrying that colour already.
  *
  * @param {object} props
  * @param {number} props.rating 1 to 5
  * @param {string} props.standoutClass the caller's styling for the Standout
  * @param {string} [props.standoutTestId]
- * @param {string} [props.markTestId]
+ * @param {boolean} [props.withMark] draw the mark before "Standout"
  * @param {string} [props.eventType] the window's kind: the pill's and mark's colour, and Standout, follow it
  */
 export default function WordPill({
-  rating, standoutClass, standoutTestId, markTestId, eventType,
+  rating, standoutClass, standoutTestId, withMark = false, eventType,
 }) {
   const { standout, text } = ratingFace(rating, true, eventType);
   return (
@@ -24,8 +25,13 @@ export default function WordPill({
         <>
           {' '}
           <b className={standoutClass} data-testid={standoutTestId}>
-            <VerdictMark rating={rating} testId={markTestId} eventType={eventType} />
-            {` ${text}`}
+            {withMark && (
+              <>
+                <VerdictMark rating={rating} eventType={eventType} />
+                {' '}
+              </>
+            )}
+            {text}
           </b>
         </>
       )}
@@ -37,6 +43,6 @@ WordPill.propTypes = {
   rating: PropTypes.number.isRequired,
   standoutClass: PropTypes.string.isRequired,
   standoutTestId: PropTypes.string,
-  markTestId: PropTypes.string,
+  withMark: PropTypes.bool,
   eventType: PropTypes.string,
 };

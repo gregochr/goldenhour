@@ -24,7 +24,7 @@ Reviewed once before any code (2026-12-28); this is the corrected version.
   by the same labels and the same small mark, with the ordinary amber and orange. An **aurora** night's are green: an
   element carrying `data-night="aurora"` swaps three tokens (`rate-mark-maybe`, `rate-mark-worth`, the Worth it edge
   with it, and `rate-flip-mark`) by one rule in `index.css`; delete that rule and they are orange. Every green mark holds
-  3:1 on its plate and page (`nightMarkContrast.test.jsx`). *(Amended 2026-12-29, `verdict-green-plan.md`: the ordinary marks are amber and green,
+  3:1 on its plate and page (`nightMarkContrast.test.jsx`). *(Amended 2026-12-29, `verdict-green-plan.md`, and 2026-12-30, `golden-labels-plan.md`, whose colours now apply: the ordinary marks are amber and green,
   the third swapped token is `rate-flip-fill` and the place card's pill takes the aurora's greens too.)* An Ask pick follows its own kind, not the window the map
   shows. The place card's pill on an aurora night keeps the fill it has today.
 - **N3.** A night has no header best, region count, region panel or List today, and gains none. The Regions menu gives each

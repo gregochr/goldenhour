@@ -10,7 +10,7 @@ import { readAppCss } from './appCss.js';
  * (hot-topics-by-day-plan §3 M1 "Dim"; the technique and its limits are `askMapCascade.test.jsx`'s).
  *
  * <p>The dim is a specificity question in three places: it must NOT override Ask's .25 fade, it must
- * beat the coastal-miss .72, and it must not touch a big-seas chip, an Ask pick or the selected
+ * dim a coastal miss like any other chip, and it must not touch a big-seas chip, an Ask pick or the selected
  * place. jsdom resolves specificity and source order; it does not match {@code :hover} or
  * {@code :focus-visible} or lay anything out, so the hover/focus restores are pinned as exclusions in
  * the selector rather than by a hover jsdom cannot make.
@@ -61,8 +61,9 @@ describe.each([['chip', 'wf-maplab-chip']])('an ordinary %s', (_, className) => 
     expect(opacityOf(mark('button', className, {}, { selectedTopic: false }))).not.toBe('0.5');
   });
 
-  it('⚠️ a tide MISS dims to .5 as well - the dim beats the .72', () => {
-    expect(opacityOf(mark('button', className, { 'data-tide': 'miss' }, { selectedTopic: false }))).toBe('0.72');
+  it('a tide MISS is not dimmed on its own, and dims to .5 like any other', () => {
+    expect(opacityOf(mark('button', className, { 'data-tide': 'miss' }, { selectedTopic: false })))
+      .toBe(opacityOf(mark('button', className, {}, { selectedTopic: false })));
     expect(opacityOf(mark('button', className, { 'data-tide': 'miss' }))).toBe('0.5');
   });
 
@@ -176,12 +177,29 @@ describe('hit-testing in the top-left chrome group', () => {
   });
 });
 
-describe('a quiet name under the dim (lit-end-labels-plan.md)', () => {
+describe('a quiet name under the dim (golden-labels-plan.md)', () => {
   it.each(['poor', 'unrated', 'outside'])('%s takes the stronger name colour, so it reads no worse', (kind) => {
     const dimmed = mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': kind });
     const plain = mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': kind }, { selectedTopic: false });
 
     expect(getComputedStyle(dimmed).color).toBe(rgb('rate-name-maybe'));
     expect(getComputedStyle(plain).color).toBe(rgb('rate-name-poor'));
+  });
+});
+
+describe('a Worth it under the dim', () => {
+  const worth = (attrs, options) => mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': 'worth-it', ...attrs }, options);
+  const plate = (el) => getComputedStyle(el).backgroundColor;
+
+  it('takes the page colour as its plate, so its name is no less readable for the dim', () => {
+    expect(plate(worth())).toBe(rgb('bg'));
+    expect(plate(worth({}, { selectedTopic: false }))).toBe(rgb('rate-tint-worth'));
+  });
+
+  it.each([
+    ['selected', { 'data-selected': 'true' }],
+    ['marked by the topic', { 'data-topic-mark': 'true' }],
+  ])('keeps its tint when %s', (_, attrs) => {
+    expect(plate(worth(attrs))).toBe(rgb('rate-tint-worth'));
   });
 });

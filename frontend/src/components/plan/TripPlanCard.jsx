@@ -33,7 +33,7 @@ export default function TripPlanCard({
         <span className="wf-plan-card-name">{name}</span>
         {rated && (
           <span className="wf-plan-card-rating" data-rating={fact.stars}>
-            <WordPill rating={fact.stars} standoutClass="wf-plan-card-standout" standoutTestId="trip-plan-standout" />
+            <WordPill rating={fact.stars} standoutClass="wf-plan-card-standout" standoutTestId="trip-plan-standout" withMark />
           </span>
         )}
         {fact?.state === 'STOOD_DOWN' && <span className="wf-plan-card-rating"><RuledOutPill /></span>}

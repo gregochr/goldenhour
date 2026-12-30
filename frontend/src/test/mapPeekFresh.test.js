@@ -21,6 +21,6 @@ describe('tideSummary — the one-word tide state', () => {
   });
 
   it('adds the dimmed count to the word', () => {
-    expect(tideSummary({ state: 'LOW' }, 3)).toBe('Low · 3 dim');
+    expect(tideSummary({ state: 'LOW' }, 3)).toBe('Low · 3 off');
   });
 });

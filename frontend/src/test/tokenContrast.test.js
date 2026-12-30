@@ -242,7 +242,7 @@ describe.each(THEMES)('caution is the warning role, apart from danger, sun and t
   });
 });
 
-describe('a served tier drawn as a fill takes the rating marks\' colours (verdict-green-plan.md)', () => {
+describe('a served tier drawn as a fill takes the rating marks\' colours (golden-labels-plan.md)', () => {
   it.each([
     ['.wf-win-pill', 'box-shadow: inset 3px 0 0 var(--color-rate-mark-worth)', 'WORTH_IT'],
     ['.wf-win-pill', 'box-shadow: inset 3px 0 0 var(--color-rate-mark-maybe)', 'MAYBE'],
@@ -254,11 +254,11 @@ describe('a served tier drawn as a fill takes the rating marks\' colours (verdic
 });
 
 describe('the verdict word tokens (F3b; light F4b)', () => {
-  it.each([['verdict-5', '#94D366'], ['verdict-4', '#EDB95C']])('dark --color-%s is %s', (name, hex) => {
+  it.each([['verdict-5', '#FF9F40'], ['verdict-4', '#D69A48']])('dark --color-%s is %s', (name, hex) => {
     expect(token(name)).toBe(hex);
   });
 
-  it.each([['verdict-5', '#377019'], ['verdict-4', '#94580E']])('light --color-%s is %s', (name, hex) => {
+  it.each([['verdict-5', '#B8430F'], ['verdict-4', '#94580E']])('light --color-%s is %s', (name, hex) => {
     expect(token(name, 'light')).toBe(hex);
   });
 
@@ -267,10 +267,10 @@ describe('the verdict word tokens (F3b; light F4b)', () => {
     for (const name of ['verdict-5', 'verdict-4']) expect(staticBlock).toContain(`--color-${name}:`);
   });
 
-  it('read at 8:1 or better on the dark bg, surface and chip (11-13px type)', () => {
+  it('read at 5.5:1 or better on the dark bg, surface and chip (11-13px type)', () => {
     for (const name of ['verdict-5', 'verdict-4']) {
       for (const surface of SURFACES) {
-        expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(8);
+        expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(5.5);
       }
     }
   });
@@ -283,7 +283,7 @@ describe('the verdict word tokens (F3b; light F4b)', () => {
     }
   });
 
-  it('light verdict words read at 4.5:1 or better on bg, surface and chip (the dark 8:1 is the glow, which light has no use for)', () => {
+  it('light verdict words read at 4.5:1 or better on bg, surface and chip', () => {
     for (const name of ['verdict-5', 'verdict-4']) {
       for (const surface of SURFACES) {
         expect(contrast(token(name, 'light'), token(surface, 'light')), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);

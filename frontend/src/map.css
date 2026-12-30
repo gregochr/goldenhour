@@ -1154,7 +1154,7 @@
   background: color-mix(in srgb, var(--color-tide) 16%, transparent);
 }
 /* The Tide value never cuts its state word: the wave and the word are `flex: none`, and only the trailing
-   "· N dim" clause may ellipsise when the 390px row is tight (C2 review). */
+   "· N off" clause may ellipsise when the 390px row is tight (C2 review). */
 .wf-map-peek-btn-tide .wf-map-peek-v svg,
 .wf-map-peek-v-state { flex: none; }
 .wf-map-peek-v-dim {
@@ -1397,8 +1397,8 @@
    own full-bleed map. */
 /* ── The verdict cell, the medallion and the stepper ticks (map-landing-plan.md §3 L2) ─────────
    `docs/design/map-landing/README.md` §2 "The window control". The fill is the pill's inset bar, in the
-   colour of the rating marks (verdict-green-plan.md): WORTH_IT is `rate-mark-worth` (green), MAYBE `rate-mark-maybe`
-   (amber) and STAND_DOWN `ink-4`, the dimmest, so the bar never sits red beside a green "Worth it". ⚠️ A tinted pill
+   colour of the rating marks (golden-labels-plan.md): WORTH_IT is `rate-mark-worth` (orange), MAYBE `rate-mark-maybe`
+   (amber) and STAND_DOWN `ink-4`, the dimmest, so the bar never sits red beside "Worth it". ⚠️ A tinted pill
    KEEPS its `edge` border, so the bar alone carries the tier. The v2 rule holds throughout: the fill carries the
    colour, never the ink, so no verdict colour is drawn as text on a coloured fill. */
 .wf-win-pill[data-tier="WORTH_IT"] { box-shadow: inset 3px 0 0 var(--color-rate-mark-worth); }
@@ -1665,7 +1665,7 @@
 /* The pick medallion — OUTLINE ONLY, never filled. A filled chip became the loudest thing on a
    control whose job is the verdict; it was built and cut, and the rejection is part of the spec.
 
-   The ink is `verdict-5`, the Worth it green, for both picks (verdict-green-plan.md), as on the Plan matrix's notch
+   The ink is `verdict-5`, the Worth it colour, for both picks (golden-labels-plan.md), as on the Plan matrix's notch
    label (`.wf-hc-lg`). */
 .wf-win-pick {
   display: inline-flex;
@@ -1979,7 +1979,7 @@
    four real tiers are unaffected wherever it sits. */
 .wf-win-panel-verdict[data-tier="AWAITING"] { color: var(--color-ink-a52); }
 /* UNRATED ("Too few rated") — the same neutral, on its OWN selector rather than a shared list
-   (unrated-verdict-plan.md U2): a verdict hue here would put "Worth it"'s green back on a window no
+   (unrated-verdict-plan.md U2): a verdict hue here would put "Worth it"'s colour back on a window no
    rating has called. */
 .wf-win-panel-verdict[data-tier="UNRATED"] { color: var(--color-ink-a52); }
 /* The drive-tier scope beside the header word (reach-scoped-card-plan R3): smaller and calmer than the word. */
@@ -2916,9 +2916,8 @@
    (`.wf-bsc`) never dim - they are the marked answer on a big-seas day. Nor does a chip for a
    place the selected topics mark (`data-topic-mark`, written by `MapLabels` from the spot's
    `topicMarks`; topic-ring-names-plan.md, map-topics-back-plan.md T2): the marked names stand out and the rest step back, while an
-   Ask fade (`data-ask='fade'`, .25) still wins on a marked chip, since `:not([data-ask])` is untouched. Written at (0,x,0) above
-   `.wf-maplab-chip[data-tide='miss']` (.72), so a coastal miss dims to .5
-   too. Pinned against this stylesheet by `mapTopicDimCascade.test.jsx`. */
+   Ask fade (`data-ask='fade'`, .25) still wins on a marked chip, since `:not([data-ask])` is untouched.
+   Pinned against this stylesheet by `mapTopicDimCascade.test.jsx`. */
 .wf-map-tab[data-topic-selected] .wf-maplab-layer .wf-maplab-chip:not(.wf-bsc):not([data-ask]):not([data-topic-mark]):not([data-warn]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   opacity: 0.5;
   transition: opacity 0.2s;
@@ -2926,6 +2925,10 @@
 /* A quiet name takes the stronger colour under the dim, so it is no less readable than before. */
 .wf-map-tab[data-topic-selected] .wf-maplab-layer .wf-plabel:is([data-mark='poor'], [data-mark='unrated'], [data-mark='outside']):not([data-ask]):not([data-topic-mark]):not([data-warn]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   color: var(--color-rate-name-maybe);
+}
+/* A dimmed Worth it drops its tint for the page colour, so its name is no less readable for the dim. */
+.wf-map-tab[data-topic-selected] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-mark='worth-it']:not([data-ask]):not([data-topic-mark]):not([data-warn]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+  background: var(--color-bg);
 }
 
 /* ── The EARLIER group (outcome-rating-plan.md §2 #2, O3b) ──────────────────────────────────────
@@ -3224,32 +3227,6 @@
   pointer-events: auto;
   cursor: pointer;
 }
-/* The miss de-emphasis (design §3: `opacity:.72`, restored by hover and selection) — `.72` WON
-   over the since-deleted sheet row's own `.8` precedent. See T4's phase log for the full
-   working: analytically, not pixel-sampled (the Esri tile is cross-origin, so a canvas sample of
-   the live basemap throws a tainted-canvas error; the compositing itself was verified live —
-   `getComputedStyle` on a real seeded chip confirmed `opacity: 0.72` and the star/swatch untouched).
-   The chip's OWN plate (`rgba(14, 20, 27,.84)`, below) is already near-opaque, so unlike
-   that row's translucent card — which genuinely failed AA at a lower value because the page's
-   own background showed through it — the container opacity barely moves the LOCAL text-vs-plate
-   contrast at all: composited over a representative dark basemap (`rgb(14, 20, 27)`, this app's own
-   figure for "the basemap's darkest sampled tile" elsewhere in this plan) the name text still reads
-   ~8.5:1; even composited over this app's own light land tone (~`rgb(169, 182, 197)`, sampled by eye
-   from a seeded screenshot) it holds ~6.2:1 — both comfortably clear AA's 4.5:1, so `.8` bought
-   nothing here that `.72` did not already have. Applied to the WHOLE chip (name, star, swatch
-   included) — never excluded per-element the way that row's dim spared its rating badge —
-   because §5 #2's own rule is that a rated miss shows its STAR dimmed; §7 check 12 pins that the
-   star's computed colour is untouched, only its opacity (confirmed live: a real 2★ miss chip's
-   swatch `background-color` matched `rampHex(2)` exactly, opacity aside). */
-/* A Standout is left out (verdict-green-plan.md): it fades by its plate, under "Lit end" below. `:where` adds no
-   specificity, so Ask's fade still wins. */
-.wf-maplab-chip[data-tide='miss']:not(:where([data-mark='standout'])) {
-  opacity: .72;
-}
-.wf-maplab-chip[data-tide='miss']:hover,
-.wf-maplab-chip[data-tide='miss'][data-selected='true'] {
-  opacity: 1;
-}
 .wf-maplab-chip:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
@@ -3304,12 +3281,12 @@
   padding-left: 5px;
   border-left: 1px solid var(--color-edge);
 }
-/* ── The "Lit end" place label (docs/engineering/lit-end-labels-plan.md; exact values in
-   docs/design/lit-end-labels/place-label.css). Ordinary place labels and stood-down ones wear it beside
-   `.wf-maplab-chip`; Ask's picks and the big-seas chips do not. The light fills more of the label as the rating
-   improves, so `data-mark` (the word) picks the style and each word has one fixed colour. Sizes are in em on a
-   0.625rem name. A past window carries no `data-mark` when rated: the same plate with its ramp swatch
-   and stars. Order matters: ratings, tide, then the hover and selected ring, which replaces the tide's outer line. */
+/* ── The place label (docs/engineering/golden-labels-plan.md). Ordinary place labels and stood-down ones wear it beside
+   `.wf-maplab-chip`; Ask's picks and the big-seas chips do not. It fills up as the rating improves, so `data-mark` (the
+   word) picks the plate, edge and name, each word with one fixed colour; a rated label draws no mark element. Only a place
+   not rated yet (ring) and one outside the sub-regions (cross) keep one, or both would look like Poor. Sizes are in em on
+   a 0.625rem name. A past window carries no `data-mark` when rated: the same plate with its ramp swatch and stars. The
+   tide speaks through its glyph alone: it never changes the plate, edge, name or strength. */
 .wf-maplab-chip.wf-plabel {
   box-sizing: content-box;
   min-height: 1.6em;
@@ -3355,40 +3332,24 @@
   flex: none;
   box-sizing: border-box;
 }
+/* No mark element on a rated or ruled-out label, so its padding is even. */
+.wf-plabel:is([data-mark='poor'], [data-mark='maybe'], [data-mark='worth-it'], [data-mark='standout']) {
+  padding: 0 0.6em;
+}
 .wf-plabel[data-mark='poor'] { color: var(--color-rate-name-poor); }
-.wf-plabel[data-mark='poor'] .wf-plabel-mark {
-  width: 0.7em;
-  height: 0.2em;
-  margin-left: 0.3em;
-  border-radius: 999px;
-  background: var(--color-rate-quiet);
-}
-.wf-plabel[data-mark='maybe'] .wf-plabel-mark {
-  width: 0.4em;
-  height: 1em;
-  margin-left: 0.2em;
-  border-radius: 0.2em;
-  background: var(--color-rate-mark-maybe);
-}
+.wf-plabel[data-mark='maybe'] { border-color: var(--color-rate-mark-maybe); }
+/* Opaque: the heat field must not show through the tint. */
 .wf-plabel[data-mark='worth-it'] {
-  padding: 0 0.45em 0 0.15em;
   border: 0.151em solid var(--color-rate-mark-worth);
-  background: var(--color-bg);
+  background: var(--color-rate-tint-worth);
   color: var(--color-rate-name-worth);
   font-weight: 700;
 }
 .wf-plabel[data-mark='standout'] {
-  padding: 0 0.5em;
   border-color: var(--color-bg);
   background: var(--color-rate-flip-fill);
   color: var(--color-bg);
   font-weight: 700;
-}
-.wf-plabel[data-mark='worth-it'] .wf-plabel-mark {
-  width: 1.2em;
-  height: 1.2em;
-  border-radius: 0.6em 0.2em 0.2em 0.6em;
-  background: var(--color-rate-mark-worth);
 }
 .wf-plabel:is([data-mark='unrated'], [data-mark='outside']) { color: var(--color-rate-name-poor); }
 .wf-plabel[data-mark='unrated'] .wf-plabel-mark {
@@ -3405,46 +3366,29 @@
   margin-left: 0.2em;
   color: var(--color-rate-quiet);
 }
-.wf-plabel[data-tide='match'] {
-  border-color: var(--color-rate-tide-edge);
-  box-shadow: 0 0 0 0.05em var(--color-rate-tide-edge);
-}
-/* A Standout whose tide suits keeps its page-colour border, the teal line outside it: teal on the green is 1.9:1. */
-.wf-plabel:where([data-mark='standout'])[data-tide='match'] {
-  border-color: var(--color-bg);
-  box-shadow: 0 0 0 0.15em var(--color-rate-tide-edge);
-}
 .wf-plabel[data-mark='standout'] .wf-maplab-chip-tw { color: var(--color-rate-tide-wave-flip); }
-.wf-plabel[data-tide='miss']:is([data-mark='poor'], [data-mark='unrated'], [data-mark='outside']) {
-  color: var(--color-rate-name-maybe);
-}
 .wf-plabel[data-tide='miss'] .wf-maplab-chip-tw { color: var(--color-rate-tide-off); }
 .wf-plabel[data-mark='standout'][data-tide='miss'] .wf-maplab-chip-tw { color: var(--color-rate-tide-off-flip); }
 .wf-plabel:hover,
 .wf-plabel[data-selected='true'] {
   box-shadow: 0 0 0 0.1em var(--color-bg), 0 0 0 0.25em var(--color-home);
 }
-/* Outside the label: inset, the ring is 1.9:1 on a dark-mode Standout. */
+/* Outside the label: inset, the ring is faint on a dark-mode Standout. */
 .wf-plabel:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-/* A Standout outside the picked-out warning is under "The warning lens" below; one whose tide does not suit it fades
-   the same way here, to a pale OPAQUE plate and not by opacity (over the heat field its name would fall under 2:1). */
-.wf-maplab-layer .wf-maplab-chip.wf-plabel[data-mark='standout'][data-tide='miss']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
-  background: color-mix(in srgb, var(--color-rate-flip-fill) 35%, var(--color-bg));
-  color: var(--color-ink);
-}
-.wf-maplab-layer .wf-maplab-chip.wf-plabel[data-mark='standout'][data-tide='miss']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-tw {
-  color: var(--color-ink-2);
-}
-/* Forced colours drop backgrounds: the marks are drawn in `CanvasText`, and a Standout is a `CanvasText` plate with
-   `Canvas` ink, faded or not (hence `!important` over the fades), so all four still differ. */
+/* Forced colours drop backgrounds and the edge colours, so the four differ by shape: Poor a dashed edge, Maybe a thin
+   one, Worth it a thick one, Standout a `CanvasText` plate with `Canvas` ink, faded or not (hence `!important` over the
+   fades). The ring and cross are drawn in `CanvasText`. */
 @media (forced-colors: active) {
   .wf-plabel-mark { forced-color-adjust: none; }
-  .wf-plabel:is([data-mark='poor'], [data-mark='maybe'], [data-mark='worth-it']) .wf-plabel-mark { background: CanvasText; }
   .wf-plabel[data-mark='unrated'] .wf-plabel-mark { border-color: CanvasText; }
   .wf-plabel[data-mark='outside'] .wf-plabel-mark { color: CanvasText; }
+  .wf-plabel[data-mark='poor'] { border-style: dashed; }
+  .wf-plabel[data-mark='maybe'] { border-width: 0.1em; }
+  .wf-plabel[data-mark='worth-it'] { border-width: 0.25em; }
+  .wf-plabel .wf-maplab-chip-tw { color: CanvasText !important; }
   .wf-plabel[data-mark='standout'] {
     forced-color-adjust: none;
     border-color: CanvasText !important;
@@ -3739,7 +3683,7 @@
    than a class jsdom cannot resolve) — this class carries only the shape. */
 .wf-seg-btn .wf-filters-dot,
 .wf-filters-row .wf-seg-btn .wf-rmark { margin-right: 5px; }
-/* A pressed button is a pale fill in dark, where the green is 1.7:1: the marks take a rim in the button's ink. */
+/* A pressed button is a pale fill in dark, where the marks are faint: they take a rim in the button's ink. */
 .wf-filters-row .wf-seg-btn.on .wf-rmark::before { box-shadow: 0 0 0 1px currentColor; }
 .wf-filters-dot {
   display: inline-block;
@@ -3802,11 +3746,11 @@
 /* The "you rated this" corner badge on a PAST window's chips (outcome-rating-plan.md §2 #6,
    O4b; the prototype's `.pin .mine`): `3★`, or `–` for "didn't see it", top-right, hanging 7px above
    and 9px beside its host. Both hosts are `position: absolute` buttons, so this positions against
-   them. A host's own opacity (a tide miss, an Ask fade) dims it with the rest of the mark. `aria-hidden`
+   them. A host's own opacity (an Ask fade) dims it with the rest of the mark. `aria-hidden`
    in the markup — the meaning joins the host's accessible name. ⚠️ The overhang is mirrored by
    `BADGE_OVERHANG_X/Y` in `utils/mapLabels.js`, which the chip placer reserves around a badged chip:
    change one and the other, and `MapLabels.test.jsx` pins the pair. A single class at (0,1,0); it
-   names no `data-ask`/`data-tide` selector, so the Ask cascade above (`askMapCascade.test.jsx`) is
+   names no `data-ask` selector, so the Ask cascade above (`askMapCascade.test.jsx`) is
    untouched. */
 .wf-rated-badge {
   position: absolute;
@@ -3836,11 +3780,10 @@
    muted ink (`--color-ink-2`, 7:1 on the plate), so a faded chip stays readable, tappable and focusable.
    `a11y.spec.js` scans this state.
 
-   ⚠️ THE ORDER with the other fades: Ask .25 < warning .3 < topic .5 < tide miss .72. Ask's chip-level fade is
+   ⚠️ THE ORDER with the other fades: Ask .25 < warning .3 < topic .5. Ask's chip-level fade is
    untouched (`:not([data-ask])` here leaves a chip that is both to Ask's rule, as the topic dim does), the topic dim (above) now
    excludes every `[data-warn]` chip: while the lens is on and applies, a covered chip stays at full strength under a topic
-   and an outside chip keeps the warning's fade alone, never both. A coastal miss that is outside the
-   warning reads 1 here (the warning's fade wins over the miss .72, which would otherwise dim its text again). Hover,
+   and an outside chip keeps the warning's fade alone, never both. Hover,
    keyboard focus and the selected place restore a faded chip, as in the other two fades. Every selector is scoped
    under `.wf-maplab-layer`, so a `WarningChip` (which lives in the chrome, never in that pane) can never match.
    Pinned against this stylesheet by `warningLensCascade.test.jsx`. */
@@ -3850,9 +3793,18 @@
   border-color: color-mix(in srgb, var(--color-edge) 30%, transparent);
   transition: border-color 0.2s;
 }
-/* A faded Standout is a pale opaque green plate with its name in the ink (verdict-green-plan.md), as under a tide miss.
+/* The rule above would give Poor, Maybe and Worth it one look, so each keeps a trace of its own: Worth it a faint opaque
+   tint and half its edge, Maybe half its edge. */
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-warn='out'][data-mark='maybe']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+  border-color: color-mix(in srgb, var(--color-rate-mark-maybe) 50%, transparent);
+}
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-warn='out'][data-mark='worth-it']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+  background: color-mix(in srgb, var(--color-rate-mark-worth) 15%, var(--color-bg));
+  border-color: color-mix(in srgb, var(--color-rate-mark-worth) 50%, transparent);
+}
+/* A faded Standout is a pale opaque plate with its name in the ink.
    The plate sets the ink too: the chip's own ink is the page colour, which the .3 parts (wave, bookmark, tick) would
-   otherwise keep and lose on the pale green. Its rules are one attribute heavier than the fades above. */
+   otherwise keep and lose on the pale plate. Its rules are one attribute heavier than the fades above. */
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-plabel[data-warn='out'][data-mark='standout']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   background: color-mix(in srgb, var(--color-rate-flip-fill) 35%, var(--color-bg));
   color: var(--color-ink);
@@ -3862,9 +3814,6 @@
 }
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out'].wf-bsc:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tide) 30%, transparent);
-}
-.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out'][data-tide='miss']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
-  opacity: 1;
 }
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-m,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-plabel-mark,
@@ -3890,10 +3839,8 @@
    While an answer's picks are showing, every OTHER chip steps back to a quarter of its
    strength and each pick is a numbered mark. Three things worth knowing before touching this block.
 
-   ⚠️ THE CASCADE. `.wf-maplab-chip[data-tide='miss']` sets `opacity:
-   .72` at specificity (0,2,0), and a tie goes to source order. The fade is therefore written at
-   (0,3,0) — `.wf-maplab-layer` in front — so a coastal MISS that is also faded reads .25, not .72, whatever
-   order the two blocks end up in. Hover and a selected location restore a faded mark to full strength
+   ⚠️ THE CASCADE. The fade is written at (0,3,0) — `.wf-maplab-layer` in front — so it wins over a chip's own
+   rules whatever order the blocks end up in. Hover and a selected location restore a faded mark to full strength
    (a faded mark you press must not stay a ghost), at (0,4,0) so they beat the fade in their turn.
    Pinned against this stylesheet by `askMapCascade.test.jsx`.
 

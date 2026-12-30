@@ -13,11 +13,11 @@ import { landingHeader } from '../../utils/mapLanding.js';
 import { foreignModalOver } from '../../utils/mapForeignModal.js';
 
 /**
- * The Tide peek button's value: the wave and the state word stay whole; only the trailing "· N dim" clause may
+ * The Tide peek button's value: the wave and the state word stay whole; only the trailing "· N off" clause may
  * ellipsise when the 390px row is tight (C2 review), never the word that says what the tide is doing.
  *
  * @param {object} props
- * @param {?string} props.summary {@code mapPeek.tideSummary}'s string, e.g. "Mid ↑ · 17 dim"
+ * @param {?string} props.summary {@code mapPeek.tideSummary}'s string, e.g. "Mid ↑ · 17 off"
  */
 function TideButtonValue({ summary = null }) {
   const at = summary ? summary.indexOf(' · ') : -1;

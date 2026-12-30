@@ -234,7 +234,7 @@ export function ringLabelItems({
  * a label now (§1 #6/§5 #3 — the two axes disagree exactly where this tiebreak matters). ⚠️ A
  * {@code 'miss'} does NOT sort below a spot with no tide fact at all — this key only ever PROMOTES
  * a match; a miss falls through to the drive-time tiebreak like every other tier, never demoted
- * below the rest (plan §3 T4 item 3, "dimmed, not dropped" applied to the label budget itself). The
+ * below the rest (plan §3 T4 item 3, "kept, not dropped" applied to the label budget itself). The
  * best-in-region candidate for EVERY region is always included, from the FULL {@code spots} list,
  * not the in-view subset — "a named region always contains a named destination." The in-view
  * subset is then capped at {@link chipBudget}. In-view spots carrying {@code topicMarks} (the places a

@@ -398,10 +398,10 @@ describe('MapPeekSheet — the Tide button (map-mobile-sheet-plan.md §3 M3 task
       <MapPeekSheet
         section={null} onPressWindows={() => {}} onPressLayers={() => {}}
         onPressTide={() => {}} tideVisible
-        tideButtonContent="Mid ↑ · 6 dim"
+        tideButtonContent="Mid ↑ · 6 off"
       />,
     );
-    expect(screen.getByTestId('wf-map-peek-btn-tide')).toHaveTextContent('Mid ↑ · 6 dim');
+    expect(screen.getByTestId('wf-map-peek-btn-tide')).toHaveTextContent('Mid ↑ · 6 off');
   });
 
   it('the Tide body renders only while section is "tide", never alongside the Windows/Layers bodies', () => {

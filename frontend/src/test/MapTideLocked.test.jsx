@@ -291,7 +291,7 @@ describe('Map tide lock — the desktop Tide button (§5.2; Fell F5f moved the t
     expect(screen.queryByTestId('wf-tide-strip-footer')).toBeNull();
     const toolbar = screen.getByTestId('wf-map-toolbar');
     expect(toolbar).not.toHaveTextContent(HEIGHT);
-    expect(toolbar).not.toHaveTextContent(/dimmed/i);
+    expect(toolbar).not.toHaveTextContent(/coastal spots/i);
     // Pressing it opens the upsell, never the strip.
     await act(async () => { fireEvent.click(screen.getByTestId('map-tide-button')); });
     expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
@@ -311,7 +311,7 @@ describe('Map tide lock — the desktop Tide button (§5.2; Fell F5f moved the t
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('wf-tide-strip-toggle')).toBeInTheDocument();
     expect(screen.getByTestId('wf-tide-strip-chart')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent(/dimmed/i);
+    expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent(/1 of 2 coastal spots needs high water instead/);
     expect(screen.getByTestId('wf-tide-strip')).toHaveTextContent(HEIGHT);
   });
 
@@ -408,16 +408,16 @@ describe('Map tide lock — the star floor (§5.1 #2, Q11)', () => {
 describe('Map tide lock — the phone peek (§5.3)', () => {
   beforeEach(() => { mockIsMobile = true; });
 
-  it('LITE: the Tide button shows the state with no dim count (PRO shows "1 dim" for the same fixture)', async () => {
+  it('LITE: the Tide button shows the state with no dim count (PRO shows "1 off" for the same fixture)', async () => {
     const lite = await renderMap();
     const liteBtn = screen.getByTestId('wf-map-peek-btn-tide');
     expect(liteBtn).toHaveTextContent(/mid/i);
-    expect(liteBtn).not.toHaveTextContent(/dim/i);
+    expect(liteBtn).not.toHaveTextContent(/\d off/i);
     lite.unmount();
 
     mockRole = 'ADMIN';
     await renderMap({ tideLocked: false });
-    expect(screen.getByTestId('wf-map-peek-btn-tide')).toHaveTextContent('1 dim');
+    expect(screen.getByTestId('wf-map-peek-btn-tide')).toHaveTextContent('1 off');
   });
 
   it('LITE: the section draws the kicker, the state and the upsell — no chart, no height line, no footer', async () => {
@@ -583,7 +583,7 @@ describe('Map tide upsell — the popover (§6.1)', () => {
     expect(pop).toHaveAccessibleName('Match spots to the tide at your light');
     expect(within(pop).getByTestId('wf-tide-upsell-pill')).toHaveClass('wf-lens-pro');
     expect(within(pop).getByTestId('wf-tide-upsell-body')).toHaveTextContent(
-      'See the tide curve for each sunrise and sunset, and dim coastal spots that need different water.',
+      'See the tide curve for each sunrise and sunset, and see which coastal spots need different water.',
     );
     const preview = within(pop).getByTestId('wf-tide-upsell-preview');
     expect(preview).toHaveAttribute('aria-hidden', 'true');
@@ -950,7 +950,7 @@ describe('Map tide upsell — the phone (§6.2, §6.3)', () => {
     expect(within(section).getByTestId('wf-map-peek-tide-upsell-heading'))
       .toHaveTextContent('Match spots to the tide at your light');
     expect(within(section).getByTestId('wf-map-peek-tide-upsell-body'))
-      .toHaveTextContent('See the tide curve for each sunrise and sunset, and dim coastal spots that need different water.');
+      .toHaveTextContent('See the tide curve for each sunrise and sunset, and see which coastal spots need different water.');
     expect(within(section).getByTestId('wf-tide-upsell-preview')).toHaveAttribute('height', '70');
     expect(within(section).queryByText('Not now')).toBeNull();
     expect(section.querySelector('a[href]')).toBeNull();
