@@ -147,7 +147,7 @@ function numOrNull(v) {
  * drive time, dark-sky) or to the map's area/scope segment (My area vs Whole catalogue). Kept
  * deliberately consistent with the solar rule below rather than independently scope-filtered: a
  * dropdown column that showed a filtered figure for some rows and an unfiltered one for others
- * would be mixing two different populations under one "N★ best" heading with nothing telling the
+ * would be mixing two different populations under one "best" heading with nothing telling the
  * reader so.
  *
  * <p><b>Exported so the Regions jump list (map-tab-v2-plan.md §3 P11) can reuse the SAME licence
@@ -550,7 +550,7 @@ function formatNightTime(instant, formatTimeUk) {
  * rather than defining a second, possibly-diverging notion of "the horizon".
  *
  * <p><b>Why this exists (PR #731 review):</b> `MapView.jsx`'s astro/aurora multi-date fetch — the
- * dropdown's "N★ best" preview — used to fetch every date the astro/aurora available-dates
+ * dropdown's best preview — used to fetch every date the astro/aurora available-dates
  * endpoints returned, with no cap. Those endpoints answer with every distinct date EVER
  * persisted (writers replace a rerun date's row rather than pruning it), so a long-lived database
  * fans a single Map-tab mount out to hundreds of concurrent requests. The dropdown only ever

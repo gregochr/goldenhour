@@ -22,7 +22,7 @@ export default function HeatCardBody({
   card, view, anySky, well,
 }) {
   const {
-    facts, askRank, regionMean, blankedWords, bestStood, bestStarred, stoodUnrated, warningsHere, accessibleName, nameId,
+    facts, askRank, strength, blankedWords, bestStood, bestStarred, stoodUnrated, warningsHere, accessibleName, nameId,
   } = view;
   return (
     <>
@@ -58,7 +58,7 @@ export default function HeatCardBody({
         <HeatVerdictRow
           verdict={card.verdict}
           verdictLabel={card.verdictLabel}
-          regionMean={regionMean}
+          strength={strength}
           blankedWords={blankedWords}
           blankedReason={card.blankedReason}
         />

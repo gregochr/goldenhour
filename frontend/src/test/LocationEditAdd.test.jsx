@@ -14,6 +14,7 @@ import {
 import { fetchRegions } from '../api/regionApi';
 import { fetchAreas, fetchUncoveredLocations, fetchLocationAliases } from '../api/areaApi';
 import { fetchTideStats } from '../api/tideApi';
+import { openEdit as pressEdit } from './locationEditDoor.js';
 
 const DURHAM = {
   id: 1, name: 'Durham', lat: 54.77, lon: -1.58, enabled: true, solarEventType: ['SUNRISE', 'SUNSET'],
@@ -35,8 +36,7 @@ const REGIONS = [
 
 /** Opens a location's panel from its row, then its edit form. */
 async function openEdit(id) {
-  fireEvent.click(await screen.findByTestId(`locations-row-${id}`));
-  fireEvent.click(await screen.findByTestId(`edit-location-${id}`));
+  await pressEdit(id);
   return screen.findByTestId('location-edit-panel');
 }
 
@@ -77,11 +77,11 @@ describe('LocationManagementView — the edit form', () => {
   it('moves focus to the panel title when it opens, and again when it returns to the view', async () => {
     renderView();
     await openEdit(1);
-    expect(screen.getByTestId('location-panel-title')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('location-panel-title')).toHaveFocus());
 
     fireEvent.click(screen.getByTestId('location-edit-cancel'));
     await screen.findByTestId('location-view-panel');
-    expect(screen.getByTestId('location-panel-title')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('location-panel-title')).toHaveFocus());
   });
 
   it('has no Bortle field: the sky facts are read-only here and set only when a location is added', async () => {
@@ -435,10 +435,10 @@ describe('LocationManagementView — the edit form', () => {
     it('gives both forms a 44px Cancel', async () => {
       renderView();
       await openEdit(1);
-      expect(screen.getByTestId('location-edit-cancel')).toHaveClass('max-[639px]:min-h-11');
+      expect(screen.getByTestId('location-edit-cancel')).toHaveClass('phone:min-h-11');
 
       fireEvent.click(screen.getByTestId('add-location-btn'));
-      expect(await screen.findByTestId('location-add-cancel')).toHaveClass('max-[639px]:min-h-11');
+      expect(await screen.findByTestId('location-add-cancel')).toHaveClass('phone:min-h-11');
     });
   });
 

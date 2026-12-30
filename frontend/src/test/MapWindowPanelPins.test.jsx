@@ -9,6 +9,7 @@ import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import {
   EVENT, regionRow, SHAPED_SOME, renderWith,
 } from './mapPanelPinKit.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const LAKES = regionRow('The Lakes');
 const NORTH = regionRow('North East', {
@@ -71,7 +72,7 @@ describe('MapWindowPanel pins: header', () => {
 
   it('adds nothing to a verdict with no scope', () => {
     panel({ verdict: { tier: 'WORTH_IT', scope: {} } });
-    expect(screen.getByTestId('wf-win-panel-verdict').textContent).toBe('Worth it');
+    expect(screen.getByTestId('wf-win-panel-verdict').textContent).toBe(VERDICT_WORDS.WORTH_IT);
   });
 
   it('names the close button and the dialog for the window', () => {
@@ -110,16 +111,16 @@ describe('MapWindowPanel pins: note, rows and empty line', () => {
   it('writes each row as its accessible name', () => {
     panel({ rows: [LAKES, NORTH, SHAPED_SOME, NONE_PICKED] });
     expect(screen.getAllByTestId('wf-win-panel-row').map((r) => r.textContent)).toEqual([
-      'The Lakes 1h 35min · 4 of 9 at 4★+ stars or better Worth it  5★ best stars, the best here',
-      'North East 0 of 3 at 4★+ stars or better Maybe not scored',
-      'Northumberland 4 of 9 at 4★+ stars or better · 3 more outside Worth it  5★ best stars, the best here',
-      'The Dales Outside your sub-regions · 2 places Worth it Pro',
+      `The Lakes 1h 35min · 4 of 9 places ${VERDICT_WORDS.WORTH_IT} best  ${VERDICT_WORDS.WORTH_IT}, Standout`,
+      `North East 0 of 3 worth it ${VERDICT_WORDS.MAYBE} not scored`,
+      `Northumberland 4 of 9 places · 3 more outside ${VERDICT_WORDS.WORTH_IT} best  ${VERDICT_WORDS.WORTH_IT}, Standout`,
+      `The Dales Outside your sub-regions · 2 places ${VERDICT_WORDS.WORTH_IT} Pro`,
     ]);
   });
 
   it('shows a best of one star, not "not scored"', () => {
     panel({ rows: [regionRow('Coast', { bestRating: 1 })] });
-    expect(screen.getByTestId('wf-win-panel-best').textContent).toBe(' 1★ best stars, the best here');
+    expect(screen.getByTestId('wf-win-panel-best').textContent).toBe(`best  ${VERDICT_WORDS.STAND_DOWN}`);
   });
 
   it('marks only a shaped region with none of the reader places as outside', () => {

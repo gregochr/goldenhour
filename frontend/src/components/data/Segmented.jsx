@@ -34,7 +34,7 @@ export default function Segmented({
             aria-pressed={on}
             disabled={disabled}
             onClick={() => onChange(option.value)}
-            className={`cursor-pointer px-3 py-1.5 tabular-nums text-meta transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 ${tightOnPhone ? 'max-[639px]:px-2 ' : ''}${
+            className={`cursor-pointer px-3 py-1.5 tabular-nums text-meta transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-default disabled:opacity-60 phone:min-h-11 ${tightOnPhone ? 'phone:px-2 ' : ''}${
               index > 0 ? 'border-l border-edge' : ''
             } ${on ? 'bg-on text-on-ink focus-visible:outline-on-ink' : 'text-ink-2 hover:text-ink focus-visible:outline-focus'}`}
             aria-label={option.ariaLabel}

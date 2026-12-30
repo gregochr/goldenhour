@@ -15,8 +15,6 @@ import {
   phoneState, resetPhoneState, mountsOf, reportBounds, tidalLocation, tideHeatProp, TIDE_DAYS,
   TODAY, IN_VIEW_BOUNDS, AWAY_BOUNDS,
 } from './mapViewPhoneMocks.jsx';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -40,6 +38,8 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
 vi.mock('../components/BottomSheet.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
+import { readAppCss } from './appCss.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 function mapElement(props = {}) {
   return (
@@ -224,7 +224,7 @@ describe('MapView (phone) — the Layers Tide mode segment (map-mobile-sheet-pla
     expect(screen.getByTestId('wf-map-peek-tide-mode-always')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('wf-map-peek-tide-mode-auto')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('wf-map-peek-tide-hint')).toHaveTextContent(
-      'Auto: shown when the light is Maybe or better and the coast is in view.',
+      `Auto: shown when the light is ${VERDICT_WORDS.MAYBE} or better and the coast is in view.`,
     );
   });
 
@@ -276,7 +276,7 @@ describe('MapView (desktop) — the Auto/Always/Off rule never reaches desktop o
 });
 
 describe('Cascade — the pulse keyframes and its reduced-motion override, read from the real stylesheet', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const css = readAppCss();
 
   it('declares the `@keyframes wf-map-peek-tide-pulse` box-shadow sweep', () => {
     const keyframes = css.match(/@keyframes wf-map-peek-tide-pulse\s*\{[^}]*\{[^}]*\}[^}]*\{[^}]*\}[^}]*\}/);

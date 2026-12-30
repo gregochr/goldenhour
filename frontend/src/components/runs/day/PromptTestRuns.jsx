@@ -25,13 +25,13 @@ function PromptTestRow({ row, index }) {
   const priced = row.usageState === 'KNOWN';
   return (
     <li
-      className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-3.5 gap-y-1 border-t border-line py-2 text-ctl first:border-t-0 max-[639px]:grid-cols-[minmax(0,1fr)_auto]"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-3.5 gap-y-1 border-t border-line py-2 text-ctl first:border-t-0 phone:grid-cols-[minmax(0,1fr)_auto]"
       data-testid={`runs-day-prompt-test-${index}`}
     >
       <span className="tabular-nums text-test-sky" data-testid={`runs-day-prompt-test-${index}-pr`}>
         {identityText(row)}
       </span>
-      <span className="min-w-0 justify-self-start text-left text-ink max-[639px]:col-span-full max-[639px]:row-start-2">
+      <span className="min-w-0 justify-self-start text-left text-ink phone:col-span-full phone:row-start-2">
         {row.prNumber != null && row.prTitle ? `${row.prTitle} ` : ''}
         <span className="tabular-nums text-meta text-ink-3">{'·'} {suiteWord(row.suite)}</span>
       </span>
@@ -46,7 +46,7 @@ function PromptTestRow({ row, index }) {
           href={row.htmlUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="tabular-nums text-row text-test-sky underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+          className="tabular-nums text-row text-test-sky underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
           data-testid={`runs-day-prompt-test-${index}-link`}
         >
           run {'↗'}
@@ -73,7 +73,7 @@ export default function PromptTestRuns({ runs }) {
   if (!runs || runs.length === 0) return null;
   return (
     <section
-      className="rounded-xl border border-test-sky/45 bg-surface p-4 max-[639px]:px-3"
+      className="rounded-xl border border-test-sky/45 bg-surface p-4 phone:px-3"
       aria-labelledby="runs-day-prompt-tests-heading"
       data-testid="runs-day-prompt-tests"
     >

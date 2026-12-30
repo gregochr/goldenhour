@@ -6,8 +6,11 @@ import { findEvIndex } from '../utils/mapEvents.js';
 import {
   doorLensScope, doorOpensPlace, doorPlaceFraming, withOutsideRegion,
 } from '../utils/mapDoorPlans.js';
-import { HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding } from '../components/map/camera/cameraGeometry.js';
+import {
+  HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding, showAllFrame,
+} from '../components/map/camera/cameraGeometry.js';
 import { sheetCover } from '../utils/placeSheet.js';
+import { sheetShape } from '../utils/sheetShape.js';
 import { peekRestingHeight } from '../utils/askPeek.js';
 
 /**
@@ -19,7 +22,8 @@ import { peekRestingHeight } from '../utils/askPeek.js';
  * @returns {boolean} true when the selection goes
  */
 function doorDropsSelection(door) {
-  return door.source !== 'map' && !door.locationName && !doorLensScope(door).lensNames;
+  // A show-all door closes an open card too: it would cover the places the press asked to see.
+  return door.source !== 'map' && !door.locationName && (door.showAll || !doorLensScope(door).lensNames);
 }
 
 /**
@@ -86,6 +90,10 @@ function doorWindowWriter({
   return applyDoorWindow;
 }
 
+/** The map frame's height, 0 while unmeasured. */
+const mapHeight = (mapPaneRef) => mapPaneRef.current
+  ?.querySelector('[data-testid="map-container"]')?.offsetHeight ?? 0;
+
 /**
  * What a door does to the floor, the scope, the warning filter and the camera fit over its points.
  *
@@ -94,7 +102,7 @@ function doorWindowWriter({
  */
 function doorScopeWriter({
   filters, jumpToRegion, resetToMyArea, dropRegionJumpInPlace, forgetReaderFit, setWarnFilter, setFitBoundsTarget,
-  mountDoorNonce, windowCardsByKey, locations, selectedLocationName,
+  mountDoorNonce, windowCardsByKey, locations, selectedLocationName, isMobile, mapPaneRef,
 }) {
   /**
    * A door's floor, scope and camera (a map-sourced handoff takes none of it).
@@ -114,7 +122,9 @@ function doorScopeWriter({
   function applyDoorScope(door) {
     // A door about one place that carries no floor leaves the reader's saved one alone: the selected place is drawn
     // whatever the floor says. Any other door sets the floor it names, or 1.
-    if (door.minRating != null || !door.locationName) filters.setMinStarsPersisted(door.minRating ?? 1);
+    // Every named place must be seen (a plan's "See on the map"): the floor drops in memory, the saved one is untouched.
+    if (door.showAll) filters.setMinStarsInMemory(1);
+    else if (door.minRating != null || !door.locationName) filters.setMinStarsPersisted(door.minRating ?? 1);
     const fitsPoints = door.focusPoints?.length > 0;
     if (door.region) jumpToRegion(door.region, false);
     else if (fitsPoints || door.warnFilter) {
@@ -130,6 +140,8 @@ function doorScopeWriter({
       } : null);
     if (fitsPoints) {
       setFitBoundsTarget({
+        // Every named place must be seen, on a short screen too.
+        ...(door.showAll ? { ...showAllFrame(isMobile, mapHeight(mapPaneRef)), clearChrome: isMobile } : {}),
         points: door.focusPoints, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
         opensPlace: doorOpensPlace(door, {
           windowCardsByKey, locations, selectedName: doorDropsSelection(door) ? null : selectedLocationName,
@@ -193,7 +205,10 @@ function doorPlaceWriter({
   }
   /** What the phone's place sheet covers of the frame's bottom, peek bar included: measured, else its cap. 0 off the phone. */
   function phoneSheetCover() {
-    return isMobile ? sheetCover(mapFrameHeight(), peekRestingHeight(), placeSheetHeight) : 0;
+    return isMobile ? sheetCover(
+      mapFrameHeight(), peekRestingHeight(), placeSheetHeight,
+      sheetShape(window.innerWidth, window.innerHeight) === 'split' ? window.innerHeight : 0,
+    ) : 0;
   }
 
   return applyDoorPlace;
@@ -236,7 +251,7 @@ export function usePlanDoor(args) {
    *   <li><b>Floor</b> — {@code minRating ?? 1}, NEVER {@code null}: the map has no Any state and
    *       must not grow one for this (plan §1 #6, §5 decision 2). A Plan lens at Any (rated spots
    *       only, {@code showUnrated} untouched) is exactly the map's 1★+ with {@code showUnrated}
-   *       left alone — so this effect never touches {@code showUnrated}/{@code showStandDown}.</li>
+   *       left alone — so this effect never touches {@code showUnrated}.</li>
    *   <li><b>Tier</b> — not copied: the map and the Plan bar share one tier (reach-scoped-card-plan R3).</li>
    *   <li><b>Region</b> — {@code jumpToRegion}, or {@code resetToMyArea} for a door with no region,
    *       the tab's own scope-flip semantics, NEVER {@code FitBoundsController} for the region (which

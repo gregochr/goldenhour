@@ -13,7 +13,6 @@ import ShellLensBar from './shell/ShellLensBar.jsx';
 import { SHELL_DEFAULTS, NO_FORECAST_DATES, NO_MAP_DOOR } from '../utils/shellTables.js';
 import withDefaults from '../utils/withDefaults.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import usePendingSlow from '../hooks/usePendingSlow.js';
 import useLocationSheetIndexes from '../hooks/useLocationSheetIndexes.js';
 import useLiftToApp from '../hooks/useLiftToApp.js';
 import useMapDoors from '../hooks/useMapDoors.js';
@@ -43,6 +42,7 @@ import shellSheetCard from '../utils/shellSheetCard.js';
 import shellLayersUp from '../utils/shellLayers.js';
 import shellGuideRow from '../utils/shellGuideRow.js';
 import useShellFindDoors from '../hooks/useShellFindDoors.js';
+import useShellTripPlan from '../hooks/useShellTripPlan.jsx';
 import useShellWeekDoors from '../hooks/useShellWeekDoors.js';
 import ShellMastheadBand from './shell/ShellMastheadBand.jsx';
 import ShellMapView from './shell/ShellMapView.jsx';
@@ -197,7 +197,7 @@ export default function WindowFirstShell(props) {
     mapHandoff, onOpenMapTab, settingsOpen,
     forecastDates, registerCloseDialogs, onFindOnMap, onFindOpenChange,
     registerOpenMap, loadMapRoute, onLoadMapRouteHandled,
-    placesHintDue, onDismissPlacesHint, onSettlePlacesHint,
+    placesHintDue, onDismissPlacesHint, onSettlePlacesHint, settingsPending, placesPending,
   } = withDefaults(props, SHELL_DEFAULTS);
   const {
     heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
@@ -205,22 +205,20 @@ export default function WindowFirstShell(props) {
     windowCards, paneItems, loading, briefing, evaluationScores, awayLight,
     scoreRows, todayStr, reachLens, ratingLens, homePlace,
     origin, setOrigin, regions, effectiveReachById, reachMeasured,
-    comingUpLastSeenDate, setComingUpLastSeenAt, picksLocked,
-    allowedLocationIds,
+    comingUpLastSeenDate, setComingUpLastSeenAt, picksLocked, allowedLocationIds,
   } = useWindowFirstBriefing();
   const {
     picksFacts, outlierKeys, planScopeNames, planWindowKeys, safety,
   } = useShellDerivations({
     allowedLocationIds, heatSpots, briefing, reachById, origin, windowCards,
   });
-  const pendingSlow = usePendingSlow(loading);
   // The state of every layer this shell closes, and `closeShellLayers`, its one list of what a dialog is
   // (`useShellLayerState`, shell-app-split-plan.md F3). Above `useAreaFind`, the first reader, and so above the settings
   // and Operations edges that call the closer during render.
   const {
     searchSeed, setSearchSeed, areaSheet, setAreaSheet, mastMenuOpen, setMastMenuOpen, lightPopOpen, setLightPopOpen,
     lensPopover, setLensPopover, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
-    openSheetLayer, closeShellLayers,
+    openSheetLayer, closeShellLayers, planPage, setPlanPage,
   } = useShellLayerState();
   // The area directory and the reader's outlook, fetched lazily: nothing is requested until Find first opens.
   const areaFind = useAreaFind(searchSeed != null || areaSheet != null);
@@ -241,8 +239,10 @@ export default function WindowFirstShell(props) {
   const {
     favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel, graduatedIds,
     setGraduatedIds, markSeen, handleFurtherAheadSeen, comingUpFocus, handleComingUpFocusHandled, openQuietDays,
-    toggleQuietDay, goToPlan, openFurtherAhead,
-  } = useShellFurtherAhead({ todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers });
+    toggleQuietDay, goToPlan, openFurtherAhead, holding, phase, onStripDrawn, furtherAheadHidden,
+  } = useShellFurtherAhead({
+    todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers, paneItems, settingsPending, loading,
+    heatStripCards, heatSpots, placesPending });
   const {
     lensSentinelRef, lensStuck, weekNode, setWeekNode, shellRef,
   } = useShellLens();
@@ -289,9 +289,7 @@ export default function WindowFirstShell(props) {
   });
 
   // Which modal layers are up (`utils/shellLayers.js`, where the Escape order is documented).
-  const { stackedOverLayer, modalOpenOverLayer } = shellLayersUp({
-    sheetCard, areaSheet, searchSeed, guideModal,
-  });
+  const { stackedOverLayer, modalOpenOverLayer } = shellLayersUp({ sheetCard, areaSheet, searchSeed, guideModal, planPage });
   /**
    * Ask PhotoCast's entry and sheet (plan §2.6, F1b).
    *
@@ -374,7 +372,6 @@ export default function WindowFirstShell(props) {
   });
   // The page behind the sheet, dead while it is open. Here, between the layout effects either side of it.
   useAppInertWhile(askSheetShown, shellRef);
-  const dimmed = contentDisabled ? ' opacity-50 pointer-events-none' : '';
   // The map view at load, from the page's own `#map/...` address (`useMapLoadRoute`; one-screen-plan.md D4, D10).
   useMapLoadRoute({
     loadMapRoute, hasMapPane, loading, forecastDates, todayStr, planWindowKeys, locations, openMap,
@@ -395,6 +392,8 @@ export default function WindowFirstShell(props) {
   } = useShellWeekDoors({
     heatSpots, openMap, showOnMap, heatStripCards, forecastDates, todayStr, areaFind, setAreaSheet,
   });
+  // The plan strip (This week's and the map view's) and the page (plan-a-shoot-plan.md §4).
+  const tripPlan = useShellTripPlan({ locations, planPage, setPlanPage, openMap, onOpenMapTab, mapPane, guideModal, operationsShown });
   // `/` opens or focuses the dock. Here, after Find's key listener and `openAskDock`.
   useAskSlashKey({
     askDockEntry, askKeyRefused, shellRef, openAskDock,
@@ -503,8 +502,9 @@ export default function WindowFirstShell(props) {
           screen is always the page, and the map view and Operations cover it (inert, or `hidden` on the column). */}
       <div
         data-testid="window-first-pane"
-        className={`wf-body flex flex-col${dimmed}`}
+        className={`wf-body flex flex-col${contentDisabled ? ' opacity-50 pointer-events-none' : ''}`}
       >
+        {tripPlan.strip}
         {/* Your places (F4, D15): the reader's own bookmarked places and areas as ONE line of text ABOVE This week, a
             sibling of the section and not inside it (so it is not under the heading's aria-labelledby): it is independent
             of the plan, and under the heading it read as tied to the days (screen-spec.md D15, 2026-12-19). Or the
@@ -514,7 +514,7 @@ export default function WindowFirstShell(props) {
           spots={heatSpots} windows={heatStripCards} scoreIndex={detailScoreIndex} reachById={effectiveReachById}
           allowedLocationIds={allowedLocationIds} hasMapDoor={Boolean(onOpenMapTab && mapPane != null)}
           openYourPlace={openYourPlace} openPlaceOnMap={openPlaceOnMap} areaOpenerRef={areaOpenerRef}
-          setAreaSheet={setAreaSheet}
+          setAreaSheet={setAreaSheet} phase={phase} settingsPending={settingsPending}
         />
       {/* THIS WEEK (one-screen-plan.md O2): the forecast, under a sticky heading that carries the "Further ahead ↓" jump
           and its NEW badge. Its own `<section>` so the heading sticks for exactly as long as the section is on screen and
@@ -532,7 +532,7 @@ export default function WindowFirstShell(props) {
         toggleQuietDay={toggleQuietDay} openWindowOnMap={openWindowOnMap} openYourPlace={openYourPlace}
         askHighlight={askHighlight} todayStr={todayStr} light={light} origin={origin} homeCoords={homeCoords}
         picksLocked={picksLocked} searchHeld={stackedOverLayer || guideModal} setSearchSeed={setSearchSeed}
-        loading={loading} empty={paneItems.length === 0} pendingSlow={pendingSlow}
+        loading={loading} empty={paneItems.length === 0} holding={holding} phase={phase} onStripDrawn={onStripDrawn}
       />
 
       {/* FURTHER AHEAD (D5): Coming up's almanac, as the bottom section of the screen. It lists what This week does not
@@ -549,7 +549,7 @@ export default function WindowFirstShell(props) {
         onRetry={comingUp.retry}
         onGoToPlan={goToPlan}
         onShowOnMap={showOnMap ?? NO_MAP_DOOR}
-        focusRequest={comingUpFocus}
+        focusRequest={comingUpFocus} hidden={furtherAheadHidden}
         onFocusHandled={handleComingUpFocusHandled}
         comingUpLastSeenDate={comingUpLastSeenDate}
         forecastDates={showOnMap ? forecastDates : NO_FORECAST_DATES}
@@ -581,7 +581,7 @@ export default function WindowFirstShell(props) {
           onClose={closeMapAnimated} closeMap={closeMap} scrimHeld={modalOpenOverLayer || askSheetShown}
           onRoute={handleMapRoute} titleRef={mapTitleRef} right={dockEdge} note={mapNote} setNote={setMapNote}
           isMobile={isMobile} openFind={openFind} origin={origin} homePlace={homePlace} setOrigin={setOrigin}
-          ask={mapOpen && !isMobile ? askFields : null} mapListDoor={mapListDoor} mapPane={mapPane}
+          ask={mapOpen && !isMobile ? askFields : null} mapListDoor={mapListDoor} mapPane={mapPane} strip={tripPlan.mapStrip}
         />
       )}
 
@@ -640,6 +640,7 @@ export default function WindowFirstShell(props) {
         />
       )}
 
+      {tripPlan.page}
       {/* The area sheet (F2). A spot row closes it and opens the map on that place. Focus goes back to the Find
           button or the chip it came through. */}
       {areaSheet && (

@@ -214,3 +214,16 @@ describe('the "Next question" row coming and going', () => {
     expect(order).toEqual([['remove', '2026-10-10_sunrise', true]]);
   });
 });
+
+describe('the words not yet sent', () => {
+  it('come back when the row is mounted again, caret after them', () => {
+    let words = '';
+    const draft = { read: () => words, write: (next) => { words = next; } };
+    const view = mount({ ask: { draft } });
+    fireEvent.change(field(), { target: { value: 'half a question' } });
+    view.unmount();
+    mount({ ask: { draft } });
+    expect(field()).toHaveValue('half a question');
+    expect(field().selectionStart).toBe('half a question'.length);
+  });
+});

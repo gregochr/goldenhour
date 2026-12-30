@@ -20,7 +20,7 @@
     <properties>
         <java.version>25</java.version>
         <!-- built with the SDK's own client since 2026-10-06; see AppConfig#anthropicClient -->
-        <anthropic-sdk.version>3.26.0</anthropic-sdk.version>
+        <anthropic-sdk.version>3.27.0</anthropic-sdk.version>
         <surefire.excludedGroups>prompt-regression</surefire.excludedGroups>
         <!-- PIT target classes, comma-separated; pitest.yml overrides this per shard (-Dpit.targetClasses=...) -->
         <pit.targetClasses>com.gregochr.goldenhour.service.*,com.gregochr.goldenhour.service.evaluation.*,com.gregochr.goldenhour.service.notification.*,com.gregochr.goldenhour.service.aurora.*,com.gregochr.goldenhour.service.batch.*,com.gregochr.goldenhour.util.*</pit.targetClasses>
@@ -72,6 +72,13 @@
         -->
         <jackson-2-bom.version>2.21.5</jackson-2-bom.version>
         <log4j2.version>2.25.5</log4j2.version>
+
+        <!--
+            Hours before dependency-check asks NVD for changes again. A property rather than
+            plugin configuration so that -DnvdValidForHours on the command line overrides it
+            (a literal in <configuration> wins over -D). security-scan.yml passes 0.
+        -->
+        <nvdValidForHours>24</nvdValidForHours>
     </properties>
 
     <profiles>
@@ -265,7 +272,7 @@
         <dependency>
             <groupId>com.squareup.okio</groupId>
             <artifactId>okio</artifactId>
-            <version>3.18.2</version>
+            <version>3.19.0</version>
             <scope>runtime</scope>
         </dependency>
 
@@ -305,7 +312,7 @@
                 ⚠️ Do not re-add the -ui starter: it brings the swagger-ui webjar, and its JS,
                 back into the jar.
             -->
-            <version>3.3.0</version>
+            <version>3.3.1</version>
         </dependency>
 
         <!--
@@ -823,9 +830,11 @@
                         <format>HTML</format>
                         <format>JSON</format>
                     </formats>
-                    <!-- NVD API key speeds up database updates from ~30min to ~30sec -->
+                    <!--
+                        For local runs: without a key the NVD API is heavily rate limited.
+                        CI sets no key; it passes -DnvdDatafeedUrl, which bypasses the API.
+                    -->
                     <nvdApiKey>${env.NVD_API_KEY}</nvdApiKey>
-                    <nvdValidForHours>24</nvdValidForHours>
                 </configuration>
             </plugin>
 

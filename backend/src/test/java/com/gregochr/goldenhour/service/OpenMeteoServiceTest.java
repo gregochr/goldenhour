@@ -31,6 +31,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,6 +41,7 @@ import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -349,26 +351,119 @@ class OpenMeteoServiceTest {
     }
 
     @Test
-    @DisplayName("getAtmosphericData() propagates error when air quality API fails")
-    void getAtmosphericData_whenAirQualityApiFails_propagatesError() {
-        OpenMeteoForecastResponse forecast = buildForecastResponse(
-                List.of("2026-06-21T20:47"),
-                List.of(10), List.of(50), List.of(30),
-                List.of(22000.0), List.of(4.0), List.of(225),
-                List.of(0.0), List.of(1), List.of(62),
-                List.of(1200.0), List.of(180.0));
-
-        when(openMeteoClient.fetchForecast(anyDouble(), anyDouble())).thenReturn(forecast);
-        when(openMeteoClient.fetchAirQuality(anyDouble(), anyDouble()))
+    @DisplayName("getAtmosphericData() returns the forecast with no aerosol readings when only air quality fails")
+    void getAtmosphericData_whenAirQualityApiFails_returnsDataWithoutAerosols() {
+        when(openMeteoClient.fetchForecast(54.7753, -1.5849)).thenReturn(oneHourForecast());
+        when(openMeteoClient.fetchAirQuality(54.7753, -1.5849))
                 .thenThrow(new RuntimeException("air quality API unavailable"));
 
         ForecastRequest request = new ForecastRequest(
                 54.7753, -1.5849, "Durham UK", LocalDate.of(2026, 6, 21), TargetType.SUNSET);
 
+        AtmosphericData result = openMeteoService.getAtmosphericData(request,
+                LocalDateTime.of(2026, 6, 21, 20, 47, 0));
+
+        assertNoAerosolReadings(result);
+        assertThat(result.cloud().lowCloudPercent()).isEqualTo(10);
+        assertThat(result.weather().visibilityMetres()).isEqualTo(22000);
+        verifyNoInteractions(jobRunService);
+    }
+
+    @Test
+    @DisplayName("an unreadable forecast still fails, and each call row carries its own failure")
+    void getAtmosphericData_unreadableForecastAndAirQualityFailure_rowsKeepTheirOwnFailure() {
+        OpenMeteoForecastResponse forecast = oneHourForecast();
+        forecast.getHourly().setBoundaryLayerHeight(null);
+        when(openMeteoClient.fetchForecast(54.7753, -1.5849)).thenReturn(forecast);
+        when(openMeteoClient.fetchAirQuality(54.7753, -1.5849))
+                .thenThrow(new RuntimeException("air quality API unavailable"));
+        ForecastRequest request = new ForecastRequest(
+                54.7753, -1.5849, "Durham UK", LocalDate.of(2026, 6, 21), TargetType.SUNSET);
+        JobRunEntity jobRun = JobRunEntity.builder().id(7L).build();
+
         assertThatThrownBy(() -> openMeteoService.getAtmosphericData(request,
-                LocalDateTime.of(2026, 6, 21, 20, 47, 0)))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessage("air quality API unavailable");
+                LocalDateTime.of(2026, 6, 21, 20, 47, 0), jobRun))
+                .isInstanceOf(com.gregochr.goldenhour.exception.IncompleteHourlyDataException.class)
+                .hasMessageContaining("boundaryLayerHeight");
+
+        verify(jobRunService).logApiCall(eq(7L), eq(ServiceName.OPEN_METEO_FORECAST),
+                argThat((HttpExchange e) -> e.statusCode() == null),
+                argThat((CallOutcome o) -> !o.succeeded() && o.errorMessage().contains("boundaryLayerHeight")));
+        verify(jobRunService).logApiCall(eq(7L), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
+                argThat((HttpExchange e) -> e.statusCode() == null),
+                eq(CallOutcome.failed("air quality API unavailable")));
+    }
+
+    @Test
+    @DisplayName("a whole-call air-quality failure in the pre-fetch leaves every slot readable without aerosols")
+    void prefetchThenCache_airQualityCallFails_slotsReadWithoutAerosols() {
+        List<double[]> coords = List.of(new double[]{55.0, -1.5});
+        when(openMeteoClient.fetchForecastBriefingBatch(eq(coords), notNull()))
+                .thenReturn(List.of(oneHourForecast()));
+        when(openMeteoClient.fetchAirQualityBatchResilient(eq(coords), notNull()))
+                .thenThrow(new RuntimeException("AQ endpoint down"));
+
+        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, Map.of(), call -> { });
+        AtmosphericData result = readFromCache(55.0, -1.5, cache);
+
+        assertNoAerosolReadings(result);
+        assertThat(result.cloud().lowCloudPercent()).isEqualTo(10);
+        assertThat(result.weather().windSpeedMs()).isEqualByComparingTo("4.00");
+    }
+
+    @Test
+    @DisplayName("one failed air-quality chunk leaves only its own places without aerosols")
+    void prefetchThenCache_oneAirQualityChunkFails_onlyThosePlacesLoseAerosols() {
+        List<double[]> coords = List.of(new double[]{55.0, -1.5}, new double[]{54.0, -2.0});
+        OpenMeteoAirQualityResponse aq = buildAirQualityResponse(
+                List.of("2026-06-21T20:47"), List.of(8.0), List.of(15.0), List.of(0.2));
+        when(openMeteoClient.fetchForecastBriefingBatch(eq(coords), notNull()))
+                .thenReturn(List.of(oneHourForecast(), oneHourForecast()));
+        when(openMeteoClient.fetchAirQualityBatchResilient(eq(coords), notNull()))
+                .thenReturn(java.util.Arrays.asList(null, aq));
+
+        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, Map.of(), call -> { });
+
+        assertNoAerosolReadings(readFromCache(55.0, -1.5, cache));
+        AtmosphericData other = readFromCache(54.0, -2.0, cache);
+        assertThat(other.aerosol().pm25()).isEqualByComparingTo("8.00");
+        assertThat(other.aerosol().dustUgm3()).isEqualByComparingTo("15.00");
+        assertThat(other.aerosol().aerosolOpticalDepth()).isEqualByComparingTo("0.200");
+    }
+
+    @Test
+    @DisplayName("an air-quality response with no hourly block gives no aerosol readings")
+    void extractAtmosphericData_airQualityWithoutHourlyBlock_noReadings() {
+        AtmosphericData result = OpenMeteoResponseParser.extractAtmosphericData(oneHourForecast(),
+                new OpenMeteoAirQualityResponse(), "Durham UK",
+                LocalDateTime.of(2026, 6, 21, 20, 47, 0), TargetType.SUNSET);
+
+        assertNoAerosolReadings(result);
+        assertThat(result.cloud().highCloudPercent()).isEqualTo(30);
+    }
+
+    private OpenMeteoForecastResponse oneHourForecast() {
+        return buildForecastResponse(
+                List.of("2026-06-21T20:47"),
+                List.of(10), List.of(50), List.of(30),
+                List.of(22000.0), List.of(4.0), List.of(225),
+                List.of(0.0), List.of(1), List.of(62),
+                List.of(1200.0), List.of(180.0));
+    }
+
+    private AtmosphericData readFromCache(double lat, double lon,
+            java.util.Map<String, com.gregochr.goldenhour.model.WeatherExtractionResult> cache) {
+        ForecastRequest request = new ForecastRequest(lat, lon, "Durham UK",
+                LocalDate.of(2026, 6, 21), TargetType.SUNSET);
+        return openMeteoService.getAtmosphericDataFromCache(request,
+                LocalDateTime.of(2026, 6, 21, 20, 47, 0), cache).atmosphericData();
+    }
+
+    private static void assertNoAerosolReadings(AtmosphericData data) {
+        assertThat(data.aerosol().pm25()).isNull();
+        assertThat(data.aerosol().dustUgm3()).isNull();
+        assertThat(data.aerosol().aerosolOpticalDepth()).isNull();
+        assertThat(data.aerosol().boundaryLayerHeightMetres()).isEqualTo(1200);
     }
 
     // -------------------------------------------------------------------------
@@ -1441,6 +1536,33 @@ class OpenMeteoServiceTest {
     // --- Batch prefetch and cache tests ---
 
     @Test
+    @DisplayName("getAtmosphericDataFromCache() reads aerosols at the forecast's hour when the air-quality "
+            + "response starts a day earlier")
+    void getAtmosphericDataFromCache_airQualityStartingEarlier_matchesByHour() {
+        // Forecast requested after midnight UTC, air quality just before it.
+        OpenMeteoForecastResponse forecast = buildForecastResponse(
+                List.of("2026-06-21T03:00", "2026-06-21T04:00"), List.of(10, 10), List.of(20, 20),
+                List.of(30, 30), List.of(10000.0, 10000.0), List.of(5.0, 5.0), List.of(180, 180),
+                List.of(0.0, 0.0), List.of(3, 3), List.of(80, 80), List.of(500.0, 500.0),
+                List.of(200.0, 200.0));
+        OpenMeteoAirQualityResponse aq = buildAirQualityResponse(
+                List.of("2026-06-20T03:00", "2026-06-20T04:00", "2026-06-21T03:00", "2026-06-21T04:00"),
+                List.of(1.0, 2.0, 3.0, 4.0), List.of(11.0, 12.0, 13.0, 14.0), List.of(0.1, 0.2, 0.3, 0.4));
+
+        var cache = java.util.Map.of("55.0,-1.5",
+                new com.gregochr.goldenhour.model.WeatherExtractionResult(null, forecast, aq));
+        ForecastRequest request = new ForecastRequest(55.0, -1.5, "Durham",
+                LocalDate.of(2026, 6, 21), TargetType.SUNRISE);
+
+        var result = openMeteoService.getAtmosphericDataFromCache(request,
+                LocalDateTime.of(2026, 6, 21, 3, 30), cache);
+
+        assertThat(result.atmosphericData().aerosol().pm25()).isEqualByComparingTo("4.00");
+        assertThat(result.atmosphericData().aerosol().dustUgm3()).isEqualByComparingTo("14.00");
+        assertThat(result.atmosphericData().aerosol().aerosolOpticalDepth()).isEqualByComparingTo("0.400");
+    }
+
+    @Test
     @DisplayName("getAtmosphericDataFromCache() extracts data from pre-fetched cache")
     void getAtmosphericDataFromCache_extractsFromPrefetched() {
         OpenMeteoForecastResponse forecast = buildForecastResponse(
@@ -1487,7 +1609,7 @@ class OpenMeteoServiceTest {
     void prefetchWeatherBatchResilient_emptyCoords_returnsEmpty() {
         List<PrefetchCall> calls = new ArrayList<>();
 
-        var cache = openMeteoService.prefetchWeatherBatchResilient(List.of(), calls::add);
+        var cache = openMeteoService.prefetchWeatherBatchResilient(List.of(), Map.of(), calls::add);
 
         assertThat(cache).isEmpty();
         assertThat(calls).isEmpty();
@@ -1501,7 +1623,7 @@ class OpenMeteoServiceTest {
                 .thenThrow(new RuntimeException("all chunks timed out"));
 
         var cache = openMeteoService.prefetchWeatherBatchResilient(
-                List.of(new double[]{55.0, -1.5}), call -> { });
+                List.of(new double[]{55.0, -1.5}), Map.of(), call -> { });
 
         assertThat(cache).isEmpty();
         // A total forecast failure short-circuits — the AQ call must not be attempted
@@ -1527,7 +1649,7 @@ class OpenMeteoServiceTest {
         when(openMeteoClient.fetchAirQualityBatchResilient(anyList(), any()))
                 .thenReturn(List.of(aq1, aq2));
 
-        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, call -> { });
+        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, Map.of(), call -> { });
 
         assertThat(cache).hasSize(1);
         assertThat(cache).containsKey("55.0,-1.5");
@@ -1548,7 +1670,7 @@ class OpenMeteoServiceTest {
         when(openMeteoClient.fetchAirQualityBatchResilient(anyList(), any()))
                 .thenThrow(new RuntimeException("AQ endpoint down"));
 
-        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, call -> { });
+        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, Map.of(), call -> { });
 
         assertThat(cache).hasSize(1);
         assertThat(cache.get("55.0,-1.5").forecastResponse()).isSameAs(f1);
@@ -1580,7 +1702,7 @@ class OpenMeteoServiceTest {
         });
         List<PrefetchCall> calls = new ArrayList<>();
 
-        openMeteoService.prefetchWeatherBatchResilient(List.of(new double[]{55.0, -1.5}), calls::add);
+        openMeteoService.prefetchWeatherBatchResilient(List.of(new double[]{55.0, -1.5}), Map.of(), calls::add);
 
         assertThat(calls).containsExactly(forecastChunk, aqChunk);
     }
@@ -1595,7 +1717,7 @@ class OpenMeteoServiceTest {
         List<PrefetchCall> calls = new ArrayList<>();
 
         var cache = openMeteoService.prefetchWeatherBatchResilient(
-                List.of(new double[]{55.0, -1.5}, new double[]{54.0, -2.0}), calls::add);
+                List.of(new double[]{55.0, -1.5}, new double[]{54.0, -2.0}), Map.of(), calls::add);
 
         assertThat(cache).isEmpty();
         assertThat(calls).hasSize(1);
@@ -1624,7 +1746,7 @@ class OpenMeteoServiceTest {
         List<PrefetchCall> calls = new ArrayList<>();
 
         var cache = openMeteoService.prefetchWeatherBatchResilient(
-                List.of(new double[]{55.0, -1.5}), calls::add);
+                List.of(new double[]{55.0, -1.5}), Map.of(), calls::add);
 
         assertThat(cache).hasSize(1);
         assertThat(calls).hasSize(1);
@@ -1647,7 +1769,7 @@ class OpenMeteoServiceTest {
         });
         List<PrefetchCall> calls = new ArrayList<>();
 
-        openMeteoService.prefetchWeatherBatchResilient(List.of(new double[]{55.0, -1.5}), calls::add);
+        openMeteoService.prefetchWeatherBatchResilient(List.of(new double[]{55.0, -1.5}), Map.of(), calls::add);
 
         assertThat(calls).containsExactly(chunkRow);
     }
@@ -1659,7 +1781,7 @@ class OpenMeteoServiceTest {
                 .thenThrow(new RuntimeException("forecast down"));
 
         var cache = openMeteoService.prefetchWeatherBatchResilient(
-                List.of(new double[]{55.0, -1.5}), call -> {
+                List.of(new double[]{55.0, -1.5}), Map.of(), call -> {
                     throw new IllegalStateException("sink broke");
                 });
 

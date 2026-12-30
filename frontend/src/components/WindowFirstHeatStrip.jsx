@@ -134,7 +134,7 @@ export { THUMB_ASPECT_MIN, THUMB_ASPECT_MAX, thumbAspect } from '../utils/heatSt
  * an empty point set is a fact about the JOIN behind the picture, while {@code bestRating} is the
  * payload's own "is anything in this window rated" — on 2026-08-19 the two disagreed for three of
  * the windows and a hatched plate reading "not scored" sat directly above a card reading
- * {@code best spot 5 stars}. One predicate, read by the plate, the per-place layer and the hidden
+ * {@code best spot 5 stars} (the card then printed its best rating). One predicate, read by the plate, the per-place layer and the hidden
  * sentence. The footer no longer carries a conditional note for it: its standing swatches (hatch =
  * {@code not rated yet}, plain = {@code no places}) name the ground for every window.
  *
@@ -144,8 +144,7 @@ export { THUMB_ASPECT_MIN, THUMB_ASPECT_MAX, thumbAspect } from '../utils/heatSt
  * that it earned nothing: a magnitude on a 55px tile with no room to name the region it belonged to
  * left the reader with a number attributable to nothing, while the change line under the footer
  * names the two biggest movers, their regions and the age of the run. That line is unchanged, and
- * its vocabulary is still {@code movement.js}' "moved at" family — never "since", for the reason
- * its own comment records.
+ * its words are {@code movement.js}' "improving" and "slipping", with the run's time.
  *
  * @param {object}   props
  * @param {Array}    props.cards      descriptors from {@code buildHeatStripCards}, chronological
@@ -539,14 +538,13 @@ WindowFirstHeatStrip.propTypes = {
     badges: PropTypes.array,
     /** The window's leading region, for the thumbnail's brightened area name. Null when unrated. */
     hotRegionName: PropTypes.string,
-    /** The served mean of the window's top region (the Order control's key). Not printed directly. */
-    topMeanRating: PropTypes.number,
     /**
-     * The mean the card may print beside its verdict word: `topMeanRating` only when the top region
-     * is verdict-eligible, else null. Read by the face, the spoken sentence and the H2 "beyond the
-     * tier" line, all of which claim a RATING stands behind the word.
+     * The mean of the region behind the verdict word, null unless that region is verdict-eligible. Never printed:
+     * the face and the spoken sentence say how strong the word is only where a rating stands behind it.
      */
     verdictMean: PropTypes.number,
+    worthItCount: PropTypes.number,
+    placeCount: PropTypes.number,
     blankedReason: PropTypes.oneOf(['STOOD_DOWN', 'FOG', 'NOT_ATTEMPTED', 'CHANGEABLE', 'FAILED']),
     /** The served sky behind a weather stand-down, which the Best row's rest line reads. */
     blankedSky: PropTypes.string,

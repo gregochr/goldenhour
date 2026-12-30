@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import Caret from '../shared/Caret.jsx';
 
 /** The chip body. 44px tall (the touch-target rule) and never shrinking on a phone, where the row wraps instead. */
-const CHIP_BASE = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 tabular-nums text-meta transition-colors cursor-pointer focus-visible:outline-2 max-[639px]:min-h-11 max-[639px]:shrink-0';
+const CHIP_BASE = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 tabular-nums text-meta transition-colors cursor-pointer focus-visible:outline-2 phone:min-h-11 phone:shrink-0';
 // The focus ring is inset and `on-ink` on the pressed (light) fill, where `focus` would be 1.8:1.
 const CHIP_ON = 'border-on bg-on text-on-ink focus-visible:-outline-offset-2 focus-visible:outline-on-ink';
 const CHIP_OFF = 'border-edge text-ink-2 hover:border-ink-3 hover:text-ink focus-visible:outline-focus';
@@ -38,7 +38,7 @@ ChipRow.propTypes = { children: PropTypes.node.isRequired, testId: PropTypes.str
  */
 export function ChipGroup({ label, wrap = false, children }) {
   return (
-    <div className={`flex items-center gap-1.5 max-[639px]:flex-wrap ${wrap ? 'flex-wrap' : ''}`} role="group" aria-label={label}>
+    <div className={`flex items-center gap-1.5 phone:flex-wrap ${wrap ? 'flex-wrap' : ''}`} role="group" aria-label={label}>
       {children}
     </div>
   );
@@ -48,7 +48,7 @@ ChipGroup.propTypes = { label: PropTypes.string.isRequired, wrap: PropTypes.bool
 
 /** The 1px divider between chip groups. Hidden on a phone: wrapped, it would strand at a line edge, and the gap suffices. */
 export function ChipDivider({ testId = undefined }) {
-  return <span className="h-5 w-px shrink-0 bg-line max-[639px]:hidden" aria-hidden="true" data-testid={testId} />;
+  return <span className="h-5 w-px shrink-0 bg-line phone:hidden" aria-hidden="true" data-testid={testId} />;
 }
 
 ChipDivider.propTypes = { testId: PropTypes.string };
@@ -105,12 +105,12 @@ Chip.propTypes = {
  */
 export function ChipSelect({ label, value, options, onChange, on = false, testId }) {
   return (
-    <span className="relative inline-flex max-[639px]:max-w-full max-[639px]:shrink-0 max-[639px]:self-start">
+    <span className="relative inline-flex phone:max-w-full phone:shrink-0 phone:self-start">
       <select
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`${CHIP_BASE} appearance-none pr-6 max-[639px]:max-w-full max-[639px]:truncate ${on ? CHIP_ON : CHIP_OFF} bg-transparent`}
+        className={`${CHIP_BASE} appearance-none pr-6 phone:max-w-full phone:truncate ${on ? CHIP_ON : CHIP_OFF} bg-transparent`}
         data-testid={testId}
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -143,7 +143,7 @@ ChipSelect.propTypes = {
  */
 export function SortChip({ options, sortKey, sortDir, onChange, testId }) {
   return (
-    <span className="relative hidden @max-[540px]:inline-flex max-[639px]:shrink-0 max-[639px]:self-start">
+    <span className="relative hidden @max-[540px]:inline-flex phone:shrink-0 phone:self-start">
       <select
         aria-label="Sort by"
         value={`${sortKey}:${sortDir}`}

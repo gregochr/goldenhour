@@ -112,7 +112,7 @@ function bestFact(best) {
         {/* Two parts so the reach gives way first (`useDropWhenTight`) and then the name ellipsises; `spoken` keeps both. */}
         <span className="wf-map-screen-best-line" aria-hidden="true">
           <span className="wf-map-screen-best-head" data-tight-head="">
-            {best.withheld ? `best: ${best.text}` : ['best', `${best.rating}★`, best.text].filter(Boolean).join(' ')}
+            {best.text}
           </span>
           {!best.withheld && best.within && (
             <span className="wf-map-screen-best-within" data-tight-extra="">{` within ${best.within}`}</span>
@@ -194,12 +194,13 @@ function MapScreenControls({
   phone, find, origin, ask, onClose, setWindowSlot,
 }) {
   const closeButton = <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />;
+  // Keyed so the slot, and the window control portalled into it, is moved rather than remounted when the shape changes.
   const windowSlotNode = (
-    <div ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
+    <div key="window" ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
   );
   return phone ? (
     <>
-      <div className="wf-map-screen-actions" data-testid="map-screen-actions">
+      <div key="actions" className="wf-map-screen-actions" data-testid="map-screen-actions">
         {find}
         {closeButton}
       </div>
@@ -208,7 +209,7 @@ function MapScreenControls({
   ) : (
     <>
       {windowSlotNode}
-      <div className="wf-map-screen-tools">
+      <div key="tools" className="wf-map-screen-tools">
         {find}
         {origin}
         {ask}
@@ -288,12 +289,13 @@ MapScreenControls.propTypes = {
  * @param {?number} [props.askOvertaken] the newest Ask choice nonce a later press overtook (`useAskChoiceSuperseded`)
  * @param {?number} [props.askOvertakenAnswer] the newest Ask answer id a later press overtook
  * @param {function(): void} [props.overtakeAsk] a window the reader picked on the map
+ * @param {React.ReactNode} [props.strip] the plan strip, under the header
  * @param {React.ReactNode} props.children the pane
  */
 export default function MapScreen({
   open, onClose, onScrimPress, onRoute, titleRef, right = 0, note = null, onDismissNote,
   find = null, origin = null, originFact = null, phone = false, ask = null, askOvertaken = null, askOvertakenAnswer = null,
-  overtakeAsk, children,
+  overtakeAsk, strip = null, children,
 }) {
   const titleId = useId();
   // Whether the press now on its way up began on the scrim.
@@ -366,6 +368,7 @@ export default function MapScreen({
               setWindowSlot={setWindowSlot}
             />
           </div>
+          {strip}
           {note && <ScreenNote text={note} onDismiss={() => { focusTitle(); onDismissNote?.(); }} />}
           <div className="wf-map-screen-body">{children}</div>
         </div>
@@ -391,5 +394,6 @@ MapScreen.propTypes = {
   askOvertaken: PropTypes.number,
   askOvertakenAnswer: PropTypes.number,
   overtakeAsk: PropTypes.func,
+  strip: PropTypes.node,
   children: PropTypes.node,
 };

@@ -606,3 +606,168 @@ describe('Show on map, from the tablet’s Ask sheet over the map view, through 
     expect(ask$.phase).toBe('plan');
   });
 });
+
+/**
+ * The place question button on each surface (ask-question-buttons-plan.md B4, B5): the pane publishes the last place
+ * opened in this map visit, and the dock and the phone's Ask section offer it. Opening Ask on a phone clears the open
+ * place, and in the dock an open place covers Ask, so neither could show it if the open one were read.
+ */
+describe('the place question button, on each surface, through the real shell and pane', () => {
+  const door = (locationName, nonce) => ({
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+    locationName, nonce,
+  });
+  const openPlace = async (locationName, nonce) => {
+    await act(async () => {
+      pressDoor(door(locationName, nonce));
+      openMapView();
+    });
+    expect(await screen.findByTestId('map-callout')).toHaveTextContent(locationName);
+  };
+  const placeButton = () => screen.queryByTestId('ask-question-button-place');
+
+  async function signedIn() {
+    render(<Host onOpenSettings={vi.fn()} />);
+    await waitFor(() => expect(ask$?.availability).toBe('on'));
+  }
+
+  it('on the phone: open a place, open Ask, and it is offered; another replaces it; closing the map drops it', async () => {
+    await signedIn();
+    await openPlace('Whitby', 1);
+
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-map-peek-btn-ask')); });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'How is Whitby?' })).toBe(placeButton());
+
+    await openPlace('Saltburn', 2);
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-map-peek-btn-ask')); });
+    expect(await screen.findByRole('button', { name: 'How is Saltburn?' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'How is Whitby?' })).toBeNull();
+
+    closeMapView();
+    await act(async () => {});
+    openMapView();
+    await screen.findByTestId('wf-map-peek');
+    if (mode() !== 'expanded') {
+      await act(async () => { fireEvent.click(screen.getByTestId('wf-map-peek-btn-ask')); });
+    }
+    expect(mode()).toBe('expanded');
+    expect(await screen.findByTestId('ask-question-button-home')).toBeInTheDocument();
+    expect(placeButton()).toBeNull();
+  });
+
+  it('is absent on This week, whatever was opened on the map', async () => {
+    installViewport(390);
+    await signedIn();
+    await openPlace('Whitby', 1);
+    closeMapView();
+
+    await act(async () => { fireEvent.click(screen.getByTestId('ask-bar')); });
+
+    expect(await screen.findByTestId('ask-question-button-home')).toBeInTheDocument();
+    expect(placeButton()).toBeNull();
+    resetViewport();
+  });
+
+  it('in the dock: open a place, Back to Ask, and it is offered', async () => {
+    chain.isMobile = false;
+    installViewport(1280);
+    try {
+      await signedIn();
+      openMapView();
+      await screen.findByTestId('map-screen-title');
+      await paneBox(800, 500);
+      await act(async () => { fireEvent.click(screen.getByTestId('ask-field')); });
+      await screen.findByTestId('ask-dock');
+      expect(placeButton()).toBeNull();
+
+      await openPlace('Whitby', 1);
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Back to Ask/ })); });
+
+      expect(screen.queryByTestId('map-callout')).toBeNull();
+      expect(await screen.findByRole('button', { name: 'How is Whitby?' })).toBeInTheDocument();
+    } finally {
+      resetViewport();
+    }
+  });
+});
+
+/**
+ * The follow-ups on each surface (ask-follow-ups-plan.md A6, A8, A10): the phone's Ask section, the dock and This
+ * week offer them under an answer, and a press sends the pick's own window whatever the map's pill says.
+ */
+describe('the follow-ups, on each surface, through the real shell and pane', () => {
+  const WHY = "Why is Saltburn rated Worth it for this evening's sunset?";
+  const WHY_SENT = {
+    question: WHY, regionIds: [], windowId: `${TODAY}_sunset`,
+  };
+
+  async function signedIn() {
+    render(<Host onOpenSettings={vi.fn()} />);
+    await waitFor(() => expect(ask$?.availability).toBe('on'));
+  }
+
+  /** Types a question into the open surface; the answer holds today's two sunset picks. */
+  async function askAndFollowUp() {
+    ask.mockResolvedValue(ownResponse({ events: [] }));
+    await sendQuestion('Where is good?');
+    await screen.findByTestId('ask-picks');
+    expect(screen.getByRole('group', { name: /^Ask next/ })).toBeInTheDocument();
+    ask.mockClear();
+    await press('ask-question-button-why');
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ask.mock.calls[0][0]).toMatchObject(WHY_SENT);
+  }
+
+  it('in the phone\'s Ask section', async () => {
+    installViewport(390);
+    try {
+      await signedIn();
+      openMapView();
+      await screen.findByTestId('wf-map-peek');
+      await press('wf-map-peek-btn-ask');
+
+      await askAndFollowUp();
+    } finally {
+      resetViewport();
+    }
+  });
+
+  it('in the dock beside the map', async () => {
+    chain.isMobile = false;
+    installViewport(1280);
+    try {
+      await signedIn();
+      openMapView();
+      await screen.findByTestId('map-screen-title');
+      await paneBox(800, 500);
+      await press('ask-field');
+      await screen.findByTestId('ask-dock');
+
+      await askAndFollowUp();
+    } finally {
+      resetViewport();
+    }
+  });
+
+  it('off the map, after a ready answer', async () => {
+    installViewport(390);
+    try {
+      await signedIn();
+      await press('ask-bar');
+      await act(async () => { fireEvent.click(await screen.findByTestId('ask-ready-BEST_NEXT')); });
+      await screen.findByTestId('ask-picks');
+
+      expect(await screen.findByRole('button', { name: 'Why Whitby?' })).toBeInTheDocument();
+      ask.mockResolvedValue(ownResponse({ events: [] }));
+      await press('ask-question-button-why');
+
+      expect(ask.mock.calls[0][0]).toMatchObject({
+        question: "Why is Whitby rated Worth it (Standout) for this evening's sunset?", regionIds: [], windowId: `${TODAY}_sunset`,
+      });
+    } finally {
+      resetViewport();
+    }
+  });
+});

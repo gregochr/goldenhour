@@ -509,29 +509,25 @@ describe('hwEventSweep: no heat, no stand-down, no fetch, no light-window chrome
     expect(getAuroraForecastResults).not.toHaveBeenCalled();
   });
 
-  it('the footer says what is drawn and why there is no score, with no "0 of N shown", rated or stood-down clause', async () => {
+  it('the footer says what is drawn and why there is no score, with no "0 of N shown", or rated clause', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
-    // Control: the sunset's footer counts places and the triaged one as stood down.
+    // Control: the sunset's footer counts places.
     expect(screen.getByTestId('wf-map-counts-footer')).toHaveTextContent(/of \d+ shown/);
-    expect(screen.getByTestId('wf-map-counts-standdown')).toHaveTextContent('1 stood down');
     await choose(HW_ID);
     const footer = screen.getByTestId('wf-map-counts-footer');
     expect(footer).toHaveTextContent('3 big-seas structures · high water has no light score');
-    expect(footer).not.toHaveTextContent(/shown|rated|stood down/);
+    expect(footer).not.toHaveTextContent(/shown|rated|ruled out/);
     expect(screen.queryByTestId('wf-map-counts-rated')).toBeNull();
-    expect(screen.queryByTestId('wf-map-counts-standdown')).toBeNull();
   });
 
-  it('the admin "unknown" and stand-down toggles are not actionable on the row (control: both are on the sunset)', async () => {
+  it('the admin "unknown" toggle is not actionable on the row (control: it is on the sunset)', async () => {
     mockRole = 'ADMIN';
     await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
     await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-chip')); });
     expect(screen.getByTestId('star-filter-unrated')).not.toBeDisabled();
-    expect(screen.getByTestId('star-filter-standdown')).not.toBeDisabled();
     await choose(HW_ID);
     await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-chip')); });
     expect(screen.getByTestId('star-filter-unrated')).toBeDisabled();
-    expect(screen.getByTestId('star-filter-standdown')).toBeDisabled();
   });
 
   it('Bamburgh is among the spots (rated 5 on the sunset), so "no stars" is not just "no spots"', async () => {
@@ -547,16 +543,20 @@ describe('hwEventSweep: no heat, no stand-down, no fetch, no light-window chrome
 });
 
 describe('hwEventSweep: nothing reads the row as a night', () => {
-  it('the Regions jump menu shows no region stars on it (control: an astro night of the same date does)', async () => {
+  it('the Regions jump menu shows no region rating on it (control: an astro night of the same date does)', async () => {
     getAstroAvailableDates.mockResolvedValue([FRI]);
     getAstroConditions.mockResolvedValue([{ locationName: SPOT.name, stars: 5 }]);
     await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
     await choose(`astro:${FRI}:ASTRO`);
     await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-chip')); });
-    expect(screen.getAllByTestId('wf-jump-row').map((r) => r.textContent).join(' ')).toMatch(/5★/);
+    const rowsSay = () => screen.getAllByTestId('wf-jump-row').map((r) => r.textContent).join(' ');
+    const rowMarks = () => screen.getAllByTestId('wf-jump-row').flatMap((r) => [...r.querySelectorAll('.wf-rmark')]);
+    expect(rowsSay()).toMatch(/Worth it/);
+    expect(rowMarks()).not.toHaveLength(0);
     await choose(HW_ID);
     await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-chip')); });
-    expect(screen.getAllByTestId('wf-jump-row').map((r) => r.textContent).join(' ')).not.toMatch(/★/);
+    expect(rowsSay()).not.toMatch(/★|Worth it|Standout|Maybe|Poor/);
+    expect(rowMarks()).toHaveLength(0);
   });
 
   it('a step between the row and a NIGHT resets the star floor like any solar to night step', async () => {
@@ -771,7 +771,7 @@ describe('hwEventSweep: expiry', () => {
     expect(screen.getByTestId('map-status').textContent).toContain('High water has passed: now Sunset');
   });
 
-  it('⚠️ the row expiring hands the held topic back: Fresh snow on, High water (held, Big seas auto), expiry, Fresh snow is back', async () => {
+  it('⚠️ the row expiring hands the held topic back: Snow lying on, High water (held, Big seas auto), expiry, Snow lying is back', async () => {
     useTimers();
     const snow = (eventType) => ({
       type: 'SNOW_FRESH', label: 'Fresh snow', date: FRI, eventType, regions: [NE], locationNames: [SPOT.name],
@@ -784,11 +784,11 @@ describe('hwEventSweep: expiry', () => {
     expect(screen.queryByTestId('wf-topic-chip-SNOW_FRESH')).toBeNull();
     await advance(61 * 60 * 1000);
     expect(pill()).toHaveTextContent('Sunset');
-    // Big seas (auto) went with the row, never reported as "not on this window"; the held Fresh snow is back.
+    // Big seas (auto) went with the row, never reported as "not on this window"; the held Snow lying is back.
     expect(screen.getByTestId('wf-topic-chip-SNOW_FRESH')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByTestId('wf-topic-chip-BIG_SEAS')?.getAttribute('aria-pressed') ?? 'false').toBe('false');
     const said = screen.getByTestId('map-status').textContent;
-    expect(said).toBe('High water has passed: now Sunset 17:40 Fresh snow back on.');
+    expect(said).toBe('High water has passed: now Sunset 17:40 Snow lying back on.');
     expect(said).not.toContain('not on this window');
   });
 

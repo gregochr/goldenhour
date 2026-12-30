@@ -458,7 +458,7 @@ describe('LocationManagementView — the list', () => {
     it('gives Show them a 44px touch target on a phone', async () => {
       await renderLoaded();
 
-      expect(screen.getByTestId('locations-show-attention')).toHaveClass('max-[639px]:min-h-11');
+      expect(screen.getByTestId('locations-show-attention')).toHaveClass('phone:min-h-11');
     });
 
     it('does not count a place that is on but carries a stale reason', async () => {

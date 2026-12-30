@@ -58,6 +58,14 @@ const MOCK_DATA = {
 const SWITCHED = 'Aurora model switched to Sonnet 4.6';
 const SWITCHED_OPUS = 'Aurora model switched to Opus';
 
+/** Opens a run type's tab and presses one of its model switches, waiting for each to be there. */
+async function pressSwitch(runType, model) {
+  await waitFor(() => expect(screen.getByTestId(`config-tab-${runType}`)).toBeInTheDocument());
+  fireEvent.click(screen.getByTestId(`config-tab-${runType}`));
+  await waitFor(() => expect(screen.getByTestId(`switch-${runType}-${model}`)).toBeInTheDocument());
+  fireEvent.click(screen.getByTestId(`switch-${runType}-${model}`));
+}
+
 describe('ModelSelectionView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -290,8 +298,8 @@ describe('ModelSelectionView', () => {
 
     expect(screen.getByTestId('config-tab-AURORA_EVALUATION')).toHaveClass('text-on');
     // The tab buttons and the model switches are 44px tap targets on a phone.
-    expect(screen.getByTestId('config-tab-AURORA_EVALUATION')).toHaveClass('max-[639px]:min-h-11');
-    expect(screen.getByTestId('switch-AURORA_EVALUATION-SONNET')).toHaveClass('max-[639px]:min-h-11');
+    expect(screen.getByTestId('config-tab-AURORA_EVALUATION')).toHaveClass('phone:min-h-11');
+    expect(screen.getByTestId('switch-AURORA_EVALUATION-SONNET')).toHaveClass('phone:min-h-11');
     expect(screen.getByTestId('cost-table')).toBeInTheDocument();
     expect(screen.getByTestId('cost-table-summary')).toHaveTextContent(
       '2.3 runs a day, 1 call per run, last 30 days',
@@ -378,17 +386,7 @@ describe('ModelSelectionView', () => {
 
     render(<ModelSelectionView />);
 
-    await waitFor(() => {
-      expect(screen.getByTestId('config-tab-AURORA_EVALUATION')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByTestId('config-tab-AURORA_EVALUATION'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('switch-AURORA_EVALUATION-SONNET')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-SONNET'));
+    await pressSwitch('AURORA_EVALUATION', 'SONNET');
 
     await waitFor(() => {
       expect(setActiveModel).toHaveBeenCalledWith('AURORA_EVALUATION', 'SONNET');
@@ -898,17 +896,7 @@ describe('ModelSelectionView', () => {
 
     render(<ModelSelectionView />);
 
-    await waitFor(() => {
-      expect(screen.getByTestId('config-tab-BATCH_NEAR_TERM')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByTestId('config-tab-BATCH_NEAR_TERM'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('switch-BATCH_NEAR_TERM-HAIKU')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByTestId('switch-BATCH_NEAR_TERM-HAIKU'));
+    await pressSwitch('BATCH_NEAR_TERM', 'HAIKU');
 
     await waitFor(() => {
       expect(setActiveModel).toHaveBeenCalledWith('BATCH_NEAR_TERM', 'HAIKU');

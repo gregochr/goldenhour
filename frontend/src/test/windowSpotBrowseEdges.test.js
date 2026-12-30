@@ -4,6 +4,7 @@ import {
   ANY_TYPE_ID,
   browseEmptyLine,
   browseSpots,
+  isWidened,
   spotTypes,
 } from '../utils/windowSpotBrowse.js';
 
@@ -140,5 +141,13 @@ describe('browseEmptyLine — only suggests a way out of a filter that is actual
     ];
     expect(browseEmptyLine({ ...args, limitMinutes: 45, ratingFloorId: '5', typeId: 'LANDSCAPE' }))
       .toBe('Nothing matches — widen the reach, drop the rating floor or clear the type.');
+  });
+});
+
+describe('isWidened with ids the bar does not offer', () => {
+  it('reads them as no limit and no floor, so nothing is widened', () => {
+    expect(isWidened({
+      tierId: 'no-such', barTierId: 'no-such', ratingFloorId: 'no-such', barFloorId: 'no-such',
+    })).toBe(false);
   });
 });

@@ -50,7 +50,7 @@ never carries a verdict. (Sub-region *verdicts* would need the unbuilt R1 measur
 
 | Region | Sub-region | Locations |
 |---|---|---|
-| Northumberland & Tyneside | Berwick & Holy Island | 12 |
+| Northumberland & Tyneside | Berwick & Holy Island | 13 *(12 as seeded; V248 split Berwick into two)* |
 | | Bamburgh to Howick | 13 |
 | | Alnwick & the Coquet Coast | 7 |
 | | Druridge Bay to Tynemouth | 14 |
@@ -373,7 +373,8 @@ is later. Tested on a fixed `Clock`, including a BST midnight (`UserSubRegionSer
 - *Limit words* (one to ten) apply to the suggestion line only; the intro keeps digits.
 - *Toasts* are a small portalled status line (`SubRegionToast`); the app has no toast system. A failed save is an
   inline alert, and the picker stays open for a retry. On 409 `SUB_REGIONS_LOCKED` the dialog closes, the state is
-  read again, and the status line states the date.
+  read again, and the status line states the date. Any other 409 (a concurrent change) reads the state again and
+  keeps the picker open with the reader's unsaved picks, saying to check and save again, while there is something of theirs to save (it differs from what is held, is offered and fits the limit, and this was not a first choice).
 - *"30 days"* in the copy is the config default (`lock-days`); the server sends no lock length, so a changed config
   would need the copy revisited.
 - *Refetch after a save*: the briefing provider gains a `subRegionsVersion` prop (refetches briefing and ratings
@@ -687,7 +688,7 @@ differ, which is why V191 matches by name).
 
 **Northumberland & Tyneside**
 
-- **Berwick & Holy Island** (12): Berwick-Upon-Tweed (1), Cocklawburn Beach (3), Duddo Stone Circle (31), Emmanuel Head (7), Guile Point (208), Holy Island Causeway (8), Holy Island Harbour (5), Lindisfarne Castle (4), Lindisfarne Priory (6), Ross Sands (207), Routin Lynn (32), Spittal Beach (2)
+- **Berwick & Holy Island** (12): Berwick-Upon-Tweed (1), Cocklawburn Beach (3), Duddo Stone Circle (31), Emmanuel Head (7), Guile Point (208), Holy Island Causeway (8), Holy Island Harbour (5), Lindisfarne Castle (4), Lindisfarne Priory (6), Ross Sands (207), Routin Lynn (32), Spittal Beach (2). Since V248, (1) is Berwick Pier & Lighthouse and a new row, Berwick Bridges, makes 13
 - **Bamburgh to Howick** (13): Bamburgh Castle (10), Beadnell (11), Black Hole (15), Budle Bay (9), Cullernose Point (16), Dunstanburgh Castle (14), Embleton Bay (13), Howick Scar (17), Low Newton-by-the-Sea (12), Rumbling Kern (18), Stag Rock Lighthouse (209), Sugar Sands (19), The Bathing House, Craster (210)
 - **Alnwick & the Coquet Coast** (7): Alnmouth (20), Alnwick Castle (34), Amble (21), Edlinghham (36), Low Hauxley (22), St Cuthbert's Cross, Alnmouth (211), Warkworth Castle (35)
 - **Druridge Bay to Tynemouth** (14): Bluebell Wood, Morpeth (228), Blyth Beach (26), Bothal Weir (214), Bothal Woods (212), Cambois Beach (25), Collywell Bay (215), Cresswell Beach (23), Cullercoats (29), Newbiggin-by-the-Sea (24), Plessey Woods (227), Seaton Sluice (27), St. Mary's Lighthouse (28), The River Wansbeck, Bothal (213), Tynemouth (30)

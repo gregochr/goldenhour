@@ -20,6 +20,7 @@ import {
 } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import WindowControl from '../components/map/WindowControl.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 function solar(id, eventType, date, dayLabel, time) {
   return {
@@ -90,7 +91,7 @@ describe('WindowControl — the "is better" line', () => {
     const button = screen.getByRole('button', { name: 'Tomorrow sunrise is better' });
     expect(button).toBe(line());
     expect(button).not.toHaveAttribute('aria-label');
-    expect(button).toHaveAccessibleDescription('Worth it');
+    expect(button).toHaveAccessibleDescription(VERDICT_WORDS.WORTH_IT);
     expect(button.querySelector('[aria-hidden="true"]')).toHaveTextContent('›');
   });
 

@@ -1,5 +1,8 @@
 # Stood-down place labels on the Map tab — plan
 
+> **Superseded 2026-12-29** by `stood-down-is-poor-plan.md` C2: a ruled-out place is an ordinary Poor label that follows
+> the rating filter, and the separate label pass, its style and its cause words are gone. Kept as the record.
+
 Status: planned 2026-10-31, revised the same day after a six-lens adversarial review (placement,
 data, phone/a11y, visual/copy/roles, tests, performance/architecture). One phase, one PR.
 

@@ -123,6 +123,7 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 .ramp.ramp-night{background:linear-gradient(90deg,#3A4670,#245E80 25%,#14968A 50%,#23E3B2 75%,#C2FFEC)}
 /* Legend swatch colours (event kinds) and annotation pin positions, each named by its value. */
 .sw-tide{background:var(--tide)}
+.sw-8890c0{background:#8890C0}
 .sw-8a9ad9{background:#8a9ad9}
 .sw-8b5cf6{background:#8b5cf6}
 .sw-8e86d6{background:#8E86D6}
@@ -143,6 +144,7 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 .sw-ff9900{background:#ff9900}
 .sw-ffe923{background:#ffe923}
 .shot.phone{max-width:300px}
+#shot-map-split{max-width:440px}
 @media (max-width:639px){.ui{white-space:normal}}
 
 /* The bookmark mark (screen-spec.md D1): lilac, decorative, inline in the text. */
@@ -179,6 +181,7 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 /* The colour keys follow the theme, drawn from the app's own stops (frontend/src/utils/palette.js STOPS_LIGHT and the one
    aurora ramp). Pinned by frontend/src/test/landingGuideKeys.test.js. In light the pale ends take a hairline so they read on the page. */
 @media (prefers-color-scheme:light){
+.v.go{box-shadow:inset 0 0 0 1px var(--verdict-5)}
 .ramp{background:linear-gradient(90deg,#B3C3D5 0%,#9DB0C5 30%,#8799B1 45%,#EDB54E 50%,#EFA340 55%,#EC7322 72.5%,#DE561A 82.5%,#C43E10 100%);box-shadow:inset 0 0 0 1px var(--line-2)}
 .ramp.ramp-night{box-shadow:inset 0 0 0 1px var(--ink-3)}
 }

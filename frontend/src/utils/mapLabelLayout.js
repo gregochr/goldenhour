@@ -5,28 +5,28 @@
  * values, which is what lets each step be proven on its own.
  *
  * <p>Three groups: the frame a paint builds (`buildLabelFrame`), the DOM order and box styles the render
- * reads, and the words and attributes of each label kind (chip, pick, region, stood place, tooltip).
+ * reads, and the words and attributes of each label kind (chip, pick, region, tooltip).
  */
 
 import { RING_MIN_PX, RING_TIERS } from './reachRings.js';
+import { compareText } from './compareText.js';
+import { isNightType } from './askNights.js';
+import { ratingFace } from './ratingFace.js';
 import {
-  chipBudget, chipCandidates, fallbackChipSpots, hasRatedBadge, homeLabelItems, regionLabelItems,
-  ringLabelItems, selectedBigSeasFirst, standDownRegionItems, stoodPlaceCandidates, verdictWord,
-  withoutBigSeasDuplicates, withStandDownLabels, NO_BIG_SEAS_CHIPS, REGION_TINY_FRAME_WIDTH,
+  chipCandidates, fallbackChipSpots, hasRatedBadge, homeLabelItems, regionLabelItems,
+  ringLabelItems, selectedBigSeasFirst, verdictWord,
+  withoutBigSeasDuplicates, NO_BIG_SEAS_CHIPS, REGION_TINY_FRAME_WIDTH,
 } from './mapLabels.js';
-import { heatSpotKey } from './heatSpots.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { badgeAccessibleClause } from './outcomeRatingJoin.js';
 import { tideAccessibleClause, tideTierHeading } from './mapTideFit.js';
-import { stoodPlaceCauseWord } from './standDown.js';
+import { RULED_OUT_FACE } from './standDown.js';
 import { isMultiRank, ranksOf } from './askPickChip.js';
 import { NOT_IN_WARNING_WORDS, regionHasSevereWarning } from './warningLens.js';
 
-/** No stood-down region labels: one stable identity, so the default never repaints the pass. */
-const NO_STAND_REGIONS = [];
 
-/** No stood-down places: one stable identity, so the default never repaints the pass. */
-const NO_STOOD_PLACES = Object.freeze([]);
+/** No ruled-out places: one stable identity, so the default never repaints the pass. */
+const NO_RULED_OUT = Object.freeze([]);
 const NO_MARK_ONLY_SPOTS = Object.freeze([]);
 
 /**
@@ -59,7 +59,7 @@ export const PICK_DOT_PX = 25;
  */
 export function labelProps(props) {
   const defaults = {
-    standRegions: NO_STAND_REGIONS,
+    ruledOutSpots: NO_RULED_OUT,
     homeCoords: null,
     rings: false,
     reachMeasured: false,
@@ -72,10 +72,10 @@ export function labelProps(props) {
     omitUnrated: false,
     bigSeasChips: NO_BIG_SEAS_CHIPS,
     regionPicks: null,
-    stoodPlaces: NO_STOOD_PLACES,
     markOnlySpots: NO_MARK_ONLY_SPOTS,
     warnCovered: null,
     warnRegions: null,
+    plannedNames: null,
   };
   const filled = { ...props };
   for (const [key, value] of Object.entries(defaults)) {
@@ -93,6 +93,11 @@ export function labelProps(props) {
  */
 export function favouritesStarKey(favourites) {
   return favourites.status === 'ready' ? [...favourites.placeIds].sort((a, b) => a - b).join(',') : '';
+}
+
+/** The planned names as a repaint key: the Set is new on every render, its content is not. */
+export function plannedNamesKey(plannedNames) {
+  return plannedNames ? [...plannedNames].sort(compareText).join('|') : '';
 }
 
 /**
@@ -310,33 +315,15 @@ function chipLists(args) {
 }
 
 /**
- * The stood-down places this paint names (stood-down-place-labels-plan.md §3): the in-view pool (minus
- * marked places) sliced to the budget is what counts; places outside the slice do not spend it.
- *
- * @param {object} args the lists and view state the stood places are chosen against
- * @returns {Array<{place: object, x: number, y: number}>} projected stood places
+ * The pool a region's name label is built over: the filtered places (never one a topic mark APPENDED, so a label and
+ * the hottest-region pick read what the reader's filters left) and every ruled-out place the filters hid, so a wholly
+ * ruled-out region keeps its name, and the warnings it carries (stood-down-is-poor-plan.md C2).
  */
-function stoodList(args) {
-  const {
-    pool, inViewNames, chips, fallbackChips, bigSeasChips, zoom, getBounds, stoodPlaces, selectedName, warnCovered,
-    project,
-  } = args;
-  const inViewPool = inViewNames ? pool.filter((s) => inViewNames.has(s.name)) : pool;
-  const budgetedChipCount = Math.min(inViewPool.filter((s) => !s.topicMarks && !s.warnIn).length, chipBudget(zoom));
-  const takenKeys = new Set([
-    ...chips.map(({ spot }) => heatSpotKey(spot)),
-    ...fallbackChips.map(({ spot }) => heatSpotKey(spot)),
-    ...bigSeasChips.map((it) => `#${it.locationId}`),
-  ]);
-  return projected(stoodPlaceCandidates({
-    stoodPlaces,
-    zoom,
-    bounds: getBounds ? getBounds() : null,
-    takenKeys,
-    budgetLeft: Math.max(0, chipBudget(zoom) - budgetedChipCount),
-    selectedName,
-    warnNames: warnCovered,
-  }), project, 'place');
+function regionPoolOf(spots, ruledOutSpots) {
+  const pool = spots.filter((s) => !s.topicMarkAdded);
+  if (ruledOutSpots.length === 0) return pool;
+  const named = new Set(pool.map((s) => s.name));
+  return [...pool, ...ruledOutSpots.filter((s) => !named.has(s.name))];
 }
 
 /**
@@ -350,8 +337,8 @@ function stoodList(args) {
  */
 export function buildLabelFrame(input) {
   const {
-    width, height, zoom, spots, selectedName, bigSeasChips, standRegions, homeCoords, rings, reachMeasured,
-    toPoint, getBounds, pxPerKm, stoodPlaces, warnCovered, markOnlySpots = NO_MARK_ONLY_SPOTS,
+    width, height, zoom, spots, selectedName, bigSeasChips, ruledOutSpots = NO_RULED_OUT, homeCoords, rings, reachMeasured,
+    toPoint, getBounds, pxPerKm, markOnlySpots = NO_MARK_ONLY_SPOTS,
   } = input;
   const project = (spot) => {
     const p = toPoint([spot.lat, spot.lng]);
@@ -369,27 +356,17 @@ export function buildLabelFrame(input) {
   const { chips, fallbackChips } = chipLists({
     pool, spots, inViewNames, inViewAll, zoom, selectedName, bigSeasChips, project,
   });
-  const stood = stoodList({
-    pool, inViewNames, chips, fallbackChips, bigSeasChips, zoom, getBounds, stoodPlaces, selectedName, warnCovered,
-    project,
-  });
   return {
     width,
     height,
     home,
-    // A qualified stood-down region's label replaces its ordinary one (big-seas plan F3). Not the places a
-    // topic mark APPENDED: a region's label and its hottest-region pick read the pool the reader's filters left.
-    regionItems: withStandDownLabels(
-      regionLabelItems(spots.filter((s) => !s.topicMarkAdded), project, zoom),
-      standDownRegionItems(standRegions, project, zoom),
-    ),
+    regionItems: regionLabelItems(regionPoolOf(spots, ruledOutSpots), project, zoom),
     ringItems: ringsActive ? ringLabelItems({
       homePoint: home, zoom, ringsWithRadius, frameHeight: height, reachMeasured, formatDuration: formatDriveDuration,
     }) : [],
     homeItems: home ? homeLabelItems(home, zoom) : [],
     chips,
     fallbackChips,
-    stood,
     // The marked places in view, chip or not: the placement pass decides which of them get badges alone.
     marked: markedInView(markedAll, inViewAll, project),
     bigSeasItems: selectedBigSeasFirst(bigSeasChips, selectedName).map((it) => {
@@ -456,20 +433,32 @@ export function warnName(label, name, warnCovered) {
   return warnOf(warnCovered, name) === 'out' ? `${label}, ${NOT_IN_WARNING_WORDS}` : label;
 }
 
+/** A chip's name with its rating's words straight after it, or "Poor" for a ruled-out place, else the name alone. */
+function spokenName(spot, {
+  hasRating, ruledOut, words, eventType,
+}) {
+  if (ruledOut) return `${spot.name}, ${RULED_OUT_FACE.word}`;
+  if (!hasRating) return spot.oneLight ? `${spot.name}, ${spot.oneLight.toLowerCase()}` : spot.name;
+  return `${spot.name}, ${words ? ratingFace(spot.rating, true, eventType).spoken : `${spot.rating} star`}`;
+}
+
 /**
  * The attributes of an ordinary location chip and the words a screen reader hears for it.
  *
  * @param {object} args {@code spot}, the selection, whether an answer's picks are on the map, the warning
- *   lens set, and whether the reader bookmarked the place
+ *   lens set, whether the reader bookmarked the place, {@code words} (the window speaks words) and its
+ *   {@code eventType}
  * @returns {object} {@code hasRating}, {@code outside}, {@code tideTier}, {@code ariaLabel} and the
  *   {@code data-*} values
  */
 export function placeChipModel(args) {
   const {
-    spot, selectedName, askActive, warnCovered, bookmarked,
+    spot, selectedName, askActive, warnCovered, bookmarked, planned, words, eventType,
   } = args;
   const hasRating = Number.isFinite(spot.rating);
-  // Outside the reader's sub-regions (the server's `gated`, S5a): a grey dot and the name, no star.
+  // Ruled out by the weather: the Poor label, with no rating behind it (stood-down-is-poor-plan.md C2).
+  const ruledOut = !hasRating && spot.ruledOut === true;
+  // Outside the reader's sub-regions (the server's `gated`, S5a): a small cross and the name, no star.
   const outside = spot.gated === true;
   // The served PREFERENCE-axis tier; null for "not a coastal slot with a served tide state".
   const tideTier = spot.tideTier ?? null;
@@ -477,12 +466,17 @@ export function placeChipModel(args) {
   const base = outside
     ? `${spot.name}, ${OUTSIDE_PICKS_WORDS}`
     : [
-      hasRating ? `${spot.name}, ${spot.rating} star` : spot.name,
+      // The word sits straight after the name, where the visible label ends (label in name, WCAG 2.5.3).
+      spokenName(spot, {
+        hasRating, ruledOut, words, eventType,
+      }),
       tideAccessibleClause(tideTier, spot.tideShortfall, spot.tideState, spot.tideTimed),
       bookmarked ? 'bookmarked' : null,
+      planned ? 'in your plan' : null,
     ].filter(Boolean).join(', ') + (hasRatedBadge(spot) ? badgeAccessibleClause(spot.myRating) : '');
   return {
     hasRating,
+    ruledOut,
     outside,
     tideTier,
     ariaLabel: warnName(withTopicNames(base, spot.topicMarks), spot.name, warnCovered),
@@ -537,18 +531,6 @@ export function aloneBadgeModel(args) {
 }
 
 /**
- * The words on a stood-down place's label: the cause is dropped on a tiny frame or when none is known.
- *
- * @param {{reason: ?string}} place the stood place
- * @param {boolean} tiny whether the frame is tiny
- * @returns {string} the label text
- */
-export function stoodLabelText(place, tiny) {
-  const cause = stoodPlaceCauseWord(place.reason);
-  return tiny || cause == null ? 'stood down' : `stood down · ${cause}`;
-}
-
-/**
  * The warnings that cover places in a region (WG1), or null.
  *
  * @param {?Map<string, Array<object>>} warnRegions the lines per region name
@@ -571,41 +553,52 @@ export function regionLabelModel(item, view) {
   const warned = warns != null && warns.length > 0;
   return {
     warned,
-    className: item.standDown ? 'wf-maplab-region wf-maplab-standdown' : 'wf-maplab-region',
+    className: 'wf-maplab-region',
     // An Amber or Red warning stands the "hottest region" ink down: a brighter label must not read as approval.
     dataHot: item.hot && !(warned && regionHasSevereWarning(warns)) ? 'true' : undefined,
     dataTiny: tiny ? 'true' : undefined,
-    dataStandDown: item.standDown || undefined,
-    dataPicks: !item.standDown && regionPicks ? 'true' : undefined,
+    dataPicks: regionPicks ? 'true' : undefined,
     dataWarn: warned ? 'true' : undefined,
   };
 }
 
-/**
- * The tooltip's second line: the event, then the place's rating word, or "Outside your sub-regions".
- *
- * @param {object} hover the hovered spot
- * @param {string} eventLabel the active event's label
- * @returns {string} the line
- */
-export function tipRatingLine(hover, eventLabel) {
-  if (hover.gated === true) return [eventLabel, 'Outside your sub-regions'].filter(Boolean).join(' · ');
-  return [eventLabel, Number.isFinite(hover.rating)
-    ? `${hover.rating}★ ${verdictWord(hover.rating) ?? ''}`.trim() : null]
-    .filter(Boolean).join(' · ');
+/** A hovered place's rating: its word, or on a past window its stars with the word for that number. */
+function tipRating(rating, words, eventType) {
+  if (!Number.isFinite(rating)) return null;
+  return words ? ratingFace(rating, true, eventType).spoken : `${rating}★ ${verdictWord(rating)}`;
 }
 
 /**
- * The tooltip's third line: region, drive time and sky class.
+ * The tooltip's second line: the event, then the place's rating, "Sunrise only"/"Sunset only", or
+ * "Outside your sub-regions".
  *
  * @param {object} hover the hovered spot
+ * @param {string} eventLabel the active event's label
+ * @param {boolean} words whether the window speaks words
+ * @param {?string} [eventType] the window's kind
  * @returns {string} the line
  */
-export function tipPlaceLine(hover) {
+export function tipRatingLine(hover, eventLabel, words, eventType) {
+  const rated = hover.ruledOut && !Number.isFinite(hover.rating)
+    ? RULED_OUT_FACE.word : tipRating(hover.rating, words, eventType);
+  const said = hover.gated === true ? 'Outside your sub-regions' : rated ?? hover.oneLight;
+  return [eventLabel, said].filter(Boolean).join(' · ');
+}
+
+/**
+ * The tooltip's third line: region, drive time and, on an astro or aurora window only, the place's Bortle
+ * class as "Dark sky N" (the side panel's wording). On any other window, or with no window kind, the class
+ * is left out: a bare sky number beside a sunrise or sunset rating reads as a forecast score.
+ *
+ * @param {object} hover the hovered spot
+ * @param {?string} [eventType] the window's kind
+ * @returns {string} the line, empty when there is nothing to say
+ */
+export function tipPlaceLine(hover, eventType) {
   return [
     hover.rid,
     Number.isFinite(hover.driveMinutes) ? formatDriveDuration(hover.driveMinutes) : null,
-    hover.bortleClass != null ? `sky ${hover.bortleClass}` : null,
+    isNightType(eventType) && hover.bortleClass != null ? `Dark sky ${hover.bortleClass}` : null,
   ].filter(Boolean).join(' · ');
 }
 

@@ -32,7 +32,9 @@
         "fierySky" : 62,
         "goldenHour" : 71,
         "nearestTide" : "HW 06:42",
-        "tideGood" : true
+        "tideGood" : true,
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       }, {
         "locationId" : 2,
         "name" : "Alnmouth",
@@ -49,7 +51,9 @@
         "fierySky" : null,
         "goldenHour" : null,
         "nearestTide" : null,
-        "tideGood" : false
+        "tideGood" : false,
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       }, {
         "locationId" : 3,
         "name" : "Wood",
@@ -66,7 +70,9 @@
         "fierySky" : null,
         "goldenHour" : null,
         "nearestTide" : null,
-        "tideGood" : false
+        "tideGood" : false,
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       }, {
         "locationId" : 4,
         "name" : "Cragside",
@@ -83,7 +89,9 @@
         "fierySky" : null,
         "goldenHour" : null,
         "nearestTide" : null,
-        "tideGood" : false
+        "tideGood" : false,
+        "solarEventTime" : "2026-10-05T18:00:00",
+        "ruledOutByWeather" : false
       } ],
       "coverageReason" : null
     } ]

@@ -217,12 +217,15 @@ function inlineRows(job) {
 }
 
 /**
- * The switch between a fixed time and a sun-relative one, offered for a forecast cycle job while no editor is open. A
- * job that is off cannot switch, and one on a cron needs its preview entry first.
+ * The switch between a fixed time and a sun-relative one, offered while no editor is open: back to a fixed time for any
+ * sun-relative job, and to sun-relative for a forecast cycle job. A job that is off cannot switch, and one on a cron
+ * needs its preview entry first.
  */
 function SwitchButton({ job, editing, preview, previewFailed, onSwitch }) {
   const isCron = job.scheduleType === SCHEDULE_CRON;
-  if (!isForecastCycleJob(job.jobKey) || !(isCron || job.scheduleType === SCHEDULE_SOLAR) || editing) return null;
+  const isSolar = job.scheduleType === SCHEDULE_SOLAR;
+  // Any sun-relative job can go back to its cron; only the forecast cycles are offered the way in.
+  if (!(isSolar || (isCron && isForecastCycleJob(job.jobKey))) || editing) return null;
   const previewEntry = preview?.jobs?.find((p) => p.jobKey === job.jobKey) ?? null;
   return (
     <button
@@ -268,8 +271,8 @@ LateFailure.propTypes = {
 /**
  * The panel's Schedule section: the rule in words, the fallback cron of a sun-relative job, the next fire, an Edit that
  * swaps in {@code SolarEditForm}, the cron times editor (daily and weekly clock crons), the fixed-delay presets or, for
- * any other cron, the raw cron field, and (for a forecast cycle job) the switch between a
- * fixed time and a sun-relative one.
+ * any other cron, the raw cron field, and the switch between a fixed time and a
+ * sun-relative one ({@code SwitchButton} says for which jobs).
  *
  * <p>⚠️ A job that is off in config shows no Edit and cannot be switched. A sun-relative job's editor never sends a fixed
  * delay (see {@code SolarEditForm}); an unrecognised schedule type can be neither edited nor switched, and says so.

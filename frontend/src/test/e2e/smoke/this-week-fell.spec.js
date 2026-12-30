@@ -16,7 +16,7 @@ test.describe('Phone, 390', () => {
     const drive = page.getByTestId('window-first-lens-tiers-trigger');
     const rating = page.getByTestId('window-first-lens-floors-trigger');
     await expect(drive).toBeVisible();
-    await expect(rating).toHaveText('Any rating');
+    await expect(rating).toHaveText('Any');
     const [d, r] = [await drive.boundingBox(), await rating.boundingBox()];
     expect(Math.abs(d.y - r.y), 'on the same row').toBeLessThan(4);
     expect(d.height, 'a 24px WCAG 2.5.8 target at least').toBeGreaterThanOrEqual(24);
@@ -32,7 +32,7 @@ test.describe('Phone, 390', () => {
     await expect(page.getByTestId('window-first-lens-floors')).toBeVisible();
     await page.getByTestId('window-first-lens-floors-option').nth(1).click();
     await expect(page.getByTestId('window-first-lens-floors')).toHaveCount(0);
-    await expect(rating).toHaveText('3★+');
+    await expect(rating).toHaveText('Maybe and up');
     await expect(rating).toBeFocused();
 
     await rating.click();

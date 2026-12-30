@@ -36,7 +36,7 @@ export const pickCardShape = PropTypes.shape({
   targetType: PropTypes.string.isRequired,
   dayWord: PropTypes.string.isRequired,
   eventTime: PropTypes.string,
-  // Null on a night card: a night has no verdict word (the kind and the stars stand in its place).
+  // Null on a night card: a night has no verdict word (the kind and each kind's rating stand in its place).
   verdict: PropTypes.string,
   verdictLabel: PropTypes.string,
   rating: PropTypes.number,

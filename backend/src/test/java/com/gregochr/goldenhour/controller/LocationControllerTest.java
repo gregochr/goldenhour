@@ -69,6 +69,34 @@ class LocationControllerTest extends AbstractControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("the stored surface height is in neither the roster nor a saved-location response")
+    void surfaceHeightIsNeverServed() throws Exception {
+        LocationEntity entity = buildEntity(1L, "Ambleside", 54.43, -2.96);
+        entity.setSurfaceHeightMetres(94.6);
+        entity.setSurfaceHeightLat(54.43);
+        entity.setSurfaceHeightLon(-2.96);
+        when(locationService.findAll()).thenReturn(List.of(entity));
+        when(locationService.add(argThat(request -> request != null && "Ambleside".equals(request.name())
+                && request.lat() == 54.43 && request.lon() == -2.96))).thenReturn(entity);
+
+        mockMvc.perform(get("/api/locations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Ambleside"))
+                .andExpect(jsonPath("$[0].surfaceHeightMetres").doesNotExist())
+                .andExpect(jsonPath("$[0].surfaceHeightLat").doesNotExist())
+                .andExpect(jsonPath("$[0].surfaceHeightLon").doesNotExist());
+        mockMvc.perform(post("/api/locations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Ambleside\",\"lat\":54.43,\"lon\":-2.96}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Ambleside"))
+                .andExpect(jsonPath("$.surfaceHeightMetres").doesNotExist())
+                .andExpect(jsonPath("$.surfaceHeightLat").doesNotExist())
+                .andExpect(jsonPath("$.surfaceHeightLon").doesNotExist());
+    }
+
+    @Test
     @WithMockUser
     @DisplayName("GET /api/locations returns 200 with empty list when no locations exist")
     void getLocations_noLocations_returnsEmptyList() throws Exception {
@@ -740,5 +768,91 @@ class LocationControllerTest extends AbstractControllerTest {
                 .lon(lon)
                 .createdAt(LocalDateTime.of(2026, 2, 22, 12, 0))
                 .build();
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("GET /api/locations serves each place's walk and other parking spots, and an empty list without any")
+    void getLocations_servesParkingSpots() throws Exception {
+        LocationEntity head = buildEntity(1L, "Example Head", 55.0, -1.5);
+        head.setDrivePointWalkMinutes(30);
+        when(locationService.findAll()).thenReturn(List.of(head, buildEntity(2L, "Example Sands", 55.1, -1.5)));
+        when(parkingSpotService.byLocation()).thenReturn(java.util.Map.of(1L, List.of(
+                new com.gregochr.goldenhour.model.ParkingSpot("Example Bay", 55.01, -1.5, "When full", 8))));
+
+        mockMvc.perform(get("/api/locations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].drivePointWalkMinutes").value(30))
+                .andExpect(jsonPath("$[0].parkingSpots[0].name").value("Example Bay"))
+                .andExpect(jsonPath("$[0].parkingSpots[0].lat").value(55.01))
+                .andExpect(jsonPath("$[0].parkingSpots[0].whenToUse").value("When full"))
+                .andExpect(jsonPath("$[0].parkingSpots[0].walkMinutes").value(8))
+                .andExpect(jsonPath("$[1].drivePointWalkMinutes").value(nullValue()))
+                .andExpect(jsonPath("$[1].parkingSpots.length()").value(0));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("PUT /api/locations/{id} answers a refused spot with its row, for a road (422) or a rule (400)")
+    void updateLocation_refusedSpot_carriesItsRow() throws Exception {
+        org.mockito.Mockito.doThrow(new com.gregochr.goldenhour.exception.NoRoadRouteException("No route.", 1))
+                .when(routabilityGuard).requireRoutableOnUpdate(eq(1L),
+                        argThat((UpdateLocationRequest r) -> r != null && r.parkingSpots() != null));
+        when(locationService.update(eq(2L), argThat((UpdateLocationRequest r) -> r != null)))
+                .thenThrow(new com.gregochr.goldenhour.exception.InvalidParkingSpotException("Too far.", 0));
+        String body = "{\"parkingSpots\":[{\"name\":\"Example Bay\",\"lat\":55.0,\"lon\":-1.5}]}";
+
+        mockMvc.perform(put("/api/locations/1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("NO_ROAD_ROUTE"))
+                .andExpect(jsonPath("$.field").value("parkingSpot"))
+                .andExpect(jsonPath("$.spotIndex").value(1));
+        mockMvc.perform(put("/api/locations/2").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Too far."))
+                .andExpect(jsonPath("$.field").value("parkingSpot"))
+                .andExpect(jsonPath("$.spotIndex").value(0));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("PUT /api/locations/{id} says a drive point too far from the pin belongs to the drive point (400)")
+    void updateLocation_farDrivePoint_namesTheDrivePoint() throws Exception {
+        org.mockito.Mockito.doAnswer(call -> {
+            new com.gregochr.goldenhour.model.DrivePoint("Example village", 57.0, -1.5)
+                    .requireWithinRangeOf(55.0, -1.5);
+            return null;
+        }).when(routabilityGuard).requireRoutableOnUpdate(eq(3L), argThat((UpdateLocationRequest r) -> r != null));
+
+        mockMvc.perform(put("/api/locations/3").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("The drive point must be within 25 km of the location"))
+                .andExpect(jsonPath("$.field").value("drivePoint"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("The service's own refusals: a far drive point names its field, on POST too; any other does not")
+    void addLocation_serviceRefusals_onlyTheFarDrivePointNamesAField() throws Exception {
+        when(locationService.add(argThat((AddLocationRequest r) -> r != null && "Far".equals(r.name()))))
+                .thenThrow(new com.gregochr.goldenhour.exception.DrivePointTooFarException(
+                        "The drive point must be within 25 km of the location"));
+        when(locationService.add(argThat((AddLocationRequest r) -> r != null && "Taken".equals(r.name()))))
+                .thenThrow(new IllegalArgumentException("Taken already."));
+        when(locationService.update(eq(4L), argThat((UpdateLocationRequest r) -> r != null)))
+                .thenThrow(new IllegalArgumentException("Taken already."));
+
+        mockMvc.perform(post("/api/locations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Far\",\"lat\":55.0,\"lon\":-1.5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("drivePoint"));
+        mockMvc.perform(post("/api/locations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Taken\",\"lat\":55.0,\"lon\":-1.5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Taken already."))
+                .andExpect(jsonPath("$.field").doesNotExist());
+        mockMvc.perform(put("/api/locations/4").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").doesNotExist());
     }
 }

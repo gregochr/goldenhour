@@ -170,15 +170,15 @@ final class StubSpotsScript {
         String places = rated + " rated " + (rated == 1 ? "place" : "places");
         if (gameOn == 0) {
             return "Nothing worth going out for " + area + ": of " + places
-                    + " none is 4★ or better.";
+                    + " none is " + AskVerdictWords.WORTH_IT + ".";
         }
         String verb = gameOn == 1 ? " is" : " are";
         if (100 * gameOn / rated < STUB_BROADLY_GAME_ON_PCT) {
             return "Not a window to go out for " + area + ": of " + places + ", " + gameOn + verb
-                    + " 4★ or better.";
+                    + " " + AskVerdictWords.WORTH_IT + ".";
         }
         return "Broadly worth going " + area + ": " + gameOn + " of " + places
-                + (gameOn == 1 ? " is" : " are") + " 4★ or better.";
+                + verb + " " + AskVerdictWords.WORTH_IT + ".";
     }
 
     private static String spotsSummary(List<SpotInfo> chosen, List<AskSnapshot.Spread> spreads,
@@ -197,12 +197,12 @@ final class StubSpotsScript {
                     : " " + spotsSummary(chosen, List.of(), today));
         }
         if (chosen.isEmpty()) {
-            return "No spot in scope is rated 3★ or better in the current forecast.";
+            return "No spot in scope is rated " + AskVerdictWords.MAYBE + " or better in the current forecast.";
         }
         SpotInfo top = chosen.getFirst();
         StringBuilder summary = new StringBuilder(top.name()).append(" at ")
-                .append(windowWords(top.windowId(), today)).append(" looks strongest at ")
-                .append(top.rating()).append('★');
+                .append(windowWords(top.windowId(), today)).append(" looks strongest, rated ")
+                .append(AskVerdictWords.phrase(top.rating()));
         if (chosen.size() > 1) {
             summary.append(", followed by ").append(chosen.get(1).name());
             if (chosen.size() > 2) {
@@ -220,7 +220,7 @@ final class StubSpotsScript {
      * @return the reason
      */
     static String why(SpotInfo spot, LocalDate today) {
-        StringBuilder why = new StringBuilder("Rated ").append(spot.rating()).append("★ for ")
+        StringBuilder why = new StringBuilder("Rated ").append(AskVerdictWords.phrase(spot.rating())).append(" for ")
                 .append(windowWords(spot.windowId(), today)).append('.');
         if (Boolean.TRUE.equals(spot.tideAligned())) {
             why.append(" The tide suits it.");

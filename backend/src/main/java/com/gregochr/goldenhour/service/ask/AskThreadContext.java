@@ -277,8 +277,13 @@ final class AskThreadContext {
         StringBuilder line = new StringBuilder(spot.name()).append(" (").append(spot.region()).append(") · ")
                 .append("locationId ").append(spot.locationId()).append(" · windowId ").append(spot.windowId())
                 .append(" · ").append(AskTools.dayWord(c.window().date(), snapshot.today())).append(' ')
-                .append(c.window().targetType().name().toLowerCase(Locale.ROOT))
-                .append(" · ").append(spot.rating()).append('★');
+                .append(c.window().targetType().name().toLowerCase(Locale.ROOT));
+        if (spot.time() != null) {
+            // The place's own time, so a follow-up about an earlier pick never borrows the window's earliest one.
+            line.append(" at ").append(spot.time());
+        }
+        // A bare number, not a star figure: the answer is written in words and a ★ here would be echoed.
+        line.append(" · rated ").append(spot.rating());
         appendSolarFigures(line, spot);
         return line.toString();
     }
@@ -327,8 +332,9 @@ final class AskThreadContext {
                 .append("locationId ").append(spot.locationId()).append(" · windowId ").append(night.id())
                 .append(" · ").append(night.date().equals(snapshot.nights().tonight()) ? "tonight"
                         : "tomorrow night")
-                .append(' ').append(night.kind().name().toLowerCase(Locale.ROOT)).append(" · ")
-                .append(AskSnapshot.nightRating(night.kind(), spot)).append('★');
+                .append(' ').append(night.kind().name().toLowerCase(Locale.ROOT))
+                // A bare number, as the solar line has it: the answer is written in words.
+                .append(" · rated ").append(AskSnapshot.nightRating(night.kind(), spot));
         if (spot.bortleClass() != null) {
             line.append(" · Bortle ").append(spot.bortleClass());
         }

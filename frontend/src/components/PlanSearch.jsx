@@ -7,6 +7,7 @@ import SearchFoot from './search/SearchFoot.jsx';
 import SearchResults from './search/SearchResults.jsx';
 import { useSearchCursor } from '../hooks/useSearchCursor.js';
 import { useSearchGroups } from '../hooks/useSearchGroups.js';
+import { PHONE_QUERY } from '../utils/phoneLayout.js';
 
 /** The tick line counts as scrolled out of view once its bottom edge is above this line (CSS px from the viewport top). */
 const OFF_SCREEN_BELOW = 8;
@@ -71,7 +72,7 @@ function useTickLineBox() {
     // working, centred, with nothing failing — `null` is a legitimate return here, so the degrade
     // path would swallow the breakage. The anchor is the masthead's one row (Fell F5c: the tick line is gone): the
     // phone's `.wf-mast-row` or the wide `.wf-mast-wide`, always present whatever the postcode or origin state.
-    const phone = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 639px)').matches;
+    const phone = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
     const node = (phone ? document.querySelector('.wf-mast-row') : null) ?? document.querySelector('.wf-mast-wide');
     const rect = node?.getBoundingClientRect?.();
     if (!rect || rect.width <= 0) { cache.current = null; return null; }

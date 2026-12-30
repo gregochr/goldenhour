@@ -52,7 +52,7 @@ export default function AppMain({
 }) {
   const { setActiveScreen, registerCloseDialogs, registerOpenMap } = bridge;
   const { settingsOpen, openSettings, openPostcodeSettings, openHomeSettings } = settings;
-  const { homeCoords, placesHintDue, dismissPlacesHint, settlePlacesHint } = reader;
+  const { homeCoords, placesHintDue, dismissPlacesHint, settlePlacesHint, settingsPending } = reader;
   const { loading: forecastsLoading, error: forecastsError } = forecasts;
   const { visibleLocations, allDates, hasForecastData, mapOffered } = dateDomain;
   const { mapTabHandoff, setMapFindOpen, openMapTabFromPlan, openFindOnMap } = handoffs;
@@ -60,7 +60,7 @@ export default function AppMain({
   const { isAdmin, isDown, logout, rewind } = session;
   const { briefingScores, seasonalFeatures, handleEvaluationScoresChange, handleSeasonalFeaturesChange } = lifted;
   return (
-    <main className="px-4 pt-0 pb-6 sm:pt-6">
+    <main className="px-4 pt-0 pb-6 not-phone:pt-6">
       {/* isDown is passed DOWN rather than applied here: the shell's masthead carries the cog
           and Sign out, and greying the whole subtree would strand a user with no route out of a
           broken app. */}
@@ -77,6 +77,8 @@ export default function AppMain({
         <AskWhenLive rewound={Boolean(rewind)}>
           <WindowFirstShell
             placesHintDue={placesHintDue}
+            settingsPending={settingsPending}
+            placesPending={forecastsLoading}
             onDismissPlacesHint={dismissPlacesHint}
             onSettlePlacesHint={settlePlacesHint}
             onScreenChange={setActiveScreen}
@@ -167,6 +169,7 @@ AppMain.propTypes = {
   reader: PropTypes.shape({
     homeCoords: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }),
     placesHintDue: PropTypes.bool.isRequired,
+    settingsPending: PropTypes.bool,
     dismissPlacesHint: PropTypes.func.isRequired,
     settlePlacesHint: PropTypes.func.isRequired,
   }).isRequired,

@@ -7,19 +7,20 @@
 import { lookupBriefingScore } from './briefingScoreIndex.js';
 import { HIGH_WATER } from './mapEvents.js';
 import { heatSpotKey } from './heatSpots.js';
-import { standDownRegions, weatherStoodOf, windowHasEvidence } from './mapStandDown.js';
+import { weatherStoodOf, windowHasEvidence } from './mapStandDown.js';
 import { isGatedIn } from './pickScope.js';
 import { isCoastalTidalLocation } from './mapCallout.js';
 import { tierOf } from './mapTideFit.js';
 import { myRatingOf } from './outcomeRatingJoin.js';
 import { multiRankLabel } from './askPickChip.js';
+import { oneLightWord } from './locationTypes.js';
 
 /** One empty list, shared: a stable identity for "nothing here" (MapView reads it in many places). */
 export const EMPTY_POINTS = [];
 
-/** The stand-down ground when a window stood nothing down: one frozen constant, so memo consumers keep identity. */
+/** The ruled-out ground when the weather ruled nothing out: one frozen constant, so memo consumers keep identity. */
 export const NO_STAND_GROUND = Object.freeze({
-  stood: EMPTY_POINTS, regions: EMPTY_POINTS, entry: null,
+  stood: EMPTY_POINTS, entry: null,
 });
 
 // ── The rating accessor ───────────────────────────────────────────────────────────────────────────────────────
@@ -72,55 +73,39 @@ export function ratingForLocation(args) {
 // ── The stand-down ground ─────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The spot pool the stand-down ground reads, narrowed by the door's spot-set lens, and the key set the stood points
- * are held to (null when nothing narrowed the pool).
+ * The keys a ruled-out point is held to when the dark-sky pool or the door's spot-set lens narrowed the roster, or
+ * null when neither did.
  *
- * @param {object} heat the heat roster
  * @param {?Array} heatSpotPool the dark-sky narrowed pool, or null
+ * @param {object} heat the heat roster
  * @param {?Set<string>} focusLensNames the door's spot-set lens, or null
- * @returns {{pool: Array, allowed: ?Set<string>}} the pool and the allowed keys
+ * @returns {?Set<string>}
  */
-function standGroundPool(heat, heatSpotPool, focusLensNames) {
-  let pool = heatSpotPool || heat.spots || EMPTY_POINTS;
-  const lensKeys = focusLensNames
-    ? new Set(pool.filter((s) => focusLensNames.has(s.name)).map(heatSpotKey)) : null;
-  if (lensKeys) pool = pool.filter((s) => lensKeys.has(heatSpotKey(s)));
-  const allowed = heatSpotPool || lensKeys ? new Set(pool.map(heatSpotKey)) : null;
-  return { pool, allowed };
+function ruledOutGroundKeys(heatSpotPool, heat, focusLensNames) {
+  if (!heatSpotPool && !focusLensNames) return null;
+  const pool = heatSpotPool || heat.spots || EMPTY_POINTS;
+  return new Set((focusLensNames ? pool.filter((s) => focusLensNames.has(s.name)) : pool).map(heatSpotKey));
 }
 
 /**
- * The stand-down ground (big-seas plan F3): the places a window stood down FOR THE WEATHER, the rated points the
- * hatch's mask yields to, and the regions that earn a "stood down" label. SOLAR windows only, and gated on the
- * window's own evidence rather than on its best rating.
+ * The ruled-out ground (big-seas plan F3): the places a window ruled out FOR THE WEATHER, which the field blends at
+ * 1 star and the "not rated" hatch gives way to. SOLAR windows only, and gated on the window's own evidence rather
+ * than on its best rating.
  *
- * @param {object} args the mode flags, the heat roster and window, the dark-sky pool, the door's lens, and the
- *     inputs of {@code standDownRegions} ({@code regionVerdictIndex}, {@code date}, {@code eventType})
- * @returns {object} {@code {entry, stood, regions}}; {@link NO_STAND_GROUND} when nothing stood down
+ * @param {object} args the mode flags, the heat roster and window, the dark-sky pool and the door's lens
+ * @returns {object} {@code {entry, stood}}; {@link NO_STAND_GROUND} when there is no evidence to read
  */
 export function standGroundFor(args) {
   const { isAstroMode, isAuroraMode, heatOffered, heatWindow, heat, heatSpotPool, focusLensNames } = args;
   if (isAstroMode || isAuroraMode || !heatOffered || !heatWindow) return NO_STAND_GROUND;
   const entry = heat.windowStates?.get(heatWindow.key);
   if (!entry || !windowHasEvidence(entry.states)) return NO_STAND_GROUND;
-  const { pool, allowed } = standGroundPool(heat, heatSpotPool, focusLensNames);
-  // A stood point carries its join key already (`stoodPointsFor`); a rated point is joined as ever.
+  const allowed = ruledOutGroundKeys(heatSpotPool, heat, focusLensNames);
+  // A stood point carries its join key already (`stoodPointsFor`).
   const stood = allowed
     ? weatherStoodOf(entry.stood).filter((p) => allowed.has(p.key)) : weatherStoodOf(entry.stood);
   if (stood.length === 0) return { ...NO_STAND_GROUND, entry };
-  return {
-    entry,
-    stood,
-    regions: standDownRegions({
-      stood,
-      spots: pool,
-      states: entry.states,
-      served: !heatWindow.past,
-      regionVerdictIndex: args.regionVerdictIndex,
-      date: args.date,
-      targetType: args.eventType,
-    }),
-  };
+  return { entry, stood };
 }
 
 // ── One label spot ────────────────────────────────────────────────────────────────────────────────────────────
@@ -201,9 +186,13 @@ export function buildSpot(args) {
     lng: loc.lon,
     rid: loc.regionName || '',
     rating,
-    // Outside the reader's sub-regions (the server's `gated`): the chip wears a grey dot, no star, and is named so;
+    // Outside the reader's sub-regions (the server's `gated`): the chip wears a small cross, no star, and is named so;
     // absent (false) for everyone who is not shaped.
     gated: isGatedIn(args.activeStates, loc),
+    // The weather ruled this place out for the window (stood-down-is-poor-plan.md): it reads "Poor", with no rating.
+    ruledOut: args.ruledOut === true,
+    // "Sunrise only" / "Sunset only" where this place is never forecast for the light and holds nothing for it.
+    oneLight: rating == null && args.ruledOut !== true ? oneLightWord(loc, args.eventType) : null,
     bortleClass: loc.bortleClass ?? null,
     driveMinutes: args.driveMinutes,
     ...spotTideFields(loc, tide, rating, args.tideCuesOn),
@@ -252,9 +241,10 @@ function askPickFor(loc, picks, askSelectedRank) {
     rank: picks[0].rank,
     shortWindow: shown.shortWindow,
     rating: shown.rating,
-    verdict: shown.verdict,
     label: shown.label,
     selected: chosen !== undefined,
+    // The pick's own kind, not the window's on screen: it chooses the mark's colour and whether a 5 is Standout.
+    eventType: shown.eventType,
   };
   if (picks.length > 1) {
     askPick.ranks = picks.map((p) => p.rank);

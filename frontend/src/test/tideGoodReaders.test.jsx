@@ -8,7 +8,7 @@ import { buildWindowSpots } from '../utils/windowFirstSpots.js';
 import {
   matchState, nextAlignedRow, tideAccessibleClause, tideTierHeading, tierOf,
 } from '../utils/mapTideFit.js';
-import { starBreakdown } from '../utils/placeCard.js';
+import { tideReason } from '../utils/placeCard.js';
 import { bestReachLine } from '../utils/bestReachLine.js';
 import { buildSpot } from '../utils/mapViewModel.js';
 import { buildRegionLocationRows } from '../utils/mapDrilldown.js';
@@ -162,21 +162,15 @@ describe('the next-window scan', () => {
   });
 });
 
-describe('the star breakdown', () => {
-  const say = (fact, rating = 5) => starBreakdown({
-    rating, coastal: true, fact: { skyRating: 4, slotRating: rating, onTheLight: true, ...fact },
-  });
-
-  it('says on the light only for a timed tide that is on the light', () => {
-    expect(say({ aligned: true, good: true }).detail).toBe('tide on the light +1');
-    expect(say({ aligned: true, good: true, onTheLight: false }).detail).toBe('the tide it wants +1');
-    expect(say({ aligned: false, good: true }).detail).toBe('good water here +1');
+describe('the tide as the reason for the word', () => {
+  const say = (fact) => tideReason({
+    rating: 3, coastal: true, fact: { skyRating: 4, slotRating: 3, ...fact },
   });
 
   it('says badly timed only for a tide that is not good', () => {
-    expect(say({ aligned: false, good: false }, 3).detail).toBe('tide badly timed −1');
-    expect(say({ aligned: false, good: true }, 3)).toBeNull();
-    expect(say({ aligned: null, good: null }, 3)).toBeNull();
+    expect(say({ aligned: false, good: false })).toBe('Maybe · Worth it sky, tide badly timed');
+    expect(say({ aligned: false, good: true })).toBeNull();
+    expect(say({ aligned: null, good: null })).toBeNull();
   });
 });
 
@@ -191,14 +185,14 @@ describe('the Best line on the card', () => {
     const timed = best({ tideAligned: true, tideGood: true, tideState: 'HIGH' });
     expect(timed).toMatchObject({ tideGood: true, tideState: 'HIGH' });
     expect(timed.title).toBe('North East, high water — the water it wants');
-    expect(timed.spoken).toBe('best St Mary’s, 5 stars, North East, high water, right here');
+    expect(timed.spoken).toBe('Standout: St Mary’s, Worth it, North East, high water, right here');
   });
 
   it('says good water here, and draws no state, when it is good but not timed', () => {
     const line = best({ tideAligned: false, tideGood: true });
     expect(line).toMatchObject({ tideGood: true, tideState: null });
     expect(line.title).toBe('North East, good water here');
-    expect(line.spoken).toBe('best St Mary’s, 5 stars, North East, good water here');
+    expect(line.spoken).toBe('Standout: St Mary’s, Worth it, North East, good water here');
   });
 
   it('says nothing about a tide that is not good', () => {

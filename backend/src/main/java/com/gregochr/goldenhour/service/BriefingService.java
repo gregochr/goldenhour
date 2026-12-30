@@ -249,9 +249,8 @@ public class BriefingService {
      * Returns the cached daily briefing with live aurora state, live hot topics and — when
      * {@code LUNAR_ECLIPSE} admin simulation is active — a simulated eclipse sight overlaid.
      *
-     * <p>When the aurora FSM is idle, {@code buildAuroraTonight()} returns null instantly
-     * with zero overhead. When active, the 5-minute cache in the builder keeps API calls
-     * minimal.
+     * <p>When the aurora FSM is idle, {@code buildAuroraTonightCached()} returns null instantly
+     * with zero overhead. When active, it reads the weather the last build served and calls nothing.
      *
      * <p>The eclipse overlay runs on <b>every</b> call, independent of whether aurora/hot-topics
      * changed — it must, because enabling or disabling the simulation changes nothing this
@@ -404,7 +403,7 @@ public class BriefingService {
             refreshLock.lock();
         }
         try {
-            doRefreshBriefing(pipelineRunId);
+            OpenMeteoSource.BRIEFING.run(() -> doRefreshBriefing(pipelineRunId));
         } finally {
             refreshLock.unlock();
         }
@@ -425,7 +424,7 @@ public class BriefingService {
             return false;
         }
         try {
-            doRefreshBriefing(null);
+            OpenMeteoSource.BRIEFING.run(() -> doRefreshBriefing(null));
             return true;
         } finally {
             refreshLock.unlock();
@@ -474,8 +473,9 @@ public class BriefingService {
         List<BriefingDay> days = enrichedDays(pass, colourLocations, dates, jobRun);
 
         String headline = headlineGenerator.generateHeadline(days);
-        AuroraTonightSummary auroraTonight = auroraSummaryBuilder.buildAuroraTonight();
-        AuroraTomorrowSummary auroraTomorrow = auroraSummaryBuilder.buildAuroraTomorrow();
+        AuroraTonightSummary auroraTonight = auroraSummaryBuilder.buildAuroraTonight(locationWeathers);
+        AuroraTomorrowSummary auroraTomorrow =
+                auroraSummaryBuilder.buildAuroraTomorrow(locationWeathers);
 
         long totalMs = System.currentTimeMillis() - briefingStart;
         String circuit = circuitState();
@@ -632,7 +632,7 @@ public class BriefingService {
         // but only on shower-peak nights, so the meteor topic can show "clear at X of Y dark-sky
         // locations". Failure only drops that fact, never the topic.
         try {
-            meteorClarityService.refresh(dates);
+            meteorClarityService.refresh(locationWeathers, dates);
         } catch (Exception e) {
             LOG.warn("Meteor clarity refresh failed — clear-sky fact may be omitted: {}",
                     e.getMessage());

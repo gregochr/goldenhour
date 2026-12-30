@@ -103,7 +103,7 @@ class BriefingAuroraSummaryBuilderStepsTest {
         try (MockedStatic<ZonedDateTime> pinned = Mockito.mockStatic(ZonedDateTime.class,
                 Mockito.CALLS_REAL_METHODS)) {
             pinned.when(() -> ZonedDateTime.now(ZoneOffset.UTC)).thenReturn(NOW);
-            return builder.buildAuroraTonight();
+            return builder.buildAuroraTonight(List.of());
         }
     }
 

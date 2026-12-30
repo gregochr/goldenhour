@@ -67,13 +67,16 @@ class ScheduledForecastServiceTest {
     @Mock
     private TideGaugeCheckService tideGaugeCheckService;
 
+    @Mock
+    private WorldTidesRefusalAlert refusalAlert;
+
     private ScheduledForecastService scheduledForecastService;
 
     @BeforeEach
     void setUp() {
         scheduledForecastService = new ScheduledForecastService(
                 tideService, locationService, jobRunService,
-                dynamicSchedulerService, adminAlertService, tideGaugeCheckService);
+                dynamicSchedulerService, adminAlertService, tideGaugeCheckService, refusalAlert);
     }
 
     // -------------------------------------------------------------------------
@@ -546,10 +549,10 @@ class ScheduledForecastServiceTest {
         LocationEntity craster = coastalLocation("Craster");
         when(locationService.findAllEnabled()).thenReturn(List.of(alnmouth, bamburgh, craster));
         when(tideService.fetchAndStoreTideExtremesWithOutcome(alnmouth, null))
-                .thenReturn(TideFetchResult.accountRefused());
+                .thenReturn(TideFetchResult.accountRefused(402));
         when(tideService.fetchAndStoreTideExtremesWithOutcome(bamburgh, null)).thenAnswer(between);
         when(tideService.fetchAndStoreTideExtremesWithOutcome(craster, null))
-                .thenReturn(TideFetchResult.accountRefused());
+                .thenReturn(TideFetchResult.accountRefused(402));
         return refreshReport();
     }
 

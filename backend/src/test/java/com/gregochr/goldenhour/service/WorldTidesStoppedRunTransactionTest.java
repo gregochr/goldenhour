@@ -150,7 +150,7 @@ class WorldTidesStoppedRunTransactionTest {
         }
         return new ScheduledForecastService(tideService, locations, jobRunService,
                 mock(DynamicSchedulerService.class), mock(AdminAlertService.class),
-                mock(TideGaugeCheckService.class));
+                mock(TideGaugeCheckService.class), mock(WorldTidesRefusalAlert.class));
     }
 
     @Test
@@ -280,7 +280,7 @@ class WorldTidesStoppedRunTransactionTest {
 
         TideFetchResult result = tideService.fetchAndStoreTideExtremesWithOutcome(location(1), run);
 
-        assertThat(result).isEqualTo(TideFetchResult.accountRefused());
+        assertThat(result).isEqualTo(TideFetchResult.accountRefused(429));
     }
 
     @Test

@@ -4,13 +4,19 @@
  * are built below `MapView`'s early return (`utils/mapReachFacts.js`).
  */
 import { useCallback, useState } from 'react';
-import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
+import {
+  ANY_TIER_ID, reachIsMeasured, spotPassesReach, tierById,
+} from '../utils/reachLens.js';
 
 /**
- * @returns {object} {@code driveOverride}, the four per-place accessors, the drive tier and its setter, the effective
- *   filter in minutes (0 is Any) and {@code setDriveRelaxedFor}
+ * @returns {object} {@code driveOverride}, the five per-place accessors, {@code passesDrive}, the drive tier and its
+ *   setter, the effective filter in minutes (0 is Any) and {@code setDriveRelaxedFor}
+ *
+ * <p>{@code driveOff} sets the tier aside without writing it: a door whose named places must all be seen.
  */
-export function useMapReach({ heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName }) {
+export function useMapReach({
+  heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName, driveOff = false,
+}) {
   /**
    * How far a location is, from wherever the caller is planning from.
    *
@@ -77,8 +83,22 @@ export function useMapReach({ heat, reachById, reachLens, reachMeasured, driveLo
   // selection, so the reader's own tier is back the moment they look at anything else.
   const [driveRelaxedFor, setDriveRelaxedFor] = useState(null);
   const driveRelaxed = driveRelaxedFor != null && driveRelaxedFor === selectedLocationName;
-  const effectiveDriveTimeFilter = driveLocked || !driveTierMeasured || driveRelaxed
+  const effectiveDriveTimeFilter = driveLocked || !driveTierMeasured || driveRelaxed || driveOff
     ? 0 : (driveTier?.limitMinutes ?? 0);
+  /**
+   * Whether the drive tier in force leaves a place on the map: the Plan's own gate ({@code spotPassesReach}) over the
+   * reach map in force (the away origin's override, never falling back to home). Only an over-limit place and an
+   * UNROUTABLE one (for a measured reader) are dropped; a place with no drive time yet (PENDING, or missing from the
+   * map) is unknown and stays.
+   */
+  const passesDrive = useCallback((locId) => {
+    const entry = reachEntryFor(locId);
+    return spotPassesReach(
+      { driveMinutes: entry?.driveMinutes ?? null, driveStatus: entry?.driveStatus ?? null },
+      effectiveDriveTimeFilter > 0 ? effectiveDriveTimeFilter : null,
+      driveTierMeasured,
+    );
+  }, [reachEntryFor, effectiveDriveTimeFilter, driveTierMeasured]);
   /** Sets the shared tier from the popover's minutes (0 is Any). */
   const setDriveTimeFilter = useCallback((minutes) => {
     selectDriveTier(minutes > 0 ? String(minutes) : ANY_TIER_ID);
@@ -92,6 +112,13 @@ export function useMapReach({ heat, reachById, reachLens, reachMeasured, driveLo
     const entry = driveOverride ? driveOverride.get(Number(locId)) : reachById?.get(Number(locId));
     return entry?.driveTo ?? null;
   }, [driveOverride, reachById]);
+  /**
+   * The walk from that drive point, which the leave-by allows for (parking-spots-plan). Read from the SAME map as the
+   * minutes, for the same reason as {@code driveToFor}.
+   */
+  const walkMinutesFor = useCallback((locId) => (
+    (driveOverride ?? reachById)?.get(Number(locId))?.walkMinutes ?? null
+  ), [driveOverride, reachById]);
   /**
    * Straight-line miles, for the selection callout's facts row ONLY (map-tab-v2-plan.md §3 P9) —
    * `driveMinutesFor` above never carries a mile figure at all (it is minutes-only), so the callout's own {@code distanceMiles} fact reads
@@ -109,7 +136,7 @@ export function useMapReach({ heat, reachById, reachLens, reachMeasured, driveLo
   ), [driveOverride, reachById]);
 
   return {
-    driveOverride, driveMinutesFor, reachEntryFor, driveToFor, distanceMilesFor, driveTier, driveTierMeasured,
-    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
+    driveOverride, driveMinutesFor, reachEntryFor, driveToFor, walkMinutesFor, distanceMilesFor, driveTier, driveTierMeasured,
+    passesDrive, effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
   };
 }

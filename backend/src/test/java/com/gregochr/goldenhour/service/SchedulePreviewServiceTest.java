@@ -252,7 +252,7 @@ class SchedulePreviewServiceTest {
                 ScheduleType.SOLAR_OFFSET, SolarEvent.SUNSET, 240, null, null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Job 'tide_refresh' may not be switched to SOLAR_OFFSET; only the two forecast cycle "
-                        + "jobs may");
+                        + "jobs and the astro conditions job may");
     }
 
     @Test

@@ -1,57 +1,14 @@
 import {
   test, expect, loginAndWaitForForecast, openMapView, closeMapView, watchPageSettling,
 } from './fixture.js';
+import { withHome, goAway, chooseRegion } from './origin-helpers.js';
+import { LONG, almanac, mockAlmanac } from './almanac-helpers.js';
 
 /**
  * Screen spec D6 and P4 in a real browser: the lens belongs to This week (past it, at every width, it is hidden in place and
  * the page does not move), the phone masthead is one line, and the map view's header carries the window's light. jsdom has no
  * layout, so the heights here are the only place "no jump" and "one line" are actually measured.
  */
-
-/** Gives the seeded reader a home for this page only (the seed has none), so the masthead is in its steady, one-line state. */
-async function withHome(page) {
-  await page.route(/\/api\/user\/settings$/, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const response = await route.fetch();
-    return route.fulfill({ response, json: { ...(await response.json()), homePostcode: 'NE66 1NG', homePlaceName: 'Alnwick' } });
-  });
-  await page.route(/\/api\/user\/settings\/light$/, (route) => route.fulfill({
-    json: {
-      label: 'Home · NE66 1NG', shortLabel: 'NE66 1NG', civilDawn: '07:11', sunrise: '07:54', sunset: '15:52', civilDusk: '16:34'
-    },
-  }));
-}
-
-
-/**
- * Plans from a region for this page only: the seed's regions have no base town, so the regions list is given one, and the
- * away light and reach answers are stubbed (nothing else is changed). Then Find picks the region, exactly as a reader would.
- */
-async function goAway(page, baseName, regionName = 'Lake District') {
-  await page.route(/\/api\/regions$/, async (route) => {
-    const response = await route.fetch();
-    const regions = await response.json();
-    await route.fulfill({
-      response,
-      json: regions.map((r) => (r.name === regionName ? { ...r, baseName, baseLat: 54.6, baseLon: -3.13 } : r)),
-    });
-  });
-  await page.route(/\/api\/user\/settings\/light\?origin=/, (route) => route.fulfill({
-    json: { label: baseName, shortLabel: baseName, civilDawn: '07:30', sunrise: '08:09', sunset: '15:58', civilDusk: '16:37' },
-  }));
-  await page.route(/\/api\/user\/settings\/reach-verdicts\?origin=/, async (route) => {
-    const response = await route.fetch().catch(() => null);
-    if (response && response.ok()) return route.fulfill({ response });
-    return route.fulfill({ json: { origin: null, measured: false, tiers: {}, briefingVersion: null } });
-  });
-}
-
-/** Chooses {@code regionName} in Find, which moves the origin. */
-async function chooseRegion(page, regionName) {
-  await page.getByTestId('window-first-search').click();
-  await page.getByTestId('plan-search-input').fill(regionName);
-  await page.getByRole('option', { name: new RegExp(regionName) }).first().click();
-}
 
 /** Two frames, so an effect the last scroll or focus change triggered (an observer's callback, a commit) has run. */
 async function settle(page) {
@@ -79,13 +36,16 @@ function lensProbe(page) {
   });
 }
 
-/** Fails the test (skips, with the reason) if the seeded page is too short to scroll past This week. */
+/**
+ * Fails the test if the page is too short to scroll past This week. Further ahead is only as tall as its content, so the
+ * tests that call this serve a long mocked almanac (`mockAlmanac(page, LONG)`) and the room never depends on the date.
+ */
 async function requireRoomToScroll(page) {
-  const room = await page.evaluate(() => {
+  // Polled: the rows are drawn a moment after the screen is.
+  await expect.poll(() => page.evaluate(() => {
     const section = document.getElementById('wf-this-week');
     return document.documentElement.scrollHeight - window.innerHeight - (section.getBoundingClientRect().bottom + window.scrollY);
-  });
-  test.skip(room < 120, `the seeded forecast leaves only ${Math.round(room)}px below This week: not enough page to scroll past it`);
+  }), { message: 'room to scroll past This week' }).toBeGreaterThanOrEqual(120);
 }
 
 /** Scrolls (in one jump, the way a fling or the Further ahead jump does) so the end of This week is just above the viewport. */
@@ -157,6 +117,7 @@ for (const W of [360, 375, 390]) {
     test('scrolling past This week hides the lens in place, and nothing in the page moves', async ({ page }) => {
       test.setTimeout(60_000);
       const { settled } = watchPageSettling(page);
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       const lens = page.getByTestId('window-first-lens');
@@ -183,6 +144,7 @@ for (const W of [360, 375, 390]) {
     });
 
     test('the lens stays drawn under a keyboard-focused chip, and goes on the blur', async ({ page }) => {
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       // The phone's lens is two disclosure buttons (Fell F5d), not segmented chips.
       const chip = page.getByTestId('window-first-lens-tiers-trigger');
@@ -196,6 +158,7 @@ for (const W of [360, 375, 390]) {
     });
 
     test('a TAPPED chip (Android focuses it and a touch scroll never blurs it) does not hold the lens: focus moves to Further ahead', async ({ page }) => {
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       // A real pointer press: focus lands on the chip without :focus-visible.
@@ -208,6 +171,7 @@ for (const W of [360, 375, 390]) {
     });
 
     test('the real Further ahead jump lands with no lens and no gap: the section at the top, its bar and heading right there', async ({ page }) => {
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       await page.getByTestId('further-ahead-jump').click();
@@ -222,7 +186,33 @@ for (const W of [360, 375, 390]) {
       expect(heading.y, 'the heading is in the first line of the screen').toBeLessThanOrEqual(24);
     });
 
+    test('a jump pressed before the feed arrives still lands at the section top once the rows and chips are drawn', async ({ page }) => {
+      // The almanac is held until after the jump. The phone bar's chip row is its own line, so a bar that grew when the
+      // feed landed made scroll anchoring move the page, and the section's top went off the screen.
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      const body = JSON.stringify(almanac(LONG));
+      await page.route(/\/api\/almanac/, async (route) => {
+        await held;
+        await route.fulfill({ status: 200, contentType: 'application/json', body });
+      });
+      await loginAndWaitForForecast(page, 'pro');
+      await requireRoomToScroll(page);
+      await page.getByTestId('further-ahead-jump').click();
+      await expect(page.getByTestId('further-ahead-heading')).toBeFocused();
+      await expect(page.getByTestId('coming-up-loading')).toBeVisible();
+      const loadingBar = (await page.getByTestId('further-ahead-bar').boundingBox()).height;
+      release();
+      await expect(page.getByTestId('coming-up-chips')).toBeVisible();
+      await settle(page);
+      const probe = await lensProbe(page);
+      expect(Math.abs(probe.furtherViewportTop), 'the section starts at the top').toBeLessThanOrEqual(2);
+      const listedBar = (await page.getByTestId('further-ahead-bar').boundingBox()).height;
+      expect(Math.abs(listedBar - loadingBar), 'the bar does not grow when the chips arrive').toBeLessThanOrEqual(1);
+    });
+
     test('the This week jump from Further ahead lands with its heading BELOW the lens, which has come back', async ({ page }) => {
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       await page.getByTestId('further-ahead-jump').click();
@@ -253,6 +243,7 @@ for (const [name, viewport] of [['tablet', { width: 768, height: 1024 }], ['desk
 
     test('is hidden in place past This week, and drawn again on the way back', async ({ page }) => {
       const { settled } = watchPageSettling(page);
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       const lens = page.getByTestId('window-first-lens');
@@ -321,7 +312,8 @@ test.describe('An away origin is named in the header and never overflows it', ()
   const LONG = "St Mary's Lighthouse, Whitley Bay";
   for (const width of [640, 768, 1024, 1440]) {
     test(`${width}px: "Today at <long place>" is visible, capped, and the row holds`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      // Landscape under 760px: upright there is the phone layout, which has no wide row.
+      await page.setViewportSize({ width, height: width < 760 ? 600 : 900 });
       await withHome(page);
       await goAway(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
@@ -357,7 +349,7 @@ test.describe('An away origin is named in the header and never overflows it', ()
 test.describe('The 640-809px band keeps the masthead on one line', () => {
   for (const width of [640, 700, 768, 809]) {
     test(`${width}px: the row does not wrap, and the labels are read rather than drawn`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: width < 760 ? 600 : 900 });
       await withHome(page);
       await loginAndWaitForForecast(page, 'pro');
       expect((await page.getByTestId('window-first-mast-row-wide').boundingBox()).height, 'one line').toBeLessThanOrEqual(60);

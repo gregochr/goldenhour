@@ -44,7 +44,7 @@ export function ViewError({ message, onRetry, testId }) {
   return (
     <div className="rounded-xl border border-danger bg-danger/10 p-4" data-testid={testId} role="alert">
       <p className="text-sm text-danger">{message}</p>
-      <button type="button" className="btn-secondary mt-2 text-xs max-[639px]:min-h-11" onClick={onRetry} data-testid={`${testId}-retry`}>
+      <button type="button" className="btn-secondary mt-2 text-xs phone:min-h-11" onClick={onRetry} data-testid={`${testId}-retry`}>
         Retry
       </button>
     </div>

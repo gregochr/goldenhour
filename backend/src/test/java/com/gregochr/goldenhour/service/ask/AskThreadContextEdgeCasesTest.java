@@ -121,7 +121,7 @@ class AskThreadContextEdgeCasesTest {
 
         assertThat(context.fact().picks()).containsExactly(new Pair(1L, SUNSET));
         assertThat(context.exchanges().getFirst().pickLines()).containsExactly(
-                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset · 4★");
+                "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET + " · Today sunset · rated 4");
     }
 
     @Test
@@ -138,7 +138,7 @@ class AskThreadContextEdgeCasesTest {
 
         assertThat(lines).containsExactly(
                 "1. Whitby (Coast) · locationId 1 · windowId " + ASTRO
-                        + " · tonight astro · 5★ · 42 min from home");
+                        + " · tonight astro · rated 5 · 42 min from home");
     }
 
     @Test
@@ -153,7 +153,7 @@ class AskThreadContextEdgeCasesTest {
 
         assertThat(lines).containsExactly(
                 "1. Whitby (Coast) · locationId 1 · windowId " + AURORA
-                        + " · tonight aurora · 4★ · Bortle 3");
+                        + " · tonight aurora · rated 4 · Bortle 3");
     }
 
     @Test

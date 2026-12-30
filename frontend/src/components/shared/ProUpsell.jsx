@@ -9,9 +9,10 @@ import { GuideWhy } from '../guide/GuideLink.jsx';
  * owner signs it off, as Ask's was. There is no upgrade button, no link and no "upgrade" text anywhere
  * (the App Store forbids pointing at a web purchase, and `/upgrade` is not a route).
  */
-export const SCORES_UPSELL_LABEL = 'Scores and the why';
-export const SCORES_UPSELL_HEADING = 'Red Sky and Golden Hour scores';
-export const SCORES_UPSELL_BODY = 'See how strong the colour and the light should be at each location, with a note on why.';
+export const SCORES_UPSELL_LABEL = 'The sky and the why';
+export const SCORES_UPSELL_HEADING = 'Red Sky and Golden Hour';
+export const SCORES_UPSELL_BODY = 'See how promising the colour and light look at each location, with an explanation of why. '
+  + 'You can also see how the forecast has changed and compare a few places before heading out.';
 
 export const BEST_BETS_UPSELL_LABEL = 'Best bets';
 export const BEST_BETS_UPSELL_HEADING = 'Best bets';
@@ -127,7 +128,7 @@ export function subregionsPlaceLabel(place) {
 
 /** The place door's body. */
 export function subregionsPlaceBody(place) {
-  return `Pro gives every place in every sub-region its star rating and verdict for each window, ${place} included.`;
+  return `Pro gives every place in every sub-region its rating for each window, ${place} included.`;
 }
 
 /**

@@ -24,6 +24,7 @@ import com.gregochr.goldenhour.model.runs.RunDeepType;
 import com.gregochr.goldenhour.model.runs.RunRange;
 import com.gregochr.goldenhour.model.runs.RunTimingResponse;
 import com.gregochr.goldenhour.model.runs.RunTimingResponse.TimingStats;
+import com.gregochr.goldenhour.model.runs.RunWeatherCallsResponse;
 import com.gregochr.goldenhour.service.runs.RunCursor;
 import com.gregochr.goldenhour.service.runs.RunsRequestException;
 import org.junit.jupiter.api.DisplayName;
@@ -407,5 +408,44 @@ class AdminRunsControllerTest extends AbstractControllerTest {
         mockMvc.perform(get("/api/admin/runs/calls").param("runId", "job-404")).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/admin/runs/calls").param("runId", "nonsense")).andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/admin/runs/calls")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = "PRO_USER")
+    @DisplayName("GET /api/admin/runs/weather-calls is 403 for a non-admin")
+    void weatherCalls_forbiddenForNonAdmin() throws Exception {
+        mockMvc.perform(get("/api/admin/runs/weather-calls")).andExpect(status().isForbidden());
+
+        verifyNoInteractions(runsWeatherCallsService);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("GET /api/admin/runs/weather-calls serves the figures with ISO dates and times")
+    void weatherCalls_ok() throws Exception {
+        when(runsWeatherCallsService.weatherCalls("14")).thenReturn(new RunWeatherCallsResponse(14,
+                Instant.parse("2025-12-29T14:00:00Z"), 10_000, 12.5, null, null, null, null,
+                List.of(new RunWeatherCallsResponse.Day(LocalDate.of(2025, 12, 29), null, true, null, null, null)),
+                List.of()));
+
+        mockMvc.perform(get("/api/admin/runs/weather-calls").param("days", "14"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.asOf").value("2025-12-29T14:00:00Z"))
+                .andExpect(jsonPath("$.usedToday").value(12.5))
+                .andExpect(jsonPath("$.expectedByMidnight").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.daily[0].date").value("2025-12-29"))
+                .andExpect(jsonPath("$.daily[0].total").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("GET /api/admin/runs/weather-calls answers a refused range with 400")
+    void weatherCalls_badRange() throws Exception {
+        when(runsWeatherCallsService.weatherCalls("7"))
+                .thenThrow(new RunsRequestException("days must be one of 14, 30 or 60"));
+
+        mockMvc.perform(get("/api/admin/runs/weather-calls").param("days", "7"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("days must be one of 14, 30 or 60"));
     }
 }

@@ -614,7 +614,7 @@ describe('Runs: drilling into a batch', () => {
       renderView();
       await screen.findByTestId('cycle-panel');
       expect(screen.getByTestId('runs-split-back')).toHaveTextContent('Runs');
-      expect(screen.getByTestId('cycle-panel-refresh').className).toContain('max-[639px]:hidden');
+      expect(screen.getByTestId('cycle-panel-refresh').className).toContain('phone:hidden');
       fireEvent.click(screen.getByTestId('cycle-back-refresh'));
       await waitFor(() => expect(fetchPipelineRunDetail).toHaveBeenCalledTimes(2));
     });

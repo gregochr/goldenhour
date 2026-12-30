@@ -453,3 +453,11 @@ describe('buildWarningLanes: generated layouts', () => {
     ]);
   });
 });
+
+describe('orderWarnings', () => {
+  it('returns a new list, most severe first, with the holes left out', () => {
+    const served = [warning({ warningId: 'y', level: 'YELLOW' }), null, warning({ warningId: 'r', level: 'RED' })];
+    expect(orderWarnings(served).map((w) => w.warningId)).toEqual(['r', 'y']);
+    expect(served[0].warningId).toBe('y');
+  });
+});

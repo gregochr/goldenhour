@@ -33,6 +33,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
 import { withMeasuredLayout } from './measuredLayoutKit.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /** A Leaflet map stubbed to what this component touches — mirrors `MapLabels.test.jsx`'s own
  * `makeMap`, plus `panInside`/`flyTo`/`getZoom`, which that layer never calls. */
@@ -174,15 +175,15 @@ describe('MapCallout — header and verdict', () => {
 
   it('shows the rounded rating and the SERVED-threshold verdict word, never re-deriving it', async () => {
     await mount({ rating: 4 });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★ Worth it');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
   });
 
   it('reads "Maybe" and "Poor" at the documented thresholds', async () => {
     const { unmount } = await mount({ rating: 3 });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('3★ Maybe');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.MAYBE}$`));
     unmount();
     await mount({ rating: 2 });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('2★ Poor');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.STAND_DOWN}$`));
   });
 
   it('shows an honest "Not scored yet" badge once the rating\'s own source has answered', async () => {
@@ -241,20 +242,31 @@ describe('MapCallout — header and verdict', () => {
    * or STAND_DOWN, while the pill and the Plan card above it say otherwise.
    */
   describe('names an unrated slot by its own served verdict', () => {
-    const indexOf = (displayVerdict) => buildScoreIndex([
-      scoreRow({ rating: null, displayVerdict }),
+    const indexOf = (displayVerdict, over = {}) => buildScoreIndex([
+      scoreRow({ rating: null, displayVerdict, ...over }),
     ]);
 
-    it('says "Not rated" for UNRATED and "Stood down" for STAND_DOWN once the source has answered', async () => {
+    it('says "Not rated" for UNRATED and "Poor" for a ruled-out row once the source has answered', async () => {
       const { unmount } = await mount({
         rating: null, ratingKnown: true, scoresKnown: true, scoreIndex: indexOf('UNRATED'),
       });
       expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Not rated');
       unmount();
       await mount({
-        rating: null, ratingKnown: true, scoresKnown: true, scoreIndex: indexOf('STAND_DOWN'),
+        rating: null, ratingKnown: true, scoresKnown: true,
+        scoreIndex: indexOf('STAND_DOWN', { triageReason: 'HIGH_CLOUD' }),
       });
-      expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Stood down');
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Poor$/);
+    });
+
+    it.each([
+      ['with no reason', {}],
+      ['for the tide', { triageReason: 'TIDE_MISALIGNED' }],
+    ])('says "Not rated", never "Poor", for a STAND_DOWN row %s', async (_, over) => {
+      await mount({
+        rating: null, ratingKnown: true, scoresKnown: true, scoreIndex: indexOf('STAND_DOWN', over),
+      });
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Not rated/);
     });
 
     it('keeps "Not scored yet" for AWAITING, a legacy row and no row at all', async () => {
@@ -306,21 +318,21 @@ describe('MapCallout — header and verdict', () => {
       }]);
       const known = { rating: null, ratingKnown: true, scoresKnown: true };
 
-      it('says "Not rated" for a briefing UNRATED slot and "Stood down" for a briefing STAND_DOWN one', async () => {
+      it('says "Not rated" for a briefing UNRATED slot and for a briefing STAND_DOWN one', async () => {
         const { unmount } = await mount({ ...known, scoreIndex: null, slotIndex: slotIndexOf('UNRATED') });
         expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Not rated');
         unmount();
         await mount({ ...known, scoreIndex: buildScoreIndex([]), slotIndex: slotIndexOf('STAND_DOWN') });
-        expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Stood down');
+        expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Not rated/);
       });
 
-      it('⚠️ the score row wins when both speak: STAND_DOWN beside a briefing UNRATED is "Stood down"', async () => {
+      it('⚠️ the score row wins when both speak: a ruled-out row beside a briefing UNRATED is "Poor"', async () => {
         await mount({
           ...known,
-          scoreIndex: buildScoreIndex([scoreRow({ rating: null, displayVerdict: 'STAND_DOWN' })]),
+          scoreIndex: indexOf('STAND_DOWN', { triageReason: 'HIGH_CLOUD' }),
           slotIndex: slotIndexOf('UNRATED'),
         });
-        expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Stood down');
+        expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Poor$/);
       });
 
       it('keeps "Not scored yet" with no verdict on either side', async () => {
@@ -352,7 +364,7 @@ describe('MapCallout — header and verdict', () => {
         rating: 4, ratingKnown: true, scoresKnown: true,
         scoreIndex: buildScoreIndex([scoreRow({ rating: 4, displayVerdict: 'WORTH_IT' })]),
       });
-      expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★ Worth it');
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
     });
   });
 
@@ -370,7 +382,7 @@ describe('MapCallout — header and verdict', () => {
   it('never lets the failure line stand in for a rating it has', async () => {
     await mount({ event: ASTRO_EVENT, rating: 4, ratingRetrying: true });
     const score = screen.getByTestId('map-callout-score');
-    expect(score).toHaveTextContent('4★ Worth it');
+    expect(score).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
     expect(score).not.toHaveTextContent('Couldn’t load');
   });
 
@@ -384,14 +396,15 @@ describe('MapCallout — header and verdict', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('gives the verdict badge readable ink at BOTH ends of the ramp, never a fixed dark ink', async () => {
+  it('gives a past window\'s stars readable ink at BOTH ends of the ramp, never a fixed dark ink', async () => {
     // The temperature ramp's hot (5★) end is nearly as dark as its cold (1★/2★) end is light, so the ink follows the
-    // fill (`readableInkOn`, the pair `windowFirstSpots.spotBadgeStyle` measures against).
+    // fill (`windowFirstSpots.readableInkOn`).
     const ink = () => screen.getByTestId('map-callout-score').querySelector('.wf-callout-verdict-score').style.color;
-    const { unmount } = await mount({ rating: 2 });
+    const gone = { ...SUNSET_EVENT, past: true };
+    const { unmount } = await mount({ rating: 2, event: gone });
     const poorInk = ink();
     unmount();
-    await mount({ rating: 4 });
+    await mount({ rating: 4, event: gone });
     expect(poorInk).not.toBe('');
     expect(ink()).not.toBe('');
     expect(ink()).not.toBe(poorInk);
@@ -489,17 +502,20 @@ describe('MapCallout — facts row (reachMeasured discipline)', () => {
     await mount({ driveMinutes: null, distanceMiles: null });
     expect(screen.queryByTestId('map-callout-facts')?.textContent ?? '').not.toMatch(/Drive|Leave by/);
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Directions');
-    expect(screen.queryByTestId('map-callout-go-sub')).toBeNull();
+    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent(/^To /);
   });
 
-  it('puts the drive in the go link\'s sub-line, not the facts row (the miles go with it)', async () => {
+  it('puts the drive in the go link\'s sub-line, not the facts row', async () => {
     await mount({ driveMinutes: 65, distanceMiles: 12 });
     expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 5min drive');
     expect(screen.queryByTestId('map-callout-facts')?.textContent ?? '').not.toMatch(/Drive|mi\b/);
   });
 
   it('names the drive point in the sub-line (reach-scoped-card-plan R1c)', async () => {
-    await mount({ driveMinutes: 80, distanceMiles: 20, driveTo: 'Glenridding' });
+    await mount({
+      driveMinutes: 80, distanceMiles: 20, driveTo: 'Glenridding',
+      location: { ...LOCATION, drivePointName: 'Glenridding', drivePointLat: 54.5, drivePointLon: -2.9 },
+    });
     expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 20min drive to Glenridding');
   });
 
@@ -513,13 +529,13 @@ describe('MapCallout — facts row (reachMeasured discipline)', () => {
     const scoreIndex = buildScoreIndex([scoreRow()]);
     await mount({ driveMinutes: 30, scoreIndex });
     expect(screen.getByTestId('map-callout-go-sub'))
-      .toHaveTextContent(/^30 min drive, arrive \d{2}:\d{2}, 20 min before sunset$/);
+      .toHaveTextContent(/^Arrive \d{2}:\d{2}, 30 min drive to /);
   });
 
   it('shows no arrival detail without a drive', async () => {
     const scoreIndex = buildScoreIndex([scoreRow()]);
     await mount({ driveMinutes: null, scoreIndex });
-    expect(screen.queryByTestId('map-callout-go-sub')).not.toBeInTheDocument();
+    expect(screen.getByTestId('map-callout-go-sub')).not.toHaveTextContent(/arrive|drive/i);
   });
 
   it('omits Leave-by for a night row, which carries no recoverable event instant', async () => {
@@ -771,7 +787,7 @@ describe('MapCallout — a wildlife hide shows its comfort forecast, not "Not sc
 
   it('⚠️ leaves a rated sky location\'s verdict path alone even when rows are handed in', async () => {
     await mount({ rating: 4, hourlyRows: HOURS });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★ Worth it');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
     expect(screen.queryByTestId('map-callout-comfort')).toBeNull();
   });
 
@@ -832,7 +848,7 @@ describe('MapCallout — a wildlife hide: night windows, the rest of today, the 
       await mount({
         location: HIDE, event: ASTRO_EVENT, rating: 4, ratingKnown: true, hourlyRows: DAY_ROWS,
       });
-      expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★ Worth it');
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
       expect(screen.queryByTestId('map-callout-hide-note')).toBeNull();
       expect(screen.queryByTestId('map-callout-comfort-line')).toBeNull();
     });
@@ -924,7 +940,7 @@ describe('MapCallout — a wildlife hide: night windows, the rest of today, the 
       await mount({
         now: new Date('2026-06-12T09:00:00Z'), location: HIDE, rating: 3, ratingKnown: true, hourlyRows: DAY_ROWS,
       });
-      expect(screen.getByTestId('map-callout-score')).toHaveTextContent('3★ Maybe');
+      expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.MAYBE}$`));
       expect(screen.queryByText('Comfort only')).toBeNull();
       expect(screen.queryByTestId('map-callout-hide-note')).toBeNull();
       expect(screen.getAllByTestId('map-callout-comfort-line').length).toBeGreaterThan(0);
@@ -1174,10 +1190,11 @@ describe('MapCallout, the ring, the drive, the go row and when there is no card'
     expect(screen.getByTestId('map-selection-ring')).toHaveStyle({ display: 'none' });
   });
 
-  it('prints the served miles beside the drive on the go button', async () => {
+  it('says the served miles in the go button\'s name, not on its visible line', async () => {
     await mount({ driveMinutes: 108, distanceMiles: 62 });
 
-    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 48min drive · 62 mi');
+    expect(screen.getByTestId('map-callout-go')).toHaveAccessibleName(/, 62 mi/);
+    expect(screen.getByTestId('map-callout-go-sub')).not.toHaveTextContent('62 mi');
   });
 
   it('drops the drive from the head of a past window', async () => {

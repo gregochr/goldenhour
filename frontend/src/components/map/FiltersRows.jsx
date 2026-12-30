@@ -1,3 +1,5 @@
+import VerdictMark from '../shared/VerdictMark.jsx';
+import { FLOORS, floorLabel } from '../../utils/ratingFace.js';
 import PropTypes from 'prop-types';
 import GuideLink, { GuideWhy } from '../guide/GuideLink.jsx';
 import InfoTip from '../InfoTip.jsx';
@@ -33,28 +35,31 @@ DoorLensRow.propTypes = {
 };
 
 /**
- * Minimum rating — a true "this and above" threshold, not the mock's Any/2+/3+/4+/5 segment (plan §3 P7: "keep the
- * persisted mapFilterMinStars default"). The Admin's two state toggles are its `children`, under the segments.
+ * Minimum rating: the three floors a stored value can be (`ratingFace.FLOORS`), in words for a sunrise or sunset to
+ * come and for any night, and in stars for a past window. The Admin's two state toggles are its `children`, under the segments.
  */
 function RatingRow({
-  minStars, onSelectMinStars, ramp, children,
+  minStars, onSelectMinStars, words, eventType, ramp, children,
 }) {
   return (
     <div className="wf-filters-row">
       <span className="wf-filters-key">Minimum rating</span>
       <div className="wf-seg" role="group" aria-label="Minimum rating">
-        {[1, 2, 3, 4, 5].map((star) => (
+        {FLOORS.map((floor) => (
           <button
-            key={`star-${star}`}
+            key={floor}
             type="button"
-            data-testid={`star-filter-${star}`}
-            aria-pressed={star >= minStars}
-            title={`Show ${star}★ and above`}
-            className={`wf-seg-btn${star >= minStars ? ' on' : ''}`}
-            onClick={() => onSelectMinStars(star)}
+            data-testid={`star-filter-${floor}`}
+            aria-pressed={floor === minStars}
+            className={`wf-seg-btn${floor === minStars ? ' on' : ''}`}
+            onClick={() => onSelectMinStars(floor)}
           >
-            <span aria-hidden="true" className="wf-filters-dot" style={{ width: 8, height: 8, backgroundColor: ramp.hex(star) }} />
-            {star}&#9733;{star < 5 ? '+' : ''}
+            {/* "Any" wears no mark where the floors are words: it asks for none of them. */}
+            {words && floor > FLOORS[0] && <VerdictMark rating={floor} eventType={eventType} />}
+            {!words && (
+              <i aria-hidden="true" className="wf-filters-dot wf-filters-dot-key" style={{ background: ramp.hex(floor) }} />
+            )}
+            {floorLabel(floor, words)}
           </button>
         ))}
       </div>
@@ -66,37 +71,17 @@ function RatingRow({
 RatingRow.propTypes = {
   minStars: PropTypes.number.isRequired,
   onSelectMinStars: PropTypes.func.isRequired,
+  words: PropTypes.bool,
+  eventType: PropTypes.string,
   ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
   children: PropTypes.node,
 };
 
-/** The stand-down toggle's tooltip: what it would do, or why it cannot. */
-function standDownTitle(hasStandDown, showStandDown) {
-  if (!hasStandDown) return 'No stand-down locations in view';
-  if (showStandDown) return 'Hide stand-down locations';
-  return 'Show stand-down locations';
-}
-
-/** The Admin's two state toggles: stand-down locations, and locations with no evaluation. */
-function AdminStates({
-  showStandDown, onToggleStandDown, hasStandDown, showUnrated, onToggleUnrated, hasUnrated,
-}) {
+/** The Admin's one state toggle: locations with no evaluation. */
+function AdminStates({ showUnrated, onToggleUnrated, hasUnrated }) {
   return (
     <div className="wf-filters-admin-row">
       <span className="wf-filters-admin-tag">Admin</span>
-      <button
-        type="button"
-        onClick={onToggleStandDown}
-        disabled={!hasStandDown}
-        data-testid="star-filter-standdown"
-        title={standDownTitle(hasStandDown, showStandDown)}
-        className={`wf-filters-chip-btn${showStandDown ? ' on' : ''}${hasStandDown ? '' : ' disabled'}`}
-      >
-        {/* The same hatch swatch the Legend panel keys stand-down with: the map paints stand-down as
-            that hatch, and no longer as a per-location colour. */}
-        <span aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-standdown" />
-        &mdash; stand-down
-      </button>
       <button
         type="button"
         onClick={onToggleUnrated}
@@ -117,9 +102,6 @@ function AdminStates({
 }
 
 AdminStates.propTypes = {
-  showStandDown: PropTypes.bool,
-  onToggleStandDown: PropTypes.func,
-  hasStandDown: PropTypes.bool,
   showUnrated: PropTypes.bool,
   onToggleUnrated: PropTypes.func,
   hasUnrated: PropTypes.bool,
@@ -418,12 +400,9 @@ export default function FiltersRows({
     <>
       {/* Door-sourced only. */}
       {doorLens && <DoorLensRow text={doorLens.text} onClear={onClearDoorLens} />}
-      <RatingRow minStars={rows.minStars} onSelectMinStars={rows.onSelectMinStars} ramp={rows.ramp}>
+      <RatingRow minStars={rows.minStars} onSelectMinStars={rows.onSelectMinStars} words={rows.words} eventType={rows.eventType} ramp={rows.ramp}>
         {rows.showAdminRow && (
           <AdminStates
-            showStandDown={rows.showStandDown}
-            onToggleStandDown={rows.onToggleStandDown}
-            hasStandDown={rows.hasStandDown}
             showUnrated={rows.showUnrated}
             onToggleUnrated={rows.onToggleUnrated}
             hasUnrated={rows.hasUnrated}

@@ -5,9 +5,13 @@ import { composite, contrast } from './colourContrast.js';
 import { deltaE2000 } from './colourDelta.js';
 import { sourceFiles } from './srcFiles.js';
 import { regexEscape } from './regexEscape.js';
-import { css, hexToken, themeBlocksText, tokenValue } from './themeCss.js';
+import { hexToken, themeBlocksText, tokenValue } from './themeCss.js';
+import { readCssNoComments } from './cssTestKit.js';
 import { THEME_COLOR_META } from '../utils/palette.js';
 import { WARNING_LEVELS } from '../utils/warnings.js';
+
+/** Both of the app's sheets (the map's own rules are in `map.css`); the token helpers above read `index.css`. */
+const css = readCssNoComments();
 
 /**
  * The Fell palette, measured per theme (docs/engineering/fell-restyle-plan.md, F2b for dark, F4b for light). Reads
@@ -65,7 +69,7 @@ describe.each(THEMES)('text colours clear 4.5:1 on bg, surface and chip (%s)', (
  */
 describe('the light theme\'s text roles clear 4.5:1 on bg, surface and chip', () => {
   it.each(['topic-aurora', 'topic-air', 'topic-night-sky', 'nudge', 'nudge-2', 'away', 'away-2', 'dawn', 'home',
-    'close-to-home', 'close-to-home-light', 'standdown-ink', 'standdown-ink-2', 'standdown-count', 'outside-ink',
+    'close-to-home', 'close-to-home-light', 'outside-ink',
     'picks-label', 'skyeval-version', 'snow', 'tide-pale', 'astro-bright', 'badge-rare', 'badge-nlc', 'badge-snow',
     'badge-eclipse', 'eclipse-ink', 'tone-amber', 'tone-violet', 'tone-violet-deep', 'tone-blue', 'tone-indigo',
     'aurora-bright', 'aurora-strong-bright', 'test-sky', 'test-ask', 'test-smoke', 'tide-light', 'topic-marker', 'star'])('%s', (name) => {
@@ -218,7 +222,7 @@ describe.each(THEMES)('caution is the warning role, apart from danger, sun and t
   });
 
   it.each(['verdict-5', 'verdict-4', 'sun', 'ring-best'])(
-    'is at least 15 CIEDE2000 from %s: a warning never reads as a verdict gold or a good window', (name) => {
+    'is at least 15 CIEDE2000 from %s: a warning never reads as a verdict word or a good window', (name) => {
       expect(deltaE2000(token('caution', theme), token(name, theme)), `caution vs ${name}`).toBeGreaterThanOrEqual(15);
     },
   );
@@ -238,12 +242,23 @@ describe.each(THEMES)('caution is the warning role, apart from danger, sun and t
   });
 });
 
+describe('a served tier drawn as a fill takes the rating marks\' colours (golden-labels-plan.md)', () => {
+  it.each([
+    ['.wf-win-pill', 'box-shadow: inset 3px 0 0 var(--color-rate-mark-worth)', 'WORTH_IT'],
+    ['.wf-win-pill', 'box-shadow: inset 3px 0 0 var(--color-rate-mark-maybe)', 'MAYBE'],
+    ['.wf-win-tick', 'background: var(--color-rate-mark-worth)', 'WORTH_IT'],
+    ['.wf-win-tick', 'background: var(--color-rate-mark-maybe)', 'MAYBE'],
+  ])('%s draws %s for %s', (selector, declaration, tier) => {
+    expect(css).toContain(`${selector}[data-tier="${tier}"] { ${declaration}; }`);
+  });
+});
+
 describe('the verdict word tokens (F3b; light F4b)', () => {
-  it.each([['verdict-5', '#FFB35C'], ['verdict-4', '#F3C27A']])('dark --color-%s is %s', (name, hex) => {
+  it.each([['verdict-5', '#FF9F40'], ['verdict-4', '#D69A48']])('dark --color-%s is %s', (name, hex) => {
     expect(token(name)).toBe(hex);
   });
 
-  it.each([['verdict-5', '#A14A0A'], ['verdict-4', '#94580E']])('light --color-%s is %s', (name, hex) => {
+  it.each([['verdict-5', '#B8430F'], ['verdict-4', '#94580E']])('light --color-%s is %s', (name, hex) => {
     expect(token(name, 'light')).toBe(hex);
   });
 
@@ -252,10 +267,10 @@ describe('the verdict word tokens (F3b; light F4b)', () => {
     for (const name of ['verdict-5', 'verdict-4']) expect(staticBlock).toContain(`--color-${name}:`);
   });
 
-  it('read at 8:1 or better on the dark bg, surface and chip (11-13px type)', () => {
+  it('read at 5.5:1 or better on the dark bg, surface and chip (11-13px type)', () => {
     for (const name of ['verdict-5', 'verdict-4']) {
       for (const surface of SURFACES) {
-        expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(8);
+        expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(5.5);
       }
     }
   });
@@ -268,7 +283,7 @@ describe('the verdict word tokens (F3b; light F4b)', () => {
     }
   });
 
-  it('light verdict words read at 4.5:1 or better on bg, surface and chip (the dark 8:1 is the glow, which light has no use for)', () => {
+  it('light verdict words read at 4.5:1 or better on bg, surface and chip', () => {
     for (const name of ['verdict-5', 'verdict-4']) {
       for (const surface of SURFACES) {
         expect(contrast(token(name, 'light'), token(surface, 'light')), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);

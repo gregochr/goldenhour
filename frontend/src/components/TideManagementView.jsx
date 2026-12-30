@@ -85,7 +85,7 @@ export default function TideManagementView() {
   );
 
   return (
-    <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="tides-management">
+    <div className="-m-4 overflow-clip rounded-xl phone:m-0 phone:overflow-visible" data-testid="tides-management">
       <DataSplitLayout
         list={list}
         panel={selected && (

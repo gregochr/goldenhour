@@ -80,7 +80,17 @@ class AskFavouritesRegressionTest {
     private static final Pattern WILDCARD = Pattern.compile("wild ?card", Pattern.CASE_INSENSITIVE);
     /** States a tie. Owner-approved 2026-11-27 (plan A3): "both rated 4★" and "as well" count. */
     static final Pattern SAME = Pattern.compile("same|equal|tie|also|both|as well", Pattern.CASE_INSENSITIVE);
-    private static final Pattern MARYS_FOUR = Pattern.compile("Mary'?s[^.]{0,60}4\\s?★|4\\s?★[^.]{0,60}Mary'?s",
+    /**
+     * A rating of 4 as an answer now words it: "Worth it" with no Standout mark after it, which would make it a
+     * 5. A star figure does not count. Owner-approved 2026-12-28 (verdict-words plan phase 5a): the expected
+     * wording changed, not the rating.
+     */
+    static final String FOUR_IN_WORDS = AskVerdictWords.WORTH_IT
+            + "\\b(?![\\s,:(\\[\\u2013\\u2014-]*(?:(?:and|with)\\s+)?(?:(?:a|an|the)\\s+)?"
+            + AskVerdictWords.STANDOUT + "\\b)";
+    /** Mary's given that 4 in the same sentence, either way round. Owner-approved 2026-12-28. */
+    private static final Pattern MARYS_FOUR = Pattern.compile(
+            "Mary'?s[^.]{0,60}" + FOUR_IN_WORDS + "|" + FOUR_IN_WORDS + "[^.]{0,60}Mary'?s",
             Pattern.CASE_INSENSITIVE);
 
     private static final LocalDate SATURDAY = LocalDate.of(2026, 10, 10);
@@ -176,7 +186,7 @@ class AskFavouritesRegressionTest {
                 faults.add("the lead is not Bamburgh: " + picks);
             }
             if (!MARYS_FOUR.matcher(summary).find()) {
-                faults.add("Mary's is not given its own 4★: " + summary);
+                faults.add("Mary's is not given its own \"Worth it\" (a 4): " + summary);
             }
             addWildcardFault(summary, faults);
             return faults;
@@ -222,7 +232,7 @@ class AskFavouritesRegressionTest {
                 faults.add("the lead is not Bamburgh: " + picks);
             }
             if (!MARYS_FOUR.matcher(summary).find()) {
-                faults.add("the reader's Mary's is not given its own 4★: " + summary);
+                faults.add("the reader's Mary's is not given its own \"Worth it\" (a 4): " + summary);
             }
             addWildcardFault(summary, faults);
             return faults;

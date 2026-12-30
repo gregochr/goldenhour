@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.runs;
 
+import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
@@ -251,7 +252,9 @@ class RunsLoader {
     private static String jobSubline(JobRunEntity run, PipelineRunEntity parent, List<JobRunEntity> astroRuns) {
         if (parent != null) {
             String cycle = RunClassifier.cycleName(parent.getCycleType());
-            return run.getRunType() == RunType.BRIEFING ? "Runs at the end of " + cycle : "Runs after " + cycle;
+            boolean withinCycle = run.getRunType() == RunType.BRIEFING
+                    || run.getRunType() == RunType.WEATHER && CycleType.scoresAstro(parent.getCycleType());
+            return (withinCycle ? "Runs at the end of " : "Runs after ") + cycle;
         }
         if (Boolean.TRUE.equals(run.getTriggeredManually())) {
             return "Started by an admin";

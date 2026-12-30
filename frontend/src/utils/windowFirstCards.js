@@ -5,6 +5,7 @@ import { buildWindowSpots, placesOf } from './windowFirstSpots.js';
 import { gateSpotsByOrigin } from './planOrigin.js';
 import { resolveRegionDisplay } from './tierUtils.js';
 import { eventName } from './dayNames.js';
+import { VERDICT_WORDS } from './verdictWords.js';
 import { windowTime } from './baseLight.js';
 
 /**
@@ -18,26 +19,18 @@ import { windowTime } from './baseLight.js';
  * no target type. Both are the enclosing BriefingDay and BriefingEventSummary" — plus the two
  * judgements that are the client's to make: which card leads, and what the header may honestly say.
  *
- * <h2>What the header may claim</h2>
+ * <h2>What the card may claim</h2>
  *
- * <p>The design's meta reads {@code best 4.0★ · 23 within reach}. Neither half survives here.
- * The star is {@code best spot 4★}: {@code bestRating} is an {@code Integer} in 1–5, so {@code 4.0★}
- * asserts a precision the field does not carry — and the word <em>spot</em> is load-bearing rather
- * than decorative. Since the verdict badge became the top region's AVERAGE (plan §2), this number
- * describes one location while the badge beside it describes a whole region, so the two can read
- * {@code Poor · best spot 4★} and both be true. The label is what makes that two facts instead of a
- * contradiction, which is the entire condition on which {@code bestRating} was allowed to stay on
- * the payload at all.
+ * <p>{@code bestRating} is one location's score ({@code Integer}, 1–5) while the verdict word is a whole region's, so a
+ * card can truthfully read {@code Poor} and still hold a highly rated spot. The card prints neither as a figure: it
+ * names its best place in words.
  *
- * <p><b>And {@code bestRating} is deliberately NOT re-derived from the gated set</b>, which is
- * visible the moment the lens bites: a header can read {@code best spot 5★ · 7 within reach} over a
- * strip topping out at 4★, because the 5★ is beyond the tier. That is two true claims about two
- * different things — the star is the <em>window's</em> best, the count is what <em>this user</em>
- * can drive to — and it is useful in that state, since it says a better spot exists further out.
- * Re-deriving it would make one window's "best" differ per user for the same night, put it out of
- * step with every other surface that reads the projection, and move a quality signal when the
- * reader touched a control explicitly about distance. Plan §2.7's rule that the star is never
- * touched by the confidence channel applies here for the same reason.
+ * <p><b>{@code bestRating} is deliberately NOT re-derived from the gated set.</b> It is the <em>window's</em> best,
+ * while the spots and the count are what <em>this user</em> can drive to, so the two can differ when the reach lens
+ * bites. Re-deriving it would make one window's "best" differ per user for the same night, put it out of step with
+ * every other surface that reads the projection, and move a quality signal when the reader touched a control
+ * explicitly about distance. Plan §2.7's rule that the rating is never touched by the confidence channel applies here
+ * for the same reason.
  */
 
 /** 'sunrise' | 'sunset' — the window's own event, lower case for use inside a phrase. Exported
@@ -71,9 +64,7 @@ function eventTitle(targetType) {
  * Nothing clips. A future card face that narrows that column has to re-check this word.
  */
 export const VERDICT_LABEL = {
-  WORTH_IT: 'Worth it',
-  MAYBE: 'Maybe',
-  STAND_DOWN: 'Poor',
+  ...VERDICT_WORDS,
   // ⚠️ UNRATED (unrated-verdict-plan.md U2): the weather screen did not rule the window out and no
   // trustworthy rating has called it — a region whose rated sample fails the verdict sample gate,
   // or one with no rating at all, used to wear the triage pass as "Worth it"/"Maybe". It is NOT
@@ -241,9 +232,9 @@ export function eligibleRegions(es) {
 /**
  * The best-rated REGION in a window, over the same regions the backend's own ranking votes on.
  *
- * <p>One scan, two consumers: {@link topMeanRating} takes its number and {@link topRegionMovement}
- * takes its name and its delta. They must be the same region — a chip reading "▲0.6 in Cumbria"
- * beside a rank derived from a different region's mean is two answers to "which region leads this
+ * <p>One scan for every consumer: the brightened area name ({@link servedHotRegionNameOf}), the movement chip
+ * ({@link topRegionMovement}) and the mean behind the verdict word. They must be the same region — a chip reading
+ * "▲0.6 in Cumbria" beside another region's brightened name is two answers to "which region leads this
  * window" — and one scan is the only way that cannot drift.
  *
  * <p><b>Ties break on the NAME, and the rail agrees.</b> {@code buildRegionRows} ranks the open
@@ -348,16 +339,6 @@ function outranks(a, b) {
 }
 
 /**
- * The best REGION mean in a window, over the same regions the backend's own ranking votes on.
- *
- * @param {?object} es the event summary
- * @returns {?number} the best eligible region mean, or null when none carries one
- */
-function topMeanRating(es) {
-  return topRegion(es)?.meanRating ?? null;
-}
-
-/**
  * The mean a verdict word may be printed beside: the region's served mean when the region is
  * verdict-eligible or its word is {@code UNRATED}, else null (silence — a triage STAND_DOWN has no
  * mean standing behind it).
@@ -370,7 +351,7 @@ function verdictMeanOf(scoped, top) {
   const region = scoped ?? top;
   if (!region) return null;
   // Two states may print a mean: a verdict-eligible region (the word IS a reading of the mean) and
-  // an UNRATED one (unrated-verdict-plan.md U2) — "Too few rated 3.6★" is the honest card: the
+  // an UNRATED one (unrated-verdict-plan.md U2) — "Too few rated" with a rating behind it is the honest card: the
   // figure is the evidence the gate withheld a verdict from, and the word says so in the same
   // breath. What stays silent is an ineligible region whose word is a triage STAND_DOWN (or
   // AWAITING): a figure beside "Poor" would contradict the weather call it rests on.
@@ -506,34 +487,18 @@ function blankedReasonOf(verdict, scoped, scopedRegion, win, es) {
 }
 
 /**
- * The region mean as the card prints it: always ONE decimal (plan-card-verdict-honesty-plan.md H1).
- *
- * <p>{@code BriefingRegion.meanRating} is already rounded to one place server-side, so this adds no
- * precision — it only keeps the place. Always-one-decimal is the point rather than a default: the
- * same card carries {@code bestRating} as a whole star ("best spot 4★"), and "4★" beside "4★" would
- * be two different quantities in one glyph, where "4.0★" is visibly the average. A finite number is
- * required; anything else is silence (null), never a placeholder.
- *
- * @param {?number} mean the served region mean
- * @returns {?string} e.g. {@code "3.5"} / {@code "4.0"}, or null when there is no mean to show
- */
-export function formatRegionMean(mean) {
-  return typeof mean === 'number' && Number.isFinite(mean) ? mean.toFixed(1) : null;
-}
-
-/**
  * The leading region's movement since the previous forecast run — the strip's per-window chip.
  *
  * <p><b>The window's TOP region, not its biggest mover.</b> The chip sits on a thumbnail whose
- * verdict word and star already describe that region, so a delta from somewhere else in the same
+ * verdict word already describes that region, so a delta from somewhere else in the same
  * window would qualify a claim it is not about. It is one figure about one region, and the region
  * is named in the change line under the strip.
  *
  * <p><b>Null and a measured zero are different answers and stay so.</b> The backend publishes
  * {@code meanRatingDelta} only where both sides of the subtraction were scored in the same pair of
- * builds; anything else is absent, and absent renders nothing at all. A real {@code 0.0} — this
- * region did not move — renders its own mark. Collapsing them would make "did not move"
- * indistinguishable from "no previous run to compare against", which is precisely the degrade
+ * builds; anything else is absent, and absent renders nothing at all. A real {@code 0.0} — this region did not
+ * move — is carried through as measured (the change line names no move for it). Collapsing them would make
+ * "did not move" indistinguishable from "no previous run to compare against", which is precisely the degrade
  * every other channel on this arm keeps silent.
  *
  * @param {?object} es the event summary
@@ -566,10 +531,10 @@ function regionMovement(region) {
  * {@code bestRating}, {@code verdict}, {@code confidence} and the leading region's mean are all
  * roll-ups over the WHOLE roster — the backend knows nothing about the origin, which is client-only
  * by design. Left in place under an away scope they put two populations one gap apart in the same
- * meta row: a header reading {@code Worth it · best spot 5★ · 3 within reach} over a strip whose
- * best card is 2★, because the 5 belongs to a region the reader has just scoped away from. The same
- * mismatch drives the Order control, whose {@code Best} ranking would order six windows by a region
- * outside the scope and print an ordinal for it.
+ * meta row: a card reading {@code Worth it} on the strength of a 5★ spot over spots
+ * whose best is 2★, because the 5 belongs to a region the reader has just scoped away from. The same
+ * mismatch would brighten the name of a region
+ * outside the scope.
  *
  * <p><b>Nothing is recomputed.</b> Every field taken here is one the backend already serves per
  * region ({@code BriefingRegion.bestRating}, {@code displayVerdict}, {@code meanRating},
@@ -904,7 +869,7 @@ function finiteMeanOf(region) {
  * The window's spot populations, in the order the gates run.
  *
  * <p>Derived from the SAME event summary the window projection was, so the strip's top card and the header's
- * {@code best N★} read one population — see {@code buildWindowSpots} for the two filters that keep them in
+ * {@code bestRating} read one population — see {@code buildWindowSpots} for the two filters that keep them in
  * step. The origin's scope runs FIRST, before either lens gate: away, the page is about one region, so the lens
  * chooses within that region rather than across the roster, and every downstream count sees one population.
  * Reach first, then rating — the order the two counts describe. {@code reached} is what the floor chose from.
@@ -992,25 +957,6 @@ export function servedPickOf(win, es, origin, picksLocked) {
 }
 
 /**
- * The best of the window's REGION means, for the Order control's {@code Best} ranking (plan §2.12 and §4.3).
- *
- * <p>Deliberately a different quantity from {@code bestRating}, which is one location's score: ranking six
- * windows by a single best spot would put a window with one exceptional location above one where a whole region
- * is good. Null when nothing in the window carries a mean — a window with no mean sorts last rather than as a
- * zero. Scoped (R2): the active tier's top-region mean, so {@code Best} ranks the windows by what is within reach.
- *
- * @param {?object} scoped       the tier's entry for this window, or null
- * @param {?object} scopedRegion the origin's region record, or null
- * @param {?object} es           the window's served event summary
- * @returns {?number}
- * @internal Exported for tests; callers use buildWindowCards.
- */
-export function windowTopMeanOf(scoped, scopedRegion, es) {
-  if (scoped) return scoped.topMeanRating ?? null;
-  return scopedRegion ? finiteMeanOf(scopedRegion) : topMeanRating(es);
-}
-
-/**
  * The leading region's movement the card carries — null while a scoped headline is worn (R2): the served
  * movement is the SERVED top region's, and beside the tier's word it would name a region the word is no longer
  * about. The server serves no in-reach movement, so the honest answer is silence.
@@ -1077,6 +1023,16 @@ function headFields(k) {
 }
 
 /**
+ * The region a card's worth-it count covers: the tier window's top region, the origin's region, else the region the
+ * window leads with (the one a shaped body names, else the server's ranking).
+ */
+function countRegionOf(scoped, scopedRegion, es) {
+  if (scoped) return scoped.topRegionName ?? null;
+  if (scopedRegion) return scopedRegion.regionName ?? null;
+  return es?.shapedLeadRegion ?? topRegion(es)?.regionName ?? null;
+}
+
+/**
  * The card's rating-side figures: best spot, region means, blanked reason, movement, hot region and confidence.
  *
  * <p>{@code bestRating} is null for EVERY window of a shaped (Lite) body: the server strips
@@ -1091,10 +1047,17 @@ function headFields(k) {
  */
 function ratingFields(k) {
   const { scoped, scopedRegion, win, es, verdict, served } = k;
+  // The served record the word comes from: the tier window, the origin's region, else the window.
+  const source = scoped ?? scopedRegion ?? win;
   return {
     bestRating: scopedRegion ? (scopedRegion.bestRating ?? null) : (win?.bestRating ?? null),
-    topMeanRating: windowTopMeanOf(scoped, scopedRegion, es),
     verdictMean: scoped ? (scoped.meanRating ?? null) : served.verdictMean,
+    // "23 of 38 places": served beside that record's word, over the reader's own places, and never added up here.
+    worthItCount: source?.worthItCount ?? null,
+    placeCount: source?.placeCount ?? null,
+    // The region those two cover, from the same record: the window's own are its leading region's, not the roster's,
+    // and a reader has to be told which (the best place named under it can be in another).
+    countRegion: countRegionOf(scoped, scopedRegion, es),
     // Why nothing was scored, read off the served record the word comes from (the tier window, the origin's
     // region, else the window). A lookup, never derived.
     blankedReason: blankedReasonOf(verdict, scoped, scopedRegion, win, es),

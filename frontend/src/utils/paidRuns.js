@@ -68,7 +68,8 @@ export const runSession = () => session;
 /**
  * Keeps an answer for the Start a run panel to say, replacing any not yet said.
  *
- * @param {{option: string, type: ('error'|'success'), message: string}} line what to say, and by which option
+ * @param {{option: string, type: ('error'|'success'), message: string, held: (boolean|undefined)}} line what to say,
+ *     and by which option; {@code held} waits for a panel opened after this
  * @param {number} sentIn {@link runSession} as the request was sent
  */
 export function keepRunAnswer(line, sentIn) {

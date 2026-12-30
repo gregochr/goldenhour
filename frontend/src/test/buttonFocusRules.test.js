@@ -3,9 +3,8 @@ import {
 } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  allBlocks, compileAppCss, declarationsIn, onlyBlock, parseCss, pathOf, read, skipBraces, skipQuoted, stripComments,
-} from './focusRuleKit.js';
+import { allBlocks, compileAppCss, declarationsIn, onlyBlock, parseCss, pathOf, skipBraces, skipQuoted, stripComments } from './focusRuleKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The focus rules of the shared `.btn`, `.btn-primary`, `.btn-secondary` and `.btn-danger` classes — every
@@ -64,7 +63,7 @@ function classNameValues(source) {
 describe('the shared button classes — their focus utilities as written', () => {
   let tree;
   beforeAll(() => {
-    tree = parseCss(stripComments(read('../index.css')));
+    tree = parseCss(stripComments(readAppCss()));
   });
 
   it.each(CLASSES)('%s keys no utility on focus:, which a mouse press satisfies', (selector) => {

@@ -1,4 +1,6 @@
-import { test, expect, loginAndWaitForForecast, openOperations } from './fixture.js';
+import {
+  test, expect, loginAndWaitForForecast, openOperations, historySettled as settled,
+} from './fixture.js';
 
 /**
  * The map view (`docs/engineering/one-screen-plan.md` O1) as a reader meets it: a Glance card opens it over the
@@ -6,16 +8,6 @@ import { test, expect, loginAndWaitForForecast, openOperations } from './fixture
  * address survives a refresh; a window that has passed opens with a note; and Back still works after an address-opened
  * view (the layer registers on the first gesture).
  */
-
-/** Waits for the history engine to settle at `depth`, the signal that a traversal is safe. */
-async function settled(page, depth) {
-  await expect
-    .poll(async () => {
-      const value = await page.evaluate(() => document.documentElement.getAttribute('data-back-depth'));
-      return value === null && depth === 0 ? '0' : value;
-    }, { message: `data-back-depth settles at ${depth}` })
-    .toBe(String(depth));
-}
 
 /**
  * The nth Glance card (never the first: it may be the window about to pass) and its inner button. A pointer lands on the

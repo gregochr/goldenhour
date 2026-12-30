@@ -95,10 +95,34 @@ describe('the header light', () => {
 });
 
 describe('the header best fact', () => {
-  it("is the card's own Best line", () => {
-    const line = bestReachLine(CARD);
+  it("is the card's own Best line, with no word where the place's matches the window's", () => {
     const got = facts();
-    expect([got.bestText, got.bestRatingShown, got.bestSpoken]).toEqual([line.value, line.rating, line.spoken]);
+    expect([got.bestText, got.bestSpoken]).toEqual(['best: Alnwick', 'best: Alnwick']);
+  });
+
+  it.each([
+    ['names a Standout', 5, 'Worth it', 'best: Alnwick (Standout)', 'best: Alnwick, Worth it, Standout'],
+    ['says a word the window does not wear', 4, 'Maybe', 'best: Alnwick (Worth it)', 'best: Alnwick, Worth it'],
+  ])('%s, after the name', (_label, rating, verdictLabel, line, spoken) => {
+    const got = facts({ headerCard: { ...CARD, verdictLabel, bestReach: { ...BEST, rating } } });
+    expect([got.bestText, got.bestSpoken]).toEqual([line, spoken]);
+  });
+
+  it('keeps the rest of the spoken line after the head', () => {
+    const got = facts({
+      headerCard: { ...CARD, bestReach: { ...BEST, rating: 5, regionName: 'Northumberland', driveMinutes: 45 } },
+    });
+    expect(got.bestSpoken).toBe('best: Alnwick, Worth it, Standout, Northumberland, 45 min');
+  });
+
+  it('keeps the stars on a past window', () => {
+    const got = facts({ activeMapEvent: { ...SUNSET, past: true } });
+    expect([got.bestText, got.bestSpoken]).toEqual(['best 4★ Alnwick', 'best Alnwick, 4 stars']);
+  });
+
+  it('says why no place is named', () => {
+    const got = facts({ headerCard: { verdictLabel: 'Worth it', bestReachWithheld: true, reachMeasured: false } });
+    expect(got.bestText).toBe('best: no clear pick');
   });
 
   it('is nothing for a card with no best place', () => {
@@ -107,7 +131,7 @@ describe('the header best fact', () => {
 
   it('is marked withheld where the guard kept a pick back', () => {
     const got = facts({ headerCard: { bestReachWithheld: true } });
-    expect([got.bestWithheld, got.bestText]).toEqual([true, bestReachLine({ bestReachWithheld: true }).value]);
+    expect([got.bestWithheld, got.bestText]).toEqual([true, `best: ${bestReachLine({ bestReachWithheld: true }).value}`]);
   });
 
   it.each([

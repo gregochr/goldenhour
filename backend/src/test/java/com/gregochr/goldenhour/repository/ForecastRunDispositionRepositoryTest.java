@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.repository;
 
+import com.gregochr.goldenhour.model.StabilitySkip;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -362,5 +363,39 @@ class ForecastRunDispositionRepositoryTest {
             assertThat(rows).extracting(r -> r[0] + "@" + r[1]).containsExactlyInAnyOrder(
                     "X@" + bound.minusSeconds(3600), "X@" + bound, "Y@" + bound.minusSeconds(60));
         }
+    }
+
+    @Test
+    @DisplayName("one slot's stability skips up to an instant, oldest first, with days ahead")
+    void stabilitySkipsOfSlot() {
+        Instant upTo = Instant.parse("2026-09-29T14:00:00Z");
+        insertDisposition(1L, "Example Farm shore", DATE, SUNSET, "SKIPPED_STABILITY", upTo);
+        insertDisposition(1L, "Example Farm shore", DATE, SUNSET, "SKIPPED_STABILITY",
+                upTo.minusSeconds(60));
+        insertDisposition(1L, "Example Farm shore", DATE, SUNSET, "SKIPPED_STABILITY", upTo.plusSeconds(1));
+        insertDisposition(1L, "Example Farm shore", DATE, SUNSET, "SKIPPED_TRIAGED", upTo);
+        insertDisposition(1L, "Example Farm shore", DATE, "SUNRISE", "SKIPPED_STABILITY", upTo);
+        insertDisposition(1L, "Example Farm shore", DATE.plusDays(1), SUNSET, "SKIPPED_STABILITY", upTo);
+        insertDisposition(1L, "Example Hill", DATE, SUNSET, "SKIPPED_STABILITY", upTo);
+        jdbcTemplate.update("UPDATE forecast_run_disposition SET days_ahead = 2 WHERE created_at = ?",
+                Timestamp.from(upTo.minusSeconds(60)));
+
+        assertThat(repository.findStabilitySkipsOfSlot("Example Farm shore", DATE, SUNSET, upTo))
+                .containsExactly(new StabilitySkip(upTo.minusSeconds(60), 2), new StabilitySkip(upTo, null));
+    }
+
+    @Test
+    @DisplayName("an error counts only for this slot, and only after the instant")
+    void skippedErrorSince() {
+        Instant skip = Instant.parse("2026-09-29T14:00:00Z");
+        insertDisposition(1L, "Example Farm shore", DATE, SUNSET, "SKIPPED_ERROR", skip);
+        insertDisposition(1L, "Example Farm shore", DATE, SUNSET, "SKIPPED_STABILITY", skip.plusSeconds(1));
+        insertDisposition(1L, "Example Farm shore", DATE, "SUNRISE", "SKIPPED_ERROR", skip.plusSeconds(1));
+        insertDisposition(1L, "Example Farm shore", DATE.plusDays(1), SUNSET, "SKIPPED_ERROR", skip.plusSeconds(1));
+        insertDisposition(1L, "Example Hill", DATE, SUNSET, "SKIPPED_ERROR", skip.plusSeconds(1));
+
+        assertThat(repository.existsSkippedErrorSince("Example Farm shore", DATE, SUNSET, skip)).isFalse();
+        assertThat(repository.existsSkippedErrorSince("Example Farm shore", DATE, SUNSET, skip.minusSeconds(1)))
+                .isTrue();
     }
 }

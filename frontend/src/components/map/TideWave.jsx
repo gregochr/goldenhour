@@ -5,6 +5,9 @@ const ARROW_UP = 'M17.5 6.8V1.2M15.4 3.3L17.5 1.2L19.6 3.3';
 /** Down arrow — the spot wants the water LOWER than the light gives it (`map-tide-v5.js:160`). */
 const ARROW_DOWN = 'M17.5 1.2V6.8M15.4 4.7L17.5 6.8L19.6 4.7';
 
+/** Up-and-down arrow — a miss with no served direction (the spot's wanted sets straddle this water). */
+const ARROW_EITHER = 'M17.5 1.2V6.8M15.4 3.3L17.5 1.2L19.6 3.3M15.4 4.7L17.5 6.8L19.6 4.7';
+
 /** Stroke widths of the slot's mark: the arrow's own, and the letter's (tuned to the old 7.2px bold glyph). */
 const ARROW_STROKE = '1.4';
 const LETTER_STROKE = '1.2';
@@ -20,8 +23,8 @@ const LETTER_PATH = {
 };
 
 /** What the slot draws: the arrow of a miss, else the matched state's letter, else nothing. */
-function tideMark(shortfall, state) {
-  let arrow = null;
+function tideMark(shortfall, state, tier) {
+  let arrow = tier === 'miss' ? ARROW_EITHER : null;
   if (shortfall === 'HIGHER') arrow = ARROW_UP;
   if (shortfall === 'LOWER') arrow = ARROW_DOWN;
   return { arrow, letter: !arrow && state ? STATE_LETTER[state] : null };
@@ -43,9 +46,9 @@ function tideMark(shortfall, state) {
  * {@code 'LOWER'} draw the wave WITH the bundle's arrow variant, pointing the direction the water
  * needs to move — never derived here from a level or a threshold (that comparison is
  * {@code BriefingSlot.TideInfo.tideShortfall}, served; CLAUDE.md's Backend-heavy rule). A set that
- * straddles the state has no served shortfall and draws the plain wave rather than guessing
- * (tide-window-plan.md §5 #4) — the SAME null-means-plain-wave contract a match already gave the
- * class one prop simpler than adding a fourth boolean would have.
+ * straddles the state has no served shortfall: told {@code tier='miss'} it draws an up-and-down
+ * arrow, so it cannot read as the plain wave of an untimed match, which only colour would part
+ * (golden-labels-plan.md §7); without the tier it draws the plain wave, never guessing a direction.
  *
  * <p>A match that is good water but not timed to the light passes no state (`mapTideFit.matchState`), so it
  * draws the plain wave.
@@ -76,7 +79,7 @@ function tideMark(shortfall, state) {
 export default function TideWave({
   className = undefined, testId = undefined, shortfall = null, state = null, tier = undefined,
 }) {
-  const { arrow, letter } = tideMark(shortfall, state);
+  const { arrow, letter } = tideMark(shortfall, state, tier);
   const wide = Boolean(arrow || letter);
   return (
     // ⚠️ `width`/`height` attributes, not only a `viewBox`. Tailwind's preflight sets
@@ -127,7 +130,7 @@ TideWave.propTypes = {
   className: PropTypes.string,
   testId: PropTypes.string,
   shortfall: PropTypes.oneOf(['HIGHER', 'LOWER']),
-  /** Where the mount mutes a miss by its own attribute (the region panel row), the served tier. */
+  /** The served tier: a miss with no shortfall draws the up-and-down arrow; also `data-tier` for a mount's ink. */
   tier: PropTypes.oneOf(['match', 'miss']),
   /** The matched state, read only when `shortfall` is null — an arrow always wins. */
   state: PropTypes.oneOf(['HIGH', 'MID', 'LOW']),

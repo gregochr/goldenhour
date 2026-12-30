@@ -140,8 +140,8 @@ public class StubAskEngine implements AskEngine {
         StringBuilder summary = new StringBuilder("Of your earlier options, ")
                 .append(chosen.getFirst().name()).append(" at ")
                 .append(StubSpotsScript.windowWords(chosen.getFirst().windowId(), snapshot.today()))
-                .append(" ranks first at ")
-                .append(chosen.getFirst().rating()).append('★');
+                .append(" ranks first, rated ")
+                .append(AskVerdictWords.phrase(chosen.getFirst().rating()));
         for (int i = 1; i < chosen.size(); i++) {
             summary.append(i == 1 ? ", then " : i == chosen.size() - 1 ? " and " : ", ")
                     .append(chosen.get(i).name());

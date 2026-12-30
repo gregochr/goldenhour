@@ -111,3 +111,18 @@ export async function fetchRunTiming({ type, days = undefined, measure = undefin
   const response = await apiClient.get(`${BASE_URL}/timing`, { params });
   return response.data;
 }
+
+/**
+ * Fetches the Weather calls view: Open-Meteo's weighted calls by UTC day and by job, and today's figures. ADMIN only.
+ * Any other range is a 400.
+ *
+ * @param {number} [days] 14, 30 or 60 (the server defaults to 30)
+ * @returns {Promise<object>} {days, asOf, dailyLimit, usedToday, expectedByMidnight, busiestDay, typicalDay,
+ *   limitReachedAt, daily, jobs}
+ */
+export async function fetchRunWeatherCalls(days = undefined) {
+  const params = {};
+  if (days) params.days = days;
+  const response = await apiClient.get(`${BASE_URL}/weather-calls`, { params });
+  return response.data;
+}

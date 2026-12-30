@@ -2,17 +2,18 @@
 import { heatSpotKey } from './heatSpots.js';
 import { isDarkSkyLocation } from './locationPredicates.js';
 import { ANY_TIER_ID, tierById } from './reachLens.js';
-import { ANY_TYPE_ID, browseSpots } from './windowSpotBrowse.js';
+import { ANY_TYPE_ID, browseSpots, listedSpots } from './windowSpotBrowse.js';
 import { placesOf } from './windowFirstSpots.js';
 import { foreignModalOver } from './mapForeignModal.js';
 
 /**
  * The places the Map holds in scope, as {@code heatSpotKey}s: the scope segment, the door's or Find's named-spot lens,
- * the subject and dark-sky filters, and (under a finite drive tier) a measured drive. The rating floor and the tier
- * are NOT in it: the list opens on them and its own controls may loosen them. A plain function read at press time.
+ * the subject and dark-sky filters. The rating floor and the drive tier are NOT in it: the list opens on them, gates
+ * on reach itself (the Plan's rule, so a place with no drive time yet stays) and its own controls may loosen them.
+ * A plain function read at press time.
  */
 function mapListScopeKeys({
-  heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor,
+  heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter,
 }) {
   const areaKeys = heatOffered && heatArea ? new Set((heat?.areaSpots || []).map(heatSpotKey)) : null;
   const keys = new Set();
@@ -21,7 +22,6 @@ function mapListScopeKeys({
     if (areaKeys && !areaKeys.has(key)) continue;
     if (focusLensNames && !focusLensNames.has(loc.name)) continue;
     if (darkSkyFilter && !isDarkSkyLocation(loc)) continue;
-    if (effectiveDriveTimeFilter !== 0 && driveMinutesFor(loc.id) == null) continue;
     keys.add(key);
   }
   return keys;
@@ -32,6 +32,9 @@ const mapListTierId = (effectiveDriveTimeFilter) => (
   effectiveDriveTimeFilter > 0 ? String(effectiveDriveTimeFilter) : ANY_TIER_ID
 );
 
+/** The places the weather ruled out, as {@code heatSpotKey}s: the list shows them as Poor. */
+const ruledOutKeysOf = (ruledOutLocations) => new Set((ruledOutLocations ?? []).map(heatSpotKey));
+
 /**
  * How many places the list shows first: the card's spots in the Map's scope, at the Map's own rating floor and drive
  * tier (the very call the sheet opens with), so the phone row's "See all N" is the number the list then prints.
@@ -40,7 +43,7 @@ function mapListSpotCount(args) {
   const { selectedCard, minStars, effectiveDriveTimeFilter } = args;
   if (!selectedCard) return 0;
   const keys = mapListScopeKeys(args);
-  const inScope = (selectedCard.allSpots || []).filter((spot) => keys.has(
+  const inScope = listedSpots(selectedCard, true, ruledOutKeysOf(args.ruledOutLocations)).filter((spot) => keys.has(
     heatSpotKey({ id: spot.locationId, name: spot.locationName }),
   ));
   return placesOf(browseSpots({
@@ -71,8 +74,10 @@ function pressMapList(args) {
     spotKeys: mapListScopeKeys(args),
     // The places inside the picked-out warning, so the list can put them first under their own heading.
     warnIds: warnApplies ? (warnCoverage?.ids ?? null) : null,
-    // The Map's minimum is 1 to 5 stars, passed exactly: the sheet resolves '1' and '2' as well as its own steps.
+    // The stored floor, already one of the filters' three; the sheet reads Any's '1' as no floor.
     floorId: String(minStars),
+    ratedOnly: true,
+    ruledOutKeys: ruledOutKeysOf(args.ruledOutLocations),
     tierId: mapListTierId(effectiveDriveTimeFilter),
     onPick: (spot) => selectMapLocation(askPlaceName(spot.locationId, spot.locationName)),
   });

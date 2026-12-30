@@ -126,6 +126,9 @@ public class OpenMeteoService {
      * <p>The raw response is needed by callers that must extract values at times other than
      * the solar event (e.g. storm surge calculation at high-tide time).
      *
+     * <p>Air quality is optional: if only its fetch fails, the data is returned with no aerosol
+     * readings and the job run records that call as failed. A forecast failure propagates.
+     *
      * @param request        the forecast request (location, date, target type)
      * @param solarEventTime UTC time of the sunrise or sunset being evaluated
      * @param jobRun         the parent job run for metrics tracking, or {@code null}
@@ -136,24 +139,43 @@ public class OpenMeteoService {
         LOG.info("Open-Meteo <- {} {} {}", request.locationName(), request.targetType(),
                 solarEventTime.toLocalDate());
         long startMs = System.currentTimeMillis();
+        RuntimeException airQualityFailure = null;
 
         try {
             OpenMeteoForecastResponse forecast = openMeteoClient.fetchForecast(
                     request.latitude(), request.longitude());
-            OpenMeteoAirQualityResponse airQuality = openMeteoClient.fetchAirQuality(
-                    request.latitude(), request.longitude());
+            OpenMeteoAirQualityResponse airQuality = null;
+            try {
+                airQuality = openMeteoClient.fetchAirQuality(request.latitude(), request.longitude());
+            } catch (RuntimeException e) {
+                airQualityFailure = e;
+                LOG.warn("Open-Meteo air quality failed for {}, continuing without it: {}",
+                        request.locationName(), OpenMeteoFailures.describe(e));
+            }
 
             AtmosphericData data = OpenMeteoResponseParser.extractAtmosphericData(forecast, airQuality,
                     request.locationName(), solarEventTime, request.targetType());
 
             long durationMs = System.currentTimeMillis() - startMs;
-            logForecastCalls(jobRun, request, durationMs, 200, CallOutcome.ok());
+            logForecastCall(jobRun, request, durationMs, 200, CallOutcome.ok());
+            if (airQualityFailure == null) {
+                logAirQualityCall(jobRun, request, durationMs, 200, CallOutcome.ok());
+            } else {
+                logFailedAirQualityCall(jobRun, request, durationMs, airQualityFailure);
+            }
 
             LOG.info("Open-Meteo -> {} {}: {}ms", request.locationName(), request.targetType(),
                     durationMs);
             return new WeatherExtractionResult(data, forecast);
         } catch (Exception e) {
-            logFailedForecastCalls(jobRun, request, System.currentTimeMillis() - startMs, e);
+            long durationMs = System.currentTimeMillis() - startMs;
+            if (airQualityFailure == null) {
+                logFailedForecastCalls(jobRun, request, durationMs, e);
+            } else {
+                // The forecast arrived but could not be read; air quality keeps its own failure.
+                logFailedForecastCall(jobRun, request, durationMs, e);
+                logFailedAirQualityCall(jobRun, request, durationMs, airQualityFailure);
+            }
             throw e;
         }
     }
@@ -164,6 +186,13 @@ public class OpenMeteoService {
      */
     private void logForecastCalls(JobRunEntity jobRun, ForecastRequest request, long durationMs,
             Integer status, CallOutcome outcome) {
+        logForecastCall(jobRun, request, durationMs, status, outcome);
+        logAirQualityCall(jobRun, request, durationMs, status, outcome);
+    }
+
+    /** Records the forecast call of one location on the job run; does nothing without a job run. */
+    private void logForecastCall(JobRunEntity jobRun, ForecastRequest request, long durationMs,
+            Integer status, CallOutcome outcome) {
         if (jobRun == null) {
             return;
         }
@@ -171,11 +200,19 @@ public class OpenMeteoService {
                 + "&longitude=" + request.longitude()
                 + "&hourly=" + OpenMeteoClient.FORECAST_PARAMS
                 + "&wind_speed_unit=ms&timezone=UTC";
+        jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                HttpExchange.get(forecastUrl, durationMs, status), outcome);
+    }
+
+    /** Records the air-quality call of one location on the job run; does nothing without a job run. */
+    private void logAirQualityCall(JobRunEntity jobRun, ForecastRequest request, long durationMs,
+            Integer status, CallOutcome outcome) {
+        if (jobRun == null) {
+            return;
+        }
         String airQualityUrl = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude="
                 + request.latitude() + "&longitude=" + request.longitude()
                 + "&hourly=" + OpenMeteoClient.AIR_QUALITY_PARAMS + "&timezone=UTC";
-        jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                HttpExchange.get(forecastUrl, durationMs, status), outcome);
         jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_AIR_QUALITY,
                 HttpExchange.get(airQualityUrl, durationMs, status), outcome);
     }
@@ -183,10 +220,22 @@ public class OpenMeteoService {
     /** As {@link #logForecastCalls}, for a failed fetch: both rows carry the failure's status and message. */
     private void logFailedForecastCalls(JobRunEntity jobRun, ForecastRequest request, long durationMs,
             Exception e) {
-        if (jobRun != null) {
-            logForecastCalls(jobRun, request, durationMs, OpenMeteoFailures.responseStatus(e),
-                    CallOutcome.failed(OpenMeteoFailures.describe(e)));
-        }
+        logFailedForecastCall(jobRun, request, durationMs, e);
+        logFailedAirQualityCall(jobRun, request, durationMs, e);
+    }
+
+    /** The forecast row of a failed fetch, with the failure's status and message. */
+    private void logFailedForecastCall(JobRunEntity jobRun, ForecastRequest request, long durationMs,
+            Exception e) {
+        logForecastCall(jobRun, request, durationMs, OpenMeteoFailures.responseStatus(e),
+                CallOutcome.failed(OpenMeteoFailures.describe(e)));
+    }
+
+    /** The air-quality row of a failed fetch, with the failure's status and message. */
+    private void logFailedAirQualityCall(JobRunEntity jobRun, ForecastRequest request, long durationMs,
+            Exception e) {
+        logAirQualityCall(jobRun, request, durationMs, OpenMeteoFailures.responseStatus(e),
+                CallOutcome.failed(OpenMeteoFailures.describe(e)));
     }
 
     /**
@@ -200,14 +249,17 @@ public class OpenMeteoService {
      * fails before the client method body runs (an open circuit breaker, a rate-limiter
      * rejection) leaves no chunk row, so one call-level failure row is recorded for it.
      *
-     * @param coords list of unique [lat, lon] pairs
-     * @param sink   receives the Open-Meteo calls made
+     * @param coords         list of unique [lat, lon] pairs
+     * @param heldAirQuality coordinate key to an air-quality response still current; those coordinates are not
+     *                       asked for again
+     * @param sink           receives the Open-Meteo calls made
      * @return map from coordinate key ("lat,lon") to the paired responses; may be smaller
      *         than the input if some chunks failed
      */
     public Map<String, WeatherExtractionResult> prefetchWeatherBatchResilient(
-            List<double[]> coords, Consumer<PrefetchCall> sink) {
-        return prefetcher.weatherBatchResilient(coords, sink);
+            List<double[]> coords, Map<String, OpenMeteoAirQualityResponse> heldAirQuality,
+            Consumer<PrefetchCall> sink) {
+        return prefetcher.weatherBatchResilient(coords, heldAirQuality, sink);
     }
 
     /**

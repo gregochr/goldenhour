@@ -245,7 +245,7 @@ describe('the scrim', () => {
 });
 
 const BEST = {
-  rating: 4, text: 'Whitby', within: '45 min', spoken: 'Best Whitby', withheld: false,
+  text: 'best 4★ Whitby', within: '45 min', spoken: 'Best Whitby', withheld: false,
 };
 
 describe('the header\'s words', () => {
@@ -272,7 +272,7 @@ describe('the header\'s words', () => {
   });
 
   it('draws a withheld best without its reach', () => {
-    const { facts } = head({ best: { ...BEST, text: 'no clear pick', withheld: true } });
+    const { facts } = head({ best: { ...BEST, text: 'best: no clear pick', withheld: true } });
     expect(facts.firstChild).toHaveClass('wf-map-screen-best', 'wf-map-screen-best-withheld');
     expect(facts.firstChild.textContent).toBe('best: no clear pickBest Whitby');
   });
@@ -324,13 +324,13 @@ describe('the two headers (phone at 390; tablet and desktop at 800 and 1280)', (
     expect(order()).toEqual(expected);
   });
 
-  it.each([true, false])('crossing from phone=%s keeps the nodes React keeps by place, and moves the slot', (from) => {
+  it.each([true, false])('crossing from phone=%s keeps the title and the window slot, the same nodes', (from) => {
     const seen = [];
     const props = { ...base(), ...TOOLS };
     const draw = (phone) => <MapScreen {...props} phone={phone}><Pane seen={seen} /></MapScreen>;
     const { rerender } = render(draw(from));
     const children = () => Array.from(byId('map-screen-header').children);
-    const before = children();
+    const [title] = children();
     const context = seen.at(-1);
     expect(context.windowSlot).toBe(byId('map-screen-window-slot'));
     byId('t-find').focus();
@@ -338,9 +338,10 @@ describe('the two headers (phone at 390; tablet and desktop at 800 and 1280)', (
     rerender(draw(!from));
 
     expect(children()).toHaveLength(3);
-    children().forEach((node, i) => expect(node).toBe(before[i]));
+    expect(children()[0]).toBe(title);
+    // Keyed (foldable-layout-plan.md §6): the slot is the same node, so the window control portalled into it stays.
     expect(seen.at(-1).windowSlot).toBe(byId('map-screen-window-slot'));
-    expect(seen.at(-1).windowSlot).not.toBe(context.windowSlot);
+    expect(seen.at(-1).windowSlot).toBe(context.windowSlot);
     expect(document.activeElement).toBe(document.body);
     ['publishEscape', 'publishStep', 'publishHeader', 'publishRoute', 'focusTitle']
       .forEach((key) => expect(seen.at(-1)[key]).toBe(context[key]));

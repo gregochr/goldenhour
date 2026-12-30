@@ -12,14 +12,14 @@ import { busyClasses } from './userFormClasses.js';
 function AwaitingBox({ user, busy, onResend }) {
   const sentWhen = formatSentWhen(user.verificationSentAt);
   return (
-    <div className="border-b border-line px-[18px] py-4 max-[639px]:px-4" data-testid="awaiting-verification">
+    <div className="border-b border-line px-[18px] py-4 phone:px-4" data-testid="awaiting-verification">
       <p className="rounded border border-caution/50 bg-caution/10 px-3 py-2 text-sm text-ink">
         Hasn&apos;t confirmed their email.{sentWhen ? ` The link was sent ${sentWhen}.` : ''}
       </p>
       {user.email && (
         <button
           type="button"
-          className={`btn-primary mt-3 text-sm max-[639px]:min-h-11 ${busyClasses}`}
+          className={`btn-primary mt-3 text-sm phone:min-h-11 ${busyClasses}`}
           onClick={onResend}
           aria-disabled={busy.has('resend') || undefined}
           data-testid={`resend-verify-${user.id}`}

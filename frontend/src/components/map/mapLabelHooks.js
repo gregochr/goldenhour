@@ -69,8 +69,6 @@ function useLabelRefs() {
   const regionRefs = useRef(new Map());
   const chipRefs = useRef(new Map());
   const seasRefs = useRef(new Map());
-  // Separate from `chipRefs` (keyed by bare name): a stood label must never be found by a chip lookup.
-  const stoodRefs = useRef(new Map());
   // The badges alone, by place name: read only to hand focus on, never measured (their size is arithmetic).
   const aloneRefs = useRef(new Map());
   // P4c / F18 (owner decision D7): the zoom of the last paint, null until the first. Labels are positioned in
@@ -79,7 +77,7 @@ function useLabelRefs() {
   const paintedZoomRef = useRef(null);
   const originRef = useRef(null);
   return {
-    rootRef, attachRoot: setRootRef, homeRef, ringRefs, regionRefs, chipRefs, seasRefs, stoodRefs, aloneRefs, paintedZoomRef, originRef,
+    rootRef, attachRoot: setRootRef, homeRef, ringRefs, regionRefs, chipRefs, seasRefs, aloneRefs, paintedZoomRef, originRef,
   };
 }
 
@@ -92,7 +90,7 @@ function useLabelRefs() {
  */
 function useLabelPaint(args) {
   const {
-    map, spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, selectedName, bigSeasChips,
+    map, spots, ruledOutSpots, homeCoords, rings, reachMeasured, selectedName, bigSeasChips,
     warnCovered, setFrame, nodes, markOnlySpots,
   } = args;
   const { paintedZoomRef, originRef } = nodes;
@@ -119,11 +117,10 @@ function useLabelPaint(args) {
       spots,
       selectedName,
       bigSeasChips,
-      standRegions,
+      ruledOutSpots,
       homeCoords,
       rings,
       reachMeasured,
-      stoodPlaces,
       warnCovered,
       markOnlySpots,
       toPoint: (latLng) => map.latLngToContainerPoint(latLng),
@@ -132,8 +129,32 @@ function useLabelPaint(args) {
       // own circle as the reader pans.
       pxPerKm: () => pxPerKmAtHome(map, homeCoords),
     }));
-  }, [map, spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, selectedName, bigSeasChips,
+  }, [map, spots, ruledOutSpots, homeCoords, rings, reachMeasured, selectedName, bigSeasChips,
     warnCovered, markOnlySpots, setFrame, paintedZoomRef, originRef]);
+}
+
+/**
+ * A count that moves each time web fonts finish loading (0 and still where the page has no font loading API, as in
+ * jsdom). A label's width is its text in Figtree, and a weight is fetched only when some text first asks for it:
+ * `document.fonts.status` already reads `loaded` before any 500 or 700 label exists, so the label layer listens for
+ * every later load and measures again.
+ */
+function useFontLoads() {
+  const [loads, setLoads] = useState(0);
+  useEffect(() => {
+    const fonts = globalThis.document?.fonts;
+    if (!fonts) return undefined;
+    let live = true;
+    const bump = () => { if (live) setLoads((n) => n + 1); };
+    fonts.addEventListener?.('loadingdone', bump);
+    // A load already under way when this mounts may end without a further `loadingdone` reaching the listener.
+    if (fonts.status !== 'loaded') void fonts.ready.then(bump);
+    return () => {
+      live = false;
+      fonts.removeEventListener?.('loadingdone', bump);
+    };
+  }, []);
+  return loads;
 }
 
 /**
@@ -145,8 +166,10 @@ function useLabelPaint(args) {
  */
 function useLabelRepaint(args) {
   const {
-    map, pane, paint, nodes, bottomInset, chromeKey, starKey, warnRegions,
+    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words,
+    eventType,
   } = args;
+  const fontLoads = useFontLoads();
   const { paintedZoomRef } = nodes;
   const paintRef = useRef(paint);
   useLayoutEffect(() => { paintRef.current = paint; }, [paint]);
@@ -209,7 +232,11 @@ function useLabelRepaint(args) {
   // layout effect above. `repaintNow` rather than a bare call so a frame the throttle owes is not doubled.
   // `starKey`: the bookmark mark widens a chip, so bookmarking a place must produce a new frame to re-measure.
   // `warnRegions`: a region label's warning lines change its box, so they too produce a new frame.
-  useEffect(() => { repaintNow(); }, [paint, repaintNow, bottomInset, chromeKey, starKey, warnRegions]);
+  // `plannedKey`: the ✓ widens a chip as the bookmark mark does.
+  // `words`, `eventType` and `fontLoads`: a label's width depends on its rating's style (mark shape, 700 weight, and
+  // whether a 5 on this kind of window is a Standout) and on the font.
+  useEffect(() => { repaintNow(); },
+    [paint, repaintNow, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words, eventType, fontLoads]);
 }
 
 /**
@@ -337,7 +364,7 @@ export function useLabelHover(args) {
  */
 export function useLabelEngine(args) {
   const {
-    map, pane, frame, setFrame, placement, setPlacement, starKey, bottomInset, pillClearance, chromeKey, warnRegions,
+    map, pane, frame, setFrame, placement, setPlacement, starKey, plannedKey, bottomInset, pillClearance, chromeKey, warnRegions,
     selectedName, paintInputs,
   } = args;
   const nodes = useLabelRefs();
@@ -345,7 +372,8 @@ export function useLabelEngine(args) {
     map, ...paintInputs, selectedName, setFrame, nodes,
   });
   useLabelRepaint({
-    map, pane, paint, nodes, bottomInset, chromeKey, starKey, warnRegions,
+    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions, words: paintInputs.words,
+    eventType: paintInputs.eventType,
   });
   useLabelPlacement({
     frame, placement, setPlacement, map, nodes, bottomInset, pillClearance, selectedName,

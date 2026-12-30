@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveRegionDisplay } from '../utils/tierUtils.js';
+import { isWorthIt, resolveRegionDisplay } from '../utils/tierUtils.js';
 
 describe('resolveRegionDisplay', () => {
   it('prefers displayVerdict when present', () => {
@@ -29,5 +29,15 @@ describe('resolveRegionDisplay', () => {
 
   it('returns AWAITING when neither field is set', () => {
     expect(resolveRegionDisplay({})).toBe('AWAITING');
+  });
+});
+
+describe('isWorthIt', () => {
+  it.each([
+    [{ tier: 'WORTH_IT' }, true],
+    [{ tier: 'MAYBE', verdictLabel: 'Worth it' }, false],
+    [null, false],
+  ])('reads the served tier of %o', (row, expected) => {
+    expect(isWorthIt(row)).toBe(expected);
   });
 });

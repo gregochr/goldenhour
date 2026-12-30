@@ -5,6 +5,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.net.SocketTimeoutException;
+import java.util.Locale;
 
 /**
  * Classifiers for a failed Open-Meteo request: which HTTP status it carried, whether it timed out and
@@ -20,6 +21,25 @@ final class OpenMeteoFailures {
     static final int MAX_CAUSE_DEPTH = 10;
 
     private OpenMeteoFailures() {
+    }
+
+    /** True when a refusal's text (message or body) says the daily limit was hit. */
+    static boolean isDailyLimitText(String text) {
+        return text.toLowerCase(Locale.ROOT).contains("daily api request limit");
+    }
+
+    /**
+     * True when a failed call is a 429 naming the daily limit: the one classifier behind both the client's
+     * cool-off and the stored refusal record. A cool-off's own fail-fast exception is not a refusal.
+     */
+    static boolean isDailyLimitRefusal(Throwable failure) {
+        String message = failure.getMessage() != null ? failure.getMessage() : "";
+        if (failure instanceof OpenMeteoCoolOffException || !Integer.valueOf(HTTP_TOO_MANY_REQUESTS)
+                .equals(chunkStatusCode(failure, message))) {
+            return false;
+        }
+        String body = failure instanceof RestClientResponseException rex ? rex.getResponseBodyAsString() : "";
+        return isDailyLimitText(message + " " + body);
     }
 
     /** HTTP status of a failed chunk: the response status in the cause chain, else 429 by message. */

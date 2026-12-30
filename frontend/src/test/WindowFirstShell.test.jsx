@@ -679,29 +679,28 @@ describe('WindowFirstShell — the strip it hosts', () => {
       expect(selectTier).toHaveBeenCalledWith('90');
     });
 
-    it('moves the RATING floor when that is the axis the message named', async () => {
-      // The other arm of the same handler, and it needs its own test: with the `kind === 'rating'`
-      // branch deleted, "Drop to 3★+" renders, takes focus, and does nothing when
-      // pressed — the inert control §6 bans. The reach test above cannot see it.
-      const selectFloor = vi.fn();
+    /** Draws a Worth it floor over one card whose only place rates Maybe, so the lens verdict offers to loosen it. */
+    async function renderBelowTheFloor(selectFloor) {
+      const wastwater = {
+        key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
+      };
       const gated = {
-        ...CARD,
-        spots: [],
-        pool: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        allSpots: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        reachTotal: 1,
-        reachedTotal: 1,
+        ...CARD, spots: [], pool: [wastwater], allSpots: [wastwater], reachTotal: 1, reachedTotal: 1,
       };
       renderWithBriefing({
         ...briefingWith('2026-08-04T12:00:00', new Map(), [gated]),
-        ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: '4★+' }, selectFloor },
+        ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: 'Worth it' }, selectFloor },
       });
       await screen.findByTestId('wf-heat-strip');
-      expect(screen.getByTestId('window-first-lens-verdict-act')).toHaveTextContent('Drop to 3');
+    }
+
+    it('moves the RATING floor when that is the axis the message named', async () => {
+      // The other arm of the same handler, and it needs its own test: with the `kind === 'rating'`
+      // branch deleted, "Drop to Maybe and up" renders, takes focus, and does nothing when
+      // pressed — the inert control §6 bans. The reach test above cannot see it.
+      const selectFloor = vi.fn();
+      await renderBelowTheFloor(selectFloor);
+      expect(screen.getByTestId('window-first-lens-verdict-act')).toHaveTextContent('Drop to Maybe and up');
       fireEvent.click(screen.getByTestId('window-first-lens-verdict-act'));
 
       expect(selectFloor).toHaveBeenCalledWith('3');
@@ -712,23 +711,7 @@ describe('WindowFirstShell — the strip it hosts', () => {
       // focus `document.activeElement` becomes `<body>` — the reader asked to be shown something
       // and was dropped at the document root. Focus goes to the matrix's first card, which is what
       // they have just been shown.
-      const gated = {
-        ...CARD,
-        spots: [],
-        pool: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        allSpots: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        reachTotal: 1,
-        reachedTotal: 1,
-      };
-      renderWithBriefing({
-        ...briefingWith('2026-08-04T12:00:00', new Map(), [gated]),
-        ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: '4★+' }, selectFloor: vi.fn() },
-      });
-      await screen.findByTestId('wf-heat-strip');
+      await renderBelowTheFloor(vi.fn());
 
       const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(); return 0; });
       try {
@@ -760,7 +743,7 @@ describe('WindowFirstShell — the strip it hosts', () => {
       const selectFloor = vi.fn();
       renderWithBriefing({
         ...briefingWith('2026-08-04T12:00:00', new Map(), [gated]),
-        ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: '4★+' }, selectFloor },
+        ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: 'Worth it' }, selectFloor },
       });
       await screen.findByTestId('wf-heat-strip');
       const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(); return 0; });

@@ -464,7 +464,9 @@ public class AskSnapshotBuilder {
                 Boolean.TRUE.equals(slot.neighbourOutlier()), slot.claudeSummary(), slot.skyRating(),
                 slot.fierySkyPotential(), slot.goldenHourPotential(),
                 fact == null ? null : fact.nearestSolarOffsetPhrase(),
-                fact != null && Boolean.TRUE.equals(fact.goodOrAligned()));
+                fact != null && Boolean.TRUE.equals(fact.goodOrAligned()), slot.solarEventTime(),
+                // Only the weather check's own stamp: a STANDDOWN slot alone may be the tide pre-screen.
+                slot.claudeRating() == null && slot.triaged() && !slot.canopy());
     }
 
     /** A rendered event's identity: its date and target type. */

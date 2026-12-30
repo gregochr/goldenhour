@@ -52,7 +52,7 @@ describe('HeatBestRow', () => {
     expect(screen.getByTestId('wf-heat-best').querySelector('svg')).toBeNull();
   });
 
-  it('marks a bookmarked place, and not while the row says "stood down"', () => {
+  it('marks a bookmarked place, and not while the row says it was ruled out', () => {
     const { rerender } = render(<HeatBestRow best={best()} bestStarred />);
     expect(screen.getByTestId('wf-heat-best-fav')).toHaveAttribute('aria-hidden', 'true');
     rerender(<HeatBestRow best={best()} bestStarred bestStood />);
@@ -61,10 +61,18 @@ describe('HeatBestRow', () => {
     expect(screen.queryByTestId('wf-heat-best-fav')).toBeNull();
   });
 
-  it('says "stood down by the weather" in place of the pick, or "some places stood down" with unrated ground', () => {
+  it('says "ruled out by the weather" in place of the pick, or "some ruled out, none rated yet" with unrated ground', () => {
     const { rerender } = render(<HeatBestRow best={best()} bestStood stoodUnrated={false} />);
-    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^stood down by the weather$/);
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^ruled out by the weather$/);
     rerender(<HeatBestRow best={best()} bestStood stoodUnrated />);
-    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^some places stood down$/);
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^some ruled out, none rated yet$/);
+  });
+});
+
+describe('HeatBestRow — a Standout pick', () => {
+  it('names it ahead of the place, behind its mark', () => {
+    const { container } = render(<HeatBestRow best={best({ standout: true, rating: 5 })} />);
+    expect(screen.getByTestId('wf-heat-best').textContent.trim()).toBe('Standout: Place 1');
+    expect(container.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
   });
 });

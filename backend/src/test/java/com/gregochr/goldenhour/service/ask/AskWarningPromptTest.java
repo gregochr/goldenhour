@@ -40,13 +40,20 @@ class AskWarningPromptTest {
      * All four were re-pinned for the summary rule stating its 60-word limit.
      * All four were re-pinned when the stay-home sentence allowed for a forecast with no pick ("if it has one").
      * The two typed entries were re-pinned when the tide line lost its heights (the "2.6 m of 4.3 m" sentence went).
-     * The two typed entries were re-pinned when the tide line lost its heights (the "2.6 m of 4.3 m" sentence went).
+     * All four were re-pinned when {@code RULES} gained the whose-clock-time rule (a named place gets its own row's
+     * time; a window's time is only "from HH:mm").
+     * All four were re-pinned when sunrise and sunset ratings came to be written in words: {@code RULES} gained the
+     * rating-words rule, and the star figures in it and in the with-user, user-less, thread and typed-only texts
+     * were reworded.
+     * All four were re-pinned for nights in words: the rating-words rule covers a night, the night bullet says what an
+     * aurora rating is and is not, and the thread rules no longer allow a night figure's star.
+     * All four were re-pinned when the astro-5 wording moved from the rating-words rule to the night bullet.
      */
     private static final Map<String, String> PRE_W6 = Map.of(
-            "true,true", "14268:ab7461e6a7ade5bdc0cd7dee9188a02348b9c471abf6b6c332c4b9927067c6f4",
-            "true,false", "12997:0aea0a0905c01b03336e707b08eb65cb92f7183c66b3109eeda4203bdf333495",
-            "false,true", "7641:dc6d63b979dded8e87cc9ce4ea76d59565b3afbc7d1246480989c9f1c72ee1db",
-            "false,false", "6370:34310b2d0b439158176ebc3307199c7f61660125f2b781e5ed8227c3d92fa3c7");
+            "true,true", "15244:b36114c40e9e969a9e3d81d258b96b31145dd7c6da51b2301997ff4068aee465",
+            "true,false", "13984:20431bd8f26ababea79d0dbb47b3cf76b4366afea978f7f107e27a8c3f14803d",
+            "false,true", "8542:1a366aee961a8ee61d3fafeb688e736107e1c5ac87906d96696f32e465196523",
+            "false,false", "7282:0f5a20c33092af85ee75790e003e83c86fb45c9c1e105905110e40062bc36c3d");
 
     private static String fingerprint(String text) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

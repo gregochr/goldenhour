@@ -257,7 +257,7 @@ class DynamicSchedulerSolarTest {
     }
 
     @Test
-    @DisplayName("only the two forecast cycle jobs may become SOLAR_OFFSET")
+    @DisplayName("a job outside the allow-list may not become SOLAR_OFFSET")
     void switch_toSolar_isAllowListed() {
         SchedulerJobConfigEntity tide = cronRow(9, "tide_refresh");
         when(repository.findByJobKey("tide_refresh")).thenReturn(Optional.of(tide));

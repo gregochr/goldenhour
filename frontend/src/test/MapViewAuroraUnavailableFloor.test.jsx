@@ -42,8 +42,8 @@
  *
  * <p>The floor tests start on a SAVED 4★+ floor, or on none: a floor already at the default cannot
  * tell "left alone" from "reset to the default", and a saved one cannot tell "left alone" from a reset
- * that happens to land on the same value. The rest pin the other halves of the decision: a saved
- * stand-down lens and a drive-time filter both stand, and the admin "unknown" lens — the one thing
+ * that happens to land on the same value. The rest pin the other halves of the decision: a
+ * drive-time filter stands, and the admin "unknown" lens — the one thing
  * this change of event turns off that a reader can see — goes.
  */
 import './mapViewLeafletMocks.jsx';
@@ -169,19 +169,14 @@ function visibleCount() {
   return match ? Number(match[1]) : NaN;
 }
 
-const STAR_NAMES = { 1: '1★+', 2: '2★+', 3: '3★+', 4: '4★+', 5: '5★' };
+const FLOOR_NAMES = ['Any', 'Maybe and up', 'Worth it'];
 
-/**
- * Asserts that `floor` is the one in force in a threshold group, through the two buttons either side
- * of it — the one below not pressed, the floor's own pressed. That holds whichever pressed contract
- * the group settles on (every star at or above the floor, or the floor's own star alone), and fails
- * for a floor with no value under both.
- */
-function expectFloorPressed(group, floor) {
-  expect(within(group).getByRole('button', { name: STAR_NAMES[floor - 1] }))
-    .toHaveAttribute('aria-pressed', 'false');
-  expect(within(group).getByRole('button', { name: STAR_NAMES[floor] }))
-    .toHaveAttribute('aria-pressed', 'true');
+/** Asserts that the saved 4★+ floor is the one in force: "Worth it" pressed, the other two not. */
+function expectWorthItPressed(group) {
+  FLOOR_NAMES.forEach((name) => {
+    expect(within(group).getByRole('button', { name }))
+      .toHaveAttribute('aria-pressed', String(name === 'Worth it'));
+  });
 }
 
 beforeEach(() => {
@@ -291,8 +286,8 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
       // the default fails here at the pressed state rather than at the chip.
       const panel = openFilters(screen.getByTestId('wf-filters-chip'));
 
-      // Broken, `star >= null` pressed all five, so 3★+ read pressed.
-      expectFloorPressed(within(panel).getByRole('group', { name: 'Minimum rating' }), 4);
+      // Broken, `star >= null` pressed all five, so a lower floor read pressed.
+      expectWorthItPressed(within(panel).getByRole('group', { name: 'Minimum rating' }));
     });
 
     it('keeps 4★+ saved, so the next map opens on it', async () => {
@@ -308,27 +303,7 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
 
       // Broken, the saved floor was cleared and this map opened on the 3★+ default (chip "Filters").
       const panel = openFilters(screen.getByRole('button', { name: 'Filters 1' }));
-      expectFloorPressed(within(panel).getByRole('group', { name: 'Minimum rating' }), 4);
-    });
-  });
-
-  describe('with the stand-down lens saved (admin)', () => {
-    // The same rule as the floor's, for the other filter a reader saves: the explicit kind changes
-    // turn it off and clear it, and this change, which no reader asked for, leaves it alone.
-    beforeEach(() => {
-      mockRole = 'ADMIN';
-      localStorage.setItem('mapFilterShowStandDown', '1');
-    });
-
-    it('keeps the stand-down lens on, and saved', async () => {
-      await openMap(tab());
-      await liveScoresLoaded();
-
-      await endAlert();
-
-      expect(localStorage.getItem('mapFilterShowStandDown')).toBe('1');
-      const panel = openFilters(screen.getByTestId('wf-filters-chip'));
-      expect(within(panel).getByTestId('star-filter-standdown')).toHaveClass('on');
+      expectWorthItPressed(within(panel).getByRole('group', { name: 'Minimum rating' }));
     });
   });
 

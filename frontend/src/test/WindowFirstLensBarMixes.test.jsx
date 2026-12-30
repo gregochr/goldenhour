@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import WindowFirstLensBar from '../components/WindowFirstLensBar.jsx';
 import useRatingLens from '../hooks/useRatingLens.js';
 import useReachLens from '../hooks/useReachLens.js';
+import { installViewport, resetViewport } from './askViewport.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -14,28 +15,15 @@ vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContext
 
 const VERDICT = {
   lead: '0',
-  text: 'at 4★+ this week',
-  action: { kind: 'rating', id: '3', label: 'Drop to 3★+' },
-  announce: 'Nothing at 4 stars or better this week.',
+  text: 'rated Worth it this week',
+  action: { kind: 'rating', id: '3', label: 'Drop to Maybe and up' },
+  announce: 'Nothing rated Worth it this week.',
 };
 
-/** A matchMedia the test can flip, as a resize or a rotation does. */
-let phone = false;
-let listeners = new Set();
-const viewport = (isPhone) => {
-  phone = isPhone;
-  listeners = new Set();
-  vi.stubGlobal('matchMedia', (query) => ({
-    get matches() { return phone && query === '(max-width: 639px)'; },
-    media: query,
-    addEventListener(type, fn) { listeners.add(fn); },
-    removeEventListener(type, fn) { listeners.delete(fn); },
-  }));
-};
-const resizeTo = (isPhone) => act(() => {
-  phone = isPhone;
-  listeners.forEach((fn) => fn({ matches: isPhone }));
-});
+/** The window the test can resize, as a resize or a rotation does. */
+let handle;
+const viewport = (isPhone) => { handle = installViewport(isPhone ? 390 : 1280); };
+const resizeTo = (isPhone) => act(() => handle.resize(isPhone ? 390 : 1280));
 
 function Bar({ locked = false, verdict = null, ...rest }) {
   const lens = useReachLens('2026-08-04', locked);
@@ -62,7 +50,7 @@ const status = () => screen.getByTestId('window-first-lens-verdict-status').text
 /** Chooses "Any" on the drive control, which is what puts the override's two marks on the bar. */
 const override = (isPhone) => {
   if (isPhone) fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
-  fireEvent.click(screen.getByRole('button', { name: 'Any' }));
+  fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
 };
 
 const C = 'window-first-lens-controls';
@@ -76,8 +64,8 @@ const OUT = 'window-first-lens-readout';
 const Q = 'guide-link';
 const GUIDE = 'How the drive and rating bar works';
 const TIERS = ['45 min', '1h 30min', '2h 30min', 'Any'];
-const FLOORS = ['Any rating', '3★+', '4★+'];
-const ACT = 'Drop to 3★ stars+ ›';
+const FLOORS = ['Any', 'Maybe and up', 'Worth it'];
+const ACT = 'Drop to Maybe and up ›';
 
 const MIXES = [
   {
@@ -107,31 +95,34 @@ const MIXES = [
   {
     isPhone: true, locked: false, verdict: null,
     drawn: [C, RULE, R],
-    stops: ['Drive 45 min', 'Any rating', GUIDE],
+    stops: ['Drive 45 min', 'Any', GUIDE],
     overridden: [C, RULE, R, TEMP, RESET],
-    overriddenStops: ['Drive Any', 'Any rating', GUIDE, 'Back to 45 min'],
+    overriddenStops: ['Drive Any', 'Any', GUIDE, 'Back to 45 min'],
   },
   {
     isPhone: true, locked: false, verdict: VERDICT,
     drawn: [C, RULE, R, OUT],
-    stops: ['Drive 45 min', 'Any rating', GUIDE, ACT],
+    stops: ['Drive 45 min', 'Any', GUIDE, ACT],
     overridden: [C, RULE, R, TEMP, RESET, OUT],
-    overriddenStops: ['Drive Any', 'Any rating', GUIDE, 'Back to 45 min', ACT],
+    overriddenStops: ['Drive Any', 'Any', GUIDE, 'Back to 45 min', ACT],
   },
   {
     isPhone: true, locked: true, verdict: null,
     drawn: [C, RULE, R],
-    stops: ['Drive Any Pro', 'Any rating', GUIDE],
+    stops: ['Drive Any Pro', 'Any', GUIDE],
   },
   {
     isPhone: true, locked: true, verdict: VERDICT,
     drawn: [C, RULE, R, OUT],
-    stops: ['Drive Any Pro', 'Any rating', GUIDE, ACT],
+    stops: ['Drive Any Pro', 'Any', GUIDE, ACT],
   },
 ];
 
 beforeEach(() => localStorage.clear());
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  resetViewport();
+});
 
 describe.each(MIXES)('WindowFirstLensBar — phone $isPhone, locked $locked, verdict $verdict.lead', (mix) => {
   beforeEach(() => viewport(mix.isPhone));
@@ -172,7 +163,7 @@ describe('WindowFirstLensBar — what survives a change', () => {
   it('keeps focus on a pressed tier while the marks appear beside it', () => {
     viewport(false);
     render(<Bar />);
-    const any = screen.getByRole('button', { name: 'Any' });
+    const any = within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' });
     any.focus();
     fireEvent.click(any);
     expect(screen.getByTestId(TEMP)).toBeInTheDocument();

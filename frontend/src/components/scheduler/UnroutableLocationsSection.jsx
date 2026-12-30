@@ -3,7 +3,7 @@ import useUnroutableLocations from '../../hooks/useUnroutableLocations.js';
 import { NEEDS_DRIVE_POINT, noRouteText } from '../../utils/unroutableLocations.js';
 
 /** The link look the panel uses for a route elsewhere. */
-const LINK_CLASS = 'text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:flex max-[639px]:min-h-11 max-[639px]:items-center';
+const LINK_CLASS = 'text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus phone:flex phone:min-h-11 phone:items-center';
 
 /**
  * The drive-time job panel's "Needs a drive point" section (reach-scoped-card-plan R1b): the enabled places that

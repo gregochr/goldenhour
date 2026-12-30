@@ -457,8 +457,8 @@ describe('UserManagementView', () => {
       await waitFor(() => expect(resetUserPassword).toHaveBeenCalledWith(1));
       expect(await screen.findByTestId('temp-password-value')).toHaveTextContent('Temp-1234');
       // Copy and Close are 44px tap targets on a phone.
-      expect(screen.getByTestId('copy-temp-password')).toHaveClass('max-[639px]:min-h-11');
-      expect(screen.getByTestId('close-temp-password-modal')).toHaveClass('max-[639px]:min-h-11');
+      expect(screen.getByTestId('copy-temp-password')).toHaveClass('phone:min-h-11');
+      expect(screen.getByTestId('close-temp-password-modal')).toHaveClass('phone:min-h-11');
       fireEvent.click(screen.getByTestId('close-temp-password-modal'));
       expect(screen.queryByTestId('temp-password-modal')).not.toBeInTheDocument();
     });
@@ -1196,7 +1196,7 @@ describe('UserManagementView', () => {
         // One Edit, in the bar: the Account section's is hidden on the phone page.
         expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
         expect(within(bar).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
-        expect(screen.getByTestId('user-panel-close').parentElement.className).toContain('max-[639px]:hidden');
+        expect(screen.getByTestId('user-panel-close').parentElement.className).toContain('phone:hidden');
 
         fireEvent.click(within(bar).getByRole('button', { name: 'Edit' }));
         expect(await screen.findByTestId('user-edit-account')).toBeInTheDocument();
@@ -1213,11 +1213,11 @@ describe('UserManagementView', () => {
 
       it('gives the phone controls 44px targets by class', async () => {
         await renderList();
-        expect(screen.getByTestId('add-user-btn').className).toContain('max-[639px]:min-h-11');
-        expect(screen.getByTestId('user-search').className).toContain('max-[639px]:min-h-11');
+        expect(screen.getByTestId('add-user-btn').className).toContain('phone:min-h-11');
+        expect(screen.getByTestId('user-search').className).toContain('phone:min-h-11');
         await openReader('anna_r');
         expect(screen.getByTestId('user-back').className).toContain('min-h-[44px]');
-        expect(screen.getByTestId('delete-user-1').className).toContain('max-[639px]:min-h-11');
+        expect(screen.getByTestId('delete-user-1').className).toContain('phone:min-h-11');
       });
     });
   });

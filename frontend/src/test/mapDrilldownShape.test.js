@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildPanelRegionRows, buildRegionLocationRows, windowPanelNote } from '../utils/mapDrilldown.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /** The drilldown's rows and notes compared whole: key order, sort ties and the keys that must be absent. */
 const DATE = '2026-10-23';
@@ -28,11 +29,11 @@ describe('buildPanelRegionRows: whole rows', () => {
     const rows = buildPanelRegionRows(base);
     expect(rows).toStrictEqual([
       {
-        name: 'Alpha', tier: 'MAYBE', verdictLabel: 'Maybe', meanRating: 3, bestRating: 4, verdictEligible: true,
+        name: 'Alpha', tier: 'MAYBE', verdictLabel: VERDICT_WORDS.MAYBE, meanRating: 3, bestRating: 4, verdictEligible: true,
         driveMinutes: 75, driveLabel: '1h 15min', placeCount: 1, atFourPlus: 1,
       },
       {
-        name: 'Beta', tier: 'MAYBE', verdictLabel: 'Maybe', meanRating: 3, bestRating: 4, verdictEligible: true,
+        name: 'Beta', tier: 'MAYBE', verdictLabel: VERDICT_WORDS.MAYBE, meanRating: 3, bestRating: 4, verdictEligible: true,
         driveMinutes: null, driveLabel: null, placeCount: 1, atFourPlus: 0,
       },
     ]);
@@ -140,15 +141,15 @@ describe('windowPanelNote: every branch, whole', () => {
 
   it('answers Poor everywhere, several Poor, and several of one word', () => {
     expect(note(verdict({ tier: 'STAND_DOWN', allInScope: true }))).toBe(
-      'Poor in all 3 regions in your area — nothing here is worth the drive on this window. Rows are ranked by '
+      `${VERDICT_WORDS.STAND_DOWN} in all 3 regions in your area — nothing here is worth the drive on this window. Rows are ranked by `
       + 'average, best first; a region too thinly rated for a verdict ranks last.',
     );
     expect(note(verdict({ tier: 'STAND_DOWN', sharingCount: 1 }))).toBe(
-      '2 regions are poor for this window — nothing there is worth the drive. Rows are ranked by average, best '
+      `2 regions are ${VERDICT_WORDS.STAND_DOWN.toLowerCase()} for this window — nothing there is worth the drive. Rows are ranked by average, best `
       + 'first; a region too thinly rated for a verdict ranks last.',
     );
     expect(note(verdict({ sharingCount: 2 }))).toBe(
-      `3 regions are maybe for this window, so the choice between them is drive time. ${ranking}`,
+      `3 regions are ${VERDICT_WORDS.MAYBE.toLowerCase()} for this window, so the choice between them is drive time. ${ranking}`,
     );
     expect(note(verdict({ tier: 'NONSENSE', sharingCount: 1 }))).toBe(
       `2 regions are ${'Not scored'.toLowerCase()} for this window, so the choice between them is drive time. ${ranking}`,

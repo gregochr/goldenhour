@@ -1,6 +1,6 @@
 import {
   test, expect, loginAndWaitForForecast, openMapView, visibleChips, fetchForecast, starsOf, activeWindowId,
-  stepIntoPastDay, clickMiddleChip, apiGet, USERS, CHIP_NAME, OUTSIDE_CHIP,
+  stepIntoPastDay, clickMiddleChip, apiGet, USERS, readChipName, OUTSIDE_CHIP,
 } from './fixture.js';
 
 /**
@@ -79,7 +79,7 @@ test.describe('LITE reader', () => {
     await page.getByTestId('wf-heat-bestbets-upsell-dismiss').click();
     await expect(page.getByTestId('wf-heat-bestbets-upsell-popover')).toHaveCount(0);
 
-    // The card of a place INSIDE the picks: "Scores and the why".
+    // The card of a place INSIDE the picks: "The sky and the why".
     await openMapView(page);
     await visibleChips(page).first().click();
     const scores = page.getByTestId('wf-scores-upsell-trigger');
@@ -201,10 +201,10 @@ test.describe('LITE reader', () => {
     const windowId = await activeWindowId(page);
     const stars = starsOf(forecast, windowId);
     const rated = await visibleChips(page).evaluateAll((els) => els.map((el) => [el.getAttribute('aria-label'),
-      el.getAttribute('data-gated')]));
+      el.getAttribute('data-gated'), el.getAttribute('data-rating')]));
     expect(rated.length, 'rated chips are visible too').toBeGreaterThan(0);
-    for (const [label, gated] of rated) {
-      const [, name, star] = CHIP_NAME.exec(label);
+    for (const [label, gated, star] of rated) {
+      const { name } = readChipName(label);
       expect(gated, `${name} is not gated`).toBeNull();
       expect(gatedNames.has(name), `${name} is inside the picks`).toBe(false);
       expect(Number(star), `${name} carries its served star`).toBe(stars.get(name));

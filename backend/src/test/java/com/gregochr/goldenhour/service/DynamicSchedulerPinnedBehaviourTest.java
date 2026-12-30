@@ -613,7 +613,7 @@ class DynamicSchedulerPinnedBehaviourTest {
                     + "not FIXED_DELAY",
             "null | tide_refresh | null | null | A job can only be switched to CRON or SOLAR_OFFSET, not null",
             "SOLAR_OFFSET | tide_refresh | null | null | Job 'tide_refresh' may not be switched to SOLAR_OFFSET; "
-                    + "only the two forecast cycle jobs may",
+                    + "only the two forecast cycle jobs and the astro conditions job may",
             "SOLAR_OFFSET | nightly | null | 5 | SOLAR_OFFSET job needs a solar event and an offset",
             "SOLAR_OFFSET | nightly | SUNSET | null | SOLAR_OFFSET job needs a solar event and an offset",
             "SOLAR_OFFSET | nightly | SUNSET | -1 | solar offset must be 0..720 minutes, got -1",

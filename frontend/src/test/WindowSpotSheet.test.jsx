@@ -228,7 +228,7 @@ describe('WindowSpotSheet', () => {
   describe('the rating floor', () => {
     it('is offered when something in the window is rated', () => {
       renderSheet();
-      expect(chip('window-spot-sheet-rating', 'Any rating')).toHaveAttribute('aria-pressed', 'true');
+      expect(chip('window-spot-sheet-rating', 'Any')).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('is NOT offered when nothing in the window is rated', () => {
@@ -244,9 +244,21 @@ describe('WindowSpotSheet', () => {
       expect(screen.getByText('Cresswell')).toBeInTheDocument();
     });
 
+    it('leaves the unrated out under Any too, where its opener shows none', () => {
+      renderSheet({ barTierId: 'any', ratedOnly: true });
+      const names = screen.getAllByTestId('window-spot').map((c) => c.textContent);
+      expect(names).toHaveLength(CARD.allSpots.filter((s) => s.rating != null).length);
+      expect(screen.queryByText(UNRATED.locationName)).toBeNull();
+    });
+
+    it('lists the unrated under Any for any other opener', () => {
+      renderSheet({ barTierId: 'any' });
+      expect(screen.getByText(UNRATED.locationName)).toBeInTheDocument();
+    });
+
     it('trims the list to the floor, dropping the unrated with it', () => {
       renderSheet({ barTierId: 'any' });
-      fireEvent.click(chip('window-spot-sheet-rating', '4★+'));
+      fireEvent.click(chip('window-spot-sheet-rating', 'Worth it'));
       const names = screen.getAllByTestId('window-spot').map((c) => c.textContent);
       expect(names.some((n) => n.includes('High Force'))).toBe(true);
       expect(names.some((n) => n.includes('Bamburgh Beach'))).toBe(true);
@@ -264,16 +276,13 @@ describe('WindowSpotSheet', () => {
 
     it('opens on the bar\'s floor, exactly as the reach control opens on its tier', () => {
       renderSheet({ barFloorId: '4' });
-      expect(chip('window-spot-sheet-rating', '4★+')).toHaveAttribute('aria-pressed', 'true');
+      expect(chip('window-spot-sheet-rating', 'Worth it')).toHaveAttribute('aria-pressed', 'true');
     });
 
-    it('keeps a 5★ step the bar does not offer, because one window is where it is a real question', () => {
-      // The bar's list is three long and this one is four. A page-wide 5★ floor usually empties six
-      // windows at once; over one window's whole list "only the best" is worth asking, and it is a
-      // browsing choice that dies with the dialog.
+    it('offers the map\'s three floors, in the verdict words', () => {
       renderSheet({ barTierId: 'any' });
       const chips = within(screen.getByTestId('window-spot-sheet-rating')).getAllByRole('button');
-      expect(chips.map((c) => c.textContent)).toEqual(['Any rating', '3★+', '4★+', '5★']);
+      expect(chips.map((c) => c.textContent)).toEqual(['Any', 'Maybe and up', 'Worth it']);
     });
 
     it('forgets a floor chosen here, because the one the reader keeps is the bar\'s', () => {
@@ -281,12 +290,12 @@ describe('WindowSpotSheet', () => {
       // holds is a deviation from the page, and a deviation that outlived its dialog would be a
       // page-wide filter set from a surface that never said it was setting one.
       const { unmount } = renderSheet();
-      fireEvent.click(chip('window-spot-sheet-rating', '4★+'));
+      fireEvent.click(chip('window-spot-sheet-rating', 'Worth it'));
       expect(localStorage.length).toBe(0);
       unmount();
 
       renderSheet();
-      expect(chip('window-spot-sheet-rating', 'Any rating')).toHaveAttribute('aria-pressed', 'true');
+      expect(chip('window-spot-sheet-rating', 'Any')).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('marks a loosened floor as widened for browsing, as a loosened tier already is', () => {
@@ -295,7 +304,7 @@ describe('WindowSpotSheet', () => {
       renderSheet({ barFloorId: '4' });
       expect(screen.queryByTestId('window-spot-sheet-widened')).toBeNull();
 
-      fireEvent.click(chip('window-spot-sheet-rating', 'Any rating'));
+      fireEvent.click(chip('window-spot-sheet-rating', 'Any'));
       expect(screen.getByTestId('window-spot-sheet-widened')).toBeInTheDocument();
     });
 
@@ -303,7 +312,7 @@ describe('WindowSpotSheet', () => {
       // The direction rule the reach control already holds: "widened for browsing" over a list
       // shorter than the strip behind it is simply false.
       renderSheet();
-      fireEvent.click(chip('window-spot-sheet-rating', '4★+'));
+      fireEvent.click(chip('window-spot-sheet-rating', 'Worth it'));
       expect(screen.queryByTestId('window-spot-sheet-widened')).toBeNull();
     });
   });
@@ -405,7 +414,7 @@ describe('WindowSpotSheet', () => {
 
     it('names both once a floor is on as well', () => {
       renderSheet({ card: { ...CARD, allSpots: [FALLS, FELL] }, barTierId: '45' });
-      fireEvent.click(chip('window-spot-sheet-rating', '5★'));
+      fireEvent.click(chip('window-spot-sheet-rating', 'Worth it'));
       expect(screen.getByTestId('window-spot-sheet-empty'))
         .toHaveTextContent('Nothing matches — widen the reach or drop the rating floor.');
     });

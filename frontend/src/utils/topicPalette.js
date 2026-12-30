@@ -19,7 +19,7 @@
 // separation check in `topicPalette.test.js` (ΔE under 10 against the frost-mist swatch). That is F3's to resolve.
 
 /**
- * Full name for each of the backend's twenty types
+ * Full name for each of the backend's twenty-one types
  * ({@code TopicRarity.RANK_BY_TYPE}). {@code placeNoun} marks the types that live on the coast.
  */
 const TOPIC_META = {
@@ -36,7 +36,9 @@ const TOPIC_META = {
   DUST: { name: 'Dust' },
   SNOW_TOPS: { name: 'Snow on the tops' },
   SNOW_MIST: { name: 'Snow and mist' },
-  SNOW_FRESH: { name: 'Fresh snow' },
+  SNOW_FRESH: { name: 'Snow lying' },
+  // Snow still to fall (snow-possible-plan).
+  SNOW_POSSIBLE: { name: 'Snow possible' },
   CLEARANCE: { name: 'Clearance' },
   BLUEBELL: { name: 'Bluebells' },
   AURORA: { name: 'Aurora' },

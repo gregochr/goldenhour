@@ -30,6 +30,7 @@ function expectedMenu({ rel, depth }) {
     { text: 'Plan a shoot', href: `${index}#plan` },
     { text: 'Pricing', href: `${index}#pricing` },
     { text: 'Guide', href: depth ? 'index.html' : 'guide/index.html' },
+    { text: 'Gallery', href: `${up}field.html` },
     { text: 'FAQ', href: `${up}faq.html` },
     { text: 'Start free', href: REGISTER },
   ];
@@ -41,8 +42,23 @@ describe('landing masthead menu', () => {
     expect(mastheads.map((p) => p.rel)).toEqual(expect.arrayContaining(['index.html', 'faq.html', 'guide/index.html']));
   });
 
-  it.each(mastheads.map((p) => [p.rel, p]))('%s has the five menu items in order, linked for its folder', (_rel, page) => {
+  it.each(mastheads.map((p) => [p.rel, p]))('%s has the six menu items in order, linked for its folder', (_rel, page) => {
     expect(menuOf(page.html)).toEqual(expectedMenu(page));
+  });
+
+  it.each(mastheads.map((p) => [p.rel, p]))('%s has one footer link to the gallery, labelled Gallery', (_rel, page) => {
+    const up = page.depth ? '../' : '';
+    const links = [...dom(page.html).querySelectorAll('.foot-links a')]
+      .filter((a) => a.getAttribute('href').endsWith('field.html'))
+      .map((a) => ({ text: a.textContent.trim(), href: a.getAttribute('href') }));
+    expect(links).toEqual([{ text: 'Gallery', href: `${up}field.html` }]);
+  });
+
+  it('marks the gallery link current on field.html and nowhere else', () => {
+    const marked = mastheads.filter((p) => dom(p.html)
+      .querySelector('header.mast nav:not(.secbar) a[href$="field.html"]')
+      .getAttribute('aria-current') === 'page');
+    expect(marked.map((p) => p.rel)).toEqual(['field.html']);
   });
 
   it('keeps the phone section bar on the home page only', () => {

@@ -106,7 +106,7 @@ describe('a region save that outlives its form', () => {
     press('save-region-btn');
     expect(updateRegion).toHaveBeenCalledTimes(1);
     await refuse();
-    expect(await screen.findByTestId('region-form-error')).toHaveClass('max-[639px]:scroll-mb-24');
+    expect(await screen.findByTestId('region-form-error')).toHaveClass('phone:scroll-mb-24');
     expect(scrolled).toHaveBeenCalledWith('region-form-error');
     expect(notices()).toEqual([]);
   });
@@ -368,6 +368,6 @@ describe('the Regions notices', () => {
     open();
     const stack = (await screen.findByTestId('place-notice')).closest('[data-notices]');
     expect(stack).toHaveClass('sticky', 'top-2');
-    expect(stack.classList.contains('max-[639px]:top-[60px]')).toBe(underBar);
+    expect(stack.classList.contains('phone:top-[60px]')).toBe(underBar);
   });
 });

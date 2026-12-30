@@ -852,7 +852,10 @@ class ForecastTaskCollectorMutationGapsTest {
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
                 minRatio, forceCap, clock, BLUEBELL_SEASON,
-                new com.gregochr.goldenhour.service.RecentForecastCache());
+                new com.gregochr.goldenhour.service.RecentForecastCache(),
+                new com.gregochr.goldenhour.service.RecentCloudCache(),
+                new com.gregochr.goldenhour.service.RecentAirQualityCache(clock,
+                        org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));
     }
 
     private ScheduledBatchTasks collect(LocalDate clockDay, double minRatio, int forceCap) {
@@ -954,7 +957,8 @@ class ForecastTaskCollectorMutationGapsTest {
         // candidates' locations, so a collector that asked for none, or for the wrong places, would not
         // receive the fixture. Only the call-report sink is left as any(): it is a pure sink, and the calls
         // it receives are asserted by the existing pre-fetch report tests.
-        when(openMeteoService.prefetchWeatherBatchResilient(argThat(requestsExactly(expectedRequests())), any()))
+        when(openMeteoService.prefetchWeatherBatchResilient(argThat(requestsExactly(expectedRequests())),
+                eq(Map.of()), any()))
                 .thenReturn(weather);
     }
 

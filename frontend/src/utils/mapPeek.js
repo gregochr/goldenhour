@@ -38,7 +38,7 @@ const TIDE_STATE_LABEL = { HIGH: 'High', MID: 'Mid', LOW: 'Low' };
  * <p>Night rows are eligible — they carry no verdict at all (`verdicts` is built only for solar
  * rows, `utils/mapVerdict.js#buildEvVerdicts`), so a missing entry reads as "not `STAND_DOWN`" and
  * passes the filter exactly like an unscored solar row does. The caller renders a night row's cell
- * differently (`{bestRating}★ best` rather than a verdict word — the design's own §4 #3 rule), but
+ * differently (the best place's own mark and word rather than a window verdict — the design's own §4 #3 rule), but
  * this function does not need to know that: it only picks the row.
  *
  * @param {Array<{id: string, kind: string}>} events the EV list (`utils/mapEvents.js`'s rows)
@@ -74,8 +74,8 @@ export function otherWindow(events, activeIndex, verdicts) {
   return null;
 }
 
-/** Whether `row` is a night row (astro or aurora) — the peek's own "no verdict, show a star
- * figure instead" branch, keyed by KIND rather than by a `windowVerdict` miss (the same rule
+/** Whether `row` is a night row (astro or aurora) — the peek's own "no verdict, show the best
+ * place's rating instead" branch, keyed by KIND rather than by a `windowVerdict` miss (the same rule
  * `utils/mapVerdict.js#buildEvVerdicts` states for itself). */
 export function isNightRow(row) {
   // The daylight High-water row is neither a solar window nor a night: it takes the neutral cell.
@@ -87,8 +87,8 @@ export function isNightRow(row) {
  * state as one word, an arrow ONLY when the state is `MID` (a rising or falling mid-tide is the one
  * state where "which way" changes what a reader does — a HIGH or LOW tide is a peak, not a trend, so
  * neither carries an arrow, mirroring `TideWave`'s own "arrow only when there is a shortfall
- * direction to draw" rule one level up), and the strip's own dimmed-count clause, omitted entirely
- * at zero rather than printed as "· 0 dim" (a count of nothing is not a fact worth stating on an
+ * direction to draw" rule one level up), and the strip's own count of misses (`· N off`), omitted entirely
+ * at zero rather than printed as "· 0 off" (a count of nothing is not a fact worth stating on an
  * 11.5px line).
  *
  * @param {?{state: ?('HIGH'|'MID'|'LOW'), direction: ?('RISING'|'FALLING')}} tide the window's own
@@ -104,7 +104,7 @@ export function tideSummary(tide, dimmedCount = 0) {
   const arrow = tide.state === 'MID'
     ? (tide.direction === 'RISING' ? ' ↑' : tide.direction === 'FALLING' ? ' ↓' : '')
     : '';
-  const dim = dimmedCount > 0 ? ` · ${dimmedCount} dim` : '';
+  const dim = dimmedCount > 0 ? ` · ${dimmedCount} off` : '';
   return `${label}${arrow}${dim}`;
 }
 

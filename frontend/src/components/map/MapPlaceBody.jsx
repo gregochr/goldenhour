@@ -1,36 +1,48 @@
 import PropTypes from 'prop-types';
+import { useTripPlans } from '../../context/TripPlanContext.jsx';
 import { auroraChipLevel } from '../../utils/auroraChipLevel.js';
 import OutcomeRatingBlock from './OutcomeRatingBlock.jsx';
 import EclipseSpotLine from './EclipseSpotLine.jsx';
 import PlaceAccessNote from './place/PlaceAccessNote.jsx';
-import WarningStrip from '../WarningStrip.jsx';
+import PlaceParking from './place/PlaceParking.jsx';
+import WarningStrip, { WarningCredit } from '../WarningStrip.jsx';
 import PlaceWindowRow from './place/PlaceWindowRow.jsx';
 import PlaceVerdict from './place/PlaceVerdict.jsx';
 import PlaceTopics from './place/PlaceTopics.jsx';
 import PlaceReason from './place/PlaceReason.jsx';
-import PlaceScores from './place/PlaceScores.jsx';
+import PlaceScores, { PlaceScoresDoor } from './place/PlaceScores.jsx';
+import PlaceMoved from './place/PlaceMoved.jsx';
 import PlaceConditions, { PlaceLight } from './place/PlaceConditions.jsx';
 import PlaceOutside from './place/PlaceOutside.jsx';
 import { ComfortDays, ComfortSummary } from './place/PlaceHide.jsx';
 import { placeView } from './place/usePlaceView.js';
 import { placeCardPropTypes } from './place/placeCardPropTypes.js';
+import { tideWord } from '../../utils/verdictWord.js';
 
 /** The served geomagnetic alert levels, as the words the card prints. */
 const ALERT_LEVEL_WORDS = {
   QUIET: 'Quiet', MINOR: 'Minor', MODERATE: 'Moderate', STRONG: 'Strong',
 };
 
-/** The notes a window carries under its verdict: warnings, the high-water lead, the aurora level, the travel day. */
+/** The window's weather warnings, their own line: a warning never changes a rating. Solar windows not past only. */
+function Warnings({ event, state, credit }) {
+  if (event?.kind !== 'solar' || event.past) return null;
+  return <WarningStrip warnings={state.windowWarnings} testId="map-callout-warnings" credit={credit} />;
+}
+
+Warnings.propTypes = {
+  event: PropTypes.shape({ kind: PropTypes.string, past: PropTypes.bool }),
+  state: PropTypes.object.isRequired,
+  credit: PropTypes.bool.isRequired,
+};
+
+/** The notes a window carries under its verdict: the high-water lead, the aurora level, the travel day. */
 function Notes({
-  event, isDay, windowWarnings, highWaterLead, auroraAlertLevel, away,
+  event, isDay, highWaterLead, auroraAlertLevel, away,
 }) {
   const alertWord = ALERT_LEVEL_WORDS[auroraAlertLevel] ?? null;
   return (
     <>
-      {/* A warning never changes a rating, and the two must not read as one claim: its own line, solar only. */}
-      {event?.kind === 'solar' && !event.past && (
-        <WarningStrip warnings={windowWarnings} testId="map-callout-warnings" />
-      )}
       {!isDay && event?.kind === 'hw' && highWaterLead && (
         <p className="wf-callout-note" data-testid="map-callout-hw-lead">{highWaterLead}</p>
       )}
@@ -50,62 +62,137 @@ function Notes({
 Notes.propTypes = {
   event: PropTypes.shape({ kind: PropTypes.string, past: PropTypes.bool }),
   isDay: PropTypes.bool,
-  windowWarnings: PropTypes.array,
   highWaterLead: PropTypes.string,
   auroraAlertLevel: PropTypes.string,
   away: PropTypes.bool,
 };
 
-/** The card's first view: the window row, the verdict, what must show, the breakdown and the topics. */
-function Lead({
-  view, event, location, isDay, closeRef, onSelectEv, state, outsidePicks, chipAlertNight, chipAlertLevel,
-  highWaterLead, auroraAlertLevel, hourlyRows, topicMarks,
+/** The written why, asked for by both views and drawn by the one `view.reasonLeads` picks. */
+function Reason({ view, lead = false }) {
+  if (view.isHide || view.reasonLeads !== lead) return null;
+  return (
+    <PlaceReason ownReason={view.ownReason} regionReason={view.regionReason} region={view.region} pick={view.pick} />
+  );
+}
+
+Reason.propTypes = { view: PropTypes.object.isRequired, lead: PropTypes.bool };
+
+/** The window row and the verdict: what every first view opens with. */
+function Head({
+  view, event, location, isDay, closeRef, onSelectEv, chipAlertNight, chipAlertLevel,
 }) {
-  const { verdict, breakdown, slotEntry } = view;
+  const { verdict, slotEntry } = view;
+  // Day mode has no window: no row of windows, and no verdict to state.
+  if (isDay) return null;
   return (
     <>
-      {!isDay && (
-        <PlaceWindowRow
-          cells={view.cells}
-          fallbackRef={closeRef}
-          onPick={(row) => onSelectEv?.(row, { keepFilters: true })}
-        />
+      <PlaceWindowRow
+        cells={view.cells}
+        locationId={location.id}
+        fallbackRef={closeRef}
+        onPick={(row) => onSelectEv?.(row, { keepFilters: true })}
+      />
+      <PlaceVerdict
+        verdict={verdict}
+        event={event}
+        slot={slotEntry}
+        auroraLevel={auroraChipLevel(event, chipAlertNight, chipAlertLevel)}
+        movedLine={view.movedLine}
+      />
+      {view.standDownWhy && (
+        <p className="wf-callout-note" data-testid="map-callout-standdown-why" data-cut-prose>{view.standDownWhy}</p>
       )}
-      {/* No verdict row in day mode: there is no window whose verdict it could state. */}
-      {!isDay && (
-        <PlaceVerdict
-          verdict={verdict}
-          event={event}
-          slot={slotEntry}
-          auroraLevel={auroraChipLevel(event, chipAlertNight, chipAlertLevel)}
-        />
+      {view.tooChangeableWhy && (
+        <p className="wf-callout-note" data-testid="map-callout-changeable-why" data-cut-prose>{view.tooChangeableWhy}</p>
       )}
+    </>
+  );
+}
+
+/** A wildlife hide's comfort line, where the day has one. */
+function Comfort({
+  view, event, location, isDay, hourlyRows,
+}) {
+  if (!view.comfortDay) return null;
+  return (
+    <ComfortSummary
+      location={location}
+      isDay={isDay}
+      event={event}
+      hourlyRows={hourlyRows}
+      now={view.now}
+      unrated={view.verdict?.state !== 'rating'}
+    />
+  );
+}
+
+/** The outside-picks line and its button, the notes, the tide's cost and the topics, in the order each view takes. */
+function Extras({
+  view, event, location, isDay, outsidePicks, highWaterLead, auroraAlertLevel, topicMarks, topicsFirst = false,
+  mustShow = null, comfort = null,
+}) {
+  const { tideCost } = view;
+  const topics = <PlaceTopics badges={view.badges} marks={topicMarks} />;
+  return (
+    <>
+      {topicsFirst && topics}
       {outsidePicks && <PlaceOutside location={location} hide={view.isHide} />}
+      {mustShow}
       <Notes
         event={event}
         isDay={isDay}
-        windowWarnings={state.windowWarnings}
         highWaterLead={highWaterLead}
         auroraAlertLevel={auroraAlertLevel}
         away={view.away && !isDay}
       />
-      {view.comfortDay && (
-        <ComfortSummary
-          location={location}
-          isDay={isDay}
-          event={event}
-          hourlyRows={hourlyRows}
-          now={view.now}
-          unrated={verdict?.state !== 'rating'}
-        />
-      )}
-      {breakdown && (
-        <p className="wf-place-breakdown" data-testid="map-callout-breakdown">
-          <b>{`${breakdown.sky}★ sky`}</b>
-          {` · ${breakdown.detail}`}
-        </p>
-      )}
-      <PlaceTopics badges={view.badges} marks={topicMarks} />
+      {comfort}
+      {tideCost && <p className="wf-place-breakdown" data-testid="map-callout-breakdown">{tideCost}</p>}
+      {!topicsFirst && topics}
+    </>
+  );
+}
+
+/**
+ * The card's first view: the window row, the verdict and what must show; then, except in the compact shape (where they
+ * open the full view), the outside picks, the notes, the tide's cost and the topics. Both shapes keep the Pro words under
+ * the verdict, the warnings, and a written why that those words make necessary.
+ *
+ * <p>Where the phone sheet is tight (compact, or the Pro words above a warning), the warning's source line is drawn last,
+ * so that the chip and what it sits beside come first, in the order a keyboard meets them too.
+ */
+function Lead(props) {
+  const {
+    view, event, state, compact, arrange,
+  } = props;
+  const creditLast = Boolean(arrange) && (compact || view.hasWords);
+  const head = (
+    <>
+      <Head {...props} />
+      <PlaceScores fiery={view.fiery} golden={view.golden} tide={view.tide} />
+    </>
+  );
+  const mustShow = (
+    <>
+      <Warnings event={event} state={state} credit={!creditLast} />
+      <Reason view={view} lead />
+    </>
+  );
+  const credit = creditLast && event?.kind === 'solar' && !event.past && <WarningCredit warnings={state.windowWarnings} />;
+  if (compact) {
+    return (
+      <>
+        {head}
+        {mustShow}
+        <Comfort {...props} />
+        {credit}
+      </>
+    );
+  }
+  return (
+    <>
+      {head}
+      <Extras {...props} mustShow={mustShow} comfort={<Comfort {...props} />} />
+      {credit}
     </>
   );
 }
@@ -116,14 +203,21 @@ const sectionPropTypes = {
   isDay: PropTypes.bool,
   closeRef: PropTypes.shape({ current: PropTypes.any }),
   view: PropTypes.object.isRequired,
+  compact: PropTypes.bool,
 };
 
-Lead.propTypes = sectionPropTypes;
+Lead.propTypes = { ...sectionPropTypes, arrange: PropTypes.func };
+Head.propTypes = sectionPropTypes;
+Comfort.propTypes = sectionPropTypes;
+Extras.propTypes = {
+  ...sectionPropTypes, topicsFirst: PropTypes.bool, mustShow: PropTypes.node, comfort: PropTypes.node,
+};
 
 /** "How was it?" for a past window, keyed on the selection so a new place or window starts a fresh block. */
 function RatingSection({
   event, location, userRole, ratings, state,
 }) {
+  const { noteRated } = useTripPlans();
   const {
     showRating, blockKey, myRating, ratingSaving, ratingFailed, tagSaving, tagFailed, changing, setChanging,
     adminOpen, setAdminOpen, isAdmin, slotRatings, ratingKey,
@@ -132,6 +226,8 @@ function RatingSection({
   // The admin's own save landed: the list they may have open (or opened before) is stale.
   const refresh = (ok) => {
     if (ok && isAdmin) slotRatings.refetch(ratingKey);
+    // A rating at a planned place answers the plan's "How was it?".
+    if (ok) noteRated(location.id, event.date, event.eventType);
     return ok;
   };
   return (
@@ -177,15 +273,23 @@ function forecastRowOf(location, event) {
   return (event.eventType === 'SUNRISE' ? day?.sunrise : day?.sunset) ?? null;
 }
 
-/** Whether the card prints the Tide match subline, which then is the tide's one statement. */
+/** Whether the card's tide line carries the served phrase, which then is the tide's one statement. */
 function statesTide(tide) {
-  return tide?.tideMatch != null && Boolean(tide.fitPhrase);
+  return tideWord(tide?.good) != null && Boolean(tide.fitPhrase);
 }
 
 /** An ADMIN's access note (access-notes-plan A2), on any window not past; anyone else mounts nothing. */
 function AccessSection({ event, location, state }) {
   if (!state.isAdmin || event?.past || location.id == null) return null;
-  return <PlaceAccessNote key={location.id} read={state.accessNote} onDrawn={state.askAccessNote} />;
+  return (
+    <PlaceAccessNote
+      key={location.id}
+      read={state.accessNote}
+      titleRef={state.setNoteTitle}
+      open={state.noteOpen}
+      onToggle={() => state.setNoteOpen((was) => !was)}
+    />
+  );
 }
 
 AccessSection.propTypes = {
@@ -194,26 +298,47 @@ AccessSection.propTypes = {
   state: PropTypes.object.isRequired,
 };
 
+/** "How it's changed", keyed on the place and window so a retry's count never carries over; nothing without a history. */
+function MovedSection({ event, state }) {
+  if (!state.moved) return null;
+  return (
+    <PlaceMoved
+      key={state.blockKey}
+      moved={state.moved}
+      event={event}
+      eventAt={state.placeEventTime}
+      mine={state.myRating?.rating ?? null}
+    />
+  );
+}
+
+MovedSection.propTypes = {
+  event: placeCardPropTypes.event,
+  state: PropTypes.object.isRequired,
+};
+
+/** In the compact shape, what left the first view, at the head of the full one. */
+function Moved(props) {
+  return props.compact ? <Extras {...props} topicsFirst /> : null;
+}
+
+Moved.propTypes = { compact: PropTypes.bool };
+
 /**
- * The full view: an ADMIN's access note, the written why, the Pro figures, the light and conditions, and a hide's hourly
- * days.
+ * The full view: the written why, how the forecast has moved, a Lite reader's Pro door, the light and conditions, a
+ * hide's hourly days, the other places to park, and last an ADMIN's access note.
  */
-function Rest({
-  view, event, location, isDay, eclipseSight, state,
-}) {
+function Rest(props) {
+  const {
+    view, event, location, isDay, eclipseSight, state,
+  } = props;
   const rated = view.verdict?.state === 'rating';
   return (
     <>
-      <AccessSection event={event} location={location} state={state} />
-      {!view.isHide && (
-        <PlaceReason
-          ownReason={view.ownReason}
-          regionReason={view.regionReason}
-          region={view.region}
-          pick={view.pick}
-        />
-      )}
-      <PlaceScores fiery={view.fiery} golden={view.golden} tide={view.tide} locked={view.scoresLocked} />
+      <Moved {...props} />
+      <Reason view={view} />
+      <MovedSection event={event} state={state} />
+      {view.scoresLocked && <PlaceScoresDoor />}
       {view.showLight && <PlaceLight scoreEntry={view.scoreEntry} eventType={event.eventType} />}
       {/* The eclipse spot line. */}
       <EclipseSpotLine sight={eclipseSight} />
@@ -236,6 +361,9 @@ function Rest({
           now={view.now}
         />
       )}
+      {/* Above "Getting there", which stays last. */}
+      <PlaceParking spots={location.parkingSpots} event={event} />
+      <AccessSection event={event} location={location} state={state} />
     </>
   );
 }
@@ -245,9 +373,10 @@ Rest.propTypes = sectionPropTypes;
 /**
  * The place card's CONTENT, shared by the phone's `MapCallout` sheet and the docked `MapPlacePanel`
  * (docs/engineering/one-place-card-plan.md §5). Between the header and the actions: the row of windows, the verdict,
- * what must show under it, the breakdown, the topics, the rating block on a past window, then an ADMIN's access note,
- * the written why, the Pro figures, the light, the conditions and a hide's hourly days. It positions nothing and keeps no layout state of its
- * own: that lives in `usePlaceBodyState`, called by the parent and passed in as `state`.
+ * the Pro words, what must show under them, the tide's cost, the topics, the rating block on a past window, then the
+ * written why, how the forecast has moved, a Lite reader's Pro door, the light, the conditions, a hide's hourly days,
+ * the other places to park and an ADMIN's access note. It positions nothing and keeps no layout state of its own: that
+ * lives in `usePlaceBodyState`, called by the parent and passed in as `state`.
  *
  * <p>The phone sheet (`arrange`) splits the blocks between its first view (`lead`), its foot (`rating`) and its full
  * view (`rest`); absent, they are drawn in that order. A block mounted only in the full view fetches only there.
@@ -279,6 +408,8 @@ MapPlaceBody.propTypes = {
   state: PropTypes.object.isRequired,
   isDay: PropTypes.bool,
   closeRef: PropTypes.shape({ current: PropTypes.any }),
+  /** The phone's compact shape: the first view holds only what a reader decides by. */
+  compact: PropTypes.bool,
   /** Given the named blocks, draws them (the phone sheet); absent, they are drawn in order. */
   arrange: PropTypes.func,
 };

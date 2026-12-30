@@ -7,7 +7,7 @@ import { formatFireLabel } from '../../utils/schedulerView.js';
 import { runsTimingHref } from '../../utils/runsQuery.js';
 
 const INPUT_CLASSES =
-  'bg-bg border border-edge rounded px-2 py-1 text-xs text-ink max-[639px]:min-h-11';
+  'bg-bg border border-edge rounded px-2 py-1 text-xs text-ink phone:min-h-11';
 
 /** The sentence under the slider, from the served preview. */
 function previewLine(status, preview) {
@@ -85,7 +85,7 @@ export default function SunOffsetField({
           aria-describedby={offsetError ? `${idPrefix}-offset-error` : undefined}
           onChange={(e) => onOffset(Number(e.target.value))}
           aria-valuetext={words}
-          className="h-6 w-full cursor-pointer accent-on max-[639px]:h-11"
+          className="h-6 w-full cursor-pointer accent-on phone:h-11"
           data-testid={`${idPrefix}-offset`}
         />
       </div>
@@ -135,7 +135,7 @@ export default function SunOffsetField({
       {jobKey === INTRADAY_JOB && (
         <a
           href={runsTimingHref()}
-          className="flex items-center text-ctl text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+          className="flex items-center text-ctl text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
           data-testid={`${idPrefix}-timing-link`}
         >
           Choose the offset from real run times (Runs, Timing) <span aria-hidden="true">›</span>

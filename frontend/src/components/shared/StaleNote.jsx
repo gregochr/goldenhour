@@ -15,7 +15,7 @@ export default function StaleNote({ placeKey }) {
     () => placeNotices().find((notice) => notice.key === `stale:${placeKey}`)?.message ?? '',
   );
   if (!message) return null;
-  return <p className="px-[18px] pt-3 text-xs text-danger max-[639px]:px-4" data-testid="stale-note">{message}</p>;
+  return <p className="px-[18px] pt-3 text-xs text-danger phone:px-4" data-testid="stale-note">{message}</p>;
 }
 
 StaleNote.propTypes = {

@@ -3,6 +3,8 @@ import { MapContainer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
+import { useLayoutShift } from '../hooks/useLayoutShift.js';
+import { CardMemoryContext } from '../context/CardMemoryContext.js';
 import {
   useMapNight, useMapNightPreview, useMapLiveNight, useMapNightOnScreen,
 } from '../hooks/useMapNight.js';
@@ -21,6 +23,7 @@ import { useMapWarnings } from './map/MapWarningChips.jsx';
 import {
   regionWarningLines,
 } from '../utils/warningLens.js';
+import { MapLayerFailureContext } from '../context/MapLayerFailureContext.jsx';
 import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
@@ -37,7 +40,11 @@ import { otherWindow } from '../utils/mapPeek.js';
 import MapLensLine from './map/MapLensLine.jsx';
 import MapLegendCounts from './map/MapLegendCounts.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
+import KeepPlaceClear from './map/KeepPlaceClear.jsx';
+import { focusPill } from '../utils/focusPill.js';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
+import MapLayerNote from './map/MapLayerNote.jsx';
+import { useLayerFailures } from '../hooks/useLayerFailures.js';
 import MapToolbar from './map/MapToolbar.jsx';
 import MapTopicChips from './map/MapTopicChips.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
@@ -72,6 +79,7 @@ import { buildMapFrame } from '../utils/mapFrame.js';
 import { useMapFilters } from '../hooks/useMapFilters.js';
 import { buildDoorLens, useDoorLens, useDoorLensLifetime } from '../hooks/useDoorLens.js';
 import { useMapReach } from '../hooks/useMapReach.js';
+import { showsAllNamed } from '../utils/mapDoorPlans.js';
 import { buildReachFacts } from '../utils/mapReachFacts.js';
 import { buildFilterSummary } from '../utils/mapFilterSummary.js';
 import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
@@ -88,6 +96,7 @@ import { buildMarkerGeometry, buildScopeCounts, buildLegendCountsProps } from '.
 import { buildSelectedWindow, buildWindowRows } from '../utils/mapWindowPanel.js';
 import { buildMapList } from '../utils/mapList.js';
 import { useBigSeasChips, useMapSpots } from '../hooks/useMapSpots.js';
+import usePlannedNames from '../hooks/usePlannedNames.js';
 import {
   useMapTideBounds, useMapTideCues, useTideHandOff, useTidePulse,
 } from '../hooks/useMapTide.js';
@@ -98,6 +107,7 @@ import { useMapField } from '../hooks/useMapField.js';
 import { useMapPlacePools } from '../hooks/useMapPlacePools.js';
 import { useMapRatings } from '../hooks/useMapRatings.js';
 import { useMapHeader } from '../hooks/useMapHeader.js';
+import { speaksWords } from '../utils/ratingFace.js';
 import { useMapViewDoors } from '../hooks/useMapViewDoors.js';
 import { useMapClockTicks, usePastnessTimer } from '../hooks/useMapClockTicks.js';
 import {
@@ -172,7 +182,9 @@ function MapView(props) {
   const {
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
     forwardedDateRef, auroraJumpSpentRef, nightDate,
-  } = useMapWindowState({ locations, date, dateChoice, isLite: role === 'LITE_USER' });
+  } = useMapWindowState({
+    locations, date, dateChoice, isLite: role === 'LITE_USER', planHandoff, autoEventType,
+  });
   // The map's one selected place, with what remembers how it was chosen (`hooks/useMapSelection.js`).
   const { selectedLocationName, setSelectedLocationName, placeOpenerRef, stepPlaceRef } = useMapSelectionState();
   const [zoom, setZoom] = useState(9);
@@ -183,31 +195,22 @@ function MapView(props) {
   // Publishes the chrome-tl group's height on EVERY day (not only big-seas days) - §1.12.
   // The nonce is the label layers' repaint key: it moves when that published height does.
   const [chromeTlRef, chromeTlNonce] = useChromeTlHeight();
+  const [toastFaded, setToastFaded] = useState(false);
   // The bottom-left stack's height, on EVERY render it exists (hot-topics-by-day-plan §3 M2): its nonce joins the label
   // repaint key.
   const [chromeBlRef, chromeBlNonce] = useChromeBlHeight();
   // The label placer's repaint key once held a nonce that moved when the top-right controls finished sliding clear of
   // the docked place panel (map-place-panel-plan.md section 6 #9). Fell F5f moved them to the left-anchored toolbar, which
   // never slides, so nothing moves it and it stays 0.
-  const placeShiftNonce = 0;
   // Ask's column, where the place panel may stack (map-place-panel-plan.md K5). Null outside the shell.
   const placeSlot = useAskPlaceSlot();
   // The reader's filters (place types, the persisted rating floor, unrated, the persisted stand-down lens and
   // dark-sky) live in `hooks/useMapFilters.js`, which owns the state and the two storage keys.
   const filters = useMapFilters();
   const {
-    activeTypeFilters, minStars, showUnrated, showStandDown, darkSkyFilter,
+    activeTypeFilters, minStars, showUnrated, darkSkyFilter,
     setActiveTypeFilters, setShowUnrated, setDarkSkyFilter,
   } = filters;
-  // Drive and reach: the accessors, the shared tier and a Find pick's relaxation (`hooks/useMapReach.js`).
-  const reach = useMapReach({ heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName });
-  const {
-    driveOverride, driveMinutesFor, reachEntryFor, driveTier, driveTierMeasured,
-    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
-  } = reach;
-  // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
-  const [travelRanges, setTravelRanges] = useState([]);
-  useEffect(() => { fetchTravelDayRanges().then(setTravelRanges).catch(() => {}); }, []);
   /**
    * The door's TEMPORARY spot-set lens (overlay convergence C1, `planHandoff.focusNames`): the exact
    * spots a Coming up card named, as a Set of location names, or null. ⚠️ A NAMED lens, never a
@@ -218,6 +221,18 @@ function MapView(props) {
    * replaced).
    */
   const [focusLensNames, setFocusLensNames] = useState(null);
+  // Drive and reach: the accessors, the shared tier and a Find pick's relaxation (`hooks/useMapReach.js`).
+  const reach = useMapReach({
+    heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName,
+    driveOff: showsAllNamed(planHandoff, focusLensNames),
+  });
+  const {
+    driveOverride, driveMinutesFor, reachEntryFor, driveTier, driveTierMeasured,
+    passesDrive, effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
+  } = reach;
+  // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
+  const [travelRanges, setTravelRanges] = useState([]);
+  useEffect(() => { fetchTravelDayRanges().then(setTravelRanges).catch(() => {}); }, []);
   /** The last `planHandoff` night this map followed - see `useNightDoor`. */
   const appliedPlanNightNonce = useRef(null);
   /**
@@ -242,6 +257,8 @@ function MapView(props) {
   } = camera;
   /** The door already waiting when this map first mounted: its fit jumps (see `FitBoundsController`'s `instant`). */
   const [mountDoorNonce] = useState(() => planHandoff?.nonce ?? null);
+  /** Which of the map's layers failed to load, for the one note that says so. */
+  const layerFailures = useLayerFailures();
   /** Moves with each place the reader taps: the area fit counts the view as theirs. */
   const [tappedMark, setTappedMark] = useState(0);
   /**
@@ -342,6 +359,10 @@ function MapView(props) {
   useMapSheetReleases({
     isMobile, selectedLocationName, panelShown, askOffered, setOpenMapMenu, setOpenWarningId, setBestBetKey,
   });
+  // A folding phone opened or closed, or a rotation: what is released and what the card remembers (`useLayoutShift`).
+  const { cardMemory, book } = useLayoutShift({
+    isMobile, selectedLocationName, setOpenMapMenu, mapPaneRef,
+  });
 
   // The preview nights and the rows drawn for the night on screen (the horizon above bounds them).
   const {
@@ -361,11 +382,13 @@ function MapView(props) {
   // `theme`. `MapSurfaceThemeContext` carries it to the painters; `data-map-surface` scopes the CSS-drawn chrome's block.
   const mapSurfaceTheme = isAuroraMode ? 'dark' : theme;
   const isAstroMode = eventType === 'ASTRO';
+  // Nights and windows to come speak words; a past sunrise or sunset keeps its stars. One answer, passed to every surface.
+  const ratingWords = speaksWords({ eventType, past: activeWindowPast });
 
   // The heat field's model: the window it paints, its points and whether anything there is rated.
   const field = useMapField({
     heat, date, eventType, activeWindowPast, darkSkyFilter, focusLensNames, isAstroMode, isAuroraMode, astroScores,
-    liveAuroraOnScreen, auroraScores, storedAuroraResults, nightDate, mapTodayStr, regionVerdictIndex, ramp, zoom,
+    liveAuroraOnScreen, auroraScores, storedAuroraResults, nightDate, mapTodayStr, ramp, zoom,
   });
   const { heatOffered, heatWindow, shaped, activeStates, standGround, windowUnscored } = field;
 
@@ -380,23 +403,23 @@ function MapView(props) {
 
   // What the map reads about each place in the window on screen.
   const ratings = useMapRatings({
-    eventType, date, heat, forecastDates, solarRowExists, briefingScoreIndex, activeWindowPast, standGround,
-    locations, driveMinutesFor, storedAuroraResults, auroraScores, astroScores, liveAuroraOnScreen, astroAnswer,
+    eventType, date, heat, forecastDates, solarRowExists, briefingScoreIndex, activeWindowPast, scoreIndex,
+    locations, activeStates, storedAuroraResults, auroraScores, astroScores, liveAuroraOnScreen, astroAnswer,
     storedAuroraAnswer, astroRetry, storedAuroraRetry, nightDate, scoresKnown, mapTideIndex, eclipseIndex,
   });
   const {
-    solarWindowOnScreen, anySolarRowServed, isStandDownLocation, stoodPlaces, getRatingForLocation,
+    solarWindowOnScreen, anySolarRowServed, isRuledOutLocation, ruledOutLocations, getRatingForLocation,
     ratingRetrying, getTideOnLightForLocation,
   } = ratings;
 
   // The place pools: typed, drawn and scoped, with their counts.
   const {
-    typeFiltered, hasStandDown, hasUnrated, visibleLocations, selectedLoc, scopedVisibleLocations, scopedRatedCount,
-    scopedOwnCount, fillerHasRatings,
+    typeFiltered, hasUnrated, visibleLocations, selectedLoc, scopedVisibleLocations, scopedRatedCount,
+    scopedOwnCount, fillerHasRatings, hiddenPoorCount, ruledOutPool,
   } = useMapPlacePools({
-    activeTypeFilters, locations, eventType, isStandDownLocation, getRatingForLocation, getTideOnLightForLocation,
-    focusLensNames, activeStates, showStandDown, anySolarRowServed, solarWindowOnScreen, showUnrated, minStars,
-    effectiveDriveTimeFilter, driveMinutesFor, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
+    activeTypeFilters, locations, eventType, isRuledOutLocation, ruledOutLocations, getRatingForLocation,
+    getTideOnLightForLocation, focusLensNames, activeStates, anySolarRowServed, solarWindowOnScreen, showUnrated, minStars,
+    passesDrive, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
     heatArea, heat, isAuroraMode, heatWindow,
   });
 
@@ -482,7 +505,7 @@ function MapView(props) {
     lensWarning, warnCoverage, warnApplies, warnCovered, warnHidden, warnHiddenById,
   } = useWarningLensFacts({
     warnFilter, mapServed, mapWarnings, mapWarningsApply, locations, visibleLocations, getRatingForLocation,
-    isStandDownLocation, activeStates,
+    isRuledOutLocation, activeStates,
   });
   // The region labels' warning lines (WG1): only while a warning applies to the window on screen, so they come and go
   // with the warning row.
@@ -569,6 +592,7 @@ function MapView(props) {
   // Ask on the Map: what a question from here carries, and the newest choice (`hooks/useMapAsk.js`).
   const { askSuperseded, askRowFound, appliedAskNonceRef, lastAskNonceRef, tappedOverAskNonceRef } = useMapAsk({
     askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
+    selectedLocationName, locations, slotIndex,
   });
 
   /** The name a pick's (or a found place's) location is selected under: `utils/mapAsk.js`, over this render's list. */
@@ -595,8 +619,10 @@ function MapView(props) {
   } = useMapFind({
     findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
     focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
-    setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
-    getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
+    setActiveTypeFilters, darkSkyFilter, passesDrive, setDriveRelaxedFor,
+    getRatingForLocation, isRuledOutLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
+    arrivalOpenNameRef,
+    ratingWords,
   });
 
   // A door that names a night is followed once its row arrives.
@@ -649,11 +675,12 @@ function MapView(props) {
   const [tideModeSaveFailed, setTideModeSaveFailed] = useState(false);
 
   // The label spots and Ask's pick spots among them (`hooks/useMapSpots.js`).
-  const { spotOf, labelSpots, askPickSpots, askActive } = useMapSpots({
+  const { spotOf, labelSpots, ruledOutSpots, panelRuledOutSpots, askPickSpots, askActive } = useMapSpots({
     getTideOnLightForLocation, getRatingForLocation, driveMinutesFor, tideCuesOn, activeStates, activeWindowPast,
     outcomeRatings, date, eventType, scopedVisibleLocations, selectedLoc, locations, askPicks, askSelectedRank,
-    stoodPlaces,
+    isRuledOutLocation, ruledOutPool, ruledOutLocations,
   });
+  const plannedNames = usePlannedNames(locations, activeMapEvent);
   // The pools on screen, handed to the bounds handler in a layout effect (`hooks/useMapTide.js`).
   useTideHandOff({
     tideGatePool, labelSpots, tideBoundsVersion, tideBoundsRef, tideRenderedSigRef, tidePoolsRef,
@@ -706,7 +733,7 @@ function MapView(props) {
   } = marks;
   /** The big-seas line's jump from inside the pull-down: the same move, the pull-down closes, focus to the pill. */
   function selectEvFromPulldown(row) {
-    winPillRef.current?.focus({ preventScroll: true });
+    focusPill(winPillRef.current);
     setOpenMapMenu(null);
     selectEvRow(row);
   }
@@ -721,7 +748,7 @@ function MapView(props) {
   function selectHwFromPulldown(row, movedMessage = null) {
     // Focus goes to the window pill first (the pull-down is about to unmount with the press inside it), the order
     // the menu's own rows use.
-    winPillRef.current?.focus({ preventScroll: true });
+    focusPill(winPillRef.current);
     setOpenMapMenu(null);
     if (!row || row.id === activeMapEvent?.id) return;
     pendingTopicAnnounceRef.current = movedMessage;
@@ -765,9 +792,9 @@ function MapView(props) {
   const { bounds, sunriseAzimuth, sunsetAzimuth } = buildMarkerGeometry({ locations, selectedLoc, date });
 
   const {
-    scopeOwnCount, standFooterCount, countsSecondLine,
+    scopeOwnCount, countsSecondLine,
   } = buildScopeCounts({
-    heatOffered, heatArea, heat, activeStates, standGround,
+    heatOffered, heatArea, heat, activeStates,
   });
 
   // The Tide strip's model and its two clock times: `utils/mapTideStripView.js`.
@@ -828,8 +855,8 @@ function MapView(props) {
     selectMapLocation, clearSelectionKeepingFocus, backToAsk, handlePeekPress,
   } = selectionActions;
   const { mapListSpotCount, pressMapList } = buildMapList({
-    heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor,
-    selectedCard, minStars, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
+    heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter,
+    selectedCard, minStars, ruledOutLocations, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
     isMobile, setOpenMapMenu, setOpenWarningId, setBestBetKey,
   });
 
@@ -864,10 +891,12 @@ function MapView(props) {
   });
   // What the door narrowed the map by, in words, with the one Clear that lifts it (`buildDoorLens`).
   const { doorLens, doorLensStanding, liftDoorLens } = buildDoorLens({
-    planDoor, dropPlanDoor, filters, clearDoorLens,
+    planDoor, dropPlanDoor, filters, words: ratingWords, clearDoorLens,
     drive: { effectiveDriveTimeFilter, setDriveTimeFilter },
     scope: { jumpFitOverride, resetToMyArea },
-    spots: { focusLensNames, findAreaShown, visibleLocations, locations, getRatingForLocation },
+    spots: {
+      focusLensNames, findAreaShown, visibleLocations, locations, getRatingForLocation, isRuledOutLocation,
+    },
     focus: { mapScreen, mapPaneRef },
   });
   // The Filters count and the popover's "Clear all" (`utils/mapFilterSummary.js`).
@@ -882,7 +911,7 @@ function MapView(props) {
     // Only a VISIBLE match: a label the placer has hidden (`display: none`, or still off-screen
     // measuring) is not focusable, and focusing it would drop focus to <body>.
     const origin = [...(mapPaneRef.current?.querySelectorAll(
-      '[data-testid="map-label-chip"][data-selected="true"], [data-testid="map-label-stood"][data-selected="true"], [data-testid="map-topic-alone"][data-selected="true"]',
+      '[data-testid="map-label-chip"][data-selected="true"], [data-testid="map-topic-alone"][data-selected="true"]',
     ) ?? [])].find((el) => el.style.display !== 'none' && el.style.visibility !== 'hidden');
     return origin instanceof HTMLElement && origin.isConnected ? origin : null;
   }
@@ -971,16 +1000,17 @@ function MapView(props) {
 
   const regionsJumpProps = buildRegionsJumpProps({
     openMapMenu, setOpenMapMenu, jumpRows, jumpToRegion, applyAreaLens, findAreaShown, jumpFitOverride, jumpResetLabel,
-    clearRegionJump,
+    clearRegionJump, ratingWords, eventType,
   });
   const filtersPopoverProps = buildFiltersPopoverProps({
     openMapMenu, setOpenMapMenu, minStars, handleMinStarsClick: filters.setMinStarsPersisted, activeTypeFilters,
     toggleTypeFilter, seasonalFeatures,
     role, driveLocked, driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, heat, heatArea,
     resetToMyArea, setJumpFitOverride, dropRegionJump, setPicksView, setHeatArea, bumpHeatFit, picksSegment, picksView,
-    isAuroraMode, isAstroMode, showStandDown, toggleShowStandDown: filters.toggleShowStandDown, hasStandDown,
+    isAuroraMode, isAstroMode,
     showUnrated, toggleShowUnrated: filters.toggleShowUnrated,
     hasUnrated, filterActiveCountWithDoor, isMobile, doorLens, scopedOwnCount, scopeOwnCount, clearAllMapFilters,
+    ratingWords, eventType,
   });
   const windowControlProps = buildWindowControlProps({
     shaped, auroraAlertNight, auroraAlertLevel, mapEvents, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
@@ -998,15 +1028,18 @@ function MapView(props) {
   escapeCloseRef.current = closeInnerLayer;
   const legendCountsProps = buildLegendCountsProps({
     activeMapEvent, bigSeasChips, filterActiveCountWithDoor, noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
-    standFooterCount, countsSecondLine,
+    countsSecondLine, hiddenPoorCount, activeWindowPast,
   });
   // What each child of the screen is handed, one builder each beside the component it feeds (`components/map/`).
   const canvasProps = buildMapCanvasProps({
-    field, night, marks, ratings, camera, frame, tideUpsell, selectionActions, isAuroraMode, isAstroMode, isMobile,
+    field, night, marks, ratings, ruledOutSpots, camera, frame, tideUpsell, selectionActions, isAuroraMode, isAstroMode,
+    isMobile,
     askActive, panelShown, placePanelOpen, homeGeo, ringsEnabled, zoom, jumpFitOverride, keepViewMark,
     tideUpsellMoveClocks, heat, planHandoff, tappedMark, bounds, activeWindowTier, mapReachMeasured,
-    selectedLocationName, onSelectAskPick, handleSelectAskPick, mapEventLabel, bigSeasChips, chromeTlNonce,
-    chromeBlNonce, placeShiftNonce, openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget,
+    selectedLocationName, onSelectAskPick, handleSelectAskPick, mapEventLabel, ratingWords, bigSeasChips, chromeTlNonce,
+    // A faded scored toast is no longer an obstacle: the labels are placed again when it goes.
+    chromeBlNonce: `${chromeBlNonce}${toastFaded ? 'f' : ''}`,
+    openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget, plannedNames,
     paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove, panelWouldDock,
     askPanelRoom, mapScreen, setZoom, homeCoords, origin, resetToMyArea, onOpenSettings, handleTideBounds,
     sheetSection, askMode, askPhase, setOpenMapMenu, askMoveClockRef, setSelectedLocationName, resizeNonce,
@@ -1041,11 +1074,12 @@ function MapView(props) {
     shaped, night, nextTwo, noSolarEvent, mapEvents, evVerdicts, openDrilldown, onOpenList, selectedCard,
     mapListSpotCount, pressMapList, canLoadOlder, olderDayNames, loadOlderFromPeek, ratedCounts, auroraDoor,
     filterActiveCountWithDoor, field, unscoredLineShown, unscoredLineText, bigSeasShown, legendPicks, isAuroraMode,
-    isAstroMode,
+    isAstroMode, ratingWords, eventType,
   }) : null;
   const bottomLeftProps = buildBottomLeftChromeProps({
     isMobile, chromeBlRef, mapPaneRef, field, skyChips, night, selectedLoc, openMapMenu, setOpenMapMenu,
-    ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode, isAstroMode, bigSeasShown,
+    ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode, isAstroMode, ratingWords, eventType,
+    bigSeasShown,
     legendPicks, unscoredLineShown, unscoredLineText, legendCountsProps,
   });
   /* eslint-enable react-hooks/refs */
@@ -1066,30 +1100,30 @@ function MapView(props) {
       // query needs to hide Leaflet's OWN zoom control (a real `.leaflet-control-zoom` DOM node
       // this component never renders itself, so there is no React-owned element to gate).
       className="flex flex-col flex-1 min-h-0 wf-map-tab"
-      // While a hot topic is selected the ordinary name chips step back (index.css).
+      // While a hot topic is selected the ordinary name chips step back (map.css).
       data-topic-selected={topicMarksDrawn ? 'true' : undefined}
-      // The phone's topic column is showing: the top-left chrome gives up its right 52px (index.css).
+      // The phone's topic column is showing: the top-left chrome gives up its right 52px (map.css).
       data-topic-column={topicColumnShown ? 'true' : undefined}
-      // A Met Office warning's places are picked out: every chip outside it fades (index.css, the warning lens).
+      // A Met Office warning's places are picked out: every chip outside it fades (map.css, the warning lens).
       data-warn-lens={warnCovered ? 'true' : undefined}
-      // The docked place panel is open: index.css moves the right-hand controls by `--wf-place-w` while it is.
+      // The docked place panel is open: map.css moves the right-hand controls by `--wf-place-w` while it is.
       // An aurora window is a night island on a light page: index.css gives the map's panes the dark tokens while this is set.
       data-map-surface={isAuroraMode ? 'night' : undefined}
       data-place-panel={placePanelOpen ? 'open' : undefined}
-      // Too little clear map beside the panel for the legend bar and the scored toast together: the toast stands down (index.css).
-      data-place-narrow={placePanelOpen && paneWidth > 0 && placePanelNarrow(paneWidth) ? 'true' : undefined}
+      // Too little clear map beside the panel for the legend bar and the scored toast together: the toast stands down (map.css).
+      data-place-narrow={placePanelOpen && paneWidth > 0 && placePanelNarrow(paneWidth, book) ? 'true' : undefined}
       // It exists so a test can pin that `MAP_PANE_SELECTOR`'s class sits on THIS element, the one
       // carrying `mapPaneRef` and the pane's key handler, rather than merely existing somewhere in
       // the tree.
       data-testid="wf-map-pane"
-      // The peek sheet's RESTING height, published for everything that clears it (`index.css`'s
+      // The peek sheet's RESTING height, published for everything that clears it (`map.css`'s
       // lifted stack, the Leaflet corner's padding, the place sheet's `bottom`) and for the sheet's pan, which reads
       // it off this element. 74 in every resting state (the minimised line included) since C2;
       // it was state-driven (74 / 126 / 112) while the Ask row stood above the buttons. Phone only — unset elsewhere, so desktop and tablet
       // see exactly the stylesheet's own value (none), as before.
       // Desktop and tablet publish the map room the docked place panel leaves (`--wf-room-w`), which bounds the toolbar's
-      // dropdowns so none runs under the panel (index.css).
-      style={isMobile ? { '--psh': `${peekResting}px` } : toolbarRoomStyle(paneWidth, placePanelOpen)}
+      // dropdowns so none runs under the panel (map.css).
+      style={isMobile ? { '--psh': `${peekResting}px` } : toolbarRoomStyle(paneWidth, placePanelOpen, book)}
       onKeyDown={handleMapPaneKeyDown}
       // A programmatic-only focus target (never a tab stop): where focus goes when the callout's ✕ unmounts.
       tabIndex={-1}
@@ -1147,7 +1181,12 @@ function MapView(props) {
              `undefined`, which would shadow the prototype's default of `1` as falsy. */
           zoomSnap={0}
         >
-          <MapCanvasLayers {...canvasProps} />
+          <MapLayerFailureContext.Provider value={layerFailures.report}>
+            <CardMemoryContext.Provider value={cardMemory}>
+              <MapCanvasLayers {...canvasProps} />
+              <KeepPlaceClear place={selectedLoc} onMove={camera.stampOwnCameraMove} />
+            </CardMemoryContext.Provider>
+          </MapLayerFailureContext.Provider>
         </MapContainer>
         </MapSurfaceThemeContext.Provider>
 
@@ -1166,7 +1205,7 @@ function MapView(props) {
           }}
         />
         {/* ── Full-frame map chrome (map-tab-v2-plan.md §3 P7/P10/P11) ──
-            Every corner is claimed exactly once, per the plan's z-ladder (index.css): chrome
+            Every corner is claimed exactly once, per the plan's z-ladder (map.css): chrome
             1100, menus 1500 (a menu must beat every other chip so its own dropdown/panel is
             never hidden under a sibling). Fell F5f: the toolbar (Regions, List, Tide, Filters) top-left, the first
             row of the top-left group (the window control rides in the view header); the legend bar bottom-left
@@ -1206,6 +1245,7 @@ function MapView(props) {
           region={{
             row: panelRegionRow,
             points: panelPoints,
+            ruledOut: panelRuledOutSpots,
             driveMap: activeDriveMap,
             scoreIndex,
             tideIndex: mapTideIndex,
@@ -1246,7 +1286,14 @@ function MapView(props) {
 
         {/* Bottom-left chrome: `components/map/MapBottomLeftChrome.jsx`. Mounted unconditionally: it owns the
             tide strip's and the topic strip's session state and decides itself whether the corner is occupied. */}
-        <MapBottomLeftChrome {...bottomLeftProps} />
+        <MapBottomLeftChrome
+          {...bottomLeftProps}
+          {...(layerFailures.labels.length > 0 && {
+            layerNote: (
+              <MapLayerNote labels={layerFailures.labels} onDismiss={layerFailures.dismiss} mapPaneRef={mapPaneRef} />
+            ),
+          })}
+        />
 
         {/* The scored-locations toast and its phone fade: `components/map/MapScoredToast.jsx`. */}
         <MapScoredToast
@@ -1257,6 +1304,8 @@ function MapView(props) {
           isAuroraMode={isAuroraMode}
           isAstroMode={isAstroMode}
           solarWindowOnScreen={solarWindowOnScreen}
+          onFadedChange={setToastFaded}
+          words={ratingWords}
         />
 
         {/* The counts moved into the legend popover's footer (Fell F5f). The phone has no popover, so it keeps the

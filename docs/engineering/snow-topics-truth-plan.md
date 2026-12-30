@@ -1,5 +1,7 @@
 # Snow topics that tell the truth — plan
 
+**Superseded in part (2026-12-27):** `snow-possible-plan.md` splits SNOW_FRESH into "Snow lying" and "Snow possible".
+
 **Status:** S1–S3 built (2026-11-25). Revision 3 (2026-11-24): a six-lens adversarial review, then a second round (a live-data replay
 of the §3.1 rules, and a refutation of revision 2's design). Owner decisions recorded in §6 (2026-11-24).
 **Sequencing (owner, 2026-11-24):** built only **after the screen-spec series (`screen-spec-plan.md`, P1–P5) has
@@ -196,6 +198,11 @@ Snow topics are built from **SUNRISE** rows only (owner **Q3**):
 - Badges go to the `date:SUNRISE` window.
 - Snow that falls during a day shows up at the next sunrise.
 
+> **Amendment (owner, 2026-12-26), SNOW_FRESH only:** SNOW_FRESH also fires from SUNSET rows when snow is lying at
+> sunset, one topic per (date, event), stamped with its event. It is kept only while that event is ahead
+> (`SolarEventFreshness`), so the all-day rule below no longer applies to SNOW_FRESH. SNOW_MIST and SNOW_TOPS are
+> unchanged: sunrise rows only, until midnight.
+
 Snow is an **all-day condition**, so the snow strategies drop the `freshness.isAhead` filter, as SNOW_TOPS already does. Otherwise today's SNOW_FRESH/MIST would vanish at dawn while the snow lies all day. Today's topic stays until midnight. Test it.
 
 For each place and sunrise:
@@ -385,6 +392,8 @@ Chris accepted every recommendation below, with Q1 amended in conversation.
 
   All are constants with boundary tests, and can be tuned later.
 - **Q3 — snow topics are built from sunrise rows only,** as all-day conditions with no dawn cut-off.
+  *Amended 2026-12-26 (owner), SNOW_FRESH only:* it is also built from sunset rows, and each of its events is
+  dropped once passed (§3.3).
 - **Q4 — the daily log:** `maxIntensity` switches from depth in metres to snow water in millimetres from S3's deploy date. The switch date is recorded in `reference/conditions.md`.
 - **Q5 — the Ready question** "Is there snow on the tops?" is offered only when SNOW_TOPS is live.
 - **Q6 — wording:** the detail line reads "Snow lying" when nothing fell in the last 24 h, and "Fresh snow overnight" otherwise. The label stays "Fresh snow".

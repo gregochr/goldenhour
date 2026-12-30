@@ -2,6 +2,7 @@
  * Utility functions for unit conversions and date/label formatting.
  */
 import { ukDateStr, ukDateStrOffset, ukDayOffset, UK_ZONE } from './mapDates.js';
+import { formatDate } from './intlFormat.js';
 import { appNow } from './rewind.js';
 import { compareText } from './compareText.js';
 
@@ -93,7 +94,7 @@ export function formatDateLabel(dateStr, now = appNow(), skipRelative = false) {
   }
 
   const date = new Date(targetUtc);
-  return date.toLocaleDateString('en-GB', {
+  return formatDate(date, 'en-GB', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -141,6 +142,10 @@ export function parseUtcInstant(value) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/** The options that name a field to print; {@code toLocaleString} supplies defaults only when none of them is set. */
+const FIELD_OPTIONS = ['weekday', 'year', 'month', 'day', 'dayPeriod', 'hour', 'minute', 'second',
+  'fractionalSecondDigits', 'dateStyle', 'timeStyle'];
+
 /**
  * Formats a backend instant on the <b>UK</b> calendar and clock, with the caller's own field set.
  *
@@ -163,7 +168,10 @@ export function parseUtcInstant(value) {
 export function formatInstantUk(value, options) {
   const d = parseUtcInstant(value);
   if (!d) return null;
-  return d.toLocaleString('en-GB', { ...options, timeZone: UK_ZONE });
+  const zoned = { ...options, timeZone: UK_ZONE };
+  // With no date or time field named, toLocaleString adds them all and the constructor adds the date only.
+  if (!FIELD_OPTIONS.some((key) => zoned[key] !== undefined)) return d.toLocaleString('en-GB', zoned);
+  return formatDate(d, 'en-GB', zoned);
 }
 
 /**

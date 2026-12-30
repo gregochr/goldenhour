@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { bestReachLine, verdictBeyondReach } from '../utils/bestReachLine.js';
 import { REST_LINES } from '../utils/restLine.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const EVENT = '2026-06-10T04:30:00Z';
 
@@ -37,6 +38,7 @@ describe('bestReachLine — a served best place', () => {
     const line = bestReachLine({ bestReach: best });
     expect(line).toEqual({
       rating: 4,
+      standout: false,
       label: null,
       locationId: 42,
       value: 'Buttermere',
@@ -45,13 +47,27 @@ describe('bestReachLine — a served best place', () => {
       title: 'Lake District, 40 min, leave 04:30',
       tideGood: false,
       tideState: null,
-      spoken: 'best Buttermere, 4 stars, Lake District, 40 min, leave 04:30',
+      spoken: 'best Buttermere, Worth it, Lake District, 40 min, leave 04:30',
+      spokenRest: ['Lake District', '40 min', 'leave 04:30'],
     });
   });
 
-  it('says "1 star" in the singular', () => {
+  it('says the word of a low rating, and marks no Standout', () => {
     const line = bestReachLine({ bestReach: { ...best, rating: 1 } });
-    expect(line.spoken).toBe('best Buttermere, 1 star, Lake District, 40 min, leave 04:30');
+    expect(line.spoken).toBe('best Buttermere, Poor, Lake District, 40 min, leave 04:30');
+    expect(line.standout).toBe(false);
+  });
+
+  it('marks a 5 as Standout and says both', () => {
+    const line = bestReachLine({ bestReach: { ...best, rating: 5 } });
+    expect(line.standout).toBe(true);
+    expect(line.spoken).toBe('Standout: Buttermere, Worth it, Lake District, 40 min, leave 04:30');
+  });
+
+  it.each([[5, '5 stars'], [1, '1 star']])('says %s as %s where the window speaks stars, with no Standout', (rating, stars) => {
+    const line = bestReachLine({ bestReach: { ...best, rating } }, undefined, { words: false });
+    expect(line.standout).toBe(false);
+    expect(line.spoken).toBe(`best Buttermere, ${stars}, Lake District, 40 min, leave 04:30`);
   });
 
   it('drops the drive and leave parts when the reader has no drive time', () => {
@@ -59,7 +75,7 @@ describe('bestReachLine — a served best place', () => {
       bestReach: { ...best, driveMinutes: null, locationId: undefined, sky: undefined },
     });
     expect(line.title).toBe('Lake District');
-    expect(line.spoken).toBe('best Buttermere, 4 stars, Lake District');
+    expect(line.spoken).toBe('best Buttermere, Worth it, Lake District');
     expect(line.locationId).toBeNull();
     expect(line.sky).toBeNull();
   });
@@ -77,7 +93,7 @@ describe('bestReachLine — a served best place', () => {
     expect(line.tideState).toBe('LOW');
     expect(line.title).toBe('Lake District, 40 min, leave 04:30, low water — the water it wants');
     expect(line.spoken).toBe(
-      'best Buttermere, 4 stars, Lake District, 40 min, leave 04:30, low water, right here',
+      'best Buttermere, Worth it, Lake District, 40 min, leave 04:30, low water, right here',
     );
   });
 
@@ -86,7 +102,7 @@ describe('bestReachLine — a served best place', () => {
     expect(line.tideState).toBeNull();
     expect(line.title).toBe('Lake District, 40 min, leave 04:30');
     expect(line.spoken).toBe(
-      'best Buttermere, 4 stars, Lake District, 40 min, leave 04:30, the tide is right here',
+      'best Buttermere, Worth it, Lake District, 40 min, leave 04:30, the tide is right here',
     );
   });
 
@@ -253,7 +269,7 @@ describe('bestReachLine — beyond reach, with only far places removed', () => {
       verdictMean: null,
     }));
     expect(line.value).toBe('Nearest: Lake District, beyond 45 min');
-    expect(line.title).toBe('Lake District is Maybe; its rated places are beyond 45 min');
+    expect(line.title).toBe(`Lake District is ${VERDICT_WORDS.MAYBE}; its rated places are beyond 45 min`);
     expect(line.spoken).toBe('nearest Lake District, beyond 45 min');
   });
 
@@ -339,7 +355,7 @@ describe('bestReachLine — beyond reach, with unroutable places removed', () =>
       reachFarRemoved: 0,
       reachUnroutableRemoved: 1,
     }));
-    expect(line.title).toBe('Lake District is Worth it; its rated places have no route from home');
+    expect(line.title).toBe(`Lake District is ${VERDICT_WORDS.WORTH_IT}; its rated places have no route from home`);
     expect(line.value).toBe('Nearest: Lake District, no route from home');
   });
 
@@ -352,7 +368,7 @@ describe('bestReachLine — beyond reach, with unroutable places removed', () =>
       reachFarRemoved: 2,
       reachUnroutableRemoved: 1,
     }));
-    expect(line.title).toBe('Lake District is Worth it; its rated places are beyond 45 min or have no route from home');
+    expect(line.title).toBe(`Lake District is ${VERDICT_WORDS.WORTH_IT}; its rated places are beyond 45 min or have no route from home`);
   });
 
   it('unscoped, UNRATED lead, mixed', () => {
@@ -467,7 +483,7 @@ describe('bestReachLine — the rest line (rest-line-plan.md)', () => {
       label: 'Best',
       value: line.value,
       muted: true,
-      title: 'Stood down by the weather',
+      title: 'Ruled out by the weather',
       tideGood: false,
       tideState: null,
       spoken: `best, ${line.value}`,
@@ -477,7 +493,7 @@ describe('bestReachLine — the rest line (rest-line-plan.md)', () => {
   it('says a murk line for a FOG card, with the fog title', () => {
     const line = bestReachLine(standDown({ blankedReason: 'FOG', blankedSky: 'RAIN' }), []);
     expect(REST_LINES.MURK.SUNRISE).toContain(line.value);
-    expect(line.title).toBe('Stood down for fog');
+    expect(line.title).toBe('Ruled out by fog');
   });
 
   it('keeps "nothing in reach" when the reach tier acted', () => {

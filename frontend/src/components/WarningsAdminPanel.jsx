@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { getWarningsStatus } from '../api/warningsAdminApi.js';
-import useSimulateWarning from '../hooks/useSimulateWarning.js';
+import { useLayoutEffect, useRef } from 'react';
+import useSimulatedWarningActions from '../hooks/useSimulatedWarningActions.js';
+import useWarningsStatus from '../hooks/useWarningsStatus.js';
 import { sectionLabelClass } from './users/userFormClasses.js';
 import ActiveWarnings from './warnings/ActiveWarnings.jsx';
 import IngestSection from './warnings/IngestSection.jsx';
@@ -9,38 +9,15 @@ import { BUTTON_CLASS } from './warnings/warningsAdminShared.js';
 
 /**
  * Operations: the Met Office weather-warnings ingest, read only, plus a form that inserts a clearly simulated
- * warning. "Last checked" is an Operations-only detail (docs/engineering/weather-warnings-plan.md); no user surface
+ * warning and a button that removes the simulated ones. "Last checked" is an Operations-only detail (docs/engineering/weather-warnings-plan.md); no user surface
  * shows it. Reads the real clock only to format what the server sent. The endpoint answers 403 to a non-admin, so
  * nothing is hidden here by UI alone.
  */
 export default function WarningsAdminPanel() {
-  const [status, setStatus] = useState(null);
-  const [error, setError] = useState(null);
-
   const rootRef = useRef(null);
-  const heldFocus = useRef(false);
+  const { status, error, load, heldFocus } = useWarningsStatus(rootRef);
 
-  const load = useCallback(async () => {
-    // Asked just before the answer is put in place: the reader may have moved since the press.
-    const holdFocus = () => { heldFocus.current = rootRef.current?.contains(document.activeElement) === true; };
-    try {
-      const next = await getWarningsStatus();
-      holdFocus();
-      setStatus(next);
-      setError(null);
-    } catch {
-      holdFocus();
-      setError('Failed to load the warnings status');
-    }
-  }, []);
-
-  useEffect(() => {
-    getWarningsStatus()
-      .then(setStatus)
-      .catch(() => setError('Failed to load the warnings status'));
-  }, []);
-
-  const { form, setField, submit, busy, formError, created } = useSimulateWarning(load);
+  const actions = useSimulatedWarningActions(load);
 
   // A failed reload takes down the panel, and a Retry that works takes down the Retry: either removes what had focus
   // (a button, or a box Enter was pressed in), so it goes to the button that stands in its place.
@@ -49,7 +26,16 @@ export default function WarningsAdminPanel() {
     if (!heldFocus.current || (document.activeElement && document.activeElement !== document.body)) return;
     rootRef.current?.querySelector(`[data-testid="warnings-admin-${failed ? 'retry' : 'refresh'}"]`)
       ?.focus({ preventScroll: true });
-  }, [failed]);
+  }, [failed, heldFocus]);
+
+  // Clearing removes the button that was pressed. Focus goes to the section's heading, not to Simulate: a second
+  // Enter, or a held one, on a submit button would create new warnings.
+  const hasSimulated = (status?.simulatedVersions ?? 0) > 0;
+  useLayoutEffect(() => {
+    if (hasSimulated || !heldFocus.current) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    rootRef.current?.querySelector('[data-testid="warnings-simulate-heading"]')?.focus({ preventScroll: true });
+  }, [hasSimulated, heldFocus]);
 
   if (error) {
     return (
@@ -86,14 +72,7 @@ export default function WarningsAdminPanel() {
 
       <ActiveWarnings warnings={status.activeWarnings} />
 
-      <SimulateWarningForm
-        form={form}
-        setField={setField}
-        onSubmit={submit}
-        busy={busy}
-        formError={formError}
-        created={created}
-      />
+      <SimulateWarningForm {...actions} canClear={hasSimulated} />
     </div>
   );
 }

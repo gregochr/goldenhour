@@ -22,7 +22,7 @@ export default function ManagePhoneMenu({ activeTab, counts, onSelectTab }) {
       <label htmlFor="manage-section-select" className="sr-only">Section</label>
       <select
         id="manage-section-select"
-        className="field max-[639px]:min-h-11"
+        className="field phone:min-h-11"
         value={activeTab}
         onChange={(e) => onSelectTab(e.target.value)}
         data-testid="manage-section-select"

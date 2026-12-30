@@ -144,7 +144,7 @@ describe('MapWarningChips', () => {
     const region = screen.getByTestId('map-warning-region');
     expect(region).toHaveAttribute('role', 'region');
     expect(region).toHaveAccessibleName(/Yellow warning of snow/);
-    expect(region).toHaveClass('max-h-[300px]', 'max-sm:max-h-[44vh]', 'overflow-y-auto');
+    expect(region).toHaveClass('max-h-[300px]', 'phone:max-h-[44vh]', 'overflow-y-auto');
     expect(within(region).getByTestId('map-warning-full-validity')).toHaveTextContent(/Valid Mon 15 Jun, 01:00 to .*\(UK time\)/);
     expect(within(region).getByTestId('window-warning-update')).toHaveTextContent('Extended south.');
     expect(within(region).getByText('What\'s changed')).toBeInTheDocument();

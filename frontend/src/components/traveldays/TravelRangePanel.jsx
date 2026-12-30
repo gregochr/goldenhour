@@ -67,14 +67,14 @@ function RangeEditPanel({
     if (await submit() && !gone.current) onSaved(isShown());
   }
   const footer = (
-    <div className="flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4">
+    <div className="flex items-center justify-end gap-3 px-[18px] py-3 phone:px-4">
       <button type="button" className={textButtonClass} onClick={onCancel} disabled={saving} data-testid="travel-edit-cancel">
         Cancel
       </button>
       <button
         type="submit"
         form="travel-edit-form"
-        className={`btn-primary max-[639px]:min-h-11 ${BUSY_BUTTON}`}
+        className={`btn-primary phone:min-h-11 ${BUSY_BUTTON}`}
         disabled={saving}
         aria-disabled={busy && !saving ? 'true' : undefined}
         data-testid="travel-edit-save"
@@ -92,7 +92,7 @@ function RangeEditPanel({
       testId="travel-edit-panel"
       footer={footer}
     >
-      <div className="flex flex-col gap-4 px-[18px] py-4 max-[639px]:px-4" {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
+      <div className="flex flex-col gap-4 px-[18px] py-4 phone:px-4" {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
         <TravelRangeForm idPrefix="travel-edit" form={form} errors={errors} onChange={set} onSubmit={handleSave} disabled={saving} />
         {formError && (
           <p className="text-xs text-danger" role="alert" data-testid="travel-edit-error">{formError}</p>
@@ -128,7 +128,7 @@ function RemoveRangeRow({ headingId, rangeId, removing, error, onRemove }) {
   return (
     <section
       aria-labelledby={headingId}
-      className="px-[18px] py-[14px] max-[639px]:px-4"
+      className="px-[18px] py-[14px] phone:px-4"
       data-testid="travel-panel-remove-section"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -138,7 +138,7 @@ function RemoveRangeRow({ headingId, rangeId, removing, error, onRemove }) {
         </div>
         <button
           type="button"
-          className="min-w-[6.75rem] rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 max-[639px]:min-h-11"
+          className="min-w-[6.75rem] rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 phone:min-h-11"
           aria-disabled={removing ? 'true' : undefined}
           onClick={onRemove}
           data-testid={`travel-day-delete-${rangeId}`}

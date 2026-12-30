@@ -23,12 +23,11 @@ import { inputClass, labelClass, selectClass } from './userFormClasses.js';
  *   when it said something beyond "Updated"
  * @param {(message: string|null) => Promise<void>|void} props.onPartial told when the email saved but the role
  *   did not: the list must refetch, and the email message stays visible beside the error
- * @param {(message: string) => void} props.onToast says a refusal that lands after the form has gone
  */
-export default function UserEditAccount({ user, pickCount, limit, onClose, onCancel, onSaved, onPartial, onToast }) {
+export default function UserEditAccount({ user, pickCount, limit, onClose, onCancel, onSaved, onPartial }) {
   const {
     email, setEmail, role, setRole, saving, error, notice, handleSave,
-  } = useAccountEdit({ user, onSaved, onPartial, onToast });
+  } = useAccountEdit({ user, onSaved, onPartial });
 
   const note = pickCount == null
     ? null
@@ -42,7 +41,7 @@ export default function UserEditAccount({ user, pickCount, limit, onClose, onCan
       testIdPrefix="user-panel"
       testId="user-edit-account"
     >
-      <div className="flex flex-col gap-4 px-[18px] py-4 max-[639px]:px-4">
+      <div className="flex flex-col gap-4 px-[18px] py-4 phone:px-4">
         <div>
           <label htmlFor="edit-user-email" className={labelClass}>Email</label>
           <input
@@ -83,7 +82,7 @@ export default function UserEditAccount({ user, pickCount, limit, onClose, onCan
         <div className="flex items-center justify-end gap-3">
           <button
             type="button"
-            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
             onClick={onCancel}
             disabled={saving}
             data-testid="edit-cancel"
@@ -92,7 +91,7 @@ export default function UserEditAccount({ user, pickCount, limit, onClose, onCan
           </button>
           <button
             type="button"
-            className="btn-primary max-[639px]:min-h-11"
+            className="btn-primary phone:min-h-11"
             onClick={handleSave}
             disabled={saving}
             data-testid={`save-edit-${user.id}`}
@@ -120,5 +119,4 @@ UserEditAccount.propTypes = {
   onCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
   onPartial: PropTypes.func.isRequired,
-  onToast: PropTypes.func.isRequired,
 };

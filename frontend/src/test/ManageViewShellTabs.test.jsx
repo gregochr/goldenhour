@@ -10,7 +10,7 @@ import useOperationsRoute from '../hooks/useOperationsRoute.js';
 
 const LAYOUTS = ['phone', 'tablet', 'wide'];
 const CARD = 'card';
-const BARE_CARD = 'card max-[639px]:rounded-none max-[639px]:border-0 max-[639px]:bg-transparent max-[639px]:p-0';
+const BARE_CARD = 'card phone:rounded-none phone:border-0 phone:bg-transparent phone:p-0';
 const HEADED = 'card flex flex-col gap-4';
 
 /** The pane's markup around each tab's view: a card, a headed card or none. */
@@ -205,7 +205,7 @@ describe('ManageView shell: the phone menu', () => {
     await settle();
     const select = screen.getByTestId('manage-section-select');
     expect(select.id).toBe('manage-section-select');
-    expect(select.className).toBe('field max-[639px]:min-h-11');
+    expect(select.className).toBe('field phone:min-h-11');
     expect(select.previousElementSibling.outerHTML).toBe('<label for="manage-section-select" class="sr-only">Section</label>');
     expect([...select.options].map((o) => [o.value, o.textContent])).toEqual(GROUPS.flatMap((g) => g.tabs));
   });

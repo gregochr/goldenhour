@@ -41,7 +41,7 @@ describe('buildPlanConflict guards', () => {
     ['null asks the spots', null, 'best in reach is'],
   ])('reads the reader-level reach answer: %s', (_label, reachMeasured, words) => {
     const message = ask(shutByFloor, { tierId: '45', limitMinutes: 45, reachMeasured });
-    expect(message.line.text).toBe(`at 4★+ · ${words} 3★, Bamburgh Beach, tomorrow sunset 20:41`);
+    expect(message.line.text).toBe(`rated Worth it · ${words} Maybe, Bamburgh Beach, tomorrow sunset 20:41`);
   });
 
   it('builds a new result every call', () => {

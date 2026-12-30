@@ -5,11 +5,12 @@ import { vi } from 'vitest';
 
 vi.mock('../api/runsApi.js', () => ({
   fetchRuns: vi.fn(), fetchJobRun: vi.fn(), fetchRunDay: vi.fn(), fetchRunCalendar: vi.fn(), fetchRunCalls: vi.fn(),
-  fetchRunCost: vi.fn(), fetchRunTiming: vi.fn(),
+  fetchRunCost: vi.fn(), fetchRunTiming: vi.fn(), fetchRunWeatherCalls: vi.fn(),
 }));
 vi.mock('../api/pipelineRunApi.js', () => ({ fetchPipelineRunDetail: vi.fn() }));
 vi.mock('../api/metricsApi', () => ({
   getApiCalls: vi.fn(), getBatchSummary: vi.fn(), getDispositionBreakdown: vi.fn(),
+  getAskMetrics: vi.fn(() => new Promise(() => {})),
 }));
 vi.mock('../api/batchApi', () => ({ getRegions: vi.fn(), submitScheduledBatch: vi.fn(), submitJfdiBatch: vi.fn() }));
 vi.mock('../api/forecastApi', () => ({ refreshTideData: vi.fn(), backfillTideData: vi.fn(), fetchLocations: vi.fn() }));

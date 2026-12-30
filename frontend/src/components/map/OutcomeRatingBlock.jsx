@@ -1,4 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect, useId, useLayoutEffect, useRef, useState,
+} from 'react';
 import PropTypes from 'prop-types';
 import ProPill from '../shared/ProPill.jsx';
 import OutcomeAdminList from './OutcomeAdminList.jsx';
@@ -160,14 +162,11 @@ function useRatingFocus({
     clearErrorRef.current = onClearError;
   }, [onClearError]);
 
-  // Unmount is a re-selection (the callout keys this block on it) or the callout closing: either way a
-  // stale "Not saved" must not be waiting the next time this slot is shown.
+  // Unmounting keeps a failed save's "Not saved": closing the card must not lose it, the reader learns of it on
+  // reopening.
   useLayoutEffect(() => {
     aliveRef.current = true;
-    return () => {
-      aliveRef.current = false;
-      clearErrorRef.current?.();
-    };
+    return () => { aliveRef.current = false; };
   }, []);
 
   useLayoutEffect(() => {
@@ -287,6 +286,25 @@ function Failure({ words }) {
 
 Failure.propTypes = { words: PropTypes.string };
 
+/**
+ * The live region a failed save is said in. Mounted empty and filled after: a region mounted with its text in it, as
+ * on a reopened card, is often not announced.
+ */
+function StatusLine({ testId, words }) {
+  const [filled, setFilled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setFilled(true), 0);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="wf-rate-status" role="status" data-testid={testId}>
+      <Failure words={filled ? words : null} />
+    </div>
+  );
+}
+
+StatusLine.propTypes = { testId: PropTypes.string.isRequired, words: PropTypes.string };
+
 /** The grid layout's last line: the Lite sentence, or the live region a failed save is said in. */
 function GridFooter({
   locked, tapped, saveError, tagSaveError,
@@ -301,11 +319,7 @@ function GridFooter({
   let words = null;
   if (saveError) words = SAVE_FAILED;
   else if (tagSaveError) words = TAG_SAVE_FAILED;
-  return (
-    <div className="wf-rate-status" role="status" data-testid="outcome-rating-status">
-      <Failure words={words} />
-    </div>
-  );
+  return <StatusLine testId="outcome-rating-status" words={words} />;
 }
 
 GridFooter.propTypes = {
@@ -370,9 +384,7 @@ function DoneTail({ chips, withStatus, tagSaveError }) {
     <>
       {chips}
       {withStatus && (
-        <div className="wf-rate-status" role="status" data-testid="outcome-rating-tag-status">
-          <Failure words={tagSaveError ? TAG_SAVE_FAILED : null} />
-        </div>
+        <StatusLine testId="outcome-rating-tag-status" words={tagSaveError ? TAG_SAVE_FAILED : null} />
       )}
     </>
   );
@@ -501,7 +513,7 @@ const DEFAULTS = {
  *        ({@code COLOUR|MIST|INVERSION|FLAT|CLEAR}, or null to clear) against the current star
  * @param {boolean} [props.tagSaving] a tag save for this slot is in flight
  * @param {boolean} [props.tagSaveError] the last tag save for this slot failed
- * @param {function(): void} [props.onClearError] clears this slot's save error — pressed Change, and on unmount
+ * @param {function(): void} [props.onClearError] clears this slot's save error — pressed Change
  * @param {?object} [props.admin] the Admin's "All ratings" box (O5a, plan §2 #7), drawn under the
  *        reader's own block in either layout; null for every other role, which never mounts it. Its
  *        state ({@code open}, the rows, {@code loading}) is the callout's, for the same reason

@@ -39,7 +39,7 @@ export function useWarningLensState() {
  */
 export function useWarningLensFacts({
   warnFilter, mapServed, mapWarnings, mapWarningsApply, locations, visibleLocations, getRatingForLocation,
-  isStandDownLocation, activeStates,
+  isRuledOutLocation, activeStates,
 }) {
   // ── The warning lens, read from the LIVE polled warning on every render (never captured at entry) ──
   const lensWarning = warnFilter
@@ -62,9 +62,9 @@ export function useWarningLensFacts({
       coveredIds: warnCoverage.ids,
       drawnNames: new Set(visibleLocations.map((l) => l.name)),
       ratingOf: getRatingForLocation,
-      isStoodDown: isStandDownLocation,
+      isRuledOut: isRuledOutLocation,
       isGated: (loc) => isGatedIn(activeStates, loc),
-    }) : 0), [warnCoverage, locations, visibleLocations, getRatingForLocation, isStandDownLocation, activeStates]);
+    }) : 0), [warnCoverage, locations, visibleLocations, getRatingForLocation, isRuledOutLocation, activeStates]);
   // Every warning's own "hidden by filters" count, for the Where row's "23 places · 5 hidden" (WG2): the same function
   // the strip's number comes from, over the whole warning (a region-narrowed lens narrows the strip, never the row).
   const warnHiddenById = useMemo(() => {
@@ -77,12 +77,12 @@ export function useWarningLensFacts({
         coveredIds: lensCoverage({ warning: w, locations }).ids,
         drawnNames,
         ratingOf: getRatingForLocation,
-        isStoodDown: isStandDownLocation,
+        isRuledOut: isRuledOutLocation,
         isGated: (loc) => isGatedIn(activeStates, loc),
       }));
     }
     return byId;
-  }, [mapWarningsApply, mapWarnings, locations, visibleLocations, getRatingForLocation, isStandDownLocation, activeStates]);
+  }, [mapWarningsApply, mapWarnings, locations, visibleLocations, getRatingForLocation, isRuledOutLocation, activeStates]);
   return { lensWarning, warnCoverage, warnApplies, warnCovered, warnHidden, warnHiddenById };
 }
 

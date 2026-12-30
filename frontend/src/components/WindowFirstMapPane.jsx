@@ -9,6 +9,8 @@ import { usePaneHeat } from '../hooks/usePaneHeat.js';
 import { usePanePast } from '../hooks/usePanePast.js';
 import { usePaneBox, usePaneInFront } from '../hooks/usePaneVisibility.js';
 import withDefaults from '../utils/withDefaults.js';
+// Last, so `leaflet.css` (imported by `MapView`) stays ahead of the map's own rules.
+import '../map.css';
 
 /** Stable empty list: no older days fetched. The `loadedPastDays` prop's default, so an absent prop keeps one identity. */
 const NO_LOADED_DAYS = Object.freeze([]);

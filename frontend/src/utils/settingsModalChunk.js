@@ -1,3 +1,5 @@
+import asChunkLoad from './chunkLoad.js';
+
 /**
  * The settings dialog's chunk loader, shared by `App`'s `lazy()` and every warm-up so they resolve to
  * the same module promise. Warming is fire-and-forget and idempotent (the module registry dedupes); a
@@ -6,7 +8,7 @@
  *
  * @returns {Promise<object>} the module, whose default export is `UserSettingsModal`
  */
-export const loadSettingsModal = () => import('../components/UserSettingsModal.jsx');
+export const loadSettingsModal = () => asChunkLoad(import('../components/UserSettingsModal.jsx'));
 
 /** Starts fetching the settings dialog's chunk without waiting for it. */
 export function warmSettingsModal() {

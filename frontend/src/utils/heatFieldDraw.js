@@ -15,11 +15,11 @@ import {
   fit, land, paint, proj,
 } from './heatFieldKernel.js';
 import {
-  hatchPlate, maskPoints, paintStandDownLayer, paintUnknownLayer, ratedMaskPoints, withStoodField,
+  answeredMaskPoints, hatchPlate, maskPoints, paintUnknownLayer, withStoodField,
 } from './heatFieldMasks.js';
 import { paintOutline, paintVeil, planOutsidePicks } from './heatFieldContours.js';
 
-/** How much of a place's strength survives beyond the drive tier: the field's alpha and the hatches' opacity. */
+/** How much of a place's strength survives beyond the drive tier: the field's alpha and the hatch's opacity. */
 export const REACH_FADE = 0.3;
 
 /**
@@ -85,8 +85,8 @@ export function drawGeoOn(host, opts) {
   if (ground) paintVeil(ctx, w, h, ground, { ...opts, clip: g.clip });
   const bey = opts.beyond;
   const beyPts = bey ? projectedPoints(g, bey.points || [], win) : null;
-  if (bey) paintBeyondHatches(g, bey, pts, beyPts, opts);
-  paintWithinHatches(g, pts, opts);
+  if (bey) paintBeyondHatch(g, bey, pts, beyPts, opts);
+  paintWithinHatch(g, pts, opts);
   if (bey) paintBeyondField(g, bey, beyPts, opts);
   paint(
     ctx, w, h,
@@ -159,43 +159,37 @@ function projectedPoints(g, spots, win) {
 }
 
 /**
- * Beyond the tier: faded hatches under the within ones. They yield to every rated place, within or
- * beyond; the within hatches yield only to the within rated places.
+ * Beyond the tier: a faded hatch under the within one. It yields to every rated or ruled-out place, within or
+ * beyond; the within hatch yields only to the within ones.
  *
  * @param {object} g the host's drawing context
- * @param {{unrated?: Array<object>, stood?: Array<object>}} bey {@code opts.beyond}
+ * @param {{unrated?: Array<object>, stoodField?: Array<object>}} bey {@code opts.beyond}
  * @param {Array<object>} pts the within points
  * @param {Array<object>} beyPts the beyond points
  * @param {object} opts {@code drawGeo}'s options
  */
-function paintBeyondHatches(g, bey, pts, beyPts, opts) {
-  const allRated = ratedMaskPoints(pts.concat(beyPts));
+function paintBeyondHatch(g, bey, pts, beyPts, opts) {
+  if (!bey.unrated || !bey.unrated.length) return;
+  const ruledOut = maskPoints(opts.stoodField, g.toXY).concat(maskPoints(bey.stoodField, g.toXY));
   // `opacity` is the hatch factor only; the beyond field's paint options carry none.
   const fadedOpts = { ...opts, clip: g.clip, opacity: (opts.opacity ?? 1) * REACH_FADE };
-  if (bey.unrated && bey.unrated.length) {
-    paintUnknownLayer(g, maskPoints(bey.unrated, g.toXY), allRated, fadedOpts);
-  }
-  if (bey.stood && bey.stood.length) {
-    paintStandDownLayer(g, maskPoints(bey.stood, g.toXY), allRated, fadedOpts);
-  }
+  paintUnknownLayer(g, maskPoints(bey.unrated, g.toXY), answeredMaskPoints(pts.concat(beyPts), ruledOut), fadedOpts);
 }
 
 /**
- * The within hatches, above the plate and under the field so colour wins where a rated place is
- * near: the unrated hatch, then the stood-down ground (big-seas plan F3/F4). Both are absent by
+ * The within hatch, above the plate and under the field so colour wins where a rated place is near. Absent by
  * default, so every existing host's output is exactly what it was.
  *
  * @param {object} g the host's drawing context
  * @param {Array<object>} pts the within points
  * @param {object} opts {@code drawGeo}'s options
  */
-function paintWithinHatches(g, pts, opts) {
-  if (opts.unrated && opts.unrated.length) {
-    paintUnknownLayer(g, maskPoints(opts.unrated, g.toXY), ratedMaskPoints(pts), { ...opts, clip: g.clip });
-  }
-  if (opts.stood && opts.stood.length) {
-    paintStandDownLayer(g, maskPoints(opts.stood, g.toXY), ratedMaskPoints(pts), { ...opts, clip: g.clip });
-  }
+function paintWithinHatch(g, pts, opts) {
+  if (!opts.unrated || !opts.unrated.length) return;
+  paintUnknownLayer(
+    g, maskPoints(opts.unrated, g.toXY),
+    answeredMaskPoints(pts, maskPoints(opts.stoodField, g.toXY)), { ...opts, clip: g.clip },
+  );
 }
 
 /**
@@ -231,9 +225,8 @@ function paintBeyondField(g, bey, beyPts, opts) {
  * @param {object} map a Leaflet map
  * @param {Array<{lat: number, lng: number, r: number[], rid: *}>} spots the catalogue
  * @param {number} win index into each spot's `r` scores
- * @param {{score?: (spot: object) => number, unrated?: Array<object>, stood?: Array<object>,
- *        standRadius?: number}} [opts] `stood` hatches the ground around the weather-stood places
- *        ({@link paintStandDown}), after the unrated hatch and under the field; `score` lets a host
+ * @param {{score?: (spot: object) => number, unrated?: Array<object>, stoodField?: Array<object>}} [opts]
+ *        `stoodField` blends the weather-ruled-out places into the colour; `score` lets a host
  *        score a location by something other than a solar window index — the Map tab's night
  *        events (astro, aurora) are derived, not present in `r[]` — and `unrated` hatches the
  *        ground around those places under the field (see `drawGeo` in `heatField.js`; the soft land clip applies),
@@ -255,7 +248,7 @@ export function drawTiles(cv, map, spots, win, opts) {
     return { x: p.x, y: p.y, sc: score(s), rid: s.rid };
   });
   // Outside the picks (sub-regions-plan S5a): only when the host passes `outside` (an array, possibly
-  // empty). The veil goes first, on the plate and under both hatches; the outline waits until after
+  // empty). The veil goes first, on the plate and under the hatch; the outline waits until after
   // the field. A host that never passes it draws exactly what it always did.
   const project = (s) => {
     const p = map.latLngToContainerPoint([s.lat, s.lng]);
@@ -266,28 +259,14 @@ export function drawTiles(cv, map, spots, win, opts) {
     : null;
   if (ground) paintVeil(ctx, w, h, ground, opts);
   if (opts.unrated && opts.unrated.length) {
-    paintUnknownLayer(target, maskPoints(opts.unrated, project), ratedMaskPoints(pts), opts);
+    paintUnknownLayer(
+      target, maskPoints(opts.unrated, project),
+      answeredMaskPoints(pts, maskPoints(opts.stoodField, project)), opts,
+    );
   }
-  // After the unrated hatch, before the field (big-seas plan F3): rated colour wins.
-  paintStoodOnTiles(target, project, opts, pts);
   const painted = paint(ctx, w, h, withStoodField(pts, opts.stoodField, project), opts);
   if (ground) paintOutline(ctx, ground, opts);
   return painted;
-}
-
-/**
- * Paints {@code opts.stood} on a Leaflet host's context, when there is any.
- *
- * @param {{ctx: CanvasRenderingContext2D, w: number, h: number}} target the context, drawing in CSS
- *        px, and the map's width and height in CSS px
- * @param {function(object): number[]} project maps a place to its container {@code [x, y]}
- * @param {{stood?: Array<object>}} opts the host's options
- * @param {Array<{x: number, y: number, sc: *, rid: *}>} pts the field's projected points
- * @returns {boolean} whether anything was drawn
- */
-function paintStoodOnTiles(target, project, opts, pts) {
-  if (!opts.stood || !opts.stood.length) return false;
-  return paintStandDownLayer(target, maskPoints(opts.stood, project), ratedMaskPoints(pts), opts);
 }
 
 /**

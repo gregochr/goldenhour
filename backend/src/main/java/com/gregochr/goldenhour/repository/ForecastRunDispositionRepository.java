@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.repository;
 
 import com.gregochr.goldenhour.entity.ForecastRunDispositionEntity;
 import com.gregochr.goldenhour.model.CycleDisposition;
+import com.gregochr.goldenhour.model.StabilitySkip;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -130,6 +131,51 @@ public interface ForecastRunDispositionRepository
             @Param("evaluationDate") LocalDate evaluationDate,
             @Param("eventType") String eventType,
             @Param("upTo") Instant upTo);
+
+    /**
+     * One slot's {@code SKIPPED_STABILITY} dispositions recorded at or before {@code upTo}, with how
+     * far ahead each was, for the history of a forecast ({@code ForecastHistoryService}). Served by
+     * the V160 slot index.
+     *
+     * @param locationName   the place's name, the key the retraction rule joins on
+     * @param evaluationDate the event date
+     * @param eventType      SUNRISE or SUNSET
+     * @param upTo           the latest instant of interest
+     * @return the skips, oldest first
+     */
+    @Query("SELECT new com.gregochr.goldenhour.model.StabilitySkip(d.createdAt, d.daysAhead) "
+            + "FROM ForecastRunDispositionEntity d "
+            + "WHERE d.disposition = 'SKIPPED_STABILITY' "
+            + "AND d.locationName = :locationName "
+            + "AND d.evaluationDate = :evaluationDate AND d.eventType = :eventType "
+            + "AND d.createdAt <= :upTo "
+            + "ORDER BY d.createdAt")
+    List<StabilitySkip> findStabilitySkipsOfSlot(
+            @Param("locationName") String locationName,
+            @Param("evaluationDate") LocalDate evaluationDate,
+            @Param("eventType") String eventType,
+            @Param("upTo") Instant upTo);
+
+    /**
+     * Whether a {@code SKIPPED_ERROR} disposition was recorded for one slot after {@code after}: the
+     * forecast has failed since, so an earlier skip no longer says why there is no rating.
+     *
+     * @param locationName   the place's name
+     * @param evaluationDate the event date
+     * @param eventType      SUNRISE or SUNSET
+     * @param after          the instant the errors must be later than
+     * @return true if one was recorded
+     */
+    @Query("SELECT COUNT(d) > 0 FROM ForecastRunDispositionEntity d "
+            + "WHERE d.disposition = 'SKIPPED_ERROR' "
+            + "AND d.locationName = :locationName "
+            + "AND d.evaluationDate = :evaluationDate AND d.eventType = :eventType "
+            + "AND d.createdAt > :after")
+    boolean existsSkippedErrorSince(
+            @Param("locationName") String locationName,
+            @Param("evaluationDate") LocalDate evaluationDate,
+            @Param("eventType") String eventType,
+            @Param("after") Instant after);
 
     /**
      * For every (location name, evaluation date, event type) with at least one disposition in the

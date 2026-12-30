@@ -1,4 +1,6 @@
 import { placePanelWidth } from '../../../utils/mapCallout.js';
+import { BOOK_QUERY } from '../../../utils/phoneLayout.js';
+import { matchesNow } from '../../../hooks/useMediaQuery.js';
 
 /**
  * How much of the map's right edge the docked place panel covers while it is open, for the camera fits to pad by
@@ -11,7 +13,7 @@ import { placePanelWidth } from '../../../utils/mapCallout.js';
 export function panelPx(map, open) {
   if (!open) return 0;
   const size = map?.getSize?.();
-  return size?.x > 0 ? placePanelWidth(size.x) : 0;
+  return size?.x > 0 ? placePanelWidth(size.x, matchesNow(BOOK_QUERY)) : 0;
 }
 
 /**
@@ -147,6 +149,35 @@ export function homeAndPlacePadding(isMobile, cover = 0, frameHeight = 0) {
     : { paddingTopLeft: [80, 90], paddingBottomRight: [80, 90] };
 }
 
+/** Below the chrome's foot: a place label stands about 35px above its point, and the chrome is padded 5px. */
+const UNDER_CHROME_PX = 44;
+/** The least height left between the insets for the places themselves, however tall the chrome stands. */
+const MIN_PLACES_PX = 90;
+
+/**
+ * The top inset of a phone's show-all frame once the chrome over the map's top is measured: under its foot, so no place
+ * sits behind the weather warnings, never less than the fixed inset and never so much that the places have no room.
+ *
+ * @param {object} input the fixed top and bottom insets, the chrome's foot and the frame's height, all px
+ * @returns {number}
+ */
+export function topUnderChrome({ top, bottom, chromeFoot, frameHeight }) {
+  if (!(chromeFoot > 0) || !(frameHeight > 0)) return top;
+  return Math.max(top, Math.min(Math.round(chromeFoot) + UNDER_CHROME_PX, frameHeight - bottom - MIN_PLACES_PX));
+}
+
+/**
+ * Where the top-left chrome group ends, from the map frame's top: the box {@code useChromeTlHeight} publishes, warnings
+ * row and all. 0 where there is none, or it is hidden.
+ *
+ * @param {object} map the Leaflet map
+ * @returns {number}
+ */
+export function chromeFootOf(map) {
+  const chrome = map.getContainer?.()?.parentElement?.querySelector('[data-testid="wf-map-chrome-tl"]');
+  return chrome?.offsetHeight > 0 ? chrome.offsetTop + chrome.offsetHeight : 0;
+}
+
 /**
  * Calculates a destination lat/lon given a start point, bearing and distance.
  * The exact great-circle formula on a spherical Earth of radius 6371 km, good at any distance.
@@ -202,4 +233,21 @@ export function sunLinePoints(lat, lon, bearingDeg) {
     points.push(destinationPoint(lat, lon, bearingDeg, km));
   }
   return points;
+}
+
+/**
+ * The frame of a door whose places must all be seen: clear of the controls over the map's top and bottom, as a share of
+ * the frame so that a short one (a phone turned sideways) is not all inset and zoomed out past its own labels.
+ *
+ * @param {boolean} isMobile the phone layout
+ * @param {number} frameHeight the map frame's height, px (0 while unmeasured)
+ * @returns {{paddingTopLeft: number[], paddingBottomRight: number[], maxZoom: number}}
+ */
+export function showAllFrame(isMobile, frameHeight) {
+  const height = frameHeight > 0 ? frameHeight : 600;
+  const side = isMobile ? 56 : 80;
+  const top = Math.round(Math.min(70, height * 0.2));
+  // On a phone the resting bar (74px) lies over the frame's foot.
+  const bottom = Math.round(isMobile ? Math.min(110, height * 0.3) : Math.min(60, height * 0.2));
+  return { paddingTopLeft: [side, top], paddingBottomRight: [side, bottom], maxZoom: HOME_AND_PLACE_MAX_ZOOM };
 }

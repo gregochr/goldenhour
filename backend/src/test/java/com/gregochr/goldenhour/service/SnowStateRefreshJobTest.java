@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
+import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome.Report;
 import com.gregochr.goldenhour.service.SnowStateWriter.Slot;
 import com.gregochr.goldenhour.util.SnowSummits;
@@ -41,6 +42,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -85,6 +87,9 @@ class SnowStateRefreshJobTest {
     @Mock
     private LocationEnrichmentService enrichmentService;
 
+    @Mock
+    private LocationRepository locationRepository;
+
     private final SolarService solarService = new SolarService();
     private SnowStateRefreshJob job;
     private JobRunEntity jobRun;
@@ -93,7 +98,7 @@ class SnowStateRefreshJobTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2024-01-15T10:00:00Z"), ZoneOffset.UTC);
         job = new SnowStateRefreshJob(locationService, openMeteoClient, solarService, writer, jobRunService,
-                dynamicSchedulerService, servedEpoch, enrichmentService, clock);
+                dynamicSchedulerService, servedEpoch, enrichmentService, locationRepository, clock);
         jobRun = JobRunEntity.builder().id(RUN_ID).build();
     }
 
@@ -135,6 +140,12 @@ class SnowStateRefreshJobTest {
 
     /** A full fourteen-day response: cold, dry, still, with 10 mm of snow at each listed hour (UTC). */
     private static OpenMeteoForecastResponse response(Integer cloud, LocalDateTime... snowHours) {
+        return responseFrom(SERIES_START, cloud, snowHours);
+    }
+
+    /** As {@link #response}, with the series starting at {@code seriesStart} (UTC). */
+    private static OpenMeteoForecastResponse responseFrom(LocalDateTime seriesStart, Integer cloud,
+            LocalDateTime... snowHours) {
         List<String> times = new ArrayList<>();
         List<Double> precipitation = new ArrayList<>();
         List<Double> temperature = new ArrayList<>();
@@ -144,7 +155,7 @@ class SnowStateRefreshJobTest {
         List<Integer> lowCloud = new ArrayList<>();
         List<LocalDateTime> snowing = List.of(snowHours);
         for (int i = 0; i < SERIES_HOURS; i++) {
-            LocalDateTime time = SERIES_START.plusHours(i);
+            LocalDateTime time = seriesStart.plusHours(i);
             times.add(time.format(HOUR));
             precipitation.add(snowing.contains(time) ? 10.0 : 0.0);
             temperature.add(-5.0);
@@ -198,6 +209,23 @@ class SnowStateRefreshJobTest {
         target.getValue().accept(true);
 
         verify(jobRunService).startRun(RunType.SNOW_STATE, true, null);
+    }
+
+    @Test
+    @DisplayName("the job's Open-Meteo calls count to snow")
+    void callsCountToSnow() {
+        stubRun();
+        stubPlaces();
+        List<OpenMeteoSource> seen = new java.util.ArrayList<>();
+        when(openMeteoClient.fetchSnowStateBatch(argThat(
+                points -> points != null && points.size() == SUMMITS))).thenAnswer(call -> {
+                    seen.add(OpenMeteoSource.current());
+                    return nulls(SUMMITS);
+                });
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(seen).containsExactly(OpenMeteoSource.SNOW);
     }
 
     @Test
@@ -417,6 +445,104 @@ class SnowStateRefreshJobTest {
     }
 
     @Test
+    @DisplayName("every row of a run carries the pack at the last whole UTC hour, and whether its event is ahead")
+    void snowNowIsTheLastWholeHour() {
+        Clock later = Clock.fixed(Instant.parse("2024-01-15T10:40:00Z"), ZoneOffset.UTC);
+        job = new SnowStateRefreshJob(locationService, openMeteoClient, solarService, writer, jobRunService,
+                dynamicSchedulerService, servedEpoch, enrichmentService, locationRepository, later);
+        stubRun();
+        stubPlaces(place(5L, 59));
+        List<OpenMeteoForecastResponse> responses = nulls(SUMMITS + 1);
+        // 10 mm in the 10:00 hour counts; 10 mm in the 11:00 hour is after the run.
+        responses.set(SUMMITS, response(35, TODAY.atTime(10, 0), TODAY.atTime(11, 0)));
+        stubFetch(responses, SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        ArgumentCaptor<List<Slot>> captor = ArgumentCaptor.captor();
+        verify(writer).write(captor.capture(), eq(TODAY), eq(TODAY.atTime(10, 40)));
+        assertThat(captor.getValue()).hasSize(10).allSatisfy(s -> assertThat(s.snowWaterNowMm())
+                .isCloseTo(10.0, org.assertj.core.api.Assertions.within(1e-9)));
+        assertThat(captor.getValue()).filteredOn(s -> !s.eventAhead())
+                .extracting(Slot::date, Slot::eventType)
+                .containsExactly(org.assertj.core.api.Assertions.tuple(TODAY, TargetType.SUNRISE));
+    }
+
+    @Test
+    @DisplayName("in BST the hour now is still the UTC hour, not the UK wall-clock one")
+    void snowNowIsUtcInSummerTime() {
+        LocalDate day = LocalDate.of(2024, 4, 15);
+        LocalDateTime runAt = day.atTime(10, 40);
+        job = jobAt(runAt);
+        stubRun();
+        stubPlaces(place(5L, 59));
+        List<OpenMeteoForecastResponse> responses = nulls(SUMMITS + 1);
+        // 11:00 UTC is the UK wall-clock hour at this run; only the 10:00 UTC fall has happened.
+        responses.set(SUMMITS, responseFrom(day.minusDays(7).atStartOfDay(), 35, day.atTime(10, 0),
+                day.atTime(11, 0)));
+        stubFetch(responses, SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        ArgumentCaptor<List<Slot>> captor = ArgumentCaptor.captor();
+        verify(writer).write(captor.capture(), eq(day), eq(runAt));
+        assertThat(captor.getValue()).hasSize(10).allSatisfy(s -> assertThat(s.snowWaterNowMm())
+                .isCloseTo(10.0, org.assertj.core.api.Assertions.within(1e-9)));
+    }
+
+    @Test
+    @DisplayName("a run at exactly the event instant finds that event no longer ahead")
+    void eventAtTheRunInstantIsNotAhead() {
+        LocalDateTime sunset = solarService.sunsetUtc(PLACE_LAT, PLACE_LON, TODAY);
+        job = jobAt(sunset);
+        stubRun();
+        stubPlaces(place(5L, 59));
+        List<OpenMeteoForecastResponse> responses = nulls(SUMMITS + 1);
+        responses.set(SUMMITS, response(35));
+        stubFetch(responses, SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        ArgumentCaptor<List<Slot>> captor = ArgumentCaptor.captor();
+        verify(writer).write(captor.capture(), eq(TODAY), eq(sunset));
+        assertThat(captor.getValue()).filteredOn(s -> s.date().equals(TODAY))
+                .extracting(Slot::eventType, Slot::eventAhead)
+                .containsExactly(org.assertj.core.api.Assertions.tuple(TargetType.SUNRISE, false),
+                        org.assertj.core.api.Assertions.tuple(TargetType.SUNSET, false));
+    }
+
+    private SnowStateRefreshJob jobAt(LocalDateTime utc) {
+        return new SnowStateRefreshJob(locationService, openMeteoClient, solarService, writer, jobRunService,
+                dynamicSchedulerService, servedEpoch, enrichmentService,
+                locationRepository, Clock.fixed(utc.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+    }
+
+    @Test
+    @DisplayName("an hour now that cannot be computed is null, while later slots still carry their own pack")
+    void snowNowUnknownWhenItsLookbackIsNotCovered() {
+        stubRun();
+        stubPlaces(place(5L, 59));
+        OpenMeteoForecastResponse gappy = response(35);
+        // The window ending at 10:00 today starts 11 h into the series and sunset's starts 17 h in: 17 missing
+        // hours from the 12th are one too many for the first and leave the second with 11.
+        for (int i = 11; i < 28; i++) {
+            gappy.getHourly().getPrecipitation().set(i, null);
+        }
+        List<OpenMeteoForecastResponse> responses = nulls(SUMMITS + 1);
+        responses.set(SUMMITS, gappy);
+        stubFetch(responses, SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        Slot sunset = writtenSlots().stream()
+                .filter(s -> s.date().equals(TODAY) && s.eventType() == TargetType.SUNSET)
+                .findFirst().orElseThrow();
+        assertThat(sunset.snowWaterMm()).isZero();
+        assertThat(sunset.snowWaterNowMm()).isNull();
+        assertThat(sunset.eventAhead()).isTrue();
+    }
+
+    @Test
     @DisplayName("the low cloud at the slot hour rides along; a response without it stores null for it")
     void lowCloudRidesAlongAndMayBeMissing() {
         stubRun();
@@ -463,6 +589,151 @@ class SnowStateRefreshJobTest {
 
         assertThat(writtenSlots().stream().map(Slot::pointKey).distinct()).containsExactly("summit:helvellyn");
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.PARTIAL);
+    }
+
+    // ── Stored heights (open-meteo-savings-plan S4) ───────────────────────────────────────
+
+    private static LocationEntity storedPlace(long id, double metres, double readLat, double readLon) {
+        return LocationEntity.builder().id(id).name("Place " + id).lat(PLACE_LAT).lon(PLACE_LON)
+                .surfaceHeightMetres(metres).surfaceHeightLat(readLat).surfaceHeightLon(readLon).build();
+    }
+
+    private List<double[]> sentPoints(int runs) {
+        ArgumentCaptor<List<double[]>> captor = ArgumentCaptor.captor();
+        verify(openMeteoClient, times(runs)).fetchSnowStateBatch(captor.capture());
+        return captor.getValue();
+    }
+
+    @Test
+    @DisplayName("after a restart a stored height is used with no lookup, no cool-off check and no write")
+    void storedHeightIsUsedAfterRestart() {
+        stubRun();
+        stubPlaces(storedPlace(6L, 94.6, PLACE_LAT, PLACE_LON));
+        stubFetch(nulls(SUMMITS + 1), SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(sentPoints(1).get(SUMMITS)).containsExactly(PLACE_LAT, PLACE_LON, 94.6);
+        verifyNoInteractions(enrichmentService, locationRepository);
+        verify(openMeteoClient, never()).isCoolingOff();
+    }
+
+    @Test
+    @DisplayName("a place moved since its height was stored is looked up again and the new height stored")
+    void storedHeightOfAMovedPlaceIsLookedUpAgain() {
+        stubRun();
+        LocationEntity movedLat = storedPlace(6L, 94.6, PLACE_LAT - 0.01, PLACE_LON);
+        LocationEntity movedLon = storedPlace(7L, 95.6, PLACE_LAT, PLACE_LON - 0.01);
+        stubPlaces(movedLat, movedLon);
+        when(enrichmentService.lookupSurfaceHeights(argThat(sameCoordinates(coordinatesOf(movedLat, movedLon)))))
+                .thenReturn(List.of(310.2, 311.2));
+        stubFetch(nulls(SUMMITS + 2), SUMMITS + 2);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(sentPoints(1).get(SUMMITS)).containsExactly(PLACE_LAT, PLACE_LON, 310.2);
+        verify(locationRepository).updateSurfaceHeight(6L, PLACE_LAT, PLACE_LON, 310.2);
+        verify(locationRepository).updateSurfaceHeight(7L, PLACE_LAT, PLACE_LON, 311.2);
+    }
+
+    @Test
+    @DisplayName("only the places with no usable stored height are looked up and written")
+    void onlyMissingHeightsAreRequested() {
+        stubRun();
+        LocationEntity stored = storedPlace(6L, 94.6, PLACE_LAT, PLACE_LON);
+        LocationEntity missing = place(7L, null);
+        stubPlaces(place(5L, 59), stored, missing);
+        when(enrichmentService.lookupSurfaceHeights(argThat(sameCoordinates(coordinatesOf(missing)))))
+                .thenReturn(List.of(12.0));
+        stubFetch(nulls(SUMMITS + 3), SUMMITS + 3);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        List<double[]> points = sentPoints(1);
+        assertThat(points.get(SUMMITS)[2]).isEqualTo(59.0);
+        assertThat(points.get(SUMMITS + 1)[2]).isEqualTo(94.6);
+        assertThat(points.get(SUMMITS + 2)[2]).isEqualTo(12.0);
+        verify(locationRepository).updateSurfaceHeight(7L, PLACE_LAT, PLACE_LON, 12.0);
+        verifyNoMoreInteractions(locationRepository);
+    }
+
+    @Test
+    @DisplayName("a recorded elevation wins over a stored looked-up height")
+    void recordedElevationWinsOverStored() {
+        stubRun();
+        LocationEntity both = storedPlace(6L, 94.6, PLACE_LAT, PLACE_LON);
+        both.setElevationMetres(59);
+        stubPlaces(both);
+        stubFetch(nulls(SUMMITS + 1), SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(sentPoints(1).get(SUMMITS)[2]).isEqualTo(59.0);
+        verifyNoInteractions(enrichmentService, locationRepository);
+    }
+
+    @Test
+    @DisplayName("a lookup that answers nothing, NaN or an impossible height stores nothing and skips the place")
+    void missingOrInvalidHeightIsNeverStored() {
+        stubRun();
+        LocationEntity none = place(6L, null);
+        LocationEntity nan = place(7L, null);
+        LocationEntity low = place(8L, null);
+        LocationEntity high = place(9L, null);
+        stubPlaces(none, nan, low, high);
+        when(enrichmentService.lookupSurfaceHeights(argThat(sameCoordinates(coordinatesOf(none, nan, low, high)))))
+                .thenReturn(Arrays.asList(null, Double.NaN, -501.0, 9001.0));
+        stubFetch(nulls(SUMMITS), SUMMITS);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        verifyNoInteractions(locationRepository);
+        verify(jobRunService).completeRun(eq(jobRun), eq(0), eq(SUMMITS + 4), eq(DATES));
+        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                getCall("elevation-lookup(4)", null),
+                eq(CallOutcome.failed("elevation lookup failed for part of the chunk")));
+    }
+
+    @Test
+    @DisplayName("an invalid or half-written stored height is ignored and looked up again")
+    void unusableStoredHeightIsLookedUp() {
+        stubRun();
+        LocationEntity nan = storedPlace(6L, Double.NaN, PLACE_LAT, PLACE_LON);
+        LocationEntity noLat = storedPlace(7L, 10.0, PLACE_LAT, PLACE_LON);
+        noLat.setSurfaceHeightLat(null);
+        LocationEntity noLon = storedPlace(8L, 10.0, PLACE_LAT, PLACE_LON);
+        noLon.setSurfaceHeightLon(null);
+        stubPlaces(nan, noLat, noLon);
+        when(enrichmentService.lookupSurfaceHeights(argThat(sameCoordinates(coordinatesOf(nan, noLat, noLon)))))
+                .thenReturn(List.of(1.0, 2.0, 3.0));
+        stubFetch(nulls(SUMMITS + 3), SUMMITS + 3);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(sentPoints(1).get(SUMMITS)[2]).isEqualTo(1.0);
+    }
+
+    @Test
+    @DisplayName("a failed write keeps the run and the height, and is retried next run without a new lookup")
+    void failedWriteDoesNotLoseTheRunAndIsRetried() {
+        when(jobRunService.startRun(RunType.SNOW_STATE, false, null)).thenReturn(jobRun);
+        LocationEntity noHeight = place(6L, null);
+        stubPlaces(noHeight);
+        when(enrichmentService.lookupSurfaceHeights(argThat(sameCoordinates(coordinatesOf(noHeight)))))
+                .thenReturn(List.of(94.6));
+        when(locationRepository.updateSurfaceHeight(6L, PLACE_LAT, PLACE_LON, 94.6))
+                .thenThrow(new IllegalStateException("db down"))
+                .thenReturn(1);
+        stubFetch(nulls(SUMMITS + 1), SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(sentPoints(2).get(SUMMITS)).containsExactly(PLACE_LAT, PLACE_LON, 94.6);
+        verify(enrichmentService, times(1))
+                .lookupSurfaceHeights(argThat(sameCoordinates(coordinatesOf(noHeight))));
+        verify(locationRepository, times(2)).updateSurfaceHeight(6L, PLACE_LAT, PLACE_LON, 94.6);
+        verify(jobRunService, times(2)).completeRun(eq(jobRun), eq(0), eq(SUMMITS + 1), eq(DATES));
     }
 
     // ── What a point's response may be ────────────────────────────────────────────────────

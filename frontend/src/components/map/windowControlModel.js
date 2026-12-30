@@ -3,6 +3,7 @@ import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import { VERDICT_LABEL, badgeChannel } from '../../utils/windowFirstCards.js';
 import { noStoredForecast } from './outcomeRatingCopy.js';
+import { ratingFace } from '../../utils/ratingFace.js';
 
 /**
  * The window control's view-model steps, React-free: each takes what the component was handed and
@@ -96,9 +97,9 @@ export function flashPhaseOf(flashKey, flashDoneKey, fadeDoneKey) {
   return undefined;
 }
 
-function bestStarsClause(bestRating, shaped) {
-  if (Number.isFinite(bestRating)) return `best ${bestRating} star${bestRating === 1 ? '' : 's'}`;
-  // A shaped body (sub-regions S5a-2): a night with no best star may be one whose places lie outside the
+function bestClause(bestRating, shaped, eventType) {
+  if (Number.isFinite(bestRating)) return `best ${ratingFace(bestRating, true, eventType).spoken}`;
+  // A shaped body (sub-regions S5a-2): a night with no best rating may be one whose places lie outside the
   // reader's sub-regions, which is not "not scored yet", so the phrase is simply left out.
   return shaped ? null : 'not scored yet';
 }
@@ -106,15 +107,15 @@ function bestStarsClause(bestRating, shaped) {
 /**
  * A NIGHT row's accessible name. The pill's content gives a solar row its name (kind, day, time,
  * verdict), but a night row has no verdict cell, so by content alone it reads "Aurora Tonight" with
- * neither a star nor a time - and on the aurora-only tab this is the only control there is. So a
- * night row states its best star (or that it is not scored) and its time when one is known. Solar
+ * neither a rating nor a time - and on the aurora-only tab this is the only control there is. So a
+ * night row states its best rating as a word (or that it is not scored) and its time when one is known. Solar
  * rows keep the name computed from their content, untouched.
  */
 export function nightPillName(row, shaped) {
   // The daylight High-water row has its own words in its content (kind, day, time, "Big seas"): it
   // is neither a night row ("not scored yet" would be a false claim) nor a solar one.
   if (!row || row.kind === 'solar' || row.kind === 'hw' || row.past === true) return undefined;
-  return [kindText(row), row.dayLabel ?? row.label, row.time || null, bestStarsClause(row.bestRating, shaped)]
+  return [kindText(row), row.dayLabel ?? row.label, row.time || null, bestClause(row.bestRating, shaped, row.eventType)]
     .filter(Boolean).join(', ');
 }
 
@@ -350,8 +351,8 @@ export function drawsBigSeas(row) {
 }
 
 /**
- * What a window row's score cell holds: `'scored'` (stars), `'blank'` (a shaped body carries no served
- * best star for a window that has a verdict, or for a night) or `'unscored'` (the dash).
+ * What a window row's score cell holds: `'scored'` (a best rating), `'blank'` (a shaped body carries no served
+ * best rating for a window that has a verdict, or for a night) or `'unscored'` (the dash).
  */
 export function scoreCellKind(row, shaped, verdict) {
   if (row.scored) return 'scored';

@@ -41,28 +41,29 @@ function heatLayerProps({ field, isAstroMode, activeWindowTier }) {
 
 /** The label layer's inputs. */
 function labelsProps({
-  marks, field, ratings, mapReachMeasured, selectedLocationName, selectionActions, onSelectAskPick,
-  handleSelectAskPick, mapEventLabel, bigSeasChips, chromeTlNonce, chromeBlNonce, placeShiftNonce, openMapMenu,
-  regionPickCounts, warnCovered, warnRegionLines, peekTarget,
+  marks, ruledOutSpots, mapReachMeasured, selectedLocationName, selectionActions, onSelectAskPick,
+  handleSelectAskPick, mapEventLabel, ratingWords, eventType, bigSeasChips, chromeTlNonce, chromeBlNonce, openMapMenu,
+  regionPickCounts, warnCovered, warnRegionLines, peekTarget, plannedNames,
 }) {
   return {
     spots: marks.chipSpots,
-    standRegions: field.standGround.regions,
-    stoodPlaces: ratings.stoodPlaces,
+    ruledOutSpots,
     markOnlySpots: marks.markOnlySpots,
     reachMeasured: mapReachMeasured,
     selectedName: selectedLocationName,
     onSelect: selectionActions.selectMapLocation,
     onSelectAskPick: onSelectAskPick ? handleSelectAskPick : null,
     eventLabel: mapEventLabel,
+    words: ratingWords,
+    eventType,
     bigSeasChips,
     chromeTlNonce,
     chromeBlNonce,
     topicChipsKey: marks.topicChipsKey,
-    placeShiftNonce,
     openMapMenu,
     regionPicks: regionPickCounts,
     warnCovered,
+    plannedNames,
     warnRegions: warnRegionLines,
     peekTarget,
   };
@@ -71,13 +72,15 @@ function labelsProps({
 /** The fly-to, fit and Ask camera inputs. */
 function cameraProps({
   camera, paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove, planHandoff,
-  panelWouldDock, askPanelRoom, mapScreen,
+  panelWouldDock, askPanelRoom, mapScreen, chromeTlNonce, selectedLocationName,
 }) {
   return {
     flyTarget: camera.flyTarget,
     stampOwnCameraMove: camera.stampOwnCameraMove,
     setFlyInFlight: camera.setFlyInFlight,
     fitBoundsTarget: camera.fitBoundsTarget,
+    chromeTlNonce,
+    placeSelected: Boolean(selectedLocationName),
     paneVisible,
     askAnswerId,
     askPickSpots,

@@ -323,4 +323,15 @@ public interface PipelineRunRepository extends JpaRepository<PipelineRunEntity, 
     @Query("SELECT p.dispositionJobRunId FROM PipelineRunEntity p "
             + "WHERE p.dispositionJobRunId IS NOT NULL AND p.dispositionJobRunId >= :minId")
     List<Long> findDispositionJobRunIdsFrom(@Param("minId") long minId);
+
+    /**
+     * When the latest cycle of a type at or after an instant started.
+     *
+     * @param cycleType the cycle type
+     * @param since     the earliest trigger time that counts
+     * @return the latest such trigger time, or empty
+     */
+    @Query("SELECT MAX(p.triggerTime) FROM PipelineRunEntity p WHERE p.cycleType = :cycleType "
+            + "AND p.triggerTime >= :since")
+    Optional<Instant> findLatestTriggerTime(@Param("cycleType") CycleType cycleType, @Param("since") Instant since);
 }

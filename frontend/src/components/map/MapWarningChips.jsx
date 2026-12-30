@@ -77,7 +77,7 @@ function WarningRegion({
       role="region"
       aria-label={`${warningLabel(warning)}, in full`}
       data-testid="map-warning-region"
-      className="wf-warning-region flex max-h-[300px] flex-col gap-2 overflow-y-auto border-t border-line bg-surface px-2.5 pb-2.5 pt-2 max-sm:max-h-[44vh]"
+      className="wf-warning-region flex max-h-[300px] flex-col gap-2 overflow-y-auto border-t border-line bg-surface px-2.5 pb-2.5 pt-2 phone:max-h-[44vh]"
     >
       {where}
       {full && <p data-testid="map-warning-full-validity" className="tabular-nums text-meta text-ink-2">{full}</p>}

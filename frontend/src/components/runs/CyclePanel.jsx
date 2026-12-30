@@ -29,7 +29,7 @@ function WaitingBox({ detail, fetchedAt }) {
   if (run.status !== 'RUNNING' || !run.waitingOn) return null;
   const heading = waiting.length > 0 ? `Waiting on ${waiting.length} of ${total} batches` : run.waitingOn;
   return (
-    <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4">
+    <div className="border-b border-line px-[18px] py-3 phone:px-4">
       <div className="rounded-lg border border-tide/40 bg-tide/10 px-3 py-2.5" data-testid="pipeline-run-detail-waiting">
         <p className="break-words text-ctl font-semibold text-ink">{heading}</p>
         {waiting.length > 0 && (
@@ -49,7 +49,7 @@ function FailureBox({ run }) {
   if (!run.failureReason || (run.status !== 'DEGRADED' && run.status !== 'FAILED')) return null;
   const failed = run.status === 'FAILED';
   return (
-    <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4">
+    <div className="border-b border-line px-[18px] py-3 phone:px-4">
       <div
         className={`rounded-lg border px-3 py-2.5 ${failed ? 'border-danger/50 bg-danger/10' : 'border-caution/50 bg-caution/10'}`}
         data-testid={failed ? 'pipeline-run-detail-failure' : 'pipeline-run-detail-degraded'}
@@ -70,7 +70,7 @@ function RefreshAction({ onRefresh }) {
   return (
     <button
       type="button"
-      className={`${textButtonClass} max-[639px]:hidden`}
+      className={`${textButtonClass} phone:hidden`}
       onClick={onRefresh}
       data-testid="cycle-panel-refresh"
     >
@@ -156,13 +156,13 @@ export default function CyclePanel({
       testIdPrefix="cycle-panel"
       headerAction={<RefreshAction onRefresh={onRefresh} />}
       footer={(
-        <div className="px-[18px] py-3 max-[639px]:px-4" data-testid="cycle-footer">
+        <div className="px-[18px] py-3 phone:px-4" data-testid="cycle-footer">
           <KvList items={cycleFooterItems(detail)} />
         </div>
       )}
     >
       {error && (
-        <p className="border-b border-line px-[18px] py-2 text-row text-danger max-[639px]:px-4" data-testid="cycle-panel-error">
+        <p className="border-b border-line px-[18px] py-2 text-row text-danger phone:px-4" data-testid="cycle-panel-error">
           {error}
         </p>
       )}

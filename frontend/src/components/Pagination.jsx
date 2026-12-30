@@ -4,7 +4,7 @@ import PropTypes from 'prop-types';
 const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
 /** Phone (639px and under): 9x14 padding and a 44px touch target; the desktop classes are untouched. */
-const PHONE_BTN = 'max-[639px]:min-h-11 max-[639px]:min-w-11 max-[639px]:px-[14px] max-[639px]:py-[9px]';
+const PHONE_BTN = 'phone:min-h-11 phone:min-w-11 phone:px-[14px] phone:py-[9px]';
 
 const navBtnClass = `px-2 py-0.5 rounded bg-chip text-ink-2 hover:bg-line hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed ${PHONE_BTN}`;
 

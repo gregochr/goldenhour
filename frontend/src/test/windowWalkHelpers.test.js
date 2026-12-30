@@ -4,7 +4,6 @@ import { windowsOf as fromWindowKeys } from '../utils/windowKeys.js';
 import { buildWindowTideIndex, nextAlignedRow } from '../utils/mapTideFit.js';
 import { buildRegionGlossIndex } from '../utils/regionGloss.js';
 import { buildRegionBestIndex } from '../utils/regionsJump.js';
-import { standDownRegions } from '../utils/mapStandDown.js';
 import { buildThinCounts } from '../utils/mapThinSample.js';
 import { routeWindowStatus } from '../utils/mapRoute.js';
 
@@ -127,33 +126,6 @@ describe('the region indexes: date|TYPE|region, the first entry winning', () => 
   });
 });
 
-describe('standDownRegions: which regions are labelled, in the order first seen', () => {
-  const stood = [
-    { rid: 'South', reason: 'HIGH_CLOUD' },
-    { rid: 'North', reason: 'RAIN' },
-    { rid: null, reason: 'RAIN' },
-    { rid: 'South', reason: 'HIGH_CLOUD' },
-    { rid: 'East', reason: 'RAIN' },
-  ];
-  const index = new Map([
-    ['2026-11-02|SUNSET|South', { meanRating: Number.NaN }],
-    ['2026-11-02|SUNSET|North', { meanRating: 0 }],
-  ]);
-  const run = (served, regionVerdictIndex) => standDownRegions({
-    stood, spots: [], states: new Map(), served, regionVerdictIndex, date: DATE, targetType: 'SUNSET',
-  });
-
-  it('drops a served region with a finite mean, zero included, but not one with a mean that is not a number', () => {
-    expect(run(true, index).map((r) => r.rid)).toEqual(['South', 'East']);
-    expect(run(true, index)[0].points).toEqual([stood[0], stood[3]]);
-    expect(run(true, null).map((r) => r.rid)).toEqual(['South', 'North', 'East']);
-  });
-
-  it('ignores the served means for a past window', () => {
-    expect(run(false, index).map((r) => r.rid)).toEqual(['South', 'North', 'East']);
-  });
-});
-
 describe('buildThinCounts: which rows are counted', () => {
   const pool = [1, 2, 3, 4, 5, 6].map((id) => ({ id, name: `p${id}`, skySubject: true }));
   const states = new Map([['#1', 'rated'], ['#2', 'rated']]);
@@ -213,7 +185,7 @@ describe('buildScoreIndex: the whole entry, under both pipe-form keys', () => {
       evaluatedAt: `${DATE}T03:00:00`, evaluationModel: 'SONNET',
     }]);
     const entry = {
-      rating: 4, displayVerdict: null, summary: null, fierySky: null, goldenHour: null,
+      rating: 4, displayVerdict: null, triageReason: null, summary: null, fierySky: null, goldenHour: null,
       evaluatedAt: `${DATE}T03:00:00`, evaluationModel: 'SONNET',
       goldenHourStart: null, goldenHourEnd: null, blueHourStart: null, blueHourEnd: null,
     };

@@ -11,6 +11,9 @@ final class WorldTidesRefusals {
     /** Key missing or wrong (401, 403), credits used up (402) or too many requests (429). */
     private static final Set<Integer> ACCOUNT = Set.of(401, 402, 403, 429);
 
+    /** Too many requests: it passes by itself, so it is not worth an email. */
+    private static final int TOO_MANY_REQUESTS = 429;
+
     /** A request WorldTides would not accept, such as coordinates it cannot answer for. */
     private static final int BAD_REQUEST = 400;
 
@@ -25,6 +28,17 @@ final class WorldTidesRefusals {
      */
     static boolean refusesAccount(Integer status) {
         return status != null && ACCOUNT.contains(status);
+    }
+
+    /**
+     * Whether the status refuses the key or the credits (401, 402 or 403), which stays so until someone acts.
+     * Which of the two it is cannot be told from the status.
+     *
+     * @param status the status, or {@code null} when there was none
+     * @return whether an admin needs telling
+     */
+    static boolean needsAnAdmin(Integer status) {
+        return refusesAccount(status) && status != TOO_MANY_REQUESTS;
     }
 
     /**

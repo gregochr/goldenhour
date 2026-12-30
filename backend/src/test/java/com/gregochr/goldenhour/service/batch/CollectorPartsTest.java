@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service.batch;
 
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.SeasonalWindow;
+import com.gregochr.goldenhour.service.AirQualityModelRuns;
 import com.gregochr.goldenhour.service.BriefingEvaluationService;
 import com.gregochr.goldenhour.service.BriefingService;
 import com.gregochr.goldenhour.service.EvaluationViewService;
@@ -12,6 +13,8 @@ import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
 import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
+import com.gregochr.goldenhour.service.RecentAirQualityCache;
+import com.gregochr.goldenhour.service.RecentCloudCache;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.service.StabilitySnapshotProvider;
@@ -50,7 +53,9 @@ class CollectorPartsTest {
                 mock(TravelDayService.class), 0.5, 0,
                 Clock.fixed(Instant.parse("2026-06-01T05:00:00Z"), ZoneOffset.UTC),
                 new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL"),
-                new RecentForecastCache());
+                new RecentForecastCache(), new RecentCloudCache(),
+                new RecentAirQualityCache(Clock.fixed(Instant.parse("2026-06-01T05:00:00Z"), ZoneOffset.UTC),
+                        mock(AirQualityModelRuns.class)));
     }
 
     @Test

@@ -4,6 +4,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import WindowFirstLensBar from '../components/WindowFirstLensBar.jsx';
 import useRatingLens from '../hooks/useRatingLens.js';
 import useReachLens from '../hooks/useReachLens.js';
+import { installViewport, resetViewport } from './askViewport.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -19,9 +20,9 @@ vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContext
 
 const VERDICT = {
   lead: '0',
-  text: 'at 4★+ this week · best is 3★, Angel of the North',
-  action: { kind: 'rating', id: '3', label: 'Drop to 3★+' },
-  announce: 'Nothing at 4 stars or better this week. Best is 3 stars, Angel of the North.',
+  text: 'rated Worth it this week · best is Maybe, Angel of the North',
+  action: { kind: 'rating', id: '3', label: 'Drop to Maybe and up' },
+  announce: 'Nothing rated Worth it this week. Best is Maybe, Angel of the North.',
 };
 
 function Lens({ verdict = null, onVerdictAction = vi.fn() }) {
@@ -39,27 +40,18 @@ function Lens({ verdict = null, onVerdictAction = vi.fn() }) {
   );
 }
 
-const asPhone = () => vi.stubGlobal('matchMedia', (query) => ({
-  matches: query === '(max-width: 639px)',
-  media: query,
-  onchange: null,
-  addEventListener() {},
-  removeEventListener() {},
-  addListener() {},
-  removeListener() {},
-  dispatchEvent() { return false; },
-}));
+const asPhone = () => installViewport(390);
 
 describe('WindowFirstLensBar — the verdict line', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => resetViewport());
 
   it('desktop: the readout becomes the verdict, the button is a SIBLING of the ellipsising span', () => {
     render(<Lens verdict={VERDICT} />);
     const readout = screen.getByTestId('window-first-lens-readout');
     expect(readout).toHaveAttribute('data-variant', 'verdict');
     expect(readout).toHaveClass('wf-lens-res', 'wf-lens-res--verdict');
-    expect(readout).toHaveTextContent('0 at 4★ stars+ this week · best is 3★ stars, Angel of the North');
+    expect(readout).toHaveTextContent('0 rated Worth it this week · best is Maybe, Angel of the North');
     // The count and the summary are not drawn alongside it.
     expect(readout).not.toHaveTextContent('weekday default');
     expect(readout.querySelector('b')).toHaveTextContent('0');
@@ -69,7 +61,7 @@ describe('WindowFirstLensBar — the verdict line', () => {
     // Inside the span it would be clipped by the ellipsis; the span is what has `overflow: hidden`.
     expect(span).not.toContainElement(button);
     expect(button.parentElement).toBe(readout);
-    expect(span).toHaveAttribute('title', '0 at 4★+ this week · best is 3★, Angel of the North');
+    expect(span).toHaveAttribute('title', '0 rated Worth it this week · best is Maybe, Angel of the North');
   });
 
   it('phone: the verdict and its button live in the readout row, and the ? ends the Rated row', () => {
@@ -78,9 +70,9 @@ describe('WindowFirstLensBar — the verdict line', () => {
     const readout = screen.getByTestId('window-first-lens-readout');
     expect(readout).toHaveAttribute('data-variant', 'verdict');
     expect(readout).toHaveClass('wf-lens-count', 'wf-lens-count--verdict');
-    expect(readout).toHaveTextContent('0 at 4★ stars+ this week · best is 3★ stars, Angel of the North');
+    expect(readout).toHaveTextContent('0 rated Worth it this week · best is Maybe, Angel of the North');
     const button = within(readout).getByTestId('window-first-lens-verdict-act');
-    expect(button).toHaveTextContent('Drop to 3★ stars+');
+    expect(button).toHaveTextContent('Drop to Maybe and up');
     expect(within(readout).queryByTestId('guide-link')).toBeNull();
     expect(within(screen.getByTestId('window-first-lens-rating')).getByTestId('guide-link')).toBeInTheDocument();
     expect(screen.getAllByTestId('guide-link')).toHaveLength(1);
@@ -118,7 +110,7 @@ describe('WindowFirstLensBar — the verdict line', () => {
     asPhone();
     render(<Lens verdict={{ ...VERDICT, action: null }} />);
     expect(screen.queryByTestId('window-first-lens-verdict-act')).toBeNull();
-    expect(screen.getByTestId('window-first-lens-readout')).toHaveTextContent('0 at 4★ stars+ this week');
+    expect(screen.getByTestId('window-first-lens-readout')).toHaveTextContent('0 rated Worth it this week');
   });
 
   it('does not throw when pressed with no handler wired', () => {
@@ -127,7 +119,7 @@ describe('WindowFirstLensBar — the verdict line', () => {
         tier: { id: '45', label: '45 min' }, tierId: '45', defaultTier: { label: '45 min' }, defaultTierId: '45',
         weekend: false, overridden: false, locked: false, selectTier: vi.fn(), resetToDefault: vi.fn(),
       }}
-      ratingLens={{ floor: { id: 'any', label: 'Any rating' }, floorId: 'any', selectFloor: vi.fn() }}
+      ratingLens={{ floor: { id: 'any', label: 'Any' }, floorId: 'any', selectFloor: vi.fn() }}
       spotCount={0}
       windowCount={1}
       verdict={VERDICT}
@@ -138,25 +130,17 @@ describe('WindowFirstLensBar — the verdict line', () => {
 
 describe('WindowFirstLensBar — the verdict line for assistive tech', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => resetViewport());
 
-  it('speaks "stars" for every glyph, hides the glyph and the separators, and names the button by its words', () => {
+  it('hides the separators from assistive tech, and names the button by its visible words', () => {
     render(<Lens verdict={VERDICT} />);
     const readout = screen.getByTestId('window-first-lens-readout');
-    // NVDA does not speak U+2605: each glyph is hidden and the word sits beside it.
-    const glyphs = [...readout.querySelectorAll('[aria-hidden="true"]')].map((n) => n.textContent.trim());
-    expect(glyphs.filter((g) => g === '★')).toHaveLength(3);
-    expect(glyphs).toContain('·');
-    expect(readout.querySelectorAll('.sr-only')).toHaveLength(3);
-    // WCAG 2.5.3: the accessible name holds the visible words, plus "stars" for the glyph; the arrow is hidden.
-    expect(screen.getByTestId('window-first-lens-verdict-act')).toHaveAccessibleName(/^Drop to 3\s*stars\+$/);
+    const hidden = [...readout.querySelectorAll('[aria-hidden="true"]')].map((n) => n.textContent.trim());
+    expect(hidden).toContain('·');
+    expect(readout.querySelectorAll('.sr-only')).toHaveLength(0);
+    // WCAG 2.5.3: the accessible name is the visible words; the arrow is hidden.
+    expect(screen.getByTestId('window-first-lens-verdict-act')).toHaveAccessibleName('Drop to Maybe and up');
     expect(screen.getByTestId('window-first-lens-verdict-act')).not.toHaveAttribute('aria-label');
-  });
-
-  it('says "star" for a one-star rating', () => {
-    render(<Lens verdict={{ ...VERDICT, text: 'at 2★+ · best is 1★', action: { kind: 'rating', id: 'any', label: 'Show any rating' } }} />);
-    const sr = [...screen.getByTestId('window-first-lens-readout').querySelectorAll('.sr-only')].map((n) => n.textContent);
-    expect(sr).toEqual([' stars', ' star']);
   });
 
   it('keeps an always-mounted status span, a sibling of the bar (outside its inert subtree), empty without a verdict', () => {

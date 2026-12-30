@@ -37,7 +37,7 @@ class AskThreadContextTest {
     private static final AskUserContext PRO = new AskUserContext(7L, UserRole.PRO_USER, true);
     private static final LocalDate WEDNESDAY = TODAY.plusDays(2);
     private static final String KIELDER_LINE = "1. Kielder (Hills) · locationId 3 · windowId " + SUNSET_TODAY
-            + " · Today sunset · 5★ · WORTH_IT";
+            + " · Today sunset at 19:00 · rated 5 · WORTH_IT";
 
     private final DriveTimeResolver driveTimes = mock(DriveTimeResolver.class);
     private final AskLocationNames names = mock(AskLocationNames.class);
@@ -162,9 +162,9 @@ class AskThreadContextTest {
             assertThat(view.summary()).isEqualTo("Whitby looks best.");
             assertThat(view.pickLines()).containsExactly(
                     "1. Whitby (Coast) · locationId 1 · windowId " + SUNSET_TODAY
-                            + " · Today sunset · 4★ · WORTH_IT · 55 min from home · tide suits",
+                            + " · Today sunset at 19:00 · rated 4 · WORTH_IT · 55 min from home · tide suits",
                     "2. Saltburn (Coast) · locationId 2 · windowId " + SUNSET_TODAY
-                            + " · Today sunset · 4★ · WORTH_IT · 80 min from home · "
+                            + " · Today sunset at 19:00 · rated 4 · WORTH_IT · 80 min from home · "
                             + "tide low, not the water it wants");
         });
     }

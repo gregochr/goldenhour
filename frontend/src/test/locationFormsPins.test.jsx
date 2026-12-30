@@ -151,8 +151,19 @@ const PLACE = (value) => [
 const DRIVE = (prefix) => [
   'label:Drive point', 'label:Village name or postcode',
   input(`${prefix}-query`, '', 'text', 'Village name or postcode'), button(`${prefix}-lookup`, { disabled: true }),
+  'p:Or paste coordinates',
+  'label:Name of the pasted point', input(`${prefix}-paste-name`, '', 'text', 'Name'),
+  'label:Coordinates', input(`${prefix}-paste-coords`, '', 'text', '55.1234, -1.5678'),
+  button(`${prefix}-paste-use`),
   'p:The nearest village or car park, if no road reaches the pin. Drive times are measured to it.',
 ];
+/** The other places to park, with no rows yet. */
+const PARKING = (prefix) => [
+  'label:Other places to park',
+  'p:Every reader is shown these names, notes and walks. The access note is admin only.',
+  button(`${prefix}-spot-add`),
+];
+const NO_DRIVE_POINT_WALK = 'p:To record a walk, set a drive point at the car park.';
 const ADD_REST = (submitExtra = {}) => [
   ...shooting(['LANDSCAPE'], ['SUNRISE', 'SUNSET'], [], { disabled: true }),
   ...check('Overlooks water', 'overlooks-water-checkbox'),
@@ -176,7 +187,7 @@ describe('the Add location form as it is drawn', () => {
     expect(outline(await lookUp())).toEqual([
       ...ADD_HEAD, ...PLACE('Latrigg'),
       'p:54.6000, -3.1000', 'p:Latrigg, UK', 'p:Added as Latrigg', 'p:Auto-detected', button('manual-entry-btn'),
-      ...DRIVE('location-add-drive-point'),
+      ...DRIVE('location-add-drive-point'), NO_DRIVE_POINT_WALK, ...PARKING('location-add-parking'),
       ...ADD_REST(),
     ]);
   });
@@ -188,7 +199,7 @@ describe('the Add location form as it is drawn', () => {
       'label:Latitude', input('manual-lat-input', '55', 'number', 'e.g. 55.6089'),
       'label:Longitude', input('manual-lon-input', '-1', 'number', 'e.g. -1.7099'),
       button('back-to-geocode-btn'),
-      ...DRIVE('location-add-drive-point'),
+      ...DRIVE('location-add-drive-point'), NO_DRIVE_POINT_WALK, ...PARKING('location-add-parking'),
       ...ADD_REST(),
     ]);
   });
@@ -201,14 +212,14 @@ describe('the Add location form as it is drawn', () => {
     expect(byId('manual-name-input')).toHaveAttribute('autocomplete', 'off');
     expect(byId('manual-lat-input').className).toContain('tabular-nums');
     const blocks = [...panel.querySelector('[data-panel-edit-form]').children].map((el) => el.className);
-    const block = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
+    const block = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 phone:px-4';
     expect(blocks).toEqual([block, block, block, `${block} border-b-0`]);
     expect(byId('manual-toggles-panel').className).toBe('flex flex-col');
     expect(byId('location-add-cancel').parentElement.className)
-      .toBe('flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4');
+      .toBe('flex items-center justify-end gap-3 px-[18px] py-3 phone:px-4');
     expect(byId('location-add-cancel').className).toMatch(/disabled:opacity-50$/);
     expect(byId('location-add-submit').className)
-      .toBe('btn-primary max-[639px]:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on');
+      .toBe('btn-primary phone:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on');
     expect(byId('location-add-submit')).toHaveTextContent('Add location');
     expect(byId('location-add-cancel')).toHaveTextContent('Cancel');
   });
@@ -231,6 +242,9 @@ const EDIT_REST = [
   'label:Latitude', input('location-edit-lat', '54.6', 'number'),
   'label:Longitude', input('location-edit-lon', '-3.1', 'number'),
   'label:Drive point', button('location-edit-drive-point-clear'), ...DRIVE('location-edit-drive-point').slice(1),
+  'label:Walk from here (minutes)', input('location-edit-parking-walk', '', 'text'),
+  'p:The walk from the car at the drive point, if there is one.',
+  ...PARKING('location-edit-parking'),
   ...shooting(['SEASCAPE'], ['SUNRISE', 'SUNSET'], ['HIGH', 'LOW']),
   'label:Region', { id: 'location-edit-region', value: '2' },
   'label:Sub-region', { id: 'location-edit-sub-region', value: '30', 'aria-label': 'Sub-region' },
@@ -252,13 +266,13 @@ describe('the Edit location form as it is drawn', () => {
 
   it('keeps the classes of each block and the footer', async () => {
     const panel = await edit();
-    const block = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
+    const block = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 phone:px-4';
     const blocks = [...panel.querySelector('[data-panel-edit-form]').children].slice(0, 3).map((el) => el.className);
     expect(blocks).toEqual([block, block, block]);
     expect(byId('location-edit-save').parentElement.className)
-      .toBe('flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4');
+      .toBe('flex items-center justify-end gap-3 px-[18px] py-3 phone:px-4');
     expect(byId('location-edit-save').className)
-      .toBe('btn-primary max-[639px]:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on');
+      .toBe('btn-primary phone:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on');
     expect(byId('location-edit-save')).toHaveTextContent('Save changes');
     expect(byId('location-edit-name')).toHaveAttribute('autocomplete', 'off');
     expect(byId('location-edit-lat')).toHaveAttribute('step', 'any');
@@ -515,7 +529,7 @@ describe('the Edit form errors and late answers', () => {
     const node = expectError('location-edit-error', 'No.');
     expect(node).toBe(node.closest('[data-panel-edit-form]').lastElementChild);
     expect(node.className).toBe(
-      'px-[18px] pb-4 text-xs text-danger max-[639px]:px-4 max-[639px]:scroll-mb-24 max-[639px]:scroll-mt-16',
+      'px-[18px] pb-4 text-xs text-danger phone:px-4 phone:scroll-mb-24 phone:scroll-mt-16',
     );
     await waitFor(() => expect(scrolled()).toEqual([['location-edit-error', 'No.', { block: 'nearest' }]]));
     type('location-edit-name', '  ');

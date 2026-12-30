@@ -37,6 +37,7 @@ vi.mock('../utils/askCamera.js', async (importOriginal) => ({
 }));
 
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 let frames = [];
 let originalRaf;
@@ -239,7 +240,7 @@ describe('MapPlacePanel, the verdict line (K3, section 6 #5)', () => {
     const verdict = screen.getByTestId('map-callout-verdict');
     expect(verdict).toHaveClass('wf-place-verdict');
     expect(verdict.style.background).toBe('');
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★ Worth it');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
     expect(screen.getByTestId('map-callout-when')).toHaveTextContent(/^sunset Mon 21:10$/);
     // The badge comes first, the context word after it.
     expect(verdict.firstElementChild).toBe(screen.getByTestId('map-callout-score'));
@@ -315,7 +316,7 @@ describe('MapPlacePanel, the write-up and the facts', () => {
     expect(screen.getByTestId('map-callout-head')).toHaveTextContent('47 min');
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent(/^Leave by \d{2}:\d{2}/);
     expect(screen.getByTestId('map-callout-go-sub'))
-      .toHaveTextContent(/^47 min drive · 25 mi, arrive \d{2}:\d{2}, 20 min before sunset$/);
+      .toHaveTextContent(/^Arrive \d{2}:\d{2}, 47 min drive to Bamburgh$/);
   });
 
   it('prints one line per topic, each with its own words', async () => {

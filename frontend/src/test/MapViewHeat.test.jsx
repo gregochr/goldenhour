@@ -137,6 +137,7 @@ import { latLngBounds } from '../utils/heatGeometry.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
 import { tideIndexOf } from './tideFactsFixture.js';
 import { buildRegionGlossIndex } from '../utils/regionGloss.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const TODAY = '2026-01-15';
 const TOMORROW = '2026-01-16';
@@ -453,7 +454,7 @@ describe('MapView heat — the toolbar', () => {
     await renderMap({ heat: heatProp() });
     expect(await screen.findByTestId('map-heat-layer')).toBeInTheDocument();
     expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent('Poor');
+    expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent(VERDICT_WORDS.STAND_DOWN);
     expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
     expect(screen.queryByTestId('wf-map-view-heat')).toBeNull();
     expect(screen.queryByTestId('wf-map-view-pins')).toBeNull();
@@ -555,7 +556,7 @@ describe('MapView heat — a window nobody rated', () => {
     // sign, and it would take the ramp key down on every window.
     await renderMap({ heat: heatProp() });
     expect(screen.queryByTestId('wf-map-heat-unscored')).toBeNull();
-    expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent('Poor');
+    expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent(VERDICT_WORDS.STAND_DOWN);
   });
 
   it('leaves a RATED window alone even when it has no points to paint', async () => {
@@ -1222,14 +1223,14 @@ describe('MapView heat — the modes it stands down for', () => {
     await waitFor(() => expect(screen.getByTestId('wf-map-counts-footer')).toHaveTextContent('2 of 5 shown'));
   });
 
-  it('draws the colour key as a 1-star to 5-star aurora rating, not Poor to Worth it', async () => {
+  it('draws the colour key as Poor to Worth it, an aurora rating, painted with the aurora ramp', async () => {
     liveNight([[0, 4]]);
     await renderMap({ heat: heatProp(), autoEventType: 'AURORA', locations: plainLocations() });
     const key = await screen.findByTestId('wf-map-heat-legend');
-    expect(key).toHaveTextContent('Colour key: the field runs from 1★ to 5★ aurora rating');
-    expect(key).toHaveTextContent('1★');
-    expect(key).toHaveTextContent('5★');
-    expect(key).not.toHaveTextContent('Poor');
+    expect(key).toHaveTextContent(
+      `Colour key: the field runs from ${VERDICT_WORDS.STAND_DOWN} to ${VERDICT_WORDS.WORTH_IT}, aurora rating`,
+    );
+    expect(key).not.toHaveTextContent('★');
     const probe = document.createElement('div');
     probe.style.background = AURORA_RAMP.gradientCss();
     expect(screen.getByTestId('wf-map-heat-legend-ramp').style.background).toBe(probe.style.background);
@@ -1237,11 +1238,11 @@ describe('MapView heat — the modes it stands down for', () => {
 
   it('keeps the solar colour key and the solar legend in a solar window', async () => {
     await renderMap({ heat: heatProp() });
-    expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent('Colour key: the field runs from Poor to Worth it');
+    expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent(`Colour key: the field runs from ${VERDICT_WORDS.STAND_DOWN} to ${VERDICT_WORDS.WORTH_IT}`);
     expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
 
     openLegend();
-    expect(screen.getByTestId('wf-legend-panel')).toHaveTextContent('1\u2605 poor');
+    expect(screen.getByTestId('wf-legend-marks')).toHaveTextContent('Standout');
     expect(screen.getByTestId('wf-legend-panel')).not.toHaveTextContent('aurora rating');
   });
 
@@ -1253,7 +1254,9 @@ describe('MapView heat — the modes it stands down for', () => {
     openLegend();
     const panel = screen.getByTestId('wf-legend-panel');
     expect(panel).toHaveTextContent('Colour = aurora rating');
-    expect(panel).toHaveTextContent('5\u2605 bright aurora');
+    expect(screen.getByTestId('wf-legend-ramp').nextSibling).toHaveTextContent(
+      `${VERDICT_WORDS.STAND_DOWN}${VERDICT_WORDS.MAYBE}${VERDICT_WORDS.WORTH_IT}`,
+    );
     // viewlineShown tracks the overlay's own mount: both true on the live night.
     expect(screen.getByTestId('aurora-viewline-overlay')).toBeInTheDocument();
     expect(screen.getByTestId('wf-legend-note')).toHaveTextContent('The line is where the aurora clears the northern horizon on camera');
@@ -1430,7 +1433,7 @@ describe('MapView heat — which places count', () => {
     await screen.findByTestId('map-heat-layer');
     const before = heatLayerProps.last.points;
     openFilters();
-    fireEvent.click(screen.getByTestId('star-filter-5'));
+    fireEvent.click(screen.getByTestId('star-filter-4'));
     expect(heatLayerProps.last.points).toBe(before);
   });
 });
@@ -1814,15 +1817,15 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
     // North East's nearest is Tynemouth (35 min) — well under the 180 min glance threshold.
     expect(rows[0]).toHaveTextContent('35 min');
     expect(rows[0]).not.toHaveTextContent('beyond your area');
-    expect(rows[0]).toHaveTextContent('5★');
-    expect(rows[0].querySelector('i')).not.toBeNull();
+    expect(rows[0]).toHaveTextContent('Standout');
+    expect(rows[0].querySelector('.wf-rmark[data-mark="standout"]')).not.toBeNull();
 
     // The Lakes clears the glance threshold (200 > 180) — the suffix fires even though (the next
     // test proves) this region is still inside `heat.areaSpots`: "beyond the glance" and "outside
     // My area" are different axes that happen to agree less often than they disagree.
     expect(rows[1]).toHaveTextContent('3h 20min');
     expect(rows[1]).toHaveTextContent('beyond your area');
-    expect(rows[1]).toHaveTextContent('3★');
+    expect(rows[1]).toHaveTextContent('Maybe');
 
     // The Borders (Kelso) has no reach entry at all — no duration, no "beyond" claim, sorts last —
     // and no served best for this window either.
@@ -1863,8 +1866,10 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
 
     const rows = screen.getAllByTestId('wf-jump-row');
     const northEast = rows.find((r) => r.textContent.includes('North East'));
-    expect(northEast).toHaveTextContent('5★');
-    expect(northEast.querySelector('i')).not.toBeNull();
+    // The region's max is Tynemouth's 5: on an astro night that reads plain Worth it, never Standout (N10).
+    expect(northEast).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}`);
+    expect(northEast).not.toHaveTextContent(STANDOUT_WORD);
+    expect(northEast.querySelector('.wf-rmark[data-mark]')).toHaveAttribute('data-mark', 'worth-it');
 
     // "The Borders" (Kelso) had no served night rows at all — the honest dash, not a zero.
     const borders = rows.find((r) => r.textContent.includes('The Borders'));
@@ -2262,7 +2267,7 @@ describe('the window pill\'s verdict — filters must not move it, scope must (d
 
     // Opens in "My area", which excludes The Borders — so the answer is The Lakes, not the
     // catalogue's best.
-    expect(pillVerdict()).toEqual({ word: 'Maybe', region: 'The Lakes', tier: 'MAYBE' });
+    expect(pillVerdict()).toEqual({ word: VERDICT_WORDS.MAYBE, region: 'The Lakes', tier: 'MAYBE' });
   });
 
   it('says "Too few rated" and names the region when the top region in scope is UNRATED (unrated-verdict-plan.md U2)', async () => {
@@ -2296,19 +2301,20 @@ describe('the window pill\'s verdict — filters must not move it, scope must (d
 
   it('would MOVE if the verdict were computed from a filtered pool — the mutation these guard', async () => {
     // ⚠️ Two of the four filter tests below cannot fail on their own, and that was a review finding:
-    // with every fixture location rated 4 a 4★ floor removes nothing, and the dark-sky filter still
+    // with every fixture location rated 4 the Worth it floor removes nothing, and the dark-sky filter still
     // leaves both regions represented — so against the mutation they exist to catch
     // (`regionsInScope = regionNamesOf(scopedVisibleLocations)`) the region set is IDENTICAL and the
     // pill does not move. They are kept because each states the rule for its own control, but this
     // is the one with teeth: it empties the DRAWN set entirely while leaving the scope pool
     // untouched, so a verdict taken from the filtered pool would have nothing to name at all.
     await renderMap(verdictProps());
-    expect(pillVerdict()).toEqual({ word: 'Maybe', region: 'The Lakes', tier: 'MAYBE' });
+    expect(pillVerdict()).toEqual({ word: VERDICT_WORDS.MAYBE, region: 'The Lakes', tier: 'MAYBE' });
 
     openFilters();
-    fireEvent.click(screen.getByTestId('star-filter-5'));
+    // No place in this roster is a waterfall, so the type filter draws nothing.
+    fireEvent.click(screen.getByTestId('location-type-filter-WATERFALL'));
 
-    expect(pillVerdict()).toEqual({ word: 'Maybe', region: 'The Lakes', tier: 'MAYBE' });
+    expect(pillVerdict()).toEqual({ word: VERDICT_WORDS.MAYBE, region: 'The Lakes', tier: 'MAYBE' });
   });
 
   it('does not move when the minimum rating changes', async () => {
@@ -2353,13 +2359,13 @@ describe('the window pill\'s verdict — filters must not move it, scope must (d
 
   it('DOES move when the scope flips to the whole catalogue', async () => {
     await renderMap(verdictProps());
-    expect(pillVerdict()).toEqual({ word: 'Maybe', region: 'The Lakes', tier: 'MAYBE' });
+    expect(pillVerdict()).toEqual({ word: VERDICT_WORDS.MAYBE, region: 'The Lakes', tier: 'MAYBE' });
 
     openFilters();
     fireEvent.click(screen.getByTestId('wf-filters-scope-all'));
 
     // The Borders is now a candidate, and it is the strongest.
-    expect(pillVerdict()).toEqual({ word: 'Worth it', region: 'The Borders', tier: 'WORTH_IT' });
+    expect(pillVerdict()).toEqual({ word: VERDICT_WORDS.WORTH_IT, region: 'The Borders', tier: 'WORTH_IT' });
   });
 
   it('says "everywhere" rather than naming the least-bad region when they all agree', async () => {
@@ -2376,7 +2382,7 @@ describe('the window pill\'s verdict — filters must not move it, scope must (d
     await renderMap({ heat: heatProp(), regionVerdictIndex: buildRegionVerdictIndex(allPoor) });
 
     const { word, region } = pillVerdict();
-    expect(word).toBe('Poor');
+    expect(word).toBe(VERDICT_WORDS.STAND_DOWN);
     expect(region).toBe('everywhere in your area');
   });
 
@@ -2580,7 +2586,7 @@ describe('the window panel — this window, region by region', () => {
     openPanel();
 
     expect(screen.getByTestId('wf-win-panel-note'))
-      .toHaveTextContent(/^2 regions are worth it for this window, so the choice between them is drive time\./);
+      .toHaveTextContent(new RegExp(`^2 regions are ${VERDICT_WORDS.WORTH_IT.toLowerCase()} for this window, so the choice between them is drive time\\.`));
   });
 
   it('says "in your area" only when there IS an area', async () => {
@@ -2635,8 +2641,8 @@ describe('the window panel — this window, region by region', () => {
     // The Lakes one location and North East four; the window rates Wastwater 4★, and North East's
     // Bamburgh 5 / Tynemouth 2 / Alnmouth 4 / Coquet 2.
     const rows = screen.getAllByTestId('wf-win-panel-row');
-    expect(within(rows[0]).getByTestId('wf-win-panel-stat')).toHaveTextContent('1 of 1 at 4★+');
-    expect(within(rows[1]).getByTestId('wf-win-panel-stat')).toHaveTextContent('2 of 4 at 4★+');
+    expect(within(rows[0]).getByTestId('wf-win-panel-stat')).toHaveTextContent('1 of 1 place');
+    expect(within(rows[1]).getByTestId('wf-win-panel-stat')).toHaveTextContent('2 of 4 worth it');
   });
 
   it('Escape closes it', async () => {
@@ -2886,10 +2892,10 @@ describe('the region panel — one region, into the place it names', () => {
 
     openRegion('The Lakes');
 
-    // One place in The Lakes in scope (Wastwater), rated 4 — so `1 of 1 at 4★+`, and a 40-minute
+    // One place in The Lakes in scope (Wastwater), rated 4 — so `1 of 1`, and a 40-minute
     // nearest drive. Both are read off the window panel's own row rather than recounted.
-    expect(rowText).toContain('1 of 1 at 4');
-    expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('1 of 1 at 4');
+    expect(rowText).toContain('1 of 1');
+    expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('1 of 1');
     expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('nearest 40 min');
   });
 
@@ -3320,14 +3326,14 @@ describe('the region panel — one region, into the place it names', () => {
     await renderMap(panelProps());
     openPanel();
     openRegion('The Lakes');
-    expect(screen.getByTestId('wf-reg-panel-verdict')).toHaveTextContent('Worth it');
+    expect(screen.getByTestId('wf-reg-panel-verdict')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
 
-    // Step to this morning's sunrise, where The Lakes is Maybe with a different average.
+    // Step to this morning's sunrise, where The Lakes is Maybe.
     fireEvent.click(screen.getByTestId('wf-win-prev'));
 
     expect(screen.getByTestId('wf-reg-panel-region')).toHaveTextContent('The Lakes');
-    expect(screen.getByTestId('wf-reg-panel-verdict')).toHaveTextContent('Maybe');
-    expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('average 3.1');
+    expect(screen.getByTestId('wf-reg-panel-verdict')).toHaveTextContent(VERDICT_WORDS.MAYBE);
+    expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('worth it');
   });
 
   it('zooms to the region it names, and closes the drilldown as a completed navigation', async () => {
@@ -3557,7 +3563,7 @@ describe('MapView heat — a past window', () => {
   it('shows the colour key for a rated past window and says nothing about it being unscored', async () => {
     await renderPast(pastHeat());
 
-    expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent('Poor');
+    expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent(VERDICT_WORDS.STAND_DOWN);
     expect(screen.queryByTestId('wf-map-heat-unscored')).toBeNull();
     expect(screen.getByTestId('wf-win-past')).toBeInTheDocument();
   });

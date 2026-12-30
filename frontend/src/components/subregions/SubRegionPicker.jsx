@@ -32,7 +32,7 @@ function ChosenChips({ chips, byId, read, locked, testIdPrefix, onRemove }) {
             {!read && !isLocked && (
               <button
                 type="button"
-                className="relative inline-flex items-center justify-center w-6 h-6 pointer-coarse:w-8 pointer-coarse:h-8 max-[639px]:before:absolute max-[639px]:before:-inset-1.5 max-[639px]:before:content-[''] rounded-full text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+                className="relative inline-flex items-center justify-center w-6 h-6 pointer-coarse:w-8 pointer-coarse:h-8 phone:before:absolute phone:before:-inset-1.5 phone:before:content-[''] rounded-full text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
                 aria-label={`Remove ${byId.get(id).name}`}
                 onClick={() => onRemove(id)}
               >

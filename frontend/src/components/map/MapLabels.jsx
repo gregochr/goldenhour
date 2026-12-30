@@ -7,7 +7,7 @@ import useChipTipPosition from '../../hooks/useChipTipPosition.js';
 import { BigSeasTipLines } from './BigSeasChip.jsx';
 import { useFavourites } from '../../context/FavouritesContext.jsx';
 import {
-  chromeRootOf, favouritesStarKey, labelProps, OUTSIDE_PICKS_WORDS, visibleSpots,
+  chromeRootOf, favouritesStarKey, plannedNamesKey, labelProps, OUTSIDE_PICKS_WORDS, visibleSpots,
 } from '../../utils/mapLabelLayout.js';
 import MapLabelLayer, { ChipTipLines } from './MapLabelLayer.jsx';
 import { useLabelEngine, useLabelHover, useLabelPane } from './mapLabelHooks.js';
@@ -107,11 +107,11 @@ const PEEK_PILL_CLEARANCE = 64;
  */
 export default function MapLabels(props) {
   const {
-    spots: allSpots, standRegions, homeCoords, rings, reachMeasured, selectedName, onSelect, onSelectAskPick, eventLabel,
-    bottomInset, chromeKey, rampHex, omitUnrated, bigSeasChips, regionPicks, stoodPlaces, warnCovered, warnRegions, markOnlySpots,
+    spots: allSpots, ruledOutSpots, homeCoords, rings, reachMeasured, selectedName, onSelect, onSelectAskPick, eventLabel,
+    bottomInset, chromeKey, rampHex, words = false, eventType, omitUnrated, bigSeasChips, regionPicks, warnCovered, warnRegions, markOnlySpots, plannedNames,
   } = labelProps(props);
   const map = useMap();
-  const favourites = useFavourites();
+  const favourites = useFavourites(); // the ★ marks
   const spots = useMemo(() => visibleSpots(allSpots, omitUnrated), [allSpots, omitUnrated]);
   const pane = useLabelPane(map);
 
@@ -129,8 +129,8 @@ export default function MapLabels(props) {
   const [hoverName, setHoverName] = useState(null);
   /** The hovered big-seas chip's location id (its own card, same rule as {@code hoverName}). */
   const [hoverSeasId, setHoverSeasId] = useState(null);
-
   const tipPosition = useChipTipPosition(map);
+
   const { attachRoot, nodes } = useLabelEngine({
     map,
     pane,
@@ -139,14 +139,14 @@ export default function MapLabels(props) {
     placement,
     setPlacement,
     starKey: favouritesStarKey(favourites),
+    plannedKey: plannedNamesKey(props.plannedNames),
     bottomInset,
     pillClearance: PEEK_PILL_CLEARANCE,
     chromeKey,
     warnRegions,
     selectedName,
     paintInputs: {
-      spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots,
-    },
+      spots, ruledOutSpots, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots, words, eventType },
   });
 
   const isMeasured = placement?.frame === frame;
@@ -174,9 +174,10 @@ export default function MapLabels(props) {
         /* An answer's picks are on this map: everything that is not one steps back. */
         askActive={spots.some((spot) => spot.askPick)}
         warnCovered={warnCovered}
+        plannedNames={plannedNames}
         regionPicks={regionPicks}
         warnRegions={warnRegions}
-        rampHex={rampHex}
+        rampHex={rampHex} words={words} eventType={eventType}
         onSelect={onSelect}
         onSelectAskPick={onSelectAskPick}
       />
@@ -198,7 +199,7 @@ export default function MapLabels(props) {
       {labelLayer}
       {tip.hover && chromeRoot && (
         <MapChipTooltip container={chromeRoot} attach={tipPosition.attach}>
-          <ChipTipLines hover={tip.hover} eventLabel={eventLabel} />
+          <ChipTipLines hover={tip.hover} eventLabel={eventLabel} words={words} eventType={eventType} />
         </MapChipTooltip>
       )}
       {tip.hoverSeas && chromeRoot && (
@@ -214,10 +215,12 @@ MapLabels.propTypes = {
   /**
    * For a body the server shaped by the reader's picks only (sub-regions S5a-2): each region's count of
    * sub-regions the reader holds, by region name. Adds a third line to every ordinary region label ("{n}
-   * sub-regions picked", or "outside your sub-regions" at none); a stood-down label keeps its two lines.
+   * sub-regions picked", or "outside your sub-regions" at none).
    * Null (every Pro, Admin and flag-off reader) draws the labels exactly as before.
    */
   regionPicks: PropTypes.instanceOf(Map),
+  /** The places planned for the window on screen (plan-a-shoot-plan.md §4): their labels carry ✓. */
+  plannedNames: PropTypes.instanceOf(Set),
   /**
    * The warnings on screen as lines per region name ({@code regionWarningLines}): each covered region's label gets a
    * line per warning, a text chip and "9 of 31 places" (weather-warnings-plan.md section 17, WG1). Null: none.
@@ -226,7 +229,7 @@ MapLabels.propTypes = {
   /**
    * While a Met Office warning's places are picked out (the warning lens, weather-warnings-plan.md section 16.6): the
    * names of the places inside it. Every chip then carries {@code data-warn="in"|"out"} and a faded one's accessible
-   * name ends ", not in this warning"; stood places inside it are offered outside the label budget. Null (the
+   * name ends ", not in this warning". Null (the
    * default) draws every chip as it always was, with no attribute.
    */
   warnCovered: PropTypes.instanceOf(Set),
@@ -246,30 +249,14 @@ MapLabels.propTypes = {
     ringed: PropTypes.bool,
   })),
   /**
-   * The regions whose label reads "stood down · cause" (big-seas plan F3, `standDownRegions`'
-   * output): each replaces that region's ordinary label. Default none.
+   * The places the weather ruled out for this window (`useMapSpots`), whatever the filters left out of {@code spots}:
+   * each region's name label is built over them too, so a wholly ruled-out region keeps its name, and its warning.
    */
-  standRegions: PropTypes.arrayOf(PropTypes.shape({
-    rid: PropTypes.string.isRequired,
-    cause: PropTypes.string.isRequired,
-    points: PropTypes.arrayOf(PropTypes.shape({
-      lat: PropTypes.number,
-      lng: PropTypes.number,
-      rid: PropTypes.string,
-    })).isRequired,
-  })),
-  /**
-   * The places this window stood down for the weather (`useMapRatings`'s `stoodPlaces`): each named by a muted
-   * "stood down · cause" label from zoom 11.2, never scored, placed last. Pre-sorted by drive time then
-   * name. Default none.
-   */
-  stoodPlaces: PropTypes.arrayOf(PropTypes.shape({
-    key: PropTypes.string.isRequired,
+  ruledOutSpots: PropTypes.arrayOf(PropTypes.shape({
     name: PropTypes.string.isRequired,
-    lat: PropTypes.number.isRequired,
-    lng: PropTypes.number.isRequired,
-    reason: PropTypes.string,
-    driveMinutes: PropTypes.number,
+    rid: PropTypes.string,
+    lat: PropTypes.number,
+    lng: PropTypes.number,
   })),
   /**
    * Places only Big seas marks that no label spot names (`markOnlySpotsFor`): each is drawn as badges alone when no
@@ -283,6 +270,10 @@ MapLabels.propTypes = {
   })),
   /** A `(score) => '#rrggbb'` for the chip swatch; defaults to the shared ramp (aurora passes its own). */
   rampHex: PropTypes.func.isRequired,
+  /** Whether the window's ratings are told in words ({@code speaksWords}); false on a past window. */
+  words: PropTypes.bool,
+  /** The window on screen's kind: whether it has a Standout. */
+  eventType: PropTypes.string,
   /** Aurora only: spots with no rating get no chip (an Ask pick is always kept). Default false. */
   omitUnrated: PropTypes.bool,
   spots: PropTypes.arrayOf(PropTypes.shape({
@@ -291,7 +282,7 @@ MapLabels.propTypes = {
     lng: PropTypes.number.isRequired,
     rid: PropTypes.string.isRequired,
     rating: PropTypes.number,
-    /** Outside the reader's sub-regions (the server's `gated`, S5a): a grey dot, no star. */
+    /** Outside the reader's sub-regions (the server's `gated`, S5a): a small cross, no star. */
     gated: PropTypes.bool,
     bortleClass: PropTypes.number,
     driveMinutes: PropTypes.number,
@@ -348,6 +339,8 @@ MapLabels.propTypes = {
       ranks: PropTypes.arrayOf(PropTypes.number),
       /** With {@code ranks}: which of them is chosen, or null. */
       selectedRank: PropTypes.number,
+      /** The pick's own kind, not the window's on screen: its mark's colour and Standout follow it. */
+      eventType: PropTypes.string,
     }),
   })).isRequired,
   homeCoords: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }),

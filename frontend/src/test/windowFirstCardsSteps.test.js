@@ -5,7 +5,6 @@ import {
   cardMovementOf,
   dropOrphanAlsos,
   findEventSummary,
-  formatRegionMean,
   pickTopEligibleRegion,
   leadAndKicker,
   readLensContext,
@@ -14,9 +13,9 @@ import {
   servedPickOf,
   servedVerdictOf,
   spotPopulationsOf,
-  windowTopMeanOf,
   wornVerdictOf,
 } from '../utils/windowFirstCards.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /**
  * The named steps behind {@code buildWindowCards}, each with one case per branch.
@@ -357,35 +356,6 @@ describe('servedPickOf', () => {
   });
 });
 
-describe('windowTopMeanOf', () => {
-  const es = summary([region({ regionName: 'High', meanRating: 4.2, slots: [slot(1)] })]);
-
-  it('reads the tier\'s top mean when a scoped headline is held', () => {
-    expect(windowTopMeanOf({ topMeanRating: 3.1 }, region({ meanRating: 5 }), es)).toBe(3.1);
-  });
-
-  it('says null for a tier entry with no top mean, never the served one', () => {
-    expect(windowTopMeanOf({}, null, es)).toBeNull();
-  });
-
-  it('reads the origin region\'s own mean when it is finite', () => {
-    expect(windowTopMeanOf(null, region({ meanRating: 2.5 }), es)).toBe(2.5);
-  });
-
-  it('says null for an origin region whose mean is missing or not finite', () => {
-    expect(windowTopMeanOf(null, region({ meanRating: null }), es)).toBeNull();
-    expect(windowTopMeanOf(null, region({ meanRating: Infinity }), es)).toBeNull();
-  });
-
-  it('reads the window\'s best region mean when nothing is scoped', () => {
-    expect(windowTopMeanOf(null, null, es)).toBe(4.2);
-  });
-
-  it('says null for a window with no region carrying a mean', () => {
-    expect(windowTopMeanOf(null, null, summary([region({ meanRating: null })]))).toBeNull();
-  });
-});
-
 describe('cardMovementOf', () => {
   const es = summary([
     region({ regionName: 'Top', meanRating: 4, meanRatingDelta: -0.4, slots: [slot(1)] }),
@@ -461,20 +431,12 @@ describe('dropOrphanAlsos', () => {
 });
 
 describe('non-finite and non-number means', () => {
-  it('does not print a string mean', () => {
-    expect(formatRegionMean('3.5')).toBeNull();
-  });
-
   it('never ranks a region whose mean is a string', () => {
     expect(pickTopEligibleRegion([{ regionName: 'A', meanRating: '3.5' }])).toBeNull();
   });
 
   it('reports no movement for a string delta', () => {
     expect(cardMovementOf(null, region({ meanRatingDelta: '0.5' }), summary([]))).toBeNull();
-  });
-
-  it('reads no top mean from an origin region whose mean is a string', () => {
-    expect(windowTopMeanOf(null, region({ meanRating: '3.5' }), summary([]))).toBeNull();
   });
 });
 
@@ -492,13 +454,13 @@ describe('the verdict tables, loaded fresh', () => {
     vi.resetModules();
     const fresh = await import('../utils/windowFirstCards.js');
     expect(fresh.VERDICT_LABEL).toStrictEqual({
-      WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor', UNRATED: 'Too few rated', AWAITING: 'Not scored',
+      WORTH_IT: VERDICT_WORDS.WORTH_IT, MAYBE: VERDICT_WORDS.MAYBE, STAND_DOWN: VERDICT_WORDS.STAND_DOWN, UNRATED: 'Too few rated', AWAITING: 'Not scored',
     });
     expect(fresh.VERDICT_LABEL_SHORT).toStrictEqual({
-      WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor', UNRATED: 'Too few', AWAITING: 'Not scored',
+      WORTH_IT: VERDICT_WORDS.WORTH_IT, MAYBE: VERDICT_WORDS.MAYBE, STAND_DOWN: VERDICT_WORDS.STAND_DOWN, UNRATED: 'Too few', AWAITING: 'Not scored',
     });
     expect(fresh.SLOT_VERDICT_LABEL).toStrictEqual({
-      WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor', UNRATED: 'Not rated', AWAITING: 'Not scored',
+      WORTH_IT: VERDICT_WORDS.WORTH_IT, MAYBE: VERDICT_WORDS.MAYBE, STAND_DOWN: VERDICT_WORDS.STAND_DOWN, UNRATED: 'Not rated', AWAITING: 'Not scored',
     });
     expect(fresh.BLANKED_REASON_WORDS).toStrictEqual({
       STOOD_DOWN: { visible: 'unsettled', spoken: 'Too unsettled to forecast' },
@@ -622,7 +584,8 @@ describe('whole cards through buildWindowCards', () => {
   };
   const BASE_KEYS = [
     'key', 'date', 'targetType', 'lead', 'kicker', 'when', 'time', 'verdict', 'verdictLabel', 'bestRating',
-    'topMeanRating', 'verdictMean', 'blankedReason', 'blankedSky', 'movement', 'hotRegionName', 'confidence', 'spots', 'allSpots',
+    'verdictMean', 'worthItCount', 'placeCount', 'countRegion',
+    'blankedReason', 'blankedSky', 'movement', 'hotRegionName', 'confidence', 'spots', 'allSpots',
     'eventIso', 'placeIds', 'warningIds', 'reachMeasured', 'reachUnroutableRemoved', 'reachFarRemoved',
     'reachOriginName', 'reachLimitMinutes', 'pool',
   ];
@@ -672,12 +635,14 @@ describe('whole cards through buildWindowCards', () => {
       when: 'Sunset',
       time: '21:11',
       verdict: 'WORTH_IT',
-      verdictLabel: 'Worth it',
+      verdictLabel: VERDICT_WORDS.WORTH_IT,
       bestRating: 4,
-      topMeanRating: 3.5,
       verdictMean: 3.5,
       blankedReason: null,
       blankedSky: null,
+      worthItCount: null,
+      placeCount: null,
+      countRegion: 'Cumbria',
       movement: { regionName: 'Cumbria', delta: 0.5 },
       hotRegionName: 'Cumbria',
       confidence: 'high',
@@ -711,7 +676,8 @@ describe('whole cards through buildWindowCards', () => {
       targetType: 'SUNSET',
       displayVerdict: 'MAYBE',
       meanRating: 2.5,
-      topMeanRating: 2.8,
+      worthItCount: 8,
+      placeCount: 38,
       topRegionName: 'Cumbria',
       confidence: 'low',
       pick: {
@@ -735,10 +701,12 @@ describe('whole cards through buildWindowCards', () => {
       when: 'Sunset',
       time: '21:11',
       verdict: 'MAYBE',
-      verdictLabel: 'Maybe',
+      verdictLabel: VERDICT_WORDS.MAYBE,
       bestRating: 4,
-      topMeanRating: 2.8,
       verdictMean: 2.5,
+      worthItCount: 8,
+      placeCount: 38,
+      countRegion: 'Cumbria',
       blankedReason: null,
       blankedSky: null,
       movement: null,

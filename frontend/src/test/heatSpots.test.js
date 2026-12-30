@@ -218,6 +218,14 @@ describe('buildHeatSpots — the join', () => {
     expect(spot.lon).toBeUndefined();
   });
 
+  it('carries the light types the place is forecast for', () => {
+    const spots = buildHeatSpots(
+      [location({ solarEventType: ['SUNSET'] }), location({ id: 2, name: 'Two' })], [], EVENTS,
+    );
+
+    expect(spots.map((s) => s.solarEventType)).toEqual([['SUNSET'], undefined]);
+  });
+
   it('defaults a missing bortleClass to null rather than leaving it undefined', () => {
     expect(buildHeatSpots([location({ bortleClass: undefined })], [], EVENTS)[0].bortleClass).toBeNull();
   });

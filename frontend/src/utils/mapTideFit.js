@@ -42,7 +42,8 @@ import { STATE_WORD } from './windowFirstRows.js';
 export function coastalInView(spots, bounds) {
   if (!bounds || typeof bounds.pad !== 'function') return [];
   const padded = bounds.pad(0.12);
-  return (Array.isArray(spots) ? spots : []).filter((s) => s.coastal && padded.contains([s.lat, s.lng]));
+  // A place never forecast for this light has no tide fact, so it would count as aligned: it is left out.
+  return (Array.isArray(spots) ? spots : []).filter((s) => s.coastal && !s.oneLight && padded.contains([s.lat, s.lng]));
 }
 
 /**

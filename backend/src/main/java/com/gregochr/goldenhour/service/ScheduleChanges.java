@@ -121,14 +121,15 @@ final class ScheduleChanges {
     }
 
     /**
-     * Refuses {@code SOLAR_OFFSET} for a job other than the two forecast cycles.
+     * Refuses {@code SOLAR_OFFSET} for a job other than the two forecast cycles and the astro conditions
+     * fallback, which must fire after the sun-relative afternoon cycle all year.
      *
      * @throws IllegalArgumentException if the job may not be solar
      */
     static void requireSolarAllowed(String jobKey) {
-        if (!ForecastCycleJobs.allowed(jobKey)) {
+        if (!ForecastCycleJobs.allowed(jobKey) && !AstroConditionsRefreshJob.JOB_KEY.equals(jobKey)) {
             throw new IllegalArgumentException("Job '" + jobKey + "' may not be switched to "
-                    + "SOLAR_OFFSET; only the two forecast cycle jobs may");
+                    + "SOLAR_OFFSET; only the two forecast cycle jobs and the astro conditions job may");
         }
     }
 

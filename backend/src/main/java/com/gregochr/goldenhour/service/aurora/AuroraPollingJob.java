@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.model.TonightWindow;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
+import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome;
 import com.gregochr.solarutils.SolarCalculator;
 import jakarta.annotation.PostConstruct;
@@ -169,7 +170,7 @@ public class AuroraPollingJob {
             return Optional.empty();
         }
         try {
-            return Optional.of(executePoll());
+            return Optional.of(OpenMeteoSource.AURORA.call(this::executePoll));
         } finally {
             cycleRunning.set(false);
         }

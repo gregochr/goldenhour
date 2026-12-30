@@ -1,24 +1,39 @@
 import { describe, it, expect } from 'vitest';
-import { standDownCauseWord, stoodPlaceCauseWord } from '../utils/standDown.js';
+import { filterRankOf, isRuledOut, RULED_OUT_FACE, RULED_OUT_RANK } from '../utils/standDown.js';
 
-describe('standDown edges', () => {
-  it('reads weather for no reasons at all, a non-array or an unknown reason', () => {
-    expect(standDownCauseWord([])).toBe('weather');
-    expect(standDownCauseWord(null)).toBe('weather');
-    expect(standDownCauseWord(['MYSTERY'])).toBe('weather');
+/**
+ * The one rank the rating filter and the Poor-places sort read, and the one face a ruled-out place wears
+ * (stood-down-is-poor-plan.md §3 C2). A ruled-out place ranks as the lowest Poor score; it never has a rating.
+ */
+describe('filterRankOf', () => {
+  it('is the rating when there is one, ruled out or not', () => {
+    expect(filterRankOf(4, false)).toBe(4);
+    expect(filterRankOf(2, true)).toBe(2);
+    expect(filterRankOf(0, true)).toBe(0);
   });
 
-  it('reads the single shared reason, treating a missing one as generic', () => {
-    expect(standDownCauseWord(['HIGH_CLOUD', 'HIGH_CLOUD'])).toBe('cloud');
-    expect(standDownCauseWord([null, undefined])).toBe('weather');
-    expect(standDownCauseWord(['HIGH_CLOUD', null])).toBe('weather');
+  it('is the lowest Poor rank for a ruled-out place with no rating', () => {
+    expect(RULED_OUT_RANK).toBe(1);
+    expect(filterRankOf(null, true)).toBe(1);
+    expect(filterRankOf(undefined, true)).toBe(1);
+    expect(filterRankOf(NaN, true)).toBe(1);
   });
 
-  it('names no cause for a single place with a generic, missing or unknown reason', () => {
-    expect(stoodPlaceCauseWord(null)).toBeNull();
-    expect(stoodPlaceCauseWord(undefined)).toBeNull();
-    expect(stoodPlaceCauseWord('GENERIC')).toBeNull();
-    expect(stoodPlaceCauseWord('MYSTERY')).toBeNull();
-    expect(stoodPlaceCauseWord('PRECIPITATION')).toBe('rain');
+  it('is null for a place with no rating that the weather did not rule out', () => {
+    expect(filterRankOf(null, false)).toBeNull();
+    expect(filterRankOf(undefined, undefined)).toBeNull();
+  });
+});
+
+describe('RULED_OUT_FACE and isRuledOut', () => {
+  it('wears the Poor mark and the word Poor, and is frozen', () => {
+    expect(RULED_OUT_FACE).toEqual({ mark: 'poor', word: 'Poor' });
+    expect(Object.isFrozen(RULED_OUT_FACE)).toBe(true);
+  });
+
+  it('a tide-only stand-down, or a rated row, is not ruled out', () => {
+    expect(isRuledOut({ displayVerdict: 'STAND_DOWN', triageReason: 'TIDE_MISALIGNED' })).toBe(false);
+    expect(isRuledOut({ displayVerdict: 'STAND_DOWN', triageReason: 'HIGH_CLOUD', rating: 3 })).toBe(false);
+    expect(isRuledOut({ displayVerdict: 'STAND_DOWN', triageReason: 'HIGH_CLOUD' })).toBe(true);
   });
 });

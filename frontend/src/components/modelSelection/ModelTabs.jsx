@@ -18,7 +18,7 @@ export default function ModelTabs({ tabs, activeTab, configs, onSelect }) {
         <span key={tab.key} className="inline-flex items-center gap-1">
           <button
             onClick={() => onSelect(tab.key, { replace: true })}
-            className={`pb-2 text-sm font-medium transition-colors border-b-2 max-[639px]:min-h-11 ${
+            className={`pb-2 text-sm font-medium transition-colors border-b-2 phone:min-h-11 ${
               activeTab === tab.key
                 ? 'text-on border-on'
                 : 'text-ink-2 hover:text-ink border-transparent'

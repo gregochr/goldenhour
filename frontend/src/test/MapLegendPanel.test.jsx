@@ -5,11 +5,12 @@
  * so this file tests the component as a pure, fully-controlled one instead.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import MapLegendPanel, { handoverPhase } from '../components/map/MapLegendPanel.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
 import { AURORA_RAMP } from '../utils/auroraRamp.js';
 import { mockOpenGuide } from './guideContextMock.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -51,41 +52,33 @@ describe('MapLegendPanel — the ground key (thin-sample plan F4)', () => {
   });
 });
 
-describe('MapLegendPanel — the stand-down key (big-seas plan F3)', () => {
-  it('names the hatch with the shared 26x13 swatch while a stand-down is drawn', () => {
-    render(<MapLegendPanel {...baseProps({ open: true })} stoodKey />);
-    const key = screen.getByTestId('wf-legend-standdown');
-    expect(key).toHaveTextContent('ruled out by the weather, cause named on the ground');
-    expect(key.querySelectorAll('.wf-legend-swatch-standdown')).toHaveLength(1);
-    // Beside, not instead of, the thin-sample ground key.
-    expect(screen.getByTestId('wf-legend-ground')).toBeInTheDocument();
+describe('MapLegendPanel: ruled-out places painted on an unscored window', () => {
+  const unscored = {
+    windowUnscored: true,
+    unscoredLineShown: true,
+    unscoredLineText: 'Ruled out by the weather',
+    colourKey: { label: 'Sky colour', aurora: false, low: 'Poor', high: 'Worth it', gradient: 'linear-gradient(red, blue)' },
+  };
+
+  it('keeps the line and shows the ramp beside it, so the painted colour is explained', () => {
+    render(<MapLegendPanel {...baseProps()} {...unscored} ruledOutPainted />);
+    const bar = screen.getByTestId('wf-legend-chip');
+    expect(bar).toHaveTextContent('Ruled out by the weather');
+    expect(within(bar).getByTestId('wf-map-heat-legend-ramp')).toBeInTheDocument();
   });
 
-  it('is absent without a stand-down, and on an aurora night', () => {
-    const { rerender } = render(<MapLegendPanel {...baseProps({ open: true })} />);
-    expect(screen.queryByTestId('wf-legend-standdown')).toBeNull();
-    rerender(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" stoodKey />);
-    expect(screen.queryByTestId('wf-legend-standdown')).toBeNull();
+  it('draws no empty swatch beside the line when the places it names are painted', () => {
+    render(<MapLegendPanel {...baseProps({ open: true })} {...unscored} ruledOutPainted />);
+    const line = screen.getByTestId('wf-legend-unscored');
+    expect(line).toHaveTextContent('Ruled out by the weather');
+    expect(line.querySelector('.wf-legend-swatch')).toBeNull();
   });
 
-  it('says the hatch is not a weather warning, whenever the hatch is drawn (WG: with or without a warning on the window)', () => {
-    const { rerender } = render(<MapLegendPanel {...baseProps({ open: true })} stoodKey />);
-    const note = screen.getByTestId('wf-legend-standdown-note');
-    expect(note).toHaveTextContent('Hatched: a region stood down for this window. Not a weather warning.');
-    expect(screen.getByTestId('wf-legend-standdown')).toContainElement(note);
-    // Also on a whole-window stand-down (no ground key), and never without the hatch or on an aurora night.
-    rerender(<MapLegendPanel {...baseProps({ open: true })} groundKey={false} stoodKey />);
-    expect(screen.getByTestId('wf-legend-standdown-note')).toBeInTheDocument();
-    rerender(<MapLegendPanel {...baseProps({ open: true })} />);
-    expect(screen.queryByTestId('wf-legend-standdown-note')).toBeNull();
-    rerender(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" stoodKey />);
-    expect(screen.queryByTestId('wf-legend-standdown-note')).toBeNull();
-  });
-
-  it('opens on a whole-window stand-down: the stood key without the unrated ground key', () => {
-    render(<MapLegendPanel {...baseProps({ open: true })} groundKey={false} stoodKey />);
-    expect(screen.getByTestId('wf-legend-standdown')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-legend-ground')).toBeNull();
+  it('shows the line alone where nothing is painted', () => {
+    render(<MapLegendPanel {...baseProps()} {...unscored} />);
+    const bar = screen.getByTestId('wf-legend-chip');
+    expect(bar).toHaveTextContent('Ruled out by the weather');
+    expect(within(bar).queryByTestId('wf-map-heat-legend-ramp')).toBeNull();
   });
 });
 
@@ -196,9 +189,9 @@ describe('MapLegendPanel — the ramp bar (map-tab-v2-plan.md §4.5: never the b
   it('states the whole-star labels: 1★ poor / 3★ / 5★ worth it', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} />);
     const panel = screen.getByTestId('wf-legend-panel');
-    expect(panel).toHaveTextContent('1★ poor');
+    expect(panel).toHaveTextContent(`1★ ${VERDICT_WORDS.STAND_DOWN.toLowerCase()}`);
     expect(panel).toHaveTextContent('3★');
-    expect(panel).toHaveTextContent('5★ worth it');
+    expect(panel).toHaveTextContent(`5★ ${VERDICT_WORDS.WORTH_IT.toLowerCase()}`);
   });
 });
 
@@ -280,7 +273,7 @@ describe('MapLegendPanel — the confidence note', () => {
   it('states the exact copy, verbatim', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} />);
     expect(screen.getByTestId('wf-legend-note')).toHaveTextContent(
-      'Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.',
+      "Colour appears only near places we've checked, and only over land. Later days look hazier — lower confidence.",
     );
   });
 });
@@ -292,7 +285,7 @@ describe('MapLegendPanel — the confidence note', () => {
  * plain-ground swatches) on purpose; nothing else moved. The ramp's inline gradient is written the way
  * jsdom 31 serialises it (`0%`, not `0.0%`): the markup is the same, only the serialiser trims the zero.
  */
-const SOLAR_BASELINE_HTML = '<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-bar" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel">Legend<svg class="wf-caret wf-caret--up" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(43, 58, 75) 0%, rgb(52, 73, 95) 30%, rgb(79, 97, 119) 45%, rgb(196, 136, 58) 50%, rgb(207, 140, 54) 55%, rgb(255, 159, 64) 72.5%, rgb(255, 182, 80) 82.5%, rgb(255, 210, 122) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ poor</span><span>3★</span><span>5★ worth it</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i><i aria-hidden="true" class="wf-legend-ring" data-testid="wf-legend-unrated-ring"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.</div></div></div>';
+const SOLAR_BASELINE_HTML = `<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-bar" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel">Legend<svg class="wf-caret wf-caret--up" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(43, 58, 75) 0%, rgb(52, 73, 95) 30%, rgb(79, 97, 119) 45%, rgb(196, 136, 58) 50%, rgb(207, 140, 54) 55%, rgb(255, 159, 64) 72.5%, rgb(255, 182, 80) 82.5%, rgb(255, 210, 122) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ ${VERDICT_WORDS.STAND_DOWN.toLowerCase()}</span><span>3★</span><span>5★ ${VERDICT_WORDS.WORTH_IT.toLowerCase()}</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-ring" data-testid="wf-legend-unrated-ring"></i>no rating for this window</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near places we've checked, and only over land. Later days look hazier — lower confidence.</div></div></div>`;
 
 describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   afterEach(() => {
@@ -315,14 +308,14 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   });
 
   it('words the label, ends and note for an aurora night', () => {
-    render(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" />);
+    render(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" words eventType="AURORA" />);
     const panel = screen.getByTestId('wf-legend-panel');
     expect(panel).toHaveTextContent('Colour = aurora rating');
-    expect(panel).toHaveTextContent('1\u2605 dark sky, no show');
-    expect(panel).toHaveTextContent('3\u2605');
-    expect(panel).toHaveTextContent('5\u2605 bright aurora');
-    expect(panel).not.toHaveTextContent('poor');
-    expect(panel).not.toHaveTextContent('worth it');
+    // The plain words, as on any window: a cloudy or moonlit Poor and a clear-sky 4 make no claim about the aurora.
+    expect([...screen.getByTestId('wf-legend-ramp').nextSibling.children].map((end) => end.textContent)).toEqual([
+      VERDICT_WORDS.STAND_DOWN, VERDICT_WORDS.MAYBE, VERDICT_WORDS.WORTH_IT,
+    ]);
+    expect(panel).not.toHaveTextContent('\u2605');
     // No viewline, so no note at all (the old "Rating, not Kp." sentence is gone).
     expect(screen.queryByTestId('wf-legend-note')).toBeNull();
     expect(panel).not.toHaveTextContent('Rating, not Kp');
@@ -388,12 +381,6 @@ describe('MapLegendPanel — the big-seas key (big-seas plan F2)', () => {
     expect(screen.queryByTestId('wf-legend-bigseas')).toBeNull();
   });
 
-  it('shows beside the stand-down key when both are drawn', () => {
-    render(<MapLegendPanel {...baseProps({ open: true })} seasKey stoodKey />);
-    expect(screen.getByTestId('wf-legend-bigseas')).toHaveTextContent(KEY_TEXT);
-    expect(screen.getByTestId('wf-legend-standdown')).toBeInTheDocument();
-  });
-
   it('is not drawn on an aurora night, which has no chips', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" seasKey />);
     expect(screen.queryByTestId('wf-legend-bigseas')).toBeNull();
@@ -452,7 +439,7 @@ describe('MapLegendPanel — the sub-regions key (sub-regions-plan S5a-1)', () =
 
     expect(screen.queryByTestId('wf-legend-picks')).toBeNull();
     expect(screen.queryByTestId('wf-legend-picks-note')).toBeNull();
-    expect(screen.getByTestId('wf-legend-note')).toHaveTextContent('Colour appears only near rated locations');
+    expect(screen.getByTestId('wf-legend-note')).toHaveTextContent("Colour appears only near places we've checked");
   });
 
   it('shows on an astro night (no ground key there) but never on an aurora night, which is Pro-only', () => {
@@ -508,7 +495,7 @@ const COUNTS_PROPS = {
   bigSeasCount: 0,
   filterActiveCount: 0,
   counts: {
-    noPicks: false, scopedOwnCount: 4, scopeOwnCount: 9, scopedRatedCount: 4, standFooterCount: 0,
+    noPicks: false, scopedOwnCount: 4, scopeOwnCount: 9, scopedRatedCount: 4,
   },
   secondLine: null,
 };

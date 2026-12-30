@@ -1,6 +1,4 @@
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -8,6 +6,8 @@ import { act, render, screen } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { shellContext } from './shellContextFixtures.js';
+import { stubHeightsByClass } from './stubHeightsByClass.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The chrome model: the lens bar is the pane's ONE sticky element and it anchors at the top of the
@@ -50,7 +50,7 @@ import { shellContext } from './shellContextFixtures.js';
  * <p>Declared once at module scope rather than per describe: they were copied verbatim into both,
  * six-line doc comment included, and two copies of a comment-stripping helper diverge.
  */
-const readCss = () => readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const readCss = () => readAppCss();
 
 /** One rule's text, comments and all, from its selector to its closing brace. */
 const block = (selector) => {
@@ -133,19 +133,26 @@ beforeEach(() => {
     disconnect() {}
   });
 
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
-    const height = Object.entries(HEIGHTS)
-      .find(([cls]) => this.classList?.contains(cls))?.[1] ?? 0;
-    return {
-      height, width: 0, top: 0, left: 0, right: 0, bottom: height, x: 0, y: 0, toJSON: () => ({}),
-    };
-  });
+  stubHeightsByClass(HEIGHTS);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+/**
+ * Opens Operations, which unmounts the bar, and returns the shell. The bar's removal is a layout change, which is what
+ * the observer on the SHELL exists to catch: the hook looks the bar up on each callback rather than watching it,
+ * precisely so a removal is observable. jsdom fires nothing on its own, so the callback is driven here.
+ */
+function removeTheBar() {
+  const { rerenderShell } = renderShell({ operationsPane: <p>operations</p> });
+  rerenderShell({ operationsOpen: true });
+  act(() => resizeCallbacks.forEach((cb) => cb()));
+  expect(screen.queryByTestId('window-first-lens')).toBeNull();
+  return screen.getByTestId('window-first-shell');
+}
 
 describe('WindowFirstShell — the measured sticky chrome', () => {
   it('⚠️ reserves for the BAR alone — the masthead is not pinned and is not counted', () => {
@@ -173,15 +180,7 @@ describe('WindowFirstShell — the measured sticky chrome', () => {
     // The bar is unmounted on Operations. With no bar there is nothing on the pane to reserve
     // against at all, and the stylesheet's own fallback is the right answer — which only works if
     // the property is REMOVED rather than frozen at its last value.
-    const { rerenderShell } = renderShell({ operationsPane: <p>operations</p> });
-    rerenderShell({ operationsOpen: true });
-    // The bar's removal is a layout change, which is what the observer on the SHELL exists to
-    // catch — the hook looks the bar up on each callback rather than watching it, precisely so a
-    // removal is observable. jsdom fires nothing on its own, so the callback is driven here.
-    act(() => resizeCallbacks.forEach((cb) => cb()));
-
-    const shell = screen.getByTestId('window-first-shell');
-    expect(screen.queryByTestId('window-first-lens')).toBeNull();
+    const shell = removeTheBar();
     expect(shell.style.getPropertyValue('--wf-lens-reserve')).toBe('');
   });
 
@@ -201,12 +200,7 @@ describe('WindowFirstShell — the measured sticky chrome', () => {
     // rail with no bar above it floats the row-rails matrix over open space. `bar ?? 0` is still a
     // real measurement — of an absent element's rendered height — never the banned zero fallback
     // baked into the stylesheet.
-    const { rerenderShell } = renderShell({ operationsPane: <p>operations</p> });
-    rerenderShell({ operationsOpen: true });
-    act(() => resizeCallbacks.forEach((cb) => cb()));
-
-    const shell = screen.getByTestId('window-first-shell');
-    expect(screen.queryByTestId('window-first-lens')).toBeNull();
+    const shell = removeTheBar();
     expect(shell.style.getPropertyValue('--wf-lens-h')).toBe('0px');
   });
 });
@@ -447,8 +441,9 @@ describe('the stylesheet half, which jsdom cannot evaluate', () => {
     // ~96px tall there. 131 = the phone's tallest measured state (Fell F5d: 320px, where the two disclosure buttons and the
     // override's marks wrap, a 95.5px lens, plus the 29px This week bar and the ring) — the state a returning reader gets on the FIRST paint, since `useReachLens`
     // restores the tier from `localStorage` in a lazy initialiser.
-    const css = readCss();
-    const at = css.indexOf('@media (max-width: 639px) {');
+    // The `phone:` variant's definition opens with the same query and holds no rules, so it is cut first.
+    const css = readCss().replace(/@custom-variant[\s\S]*?\n\}\n/g, '');
+    const at = css.indexOf('@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {');
     expect(at, 'the phone media query must exist').toBeGreaterThan(-1);
     const phoneShell = css.slice(at, css.indexOf('\n  }', at));
     expect(phoneShell).toContain('--wf-lens-reserve: 131px');

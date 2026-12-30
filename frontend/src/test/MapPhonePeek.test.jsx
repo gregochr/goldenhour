@@ -41,6 +41,7 @@ vi.mock('../components/map/MapPeekSheet.jsx', () => ({
     );
   },
   OtherWindowValue: (p) => <span data-testid="stub-other" data-row={p.row?.id} data-verdict={p.verdict} />,
+  otherWindowNightName: (row) => row?.nightName ?? null,
   MapPeekWindowsSection: (p) => {
     seen.windowsSection = p;
     return <div data-testid="stub-windows-section" data-heading={p.heading} />;
@@ -253,14 +254,14 @@ describe('MapPhonePeek sheet', () => {
   it('shows the tide summary with the dimmed count on the Tide button', () => {
     render(<MapPhonePeek {...props()} />);
     expect(screen.getByTestId('slot-tide-button').textContent).toContain('High');
-    expect(screen.getByTestId('slot-tide-button').textContent).toContain('· 3 dim');
+    expect(screen.getByTestId('slot-tide-button').textContent).toContain('· 3 off');
   });
 
   it('drops the dimmed count on the Tide button when the reader is locked out', () => {
     const p = props();
     p.tide.locked = true;
     render(<MapPhonePeek {...p} />);
-    expect(screen.getByTestId('slot-tide-button').textContent).not.toContain('dim');
+    expect(screen.getByTestId('slot-tide-button').textContent).not.toContain(' off');
   });
 
   it('shows the state word alone when the tide has no dimmed spots', () => {

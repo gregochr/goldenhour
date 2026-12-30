@@ -1,10 +1,11 @@
 import { lazy } from 'react';
+import asChunkLoad from '../../utils/chunkLoad.js';
 
 /**
  * The shell's lazy chunks and the warmers that prefetch them. Imported by `shell/` children and by
  * `hooks/useMapDoors.js`, never by `WindowFirstShell` itself or by a lazy chunk such as `WindowFirstMapPane` (the entry
  * chunk must not gain, or lose, a static edge by this file). Each `lazy()` is declared once, here, at module scope. The
- * `Suspense` boundaries are the children's: `ShellThisWeek` (the heat strip), `ShellFind`, `ShellAreaSheet`,
+ * `Suspense` boundaries are the children's: `ShellThisWeek` (the heat strip), `ShellFind`, `ShellAreaSheet`, `ShellTripPlan`,
  * `ShellAskDocks` and `ShellAskSheet`.
  */
 
@@ -21,19 +22,28 @@ import { lazy } from 'react';
  * asynchronously anyway (they wait on the vendored topology), so a placeholder would be a second
  * loading state for the same wait. The window rows below are unaffected either way.
  */
-export const WindowFirstHeatStrip = lazy(() => import('../WindowFirstHeatStrip.jsx'));
+export const WindowFirstHeatStrip = lazy(() => asChunkLoad(import('../WindowFirstHeatStrip.jsx')));
 
 /**
  * Search, lazily — it is a dialog, so it is not on any first-paint path, and it drags in nothing
  * the shell already has (the matching lives in {@code planSearch.js}).
  */
-export const PlanSearch = lazy(() => import('../PlanSearch.jsx'));
+export const PlanSearch = lazy(() => asChunkLoad(import('../PlanSearch.jsx')));
 
 /**
  * An area's spots (find-and-favourites-plan.md F2): a dialog reached only from an Areas row in Find, so it is lazy
  * for the same reason search is.
  */
-export const AreaSheet = lazy(() => import('../AreaSheet.jsx'));
+export const AreaSheet = lazy(() => asChunkLoad(import('../AreaSheet.jsx')));
+
+/**
+ * The plan page, lazily (plan-a-shoot-plan.md §4): the strip is on the first load, the page is not. Warmed as soon as
+ * the reader has a plan, so it is there by the time the strip is pressed or the page opens by itself.
+ */
+const loadTripPlanPage = () => asChunkLoad(import('../plan/TripPlanPage.jsx'));
+export const TripPlanPage = lazy(loadTripPlanPage);
+/** Fire-and-forget: a failure is swallowed here and met by the page's own boundary. */
+export const warmTripPlanPage = () => { loadTripPlanPage().catch(() => {}); };
 
 /**
  * Ask PhotoCast's dock and sheet, lazily (performance plan P2d). Both draw only once a reader opens
@@ -42,8 +52,8 @@ export const AreaSheet = lazy(() => import('../AreaSheet.jsx'));
  * so those two constants do not drag the components in. {@code AskContext}, the entry fields, the bar
  * and the upsell popover stay eager: they are the way in, and small.
  */
-const loadAskDock = () => import('../ask/AskDock.jsx');
-const loadAskSheet = () => import('../ask/AskSheet.jsx');
+const loadAskDock = () => asChunkLoad(import('../ask/AskDock.jsx'));
+const loadAskSheet = () => asChunkLoad(import('../ask/AskSheet.jsx'));
 export const AskDock = lazy(loadAskDock);
 export const AskSheet = lazy(loadAskSheet);
 /** Prefetch on the field's pointer-enter and focus; a failure is swallowed, `lazy` retries when it renders. */

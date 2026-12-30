@@ -10,12 +10,14 @@ import { MAP_FILTER_CHIPS } from './mapViewConstants.js';
  */
 export function buildRegionsJumpProps({
   openMapMenu, setOpenMapMenu, jumpRows, jumpToRegion, applyAreaLens, findAreaShown, jumpFitOverride,
-  jumpResetLabel, clearRegionJump,
+  jumpResetLabel, clearRegionJump, ratingWords, eventType,
 }) {
   return {
     open: openMapMenu === 'jump',
     onOpenChange: (next) => setOpenMapMenu(next ? 'jump' : null),
     rows: jumpRows,
+    words: ratingWords,
+    eventType,
     onSelectRegion: jumpToRegion,
     // Your places (F4): `My places` and each bookmarked area frame their served member ids as a named-spot lens.
     onSelectFavourite: (entry) => {
@@ -32,10 +34,12 @@ export function buildRegionsJumpProps({
 /** The popover's reader filters: rating, subject, drive and dark sky. */
 function filterChoiceProps({
   minStars, handleMinStarsClick, activeTypeFilters, toggleTypeFilter, seasonalFeatures, role, driveLocked,
-  driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky,
+  driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, ratingWords, eventType,
 }) {
   return {
     minStars,
+    words: ratingWords,
+    eventType,
     onSelectMinStars: handleMinStarsClick,
     activeTypeFilters,
     onToggleType: toggleTypeFilter,
@@ -90,7 +94,7 @@ function filterScopeProps({
 
 /** The popover's admin rows, badge, narrowing line, counts and Clear all. */
 function filterFooterProps({
-  isAuroraMode, isAstroMode, role, showStandDown, toggleShowStandDown, hasStandDown, showUnrated,
+  isAuroraMode, isAstroMode, role, showUnrated,
   toggleShowUnrated, hasUnrated, filterActiveCountWithDoor, isMobile, doorLens, scopedOwnCount, scopeOwnCount,
   clearAllMapFilters,
 }) {
@@ -98,9 +102,6 @@ function filterFooterProps({
     isAuroraMode,
     isAstroMode,
     showAdminRow: role === 'ADMIN' && !isAuroraMode && !isAstroMode,
-    showStandDown,
-    onToggleStandDown: toggleShowStandDown,
-    hasStandDown,
     showUnrated,
     onToggleUnrated: toggleShowUnrated,
     hasUnrated,

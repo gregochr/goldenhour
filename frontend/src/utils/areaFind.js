@@ -1,4 +1,4 @@
-import { topWindowFor } from './planSearch.js';
+import { onlyRuledOut, topWindowFor } from './planSearch.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { isOutsidePicks } from './pickScope.js';
 
@@ -34,7 +34,8 @@ export function buildAreaSheet(area, spots, windows, {
       const top = topWindowFor(spot, windows, scoreIndex);
       const drive = reachById?.get(spot.id)?.driveMinutes ?? null;
       const gated = isOutsidePicks(allowedLocationIds, spot.id);
-      return { spot, top: gated ? null : top, drive, gated };
+      const ruledOut = !gated && !top && onlyRuledOut(spot, windows, scoreIndex);
+      return { spot, top: gated ? null : top, drive, gated, ruledOut };
     })
     // Rated places first, best first; then unrated; the places outside the reader's picks last. Then the nearer
     // drive, then the name, so the order never depends on the catalogue's.

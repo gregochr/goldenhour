@@ -54,16 +54,16 @@ describe('window rows', () => {
     const measured = new Map([[1, { driveMinutes: 30 }]]);
     const unmeasured = new Map([[1, { driveMinutes: null }], [2, null]]);
     expect(rowsOf(buildSearchGroups('', { windows, reachById: measured }), 'windows')[0].figure)
-      .toEqual({ value: '4★', caption: 'in reach' });
+      .toEqual({ rating: 4, caption: 'best in reach' });
     expect(rowsOf(buildSearchGroups('', { windows, reachById: unmeasured }), 'windows')[0].figure)
-      .toEqual({ value: '4★', caption: null });
+      .toEqual({ rating: 4, caption: 'best place' });
     expect(rowsOf(buildSearchGroups('', { windows }), 'windows')[0].figure)
-      .toEqual({ value: '4★', caption: null });
+      .toEqual({ rating: 4, caption: 'best place' });
   });
 
-  it('has a null value when bestReach carries no rating', () => {
+  it('has a null rating when bestReach carries no rating', () => {
     const [row] = rowsOf(buildSearchGroups('', { windows: [win({ bestReach: {} })] }), 'windows');
-    expect(row.figure).toEqual({ value: null, caption: null });
+    expect(row.figure).toEqual({ rating: null, caption: 'best place' });
   });
 
   it('shows "no clear pick" for a withheld pick, worded by whether reach is measured', () => {
@@ -212,7 +212,7 @@ describe('location rows', () => {
       { id: 1, date: '2026-08-07', type: 'SUNSET', rating: 5 },
     ]);
     const [row] = rowsOf(buildSearchGroups('bamburgh', { windows, locations: [spot], scoreIndex }), 'locations');
-    expect(row.figure).toEqual({ value: '5★', caption: 'Thursday Sunset' });
+    expect(row.figure).toEqual({ rating: 5, caption: 'Thursday Sunset' });
   });
 
   it('builds a caption from the weekday and event when the card has no label', () => {
@@ -223,17 +223,17 @@ describe('location rows', () => {
       { id: 1, date: '2026-08-07', type: 'SUNSET', rating: 4 },
     ]);
     expect(rowsOf(buildSearchGroups('bamburgh', { windows: [sunrise], locations: [spot], scoreIndex }), 'locations')[0].figure)
-      .toEqual({ value: '2★', caption: 'Thu sunset' });
+      .toEqual({ rating: 2, caption: 'Thu sunset' });
     expect(rowsOf(buildSearchGroups('bamburgh', { windows: [{ ...sunrise, sunrise: true }, sunset], locations: [spot], scoreIndex }), 'locations')[0].figure)
-      .toEqual({ value: '4★', caption: 'Fri sunset' });
+      .toEqual({ rating: 4, caption: 'Fri sunset' });
     expect(rowsOf(buildSearchGroups('bamburgh', { windows: [{ ...sunrise, sunrise: true }], locations: [spot], scoreIndex }), 'locations')[0].figure)
-      .toEqual({ value: '2★', caption: 'Thu sunrise' });
+      .toEqual({ rating: 2, caption: 'Thu sunrise' });
   });
 
   it('falls back to the name index when the id is not indexed', () => {
     const scoreIndex = index([{ name: 'Bamburgh Beach', date: '2026-08-06', type: 'SUNRISE', rating: 4 }]);
     const [row] = rowsOf(buildSearchGroups('bamburgh', { windows: [win()], locations: [spot], scoreIndex }), 'locations');
-    expect(row.figure).toEqual({ value: '4★', caption: 'Thursday Sunrise' });
+    expect(row.figure).toEqual({ rating: 4, caption: 'Thursday Sunrise' });
   });
 
   it('shows no figure for an unrated hit, an away window, a null window or no window match', () => {
@@ -251,8 +251,8 @@ describe('location rows', () => {
     const figure = (s, idx) => rowsOf(buildSearchGroups('bamburgh', { windows: [win()], locations: [s], scoreIndex: idx }), 'locations')[0].figure;
     expect(figure(spot, null)).toBeNull();
     expect(figure({ ...spot, skySubject: false }, scoreIndex)).toBeNull();
-    expect(figure({ ...spot, skySubject: true }, scoreIndex)).toEqual({ value: '4★', caption: 'Thursday Sunrise' });
-    expect(figure(spot, scoreIndex)).toEqual({ value: '4★', caption: 'Thursday Sunrise' });
+    expect(figure({ ...spot, skySubject: true }, scoreIndex)).toEqual({ rating: 4, caption: 'Thursday Sunrise' });
+    expect(figure(spot, scoreIndex)).toEqual({ rating: 4, caption: 'Thursday Sunrise' });
   });
 
   it('shows no figure when the windows list is null', () => {

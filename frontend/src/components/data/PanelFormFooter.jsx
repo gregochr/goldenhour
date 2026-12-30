@@ -16,7 +16,7 @@ export default function PanelFormFooter({
   onCancel, cancelDisabled, cancelTestId, cancelClassName = textButtonClass, children,
 }) {
   return (
-    <div className="flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4">
+    <div className="flex items-center justify-end gap-3 px-[18px] py-3 phone:px-4">
       <button type="button" className={cancelClassName} onClick={onCancel} disabled={cancelDisabled} data-testid={cancelTestId}>
         Cancel
       </button>

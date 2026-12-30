@@ -323,7 +323,6 @@ describe('the window rules', () => {
 
   it('does not reset the reader\'s star floor or toggles when it steps the window on entry', async () => {
     localStorage.setItem('mapFilterMinStars', '4');
-    localStorage.setItem('mapFilterShowStandDown', '1');
     await renderPane(response([WIND]), {
       planHandoff: {
         source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: 4, limitMinutes: null,
@@ -331,7 +330,6 @@ describe('the window rules', () => {
       },
     });
     expect(localStorage.getItem('mapFilterMinStars')).toBe('4');
-    expect(localStorage.getItem('mapFilterShowStandDown')).toBe('1');
     expect(strip()).toBeInTheDocument();
   });
 });

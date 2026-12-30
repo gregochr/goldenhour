@@ -5,12 +5,21 @@ vi.mock('../api/axiosClient.js', () => ({
 }));
 
 import apiClient from '../api/axiosClient.js';
-import { getJobRuns, getApiCalls, getBatchSummary, getDispositionBreakdown } from '../api/metricsApi.js';
+import {
+  getJobRuns, getApiCalls, getBatchSummary, getDispositionBreakdown, getAskMetrics,
+} from '../api/metricsApi.js';
 
 describe('metricsApi', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     apiClient.get.mockResolvedValue({ data: 'resp' });
+  });
+
+  describe('getAskMetrics', () => {
+    it('asks for the window in days', () => {
+      getAskMetrics(30);
+      expect(apiClient.get).toHaveBeenCalledWith('/api/admin/ask/metrics', { params: { days: 30 } });
+    });
   });
 
   describe('getJobRuns', () => {

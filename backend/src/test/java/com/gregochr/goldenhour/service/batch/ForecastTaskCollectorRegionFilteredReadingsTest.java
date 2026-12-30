@@ -170,7 +170,10 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
                 realForecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver, stabilitySnapshotProvider,
                 travelDayService, 0.5, 0, CLOCK, BLUEBELL_SEASON,
-                new com.gregochr.goldenhour.service.RecentForecastCache());
+                new com.gregochr.goldenhour.service.RecentForecastCache(),
+                new com.gregochr.goldenhour.service.RecentCloudCache(),
+                new com.gregochr.goldenhour.service.RecentAirQualityCache(CLOCK,
+                        org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));
 
         lenient().when(freshnessResolver.maxAgeFor(any())).thenReturn(java.time.Duration.ofHours(6));
         lenient().when(freshnessResolver.maxAgeFor(anyInt(), any()))
@@ -212,7 +215,7 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
         String coordKey = OpenMeteoService.coordKey(DURHAM_LAT, DURHAM_LON);
         Map<String, WeatherExtractionResult> prefetched = Map.of(coordKey,
                 new WeatherExtractionResult(null, null));
-        lenient().when(openMeteoService.prefetchWeatherBatchResilient(any(), any()))
+        lenient().when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any()))
                 .thenReturn(prefetched);
         lenient().when(openMeteoService.getAtmosphericDataFromCache(any(), any(), any()))
                 .thenReturn(new WeatherExtractionResult(sharedWeatherData, null));

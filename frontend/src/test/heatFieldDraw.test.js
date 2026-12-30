@@ -96,37 +96,36 @@ describe('drawGeoOn', () => {
     expect(count(hatched.ctx, 'stroke')).toBe(2);
   });
 
-  it('hatches the unrated ground, then the stood-down ground, before the field', () => {
+  it('hatches the unrated ground before the field', () => {
     const { ctx } = run({}, {
-      radius: 30, unrated: [SPOTS[0]], stood: [SPOTS[1]],
+      radius: 30, unrated: [SPOTS[0]],
     });
 
     const draws = ctx.calls.filter((c) => c.name === 'drawImage');
-    expect(draws).toHaveLength(3);
-    expect(count(ctx, 'clip')).toBe(3);
+    expect(draws).toHaveLength(2);
+    expect(count(ctx, 'clip')).toBe(2);
   });
 
-  it('draws nothing extra for empty unrated and stood lists', () => {
+  it('draws nothing extra for an empty unrated list', () => {
     const base = run({}, { radius: 30 });
-    const empty = run({}, { radius: 30, unrated: [], stood: [] });
+    const empty = run({}, { radius: 30, unrated: [] });
 
     expect(names(empty.ctx)).toEqual(names(base.ctx));
   });
 
-  it('adds the beyond layer\'s faded field and hatches, all under the within field', () => {
+  it('adds the beyond layer\'s faded field and hatch, all under the within field', () => {
     const base = run({}, { radius: 30 });
     const beyond = run({}, {
       radius: 30,
       beyond: {
         points: [{ lat: 51.5, lng: -3, r: [3, 3], rid: 'C' }],
         unrated: [{ lat: 51.2, lng: -3, rid: 'C' }],
-        stood: [{ lat: 51.8, lng: -3, rid: 'C' }],
         stoodField: [{ lat: 51.9, lng: -3, rid: 'C' }],
       },
     });
 
     expect(count(base.ctx, 'drawImage')).toBe(1);
-    expect(count(beyond.ctx, 'drawImage')).toBe(4);
+    expect(count(beyond.ctx, 'drawImage')).toBe(3);
   });
 
   it('draws a beyond layer with no hatches of its own as just the faded field', () => {
@@ -197,21 +196,21 @@ describe('drawTiles', () => {
     expect(redAtSpot({})).toBe(10);
   });
 
-  it('hatches the unrated and stood-down ground under the field', () => {
+  it('hatches the unrated ground under the field', () => {
     const cv = document.createElement('canvas');
 
     drawTiles(cv, map(), SPOTS, 0, {
-      radius: 40, grid: 6, unrated: [SPOTS[0]], stood: [SPOTS[1]],
+      radius: 40, grid: 6, unrated: [SPOTS[0]],
     });
 
-    expect(count(stub.contexts.get(cv), 'drawImage')).toBe(3);
+    expect(count(stub.contexts.get(cv), 'drawImage')).toBe(2);
   });
 
-  it('draws nothing extra for empty or absent stood and unrated lists', () => {
+  it('draws nothing extra for empty or absent unrated lists', () => {
     const cv = document.createElement('canvas');
 
     drawTiles(cv, map(), SPOTS, 0, {
-      radius: 40, grid: 6, unrated: [], stood: [],
+      radius: 40, grid: 6, unrated: [],
     });
 
     expect(count(stub.contexts.get(cv), 'drawImage')).toBe(1);

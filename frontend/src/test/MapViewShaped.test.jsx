@@ -1,6 +1,6 @@
 /**
  * The Map tab for a body the server shaped by a Lite reader's sub-region picks (sub-regions-plan S5a-1):
- * the veil and outline grounds handed to the field, the gated places kept on the map as grey dots, the
+ * the veil and outline grounds handed to the field, the gated places kept on the map as crossed labels, the
  * counts that leave them out, the verdict word that survives the stripped means, and the legend rows.
  *
  * The two layers (`MapHeatLayer`, `MapLabels`) are probes that record what `MapView` hands them, as in
@@ -21,6 +21,7 @@ import { getAstroConditions } from '../api/astroApi.js';
 
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const TODAY = '2026-01-15';
 const KEY = `${TODAY}:SUNSET`;
@@ -290,7 +291,7 @@ describe('MapView, shaped — the veil is narrowed as the colour is', () => {
   });
 });
 
-describe('MapView, shaped — the places stay on the map as grey dots', () => {
+describe('MapView, shaped — the places stay on the map as crossed labels', () => {
   it('keeps every gated place in the named pool even under the default star floor, marked gated', async () => {
     await renderMap({ heat: shapedHeat() });
     await screen.findByTestId('map-labels-stub');
@@ -364,7 +365,7 @@ describe('MapView, shaped — the pill keeps its verdict word', () => {
     await renderMap({ heat: shapedHeat() });
 
     const pill = screen.getByTestId('wf-win-pill');
-    expect(within(pill).getByTestId('wf-win-verdict-word')).toHaveTextContent(/worth it/i);
+    expect(within(pill).getByTestId('wf-win-verdict-word')).toHaveTextContent(new RegExp(VERDICT_WORDS.WORTH_IT, 'i'));
     expect(within(pill).getByTestId('wf-win-verdict-region')).toHaveTextContent('North East');
   });
 
@@ -460,7 +461,7 @@ describe('MapView, shaped — the window panel k of m at 4 stars', () => {
 
     // North East holds Bamburgh (rated 4, the reader's), Tynemouth (the reader's, unrated) and the
     // outside Alnmouth and Coquet: 1 of 2, never 1 of 4.
-    expect(statOf('North East')).toMatch(/1 of 2 at 4/);
+    expect(statOf('North East')).toMatch(/1 of 2 (places|worth it)/);
     expect(statOf('North East')).not.toMatch(/of 4/);
   });
 });

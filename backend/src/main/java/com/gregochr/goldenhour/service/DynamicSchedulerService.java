@@ -466,7 +466,8 @@ public class DynamicSchedulerService {
     }
 
     /**
-     * Refuses {@code SOLAR_OFFSET} for a job other than the two forecast cycles.
+     * Refuses {@code SOLAR_OFFSET} for a job other than the two forecast cycles and the astro conditions
+     * fallback.
      *
      * @param jobKey the job key
      * @throws IllegalArgumentException if the job may not be solar
@@ -488,7 +489,8 @@ public class DynamicSchedulerService {
      * put back so a restart cannot disagree with the live schedule, and the call fails.
      *
      * <p>The stored cron is never changed by a switch: it is the solar trigger's fallback and the
-     * revert target. Only the two forecast cycle jobs may become {@code SOLAR_OFFSET}.
+     * revert target. Only the two forecast cycle jobs and the astro conditions job may become
+     * {@code SOLAR_OFFSET}.
      * {@code FIXED_DELAY} is not a supported target.
      *
      * @param jobKey        the job key

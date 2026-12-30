@@ -1,9 +1,38 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
 import { findEvIndex } from '../utils/mapEvents.js';
+import { lookupForWindow } from '../utils/locationSheet.js';
 import { keepsSelectionOverAsk } from '../utils/mapViewHelpers.js';
 import { askPlaceName } from '../utils/mapAsk.js';
+
+/**
+ * Whether the briefing served this place a slot in a window ({@code askWindowOf}'s facts; a night has none, and a travel
+ * day's does not count, as the server drops it).
+ */
+function hasSlot(slotIndex, place, window) {
+  return window != null && !window.away && lookupForWindow(slotIndex, place.id, place.name, window.date, window.eventType) != null;
+}
+
+/**
+ * The place a question button may name (ask-question-buttons-plan.md B4): the last one opened in this map visit, kept
+ * when the selection is cleared by any route, replaced when another place opens, dropped when the map view closes. It is
+ * resolved against the list on every render, so a place that has left it (disabled, renamed) is none, and so is one the
+ * briefing serves no slot. Both slot answers go up: only the provider knows whether the reader has removed the window
+ * chip, so it picks which applies ({@code useAskRequestContext}).
+ *
+ * @returns {{name: ?string, inWindow: boolean, inAny: boolean}} primitives, to key the publication on
+ */
+function useNamedPlace({ mapScreen, selectedLocationName, locations, slotIndex, mapEvents, window }) {
+  const [opened, setOpened] = useState(null);
+  const viewOpen = mapScreen?.open ?? true;
+  const next = viewOpen ? (selectedLocationName ?? opened) : null;
+  if (next !== opened) setOpened(next);
+  const place = next === null ? undefined : locations.find((l) => l.name === next && l.enabled !== false);
+  const inWindow = place != null && hasSlot(slotIndex, place, window);
+  const inAny = place != null && mapEvents.some((row) => hasSlot(slotIndex, place, askWindowOf(row)));
+  return { name: inWindow || inAny ? place.name : null, inWindow, inAny };
+}
 
 /**
  * Ask PhotoCast's side of the map: the newest choice and what a question asked from here carries. Call it below the
@@ -16,6 +45,7 @@ import { askPlaceName } from '../utils/mapAsk.js';
  */
 export function useMapAsk({
   askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
+  selectedLocationName, locations, slotIndex,
 }) {
   /** The last `askWindow` nonce this map applied — see {@link followAskChoice}. */
   const appliedAskNonceRef = useRef(null);
@@ -57,6 +87,10 @@ export function useMapAsk({
   const askScoped = Boolean(heat?.hasHome) && heatArea;
   const askAreaLabel = heat?.areaLabel ?? null;
   const askAreaKey = regionsInScope.join('\u0000');
+  const { name: placeName, inWindow: placeInWindow, inAny: placeInAny } = useNamedPlace({
+    mapScreen, selectedLocationName, locations, slotIndex, mapEvents, window: askWindowFacts,
+  });
+  const askWindowKey = JSON.stringify(askWindowFacts);
   useEffect(() => {
     if (!onAskContext) return;
     onAskContext({
@@ -65,11 +99,12 @@ export function useMapAsk({
       areaNames: askAreaKey === '' ? [] : askAreaKey.split('\u0000'),
       areaLabel: askAreaLabel,
       window: askWindowFacts,
+      ...(placeName === null ? {} : { place: { name: placeName, inWindow: placeInWindow, inAny: placeInAny } }),
     });
-    // `askWindowFacts` is a fresh object each render; its three fields are the key.
+    // `askWindowFacts` is a fresh object each render; its text is the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onAskContext, askFocusRegion, askScoped, askAreaKey, askAreaLabel,
-    askWindowFacts?.date, askWindowFacts?.eventType, askWindowFacts?.label]);
+    askWindowKey, placeName, placeInWindow, placeInAny]);
   return { askSuperseded, askRowFound, appliedAskNonceRef, lastAskNonceRef, tappedOverAskNonceRef };
 }
 

@@ -341,7 +341,7 @@ export default function LocationListPane({
   }
 
   return (
-    <div className="@container flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="locations-list-pane">
+    <div className="@container flex flex-col gap-4 p-4 phone:px-[14px] phone:py-3" data-testid="locations-list-pane">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink">
           Locations
@@ -351,7 +351,7 @@ export default function LocationListPane({
         </h2>
         <button
           type="button"
-          className="btn-secondary shrink-0 text-xs max-[639px]:min-h-11"
+          className="btn-secondary shrink-0 text-xs phone:min-h-11"
           onClick={onAdd}
           data-testid="add-location-btn"
         >

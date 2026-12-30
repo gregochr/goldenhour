@@ -1,7 +1,8 @@
 /**
  * The places the Map hands the List (mapview-split-plan.md section 5, step M0): the scope segment, then the door's
- * named-spot lens, the dark-sky filter and, under a drive tier, a measured drive; and the places inside a picked-out
- * warning. No other suite pressed the List with any of these on.
+ * named-spot lens and the dark-sky filter; and the places inside a picked-out warning. The drive tier does not narrow
+ * this set: the List gates on reach itself, so a place with no drive time yet stays. No other suite pressed the List
+ * with any of these on.
  *
  * <p>What breaks if these fail: the list names places the map is not showing, or cannot put a warning's places first.
  */
@@ -39,14 +40,18 @@ describe('the places the Map hands the List', () => {
     expect(keysOf(pressList())).toEqual(['#1', '#3']);
   });
 
-  it('leave out a place with no measured drive under a drive tier, and name the tier', async () => {
-    const reachById = new Map([[1, { driveMinutes: 30 }], [3, { driveMinutes: 80 }]]);
+  it('keep a place whose drive is still pending under a drive tier, and name the tier', async () => {
+    const reachById = new Map([
+      [1, { driveMinutes: 30 }],
+      [2, { driveMinutes: null, driveStatus: 'PENDING' }],
+      [3, { driveMinutes: 80 }],
+    ]);
     await renderMap({ reachById });
     fireEvent.click(screen.getByTestId('wf-filters-chip'));
     fireEvent.click(screen.getByTestId('drive-time-filter-45'));
     const request = pressList();
-    // 80 minutes is over the tier but stays: the list's own control can loosen it. No drive at all does not.
-    expect(keysOf(request)).toEqual(['#1', '#3']);
+    // 80 minutes is over the tier but stays: the list's own control can loosen it. So does a drive not measured yet.
+    expect(keysOf(request)).toEqual(['#1', '#2', '#3']);
     expect(request.tierId).toBe('45');
   });
 

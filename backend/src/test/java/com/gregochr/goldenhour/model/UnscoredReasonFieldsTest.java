@@ -124,7 +124,7 @@ class UnscoredReasonFieldsTest {
     void regionChangeableIsNonNullAndCarried() throws Exception {
         BriefingRegion undecided = new BriefingRegion("North East", Verdict.GO, "s", List.of(), List.of(), 10.0, 9.0,
                 3.0, 1, null, null, DisplayVerdict.AWAITING, 0, "Undecided, not rated yet", null, null, null, null,
-                null, null, CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE);
+                null, null, CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE, null, null);
 
         assertThat(mapper.readTree(mapper.writeValueAsString(undecided)).get("changeable").asBoolean()).isTrue();
         assertThat(mapper.readTree(mapper.writeValueAsString(blankedRegion(null))).has("changeable")).isFalse();

@@ -30,64 +30,36 @@
  * <h2>An unrated spot fails the floor</h2>
  *
  * <p>Unchanged from §5f, and deliberately not symmetrical with reach's rule that an unknown drive
- * time passes every tier. "4★ and up" is a claim about what was measured, and an unknown does not
+ * time passes every tier. "Worth it" is a claim about what was measured, and an unknown does not
  * meet it. Written as an explicit null test rather than {@code (rating ?? 0) >= min}, because that
  * coercion is the one §5e caught rendering {@code ☆☆☆☆☆} for an unrated spot.
  */
+import { FLOORS, floorLabel, normaliseFloor } from './ratingFace.js';
+import { filterRankOf } from './standDown.js';
 
 /** The floor that floors nothing. Its own id, so a stored value can name it. */
 export const ANY_RATING_ID = 'any';
 
-/** The projector's own ceiling. A floor at the ceiling is "exactly this", not "this and up". */
-const MAX_RATING = 5;
-
 /**
- * Every floor this product speaks, loosest first.
+ * The id a stored or requested floor stands for: the star filters offer three (verdict-words-plan.md R11), so a 1 or 2
+ * is Any, a 3 "Maybe and up" and a 4 or 5 "Worth it".
  *
- * <p>Whole stars, because {@code bestRating} and {@code claudeRating} are integers in 1–5 and a 3.5
- * floor could only ever behave as 4.
- *
- * <p>The top step reads {@code 5★} and not {@code 5★+}: there is no sixth star, and a {@code +} on
- * the ceiling asserts a range that does not exist.
+ * @param {number|string} floor a minimum rating, 1 to 5
+ * @returns {string} {@code 'any'}, {@code '3'} or {@code '4'}
  */
-export const RATING_FLOORS = [{ id: ANY_RATING_ID, min: null, label: 'Any rating' }].concat(
-  [3, 4, MAX_RATING].map((min) => ({
-    id: String(min),
-    min,
-    label: min === MAX_RATING ? `${min}★` : `${min}★+`,
-  })),
-);
-
-/**
- * The floors the page-wide bar offers — everything but the ceiling.
- *
- * <p>The handoff's reason, kept because it is a fact about the data rather than about the layout:
- * "5★ nights are scarce enough that it would usually return nothing", and a page-wide control that
- * usually empties the rendered windows at once is a control nobody presses twice. The <em>sheet</em> keeps
- * the 5★ step: one window's full list is exactly where "show me only the best" is a real question,
- * and it is a browsing choice that dies with the dialog rather than a stored preference.
- *
- * <p>So the bar can never store a floor it could not then draw a pressed chip for — see
- * {@link readStoredRatingFloorId}, which rejects one.
- */
-export const LENS_RATING_FLOORS = RATING_FLOORS.filter((floor) => floor.min !== MAX_RATING);
-
-/** The floor for an id, over the whole vocabulary, or null when nothing matches. */
-export function ratingFloorById(id) {
-  return RATING_FLOORS.find((floor) => floor.id === id) || null;
+export function floorIdFor(floor) {
+  const normal = normaliseFloor(Number(floor));
+  return normal === FLOORS[0] ? ANY_RATING_ID : String(normal);
 }
 
-/**
- * The floor for an id, restricted to what the bar offers — null for {@code '5'} as well as for
- * nonsense.
- *
- * <p>Separate from {@link ratingFloorById} because the two answer different questions and the wider
- * one is the wrong guard for a stored value: {@code '5'} is a perfectly good floor in the drill-down
- * and is one the bar cannot draw a pressed chip for. Writing it would leave the page filtered by a
- * control that looks untouched.
- */
-export function lensRatingFloorById(id) {
-  return LENS_RATING_FLOORS.find((floor) => floor.id === id) || null;
+/** The three floors the bar and a window's full list offer, loosest first, in words: both list sunrises and sunsets. */
+export const RATING_FLOORS = FLOORS.map((floor) => ({
+  id: floorIdFor(floor), min: floor === FLOORS[0] ? null : floor, label: floorLabel(floor, true),
+}));
+
+/** The floor for an id, or null when nothing matches. */
+export function ratingFloorById(id) {
+  return RATING_FLOORS.find((floor) => floor.id === id) || null;
 }
 
 /**
@@ -101,32 +73,28 @@ export function lensRatingFloorById(id) {
  * every other write in the app.
  *
  * <p><b>No day stamp, and that is the difference from reach.</b> "How far will I drive tonight" is a
- * judgement about one evening; "I only care about 4★ and up" is taste, and re-asking it every
+ * judgement about one evening; "I only care about Worth it" is taste, and re-asking it every
  * morning would be the same nagging a per-day reach avoids in the other direction.
  *
  * <p>The key is unchanged from the sheet-owned floor it replaces, and that is deliberate: the value
- * means the same thing it always did. The one shape it can no longer hold is {@code '5'}, which the
- * sheet could write and the bar cannot draw — see below.
+ * means the same thing it always did.
  */
 export const PLAN_RATING_KEY = 'photocast.planRating';
 
 /**
- * The stored floor id, or null when there is none this bar can act on.
+ * The stored floor's id, or null when there is none to act on: no key, unparseable JSON, or a value that is neither
+ * 'any' nor a rating. A floor stored by an earlier build ('5' was one) reads as the floor it now stands for.
  *
- * <p>Null covers no key, unparseable JSON, a missing field, an id no build has, <b>and a
- * {@code '5'} left behind by the sheet-owned floor this replaces</b>. All five mean the same thing
- * to the caller: no floor. The last is the only migration this move needs, and it degrades in the
- * safe direction — a reader who had pinned the old sheet to 5★ gets an unfiltered page rather than
- * six empty windows above a bar with no chip pressed.
- *
- * @returns {?string} a floor id the bar offers, or null
+ * @returns {?string} an id of {@link RATING_FLOORS}, or null
  */
 export function readStoredRatingFloorId() {
   try {
     const raw = localStorage.getItem(PLAN_RATING_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return lensRatingFloorById(parsed?.rating) ? parsed.rating : null;
+    const stored = JSON.parse(raw)?.rating;
+    if (stored === ANY_RATING_ID) return stored;
+    const floor = Number(stored);
+    return Number.isInteger(floor) && floor >= 1 && floor <= 5 ? floorIdFor(floor) : null;
   } catch {
     return null;
   }
@@ -152,12 +120,15 @@ export function writeStoredRatingFloorId(floorId) {
  * comment for why that is the opposite of {@code gateSpotsByReach}'s rule and meant to be.
  *
  * @param {Array} spots ordered descriptors from {@code buildWindowSpots}
- * @param {?number} minRating the active floor's threshold, or null for "Any rating"
+ * @param {?number} minRating the active floor's threshold, or null for "Any"
  * @returns {Array} the spots that pass, in the order they arrived
  */
 export function gateSpotsByRating(spots, minRating) {
   if (minRating == null) return spots;
-  return spots.filter((spot) => spot.rating != null && spot.rating >= minRating);
+  return spots.filter((spot) => {
+    const rank = filterRankOf(spot.rating, spot.ruledOut);
+    return rank != null && rank >= minRating;
+  });
 }
 
 /*
@@ -166,5 +137,5 @@ export function gateSpotsByRating(spots, minRating) {
  * not necessarily a step that puts anything on screen, and a button that loosens the lens and
  * leaves the card empty is the demo control §6 bans, arriving by a slightly longer route.
  * `planConflicts.js` walks each ladder until a step actually passes, which is why it needs
- * `LENS_RATING_FLOORS` and `REACH_TIERS` rather than a next-step helper.
+ * `RATING_FLOORS` and `REACH_TIERS` rather than a next-step helper.
  */

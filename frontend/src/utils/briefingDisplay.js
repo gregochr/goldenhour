@@ -103,13 +103,13 @@ const SUNRISE_ELAPSED_BY_HOUR = 12;
  * sun rose at 04:15, so between dawn and noon an elapsed sunrise still counts as current. That is
  * the safe way round, and the backend field removes the guesswork entirely once a payload carries it.
  */
-function isUndatedEventPast(dateStr, targetType) {
+function isUndatedEventPast(dateStr, targetType, now) {
   if (!dateStr) return false;
   // `mapDates`' own UK calendar reads, on the app clock (an admin's rewind included).
-  const today = ukDateStr();
+  const today = ukDateStr(now);
   if (dateStr < today) return true;
   if (dateStr > today) return false;
-  return targetType === 'SUNRISE' && ukHour() >= SUNRISE_ELAPSED_BY_HOUR;
+  return targetType === 'SUNRISE' && ukHour(now) >= SUNRISE_ELAPSED_BY_HOUR;
 }
 
 /**
@@ -125,12 +125,13 @@ function isUndatedEventPast(dateStr, targetType) {
  * @param {{ regions?: Array, unregioned?: Array, solarEventTime?: string, targetType?: string }} es
  *        event summary
  * @param {string} [dateStr] ISO date (YYYY-MM-DD) of the day this summary belongs to
+ * @param {Date} [now] the instant to judge from; defaults to the app clock
  * @returns {boolean}
  */
-export function isEventPast(es, dateStr = null) {
+export function isEventPast(es, dateStr = null, now = appNow()) {
   const t = getEventTime(es);
-  if (!t) return isUndatedEventPast(dateStr, es?.targetType);
-  return isEventTimePast(t);
+  if (!t) return isUndatedEventPast(dateStr, es?.targetType, now);
+  return isEventTimePast(t, now);
 }
 
 /**
@@ -145,9 +146,10 @@ export function isEventPast(es, dateStr = null) {
  * happened THEN is not retired here because it has happened NOW.
  *
  * @param {?string} eventTime an ISO UTC-naive instant (no zone suffix), or null
+ * @param {Date} [now] the instant to judge from; defaults to the app clock
  * @returns {boolean}
  */
-export function isEventTimePast(eventTime) {
+export function isEventTimePast(eventTime, now = appNow()) {
   if (!eventTime) return false;
-  return new Date(eventTime + 'Z').getTime() + AFTERGLOW_MS < appNow().getTime();
+  return new Date(eventTime + 'Z').getTime() + AFTERGLOW_MS < now.getTime();
 }

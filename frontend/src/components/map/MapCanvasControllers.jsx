@@ -150,6 +150,8 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         placePanelOpen={placePanelOpen}
         onTakeView={camera.stampViewTaken}
         panelWouldDock={camera.panelWouldDock}
+        chromeNonce={camera.chromeTlNonce}
+        placeSelected={camera.placeSelected}
       />
       {/* Ask PhotoCast's camera (F3): fits the picks once per answer and flies to a chosen one.
           `active` is the pane's own "is this on screen with nothing modal over it"
@@ -162,6 +164,7 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         selection={camera.askSelection}
         inset={camera.askInset}
         placeCover={camera.placeCover}
+        placeSelected={camera.placeSelected}
         onOwnMove={camera.stampAskMove}
         onTakeView={camera.stampViewTaken}
         doorNonce={camera.doorNonce}
@@ -181,6 +184,8 @@ CameraControllers.propTypes = {
     panelWouldDock: PropTypes.bool,
     askPanelRoom: PropTypes.func,
     fitBoundsTarget: PropTypes.any,
+    chromeTlNonce: PropTypes.any,
+    placeSelected: PropTypes.bool,
     paneVisible: PropTypes.bool,
     askAnswerId: PropTypes.any,
     askPickSpots: PropTypes.any,

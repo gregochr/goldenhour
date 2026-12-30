@@ -227,7 +227,7 @@ describe('the "no clear pick" line', () => {
       reachMeasured: true,
       reachLimitMinutes: 45,
       hotRegionName: REGION,
-      topMeanRating: 3.5,
+      verdictMean: 3.5,
     });
     expect(line.value).toBe('no clear pick');
   });
@@ -277,9 +277,9 @@ describe('the search figure', () => {
     expect(unmeasured).not.toMatch(/within reach/);
   });
 
-  it('prints the surviving pick\'s star after a skip', () => {
+  it('carries the surviving pick\'s rating after a skip', () => {
     const desc = descriptorOf(cardOf([CAW_GAP, slot(2, 'Hotbank', 3)]));
-    expect(figureOf(desc, REACH).value).toBe('3★');
+    expect(figureOf(desc, REACH).rating).toBe(3);
   });
 
   it('has no figure when nothing is rated and nothing was withheld', () => {

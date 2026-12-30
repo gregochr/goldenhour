@@ -4,6 +4,8 @@ import Modal from './shared/Modal.jsx';
 import FavouriteToggle, { FavouriteUpsell, useFavouriteUpsell } from './shared/FavouriteToggle.jsx';
 import { buildAreaSheet } from '../utils/areaFind.js';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
+import MarkedRating from './shared/MarkedRating.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 import Facts from './shared/Facts.jsx';
 
@@ -122,11 +124,13 @@ function AreaSpotRow({ row, onOpenSpot = null }) {
             />
           </span>
         </span>
-        <span data-testid="area-sheet-spot-figure" className="shrink-0 text-right tabular-nums text-xs text-ink">
+        <span data-testid="area-sheet-spot-figure" className="max-w-[55%] shrink-0 text-right tabular-nums text-xs text-ink">
           {/* The words a row reads as: its own best window, or the honest reason there is none. */}
           {row.gated && 'Outside your picks'}
-          {!row.gated && row.top && `${row.top.rating}★ ${row.top.label}`}
-          {!row.gated && !row.top && <span className="text-ink-3">Not rated</span>}
+          {!row.gated && row.top && <>{`${row.top.label}, `}<MarkedRating rating={row.top.rating} /></>}
+          {!row.gated && !row.top && (
+            <span className="text-ink-3">{row.ruledOut ? VERDICT_WORDS.STAND_DOWN : 'Not rated'}</span>
+          )}
         </span>
       </Row>
     </li>
@@ -141,6 +145,7 @@ AreaSpotRow.propTypes = {
       regionName: PropTypes.string,
     }).isRequired,
     gated: PropTypes.bool,
+    ruledOut: PropTypes.bool,
     top: PropTypes.shape({ rating: PropTypes.number, label: PropTypes.string }),
     drive: PropTypes.number,
   }).isRequired,

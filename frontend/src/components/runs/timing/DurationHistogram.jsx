@@ -4,7 +4,7 @@ import { typeStyle } from '../../../utils/runsDay.js';
 import { formatSeconds } from '../../../utils/runsView.js';
 import { durationTickStep, histogram, kdeCurve, niceScale } from '../../../utils/runsTiming.js';
 
-const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 phone:px-3';
 const VIEW_W_FALLBACK = 800;
 const HEIGHT = 230;
 const LEFT = 32;

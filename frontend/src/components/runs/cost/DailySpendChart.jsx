@@ -16,7 +16,7 @@ import { axisLabel, dateAxis } from '../../../utils/costAxis.js';
 import { useIsMobile } from '../../../hooks/useIsMobile.js';
 import { formatDay, formatDayMonth } from '../../../utils/travelDays.js';
 
-const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 phone:px-3';
 // The drawing space. The viewBox is as wide as the card in pixels (measured), so the text stays real pixels.
 const VIEW_W_FALLBACK = 800;
 const HEIGHT = 260;

@@ -64,7 +64,7 @@ jobs:
       # The paid jobs run only on a manual run or when the run-prompt-regression label is added.
       paid: ${{ steps.paths.outputs.paid }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The three-dot diff needs the merge base, which a shallow clone does not have.
           fetch-depth: 0
@@ -150,7 +150,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -160,7 +160,7 @@ jobs:
         run: echo "STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -208,7 +208,7 @@ jobs:
 
       - name: Upload surefire reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prompt-regression-sky-surefire-reports
           path: backend/target/surefire-reports/
@@ -223,7 +223,7 @@ jobs:
 
       - name: Upload usage
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prompt-regression-usage-sky-${{ github.run_attempt }}
           path: backend/target/prompt-regression-usage-sky.json
@@ -254,7 +254,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -264,7 +264,7 @@ jobs:
         run: echo "STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -302,7 +302,7 @@ jobs:
 
       - name: Upload surefire reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prompt-regression-ask-surefire-reports
           path: backend/target/surefire-reports/
@@ -317,7 +317,7 @@ jobs:
 
       - name: Upload usage
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prompt-regression-usage-ask-${{ github.run_attempt }}
           path: backend/target/prompt-regression-usage-ask.json

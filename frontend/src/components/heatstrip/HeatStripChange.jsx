@@ -32,7 +32,7 @@ export default function HeatStripChange({ movers, runAge }) {
               before the run age, and a 25-character region name (the arm's own
               "Northumberland & Tyneside") put ~328px of unbreakable text into a 315px line at
               375px. That is a horizontal page scroller, which is exactly what `.wf-hstrip`'s
-              own comment says this surface exists not to be. Only `label ▲0.6` may not break.
+              own comment says this surface exists not to be. Only `label improving` may not break.
 
               The clauses are set apart by a real space (so the paragraph can wrap between them), with a comma for the ear: screen readers
               pause on a comma, so without it the clauses fuse into one run-on — this file's own
@@ -43,18 +43,8 @@ export default function HeatStripChange({ movers, runAge }) {
           <span className="wf-hstrip-chg">
             {mover.label}
             {' '}
-            {/* The glyph carries the direction visually and is unreadable aloud, so it is
-                hidden and the words beside it say the same thing — the treatment the region
-                band's direction dots already use. */}
-            <b
-              data-testid="wf-heat-change-mark"
-              data-tone={mover.chip.tone}
-              aria-hidden="true"
-            >
-              {mover.chip.mark}
-            </b>
+            <b data-testid="wf-heat-change-mark" data-tone={mover.chip.tone}>{mover.chip.word}</b>
           </span>
-          <span className="sr-only">{` ${mover.chip.shortSpoken}`}</span>
           {` in ${mover.regionName}`}
         </span>
       ))}
@@ -69,8 +59,7 @@ HeatStripChange.propTypes = {
     regionName: PropTypes.string,
     chip: PropTypes.shape({
       tone: PropTypes.string,
-      mark: PropTypes.string,
-      shortSpoken: PropTypes.string,
+      word: PropTypes.string,
     }).isRequired,
   })).isRequired,
   runAge: PropTypes.string,

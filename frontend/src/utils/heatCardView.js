@@ -1,4 +1,6 @@
-import { BLANKED_REASON_WORDS, formatRegionMean } from './windowFirstCards.js';
+import { BLANKED_REASON_WORDS } from './windowFirstCards.js';
+import { areaLabel } from './heatAreaLabel.js';
+import { worthItCount } from './verdictWords.js';
 import { chipClock } from './windowFirstTopics.js';
 import { stoodPhrase } from './mapStandDown.js';
 import { clearLineSpoken, skyPhrase } from './skyCondition.js';
@@ -29,7 +31,7 @@ export const VERDICT_WORD_TONE = {
  * The colour token for a served verdict word.
  *
  * <p>⚠️ <b>A lookup on the served tier alone, never a threshold and never the star.</b> A card can truthfully read
- * "Poor, best spot 4★", the star describes a place that may be out of reach, and Lite never receives it: the star
+ * "Poor" while holding a highly rated spot; that rating describes a place that may be out of reach, and Lite never receives it: it
  * never lifts or lowers a tier's colour.
  *
  * @param {?string} verdict the served {@code DisplayVerdict}, or null for an away card
@@ -40,10 +42,33 @@ export function verdictWordTone(verdict) {
 }
 
 /**
- * The reason note a window nothing was scored in prints in the region mean's own slot (H4,
+ * How strong the card's word is, "23 of 38 places in Northumberland" or "8 of 38 worth it in Northumberland": in full
+ * (also the spoken form), with the region's short name, and as the "23/38" a narrow card prints. The short form names
+ * no region, so it is printed only beside "Worth it" and only where the best place under it is in the region counted.
+ * Shown only beside a word that has a printable mean behind it (plan-card-verdict-honesty-plan.md H1): a triage
+ * fallback, an unrated window and an away cell say nothing.
+ *
+ * @param {object} card the thumbnail descriptor
+ * @param {boolean} rated whether the word has ratings behind it
+ * @returns {?{full: string, brief: string, short: ?string}} the count, or null
+ */
+function strengthOf(card, rated) {
+  const { worthItCount: count, placeCount: total, countRegion: region } = card;
+  if (!rated || count == null || total == null || !region) return null;
+  const worthIt = card.verdict === 'WORTH_IT';
+  const bestElsewhere = card.bestReach?.regionName != null && card.bestReach.regionName !== region;
+  return {
+    full: worthItCount(count, total, worthIt, region),
+    brief: worthItCount(count, total, worthIt, areaLabel(region, true)),
+    short: worthIt && !bestElsewhere ? `${count}/${total}` : null,
+  };
+}
+
+/**
+ * The reason note a window nothing was scored in prints in the count's own slot (H4,
  * unscored-reason-card-plan.md), and the words the accessible name says for it.
  *
- * <p>The mean is null there, never both; an away card prints no note. The reason is a served enum
+ * <p>There is no mean there, never both; an away card prints no note. The reason is a served enum
  * looked up in one table.
  *
  * <p>WCAG 2.5.3: the visible word must sit inside the accessible name. "unsettled" and "fog" already
@@ -51,11 +76,11 @@ export function verdictWordTone(verdict) {
  * the label.
  *
  * @param {object} card the thumbnail descriptor
- * @param {?string} regionMean the formatted region mean, or null
+ * @param {boolean} rated whether the word has ratings behind it
  * @returns {{blankedWords: ?object, blankedNote: boolean, blankedSpoken: ?string}} the note
  */
-function blankedView(card, regionMean) {
-  const blankedWords = card.away || regionMean ? null : (BLANKED_REASON_WORDS[card.blankedReason] ?? null);
+function blankedView(card, rated) {
+  const blankedWords = card.away || rated ? null : (BLANKED_REASON_WORDS[card.blankedReason] ?? null);
   const blankedSpoken = blankedWords && !blankedWords.spoken.toLowerCase().includes(blankedWords.visible)
     ? `${blankedWords.spoken}, ${blankedWords.visible}`
     : blankedWords?.spoken;
@@ -77,8 +102,8 @@ function stoodView(card, ctx) {
     ?.length ?? 0) > 0;
   const notScoredWords = stoodHere.length === 0 ? 'not scored'
     : (stoodUnrated
-      ? 'some places stood down by the weather — none rated yet'
-      : 'stood down by the weather — no place rated');
+      ? 'some ruled out, none rated yet'
+      : 'ruled out by the weather — no place rated');
   return { stoodHere, stoodUnrated, notScoredWords };
 }
 
@@ -154,7 +179,7 @@ function leadClauses(card, view) {
     // "Not scored" is display:none beside a reason note (index.css), so the note's label stands for it.
     view.blankedNote && card.verdict === 'AWAITING' ? null : card.verdictLabel]
     .concat(view.blankedNote ? [view.blankedSpoken] : [])
-    .concat(view.regionMean ? [`${view.regionMean} star average`] : [])
+    .concat(view.strength ? [view.strength.full] : [])
     .filter(Boolean);
 }
 
@@ -294,10 +319,9 @@ export function heatCardView(card, ctx, solo) {
   // Ask's pick lands here — only on a card that is a control: an away cell is a read-out and a
   // highlight on it would promise a window nobody forecast.
   const askRank = card.away ? null : (ctx.highlightKeys?.get(card.key) ?? null);
-  // The region mean behind the verdict word (plan-card-verdict-honesty-plan.md H1). Null — a
-  // triage-fallback verdict, an unrated window, an away cell — is SILENCE in both the face and the
-  // sentence: no mean standing behind a word is itself the disclosure that no rating does.
-  const regionMean = card.away ? null : formatRegionMean(card.verdictMean);
+  // Whether ratings stand behind the verdict word: no mean behind a word is itself the disclosure that none do,
+  // so neither the face nor the sentence says how strong it is.
+  const rated = !card.away && card.verdictMean != null;
   // The week's best window, as This week's bar names it (`weekBestOf`, served): the one card that wears the ring.
   const bestWeek = !card.away && ctx.bestWindow != null
     && ctx.bestWindow.date === card.date && ctx.bestWindow.eventType === card.targetType;
@@ -308,11 +332,11 @@ export function heatCardView(card, ctx, solo) {
     askRank,
     facts: ctx.derived.get(card.key),
     poolTotal: (card.pool || []).length,
-    regionMean,
+    strength: strengthOf(card, rated),
     shaped: ctx.shaped,
     warningsHere,
     cardWarningNames: warningsHere.map(warningName).filter(Boolean),
-    ...blankedView(card, regionMean),
+    ...blankedView(card, rated),
     ...stoodView(card, ctx),
   };
   const view = { ...part, ...bestView(card, ctx, part) };

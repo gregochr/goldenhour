@@ -3,16 +3,16 @@ import PropTypes from 'prop-types';
 import GuideLink from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 import {
-  AuroraCurtain, AuroraGlyph, AuroraToggle, MODEL_SHAPE, Stars,
+  AuroraCurtain, AuroraGlyph, AuroraToggle, BestRating, MODEL_SHAPE,
 } from './AuroraBannerParts.jsx';
 import {
   activationProps, ctaText, rootClassName, rootVars, stripDetail, stripHeadline,
 } from '../utils/auroraBannerModel.js';
 
 /**
- * The strip's second line: Kp, then the best site (name that ellipsises, rating that never does) or
- * the one text run, or nothing when there is none of them. A plain function returning an element,
- * never a component.
+ * The strip's second line: Kp, then the best site (name that ellipsises, rating that never does; where the line is
+ * too narrow for both, its word is spoken but not drawn, unless it is Poor) or the one text run, or nothing when there
+ * is none of them. A plain function returning an element, never a component.
  *
  * @param {object} m the presentation model
  * @returns {?React.ReactElement|false|null}
@@ -37,8 +37,9 @@ function stripSecondLine(m) {
           )}
           <span className="wf-aurora-keep">best </span>
           <span className="wf-aurora-strip-name">{m.best.name}</span>
+          <span className="sr-only">,</span>
           <span className="wf-aurora-keep"> </span>
-          <Stars n={m.best.stars} />
+          <BestRating rating={m.best.stars} />
         </>
       ) : (
         <>

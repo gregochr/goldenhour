@@ -1,7 +1,11 @@
 import { SKY_SUBJECT_TYPES, locationTypeLabel } from './locationTypes.js';
 import { gateSpotsByReach, tierById } from './reachLens.js';
-import { ANY_RATING_ID, RATING_FLOORS, gateSpotsByRating, ratingFloorById } from './ratingLens.js';
+import {
+  ANY_RATING_ID, RATING_FLOORS, floorIdFor, gateSpotsByRating, ratingFloorById,
+} from './ratingLens.js';
 import { compareSpots } from './windowFirstSpots.js';
+import { heatSpotKey } from './heatSpots.js';
+import { filterRankOf } from './standDown.js';
 
 /**
  * The drill-down's browsing filters — the rating floor, the location type, and what they may say.
@@ -41,24 +45,29 @@ import { compareSpots } from './windowFirstSpots.js';
  * deliberately so — the reasoning now lives beside the gate, in {@code ratingLens.js}.
  */
 
-/** Re-exported so the sheet and its tests keep one import for the axis they filter on. */
-export { ANY_RATING_ID, RATING_FLOORS, ratingFloorById };
+/**
+ * Re-exported so the sheet and its tests keep one import for the axis they filter on. The sheet opens on the floor its
+ * opener holds, the bar's or the Map's, through {@code floorIdFor}.
+ */
+export { ANY_RATING_ID, RATING_FLOORS, floorIdFor, ratingFloorById };
 
 /**
- * The floor for an id as this sheet browses it: the vocabulary's own, plus the Map's two loosest stars.
+ * A window card's spots as a list may show them. A list opened from the Map holds the rated places and the ones the
+ * weather ruled out (which carry no rating and read Poor), since the Map draws no unrated place under its loosest
+ * floor.
  *
- * <p>The Map keeps a minimum of 1 to 5 stars (glance-to-map-plan.md G1) and opens this sheet on it, but the sheet's
- * vocabulary has no 1★ or 2★ step, so an id of {@code '1'} or {@code '2'} would read as "no floor" and list spots the
- * Map hides. Those two resolve here to exactly that floor; the sheet offers no chip for them, so none shows pressed,
- * and choosing any chip replaces it. Anything else is {@link ratingFloorById}'s.
- *
- * @param {?string} id
- * @returns {?{id: string, min: ?number, label: string}}
+ * @param {object} card the window card, carrying {@code allSpots}
+ * @param {boolean} ratedOnly
+ * @param {?Set<string>} [ruledOutKeys] the Map's ruled-out places, as {@code heatSpotKey}s
  */
-export function browseFloorById(id) {
-  const own = ratingFloorById(id);
-  if (own) return own;
-  return id === '1' || id === '2' ? { id, min: Number(id), label: `${id}★+` } : null;
+export function listedSpots(card, ratedOnly, ruledOutKeys = null) {
+  const all = card.allSpots || [];
+  const spots = ruledOutKeys?.size > 0
+    // The keys are the Map's answer when the list opened: a place rated since then shows its rating.
+    ? all.map((spot) => (spot.rating == null && ruledOutKeys.has(heatSpotKey({ id: spot.locationId, name: spot.locationName }))
+      ? { ...spot, ruledOut: true } : spot))
+    : all;
+  return ratedOnly ? spots.filter((spot) => filterRankOf(spot.rating, spot.ruledOut) != null) : spots;
 }
 
 /** The type option that filters nothing. */
@@ -124,7 +133,7 @@ export function typeOptionsFor(spots, typesByName) {
 }
 
 /**
- * Whether this window has anything for a rating floor to act on.
+ * Whether this window has anything for a rating floor to act on: a rating, or a place the weather ruled out.
  *
  * <p>The control's own render condition, and the gate's — they must be one predicate, or a stored
  * floor applies with no control on screen to undo it. See the module comment.
@@ -133,7 +142,7 @@ export function typeOptionsFor(spots, typesByName) {
  * @returns {boolean} true when at least one spot is rated
  */
 export function hasRatings(spots) {
-  return spots.some((spot) => spot.rating != null);
+  return spots.some((spot) => filterRankOf(spot.rating, spot.ruledOut) != null);
 }
 
 /**
@@ -162,7 +171,7 @@ export function browseSpots({
 
   // Paired with the control's own render condition on purpose — a floor that runs while its chip is
   // absent is a filter the reader cannot see, cannot explain and cannot take back.
-  const floor = hasRatings(spots) ? browseFloorById(ratingFloorId)?.min ?? null : null;
+  const floor = hasRatings(spots) ? ratingFloorById(ratingFloorId)?.min ?? null : null;
   kept = gateSpotsByRating(kept, floor);
 
   // Same pairing: `typeOptionsFor` returns nothing when there is no choice, and then nothing gates.
@@ -255,8 +264,8 @@ export function isWidened({
 }) {
   const limitMinutes = tierById(tierId)?.limitMinutes ?? null;
   const barLimit = tierById(barTierId)?.limitMinutes ?? null;
-  const barFloor = browseFloorById(barFloorId)?.min ?? null;
-  const floorMin = browseFloorById(ratingFloorId)?.min ?? null;
+  const barFloor = ratingFloorById(barFloorId)?.min ?? null;
+  const floorMin = ratingFloorById(ratingFloorId)?.min ?? null;
   return (limitMinutes ?? Infinity) > (barLimit ?? Infinity)
     || (floorMin ?? 0) < (barFloor ?? 0);
 }

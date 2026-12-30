@@ -8,7 +8,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -110,6 +112,30 @@ class PlaceMatchingTest {
         assertThat(PlaceMatching.statusReason(PlaceStatus.THIN_SAMPLE, region(true, null))).contains("Too few");
         assertThat(PlaceMatching.statusReason(PlaceStatus.BELOW_GAME_ON, region(true, null))).isNull();
         assertThat(PlaceMatching.statusReason(PlaceStatus.PICK, region(true, null))).isNull();
+    }
+
+    @Test
+    @DisplayName("the weather text stands only while every unrated row it covers was ruled out")
+    void ruledOutReason() {
+        Map<String, String> reasons = new LinkedHashMap<>();
+        PlaceMatching.addStatusReason(reasons, PlaceStatus.UNRATED, region(true, null), true);
+        assertThat(reasons).containsEntry("UNRATED", "Poor: ruled out by the weather, so not rated.");
+        PlaceMatching.addStatusReason(reasons, PlaceStatus.UNRATED, region(true, null), true);
+        assertThat(reasons).containsEntry("UNRATED", "Poor: ruled out by the weather, so not rated.");
+        PlaceMatching.addStatusReason(reasons, PlaceStatus.UNRATED, region(true, null), false);
+        assertThat(reasons).containsEntry("UNRATED", "Not rated for this window.");
+        PlaceMatching.addStatusReason(reasons, PlaceStatus.UNRATED, region(true, null), true);
+        assertThat(reasons).containsEntry("UNRATED", "Not rated for this window.");
+    }
+
+    @Test
+    @DisplayName("a ruled-out flag changes no other status, and a status with no text adds none")
+    void ruledOutOnlyOnUnrated() {
+        Map<String, String> reasons = new LinkedHashMap<>();
+        PlaceMatching.addStatusReason(reasons, PlaceStatus.THIN_SAMPLE, region(true, null), true);
+        assertThat(reasons.get("THIN_SAMPLE")).contains("Too few");
+        PlaceMatching.addStatusReason(reasons, PlaceStatus.PICK, region(true, null), true);
+        assertThat(reasons).doesNotContainKey("PICK");
     }
 
     @Test

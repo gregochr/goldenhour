@@ -88,7 +88,7 @@ function LiteSubRegions({ state, awaiting, counts, onChangePicks, onClearLock, c
       </div>
       <div className="flex flex-wrap gap-2">
         {!awaiting && (
-          <button type="button" className="btn-secondary text-xs max-[639px]:min-h-11" onClick={onChangePicks} data-testid="change-picks">
+          <button type="button" className="btn-secondary text-xs phone:min-h-11" onClick={onChangePicks} data-testid="change-picks">
             Change picks
           </button>
         )}
@@ -97,7 +97,7 @@ function LiteSubRegions({ state, awaiting, counts, onChangePicks, onClearLock, c
             type="button"
             // The button goes once the lock is cleared.
             ref={focusHandoff(landOnPanelTitle)}
-            className={`btn-secondary text-xs max-[639px]:min-h-11 ${busyClasses}`}
+            className={`btn-secondary text-xs phone:min-h-11 ${busyClasses}`}
             onClick={onClearLock}
             aria-disabled={clearingLock || undefined}
             data-testid="clear-lock"

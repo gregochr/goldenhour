@@ -28,7 +28,7 @@ export default function PlaceReason({
   if (!reason) return null;
   if (!pick) {
     return (
-      <p className="wf-callout-reason" data-testid="map-callout-reason">
+      <p className="wf-callout-reason" data-testid="map-callout-reason" data-cut-prose>
         <Kicker region={region} />
         {reason}
       </p>
@@ -38,6 +38,7 @@ export default function PlaceReason({
     <section
       className="wf-callout-bestbet"
       data-testid="map-callout-bestbet"
+      data-cut-prose
       aria-labelledby="wf-callout-bestbet-head"
     >
       <h3 id="wf-callout-bestbet-head" className="wf-callout-bestbet-head" data-testid="map-callout-bestbet-head">

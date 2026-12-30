@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import SkySymbol from '../../shared/SkySymbol.jsx';
 import TopicIcon from '../TopicIcon.jsx';
 import useForecastDetail from '../../../hooks/useForecastDetail.js';
-import { detailBadges, generatedFooter } from '../../../utils/forecastDetailFacts.js';
+import { checkedStamp, detailBadges } from '../../../utils/forecastDetailFacts.js';
 import { lightWindows } from '../../../utils/locationSheet.js';
 import { conditionsLine, forecastStamp, skyHeadline } from '../../../utils/placeCard.js';
 
@@ -76,15 +76,9 @@ ConditionsBox.propTypes = {
   badges: PropTypes.arrayOf(PropTypes.object).isRequired,
 };
 
-/** A stood-down window says why; every other one says when its score was made. */
-function stampOf({
-  forecast, detail, scoreEntry, isPro, rated,
-}) {
-  return forecast?.triageReason && !rated
-    // The figures above are the briefing slot's, so the row's run time dates its stand-down and nothing else: the
-    // wording names no model, and does not change when the detail lands.
-    ? generatedFooter(forecast, detail, false, isPro, true)
-    : forecastStamp(scoreEntry);
+/** A stood-down window says when it was checked; every other one says when its score was made. */
+function stampOf({ forecast, scoreEntry, rated }) {
+  return forecast?.triageReason && !rated ? checkedStamp(forecast) : forecastStamp(scoreEntry);
 }
 
 /**
@@ -99,7 +93,7 @@ function stampOf({
  * @param {string} props.eventType
  * @param {boolean} props.isPro
  * @param {boolean} props.rated whether the window shows a rating
- * @param {boolean} [props.tideStated] the Tide match subline is on the card, so the rising-tide badge is not repeated
+ * @param {boolean} [props.tideStated] the card states the tide in words, so the rising-tide badge is not repeated
  */
 export default function PlaceConditions({
   slot, forecast, scoreEntry, eventType, isPro, rated, tideStated = false,
@@ -110,7 +104,7 @@ export default function PlaceConditions({
   // One tide statement, not two: the storm surge badge is a different claim and stays.
   const badges = (forecast ? detailBadges(detail, { eventType, isPro }) : [])
     .filter((badge) => !(tideStated && badge.key === 'rising-tide'));
-  const stamp = stampOf({ forecast, detail, scoreEntry, isPro, rated });
+  const stamp = stampOf({ forecast, scoreEntry, rated });
   const boxed = Boolean(headline || line || badges.length > 0);
   if (!boxed && !stamp) return null;
   return (

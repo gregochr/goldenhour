@@ -7,7 +7,7 @@ import KvList from '../data/KvList.jsx';
 import { textButtonClass } from '../users/userFormClasses.js';
 import { locationsText, regionMeta } from '../../utils/regionAdmin.js';
 
-const ACTION_BUTTON = 'btn-secondary text-xs shrink-0 max-[639px]:min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
+const ACTION_BUTTON = 'btn-secondary text-xs shrink-0 phone:min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 
 /** A Details value with its own text button on the right (Rename, Edit). */
 function EditableValue({ children, actionLabel, onAction, testId }) {
@@ -87,7 +87,7 @@ function regionAction({ region, toggling, onToggle, hintId }) {
         </ActionRow>
         <a
           href={`#manage/locations?region=${region.id}`}
-          className="inline-flex min-h-9 items-center text-xs text-on underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+          className="inline-flex min-h-9 items-center text-xs text-on underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
           data-testid="region-show-locations"
         >
           Show them

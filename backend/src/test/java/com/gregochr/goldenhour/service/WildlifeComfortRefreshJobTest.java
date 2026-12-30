@@ -140,6 +140,23 @@ class WildlifeComfortRefreshJobTest {
     }
 
     @Test
+    @DisplayName("the job's Open-Meteo calls count to wildlife")
+    void callsCountToWildlife() {
+        stubJobRun(false);
+        LocationEntity hide = place(5L, "Low Barns", 54.65, -1.70, LocationType.WILDLIFE);
+        when(locationService.findAllEnabled()).thenReturn(List.of(hide));
+        List<OpenMeteoSource> seen = new java.util.ArrayList<>();
+        when(openMeteoClient.fetchForecastBriefingBatch(coordsOf(BARNS))).thenAnswer(call -> {
+            seen.add(OpenMeteoSource.current());
+            return List.of();
+        });
+
+        job.run(false);
+
+        assertThat(seen).containsExactly(OpenMeteoSource.WILDLIFE);
+    }
+
+    @Test
     @DisplayName("one hide: a single batched request, six replaced dates of twelve hours each")
     void oneHide_writesSixDatesOfTwelveHours() {
         stubJobRun(false);

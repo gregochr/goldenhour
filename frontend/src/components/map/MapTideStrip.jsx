@@ -19,7 +19,7 @@ export {
  * The Map tab's tide strip (`docs/engineering/tide-window-plan.md` T6,
  * `docs/design/tide-window/README.md` §2). Draws the day's tide curve with HIGH/MID/LOW ruled
  * across it, night shaded, sunrise and sunset marked, the light on the curve with its height, and a
- * footer naming what is dimmed on the map and when it comes good.
+ * footer counting the coastal spots that need different water and when they get it.
  *
  * <p><b>Renders {@code null} unless {@code model.visible}</b> (§5 #7: solar row ∧ served window
  * tide ∧ ≥ 1 coastal spot in the padded viewport) — not a mode, no toggle, the only control is

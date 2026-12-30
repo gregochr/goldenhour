@@ -19,8 +19,8 @@ describe('sheetCover', () => {
   });
 
   it('keeps the cap\'s floor on a short frame', () => {
-    expect(SHEET_FIRST_VIEW_MIN).toBe(300);
-    expect(sheetCover(454, 74)).toBe(74 + 300);
+    expect(SHEET_FIRST_VIEW_MIN).toBe(340);
+    expect(sheetCover(454, 74)).toBe(74 + 340);
   });
 
   it('is nothing for a frame with no height', () => {
@@ -60,6 +60,41 @@ describe('placeSheetPan', () => {
   it('takes no top chrome when none is measured', () => {
     expect(placeSheetPan({ point: { x: 100, y: 26 }, size, cover: 400 })).toBeNull();
     expect(placeSheetPan({ point: { x: 100, y: 25 }, size, cover: 400 })).not.toBeNull();
+  });
+});
+
+describe('placeSheetPan at the edges of the clear area', () => {
+  const size = { x: 390, y: 700 };
+  const pan = (point) => placeSheetPan({
+    point, size, cover: 400, top: 60,
+  });
+
+  it.each([
+    ['off the left', { x: 10, y: 180 }, [10 - 195, 0]],
+    ['just off the right', { x: 380, y: 180 }, [380 - 195, 0]],
+    ['under the sheet on the left edge', { x: 26, y: 600 }, [0, 420]],
+    ['under the sheet on the right edge', { x: 364, y: 600 }, [0, 420]],
+    ['under the sheet and off the left', { x: 10, y: 600 }, [10 - 195, 420]],
+  ])('pans a place %s', (_name, point, offset) => {
+    expect(pan(point)).toEqual(offset);
+  });
+});
+
+describe('newlyCovered at the edges of the frame', () => {
+  const at = (x, y, cover) => ({
+    x, y, width: 390, height: 700, cover,
+  });
+
+  it.each([
+    ['was off the left before', at(-1, 300, 300), at(100, 300, 450), false],
+    ['was off the right before', at(391, 300, 300), at(100, 300, 450), false],
+    ['was on the right edge', at(390, 300, 300), at(100, 300, 450), true],
+    ['was just clear of the old sheet', at(100, 374, 300), at(100, 374, 450), true],
+    ['was already just under the old sheet', at(100, 400, 300), at(100, 400, 450), false],
+    ['is now on the right edge', at(100, 300, 300), at(390, 300, 450), true],
+    ['is exactly on the new clear line', at(100, 224, 300), at(100, 224, 450), false],
+  ])('judges a place that %s', (_name, was, now, expected) => {
+    expect(newlyCovered(was, now)).toBe(expected);
   });
 });
 
@@ -104,5 +139,22 @@ describe('dragIntent', () => {
     expect(dragIntent(0)).toBeNull();
     expect(dragIntent(SHEET_DRAG_PX - 1)).toBeNull();
     expect(dragIntent(1 - SHEET_DRAG_PX)).toBeNull();
+  });
+});
+
+describe('placeSheetPan in a gap too small for the margins', () => {
+  const size = { x: 382, y: 500 };
+
+  it('centres the place between the top chrome and the sheet, and leaves it there', () => {
+    // The chrome ends at 143 and the sheet starts at 166: 23px, less than the two margins.
+    const args = { size, cover: 500 - 166, top: 143 };
+    expect(placeSheetPan({ ...args, point: { x: 100, y: 140 } })).toEqual([0, 140 - 154.5]);
+    expect(placeSheetPan({ ...args, point: { x: 100, y: 154.2 } })).toBeNull();
+  });
+
+  it('brings a place that is off to the side back to the middle', () => {
+    expect(placeSheetPan({
+      point: { x: 900, y: 154.5 }, size, cover: 334, top: 143,
+    })).toEqual([900 - 191, 0]);
   });
 });

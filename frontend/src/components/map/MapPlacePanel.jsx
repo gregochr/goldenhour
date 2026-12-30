@@ -91,7 +91,7 @@ export default function MapPlacePanel(props) {
       {/* The ring stays on the map whichever column the panel is in, and is keyed on the place so a new selection
           restarts its two pulses. */}
       {createPortal(
-        <SelectionRing key={locKey} point={point} className="wf-selmk wf-selmk--panel" />,
+        <SelectionRing key={locKey} map={map} point={point} className="wf-selmk wf-selmk--panel" />,
         chromeRoot,
       )}
       {createPortal(

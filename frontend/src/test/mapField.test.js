@@ -6,6 +6,7 @@ import {
 import { confidenceScalar, daysOut, resolveConfidence } from '../utils/confidenceUtils.js';
 import { EMPTY_POINTS } from '../utils/mapViewModel.js';
 import { AURORA_RAMP } from '../utils/auroraRamp.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const spot = (id, name, bortleClass = 2) => ({ id, name, lat: id, lng: -id, rid: 'r', bortleClass });
 const DARK = spot(1, 'Dark', 3);
@@ -16,14 +17,15 @@ const WINDOW = { key: '2026-01-15:SUNSET', bestRating: 4 };
 const namesOf = (points) => points.map((p) => p.name);
 
 describe('colourKeyFor', () => {
-  it('runs the aurora key from 1 star to 5 stars', () => {
+  it('runs the aurora key from Poor to Worth it, and says it is an aurora rating', () => {
     const key = colourKeyFor(true, { gradientCss: 'solar' });
-    expect([key.aurora, key.gradient, key.low, key.high]).toEqual([true, AURORA_RAMP.gradientCss(), '1★', '5★']);
+    expect([key.aurora, key.gradient, key.low, key.high]).toEqual([true, AURORA_RAMP.gradientCss(), VERDICT_WORDS.STAND_DOWN, VERDICT_WORDS.WORTH_IT]);
+    expect(key.label).toContain('aurora rating');
   });
 
   it('uses the given ramp for a solar key', () => {
     const key = colourKeyFor(false, { gradientCss: 'solar' });
-    expect([key.aurora, key.gradient, key.low, key.high]).toEqual([undefined, 'solar', 'Poor', 'Worth it']);
+    expect([key.aurora, key.gradient, key.low, key.high]).toEqual([undefined, 'solar', VERDICT_WORDS.STAND_DOWN, VERDICT_WORDS.WORTH_IT]);
   });
 });
 

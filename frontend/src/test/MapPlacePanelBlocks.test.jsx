@@ -30,6 +30,7 @@ import { getWarnings } from '../api/warningsApi.js';
 import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { rowKey } from '../hooks/useOutcomeRatings.js';
 import { ATTRIBUTION, response, warning } from './warningsFixture.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 function makeMap() {
   const wrap = document.createElement('div');
@@ -149,7 +150,7 @@ describe('the panel\'s Met Office warning chips', () => {
     expect(verdict.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('warning-chip')).toHaveTextContent('Yellow warning of wind');
     expect(screen.getByTestId('warning-attribution')).toHaveTextContent(ATTRIBUTION);
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★ Worth it');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
   });
 
   it('draws none on a window already gone', async () => {

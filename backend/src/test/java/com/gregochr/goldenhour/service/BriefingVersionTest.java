@@ -150,10 +150,10 @@ class BriefingVersionTest {
     void changeableMovesIt() {
         BriefingRegion plain = new BriefingRegion("Northumberland", Verdict.GO, "summary", List.of(), List.of(),
                 12.0, 10.0, 1.0, 1, null, null, DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null,
-                null, CoverageReason.NOT_ATTEMPTED, null, null, null, null);
+                null, CoverageReason.NOT_ATTEMPTED, null, null, null, null, null, null);
         BriefingRegion undecided = new BriefingRegion("Northumberland", Verdict.GO, "summary", List.of(), List.of(),
                 12.0, 10.0, 1.0, 1, null, null, DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null,
-                null, CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE);
+                null, CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE, null, null);
 
         assertThat(BriefingVersion.of(List.of(new BriefingDay(TODAY, List.of(
                 new BriefingEventSummary(TargetType.SUNRISE, List.of(undecided), List.of())))), null, TODAY))

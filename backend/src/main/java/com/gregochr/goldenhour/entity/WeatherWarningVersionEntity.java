@@ -14,9 +14,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
- * One version of one Met Office weather warning (V224). Insert-only: every column is {@code updatable = false}, the
- * repository has no delete, and a cancellation is a later version, not an edit. Weather types and levels are free
- * strings by design; no {@code @Enumerated} column, so {@code LocalH2EnumWidener} is untouched.
+ * One version of one Met Office weather warning (V224). Insert-only: every column is {@code updatable = false}, a
+ * cancellation is a later version, not an edit, and only simulated rows can be deleted. Weather types and levels are
+ * free strings by design; no {@code @Enumerated} column, so {@code LocalH2EnumWidener} is untouched.
  */
 @Entity
 @Table(name = "weather_warning_version")

@@ -111,6 +111,16 @@ describe('planOrigin', () => {
       expect(map.get(13)).not.toHaveProperty('driveTo');
     });
 
+    it('carries no walk for a place with no drive point, whatever the roster records', () => {
+      const locations = [
+        { id: 11, drivePointName: 'Example Farm', drivePointWalkMinutes: 45 },
+        { id: 12, drivePointName: null, drivePointWalkMinutes: 45 },
+      ];
+      const map = originReachMap(origin, { 7: { 11: 80, 12: 40 } }, { locations });
+      expect(map.get(11).walkMinutes).toBe(45);
+      expect(map.get(12)).not.toHaveProperty('walkMinutes');
+    });
+
     it('reads a region id that arrived as a string key', () => {
       const map = originReachMap(origin, { '7': { '11': 25 } });
       expect(map.get(11).driveMinutes).toBe(25);

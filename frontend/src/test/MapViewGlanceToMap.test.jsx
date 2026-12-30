@@ -48,12 +48,15 @@ describe('the Map List', () => {
     expect(request.tierId).toBe('any');
   });
 
-  it.each([1, 2, 3, 4, 5])('hands the sheet the Map\'s own %i-star floor exactly', async (stars) => {
-    localStorage.setItem('mapFilterMinStars', String(stars));
-    await renderMap();
-    fireEvent.click(screen.getByTestId('map-list-button'));
-    expect(door.onOpenList.mock.calls[0][0].floorId).toBe(String(stars));
-  });
+  it.each([[1, '1'], [2, '1'], [3, '3'], [4, '4'], [5, '4']])(
+    'hands the sheet a saved %i-star floor as one of the three filters (%s)',
+    async (stars, floorId) => {
+      localStorage.setItem('mapFilterMinStars', String(stars));
+      await renderMap();
+      fireEvent.click(screen.getByTestId('map-list-button'));
+      expect(door.onOpenList.mock.calls[0][0].floorId).toBe(floorId);
+    },
+  );
 
   it('hands over exactly the places the Map holds in scope, so the two counts agree', async () => {
     await renderMap();
@@ -170,7 +173,7 @@ describe('the Map List', () => {
   });
 
   it.each([
-    [3, 2], [4, 1], [2, 3], [1, 3],
+    [3, 2], [4, 1], [2, 3], [1, 3], [5, 1],
   ])('counts "See all N" at the Map\'s %i-star floor, as the list will', async (stars, expected) => {
     localStorage.setItem('mapFilterMinStars', String(stars));
     mapViewState.isMobile = true;
@@ -183,7 +186,7 @@ describe('the Map List', () => {
   it('draws the row without a count when the floor leaves nothing to list, so the list can still be loosened', async () => {
     localStorage.setItem('mapFilterMinStars', '5');
     mapViewState.isMobile = true;
-    const rated = { ...CARD, allSpots: [spotOf(SPOTS[0], 3), spotOf(SPOTS[1], 2), spotOf(SPOTS[2], 4)] };
+    const rated = { ...CARD, allSpots: [spotOf(SPOTS[0], 3), spotOf(SPOTS[1], 2), spotOf(SPOTS[2], 3)] };
     await renderMap({ windowCardsByKey: cardsByKey(rated) });
     fireEvent.click(screen.getByTestId('wf-map-peek-btn-win'));
     expect(screen.getByTestId('wf-map-peek-list')).toHaveTextContent('Open the list');

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/react';
 
@@ -13,8 +11,9 @@ import { render, fireEvent, screen } from '@testing-library/react';
 let mockMobile = true;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockMobile }));
 import LiteAuroraBanner from '../components/LiteAuroraBanner.jsx';
+import { readAppCss } from './appCss.js';
 
-const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const CSS = readAppCss();
 let style;
 
 beforeEach(() => {

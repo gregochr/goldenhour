@@ -117,7 +117,7 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
       testIdPrefix="tide-panel-shell"
     >
       {isThin(row) && (
-        <div className="border-b border-line bg-caution/10 px-[18px] py-3 text-ctl text-ink max-[639px]:px-4" role="note" data-testid="tide-thin-warning">
+        <div className="border-b border-line bg-caution/10 px-[18px] py-3 text-ctl text-ink phone:px-4" role="note" data-testid="tide-thin-warning">
           <p className="mb-0.5 text-kicker text-caution font-semibold">Thin data</p>
           {fmtCount(s.dataPoints)} readings
           {median != null ? `, against about ${fmtCount(median)} for its neighbours` : ''}. Percentiles here are less reliable.
@@ -142,7 +142,7 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
         {row.locationId != null && (
           <a
             href={`#manage/locations/${row.locationId}`}
-            className="mt-3 inline-flex min-h-9 items-center text-xs text-on underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+            className="mt-3 inline-flex min-h-9 items-center text-xs text-on underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
             data-testid="tide-open-in-locations"
           >
             Open in Locations

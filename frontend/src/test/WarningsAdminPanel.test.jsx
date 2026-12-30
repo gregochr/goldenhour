@@ -247,8 +247,8 @@ describe('WarningsAdminPanel', () => {
     it('makes the controls 44px tap targets on a phone and never renders a dialog', async () => {
       render(<WarningsAdminPanel />);
       await screen.findByTestId('warnings-simulate-form');
-      expect(screen.getByTestId('warnings-simulate-submit')).toHaveClass('max-[639px]:min-h-11');
-      expect(screen.getByLabelText('Latitude')).toHaveClass('max-[639px]:min-h-11');
+      expect(screen.getByTestId('warnings-simulate-submit')).toHaveClass('phone:min-h-11');
+      expect(screen.getByLabelText('Latitude')).toHaveClass('phone:min-h-11');
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });

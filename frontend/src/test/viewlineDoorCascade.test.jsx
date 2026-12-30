@@ -1,15 +1,14 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 import ProUpsellDoor from '../components/shared/ProUpsell.jsx';
+import { readAppCss } from './appCss.js';
 
 /**
  * The Map's LITE viewline door sits at the bottom-left (`.wf-map-chrome-bl`), so its popover opens UPWARD
  * (aurora-lite-alert-plan.md §2.4). Asserted on the REAL `index.css` injected into jsdom's cascade: the
  * browser claim stays "it looks right"; the testable claim is which declaration wins.
  */
-const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const CSS = readAppCss();
 let style;
 
 beforeEach(() => {

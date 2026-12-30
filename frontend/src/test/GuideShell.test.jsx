@@ -1,24 +1,18 @@
 import { openMapView, pressMenuRow, registerMapDoor } from './shellMapDoor.js';
 import React, { useCallback, useRef, useState } from 'react';
-import {
-  describe, it, expect, vi, beforeEach, afterEach,
-} from 'vitest';
-import {
-  act, cleanup, fireEvent, render, screen, waitFor,
-} from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import { AskProvider } from '../context/AskContext.jsx';
 import { GuideProvider } from '../context/GuideContext.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { GUIDE_ORIGIN } from '../utils/guide.js';
-import { installViewport, resetViewport } from './askViewport.js';
+import { installViewport } from './askViewport.js';
 import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
 import {
-  MAP_PANE, OPERATIONS_PANE, matrixCtx, shellCtx,
+  MAP_PANE, OPERATIONS_PANE, matrixCtx, shellCtx, registerAskShellLifecycle,
 } from './askShellHarness.jsx';
-import {
-  NOW, readyResponse, settings,
-} from './askFixtures.js';
+import { settings } from './askFixtures.js';
 
 /**
  * The guide as the Plan shell wires it (docs/engineering/user-guide-plan.md, G2): the masthead `?` on
@@ -29,19 +23,11 @@ import {
  * <p>jsdom has no layout and no {@code inert}; what is asserted is the structure the shell builds and
  * the behaviour it has. The z-index, the docked layout and the frame itself are a browser check.
  */
-vi.mock('../api/almanacApi.js', () => ({
-  getAlmanac: vi.fn(() => Promise.resolve({
-    builtFor: '2026-10-05', bands: null, counts: null, conditions: [], entries: [],
-  })),
-  ALMANAC_DAYS: 90,
-}));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getReady: vi.fn(),
-  ask: vi.fn(),
-  getAskSettings: vi.fn(),
-}));
-import { getAskSettings, getReady } from '../api/askApi.js';
+vi.mock('../api/almanacApi.js', async () => (await import('./askShellApiMocks.js')).almanacApiMock());
+vi.mock('../api/askApi.js', async (importOriginal) => (
+  (await import('./askShellApiMocks.js')).askApiMock(importOriginal)
+));
+import { getAskSettings } from '../api/askApi.js';
 import { findAskSheet } from './findAskSheet.js';
 
 // The first test to open a lazy chunk pays for fetching it.
@@ -99,21 +85,7 @@ async function openAskDock() {
   return screen.findByTestId('ask-dock', {}, SLOW);
 }
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  localStorage.clear();
-  vi.resetAllMocks();
-  getReady.mockResolvedValue(readyResponse());
-  getAskSettings.mockResolvedValue(settings());
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  resetViewport();
-});
+registerAskShellLifecycle();
 
 describe('the guide\'s door on desktop and tablet is the ☰ menu\'s Guide row', () => {
   it('on This week it opens that screen\'s page in the docked column', async () => {

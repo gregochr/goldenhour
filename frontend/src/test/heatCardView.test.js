@@ -134,7 +134,7 @@ describe('heatCardView — the card cell', () => {
         .toBe('Open Tonight Sunrise on the map, 06:41, Poor, not scored');
     });
 
-    it('says "some places stood down" when places stood down and some are unrated (unrated sets, unshaped)', () => {
+    it('says "some ruled out, none rated yet" when places stood down and some are unrated (unrated sets, unshaped)', () => {
       const ctx = ctxOf({
         unscored: new Set([KEY]),
         stoodInFrame: () => [{ key: 'p' }],
@@ -143,7 +143,7 @@ describe('heatCardView — the card cell', () => {
       const view = heatCardView(card(), ctx, false);
       expect(view.stoodUnrated).toBe(true);
       expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Poor, '
-        + 'some places stood down by the weather — none rated yet, 1 location stood down by the weather');
+        + 'some ruled out, none rated yet, 1 location ruled out by the weather');
     });
 
     it('says "no place rated" when places stood down and none is unrated', () => {
@@ -155,7 +155,7 @@ describe('heatCardView — the card cell', () => {
       const view = heatCardView(card(), ctx, false);
       expect(view.stoodUnrated).toBe(false);
       expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Poor, '
-        + 'stood down by the weather — no place rated, 2 locations stood down by the weather');
+        + 'ruled out by the weather — no place rated, 2 locations ruled out by the weather');
     });
 
     it('reads a shaped body\'s unrated places from the ground sets, not the unrated sets', () => {
@@ -187,7 +187,7 @@ describe('heatCardView — the card cell', () => {
 
     it('says the stood count without "not scored" when the window is scored', () => {
       expect(nameOf(card(), ctxOf({ stoodInFrame: () => [{ key: 'p' }] })))
-        .toBe('Open Tonight Sunrise on the map, 06:41, Poor, 1 location stood down by the weather');
+        .toBe('Open Tonight Sunrise on the map, 06:41, Poor, 1 location ruled out by the weather');
     });
 
     it('says the shaped Best row\'s own words instead of "not scored" when places exist and none is stood down', () => {
@@ -206,15 +206,48 @@ describe('heatCardView — the card cell', () => {
   });
 
   describe('region mean and the reason note', () => {
-    it('formats the served mean to one decimal and says it after the verdict', () => {
-      const view = heatCardView(card({ verdictMean: 3.54 }), ctxOf(), false);
-      expect(view.regionMean).toBe('3.5');
-      expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Poor, 3.5 star average');
+    const counted = (over) => heatCardView(card({
+      verdictMean: 3.5, worthItCount: 23, placeCount: 38, countRegion: 'The Lake District', ...over,
+    }), ctxOf(), false);
+
+    it('counts the places in full beside Worth it, names the region, and says it after the verdict', () => {
+      const view = counted({ verdict: 'WORTH_IT', verdictLabel: 'Worth it' });
+      expect(view.strength).toStrictEqual({
+        full: '23 of 38 places in The Lake District', brief: '23 of 38 places in Lakes', short: '23/38',
+      });
+      expect(view.accessibleName)
+        .toBe('Open Tonight Sunrise on the map, 06:41, Worth it, 23 of 38 places in The Lake District');
     });
 
-    it('is silent for a null mean and for an away card', () => {
-      expect(heatCardView(card({ verdictMean: null }), ctxOf(), false).regionMean).toBeNull();
-      expect(heatCardView(card({ away: true, verdictMean: 4 }), ctxOf(), false).regionMean).toBeNull();
+    it('has no short form under any other word, and says what is counted', () => {
+      expect(counted({ worthItCount: 8, verdict: 'MAYBE', verdictLabel: 'Maybe' }).strength).toStrictEqual({
+        full: '8 of 38 worth it in The Lake District', brief: '8 of 38 worth it in Lakes', short: null,
+      });
+    });
+
+    it('reads the served tier, not the printed word', () => {
+      expect(counted({ verdict: 'WORTH_IT', verdictLabel: 'Anything' }).strength.short).toBe('23/38');
+    });
+
+    it('keeps the short form where the best place is in the region counted, and drops it where it is not', () => {
+      const best = (regionName) => ({
+        verdict: 'WORTH_IT', verdictLabel: 'Worth it', bestReach: { locationId: 1, regionName },
+      });
+      expect(counted(best('The Lake District')).strength.short).toBe('23/38');
+      expect(counted(best('Northumberland')).strength.short).toBeNull();
+    });
+
+    it('counts nothing where the region counted has no name', () => {
+      expect(counted({ countRegion: null }).strength).toBeNull();
+    });
+
+    it('counts nothing where no average may be shown: no mean, or an away card', () => {
+      expect(counted({ verdictMean: null }).strength).toBeNull();
+      expect(counted({ away: true }).strength).toBeNull();
+    });
+
+    it.each([['worthItCount'], ['placeCount']])('counts nothing when %s is not served', (field) => {
+      expect(counted({ [field]: null }).strength).toBeNull();
     });
 
     it('prints no note when the card carries no reason', () => {
@@ -231,7 +264,7 @@ describe('heatCardView — the card cell', () => {
       expect(heatCardView(card({ away: true, blankedReason: 'FOG' }), ctxOf(), false).blankedWords).toBeNull();
     });
 
-    it('prints no note beside a region mean (the mean takes the slot)', () => {
+    it('prints no note on a rated window (the count takes the slot)', () => {
       const view = heatCardView(card({ verdictMean: 3.5, blankedReason: 'FOG' }), ctxOf(), false);
       expect(view.blankedWords).toBeNull();
     });
@@ -276,7 +309,7 @@ describe('heatCardView — the card cell', () => {
       expect(nameOf(card({ blankedReason: 'FOG', verdict: 'AWAITING' }), ctxOf({
         unscored, stoodInFrame: () => [{ key: 'p' }],
       }))).toBe('Open Tonight Sunrise on the map, 06:41, Fog forecast, '
-        + 'stood down by the weather — no place rated, 1 location stood down by the weather');
+        + 'ruled out by the weather — no place rated, 1 location ruled out by the weather');
     });
 
     it('keeps the shaped Best row\'s words beside a reason note when the shaped body has a pick fact', () => {
@@ -370,7 +403,7 @@ describe('heatCardView — the card cell', () => {
         const view = heatCardView(card(), stoodCtx(facts({ best: best({ rating: null }) })), false);
         expect(view.bestStood).toBe(true);
         expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Poor, '
-          + 'stood down by the weather — no place rated, 1 location stood down by the weather');
+          + 'ruled out by the weather — no place rated, 1 location ruled out by the weather');
       });
 
       it('is false when the pick is rated', () => {

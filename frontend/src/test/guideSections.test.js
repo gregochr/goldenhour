@@ -134,8 +134,8 @@ describe('the Find and Your places guides (docs/engineering/find-and-favourites-
   it('states the honesty rule, the cap, the tie-break only rule and that Ready answers do not use favourites', () => {
     const page = pageSource('your-places');
     expect(page).toContain('You can keep up to 25 places and dates.');
-    expect(page).toMatch(/never changes a star rating, a verdict or a Best bet/);
-    expect(page).toContain('Mary\'s Lighthouse is yours, and Bamburgh Castle also scores 4★');
+    expect(page).toMatch(/never changes a rating, a verdict or a Best bet/);
+    expect(page).toContain('Mary\'s Lighthouse is yours, and Bamburgh Castle is also rated Worth it');
     expect(page).toMatch(/Ready questions[^<]*do not use your places/);
   });
 

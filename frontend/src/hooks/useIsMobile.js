@@ -1,21 +1,21 @@
 import { useState, useEffect } from 'react';
-
-const MOBILE_QUERY = '(max-width: 639px)';
+import { PHONE_QUERY } from '../utils/phoneLayout.js';
 
 /**
- * Detects whether the viewport is mobile-sized (≤639px, below Tailwind's sm breakpoint).
+ * Detects whether the window draws the phone layout ({@link PHONE_QUERY}: narrower than 640px, or upright and narrower
+ * than 760px).
  * Listens for resize and orientation changes via MediaQueryList.
  *
- * @returns {boolean} True when the viewport width is 639px or narrower.
+ * @returns {boolean} True when the window draws the phone layout.
  */
 export function useIsMobile() {
   const [isMobile, setIsMobile] = useState(() => {
     if (typeof window === 'undefined') return false;
-    return window.matchMedia(MOBILE_QUERY).matches;
+    return window.matchMedia(PHONE_QUERY).matches;
   });
 
   useEffect(() => {
-    const mql = window.matchMedia(MOBILE_QUERY);
+    const mql = window.matchMedia(PHONE_QUERY);
     const handler = (e) => setIsMobile(e.matches);
     mql.addEventListener('change', handler);
     return () => mql.removeEventListener('change', handler);

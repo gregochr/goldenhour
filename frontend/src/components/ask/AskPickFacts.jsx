@@ -1,13 +1,16 @@
 import PropTypes from 'prop-types';
+import MarkedRating from '../shared/MarkedRating.jsx';
 import TideWave from '../map/TideWave.jsx';
-import { starsWord } from '../../utils/askModel.js';
+import VerdictMark from '../shared/VerdictMark.jsx';
+import { NIGHT_TYPE } from '../../utils/askNights.js';
+import { ratingFace } from '../../utils/ratingFace.js';
 import { sentenceStart } from '../../utils/sentenceStart.js';
 import { matchState } from '../../utils/mapTideFit.js';
 import { STATE_WORD } from '../../utils/windowFirstRows.js';
 
 /**
  * The facts a pick card and its "Plan this" view both print about one pick, written once: the verdict
- * word with the star, the tide glyph with its state word and clause, and the "Sat 06:12" time. Each is
+ * word with its mark, the tide glyph with its state word and clause, and the "Sat 06:12" time. Each is
  * a join over the card {@code buildPickCards} built from served data; nothing here is computed.
  *
  * <p>The two hosts differ only in the wrapper they draw around a fact (the card's score pill and the
@@ -32,19 +35,23 @@ export function pickWhen(card) {
   return [card.eventTime ? `${card.dayWord} ${card.eventTime}` : card.dayWord];
 }
 
-/** The two figures a night card can carry, primary first: the pick's own kind, then the other if held. */
+/** The two ratings a night card can carry, primary first: the pick's own kind, then the other if held. */
 function nightScores(card) {
-  const sky = { key: 'astro', stars: card.astroStars, word: 'sky', spoken: 'Sky forecast' };
-  const aurora = { key: 'aurora', stars: card.auroraStars, word: 'aurora', spoken: 'Aurora forecast' };
+  const sky = {
+    key: 'astro', eventType: NIGHT_TYPE.ASTRO, rating: card.astroStars, word: 'sky', spoken: 'Sky forecast',
+  };
+  const aurora = {
+    key: 'aurora', eventType: NIGHT_TYPE.AURORA, rating: card.auroraStars, word: 'aurora', spoken: 'Aurora forecast',
+  };
   const ordered = card.kind === 'aurora' ? [aurora, sky] : [sky, aurora];
-  return ordered.filter((figure) => figure.stars != null);
+  return ordered.filter((figure) => figure.rating != null);
 }
 
 /**
- * A NIGHT pick's stars (`docs/engineering/ask-night-plan.md` §2.6): "4★ sky" for the astro forecast and, beside
- * it when the reader has one, "aurora 3★" — the pick's own kind first. A night has no verdict word, so the
- * kind is what stands where the verdict does. The visible forms are {@code aria-hidden} and a spoken form
- * says each figure once ("Sky forecast 4 stars"), as {@link PickScore} does for the solar star.
+ * A NIGHT pick's ratings (`docs/engineering/night-words-plan.md` N7): "sky" with its mark and word for the astro
+ * forecast and, beside it when the reader has one, "aurora" with its own, the pick's own kind first. Each mark is
+ * coloured by its own kind, and a 5 is Standout on the aurora one only. The visible forms are {@code aria-hidden}
+ * and a spoken form says each once ("Sky forecast Worth it").
  *
  * @param {object} props
  * @param {object} props.card a night card of {@code buildPickCards}
@@ -55,19 +62,25 @@ export function NightScore({ card, testId }) {
   if (figures.length === 0) return null;
   return (
     <span className="wf-ask-scs" data-testid={testId}>
-      {figures.map((figure) => (
-        <span
-          key={figure.key}
-          className="wf-ask-sc wf-ask-sc-night"
-          data-kind={figure.key}
-          data-testid={`${testId}-${figure.key === 'astro' ? 'sky' : 'aurora'}`}
-        >
-          <span aria-hidden="true">
-            {figure.key === 'astro' ? `${figure.stars}★ ${figure.word}` : `${figure.word} ${figure.stars}★`}
+      {figures.map((figure) => {
+        const face = ratingFace(figure.rating, true, figure.eventType);
+        return (
+          <span
+            key={figure.key}
+            className="wf-ask-sc wf-ask-sc-night"
+            data-kind={figure.key}
+            data-rating={figure.rating}
+            data-testid={`${testId}-${figure.key === 'astro' ? 'sky' : 'aurora'}`}
+          >
+            <span aria-hidden="true">
+              {`${figure.word} `}
+              <VerdictMark rating={figure.rating} eventType={figure.eventType} />
+              {` ${face.text}`}
+            </span>
+            <span className="sr-only">{`${figure.spoken} ${face.spoken}`}</span>
           </span>
-          <span className="sr-only">{`${figure.spoken} ${figure.stars} ${starsWord(figure.stars)}`}</span>
-        </span>
-      ))}
+        );
+      })}
     </span>
   );
 }
@@ -92,8 +105,8 @@ export function nightKindWord(card) {
 }
 
 /**
- * The verdict word and star, in the score pill. The star is drawn in the visible ("4★") and spoken
- * (", 4 stars") forms side by side, the glyph appears only in the visible form, so the spoken one says "stars" once.
+ * A sunrise or sunset pick's verdict, in the score pill: the word's mark and the word, "Standout" at 5 with "Worth it"
+ * spoken after it. A place with no rating prints its served word ("Not rated", "Not scored") with no mark.
  *
  * @param {object} props
  * @param {object} props.card a card of {@code buildPickCards}
@@ -107,14 +120,7 @@ export function PickScore({ card, testId, className = undefined }) {
       data-tier={card.verdict}
       data-testid={testId}
     >
-      {card.verdictLabel}
-      {card.rating != null && (
-        <>
-          {' '}
-          <span aria-hidden="true">{`${card.rating}★`}</span>
-          <span className="sr-only">{`, ${card.rating} ${starsWord(card.rating)}`}</span>
-        </>
-      )}
+      {card.rating == null ? card.verdictLabel : <MarkedRating rating={card.rating} />}
     </span>
   );
 }
@@ -150,6 +156,7 @@ export function PickTide({ tide, labelled = true }) {
     <>
       <TideWave
         className="wf-ask-tide-wave"
+        tier={tide.tier}
         shortfall={tide.tier === 'miss' ? tide.shortfall : null}
         state={matchState(tide.tier, tide.state, tide.timed)}
       />

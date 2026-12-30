@@ -134,6 +134,19 @@ class AlmanacServiceTest {
     }
 
     @Test
+    @DisplayName("an event with no type is left out and the rest of the feed is served")
+    void eventWithoutTypeIsLeftOut() {
+        LocalDate today = LocalDate.of(2027, 3, 5);
+        AlmanacSource source = (f, t) -> List.of(event(today, today, "solstice"),
+                new AlmanacEvent(today, today, AlmanacKind.ALMANAC, null, "Nameless", "detail",
+                        Map.of(), List.of()));
+
+        ComingUpResponse feed = new AlmanacService(List.of(source), CLOCK, assembler()).getFeed();
+
+        assertThat(feed.entries()).extracting(ComingUpEntry::type).containsExactly("solstice");
+    }
+
+    @Test
     @DisplayName("every source failing yields an empty feed rather than an exception")
     void allSourcesFailingIsStillAFeed() {
         AlmanacSource broken = (f, t) -> {

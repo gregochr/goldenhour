@@ -17,7 +17,7 @@ runs:
 
     - name: Restore the package cache
       id: restore
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: ~/.cache/chromium-debs
         key: ${{ steps.key.outputs.key }}
@@ -30,7 +30,7 @@ runs:
     # Saved here, not at the end of the job, so a later test failure does not lose the download.
     - name: Save the package cache
       if: steps.restore.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v6
       with:
         path: ~/.cache/chromium-debs
         key: ${{ steps.key.outputs.key }}
