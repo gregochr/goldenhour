@@ -1,6 +1,6 @@
 # The low-cloud blend at our own places
 
-**Status:** plan, 2026-12-30, revised after one adversarial review (§9). Nothing built, no result seen. Follows `low-cloud-blend-plan.md` §9 (pass) and is its §5 step 1. **Measurement
+**Status:** Part A **passed**, 2026-12-30 (§10). Part B waits for the owner's export. Plan revised after one adversarial review (§9). Follows `low-cloud-blend-plan.md` §9 (pass) and is its §5 step 1. **Measurement
 only:** no production code, no Claude spend, no call on production's Open-Meteo allowance.
 
 ## 1. What the first test left open
@@ -126,3 +126,34 @@ Sonnet writes the code, in `scripts/low-cloud-blend/`, reusing its extraction an
 One read-only reviewer, barred from comparing any forecast with an observation. Changed: production's hour instead of the nearest; thin strips taken out of
 the score; Part B replayed at real run times under one rule, with a match level below which it says nothing; ties, lines and comparators defined; the cost
 claim made less hopeful; the other horizon readings listed for the later plan.
+
+## 10. Part A result (2026-12-30): PASS
+
+Scored once, after the scorer was read and its tests passed. Recomputed with separate code: identical counts. In full:
+`scripts/low-cloud-blend/data-cone/result.md`.
+
+43 test days, 55 made-up viewpoints, 11,623 units, blocked 55% of the time.
+
+| | Wrong calls | Share |
+|---|---|---|
+| Met Office cone, over 60% (today's rule) | 2,952 | 25.4% |
+| Met Office cone, its own best line (62) | 2,940 | 25.3% |
+| **Blend, translated, over 60%** | **2,445** | **21.0%** |
+
+| Rule | Needed | Result |
+|---|---|---|
+| 1. Fewer than today's rule | 10%, bound above 0 | 17.2%, lower bound 13.1% |
+| 2. Fewer than the Met Office's own line | bound above 0 | 16.8%, lower bound 12.6% |
+| 3. No harm in seven checks | none | none; every one improved |
+
+- 217 fewer wasted trips and 290 fewer missed chances. Better in every region, look and event.
+- It holds without fog (17.2%) and with the thin-strip exemption on both sides (15.0%, lower bound 10.4%).
+- 1,645 decisions flip, about one in seven, and the blend is right on 1,076 (65%). **So about one flip in three makes that decision worse.**
+
+**How it was read.** Sun times and azimuth are production's own (solar-utils), not the first test's. The no-fog line was fitted again on tuning days. The check for
+points outside the Met Office's area tested the east and south edges only, and found none; the Channel area named in §3 (0.5% of sunsets, near Lydd) was not
+split out. While building this, one of the first test's 55 airports was found to read the ICON cell next door. That is one airport of 55 and one model of four, and
+is corrected here; the first result is left as recorded.
+
+**What it does not say.** The days are the ones the first test used, so this shows the gain survives the app's geometry, not that it repeats on fresh days.
+Rain, visibility and the stars themselves are untouched. One call in five is still wrong.

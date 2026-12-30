@@ -1,0 +1,86 @@
+{
+ "test": {
+  "forecast": {
+   "afternoon": {
+    "blend_over_60": 0.5953,
+    "blend_thin": 0.0685,
+    "met_over_60": 0.6211,
+    "met_thin": 0.1159,
+    "rows": 2365
+   },
+   "all": {
+    "blend_over_60": 0.5786,
+    "blend_thin": 0.0825,
+    "met_over_60": 0.5844,
+    "met_thin": 0.1241,
+    "rows": 11825
+   },
+   "evening": {
+    "blend_over_60": 0.5672,
+    "blend_thin": 0.0858,
+    "met_over_60": 0.5624,
+    "met_thin": 0.1243,
+    "rows": 4730
+   },
+   "overnight": {
+    "blend_over_60": 0.5816,
+    "blend_thin": 0.086,
+    "met_over_60": 0.5879,
+    "met_thin": 0.1281,
+    "rows": 4730
+   }
+  },
+  "units": {
+   "look_event": {
+    "afternoon sunset": 2323,
+    "evening sunrise": 2327,
+    "evening sunset": 2323,
+    "overnight sunrise": 2327,
+    "overnight sunset": 2323
+   },
+   "total": 11623
+  }
+ },
+ "tuning": {
+  "forecast": {
+   "afternoon": {
+    "blend_over_60": 0.4064,
+    "blend_thin": 0.09,
+    "met_over_60": 0.4364,
+    "met_thin": 0.1264,
+    "rows": 2200
+   },
+   "all": {
+    "blend_over_60": 0.4454,
+    "blend_thin": 0.1018,
+    "met_over_60": 0.4484,
+    "met_thin": 0.1502,
+    "rows": 10780
+   },
+   "evening": {
+    "blend_over_60": 0.4483,
+    "blend_thin": 0.1035,
+    "met_over_60": 0.4382,
+    "met_thin": 0.1559,
+    "rows": 4290
+   },
+   "overnight": {
+    "blend_over_60": 0.4625,
+    "blend_thin": 0.1061,
+    "met_over_60": 0.4648,
+    "met_thin": 0.1566,
+    "rows": 4290
+   }
+  },
+  "units": {
+   "look_event": {
+    "afternoon sunset": 1974,
+    "evening sunrise": 1924,
+    "evening sunset": 1921,
+    "overnight sunrise": 1924,
+    "overnight sunset": 1921
+   },
+   "total": 9664
+  }
+ }
+}

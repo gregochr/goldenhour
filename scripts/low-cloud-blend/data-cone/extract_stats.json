@@ -1,0 +1,21 @@
+{
+ "bucket_vs_openmeteo": {
+  "files": 46,
+  "max": 0.5,
+  "mean_abs": 0.1773,
+  "pairs": 362526,
+  "within_1_point": 1.0
+ },
+ "drops": {
+  "complete": 22605,
+  "icon: no run available": 220
+ },
+ "miss_km_max": 0.986,
+ "rows": 22825,
+ "ukmo_source": {
+  "afternoon ukmo bucket": 2895,
+  "afternoon ukmo om": 1670,
+  "evening ukmo om": 9130,
+  "overnight ukmo om": 9130
+ }
+}
