@@ -603,7 +603,7 @@ class AstroConditionsServiceTest {
                     Collections.nCopies(5, 8000.0));
             blank(forecast, Variable.LOW, Gap.NULL_ELEMENT, 2);
             blank(forecast, Variable.VISIBILITY, Gap.NULL_ELEMENT, 2);
-            stubNewMoon();
+            stubNewMoon(LocalDateTime.of(2026, 12, 22, 0, 30));
 
             AstroConditionsEntity result = score(forecast, dusk, dawn);
 
@@ -619,7 +619,7 @@ class AstroConditionsServiceTest {
             OpenMeteoForecastResponse forecast = buildForecast(dusk, dawn, Collections.nCopies(5, 5),
                     Collections.nCopies(5, 500.0));
             blank(forecast, Variable.VISIBILITY, Gap.NULL_ELEMENT, 2);
-            stubNewMoon();
+            stubNewMoon(LocalDateTime.of(2026, 12, 22, 0, 30));
 
             AstroConditionsEntity result = score(forecast, dusk, dawn);
 
@@ -658,7 +658,7 @@ class AstroConditionsServiceTest {
                 blank(forecast, Variable.VISIBILITY, Gap.NULL_ELEMENT, i);
             }
             if (scored) {
-                stubNewMoon();
+                stubNewMoon(dusk.plusMinutes(nightLength * 30L));
             }
 
             AstroConditionsEntity result = score(forecast, dusk, end);
@@ -688,8 +688,9 @@ class AstroConditionsServiceTest {
                     forecastMap(location, forecast));
         }
 
-        private void stubNewMoon() {
-            when(lunarCalculator.calculate(any(), anyDouble(), anyDouble()))
+        /** A new moon below the horizon, asked for at the night's midpoint (UTC) over the fixture's place. */
+        private void stubNewMoon(LocalDateTime midpoint) {
+            when(lunarCalculator.calculate(midpoint.atZone(ZoneOffset.UTC), 54.776, -1.575))
                     .thenReturn(lunarPosition(-10, 0.01, LunarPhase.NEW_MOON));
         }
     }
