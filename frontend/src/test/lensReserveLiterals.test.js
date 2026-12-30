@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 
 /**
  * The first-paint literals behind `--wf-lens-reserve` / `--wf-bar-h` (WCAG 2.4.11: `scroll-margin-top` reads them until
@@ -8,7 +7,7 @@ import { resolve } from 'node:path';
  * (index.css carries the figures), pinned here as text: a change to the lens that moves a row means re-measuring, and this
  * file is where that is noticed.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const css = readAppCss();
 
 describe('the lens reservation literals', () => {
   it('leaves the desktop and tablet reserve at 98px (measured 105px at rest and 148px at 640px, unchanged by F5d: a desktop change of its own)', () => {

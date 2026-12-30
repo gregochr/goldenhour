@@ -58,6 +58,7 @@ export const TOPIC_SWATCH = {
   SNOW_FRESH: '#e0f2fe',
   SNOW_MIST: '#cbd5e1',
   SNOW_TOPS: '#bfdbfe',
+  SNOW_POSSIBLE: '#8890C0',
 };
 
 /** The Big seas chip: `--color-tide-light` (`#92D6EC`), the lighter member of the tide family (see {@link TOPIC_SWATCH}). */
@@ -116,7 +117,7 @@ export const STOPS_LIGHT = [
  *
  * <p>It lives beside the ramp rather than in `heatField.js` (where the prototype kept it) because
  * it is a colour concern with no geometry in it, and because the DOM consumers that need it —
- * P3's region swatches, P5's `spotBadgeStyle` — would otherwise import the kernel and drag its
+ * P3's region swatches, P5's spot badge — would otherwise import the kernel and drag its
  * static `d3-geo` import into a module graph that only wanted a string template. `heatField.js`
  * re-exports it so the ported surface is unchanged.
  *
@@ -138,10 +139,6 @@ export const HEAT_PLATE = '#1C2631';
 export const HEAT_COAST_STROKE = '#3A4A5C';
 /** The hatch ink over the land plate: `--color-ink` at .18, the coastline's own colour at a lower alpha. */
 export const HEAT_HATCH_INK = 'rgba(237, 242, 247,.18)';
-/** The stand-down fill, a dark veil under the rule so the hatch reads on any basemap (`--color-hatch-plate` at .66). */
-export const HEAT_STAND_FILL = 'rgba(16,15,19,.66)';
-/** The stand-down rule's ink: `--color-standdown-ink-2` at .5, a cool grey off the score ramp. */
-export const HEAT_STAND_HATCH_INK = 'rgba(184,197,220,.5)';
 /** The outside-the-picks veil: a neutral grey (R, G and B within 4) at .18, clear of `--color-topic-air`. */
 export const HEAT_VEIL_FILL = 'rgba(156,158,160,.18)';
 /** The allowed-region outline: `--color-picks-outline`. */
@@ -231,8 +228,6 @@ const DARK = deepFreeze({
     plate: HEAT_PLATE,
     coastStroke: HEAT_COAST_STROKE,
     hatchInk: HEAT_HATCH_INK,
-    standFill: HEAT_STAND_FILL,
-    standHatchInk: HEAT_STAND_HATCH_INK,
     veilFill: HEAT_VEIL_FILL,
     outlineInk: HEAT_OUTLINE_INK,
   },
@@ -280,8 +275,6 @@ const LIGHT = deepFreeze({
     plate: '#EEEFF0',
     coastStroke: '#8A9BB0',
     hatchInk: 'rgba(19, 32, 48,.18)',
-    standFill: 'rgba(233,238,243,.66)',
-    standHatchInk: 'rgba(74,92,120,.5)',
     veilFill: 'rgba(110,112,114,.16)',
     outlineInk: 'rgba(19, 32, 48,.85)',
   },
@@ -320,6 +313,7 @@ const LIGHT = deepFreeze({
     SNOW_FRESH: '#74858F',
     SNOW_MIST: '#7A838E',
     SNOW_TOPS: '#6B84A4',
+    SNOW_POSSIBLE: '#6878C0',
   },
   topicBigSeas: '#0A6584',
   topicFallback: '#6B7788',

@@ -7,6 +7,7 @@ import useReachLens from '../hooks/useReachLens.js';
 import { PLAN_REACH_KEY } from '../utils/reachLens.js';
 import { PLAN_RATING_KEY } from '../utils/ratingLens.js';
 import { mockOpenGuide } from './guideContextMock.js';
+import { installViewport, resetViewport } from './askViewport.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -61,16 +62,7 @@ const pressed = () => tiers().filter((b) => b.getAttribute('aria-pressed') === '
  * is rendered and which readout variant. The CSS half — the stacking, the 40px targets, the verdict
  * line's own row — is evaluated by no test in this repository and is browser-measured instead.
  */
-const asPhone = () => vi.stubGlobal('matchMedia', (query) => ({
-  matches: query === '(max-width: 639px)',
-  media: query,
-  onchange: null,
-  addEventListener() {},
-  removeEventListener() {},
-  addListener() {},
-  removeListener() {},
-  dispatchEvent() { return false; },
-}));
+const asPhone = () => installViewport(390);
 
 const floors = () => within(screen.getByTestId('window-first-lens-floors')).getAllByRole('button');
 const flooredOn = () => floors().filter((b) => b.getAttribute('aria-pressed') === 'true')
@@ -156,7 +148,7 @@ describe('WindowFirstLensBar — marking a temporary override', () => {
 
   it('marks a chosen tier as today only and offers a named way back', () => {
     render(<Lens todayStr={TUESDAY} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Any' }));
+    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
 
     expect(screen.getByTestId('window-first-lens-temporary')).toHaveTextContent('today only');
     // Named for the tier it returns to, not "Reset": the user has to know what they are going back
@@ -266,36 +258,33 @@ describe('WindowFirstLensBar — the LITE treatment', () => {
 describe('WindowFirstLensBar — the rating floor', () => {
   beforeEach(() => localStorage.clear());
 
-  it('draws three floors and no fourth, because 5★ would usually empty the page', () => {
-    // The bar's list is deliberately one step shorter than the drill-down's. A page-wide floor that
-    // returns nothing on most nights is a control nobody presses twice; over one window's whole
-    // list "only the best" is a real question, which is why the sheet keeps 5★ and this does not.
+  it('draws the three floors in words', () => {
     render(<Lens />);
-    expect(floors().map((b) => b.textContent)).toEqual(['Any rating', '3★+', '4★+']);
+    expect(floors().map((b) => b.textContent)).toEqual(['Any', 'Maybe and up', 'Worth it']);
   });
 
-  it('starts at "Any rating", so an existing reader sees the page they saw before', () => {
+  it('starts at "Any", so an existing reader sees the page they saw before', () => {
     render(<Lens />);
-    expect(flooredOn()).toEqual(['Any rating']);
+    expect(flooredOn()).toEqual(['Any']);
   });
 
-  it('names its own group, so three bare stars are not three loose buttons', () => {
+  it('names its own group, so three bare words are not three loose buttons', () => {
     render(<Lens />);
     expect(screen.getByRole('group', { name: 'Rated' })).toBeInTheDocument();
   });
 
   it('moves the pressed state, in aria and in the class a sighted reader sees', () => {
     render(<Lens />);
-    fireEvent.click(screen.getByRole('button', { name: '4★+' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Worth it' }));
 
-    expect(flooredOn()).toEqual(['4★+']);
-    expect(screen.getByRole('button', { name: '4★+' })).toHaveClass('on');
-    expect(screen.getByRole('button', { name: 'Any rating' })).not.toHaveClass('on');
+    expect(flooredOn()).toEqual(['Worth it']);
+    expect(screen.getByRole('button', { name: 'Worth it' })).toHaveClass('on');
+    expect(within(screen.getByTestId('window-first-lens-floors')).getByRole('button', { name: 'Any' })).not.toHaveClass('on');
   });
 
   it('persists the choice with NO day stamp — it is taste, not a today-only judgement', () => {
     render(<Lens />);
-    fireEvent.click(screen.getByRole('button', { name: '3★+' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Maybe and up' }));
 
     const stored = JSON.parse(localStorage.getItem(PLAN_RATING_KEY));
     expect(stored).toEqual({ rating: '3' });
@@ -308,22 +297,20 @@ describe('WindowFirstLensBar — the rating floor', () => {
   it('restores a stored floor on the next mount', () => {
     localStorage.setItem(PLAN_RATING_KEY, JSON.stringify({ rating: '4' }));
     render(<Lens />);
-    expect(flooredOn()).toEqual(['4★+']);
+    expect(flooredOn()).toEqual(['Worth it']);
   });
 
-  it('ignores a 5★ left by the sheet-owned floor this replaces', () => {
-    // The one migration the move needs, and it degrades in the safe direction: an unfiltered page
-    // rather than six empty windows above a bar with no chip pressed.
+  it('reads a 5 an earlier build stored as Worth it', () => {
     localStorage.setItem(PLAN_RATING_KEY, JSON.stringify({ rating: '5' }));
     render(<Lens />);
-    expect(flooredOn()).toEqual(['Any rating']);
+    expect(flooredOn()).toEqual(['Worth it']);
   });
 
   it('carries neither a "today only" pill nor a reset, because nothing here expires', () => {
-    // The `Any rating` chip IS the reset, and it is on screen whenever the floor is. A second way
+    // The `Any` chip IS the reset, and it is on screen whenever the floor is. A second way
     // back would be §2.7's "marking the same fact twice" with no expiry to justify it.
     render(<Lens />);
-    fireEvent.click(screen.getByRole('button', { name: '4★+' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Worth it' }));
 
     expect(screen.queryByTestId('window-first-lens-temporary')).toBeNull();
     expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
@@ -352,9 +339,9 @@ describe('WindowFirstLensBar — the rating floor', () => {
 
   it('does not restate the floor anywhere: the pressed chip says it', () => {
     render(<Lens />);
-    fireEvent.click(screen.getByRole('button', { name: '4★+' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Worth it' }));
     expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
-    expect(flooredOn()).toEqual(['4★+']);
+    expect(flooredOn()).toEqual(['Worth it']);
   });
 });
 
@@ -381,7 +368,7 @@ describe('WindowFirstLensBar — the phone branch', () => {
   beforeEach(() => localStorage.clear());
   // `stubGlobal` is restored globally rather than inline, so an assertion that throws first cannot
   // leave every later file in this run believing it is on a phone.
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => resetViewport());
 
   it('draws Drive and Rating as two disclosure buttons carrying their values, and no segmented group until opened', () => {
     // The phone's two chip rows became one row (Fell F5d): a one-of-N that does not fit is a disclosure button.
@@ -392,7 +379,7 @@ describe('WindowFirstLensBar — the phone branch', () => {
     const rating = screen.getByTestId('window-first-lens-floors-trigger');
     expect(drive).toHaveTextContent('Drive');
     expect(drive).toHaveAttribute('aria-expanded', 'false');
-    expect(rating).toHaveTextContent('Any rating');
+    expect(rating).toHaveTextContent('Any');
     expect(rating).toHaveAttribute('aria-expanded', 'false');
     // "Rated" stays beside its button; at home the Drive caption is inside its button.
     expect(screen.getByText('Rated')).toBeInTheDocument();
@@ -421,13 +408,13 @@ describe('WindowFirstLensBar — the phone branch', () => {
     expect(rating).toHaveAttribute('aria-expanded', 'true');
     const group = screen.getByTestId('window-first-lens-floors');
     expect(group).toHaveAttribute('role', 'group');
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Any rating', '3★+', '4★+']);
-    expect(flooredOn()).toEqual(['Any rating']);
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Any', 'Maybe and up', 'Worth it']);
+    expect(flooredOn()).toEqual(['Any']);
 
-    fireEvent.click(within(group).getByRole('button', { name: '3★+' }));
+    fireEvent.click(within(group).getByRole('button', { name: 'Maybe and up' }));
     expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
     expect(rating).toHaveAttribute('aria-expanded', 'false');
-    expect(rating).toHaveTextContent('3★+');
+    expect(rating).toHaveTextContent('Maybe and up');
     expect(rating).toHaveFocus();
     expect(localStorage.getItem(PLAN_RATING_KEY)).toContain('3');
   });
@@ -531,15 +518,15 @@ describe('WindowFirstLensBar — the phone branch', () => {
     asPhone();
     const { unmount } = render(<Lens />);
     fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
-    fireEvent.click(screen.getByRole('button', { name: 'Any' }));
+    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
     const floorsGroup = screen.getByTestId('window-first-lens-rating');
     const pill = screen.getByTestId('window-first-lens-temporary');
     expect(floorsGroup.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     unmount();
-    vi.unstubAllGlobals();
+    resetViewport();
 
     render(<Lens />);
-    fireEvent.click(screen.getByRole('button', { name: 'Any' }));
+    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
     const desktopFloors = screen.getByTestId('window-first-lens-rating');
     const desktopPill = screen.getByTestId('window-first-lens-temporary');
     expect(desktopFloors.compareDocumentPosition(desktopPill) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
@@ -586,7 +573,7 @@ describe('WindowFirstLensBar — guide doors (G3)', () => {
     expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
     expect(within(screen.getByTestId('window-first-lens-rating')).getByTestId('guide-link')).toBeInTheDocument();
     expect(screen.getAllByTestId('guide-link')).toHaveLength(1);
-    vi.unstubAllGlobals();
+    resetViewport();
   });
 
   it('shows "What does this do?" beside the Pro pill only while the drive row is locked (LITE vs PRO)', () => {

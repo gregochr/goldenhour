@@ -1056,7 +1056,7 @@ describe('App — the page keeps one layout whether or not the map view is open'
     const root = main.parentElement;
     const mainBefore = main.className;
     const rootBefore = root.className;
-    expect(classTokens(main)).toEqual(expect.arrayContaining(['px-4', 'pt-0', 'pb-6', 'sm:pt-6']));
+    expect(classTokens(main)).toEqual(expect.arrayContaining(['px-4', 'pt-0', 'pb-6', 'not-phone:pt-6']));
     expect(classTokens(root)).toContain('app-safe');
     expect(classTokens(root)).toContain('min-h-screen');
 
@@ -1307,7 +1307,7 @@ describe('App — the aurora banner is inside the briefing provider', () => {
     // The roster, scores and briefing settle in the provider; until then the banner degrades to every
     // rated site, so the wait is for the NARROWING.
     await waitFor(() => {
-      expect(within(banner).getByTestId('aurora-banner-best')).toHaveTextContent(/Best: Bamburgh 4★/);
+      expect(within(banner).getByTestId('aurora-banner-best')).toHaveTextContent(/Best: Bamburgh, Worth it/);
     });
     expect(within(banner).queryByText('Off The Roster')).toBeNull();
     expect(await within(banner).findByTestId('aurora-field-stub')).toBeInTheDocument();
@@ -1534,6 +1534,31 @@ describe('App — the auth gate', () => {
 
 // ── A waitlist invitation (`/register#invite=`) opens registration, signed out only ──────────────
 
+/** A Turnstile that passes at once. */
+function stubTurnstile() {
+  window.turnstile = {
+    render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
+    remove: vi.fn(),
+    reset: vi.fn(),
+  };
+}
+
+/** Fills the registration form and sends it. */
+async function sendRegistration(user) {
+  await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
+  await user.type(screen.getByTestId('reg-username'), 'newuser');
+  await user.click(screen.getByTestId('reg-terms-accepted'));
+  await user.click(screen.getByTestId('reg-submit'));
+}
+
+/** Opens an invitation, then fills the registration form it shows and sends it. */
+async function registerFromInvite(user) {
+  stubTurnstile();
+  openLink('/register#invite=inv-raw');
+  render(<App />);
+  await sendRegistration(user);
+}
+
 describe('App — waitlist invitation link', () => {
   beforeEach(() => {
     register.mockReset().mockResolvedValue({ message: 'Verification email sent', email: 'new@example.com' });
@@ -1558,18 +1583,7 @@ describe('App — waitlist invitation link', () => {
 
   it('signed out: the registration it submits carries the invitation token', async () => {
     const user = userEvent.setup();
-    window.turnstile = {
-      render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
-      remove: vi.fn(),
-      reset: vi.fn(),
-    };
-    openLink('/register#invite=inv-raw');
-    render(<App />);
-
-    await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await registerFromInvite(user);
 
     await waitFor(() => expect(register).toHaveBeenCalledWith({
       username: 'newuser', email: 'new@example.com', turnstileToken: 'ts', marketingEmailOptIn: false,
@@ -1580,17 +1594,7 @@ describe('App — waitlist invitation link', () => {
   it('signed out: Back to sign in leaves the form and does not bring it back', async () => {
     const user = userEvent.setup();
     register.mockRejectedValue({ response: { status: 403, data: { error: 'Early access is currently full' } } });
-    window.turnstile = {
-      render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
-      remove: vi.fn(),
-      reset: vi.fn(),
-    };
-    openLink('/register#invite=inv-raw');
-    render(<App />);
-    await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await registerFromInvite(user);
     await screen.findByTestId('waitlist-step');
 
     await user.click(screen.getByText('Back to sign in'));
@@ -2186,5 +2190,193 @@ describe('App — the postcode prompt dismissal answer', () => {
     await user.click(screen.getByTestId('prompt-secondary'));
 
     await waitFor(() => expect(providerProps(providerSpy).homePlace).toBe('Morpeth'));
+  });
+});
+
+// ── A link opened in a tab already on its path (only the fragment changes, so nothing reloads) ───
+
+describe('App — an emailed link opened over the same page', () => {
+  /** What the browser does then: a new entry and a hashchange, no load. */
+  function openOver(url) {
+    act(() => {
+      openLink(url);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+  }
+
+  beforeEach(() => {
+    resetPassword.mockReset().mockResolvedValue(RESET_SESSION);
+    register.mockReset().mockResolvedValue({ message: 'sent' });
+    verifyEmail.mockReset().mockReturnValue(new Promise(() => {}));
+    stubTurnstile();
+  });
+
+  afterEach(() => {
+    window.history.pushState({}, '', '/');
+    delete window.turnstile;
+  });
+
+  /** The signed-out pages a link can arrive over, each with how a reader gets to it. */
+  const SIGNED_OUT_PAGES = [
+    ['the sign-in page', async () => { await screen.findByTestId('login-submit'); }],
+    ['the forgot-password page', async (user) => {
+      await user.click(await screen.findByTestId('login-forgot-link'));
+      await screen.findByTestId('forgot-form');
+    }],
+  ];
+
+  /** Opens a reset link whose submit is refused with `message`, and waits for `testId` to say so. */
+  async function openRefusedReset(user, message, testId) {
+    resetPassword.mockRejectedValueOnce({ response: { data: { error: message } } });
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await submitReset(user);
+    await screen.findByTestId(testId);
+  }
+
+  it('/reset: the new token replaces the old one, and the form starts clean', async () => {
+    const user = userEvent.setup();
+    await openRefusedReset(user, 'Try again', 'reset-error');
+
+    openOver('/reset#token=fake-new');
+
+    expect(screen.queryByTestId('reset-error')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('');
+    expect(screen.getByTestId('reset-confirm-password')).toHaveValue('');
+    expect(window.location.hash).toBe('');
+    await submitReset(user);
+    await waitFor(() => expect(resetPassword).toHaveBeenLastCalledWith('fake-new', 'Abcdef1!'));
+  });
+
+  it('/reset: a dead link is replaced by the new one', async () => {
+    const user = userEvent.setup();
+    await openRefusedReset(user, 'This reset link has expired', 'reset-new-link');
+
+    openOver('/reset#token=fake-new');
+
+    expect(screen.queryByTestId('reset-new-link')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('');
+  });
+
+  it('/reset: the same link opened again leaves what has been typed', async () => {
+    const user = userEvent.setup();
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await user.type(await screen.findByTestId('reset-new-password'), 'half');
+
+    openOver('/reset#token=fake-old');
+
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('half');
+    expect(window.location.hash).toBe('');
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('/reset: an answer for the old link does not clear the new one', async () => {
+    const user = userEvent.setup();
+    let answer;
+    resetPassword.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await submitReset(user);
+    openOver('/reset#token=fake-new');
+
+    await act(async () => { answer(RESET_SESSION); });
+
+    expect(localStorage.getItem('goldenhour_token')).toBe('reset-access');
+    expect(screen.getByTestId('reset-form')).toBeInTheDocument();
+  });
+
+  it.each([
+    ...SIGNED_OUT_PAGES,
+    ['the registration form', async (user) => {
+      await user.click(await screen.findByRole('button', { name: "Don't have an account? Create one" }));
+      await screen.findByTestId('register-form');
+    }],
+  ])('/reset: opens the reset form over %s, and the reader lands in the app afterwards', async (_, reach) => {
+    const user = userEvent.setup();
+    openLink('/reset');
+    render(<App />);
+    await reach(user);
+
+    openOver('/reset#token=fake-new');
+
+    expect(await screen.findByTestId('reset-form')).toBeInTheDocument();
+    await submitReset(user);
+    expect(await screen.findByTestId('window-first-shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('forgot-form')).not.toBeInTheDocument();
+  });
+
+  it('/reset: signed in, the app gives way to the reset form', async () => {
+    seedAuth('PRO_USER');
+    openLink('/reset');
+    render(<App />);
+    await screen.findByTestId('window-first-shell');
+
+    openOver('/reset#token=fake-new');
+
+    expect(await screen.findByTestId('reset-form')).toBeInTheDocument();
+    expect(screen.queryByTestId('window-first-shell')).not.toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('/register: signed out, a new invitation starts again from the first step with its token', async () => {
+    const user = userEvent.setup();
+    openLink('/register#invite=fake-old');
+    render(<App />);
+    await sendRegistration(user);
+    await screen.findByTestId('check-email');
+
+    openOver('/register#invite=fake-new');
+
+    expect(screen.getByTestId('reg-email')).toHaveValue('');
+    expect(window.location.hash).toBe('');
+    await sendRegistration(user);
+    await waitFor(() => expect(register).toHaveBeenLastCalledWith(
+      expect.objectContaining({ inviteToken: 'fake-new' }),
+    ));
+  });
+
+  it.each([
+    ...SIGNED_OUT_PAGES,
+  ])('/register: signed out, opens registration over %s', async (_, reach) => {
+    const user = userEvent.setup();
+    openLink('/register');
+    render(<App />);
+    await reach(user);
+
+    openOver('/register#invite=fake-new');
+
+    expect(await screen.findByTestId('register-form')).toBeInTheDocument();
+  });
+
+  it('/register: signed in, the address is cleaned and the app stays', async () => {
+    seedAuth('PRO_USER');
+    openLink('/register');
+    render(<App />);
+    await screen.findByTestId('window-first-shell');
+
+    openOver('/register#invite=fake-new');
+
+    expect(window.location.hash).toBe('');
+    expect(screen.getByTestId('window-first-shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('register-form')).not.toBeInTheDocument();
+  });
+
+  it('/register: a registration past account creation is not interrupted', async () => {
+    const user = userEvent.setup();
+    verifyEmail.mockResolvedValue({ userId: 7, verified: true, setupToken: 'fake-setup' });
+    setPasswordForNewUser.mockReset().mockResolvedValue(RESET_SESSION);
+    openLink('/register?token=fake-verify');
+    render(<App />);
+    await user.type(await screen.findByTestId('sp-password'), 'Abcdef1!');
+    await user.type(screen.getByTestId('sp-confirm'), 'Abcdef1!');
+    await user.click(screen.getByTestId('sp-submit'));
+    await screen.findByTestId('home-step');
+
+    openOver('/register#invite=fake-new');
+
+    expect(screen.getByTestId('home-step')).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
   });
 });

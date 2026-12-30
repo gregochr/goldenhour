@@ -255,7 +255,7 @@ export function LaneCard({ lane, stats, models, head, now, onRunCheck, onSeeFixt
         <a
           href={`#manage/models/${lane.runType}`}
           aria-label={`Change the ${lane.label} model in Model Config`}
-          className="self-start text-xs text-tide underline hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus max-[639px]:inline-flex max-[639px]:min-h-11 max-[639px]:items-center"
+          className="self-start text-xs text-tide underline hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus phone:inline-flex phone:min-h-11 phone:items-center"
           data-testid={`sky-eval-lane-change-model-${lane.runType}`}
         >
           Change model

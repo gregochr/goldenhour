@@ -170,6 +170,9 @@ abstract class AbstractControllerTest {
     @MockitoBean
     protected LocationService locationService;
 
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.ParkingSpotService parkingSpotService;
+
     /** Backs {@code AreaController}. */
     @MockitoBean
     protected com.gregochr.goldenhour.service.AreaService areaService;
@@ -222,6 +225,10 @@ abstract class AbstractControllerTest {
     /** Builds the Runs timing view for {@code AdminRunsController}. */
     @MockitoBean
     protected com.gregochr.goldenhour.service.runs.RunsTimingService runsTimingService;
+
+    /** Builds the Weather calls view for {@code AdminRunsController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.runs.RunsWeatherCallsService runsWeatherCallsService;
 
     /** Reads the runs a scheduled job wrote, for {@code SchedulerController}. */
     @MockitoBean
@@ -353,6 +360,18 @@ abstract class AbstractControllerTest {
     /** Records and reads per-user outcome ratings for {@code OutcomeRatingController}. */
     @MockitoBean
     protected com.gregochr.goldenhour.service.OutcomeRatingService outcomeRatingService;
+
+    /** The caller's plans for {@code TripPlanController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.TripPlanService tripPlanService;
+
+    /** A plan's update for {@code TripPlanController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.TripPlanUpdateService tripPlanUpdateService;
+
+    /** Reads a slot's history for {@code ForecastHistoryController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.ForecastHistoryService forecastHistoryService;
 
     // ── Aurora services ───────────────────────────────────────────────────────
 

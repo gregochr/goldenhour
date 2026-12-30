@@ -152,7 +152,11 @@ describe('the bookmark icon (K3, section 6 #4)', () => {
 describe('the right-hand and centred chrome clear the panel (K1, section 6 #10)', () => {
   it('defines the panel width on the pane while it is open, and nowhere else', () => {
     expect(declared('.wf-map-tab[data-place-panel="open"]', '--wf-place-w')).toBe('min(384px, 50%)');
-    expect(RULES.filter((r) => /--wf-place-w\s*:/.test(r.body))).toHaveLength(1);
+    // The one other definition is the book's, under its own media query (foldable-layout-plan.md §4).
+    expect(RULES.filter((r) => /--wf-place-w\s*:/.test(r.body)).map((r) => r.selector)).toEqual([
+      '.wf-map-tab[data-place-panel="open"]',
+      '.wf-map-tab[data-place-panel="open"]:has(.wf-place-host)',
+    ]);
   });
 
   it.each([

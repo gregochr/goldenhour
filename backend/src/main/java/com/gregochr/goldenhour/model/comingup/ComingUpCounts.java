@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.model.comingup;
 
+import com.gregochr.goldenhour.model.AlmanacEvent;
+
 import java.util.Map;
 
 /**
@@ -20,6 +22,6 @@ public record ComingUpCounts(int fixed, int forecast, Map<String, Integer> byFam
      * Normalises {@code byFamily} so a consumer never has to null-check it.
      */
     public ComingUpCounts {
-        byFamily = byFamily == null ? Map.of() : Map.copyOf(byFamily);
+        byFamily = AlmanacEvent.sortedByKey(byFamily);
     }
 }

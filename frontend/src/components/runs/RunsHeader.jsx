@@ -43,14 +43,14 @@ export default function RunsHeader({ headingRef, startButtonRef = undefined, upd
           </span>
         )}
       </div>
-      <div className="ml-auto flex items-center gap-2 max-[639px]:flex-wrap">
+      <div className="ml-auto flex items-center gap-2 phone:flex-wrap">
         <button type="button" className={textButtonClass} onClick={onRefresh} data-testid="runs-refresh-btn">
           Refresh
         </button>
         <button
           ref={startButtonRef}
           type="button"
-          className="btn-primary shrink-0 text-xs max-[639px]:min-h-11"
+          className="btn-primary shrink-0 text-xs phone:min-h-11"
           onClick={onStart}
           data-testid="start-run-btn"
         >

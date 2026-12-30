@@ -5,6 +5,875 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.47.5] - 2026-12-30
+
+### Changed — "Standout" stands alone beside the rating pill
+
+On a place card and on a Plan a shoot card, the small mark in front of the word Standout is gone: the pill beside it already carries that colour.
+
+### Changed — Places forecast for sunrise only, or sunset only, now say so
+
+Some places are only worth shooting at sunrise, or only at sunset. At the other time their place card now says
+"Sunrise only" or "Sunset only" instead of "Not scored yet", and they stay on the map as a quiet grey label with no
+rating (unless you're showing Worth it only) instead of disappearing. They give way to rated places when space is tight.
+
+### Fixed — No "not rated yet" stripes around a place that is never forecast for that light
+
+Places set to sunrise only no longer have the "not rated yet" diagonal stripes around them for a sunset, on the map
+or the This week pictures, because no rating is coming. The same applies to sunset-only places at sunrise.
+
+## [v2.47.4] - 2026-12-30
+
+### Changed — Stargazing scores are refreshed again in the evening
+
+The evening forecast run (about 21:00 UK) now re-scores tonight's and tomorrow night's stargazing from the
+weather it has just fetched, before Ask PhotoCast prepares its answers. In winter those scores were left on
+weather from early afternoon.
+
+A night is only replaced when every place in it can be scored again from a complete forecast; otherwise the
+afternoon's scores stay. The afternoon scoring and the backup job are unchanged, and the overnight run does not
+score. No extra Claude call. A little extra weather data is fetched when the run takes more than half an hour.
+
+### Changed — air quality is no longer refetched when nothing new can be there
+
+Each forecast cycle asked Open-Meteo for air quality at every grid cell, although the models behind it
+publish only a few times a day. A cycle now keeps what an earlier one fetched and reuses it only when
+neither of those two models has published a newer run since (with half an hour's grace), and never after
+12 hours. If Open-Meteo cannot say when they last ran, everything is fetched as before. Weather forecasts
+are fetched as before.
+
+### Fixed — places keep their rating when the air-quality fetch fails
+
+If Open-Meteo's air-quality service failed while the weather forecast arrived, the affected places were
+left without a rating. They are now rated on the forecast alone, with the haze and dust readings recorded as
+missing rather than as zero.
+
+### Changed — Map labels follow the golden heat and fill up as the rating improves
+
+Poor is a plain grey-edged label, Maybe an amber edge, Worth it an orange edge and tint, and Standout solid gold. The
+filled end on the left of a label is gone, and the words Worth it and Maybe take the same colours. A coastal place whose
+tide does not suit the light no longer fades or gains an outline: its wave says it, grey with an arrow. The tide wording
+that spoke of dimmed spots now says they need different water. The guide follows.
+
+### Added — Weather calls tab in Operations → Runs
+
+A fourth tab beside Day, Cost trends and Timing shows Open-Meteo's weighted calls against the free daily
+allowance: today's use and expected total, the busiest and typical days, when the limit was reached, a daily
+chart in five groups with its figures in a table, and every job's calls a day and share. On a phone the Cost
+trends and Weather calls tabs read "Cost" and "Weather".
+
+### Changed — snow heights survive a restart
+
+The snow job now stores each surface height it looks up, with the coordinates it was read for, so a restart no
+longer buys them all from Open-Meteo again (about 200 weighted calls). A place that has moved is looked up again,
+and a recorded elevation still wins. The job's description in Operations no longer says how many times a day it
+runs.
+
+### Docs — Skipped-slot drift, first run: inconclusive
+
+`skipped-slot-drift-plan.md` §11: 258 of 1,656 skipped slots had drifted, and they were downgraded 5.2 points more often than
+matched steady slots, 5-day interval [−8.5, +11.9]. Nothing changes; the one rerun is on 2027-01-27. `far-cloud-p1-plan.md`
+§22 adds ERA5 for the 17, 18, 21 and 22 December sunsets.
+
+### Changed — release.sh waits 40 minutes for the changelog PR
+
+v2.47.1's required checks took 19 minutes, past the old 15-minute limit, so the script stopped before tagging.
+On timeout it now says that auto-merge stays on and to re-run `./release.sh <version>` once the PR has merged.
+
+### Added — the Open-Meteo day count is kept, by job
+
+The weighted Open-Meteo calls of each UTC day are now stored by the job that made them (migration V249), so
+a restart no longer returns the count to zero, and the first daily-limit refusal of a day is recorded. A new
+admin endpoint, `GET /api/admin/runs/weather-calls`, serves today's use, the expected total, the typical and
+busiest days and a per-job table, ready for the Operations tab that follows.
+
+### Changed — the briefing no longer refetches weather for aurora and meteor places
+
+Aurora (tonight and tomorrow) and the meteor shower clear-sky count now read the forecasts the briefing
+build already holds. Only grid cells it lacks are requested from Open-Meteo, once per cell. Places that
+share a grid cell now share one reading, and it can be up to 30 minutes older than a fresh request.
+
+### Changed — The briefing reuses the cycle's horizon cloud instead of fetching it again
+
+A forecast cycle samples cloud at the same distance and bearings as the briefing's horizon points, minutes before the
+briefing that follows it. Those cloud cells are now kept in memory for 30 minutes, and the briefing fetches only the
+points they do not cover. A briefing with nothing to fetch makes no Open-Meteo request for horizon cloud and logs no
+API call. A horizon fetch that comes back short is now logged as not succeeded, with the number of cells missing. The
+saving has not been measured.
+
+**Input change:** a reused horizon reading comes from the cycle's finer 0.1° cell rather than the briefing's 0.25°
+cell, so a briefing verdict can move slightly.
+
+The horizon readings are now matched to the location's forecast by hour rather than by position. Before, a forecast
+reused from before midnight UTC beside a horizon fetch made after it read the horizon cloud 24 hours out, which in
+summer the overnight cycle's timing could cause.
+
+### Changed — Stargazing scores now come from the afternoon refresh's weather
+
+Astro conditions are now scored at the end of the afternoon forecast cycle, from the weather it has just
+fetched, before Ask PhotoCast writes its ready answers. A normal day makes no extra Open-Meteo forecast
+request for them (up to about 640 weighted calls saved) and pays for the night-sky answer once. Places in one
+grid cell now share one forecast for these scores.
+
+**When they refresh:** the scores used to refresh at 15:30 UTC. They now refresh when the afternoon cycle
+does, which in midsummer is the early evening rather than 16:30 UK. The stargazing job stays as a fallback,
+moved to 60 minutes before sunset (V251, only if it still held the seeded 15:30), and runs only when the
+cycle has not scored every place. "Run now" still fetches fresh and always runs.
+The Scheduler panel now offers "Switch back to a fixed time" for this job, and no longer shows it the
+forecast cycles' preview or restart notes.
+
+### Fixed — dust and haze readings are taken at the right hour
+
+Weather and air quality are fetched separately, and each list of hours starts at midnight UTC on the day it was
+asked for. A run that crossed midnight between the two could read PM2.5, dust and haze from 24 hours away, and those
+readings feed the ratings. They are now matched by the hour itself. If the air quality data does not have that hour,
+the reading is left empty.
+
+## [v2.47.3] - 2026-12-29
+
+### Changed — ratings are grey, amber and green
+
+Poor is grey, Maybe amber, Worth it green and Standout green all over, replacing the amber and orange pair (too close to
+tell apart at a glance) and the reversed Standout label (which read as a weaker, different kind of label).
+
+A Standout map label draws no mark: the whole plate is green, its name bold in the page colour. The small mark is a solid
+green pill. Faded by the warning lens or by a tide that does not suit, it is a pale opaque green plate with its name in
+the ink. The verdict words, "Also good", a rise in the forecast, the "better window" link, the place card's rating pill,
+the map List's badges, the window control's edge bar and its step ticks take the same colours; aurora nights keep their
+own greens. The guide's colour sentences and example chips are updated.
+The guide's pictures are not retaken yet. Display only: no rating, band, prompt or word changes
+(`docs/engineering/verdict-green-plan.md`).
+
+### Changed — a place the weather ruled out now filters and lists as Poor on the map
+
+A sunrise or sunset the weather check ruled out is now treated as any other Poor place on the map, the list and the region
+panel: shown under Any, hidden under Maybe and up and Worth it (a coastal place with a tide fact stays), sorted with the
+Poor places by drive time. The legend says how many Poor places the filter hides. A region whose places were all ruled out
+keeps its name, and its weather warning, on the map. The separate stand-down label, its cause line and the Admin
+stand-down toggle are gone. No star, average, best pick or served payload changes. A night no longer hides a place rated
+for stargazing because its sunset was ruled out. (`docs/engineering/stood-down-is-poor-plan.md` C2.)
+
+### Fixed — the map keeps places whose drive time is not measured yet
+
+With a drive time filter on, a new or moved place lost its label on the map until its drive had been measured, although
+the colour around it was still painted. The map now follows the same rule as This week: only places beyond the limit,
+or with no route, are left out.
+
+## [v2.47.2] - 2026-12-29
+
+### Changed — a place the weather ruled out reads Poor, and the stand-down hatching is gone
+
+A place the weather check ruled out, so that it was never rated, now reads **Poor** wherever you see it, with the reason
+where there is room for one. The darker hatched veil, its legend key, the phone Layers entry and the footer count are
+removed; the map takes its coolest colour there instead. The faint hatch that means "not rated yet" stays, now with one
+meaning. A place known only to be held back by the briefing's own check, such as for the tide, reads **Not rated**, and a
+place left unrated because the weather is too changeable to call says so on its card (Pro).
+
+## [v2.47.1] - 2026-12-29
+
+### Fixed — new accounts record the terms version the page shows
+
+A new account was recorded as accepting the "April 2026" Terms while the Terms page said "Last updated:
+November 2026". The app now records "November 2026", and a backend test fails if the two differ again; CI
+no longer skips the suites for a change to `landing/terms.html` alone. Existing accounts keep the version
+they were recorded with.
+
+### Added — a stood-down place says why
+
+The place card now puts one plain sentence under "Stood down", for a sunrise or sunset still to come: low cloud where
+the sun meets the horizon, rain around that time, or fog or thick haze. Woodland and bluebell places have none, as
+overcast suits them. The small print at the foot now reads "Forecast checked" and the time, and no longer says the place
+was not evaluated by Claude. No new forecasting cost: the reason was already served.
+
+### Docs — a plan to explain stood-down places, and to check the 60% cloud line
+
+`docs/engineering/near-term-cloud-line-plan.md`. A place we stand down would say why in one plain sentence on its card, with no
+invented rating and no Claude call. The 60% low cloud line for today and tomorrow stays for now: the prompt caps the same
+skies at 1–2★, so moving the line alone would buy only Poor ratings. A read-only query,
+`cost-queries/near-term-60-line-check.sql`, checks whether that cloud is really there. Nothing is built yet.
+
+### Changed — the dependency scan no longer reports a JavaScript CVE against the Java OpenTelemetry library
+
+CVE-2026-54285 is a defect in the JavaScript OpenTelemetry client, which the scanner matched to Java OpenTelemetry jars by name alone. It is now suppressed for the Java `io.opentelemetry` libraries, for this CVE only.
+
+### Fixed — the plan page's unlabelled graph and its "opens by itself" line
+
+A place's card on the plan page drew a graph with no labels, which looked like a slider. It now says "Steady at “Maybe”
+since yesterday." (the word coloured as the map colours it, and quoted on the map's place card too) where the rating has
+not moved, shows the labelled graph from the map's place card where it has, and
+shows nothing where there is no history to tell. Many forecasts at a large text size now draw smaller instead of over
+the row labels. The line under the headline, "Your plan opens by itself from about 13:45.", now reads "Check back from
+about 13:45 on Wed for the latest forecast before you set off."
+
+### Changed — aurora and dark-sky nights speak words, not stars
+
+- On the map view an aurora or astro night now says Worth it, Maybe or Poor with the matching mark, on labels, the window
+  menu, the Regions menu, the place card, the filter and the legend, as sunrise and sunset already do. An aurora 5 is
+  also Standout; an astro night never is, because any clear, moonless night rates 5.
+- Night marks are the same "Lit end" marks as sunset's. On an aurora night the amber and orange ones are green.
+- The aurora banner names the best place with its mark and word. On a narrow phone it draws the mark alone and still
+  speaks the word (Poor is always printed), and at 320px the place name takes a line of its own so that it can be read.
+- The phone's "Other windows" button names a night's kind ("Aurora Tonight"), and the legend uses the plain words.
+- Past sunrises and sunsets, "How was it?" and the history graph keep their stars. No rating or threshold changed.
+- Ask PhotoCast says night ratings in words too: in its summary and reasons, on its night cards and on its map picks,
+  where an aurora pick's mark stays green whatever the map is showing. The prompt now says that a rating is
+  about how good a place would be, never that the aurora will be seen. Stored Ready answers change wording when the
+  next precompute replaces them.
+- The guide and FAQ say the same, including why a dark-sky night stops at Worth it.
+- Ask never calls a dark-sky (astro) night a Standout: the prompt says so, and the server rewrites the model's text
+  where it does so anyway.
+
+### Changed — the map's place labels fill with light as the rating improves
+
+Each word now has one fixed look and colour. Poor is a short grey dash and a quieter name, Maybe a thin amber sliver,
+Worth it a solid orange end with an orange edge and a bold name, and Standout the whole label reversed. The same small
+marks appear in the map's key, the rating filter, the place card, the region panel, the best place's word and Ask
+PhotoCast's picks, replacing the diamond, circle, half circle and bar. The heat field, the words and the screen
+reader's names are unchanged, and aurora, astro and past sunrises and sunsets keep their star numbers.
+
+The ring round a selected place now paints beneath the place labels, so it no longer erases letters of the name.
+
+## [v2.47.0] - 2026-12-28
+
+### Changed — the window cards no longer carry a ranking mean that nothing read
+
+The This week cards still carried the region mean for an ordering control that had been removed. It and its helpers are
+gone, and comments that quoted star wording the screen no longer prints are corrected. Nothing on screen changes.
+
+### Changed — This week, Find and Plan a shoot speak words instead of stars
+
+This week's cards no longer print a region average. Beside the word they say how many places are worth it in the region
+counted, "23 of 38 places in Northumberland", or "23/38" beside "Worth it" on a narrow card. The best place, the week's best, Your places, watched dates, the area sheet and
+Find say Standout, Worth it, Maybe or Poor, each with its mark. A quiet day reads "nothing better than Poor", the line
+of what changed says "improving" or "slipping", and the rating filter offers Any, Maybe and up, and Worth it.
+
+Plan a shoot now compares the word, not the number: a move from 1 to 2 stars is no change, gaining or losing Standout is
+one, and a reason is given only when the word itself changed. Aurora and dark-sky nights, past days, your own ratings
+and the change graph keep stars.
+
+### Changed — the Terms say "ratings" and "readings", not "star ratings" and "scores"
+
+Owner-approved wording in the website's Terms, matching the app's move to Worth it, Maybe and Poor: "ratings" for
+"star ratings", and "Red Sky and Golden Hour readings" for "scores". No term changes.
+
+### Changed — Red Sky, Golden Hour and the tide are words on the place card
+
+The place card no longer draws Red Sky, Golden Hour and Tide match as bars with a number out of 100. Red Sky and Golden
+Hour read Strong, Moderate or Weak, cut where the map's colour scale turns to 4 and 3, and the tide reads Good or Off
+beside its usual phrase, whenever the tide at that place is known. The two lines sit directly under the verdict, in the
+phone sheet's first view too. Where they seem to disagree with the rating (a poor place with a strong sky word, or a good
+one with two weak ones), the written summary comes up beside them. The guide, FAQ and home page say the same.
+
+### Changed — This week only calls a move of half a star or more
+
+The line under This week's cards said a region was "improving" or "slipping" for any change that did not round to zero,
+down to 0.1 of a star. A change now has to be at least half a star either way (at one decimal place), and when nothing
+has moved that far there is no line. The guide's sentence about it says where it is and when it appears.
+
+### Changed — the map speaks words instead of stars for sunrise and sunset
+
+On the map, a sunrise or sunset ahead now reads Standout, Worth it, Maybe or Poor, each with its own mark that differs
+by shape as well as colour: on the place labels, the place card, its row of days, the region and window lists, the
+header and the List. The rating filter offers Any, Maybe and up, and Worth it. The card names the tide when it cost a
+place its word, and "How it's changed" reports a change of word, gently for a single step. Aurora and dark-sky nights,
+past days and the change graph keep stars.
+
+The header names the best place first ("best: Bamburgh (Standout)"), a slide of one star at a time names where it began
+("down from Worth it since last night"), and a list opened from the map holds only the places the map can show.
+
+A place that is only photographed at sunset is no longer counted among a region's places at sunrise.
+
+### Fixed — a smoke test that could fail on timing
+
+The browser test for the plan page on a folding phone now waits for the closed map to finish with the browser history before it reloads the page. A release deploy failed once on that race.
+
+### Changed — Ask's pick cards and the public guide say Worth it, Maybe and Poor
+
+Ask's picks for a sunrise or sunset now show a mark and a word instead of stars, on the card, on the map and to a screen
+reader, and the follow-up questions ask in the same words. Night-sky picks keep their stars. The guide, FAQ and home page
+now describe ratings in words, explain Standout, and say where stars remain.
+
+## [v2.46.1] - 2026-12-28
+
+### Docs — the places that keep their stars get a second look
+
+- The words-instead-of-stars plan now says to ask again, once this round is complete, whether nights, "How was it?", past windows and the history graph should move to words too.
+
+### Changed — the verdict words live in one file
+
+Worth it, Maybe and Poor, and the sentences built from them, now come from
+`frontend/src/utils/verdictWords.js`, so renaming one is a single edit (phase 1 of
+`docs/engineering/verdict-words-plan.md`). A test fails if the public guide's words differ from it.
+Nothing on screen changes.
+
+### Added — worth-it and place counts beside each region's word (backend only)
+
+The briefing and the reach-tier verdicts now carry `worthItCount` (places rated 4 or 5) and `placeCount` (sky places
+there are to rate) on each region and window, over the same places as the word. A Lite reader's counts cover their own
+places only. They appear only where the region's average may be printed beside its word. Nothing on
+screen reads them yet.
+
+### Changed — a folding phone held open upright gets the phone layout
+
+A window between 640 and 759px wide that is taller than it is wide (a folding phone open upright, an iPad mini upright,
+a tall desktop window that narrow) now lays out as a phone does: the phone masthead, sheets, map controls, Settings
+card, Operations view and plan page. The plan page fills that width instead of floating as a 560px column.
+Everything else is unchanged, except a window exactly 639px wide, where the screen's two halves used to disagree and now
+both use the phone layout. The plan page's own styles now load with the page, which keeps the first load smaller.
+
+### Fixed — no blank screen under Further ahead
+
+Further ahead was stretched to at least the height of the window, so a short list of dates left a large empty space above
+the page footer. It is now as tall as its content. Where the list is too short to fill the window, "Further ahead ↓"
+scrolls as far as the page goes, with the heading in view and focused.
+
+### Added — a folding phone held open shows the map and the place side by side or one above the other
+
+Open and upright, the place card's first view is the lower half of the screen. Open and sideways, the place panel is the
+right half, starting at the fold. Closing, opening or rotating the phone now keeps the place, the time, the open card
+view, focus and anything typed to Ask but not yet sent. Other screen shapes are unchanged.
+The place stays in sight on the map through those changes, and in the sideways shape the Undo notice keeps clear of the
+place panel.
+
+### Added — the plan page in two columns on an open folding phone, and a guide section
+
+Held on its side, the plan page puts the answer on one side of the fold and the places on the other, each scrolling by
+itself. The guide now says how PhotoCast looks on a folding phone and how to keep it on your home screen.
+
+### Changed — short phone screens get a compact place card
+
+On a phone screen under 620px tall (a closed folding phone, a small phone, two apps side by side), opening a place now
+shrinks the map's header to one line and cuts the card's first view to what you decide by: the times, the verdict, any
+weather warning and the buttons. Topics and the other notes are under the ⌄ beside close. Taller screens are unchanged.
+
+### Changed — Berwick is now two places to shoot
+
+"Berwick-Upon-Tweed" is now "Berwick Pier & Lighthouse", on the pier, and keeps its history. A new
+place, "Berwick Bridges", covers the Old Bridge, the Royal Tweed Bridge and the Royal Border Bridge
+for sunrise and sunset. Both sit in Berwick & Holy Island. A database migration (V248) makes the
+change on deploy.
+The pier also joins big seas: on a day when waves are expected to break there at high water, it
+gets the big-seas chip like the other piers and lighthouses.
+
+### Changed — Ask PhotoCast says Worth it, Maybe and Poor
+
+Ask's answers about sunrises and sunsets now use words in place of stars: "Worth it" (with "Standout" for the best),
+"Maybe" or "Poor". Answers about the night sky keep their stars. Ready answers already stored keep their old wording
+until they are next refreshed.
+
+## [v2.46.0] - 2026-12-28
+
+### Fixed — a browser test of a saved plan no longer fails when the machine is busy
+
+Closing a dialog steps the browser's history back a moment after the dialog has gone. A test that reloaded at once
+could have its reload cancelled by that step. The browser tests now wait for the history to settle before they move
+on. The app is unchanged.
+
+### Fixed — a browser test of how a forecast has moved passes on any date
+
+On a desktop the map opens a window's best place by itself, and that place reads its own history. The test counted
+every read, so it failed on dates when the best place was not the one it went on to pick. It now counts only the
+picked place's reads, still exactly one. The app is unchanged.
+
+### Fixed — planned places keep their labels on a phone
+
+"See on the map" from a plan now frames the places below the weather warnings, so their labels are not hidden behind
+them, and a notice that has faded away no longer blocks a label. On the smallest phones with two warnings showing, some
+labels still have no room. Desktop and tablet are unchanged.
+
+### CI — the weekly security scan passes its own checks again
+
+The weekly ZAP scan had failed every Monday since 30 November 2026, for two reasons.
+
+The add-on it installs for the beta passive rules now comes from one pinned release file, checked against a
+SHA-256 written in the workflow. Before, installing it by name also pulled in a newer shared library while ZAP
+was running, and one script rule (100043, the Swagger secret detector) dropped out of the scan.
+
+The pen-test stack now stays off outside services. It loads production's settings, so it had the real routing
+key, and the made-up home location the scan saves was refused by the routing service and reported as a server
+error. The routing, tide and GitHub keys are now blank, the Claude key is a dummy, and the typed Ask PhotoCast
+allowance is zero. No endpoint is switched off and no exception was added.
+
+### Added — the server for planning between places
+
+`/api/user/plans` (Pro and Admin) holds up to four places for one sunrise or sunset, and
+`GET /api/user/plans/{date}/{type}/update` says what each shows now, how it stood at the baseline, why
+it changed and which looks best. It reads the latest forecast and stores nothing about it: no new
+forecast run, no scheduled job, no Claude or weather call. Migration V246 adds `trip_plan` and
+`trip_plan_place`. No screen yet (P2 of `docs/engineering/plan-a-shoot-plan.md`).
+
+### Docs — The tidal causeway plan covers the plan page, and has a design brief
+
+The plan now covers the plan page, the walk in Leave by and the parking links, records the owner's answers on which places
+are covered and that Holy Island places lose "Leave by", and has a brief for the design pass it waits on.
+
+### Docs — how far ahead a snow forecast can be trusted
+
+`docs/engineering/snow-star-check.md`: snow already lying stays put; snow still to fall is about even odds on the hills and worse on low
+ground. Snow stays a badge and moves no star.
+
+### Feature — "Snow lying" and "Snow possible"
+
+The "Fresh snow" hot topic is now two. "Snow lying" is for places that already have snow on the ground at the latest snow
+estimate. "Snow possible" is for snow that is only in the forecast, which can still change. "Fresh snow with mist" is given only
+where the snow is already down, and "Snow on the fells" no longer says "White from valley floor to summit"
+while any place it lists is still waiting for its snow. For a day after today, snowfall is worded as "more forecast", never as fresh snow that has fallen.
+
+### Docs — the sky-headline cost cut is recorded as dropped
+
+PR #2355 (stop sky ratings writing a headline) was closed unmerged: since both batches moved to Haiku 5.5 (thinking) it
+would save roughly 30p a month. The cost ledger and `model-registry-plan.md` Phase 5 say so.
+
+### Docs — the Sky Eval pass mark for a sky prompt change is 99%
+
+A pull request that changes the sky prompt now needs at least 99% of the owner's Haiku 5.5 (thinking) Sky Eval ratings in
+band, with no fixture worse than on `main`, instead of every rating in band. One eval is 88 ratings, so a single miss
+(98.9%) is settled by a second eval and the two pooled: 175 of 176 passes, the result the model was approved on.
+
+### Added — The plan opens by itself, marks its places and asks how it was
+
+Before the reader would leave, the plan page now opens once by itself on loading or returning to PhotoCast (never over
+another dialog or while typing). Planned places carry a ✓ on the card's row of sunrises and on the map. After the event
+the strip asks "How was this morning's sunrise?" without naming a place, and goes once answered or rated. The home page,
+guide, FAQ and Terms describe the plan.
+
+The plan page itself is loaded when a plan exists rather than with the first screen, which keeps the first load inside its size limit.
+
+### Added — Plan a sunrise or sunset (the app)
+
+Pro and Admin readers can add places to a plan from the place card ("＋ Plan"), see it in a strip above Your places and
+under the map's header, and open a page showing the latest forecast for each place, what changed, when to leave and
+directions to the best one.
+
+The plan opens by itself at a set time, and the planned places are marked (see the next entry).
+
+### Added — walk from the drive point and other places to park
+
+Operations → Places → Locations now records how long the walk is from the drive point, and up to four other places to park
+with when to use each. Any point can be given as pasted coordinates, and a spot can be swapped with the main one. The road
+check covers new spots. Stored and served only; nothing on the reader's screens uses them yet.
+
+### Added — Leave by allows for the walk, and other places to park
+
+Where an admin has recorded the walk from the drive point, "Leave by" now allows for it (the walk plus 10 minutes to set up,
+never less than the usual 20), on every screen that shows a departure; the map's button says why. The place card lists a
+place's other places to park, with when to use each, the walk and a directions link. Places with nothing recorded look as before.
+
+### Docs — old forecast plans relabelled, and the next cloud inversion step rechecked
+
+`horizon-aware-freshness-plan.md` and `intraday-settled-refresh-plan.md` still read as unbuilt; both shipped in August. `trend-peak-reconstruction-plan.md` is withdrawn: it could not have fixed one of its two target days, and the forecast prompts it wanted to reconstruct have been stored since V164. No code change.
+
+`inversion-v2-plan.md` gains a recheck of step 5b before it is built: corrections, a production count to take first, and a narrower rule for the owner to decide.
+
+### Fixed — the security scan builds its NVD database from data feeds and keeps the last good copy
+
+The OWASP scan had no usable NVD database: API downloads were refused, the near-empty result was
+cached, and the good copy was pruned, so every PR touching the pom or the workflow failed. The
+scan now builds the database from NVD's public data feeds, with no API key. A PR with no usable
+cached copy downloads the feeds itself, and `main` saves and prunes only after a completed
+download. The cache has a new key prefix, so the part-finished database the old scan saved is
+never reused.
+
+### Performance — API replies stay compressed behind a proxy, and the almanac is fetched once at load
+
+- `nginx.conf` now sets `gzip_proxied any`: a request carrying `Via` (Cloudflare) was answered uncompressed, and the
+  backend never compresses the ETag-revalidated reads itself.
+- While a Met Office warning was live, `/api/almanac` was fetched twice at load. The first request now waits for the
+  first warnings read to answer or fail, for at most 3 seconds; later changes to the warnings still refetch.
+- On a phone, pressing the "Further ahead" jump before the dates had arrived left the section 40px off the top once they
+  did. The filter chips' row is now held while loading.
+
+### Tests — frontend mutation shards 4, 8 and 9 back above their floors
+
+New frontend tests for behaviour that the weekly Stryker run showed nothing was checking: the accepted shape of an email
+address, what a Lite reader's briefing loses, the store of model switches and refusals, the Runs and Scheduler view
+models, warning and watchdog windows, and a few gaps around them. No source, floor or configuration changed.
+
+### Tests — more surviving mutants killed (mutation shard 2)
+
+New tests for the cost chart's money and date labels, the drive-time tiers, the Back and dialog-layer history and the
+stored "Coming up" open rows, bringing frontend mutation shard 2 back above its floor. No source, floor or
+configuration change.
+
+### Tests — more surviving mutants killed (mutation shard 7)
+
+New tests for Operations' location and region notices, the phone place sheet, the docked panel's obstacles, the place
+card, the Sky Eval chart, the colour tables and the sub-region picker, aimed at frontend mutation shard 7's floor. No
+source, floor or configuration change.
+
+### Tests — the weekly mutation run can now see five table tests
+
+Five frontend test files loaded the module under test once per file, so Stryker could not tell which test reached its
+constants and shard 7 scored under its floor. They now load it afresh for each test.
+
+### Changed — map window steps are quicker, and a door no longer flashes the wrong window
+
+The heat field's soft edge is now painted and blurred at one pixel per screen point instead of the full screen
+density, with the blur lengths scaled to match, so the map looks the same and each window step on a high-density screen
+does about half the work or less. Opening the map on another window from This week no longer paints the new day with
+the previous sunrise or sunset before correcting itself.
+
+### Changed — the map view's styles load with the map, not before the first paint
+
+The rules only the map view can use moved out of the render-blocking stylesheet into `src/map.css`,
+which loads with the map's own chunk. The first-load stylesheet drops from about 61 KB to 46 KB
+gzipped. Nothing looks different. A test fails if a class from that sheet is used outside the map,
+and `check:entry` fails if the sheet creeps back into the first load or is left out of the precache.
+
+### Fixed — a part of the app that fails to load no longer takes the whole screen with it
+
+If a tab is left open across an update, or the signal is poor, the piece of the app behind Find, an area, the map,
+Operations, This week's pictures or the map's colours and labels can fail to arrive. Until now that replaced the whole
+screen with "This week stopped working". Now only that part says "Couldn't load …", with a Reload button, and the rest
+of the app carries on. A dialog that failed closes with its ✕, Escape or Back, like any other.
+
+On the map, missing colours or labels are named in one small note in the bottom-left corner, which you can dismiss.
+
+### Fixed — no sideways scroll on a 320 px phone
+
+With text at 200% on a 320 px phone, the main screen scrolled sideways. The This week bar, the masthead, the sky word on
+a card, the Drive caption when planning away from home, and a Lite reader's Further ahead buttons and map key now wrap
+onto further lines instead.
+
+Some faults that showed at normal text on narrow phones are fixed as well. The popover with today's light times ran off
+the right edge, and so did the Drive popover when planning away from home: it now opens at the left of the screen there.
+
+The masthead also changes when planning away on a narrow phone. A long place name made the page wider than the screen,
+and even a short one left the light times overlapping Find. The place name now gives way: it is cut with an ellipsis and
+sunrise sits above sunset. On a 320 px phone an admin sees "At Kes…" where it read "At Keswick". Tablet and desktop do
+not change.
+
+### Fixed — the public site's gallery is easy to find
+
+The gallery of real mornings (`field.html`) now has a "Gallery" link in the header of every page, after
+Guide, and its footer link reads "Gallery" instead of "From the field". Phones hide the header's text links,
+as before, so there the footer link is the way in.
+
+### Added — From the field, a small gallery of real mornings on the public site
+
+A new page, `field.html`, tells real mornings newest first: what PhotoCast said beforehand and what the
+sky did. It opens with a sunrise at Low Hauxley (forecast 4★ the night before, 3★ that morning) and
+holds the Hadrian's Wall story, unchanged, which moves there from the home page. In its place the home
+page rotates between the stories (Pause, one button per story, still under reduced motion, both shown
+without script), and the footers link to the gallery. The owner publishes the site with `./release-landing.sh`.
+
+### Docs — the user guide lists Snow lying and Snow possible
+
+The guide's topic list now shows Snow lying and Snow possible in place of the single Fresh snow entry, matching the app.
+
+### Docs — the December front-end performance plan and its results
+
+Adds `docs/engineering/frontend-performance-2026-12-plan.md`: what was measured, what each change did, and the one item
+still on hold (moving the saved forecasts to IndexedDB, which waits for a check on a real iPhone).
+
+### Added — How a forecast has changed, on the place card (Pro)
+
+Opening a sunrise or sunset at a place now shows whether its forecast has been steady or has changed recently. When the
+rating changed within the last day, the line beside it reads for example "4★ until last night". "How it's changed", below
+the written summary, says it in a sentence and draws each earlier rating on a small graph, with marks for the times it
+was not rated or stood down, the reason when the low cloud on the horizon explains the change, and your own rating on a
+past window. Woodland, bluebell woods and wildlife hides do not have it. The guide, the FAQ, the Terms and the Pro lists
+say so.
+
+### Added — an endpoint for how a forecast has moved (Pro and Admin)
+
+`GET /api/forecast/history` answers, for one place's sunrise or sunset, what the forecast showed at each earlier point, the
+last change of star and, when low cloud on the horizon moved the same way, why. It reads stored ratings only and never
+causes a forecast. Nothing on screen uses it yet.
+
+### Fixed — the first screen no longer jumps while it loads
+
+This week now holds its place until the cards are drawn: Further ahead and the footer wait below the fold instead of
+being drawn and then pushed down, and Your places keeps the height it had last time until it has answered. Pressing
+"Further ahead" before the cards are in goes there at once. The cards appear about when they did before (paired runs on
+a throttled phone differed by 21 ms or less at the median). On the seeded test stack the layout shift on a warm load fell
+from about 0.9 to just under 0.1 on a phone and from 0.6 to 0.02 on a desktop. A first desktop load, with no remembered
+height, can still reach about 0.17 (from 0.5 to 0.7).
+
+### Changed — dates are formatted once per format, and propTypes no longer ship
+
+The dates a reader sees are now formatted through one shared, cached formatter per format instead of building a new one
+on every call (about 50 µs against under 1 µs), and the production build drops the `propTypes` declarations React 19
+ignores: about 10 KB gzip less on first load, 11 KB on the map and 13 KB on Operations.
+
+### Docs — The ERA5 cloud measurement work is closed, with its results recorded
+
+`cloud-approach-veto-fix.md` §12 records what production showed after the approaching-cloud rule was softened: the rule is
+kept, its signal is real but weak, and readers' own ratings take over as the check on scoring.
+
+### Added — a size limit on what the app loads first
+
+The frontend build check now fails when the compressed JavaScript or CSS of the first load passes its
+ceiling, so growth has to be a deliberate choice. Tailwind also no longer scans the test files, which
+takes about 1.5 KB off the stylesheet.
+
+### Fixed — an emailed link opened in a tab already on its page now works
+
+Opening a password-reset link or a waitlist invitation in a tab that was already on that page
+seemed to do nothing, and the link stayed in the address bar. It now opens the form for the new
+link with nothing carried over from before, and the address is cleared at once. Verification
+links already worked this way.
+
+### Docs — the Sky Eval pass mark for a sky prompt change
+
+A sky prompt change now passes the owner's Haiku 5.5 (thinking) Sky Eval with at least 99% of all runs in band and no
+fixture worse than on `main`, one stray run aside. It used to need every fixture in band, which one stray rating could fail.
+
+### Added — directions open in Apple Maps or Google Maps
+
+Directions links now open Apple Maps on an iPhone, iPad or Mac and Google Maps elsewhere. A new "Directions" section
+in Settings overrides this; the choice is kept on the device only. The public Settings guide says so.
+
+### Fixed — a failed frontend build names its cause again
+
+When bundling failed, the service worker's precache step still ran and its "index.html not found"
+error replaced the real one, so the log never named the broken import. The bundling error is now
+printed. A build that succeeds without `index.html` still fails with the precache message.
+
+One limit: an error thrown in a plugin's `generateBundle` or own `buildEnd` still shows the precache
+message. The build still fails.
+
+### Added — a count of how often each Ask ready answer is opened
+
+Operations → Runs → Cost trends now shows, for the last 30 days, how often each ready question was
+opened (by you and by Pro readers), how many typed questions a ready answer met, and what the ready
+and typed answers cost. Opening one records only a daily total per question and role, with no user,
+and never touches the question allowance. The decision it feeds is whether
+the ready answers are worth buying (`docs/engineering/ask-follow-ups-plan.md` section 4).
+Adds migration V245 (`ask_ready_open`), `POST /api/ask/ready/{id}/opened` and `readyOpens` on the Ask
+metrics.
+
+### Fixed — Ask PhotoCast gives each place its own sunrise and sunset time
+
+Ask could tell a reader that sunrise at a named place was a time that place never has (08:19 for Low Hauxley, whose
+card says 08:33), because the only clock time it was given was the window's: the earliest across every location.
+Each place Ask ranks or looks up now carries its own time, and Ask is told to quote only that for a named place,
+and to give the window's time only as "from HH:mm".
+
+### Added — Ask PhotoCast suggests what to ask next
+
+Under an answer, Ask now offers up to three follow-ups built from that answer's places: why a place is rated as it
+is, which of two places is better for the same sunrise or sunset, whether the next day is better, and where is best
+near home. Each names its place and time, so it stands on its own, and you can carry on from one follow-up to the
+next. The opening view gains "Worth going out?". A follow-up uses one question, like any other.
+
+### Docs — a plan for suggested follow-ups in Ask PhotoCast
+
+`docs/engineering/ask-follow-ups-plan.md` proposes up to three follow-up questions under an Ask answer, worded in the
+browser from the answer's own picks so that offering them costs nothing, one open starting question, and a later decision
+on whether the ready answers are worth buying. Nothing is built. The cost ledger's open item about Ask's prompt cache is
+closed: the cause was measured in November, and ready answers have since moved to a model that caches the prompt.
+
+### Docs — the public site describes tides by the water, not the clock
+
+The home page, FAQ and guide now say Tide match scores how well the water at sunrise or sunset suits a location. Good water away from high tide shows a wave with no letter.
+
+### Fixed — gaps in stored tides
+
+- The 12-month tide backfill now asks for any week the stored tides do not fully cover. Before, one stored tide in a week was enough to skip it, so the days just before a place's first fetch stayed empty.
+- A tide answer that stops early, or has a hole in it, now replaces only the days it covers. Stored days outside it are kept.
+- Running the tide refresh again on the same day no longer buys the same week a second time.
+- If a place's tide point moves more than 2 km and the new point gives no tides, the old point's upcoming tides are removed rather than shown for the new one.
+
+### Docs — a plan to warn readers about tidal causeways
+
+`docs/engineering/tidal-access-plan.md` plans a standing line for Holy Island, St Mary's Lighthouse and similar places that tells readers to check the official crossing times both ways, and stops PhotoCast giving a "Leave by" time for places beyond a causeway. No app change yet.
+
+### Fixed — This week no longer jumps down after the cards appear
+
+The cards on This week could appear and then move down a moment later, when the weather warnings or your places arrived,
+so a press could land on the wrong card. The first drawing now waits briefly for them (never more than 0.4 seconds after
+the forecast is ready). Further ahead, below, is drawn with them. On a slow connection the cards still appear, and may still move.
+
+### Fixed — the weekly sky-rating check is not paid for twice, and its results are not lost
+
+While a sky-rating batch is still out, Run now is refused and the weekly run is skipped, with a sentence saying why.
+The owner's manual Sky check is not affected. Saving the batch id is now one write, retried, so a passing database
+fault no longer throws away paid results. Runs that could never finish, including those cut off by a restart, are
+marked failed straight away. The results poll can no longer run twice at once and write duplicate rows.
+
+### Fixed — signing out also ends the access issued by a renewal that was never received
+
+- If a sign-out arrives with a token that a renewal had already swapped, the unused replacement is revoked
+  as before, and its access token now stops at once too. Your other devices renew once by themselves.
+
+### Fixed — reloading during a sign-in renewal no longer signs you out
+
+- If the page is reloaded or closed while your sign-in is being renewed, and you are back within 30 seconds,
+  the site finishes the renewal when it opens and keeps you signed in. The same applies when "Refresh session" hits a
+  passing server error and you press it again.
+
+### Fixed — a place card lists only the hot topics at that place
+
+The card on the map listed every topic badge served for the window, wherever the topic applied: a coastal place
+with no snow showed "Fresh snow" because the fells and Cheviot had it. A topic that names its places now shows only
+on those places' cards. Whole-sky topics (aurora, meteors and the like) still show everywhere, tides still show
+only on the coast, and a topic that names no places is still shown. Inversion and bluebell lists are narrowed by
+the backend to their strongest places, so a lesser one no longer lists them on its card, matching the map's marks.
+
+### Fixed — paid buttons remember what they sent
+
+- A second press of the 12-month tide backfill or the light pollution enrichment while one is running is refused (409), saying what is running and since when, so it is no longer paid for twice.
+- On Operations → Runs, a start button left before it answered stays held on return, and a refusal, failure or success that arrived meanwhile is said once, by its own option. A lost connection now says the run may have started. While it is still out, the panel chooses that option and says it was sent; the panel's status line now sits above its buttons, where it is always in view.
+
+### Fixed — leftover faults around paid batches and Ask event names
+
+A weekly sky-rating batch whose results could never be collected stayed "running" for ever. It is now retried for two
+days, then marked failed with the reason. In an admin region batch, a failure sending the coastal half no longer hides
+the inland half that had already been sent and paid for. If a batch is sent but cannot be saved, the admin is told not
+to submit it again. Ask no longer changes which name it shows for an event after a restart.
+
+### Fixed — Operations: Users, Scheduler and the menu
+
+- Escape closes the confirmations (Disable, Opt out, Delete, the schedule switch and the rest) unless the write is out.
+- Reset, Resend, Disable, Enable, Opt out and Clear lock show they are working, keep focus and send one request.
+- Pause and Resume send one request, and a refusal from an older try is no longer shown after a newer one.
+- A failed schedule save or switch that answers after you left the Scheduler is shown when you return.
+- A refusal in the Users panel is announced, and one that answers after you left the screen is shown when you return.
+- Focus moves to the panel's title after Opt out and Clear lock, and stays in the menu when the window changes width.
+- A slow count or Lite limit read no longer overwrites a newer value.
+- A refused Run now, Pause or Resume that answers after you left the Scheduler is shown when you return.
+- The day picture's tooltip stays inside the picture on a phone.
+- A list that failed to load on Users or Scheduler has a Retry.
+- A change that fails after you left the Users screen is announced once, can be dismissed, and says when no answer came back rather than that it couldn't.
+- A refused Run now is no longer lost when Pause is pressed after it, and two refusals are both shown.
+
+### Fixed — "More about this place" on short phone screens
+
+- On a very short phone screen with a weather warning showing, "More about this place" could make the card smaller and
+  push Directions out of sight. It no longer does.
+
+### Fixed — The chosen place on a phone when a warning arrives late
+
+- If a weather warning appeared just after the map had moved to your chosen place, the place was left higher than it
+  should be. The map now settles it where it would have been, unless you have already touched the map.
+
+### Fixed — the last small server faults
+
+One almanac event with no type no longer fails the whole Coming up feed: it is left out, with a log
+line, and the rest is served. (No source produces one today.) The maps in that feed are now written
+in key order, so the same feed gets the same ETag after a restart. When an admin's region batch is
+sent in two halves and only one is accepted, the answer says which half was not sent and Start a run
+says it when next opened. Two methods only tests called are gone, and the backend review notes and the README's
+Docker section are corrected.
+
+### Fixed — the last small faults on the screen
+
+A postcode lookup that fails because of the server or the network now says "Couldn't look that up. Try again." and
+leaves the field unmarked; "Invalid postcode" is kept for a postcode that was refused.
+
+Further ahead keeps its list, and your place in it, when the UK day changes while the new list loads.
+
+On the Users screen a refused change stays as a notice until you dismiss it or try the same change again; a success
+message no longer replaces it, and two refusals are no longer joined into one. The notices stay at the top of the
+screen however far the list is scrolled.
+
+Two very fast presses can no longer send two sign-in requests or ask one question twice.
+
+A star rating that failed to save still says so after you close the place card and open it again, and the message
+is dropped if a later refresh shows the rating did save.
+
+If your sub-regions were changed elsewhere while you were choosing, your own ticked picks stay in the picker for you
+to check and save again, when they still can be. A first choice, or picks that match what is already saved, close as
+before.
+
+### Changed — the place card's button says where it goes, and "Getting there" sits above it
+
+On a place on the map, the main button now names the spot it routes to (the parking point where one is set), with your
+arrival and drive beneath "Leave by". A drive time is shown only when it was measured to that spot. On a phone the
+button stays at the foot of the open card. The admin-only access note moves to the bottom of the card, above the button,
+with a signpost to it and the less urgent sections folded away.
+
+### Fixed — Travel days refusals and lost answers, and favourites after a change of reader
+
+On Travel days, two adds refused after you had left are both said when you return. After a refused add or save, focus
+goes to the field named, or back to the button, unless you have pressed somewhere else. An add, save or removal that
+gets no answer (a gateway's 502, 503 or 504 included) says it may have been made and reads the list again; if the add had
+been made, focus moves to Clear. A range already removed in another tab is said to have gone when Remove or Save finds it
+so. A model switch that gets no answer now says "No answer came back" too; after any
+failed switch the models are read again, so the screen marks what the server holds, and the run type is named as the
+screen names it. A favourite change dropped because the reader
+changed no longer stops later re-reads being taken.
+
+### Added — Fresh snow shows on sunset windows too
+
+The "Fresh snow" hot topic now also appears on sunset windows when snow is lying at sunset. Each event lists its
+own places, and each goes once its sunrise or sunset has passed. "Fresh snow with mist" and "Snow on the fells"
+are unchanged.
+
+### Tests — share the last repeated blocks of the map suites
+
+- Test-only: more mocks, fixtures and local helpers shared across the `MapView` and map panel suites. Test names and results are unchanged.
+
+### Docs — production's batch models, and the eval a sky prompt change waits for
+
+The docs now say that Batch Near-Term and Batch Far-Term both run on Haiku 5.5 (thinking) (since 2026-12-23), and
+the region headlines too (since 2026-12-24). A pull request that changes the sky prompt now waits for the owner's
+Haiku 5.5 (thinking) Sky Eval instead of Haiku 4.5, so the check covers the model production uses.
+
+### Fixed — a deploy that fails while starting the containers is now checked and, if broken, rolled back
+
+If `docker compose up` failed during a release, the deploy script stopped there: no health check, no smoke check and no
+automatic rollback, even though an old container might already have been removed. The script now carries on. It logs what
+each container is doing, runs the usual checks and lets the usual rules decide. A failed start is never counted as a
+pass. If nothing was replaced, the release that was already running is left alone,
+its `nginx.conf` and `docker-compose.yml` are put back, and nothing is rolled back. A start that hangs is stopped after three minutes and treated the same way,
+and a failed image download also puts the two files back. The log gives the next step to take.
+
+### Added — clear simulated weather warnings
+
+Operations, Testing, Warnings has a **Clear simulated warnings** button beside the simulate form, shown when there is a
+simulated warning to remove. Before, a simulated warning could only run out. It removes simulated warnings only; real
+Met Office warnings cannot be touched.
+
+### Added — an email when WorldTides refuses us
+
+Admins now get an email when a tide refresh or tide history backfill stops because WorldTides refused us with 401,
+402 or 403, usually because the credits are used up or the key is no longer accepted. It says what that means (tide
+times will run out as the stored days pass) and what to do (check credits and key, then start the run again in
+Operations). At most one a day while it goes on. One refused place among others that answered sends nothing. Before,
+this showed only in Operations.
+
+### Added — Ask PhotoCast: question buttons in the conversation
+
+- Ask now offers up to three questions you can press: "Best near home?", "Best of my places?" and "How is" the last
+  place you opened on the map. Each asks about the sunrise or sunset your next question would be about, across all
+  regions, and uses one of your daily questions. There are none for a night sky window.
+
+### Changed — Ask's footer and allowance say what each figure is
+
+"Answered from the 13:22 run · 25 of 30 left today" read as run 25 of 30. The answer footer now shows "Forecast from
+13:22" and "25 of 30 questions left today" as two facts set further apart, the allowance line says "questions left
+today", and the list heading is "Ready questions" with no time. A night answer names no forecast time, because night
+data refreshes on its own clock.
+
+### Docs — a plan for access notes on locations
+
+`docs/engineering/access-notes-plan.md` plans a short note per location on parking, locked gates, the walk in and the
+tide, written in PhotoCast's own words. Admin only to start, in two phases: Operations, then the map's place card. The
+notes themselves live only in the database, never in this public repository.
+
+### Added — access notes in Operations (admin only)
+
+A location can now hold a short "Getting there" note: what to check before you set off, parking, what to do outside
+those hours, and the tide, with a private note of where it came from and the date PhotoCast last checked it. Admins
+add, edit and remove it from the location's panel in Operations. Nobody else is served a note, and no other payload
+carries one (access-notes-plan A1; V243 adds `location_access_note`).
+
+### Added — access notes on the map's place card (admin only)
+
+An admin now sees a location's "Getting there" note on its place card: what to check before setting off, parking, what
+to do outside those hours, the tide, and when PhotoCast last checked it. It is at the top of the write-up on any window
+that has not passed (on a phone, under "More about this place"). The private source is never shown there, and Pro and
+Lite readers neither see the note nor ask for it (access-notes-plan A2).
+
+### Fixed — Maven wrapper 3.4.0, without the leftover jar that broke it
+
+`backend/.mvn/wrapper/maven-wrapper.jar` was left over from wrapper 3.3.2. The `only-script` wrapper does not
+need it, but 3.4.0's `mvnw` runs it as its installer when it is there, so `./mvnw` failed with
+`ClassNotFoundException` on any machine without a cached Maven. The jar is deleted and git-ignored, the wrapper
+moves to 3.4.0, and a shell test fails if a jar is tracked again.
+
 ## [v2.45.15] - 2026-12-26
 
 ### Changed — the admin Users reader panel is split into smaller pieces

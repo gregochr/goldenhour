@@ -33,7 +33,7 @@ export default function ConfirmDialog({
       {children}
       <div className="flex justify-end gap-2">
         <button
-          className="btn-secondary text-sm max-[639px]:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-default"
+          className="btn-secondary text-sm phone:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-default"
           onClick={busy ? undefined : onCancel}
           aria-disabled={busy || undefined}
           data-testid="confirm-dialog-cancel"
@@ -41,7 +41,7 @@ export default function ConfirmDialog({
           Cancel
         </button>
         <button
-          className={`text-sm px-4 py-1.5 rounded font-medium max-[639px]:min-h-11 ${
+          className={`text-sm px-4 py-1.5 rounded font-medium phone:min-h-11 ${
             destructive
               ? 'bg-danger hover:bg-danger/85 text-on-ink'
               : 'btn-primary'

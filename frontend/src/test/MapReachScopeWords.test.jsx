@@ -7,8 +7,6 @@
  * cannot back, or the phone loses its only line for them.
  */
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { computeAccessibleName } from 'dom-accessibility-api';
@@ -17,6 +15,8 @@ import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import { MapPeekWindowsSection, OtherWindowValue } from '../components/map/MapPeekSheet.jsx';
 import { windowPanelNote } from '../utils/mapDrilldown.js';
 import { verdictScopeSpoken, verdictScopeText } from '../utils/reachLens.js';
+import { readAppCss } from './appCss.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const SUNRISE_ID = 'solar:2026-09-02:SUNRISE';
 const EVENTS = [
@@ -67,7 +67,7 @@ describe('the pill\'s verdict cell', () => {
     renderControl(SCOPE_45, { thinCounts: new Map([[SUNRISE_ID, 72]]) });
 
     const name = computeAccessibleName(screen.getByTestId('wf-win-pill')).replace(/\s+/g, ' ').replace(/ ,/g, ',');
-    expect(name).toContain('Poor, 72 places rated Northumberland +1, within 45 min');
+    expect(name).toContain(`${VERDICT_WORDS.STAND_DOWN}, 72 places rated Northumberland +1, within 45 min`);
   });
 
   it('prints two spellings of the scope for the stylesheet to swap: the full one and the short ≤ form', () => {
@@ -102,7 +102,7 @@ describe('the pill\'s verdict cell', () => {
       />,
     );
 
-    expect(screen.getByTestId('wf-win-next')).toHaveAttribute('aria-label', 'Next event, Worth it, within 45 min');
+    expect(screen.getByTestId('wf-win-next')).toHaveAttribute('aria-label', `Next event, ${VERDICT_WORDS.WORTH_IT}, within 45 min`);
   });
 
   it('speaks every printed spelling in full: the visible words are the spoken ones, abbreviation expanded', () => {
@@ -147,7 +147,7 @@ describe('the pill\'s verdict cell', () => {
 });
 
 describe('the phone: the scope words take the hidden region line\'s slot', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const css = readAppCss();
 
   it('hides the region and its separator at ≤639px, never the scope, and no longer the `· N rated` count (strip-back SB1)', () => {
     // The window control lives in the map view's header now, so the phone rules reach it through `:is(...)` as well.
@@ -245,14 +245,14 @@ describe('the window panel note under a scope (each branch keeps its meaning and
 
   it('keeps "Poor in all N regions", qualified', () => {
     const note = noteOf({ tier: 'STAND_DOWN', allInScope: true, sharingCount: 2, scopedRegionCount: 3 });
-    expect(note).toContain('Poor in all 3 regions in your area within a 45 min drive');
+    expect(note).toContain(`${VERDICT_WORDS.STAND_DOWN} in all 3 regions in your area within a 45 min drive`);
     const some = noteOf({ tier: 'STAND_DOWN', sharingCount: 1 });
-    expect(some).toContain('2 regions are poor for this window within a 45 min drive');
+    expect(some).toContain(`2 regions are ${VERDICT_WORDS.STAND_DOWN.toLowerCase()} for this window within a 45 min drive`);
   });
 
   it('keeps the drive-time sentence for a shared rated tier, with the whole-region rows note', () => {
     const note = noteOf({ tier: 'WORTH_IT', sharingCount: 1 });
-    expect(note).toContain('2 regions are worth it for this window within a 45 min drive');
+    expect(note).toContain(`2 regions are ${VERDICT_WORDS.WORTH_IT.toLowerCase()} for this window within a 45 min drive`);
     expect(note).toContain('each region as a whole');
     expect(note).not.toContain('only decides what the map draws');
   });
@@ -288,7 +288,7 @@ describe('the window panel', () => {
     renderPanel({ tier: 'STAND_DOWN', ...SCOPE_45 });
 
     const head = screen.getByTestId('wf-win-panel-verdict');
-    expect(head).toHaveTextContent('Poor');
+    expect(head).toHaveTextContent(VERDICT_WORDS.STAND_DOWN);
     expect(screen.getByTestId('wf-win-panel-verdict-scope')).toHaveTextContent('within 45m');
     expect(head.textContent).toContain(', within 45 min');
   });
@@ -297,7 +297,7 @@ describe('the window panel', () => {
     renderPanel({ tier: 'STAND_DOWN' });
 
     expect(screen.queryByTestId('wf-win-panel-verdict-scope')).toBeNull();
-    expect(screen.getByTestId('wf-win-panel-verdict').textContent).toBe('Poor');
+    expect(screen.getByTestId('wf-win-panel-verdict').textContent).toBe(VERDICT_WORDS.STAND_DOWN);
   });
 
   it('words a scoped single-region note as a within-tier verdict over whole-region rows', () => {

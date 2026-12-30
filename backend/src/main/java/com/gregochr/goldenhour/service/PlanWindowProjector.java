@@ -417,7 +417,8 @@ public final class PlanWindowProjector {
                 blanked == null ? null : blanked.fog(),
                 blanked == null ? null : blanked.sky(),
                 blanked == null ? null : blanked.changeable(),
-                region == null ? null : region.earlyPromise());
+                region == null ? null : region.earlyPromise(),
+                PlaceCounts.carriedBy(region));
     }
 
     /**
@@ -926,13 +927,14 @@ public final class PlanWindowProjector {
             Boolean fog,
             SkyCondition sky,
             Boolean changeable,
-            Boolean earlyPromise) {
+            Boolean earlyPromise,
+            PlaceCounts counts) {
 
         BriefingWindow toWindow(BriefingWindow.Pick awarded, BriefingWindowTide tide,
                 List<LocationTideFact> tideFacts) {
             return new BriefingWindow(eventTime, verdict, bestRating, confidence,
                     awarded, badges, tide, tideFacts, null, null, coverageReason, fog, sky, changeable,
-                    earlyPromise);
+                    earlyPromise, counts.worthIt(), counts.places());
         }
     }
 

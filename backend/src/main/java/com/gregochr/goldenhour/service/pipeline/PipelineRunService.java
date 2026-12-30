@@ -12,11 +12,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Transactional CRUD + phase-lifecycle helpers for {@link PipelineRunEntity} and
@@ -37,6 +40,8 @@ public class PipelineRunService {
     private final PipelineRunPhaseRepository pipelineRunPhaseRepository;
     private final Clock clock;
 
+    private Consumer<CycleType> endedEarly;
+
     /**
      * Constructs the service.
      *
@@ -50,6 +55,40 @@ public class PipelineRunService {
         this.pipelineRunRepository = pipelineRunRepository;
         this.pipelineRunPhaseRepository = pipelineRunPhaseRepository;
         this.clock = clock;
+    }
+
+    /**
+     * Sets who is told, once the write has committed, that a run was recorded FAILED or DEGRADED.
+     *
+     * @param listener receives the run's cycle type
+     */
+    void setEndedEarlyListener(Consumer<CycleType> listener) {
+        this.endedEarly = listener;
+    }
+
+    /** Tells the listener after the commit, so that it reads the run as ended. Never throws. */
+    private void announceEndedEarly(CycleType cycleType) {
+        if (endedEarly == null) {
+            return;
+        }
+        Runnable tell = () -> {
+            try {
+                endedEarly.accept(cycleType);
+            } catch (RuntimeException e) {
+                LOG.warn("A {} run's end listener raised an exception — logged and ignored: {}", cycleType,
+                        e.toString());
+            }
+        };
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            tell.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                tell.run();
+            }
+        });
     }
 
     /**
@@ -82,6 +121,7 @@ public class PipelineRunService {
         run.setCompletedAt(now);
         PipelineRunEntity saved = pipelineRunRepository.save(run);
         LOG.warn("Pipeline run {}: FAILED — {}", saved.getId(), reason);
+        announceEndedEarly(cycleType);
         return saved;
     }
 
@@ -189,6 +229,7 @@ public class PipelineRunService {
         run.setCompletedAt(clock.instant());
         pipelineRunRepository.save(run);
         LOG.warn("Pipeline run {}: FAILED — {}", runId, reason);
+        announceEndedEarly(run.getCycleType());
     }
 
     /**
@@ -218,6 +259,7 @@ public class PipelineRunService {
         run.setCompletedAt(clock.instant());
         pipelineRunRepository.save(run);
         LOG.warn("Pipeline run {}: DEGRADED — {}", runId, reason);
+        announceEndedEarly(run.getCycleType());
     }
 
     /**

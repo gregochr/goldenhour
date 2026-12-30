@@ -54,7 +54,8 @@ import java.util.List;
  *
  * <p><b>What stays free (§9 Q5, Q6).</b> Region- and window-level verdicts, confidences, labels and prose;
  * hot-topic labels, location names, facts and counts. Only the per-location stars, the region and window best
- * and mean stars, and the ratings embedded in a hot topic go.
+ * and mean stars, and the ratings embedded in a hot topic go. The region and window "k of m places" counts are
+ * recomputed over the allowed places.
  *
  * <p><b>Caching (§5.3, Q8).</b> A shaped body reveals the reader's picks, so it is served
  * {@code Cache-Control: no-store}: {@link #respond} for a {@code ResponseEntity}, {@link #markNoStore} for a
@@ -201,7 +202,28 @@ public class LitePickShaper {
         BriefingEventSummary shaped = es.withRegions(regions).withUnregioned(unregioned)
                 .withShapedLeadRegion(lead);
         // The window's verdict and confidence stay free (Q5); its best star is taken from every place.
-        return shaped.window() == null ? shaped : shaped.withWindow(shapeWindow(shaped.window()));
+        if (shaped.window() == null) {
+            return shaped;
+        }
+        return shaped.withWindow(withOwnCounts(shapeWindow(shaped.window()), lead, regions));
+    }
+
+    /**
+     * Swaps the window's counts, taken over every place, for the reader's own in the region the shaped body leads
+     * with. Never the region the unshaped ranking chose: it is ordered by a mean over gated places, which may
+     * order nothing the reader sees. Both regions carry the window's word wherever the window has counts. A
+     * window that carried none keeps none.
+     */
+    private static BriefingWindow withOwnCounts(BriefingWindow window, String lead,
+            List<BriefingRegion> shapedRegions) {
+        if (window.placeCount() == null) {
+            return window;
+        }
+        PlaceCounts own = PlaceCounts.carriedBy(shapedRegions.stream()
+                .filter(region -> region.regionName().equals(lead))
+                .findFirst()
+                .orElse(null));
+        return window.withPlaceCounts(own.worthIt(), own.places());
     }
 
     private static BriefingWindow shapeWindow(BriefingWindow window) {
@@ -221,19 +243,18 @@ public class LitePickShaper {
                 .map(slot -> scope.allowsId(slot.locationId()) ? slot : slot.forGated()).toList();
         // The best, the mean and the delta are rebuildable from (or are) an unpicked place's star, so they go
         // from the whole region whatever the picks (§4.2); the verdict, label and prose stay (Q5).
-        // picksBestRating is last: the one star the reader may see, over the region's own voting slots (the
-        // canopy rule is applied to the FULL slot list, before any place is gated) restricted to allowed ids.
-        return region.withSlots(slots).withBestRating(null).withMeanRating(null).withMeanRatingDelta(null)
-                .withPicksBestRating(picksBestRating(region, scope));
-    }
-
-    private static Integer picksBestRating(BriefingRegion region, PickScope scope) {
-        List<BriefingRatingStats.Entry> entries = BriefingSlot.votingSlots(region.slots()).stream()
+        // Last, the only figures taken from stars that the reader may see: over the region's own voting slots
+        // (the canopy rule is applied to the FULL slot list, before any place is gated) restricted to allowed ids.
+        List<BriefingSlot> own = BriefingSlot.votingSlots(region.slots()).stream()
                 .filter(slot -> scope.allowsId(slot.locationId()))
-                .map(slot -> new BriefingRatingStats.Entry(slot.locationName(), slot.claudeRating()))
                 .toList();
-        BriefingRatingStats.Stats stats = BriefingRatingStats.compute(entries, region.regionName(), null, null);
-        return stats.isEmpty() ? null : stats.maxRating();
+        BriefingRatingStats.Stats stats =
+                BriefingRegionEvaluationRollup.ratingStatsOf(own, region.regionName(), null, null);
+        // A region served without counts may not print a figure beside its word, so the reader's gain none either.
+        PlaceCounts counts = region.placeCount() == null ? PlaceCounts.NONE : PlaceCounts.of(own, stats);
+        return region.withSlots(slots).withBestRating(null).withMeanRating(null).withMeanRatingDelta(null)
+                .withPicksBestRating(stats.isEmpty() ? null : stats.maxRating())
+                .withPlaceCounts(counts.worthIt(), counts.places());
     }
 
     /**

@@ -210,7 +210,8 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
     int updateDriveTargetChangedAt(@Param("id") Long id, @Param("changedAt") LocalDateTime changedAt);
 
     /**
-     * Sets or clears a location's drive point (reach-scoped-card-plan R1c), touching no other column. The three
+     * Sets or clears a location's drive point and the walk from it (reach-scoped-card-plan R1c, parking-spots-plan),
+     * touching no other column, in one statement so no statement leaves a walk without a drive point. The four
      * {@code LocationEntity.drivePoint*} fields are {@code updatable = false}, so this is their only writer after
      * the insert (the column-scoped writes invariant). Like {@link #updateDriveTargetChangedAt} it does not clear
      * the persistence context: {@code LocationService.update} calls it with the entity still managed and sets the
@@ -220,14 +221,15 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
      * @param name the drive point name, or null to clear
      * @param lat  the drive point latitude, or null to clear
      * @param lon  the drive point longitude, or null to clear
+     * @param walk the walk from the drive point in minutes, or null when not recorded
      * @return rows updated (0 or 1)
      */
     @Transactional
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE LocationEntity l SET l.drivePointName = :name, l.drivePointLat = :lat, l.drivePointLon = :lon "
-            + "WHERE l.id = :id")
+    @Query("UPDATE LocationEntity l SET l.drivePointName = :name, l.drivePointLat = :lat, l.drivePointLon = :lon, "
+            + "l.drivePointWalkMinutes = :walk WHERE l.id = :id")
     int updateDrivePoint(@Param("id") Long id, @Param("name") String name, @Param("lat") Double lat,
-            @Param("lon") Double lon);
+            @Param("lon") Double lon, @Param("walk") Integer walk);
 
     /**
      * Records one counted failed scheduled cycle against an enabled location: sets the consecutive
@@ -318,6 +320,25 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
     @Query("UPDATE LocationEntity l SET l.gridLat = :gridLat, l.gridLng = :gridLng WHERE l.id = :id")
     int updateGridCell(@Param("id") Long id, @Param("gridLat") double gridLat,
             @Param("gridLng") double gridLng);
+
+    /**
+     * Stores the looked-up surface height of one location with the coordinates it was read for, touching no other
+     * column. The three {@code LocationEntity.surfaceHeight*} fields are {@code updatable = false}, so this is
+     * their only writer after the insert (the column-scoped writes invariant). It writes only while the place is
+     * still at those coordinates: one moved during the lookup is left alone, to be looked up again.
+     *
+     * @param id     the location id
+     * @param lat    the latitude the height was looked up for
+     * @param lon    the longitude the height was looked up for
+     * @param metres the surface height in metres
+     * @return rows updated (0 when the place has moved or gone)
+     */
+    @Transactional
+    @Modifying
+    @Query("UPDATE LocationEntity l SET l.surfaceHeightMetres = :metres, l.surfaceHeightLat = :lat, "
+            + "l.surfaceHeightLon = :lon WHERE l.id = :id AND l.lat = :lat AND l.lon = :lon")
+    int updateSurfaceHeight(@Param("id") Long id, @Param("lat") double lat, @Param("lon") double lon,
+            @Param("metres") double metres);
 
     /**
      * Sets the measured sky brightness and Bortle class of one location and touches no other column.

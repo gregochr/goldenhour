@@ -1,8 +1,10 @@
 import { windowTail, windowsOf } from './windowKeys.js';
 import { formatDriveDuration, formatTime } from './briefingDisplay.js';
 import { GLANCE_MINUTES } from './planningArea.js';
-import { leaveByParts } from './leaveBy.js';
+import { leaveByParts, setupMinutesFor } from './leaveBy.js';
 import { SLOT_VERDICT_LABEL } from './windowFirstCards.js';
+import { formatDate } from './intlFormat.js';
+import { isRuledOut, triageReasonOf } from './standDown.js';
 
 export { windowsOf };
 
@@ -25,11 +27,11 @@ export { windowsOf };
 const MIN_RATING = 1;
 const MAX_RATING = 5;
 
-/** A score bar's own bounds — the model's 0–100 output range, integer, same discard rule as rating. */
+/** The sky scores' bounds: the model's 0–100 output range, integer, same discard rule as rating. */
 const MIN_SCORE = 0;
 const MAX_SCORE = 100;
 
-/** Discards a score-bar value outside 0–100 or non-integer, mirroring the rating bound above. */
+/** Discards a sky score outside 0–100 or non-integer, mirroring the rating bound above. */
 function boundedScore(value) {
   return Number.isInteger(value) && value >= MIN_SCORE && value <= MAX_SCORE ? value : null;
 }
@@ -209,13 +211,11 @@ export function buildSlotIndex(days) {
 }
 
 /**
- * The tide fields that need more than the water: the Pro tide score (0-100) and, off the window's slot, its combined
- * rating and sky score, which the place card's breakdown checks against the printed star. A window the honesty filter
- * blanked has no slot, so both read as none.
+ * The tide fields that need the window's slot: its combined rating and sky score, which the place card's breakdown
+ * checks against the printed star. A window the honesty filter blanked has no slot, so both read as none.
  */
-function ratedTideFields(fact, slot) {
+function ratedTideFields(slot) {
   return {
-    tideMatch: fact.tideMatch ?? null,
     slotRating: slot?.claudeRating ?? null,
     skyRating: slot?.skyRating ?? null,
   };
@@ -274,7 +274,7 @@ function ratedTideFields(fact, slot) {
  * @param {Array} days {@code briefing.days}
  * @returns {{byId: Map<string, object>, byName: Map<string, object>}} the two indexes, each valued
  *          {@code {aligned, good, state, onTheLight, phrase, level, direction, shortfall,
- *          fitPhrase, tideMatch, slotRating, skyRating}} — {@code state} is the served {@code tideState}
+ *          fitPhrase, slotRating, skyRating}} — {@code state} is the served {@code tideState}
  *          (HIGH/MID/LOW), so a reader can ask WHICH want an alignment satisfied, not only that
  *          one did
  */
@@ -316,7 +316,7 @@ export function buildTideAlignmentIndex(days) {
             direction: fact.tideDirection ?? null,
             shortfall: fact.tideShortfall ?? null,
             fitPhrase: fact.tideFitPhrase ?? null,
-            ...ratedTideFields(fact, slot),
+            ...ratedTideFields(slot),
           },
         };
       });
@@ -350,33 +350,33 @@ export function buildEclipseIndex(days) {
 
 /**
  * The word a SLOT with no rating of its own prints once its ratings source HAS answered — the one
- * home of the three-way choice, read by the place card's window row and verdict
+ * home of the choice, read by the place card's window row and verdict
  * (unrated-verdict-plan.md U2; the Codex review of #1140, P1).
  *
  * <p>Why it exists: U2 gave the client a slot-level vocabulary ({@code SLOT_VERDICT_LABEL}) and
  * wired only Ask's pick card to it, so the two surfaces that looked at ONE place's windows (the since-deleted
  * sheet and the callout) still hardcoded "Not scored yet" for every unrated slot. For a slot the weather
  * screen passed and no rating called, that is a false statement ("nothing has looked yet" — the
- * pipeline did look, and the server now says UNRATED); for a weather stand-down it hid a decision
- * the place was never asked to rate. The server already serves the answer
+ * pipeline did look, and the server now says UNRATED). The server already serves the answer
  * per slot ({@code LocationEvaluationView.displayVerdict}); this reads it, deriving nothing.
  *
  * <ul>
- *   <li>{@code UNRATED} → "Not rated" (the weather passed it; no rating called it).</li>
- *   <li>{@code STAND_DOWN} → "Stood down" — for a slot with no rating the stand-down is the whole
- *       fact: the model was never asked, so it is not a 1-2 star "Poor". (Region and window levels
- *       still print "Poor" for a mix of low ratings; this is the single unrated slot.)</li>
+ *   <li>A score row the weather ruled out ({@link isRuledOut}) → "Poor" (stood-down-is-poor-plan.md P2).</li>
+ *   <li>{@code UNRATED}, and a {@code STAND_DOWN} that is not such a row (the briefing slot's own, a tide
+ *       stand-down, a retracted row) → "Not rated": nothing has called it, and the weather was not why.</li>
  *   <li>Anything else — {@code AWAITING}, null, a legacy row with no field, a verdict this build
  *       does not know, even a rated verdict on a row whose rating was out of bounds — keeps
  *       "Not scored yet": unknown never claims more than it knew.</li>
  * </ul>
  *
- * @param {?string} displayVerdict the score row's served {@code displayVerdict}, or null
+ * @param {?object} score the slot's score-index entry ({@link buildScoreIndex}), or null
+ * @param {?object} slot  the slot's briefing-index entry ({@link buildSlotIndex}), or null
  * @returns {string} the word to print for an unrated slot
  */
-export function unratedSlotWord(displayVerdict) {
-  if (displayVerdict === 'STAND_DOWN') return 'Stood down';
-  return displayVerdict === 'UNRATED' ? SLOT_VERDICT_LABEL[displayVerdict] : 'Not scored yet';
+export function unratedSlotWord(score, slot) {
+  if (isRuledOut(score)) return SLOT_VERDICT_LABEL.STAND_DOWN;
+  const verdict = slotVerdictOf(score, slot);
+  return verdict === 'UNRATED' || verdict === 'STAND_DOWN' ? SLOT_VERDICT_LABEL.UNRATED : 'Not scored yet';
 }
 
 /**
@@ -413,14 +413,13 @@ export function slotVerdictOf(score, slot) {
  *
  * <p>Not the provider's {@code scoreIndex} — see the module comment for the defect that cost.
  * {@code rating} is bounded here rather than at the render, mirroring {@code buildWindowSpots}: a
- * value outside 1–5 would otherwise reach {@code spotBadgeStyle}, which clamps, and paint a badge
- * for a rating the pipeline never produced.
+ * value outside 1–5 would otherwise be badged ({@code isBadgeRating} refuses it too) or clamped by the ramp into a
+ * rating the pipeline never produced.
  *
  * <p>Also carries {@code fierySky}/{@code goldenHour} (location-sheet superset plan, Phase 1) —
  * the same two 0–100 model outputs, bounded here the same way
- * {@code rating} is: an out-of-range or non-integer value is discarded rather than reaching
- * {@link ScoreBar}, which clamps and would otherwise draw a bar for a number the pipeline never
- * produced.
+ * {@code rating} is: an out-of-range or non-integer value is discarded rather than worded as a
+ * reading the pipeline never produced.
  *
  * <p>And the four golden/blue hour boundaries (Phase 2), kept RAW here — UTC ISO strings exactly as
  * the backend serves them — because this index is the join and formatting is the render's job. They
@@ -431,12 +430,15 @@ export function slotVerdictOf(score, slot) {
  * @param {Array} scoreRows raw {@code LocationEvaluationView} rows
  * <p>And the slot's served {@code displayVerdict} (unrated-verdict-plan.md U2, Codex review of
  * #1140), kept beside the rating as the raw string: it is what lets a row with NO rating say
- * "Not rated" / "Stood down" / "Not scored yet" by the slot's own served word ({@link unratedSlotWord})
+ * "Not rated" / "Poor" / "Not scored yet" by the slot's own served word ({@link unratedSlotWord})
  * instead of one hardcoded phrase. Fail-soft: a legacy row with no field, or a non-string, is null,
  * which reads "Not scored yet" as before.
  *
+ * <p>And the row's served {@code triageReason} (near-term-cloud-line-plan.md §2), a string or null, normalised by
+ * {@link triageReasonOf}: the place card's stand-down sentence reads it from this row and no other.
+ *
  * @returns {{byId: Map<string, object>, byName: Map<string, object>}} valued
- *          {@code {rating, displayVerdict, summary, fierySky, goldenHour, goldenHourStart,
+ *          {@code {rating, displayVerdict, triageReason, summary, fierySky, goldenHour, goldenHourStart,
  *          goldenHourEnd, blueHourStart, blueHourEnd}}
  */
 export function buildScoreIndex(scoreRows) {
@@ -457,6 +459,7 @@ export function buildScoreIndex(scoreRows) {
       displayVerdict: typeof row.displayVerdict === 'string' && row.displayVerdict !== ''
         ? row.displayVerdict
         : null,
+      triageReason: triageReasonOf(row),
       summary,
       fierySky,
       goldenHour,
@@ -532,8 +535,7 @@ export function warningInputsFor(location, event, slotIndex, scoreIndex) {
  * crossing with the identical day word rather than authoring a second formatter for the same rule.
  */
 export function shortDow(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { weekday: 'short', timeZone: 'UTC' });
 }
 
 /**
@@ -548,11 +550,12 @@ export function shortDow(dateStr) {
  * @param {string|Date|null} eventTimeUtc the slot's own {@code solarEventTime}
  * @param {?number} driveMinutes the drive to the spot (the caller chooses whose: the map's origin,
  *        Ask's home)
+ * @param {?number} [walkMinutes] the walk from the drive point those minutes end at; null when none is recorded
  * @returns {?{time: string, date: string, sameDay: boolean, dayWord: ?string}} or null on the terms
  *          {@code leaveByParts} answers null
  */
-export function departureWithDay(eventTimeUtc, driveMinutes) {
-  const parts = leaveByParts(eventTimeUtc, driveMinutes);
+export function departureWithDay(eventTimeUtc, driveMinutes, walkMinutes = null) {
+  const parts = leaveByParts(eventTimeUtc, driveMinutes, setupMinutesFor(walkMinutes));
   return parts && { ...parts, dayWord: parts.sameDay ? null : shortDow(parts.date) };
 }
 

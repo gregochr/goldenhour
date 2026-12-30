@@ -1,13 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 
 /**
  * Ask's stylesheet, read as text. jsdom applies no stylesheet here, so a component test cannot see a
  * rule that hides the safety note at some width or for some role; these pins read `index.css` itself.
  * They are cheap and narrow on purpose — the mock-fidelity of the rest is a browser check.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const css = readAppCss();
 // Comments stripped, so prose that names a selector can never satisfy (or fail) a rule check.
 const askBlock = css
   .slice(css.indexOf('Ask PhotoCast — the conversation'))
@@ -81,14 +82,18 @@ describe('the Ask stylesheet — a pick card’s own row can be pressed', () => 
   });
 });
 
-describe('the Ask stylesheet — a night pick’s stars and kind (ask-night-plan.md §2.6)', () => {
-  it('groups the two stars at the line’s end and clears the single pill’s own auto margin inside the group', () => {
+describe('the Ask stylesheet — a night pick’s ratings and kind (ask-night-plan.md §2.6)', () => {
+  it('lets a night card’s name line wrap, so two worded ratings never squeeze the name (320px)', () => {
+    expect(ruleBody('.wf-ask-l1:has(> .wf-ask-scs)')).toMatch(/flex-wrap:\s*wrap/);
+  });
+
+  it('groups the two ratings at the line’s end and clears the single pill’s own auto margin inside the group', () => {
     expect(ruleBody('.wf-ask-scs')).toMatch(/margin-left:\s*auto/);
     expect(ruleBody('.wf-ask-scs')).toMatch(/display:\s*flex/);
     expect(ruleBody('.wf-ask-scs .wf-ask-sc')).toMatch(/margin-left:\s*0/);
   });
 
-  it('tints each star by KIND with the tokens the kind badge uses, never by a verdict tier a night does not have', () => {
+  it('tints each rating by KIND with the tokens the kind badge uses, never by a verdict tier a night does not have', () => {
     expect(ruleBody('.wf-ask-sc-night[data-kind="astro"]')).toMatch(/var\(--color-astro-bright\)/);
     expect(ruleBody('.wf-ask-sc-night[data-kind="aurora"]')).toMatch(/var\(--color-topic-aurora\)/);
     expect(ruleBody('.wf-ask-evb[data-target="ASTRO"]')).toMatch(/var\(--color-astro-bright\)/);

@@ -111,6 +111,47 @@ describe('one question, one request', () => {
     expect(ask).toHaveBeenCalledTimes(1);
   });
 
+  // The presses above each re-render before the next, so the disabled button stops them. Two inside one batch are
+  // what a very fast double press is, and each question costs money.
+  it('two sends of one question before React redraws ask once, the second saying so', async () => {
+    holdRequests();
+    await mountApp();
+    let second;
+
+    await act(async () => {
+      void ctx.current.askTyped('Where is good?', { view: 'plan' });
+      second = ctx.current.askTyped('Where is good?', { view: 'plan' });
+    });
+
+    expect(ask).toHaveBeenCalledTimes(1);
+    await expect(second).resolves.toBe('duplicate');
+  });
+
+  it('two retries before React redraws re-ask once', async () => {
+    const pending = holdRequests();
+    await mountApp();
+    await start('Where is good?');
+    await act(async () => { pending[0].reject(refusal(502, 'ENGINE_FAILED')); });
+
+    await act(async () => {
+      void ctx.current.retry();
+      void ctx.current.retry();
+    });
+
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('the same question can be asked again once Clear has dropped the one out', async () => {
+    holdRequests();
+    await mountApp();
+    await start('Where is good?');
+    act(() => ctx.current.clear());
+
+    await start('Where is good?');
+
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
   it('Enter followed by a click on the button asks once', async () => {
     holdRequests();
     await mountApp();
@@ -518,5 +559,27 @@ describe('typed questions and the served figures', () => {
     await waitFor(() => expect(ctx.current?.availability).toBe('on'));
 
     expect(ctx.current.typedDisabled).toBe(true);
+  });
+});
+
+describe('words typed and not sent', () => {
+  it('do not outlive the role that typed them', async () => {
+    auth.role = 'PRO_USER';
+    const view = await mountApp();
+    type('half a question');
+    expect(ctx.current.draft.read()).toBe('half a question');
+    toggle();
+
+    await becomes(view, 'LITE_USER');
+
+    expect(ctx.current.draft.read()).toBe('');
+  });
+
+  it('keeps the words typed and not sent through "New conversation"', async () => {
+    auth.role = 'PRO_USER';
+    await mountApp();
+    type('half a question');
+    act(() => { ctx.current.clear(); });
+    expect(ctx.current.draft.read()).toBe('half a question');
   });
 });

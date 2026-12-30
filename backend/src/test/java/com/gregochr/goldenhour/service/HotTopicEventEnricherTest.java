@@ -141,12 +141,33 @@ class HotTopicEventEnricherTest {
     }
 
     @Test
+    @DisplayName("SNOW_FRESH stamped SUNSET keeps it and gains the sunset clock time")
+    void snowFresh_stampedSunset_gainsSunsetTime() {
+        HotTopic result = enrichOne(topic("SNOW_FRESH", null).withEvent("SUNSET", null));
+
+        assertThat(result.eventType()).isEqualTo("SUNSET");
+        assertThat(result.eventTime()).isEqualTo("21:41");
+    }
+
+    @Test
     @DisplayName("MIST with no stamped event (the admin simulation) falls back to SUNRISE")
     void mist_noStampedEvent_fallsBackToSunrise() {
         HotTopic result = enrichOne(topic("MIST", null));
 
         assertThat(result.eventType()).isEqualTo("SUNRISE");
         assertThat(result.eventTime()).isEqualTo("04:43");
+    }
+
+    @Test
+    @DisplayName("SNOW_POSSIBLE keeps its stamped SUNSET and gains the clock time; unstamped falls back to sunrise")
+    void snowPossible_stampedEvent_gainsItsTime() {
+        HotTopic stamped = enrichOne(topic("SNOW_POSSIBLE", null).withEvent("SUNSET", null));
+        HotTopic unstamped = enrichOne(topic("SNOW_POSSIBLE", null));
+
+        assertThat(stamped.eventType()).isEqualTo("SUNSET");
+        assertThat(stamped.eventTime()).isEqualTo("21:41");
+        assertThat(unstamped.eventType()).isEqualTo("SUNRISE");
+        assertThat(HotTopicEventEnricher.isStampedByDetector("SNOW_POSSIBLE")).isTrue();
     }
 
     @Test
@@ -312,7 +333,7 @@ class HotTopicEventEnricherTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest(name = "{0} carrying its snowy places is never widened to the region")
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"SNOW_FRESH", "SNOW_MIST"})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"SNOW_FRESH", "SNOW_POSSIBLE", "SNOW_MIST"})
     @DisplayName("a snow topic that names its places keeps exactly them, whatever else the region holds")
     void snowTopics_withLocations_neverWidenedByRegionFillIn(String type) {
         LocationEntity snowy = inRegion(1L, "Malham", 54.06, -2.15, "Yorkshire Dales");

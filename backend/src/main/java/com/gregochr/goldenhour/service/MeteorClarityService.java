@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.MeteorClarity;
+import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,7 +10,9 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * difference is the sampler: this uses {@link OverheadCloudSampler} (total cloud directly above each
  * site), the honest whole-sky signal for meteors, rather than the northern-horizon transect the
  * aurora/NLC counts use. It fetches <b>only on shower-peak nights</b> (see
- * {@link MeteorPeakCalendar#peakNightsIn}), so most briefings do no meteor cloud fetch at all.
+ * {@link MeteorPeakCalendar#peakNightsIn}), and then only for cells the briefing's own forecasts lack.
  */
 @Component
 public class MeteorClarityService {
@@ -59,9 +62,13 @@ public class MeteorClarityService {
      * that fall on a catalogued shower peak; otherwise caches {@link MeteorClarity#EMPTY} and makes no
      * external call. Each peak night is sampled at its deep-night hour (mirroring the NLC scan).
      *
-     * @param nights the forecast-window nights (evening dates)
+     * <p>Cloud is read from the build's own forecasts; only the cells they cannot answer are sampled, once
+     * each.
+     *
+     * @param locationWeathers the build's per-location weather pairings
+     * @param nights           the forecast-window nights (evening dates)
      */
-    public void refresh(List<LocalDate> nights) {
+    public void refresh(List<BriefingSlotBuilder.LocationWeather> locationWeathers, List<LocalDate> nights) {
         if (nights.isEmpty()) {
             cache.set(MeteorClarity.EMPTY);
             return;
@@ -86,7 +93,7 @@ public class MeteorClarityService {
         List<String> hourKeys = peaks.stream()
                 .map(p -> p.plusDays(1).atStartOfDay().format(HOUR_FORMAT))
                 .toList();
-        Map<LocationEntity, int[]> cloud = overheadCloudSampler.sample(darkSky, hourKeys);
+        Map<LocationEntity, int[]> cloud = overheadCloud(locationWeathers, darkSky, hourKeys);
 
         Map<LocalDate, MeteorClarity.NightClarity> byNight = new LinkedHashMap<>();
         for (int i = 0; i < peaks.size(); i++) {
@@ -102,6 +109,31 @@ public class MeteorClarityService {
         cache.set(new MeteorClarity(byNight));
         LOG.debug("Meteor clarity refreshed: {} peak night(s) from {} dark-sky location(s)",
                 peaks.size(), darkSky.size());
+    }
+
+    /** Overhead cloud per location: held forecasts first, then one sample per missing cell, shared by its places. */
+    private Map<LocationEntity, int[]> overheadCloud(List<BriefingSlotBuilder.LocationWeather> locationWeathers,
+            List<LocationEntity> darkSky, List<String> hourKeys) {
+        Map<String, OpenMeteoForecastResponse> held = RecentForecastCache.byCell(locationWeathers);
+        Map<LocationEntity, int[]> cloud = new HashMap<>();
+        Map<String, List<LocationEntity>> missing = new LinkedHashMap<>();
+        for (LocationEntity loc : darkSky) {
+            String cell = RecentForecastCache.cellKey(loc);
+            OverheadCloudSampler.fromForecast(held.get(cell), hourKeys).ifPresentOrElse(
+                    hourly -> cloud.put(loc, hourly),
+                    () -> missing.computeIfAbsent(cell, k -> new ArrayList<>()).add(loc));
+        }
+        if (!missing.isEmpty()) {
+            List<LocationEntity> firstOfEach = missing.values().stream().map(List::getFirst).toList();
+            Map<LocationEntity, int[]> sampled = overheadCloudSampler.sample(firstOfEach, hourKeys);
+            for (List<LocationEntity> cell : missing.values()) {
+                int[] hourly = sampled.get(cell.getFirst());
+                if (hourly != null) {
+                    cell.forEach(loc -> cloud.put(loc, hourly));
+                }
+            }
+        }
+        return cloud;
     }
 
     /**

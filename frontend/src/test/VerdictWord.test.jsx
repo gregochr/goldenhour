@@ -1,11 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import VerdictWord from '../components/shared/VerdictWord.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 describe('VerdictWord', () => {
   it('renders a tier with no short form as its plain word, with no wrapper spans', () => {
     render(<p data-testid="cell"><VerdictWord tier="WORTH_IT" /></p>);
-    expect(screen.getByTestId('cell').textContent).toBe('Worth it');
+    expect(screen.getByTestId('cell').textContent).toBe(VERDICT_WORDS.WORTH_IT);
     expect(screen.queryByTestId('wf-vw-short')).toBeNull();
     expect(screen.queryByTestId('wf-vw-full')).toBeNull();
   });
@@ -39,7 +40,7 @@ describe('VerdictWord', () => {
 
   it('ignores the mode for a tier with no short form', () => {
     render(<p data-testid="cell"><VerdictWord tier="MAYBE" mode="swap" /></p>);
-    expect(screen.getByTestId('cell').textContent).toBe('Maybe');
+    expect(screen.getByTestId('cell').textContent).toBe(VERDICT_WORDS.MAYBE);
     expect(screen.queryByTestId('wf-vw-short')).toBeNull();
   });
 });

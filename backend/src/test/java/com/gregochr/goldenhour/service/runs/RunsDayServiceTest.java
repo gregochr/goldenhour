@@ -644,8 +644,8 @@ class RunsDayServiceTest {
     }
 
     @Test
-    @DisplayName("the astro job chains an ask-ready run after it; the sky eval is its own type")
-    void astroChainsAsk() {
+    @DisplayName("the astro fallback predicts no ask-ready run, since it normally skips; the sky eval is its own type")
+    void astroFallbackChainsNothing() {
         for (int i = 0; i < 4; i++) {
             String day = "2026-10-" + (10 + i);
             done(RunType.WEATHER, day + "T15:30:00", 90, 0L);
@@ -663,13 +663,9 @@ class RunsDayServiceTest {
 
         RunDayResponse day = service.day(null);
 
-        assertThat(day.runs()).extracting(RunDayRow::name).containsExactly("Astro conditions", "Ask ready answers",
-                "Sky eval");
-        RunDayRow ask = day.runs().get(1);
-        assertThat(ask.subline()).isEqualTo("After Astro conditions");
-        assertThat(ask.startedAt()).isEqualTo(astro.plusSeconds(90));
-        assertThat(ask.estimated()).isTrue();
-        assertThat(day.runs().get(2).type()).isEqualTo(RunDeepType.SKY_EVAL);
+        assertThat(day.runs()).extracting(RunDayRow::name).containsExactly("Astro conditions", "Sky eval");
+        assertThat(day.runs().get(0).startedAt()).isEqualTo(astro);
+        assertThat(day.runs().get(1).type()).isEqualTo(RunDeepType.SKY_EVAL);
     }
 
     @Test

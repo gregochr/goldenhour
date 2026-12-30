@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.model.AuroraForecastPreview;
 import com.gregochr.goldenhour.model.AuroraForecastResultDto;
 import com.gregochr.goldenhour.model.AuroraForecastRunRequest;
 import com.gregochr.goldenhour.model.AuroraForecastRunResponse;
+import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.aurora.AuroraForecastRunService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -110,7 +111,8 @@ public class AuroraForecastController {
             @RequestBody AuroraForecastRunRequest request) {
         LOG.info("Aurora forecast run requested for {} night(s): {}",
                 request.nights() != null ? request.nights().size() : 0, request.nights());
-        AuroraForecastRunResponse response = forecastRunService.runForecast(request);
+        AuroraForecastRunResponse response =
+                OpenMeteoSource.ADMIN_RUN.call(() -> forecastRunService.runForecast(request));
         LOG.info("Aurora forecast run complete: {} night(s), {} Claude call(s), cost={}",
                 response.nights().size(), response.totalClaudeCalls(), response.estimatedCost());
         return ResponseEntity.ok(response);

@@ -8,6 +8,8 @@ import { formatEventTimeUk } from './conversions.js';
 import { nightLabel } from './mapEvents.js';
 import { isNightType, NIGHT_TYPE, nightRowFor } from './askNights.js';
 import { windowKey } from './windowKeys.js';
+import { formatDate } from './intlFormat.js';
+import { ratingFace } from './ratingFace.js';
 
 /**
  * Ask PhotoCast's client model — pure, no React, no clock.
@@ -74,17 +76,6 @@ export function meridiemOf(targetType) {
   return MERIDIEM[targetType] ?? null;
 }
 
-/**
- * The noun for a star count: "star" for exactly one, else "stars" — the one spelling of the
- * pick card's, the plan view's and the rank circle's accessible names.
- *
- * @param {number} n a rating
- * @returns {'star'|'stars'}
- */
-export function starsWord(n) {
-  return n === 1 ? 'star' : 'stars';
-}
-
 /** The lowest and highest star a rating can be: Claude's own 1–5 scale. */
 const MIN_RATING = 1;
 const MAX_RATING = 5;
@@ -113,7 +104,7 @@ export function shortWindow(pick) {
 function longDow(dateStr) {
   // Never "Today"/"Tomorrow": the label must not turn into either at midnight. Ask keeps the long weekday
   // (out of the F5a day-names scope), the same noon-UTC read as `shortDow`.
-  return new Date(`${dateStr}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { weekday: 'long', timeZone: 'UTC' });
 }
 
 /** A rating on Claude's 1–5 scale, or null — the bound {@code buildScoreIndex} applies. */
@@ -134,32 +125,33 @@ function slotFor(days, pick) {
 
 /**
  * The accessible name of a pick, on its rank circle and on its map chip:
- * "Pick 1, Whitby, Sat am, 5 stars, Saturday sunrise".
+ * "Pick 1, Whitby, Sat am, Worth it, Standout, Saturday sunrise".
  *
- * <p>Label in name (WCAG 2.5.3): the map chip draws rank, place, short window and rating, so the name
- * carries that run contiguously and in that order ("1 Whitby Sat am 5"), then spells the window out in
- * full after it. The same string names the card's rank circle, so a pick is one thing to a screen reader.
+ * <p>Label in name (WCAG 2.5.3): the map chip prints rank, place and short window (its rating is the mark's shape),
+ * so the name carries that run contiguously and in that order ("1 Whitby Sat am"), then says the rating, then spells
+ * the window out in full. The same string names the card's rank circle, so a pick is one thing to a screen reader.
  */
 function pickLabel({ rank, name, date, targetType, rating }) {
   const event = eventWord(targetType);
-  const stars = rating == null ? null : `${rating} ${starsWord(rating)}`;
-  return [`Pick ${rank}`, name, shortWindow({ date, targetType }), stars, `${longDow(date)} ${event}`]
+  const said = rating == null ? null : ratingFace(rating, true).spoken;
+  return [`Pick ${rank}`, name, shortWindow({ date, targetType }), said, `${longDow(date)} ${event}`]
     .filter(Boolean).join(', ');
 }
 
 /**
- * The accessible name of a NIGHT pick: "Pick 1, Hartside, Sat night, 4 stars, Tonight astro, aurora 3
- * stars". The chip's visible run (rank, place, short window, rating) comes first, as in {@link pickLabel};
- * the night's own word is the Map pill's ({@link nightLabel}), so the card and the window control name one
- * night alike.
+ * The accessible name of a NIGHT pick: "Pick 1, Hartside, Sat night, Worth it, Tonight astro, aurora Maybe".
+ * The chip's visible run (rank, place, short window) comes first, then the rating its mark stands for, as in
+ * {@link pickLabel}; the night's own word is the Map pill's ({@link nightLabel}), so the card and the window
+ * control name one night alike. Each rating is worded by its own kind, so an astro 5 is never Standout.
  */
 function nightPickLabel({
-  rank, name, windowWord, nightWord, kindWord, rating, otherKindWord, otherRating,
+  rank, name, windowWord, nightWord, kindWord, targetType, rating, otherKindWord, otherRating,
 }) {
-  const stars = rating == null ? null : `${rating} ${starsWord(rating)}`;
-  const other = otherRating == null ? null : `${otherKindWord} ${otherRating} ${starsWord(otherRating)}`;
+  const otherType = targetType === NIGHT_TYPE.ASTRO ? NIGHT_TYPE.AURORA : NIGHT_TYPE.ASTRO;
+  const said = rating == null ? null : ratingFace(rating, true, targetType).spoken;
+  const other = otherRating == null ? null : `${otherKindWord} ${ratingFace(otherRating, true, otherType).spoken}`;
   const night = `${nightWord} ${kindWord}`;
-  return [`Pick ${rank}`, name, windowWord, stars, night, other].filter(Boolean).join(', ');
+  return [`Pick ${rank}`, name, windowWord, said, night, other].filter(Boolean).join(', ');
 }
 
 /** A served string, trimmed, or null when it is absent or blank. */
@@ -173,6 +165,12 @@ function homeDriveMinutes(homeReachById, locationId) {
   return Number.isFinite(reach?.driveMinutes) && reach.driveMinutes >= 0
     ? Math.round(reach.driveMinutes)
     : null;
+}
+
+/** The walk that goes with {@link homeDriveMinutes}: null without a drive, or with none recorded. */
+function homeWalkMinutes(homeReachById, locationId) {
+  if (homeDriveMinutes(homeReachById, locationId) == null) return null;
+  return homeReachById.get(locationId)?.walkMinutes ?? null;
 }
 
 /** "Waxing Crescent, 23%": the served moon facts of an astro row, or null with neither. */
@@ -228,7 +226,7 @@ function bortleOf(rows) {
  * the client never asks for an aurora payload unless it may, and never prints one it was not served).
  *
  * <p>{@code verdict} is null: a night has no GO/MARGINAL/STANDDOWN word (the wire's {@code
- * verdictAtAnswer} is null for one), so the card draws the star and the kind instead, and nothing that
+ * verdictAtAnswer} is null for one), so the card words the rating of each kind instead, and nothing that
  * reads a verdict (the map chip's tier colour) is given a made-up one.
  */
 function nightCard(pick, nights, homeReachById) {
@@ -271,6 +269,7 @@ function nightCard(pick, nights, homeReachById) {
     shortWindow: shortWindow(pick),
     driveMinutes,
     driveLabel: formatDriveDuration(driveMinutes),
+    walkMinutes: homeWalkMinutes(homeReachById, pick.locationId),
     tide: null,
     label: nightPickLabel({
       rank: pick.rank,
@@ -278,6 +277,7 @@ function nightCard(pick, nights, homeReachById) {
       windowWord: shortWindow(pick),
       nightWord,
       kindWord,
+      targetType: pick.targetType,
       rating,
       otherKindWord,
       otherRating,
@@ -317,7 +317,10 @@ function solarCard(pick, {
   // chip's tier colour (`.wf-ask-sc[data-tier]`) has no rule for it, which is the neutral AWAITING
   // ink by design (unrated-verdict-plan.md U2): a place nothing has rated gets no verdict hue. A
   // value this map does not know still collapses to AWAITING, never to a recommending word.
-  const verdict = SLOT_VERDICT_LABEL[slot.displayVerdict] ? slot.displayVerdict : 'AWAITING';
+  const known = SLOT_VERDICT_LABEL[slot.displayVerdict] ? slot.displayVerdict : 'AWAITING';
+  // An unrated slot's own STAND_DOWN may be the tide pre-screen's, so it reads "Not rated", never "Poor"
+  // (stood-down-is-poor-plan.md P2: only a score row the weather ruled out does, and this card has none).
+  const verdict = rating == null && known === 'STAND_DOWN' ? 'UNRATED' : known;
   const timed = lookupForWindow(slotIdx, pick.locationId, name, pick.date, pick.targetType);
   const fact = lookupForWindow(tideIdx, pick.locationId, name, pick.date, pick.targetType);
   const driveMinutes = homeDriveMinutes(homeReachById, pick.locationId);
@@ -333,6 +336,7 @@ function solarCard(pick, {
     shortWindow: shortWindow(pick),
     driveMinutes,
     driveLabel: formatDriveDuration(driveMinutes),
+    walkMinutes: homeWalkMinutes(homeReachById, pick.locationId),
     tide: tideOf(fact),
     label: pickLabel({ rank: pick.rank, name, date: pick.date, targetType: pick.targetType, rating }),
   };

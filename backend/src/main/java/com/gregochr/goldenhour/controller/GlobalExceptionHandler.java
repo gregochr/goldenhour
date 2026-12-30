@@ -13,6 +13,7 @@ import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.exception.StaleCredentialsException;
 import com.gregochr.goldenhour.exception.UpstreamLookupException;
 import com.gregochr.goldenhour.exception.SubRegionsLockedException;
+import com.gregochr.goldenhour.exception.TripPlanLimitException;
 import com.gregochr.goldenhour.service.ask.AskRefusal;
 import com.gregochr.goldenhour.service.batch.OrphanedBatchException;
 import org.apache.tomcat.util.http.InvalidParameterException;
@@ -37,6 +38,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
@@ -162,6 +164,18 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Maps {@link TripPlanLimitException} to HTTP 409: the plan already holds the most places allowed.
+     *
+     * @param ex the exception, whose message is shown to the reader
+     * @return an error response body
+     */
+    @ExceptionHandler(TripPlanLimitException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleTripPlanLimit(TripPlanLimitException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    /**
      * Maps {@link RegionStateConflictException} to HTTP 409: the change would leave a switched-on location in a
      * switched-off region.
      *
@@ -192,17 +206,23 @@ public class GlobalExceptionHandler {
     /**
      * Maps {@link NoRoadRouteException} to HTTP 422 {@code {error, code: NO_ROAD_ROUTE, field: drivePoint}}: the
      * save would leave a location with a point no road route reaches (reach-scoped-card-plan R1c). The form reads
-     * {@code code} to show its drive-point field as required.
+     * {@code code} to show its drive-point field as required. A refused parking spot answers
+     * {@code field: parkingSpot} with its {@code spotIndex} instead (parking-spots-plan).
      *
      * @param ex the exception, whose message is a plain sentence for the admin
      * @return the 422 response
      */
     @ExceptionHandler(NoRoadRouteException.class)
-    public ResponseEntity<Map<String, String>> handleNoRoadRoute(NoRoadRouteException ex) {
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(Map.of(
-                "error", ex.getMessage(),
-                "code", NoRoadRouteException.CODE,
-                "field", NoRoadRouteException.FIELD));
+    public ResponseEntity<Map<String, Object>> handleNoRoadRoute(NoRoadRouteException ex) {
+        Integer spot = ex.spotIndex();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", ex.getMessage());
+        body.put("code", NoRoadRouteException.CODE);
+        body.put("field", ex.field());
+        if (spot != null) {
+            body.put("spotIndex", spot);
+        }
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(body);
     }
 
     /**

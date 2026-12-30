@@ -4,7 +4,7 @@ import {
 } from '../utils/warnings.js';
 import { WarningFooter } from './WarningChip.jsx';
 import BookmarkMark from './shared/BookmarkMark.jsx';
-import StarFigure from './shared/StarFigure.jsx';
+import MarkedRating from './shared/MarkedRating.jsx';
 import TopicIcon from './map/TopicIcon.jsx';
 import Facts from './shared/Facts.jsx';
 import { WATCH_NO_WINDOW_LINE } from '../utils/watchedDates.js';
@@ -13,8 +13,8 @@ import {
 } from './windowGlanceLanesModel.js';
 
 /**
- * A watched date's plan clause: {@code sunrise 07:54, best Crimdon Beach 4★, tide on the light →}. The stars are
- * spoken as words and the arrow is decoration. A plan-less (meteor) date reads {@code clear-sky check on the night}.
+ * A watched date's plan clause: {@code sunrise 07:54, best Crimdon Beach, Worth it, tide on the light ›}. The arrow
+ * is decoration. A plan-less (meteor) date reads {@code clear-sky check on the night}.
  */
 export function WatchedPlan({ plan, arrow = true, showDay = false }) {
   if (!plan) return <>{WATCH_NO_WINDOW_LINE}</>;
@@ -22,8 +22,8 @@ export function WatchedPlan({ plan, arrow = true, showDay = false }) {
     `${showDay && plan.dow ? `${plan.dow} ` : ''}${plan.event}`,
     plan.best && (
       <>
-        {`best ${plan.best.name} `}
-        <StarFigure n={plan.best.rating} />
+        {`best ${plan.best.name}, `}
+        <MarkedRating rating={plan.best.rating} />
       </>
     ),
     plan.tideOnLight && 'tide on the light',

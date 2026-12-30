@@ -55,7 +55,7 @@ describe('AreaSheet', () => {
       windows: [{ key: '2026-10-10:SUNRISE', date: '2026-10-10', targetType: 'SUNRISE', label: 'Saturday Sunrise' }],
       scoreIndex: scores,
     });
-    expect(screen.getAllByTestId('area-sheet-spot')[0]).toHaveTextContent('4★ Saturday Sunrise');
+    expect(screen.getAllByTestId('area-sheet-spot')[0]).toHaveTextContent('Saturday Sunrise, Worth it');
   });
 
   it('lists each spot with its own best window, or Not rated, and opens the spot on a press', () => {
@@ -64,12 +64,25 @@ describe('AreaSheet', () => {
     const [first, second] = screen.getAllByTestId('area-sheet-spot');
     expect(first).toHaveTextContent('Bamburgh');
     expect(first).toHaveTextContent('North East, 45 min');
-    expect(first).toHaveTextContent('4★ Tonight Sunset');
+    expect(first).toHaveTextContent('Tonight Sunset, Worth it');
     expect(second).toHaveTextContent('Craster');
     expect(second).toHaveTextContent('Not rated');
 
     fireEvent.click(second);
     expect(onOpenSpot).toHaveBeenCalledWith(SPOTS[1]);
+  });
+
+  it('says Poor for a spot the weather ruled out in every window', () => {
+    setup({
+      scoreIndex: buildScoreIndex([{
+        locationId: 2, locationName: 'Craster', date: '2026-10-05', targetType: 'SUNSET', rating: null,
+        displayVerdict: 'STAND_DOWN', triageReason: 'PRECIPITATION',
+      }]),
+    });
+
+    const craster = screen.getAllByTestId('area-sheet-spot').find((row) => row.textContent.includes('Craster'));
+    expect(craster).toHaveTextContent('Poor');
+    expect(craster).not.toHaveTextContent('Not rated');
   });
 
   it('says a spot is outside the reader\'s picks, with the count in the note (singular and plural)', () => {

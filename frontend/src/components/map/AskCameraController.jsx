@@ -2,6 +2,9 @@ import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import L from 'leaflet';
 import { useMap } from 'react-leaflet';
+import { useIsMobile } from '../../hooks/useIsMobile.js';
+import { useMediaQuery } from '../../hooks/useMediaQuery.js';
+import { BOOK_QUERY, SPLIT_SHEET_QUERY } from '../../utils/phoneLayout.js';
 import {
   ASK_FIT_MAX_ZOOM, ASK_SELECT_ZOOM, chromeHeightOf, fitPadding, NO_INSET, prefersReducedMotion, selectOffset,
 } from '../../utils/askCamera.js';
@@ -122,9 +125,14 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  */
 export default function AskCameraController({
   active, answerId, points, selection, inset = NO_INSET, onOwnMove = null, onTakeView = null, doorNonce = null,
-  overtakenAnswerId = null, placeCover = 0, panelRoom = null,
+  overtakenAnswerId = null, placeCover = 0, panelRoom = null, placeSelected = false,
 }) {
   const map = useMap();
+  // The window's shape: a change of it moves the place card, so the last move no longer clears it.
+  const isPhone = useIsMobile();
+  const isSplit = useMediaQuery(SPLIT_SHEET_QUERY);
+  const isBook = useMediaQuery(BOOK_QUERY);
+  const shape = `${isPhone}|${isSplit}|${isBook}`;
   /** The answer already fitted — never fitted twice. */
   const fittedFor = useRef(null);
   /** The selection already flown to, by nonce. */
@@ -206,6 +214,15 @@ export default function AskCameraController({
     lastDoor.current = doorNonce;
     lastMove.current = null;
   }, [doorNonce]);
+
+  // A folding phone opened or closed with a place open: applying the last move again would leave the place covered, so it
+  // is dropped (the card pans its own place). Declared before the inset's re-apply below.
+  const lastShape = useRef(shape);
+  useEffect(() => {
+    if (lastShape.current === shape) return;
+    lastShape.current = shape;
+    if (placeSelected) lastMove.current = null;
+  }, [shape, placeSelected]);
 
   // Fit once per answer; fly to a chosen pick. Held while inactive, and run when it turns active.
   useEffect(() => {
@@ -368,6 +385,7 @@ AskCameraController.propTypes = {
   onTakeView: PropTypes.func,
   doorNonce: PropTypes.number,
   overtakenAnswerId: PropTypes.number,
+  placeSelected: PropTypes.bool,
   placeCover: PropTypes.number,
   panelRoom: PropTypes.func,
 };

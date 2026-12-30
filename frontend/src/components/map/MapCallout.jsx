@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { useMap } from 'react-leaflet';
@@ -6,11 +6,13 @@ import { FavouriteUpsell, useFavouriteUpsell } from '../shared/FavouriteToggle.j
 import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import { useMapPoint } from '../../hooks/useMapPoint.js';
 import { useSheetExpansion } from '../../hooks/useSheetExpansion.js';
+import { useKeepCardFocus, useRestoreCardFocus } from '../../hooks/useCardFocus.js';
 import { useSheetPan } from '../../hooks/useSheetPan.js';
 import { useFocusKeptInside } from '../../hooks/useFocusKeptInside.js';
 import MapPlaceBody from './MapPlaceBody.jsx';
 import { placeCardPropTypes } from './place/placeCardPropTypes.js';
 import SheetBody from './SheetBody.jsx';
+import { useCompactSheet } from '../../hooks/useCompactSheet.jsx';
 import SheetGrabber from './SheetGrabber.jsx';
 import SelectionRing from './SelectionRing.jsx';
 import MapPlaceHead from './MapPlaceHead.jsx';
@@ -164,11 +166,10 @@ export default function MapCallout(props) {
    */
   const closeRef = useRef(null);
   const { ref: cardRef, rootRef: sheetRef } = useFocusKeptInside(closeRef);
-  const restId = useId();
-  const sheet = useSheetExpansion(locKey);
-  const {
-    expanded, toggle, restRef, drag,
-  } = sheet;
+  useKeepCardFocus(() => sheetRef.current, locKey);
+  useRestoreCardFocus(() => sheetRef.current, locKey, closeRef);
+  const sheet = useCompactSheet(useSheetExpansion(locKey));
+  const { expanded, restId } = sheet;
   const point = useMapPoint(map, location?.lat ?? null, location?.lon ?? null);
   useSheetPan(map, {
     location,
@@ -187,21 +188,21 @@ export default function MapCallout(props) {
   if (!hasPlaceCard(location, event, isDay) || !chromeRoot) return null;
 
   const bodyProps = {
-    ...props, variant: 'card', state, isDay, closeRef,
+    ...props, variant: 'card', state, isDay, closeRef, compact: sheet.compact,
   };
   const actions = { className: 'wf-callout-actions', ...placeActionProps(map, props) };
 
   return createPortal(
     <>
-      <SelectionRing point={point} />
+      <SelectionRing map={map} point={point} />
       <div
         ref={cardRef}
-        className="wf-psheet"
+        className={sheet.tight ? 'wf-psheet wf-psheet-tight' : 'wf-psheet'}
         role="group"
         aria-label={`${location.name}, selected`}
         data-testid="map-callout"
         data-variant="card"
-        data-view={expanded ? 'full' : 'first'}
+        {...sheet.attrs}
       >
         <SheetGrabber sheet={sheet} name={location.name} />
         <MapPlaceHead
@@ -210,9 +211,11 @@ export default function MapCallout(props) {
           upsell={favouriteUpsell}
           closeRef={closeRef}
           onClose={() => props.onClose?.()}
-          dragHandlers={drag}
+          dragHandlers={sheet.drag}
           driveMinutes={props.driveMinutes}
+          driveTo={props.driveTo}
           past={Boolean(event?.past)}
+          more={sheet.more}
         />
         <FavouriteUpsell upsell={favouriteUpsell} />
         <MapPlaceBody
@@ -222,9 +225,14 @@ export default function MapCallout(props) {
               parts={parts}
               actions={actions}
               expanded={expanded}
-              onToggle={toggle}
-              restRef={restRef}
+              onToggle={sheet.toggle}
+              onOpen={sheet.setExpanded}
+              locKey={locKey}
+              signpost={state.noteSignpost}
+              noteTitle={state.noteTitle}
+              restRef={sheet.restRef}
               restId={restId}
+              compact={sheet.compact}
             />
           )}
         />

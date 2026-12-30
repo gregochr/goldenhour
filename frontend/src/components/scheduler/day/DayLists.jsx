@@ -5,7 +5,7 @@ import { formatClock, formatFireLabel } from '../../../utils/schedulerView.js';
 import { dayWord, fireStatusStyle } from '../../../utils/schedulerDay.js';
 
 const LINK = 'text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus';
-const NAME_BUTTON = 'cursor-pointer text-left font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11';
+const NAME_BUTTON = 'cursor-pointer text-left font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11';
 
 /**
  * "Needs a look": the day's failed, partial and missed fires (the scheduled rows' fires and the repeating
@@ -48,7 +48,7 @@ export function NeedsALook({ look, jobsByKey, date, onSelect }) {
               <StatusDot tone={status.tone} tintText hollow={status.hollow}>{status.label}</StatusDot>
               <span className="min-w-0 flex-1 text-ink-2" data-testid={`scheduler-look-summary-${i}`}>{item.summary}</span>
               {recorded && (
-                <a href={runsDayHref(date)} className={`${LINK} ml-auto flex items-center max-[639px]:min-h-11`} data-testid={`scheduler-look-runs-${i}`}>
+                <a href={runsDayHref(date)} className={`${LINK} ml-auto flex items-center phone:min-h-11`} data-testid={`scheduler-look-runs-${i}`}>
                   Run detail ›
                 </a>
               )}
@@ -98,7 +98,7 @@ export function NotOnThisDay({ jobs, date, today, onSelect, now }) {
         <span key={job.jobKey} data-testid={`scheduler-not-on-day-${job.jobKey}`}>
           <button
             type="button"
-            className="cursor-pointer text-ink-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+            className="cursor-pointer text-ink-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
             onClick={(event) => onSelect(job.jobKey, event.currentTarget)}
           >
             {job.displayName}

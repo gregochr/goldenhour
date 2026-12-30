@@ -24,3 +24,12 @@ export async function simulateWarning(request) {
   const response = await apiClient.post(`${BASE_URL}/simulate`, request);
   return response.data;
 }
+
+/**
+ * Removes every simulated warning. Real Met Office warnings are never touched.
+ *
+ * @returns {Promise<void>} resolves once the server has removed them
+ */
+export async function clearSimulatedWarnings() {
+  await apiClient.delete(`${BASE_URL}/simulated`);
+}

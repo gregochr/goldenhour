@@ -3,7 +3,11 @@
  */
 
 export const BUTTON_CLASS = 'rounded border border-edge px-3 py-1.5 text-sm text-ink hover:border-on '
-  + 'focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50 max-[639px]:min-h-11';
+  + 'focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50 phone:min-h-11';
+
+/** The look of a button that says it is busy with `aria-disabled` (`utils/busyButton.js` says why). */
+export const BUSY_CLASS = `${BUTTON_CLASS} aria-disabled:opacity-50 aria-disabled:cursor-not-allowed `
+  + 'aria-disabled:hover:border-edge';
 
 /**
  * An ISO instant as a UK date and time for the operator, or null when absent (the caller draws the dash). Display

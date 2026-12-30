@@ -109,7 +109,7 @@ H2 console: `http://localhost:8082/h2-console` (JDBC: `jdbc:h2:file:./data/golde
 - **`tw-palette-colour`**: a Tailwind default-palette utility (`text-gray-900`, `bg-red-500/10`, `bg-white`, with variants and opacity) in JS strings or after `@apply`.
 - **Not caught** (the guard reads literals, not computed values): a colour built at run time (`` `#${hex}` ``, a lookup that returns a hex from data), a digit-only 3 or 4 digit hex outside the positions above (for instance a bare `'#000'` passed to a function), and a colour in a non-string form such as an RGB array (those belong in `utils/palette.js`).
 
-Use a token (`text-ink`, `bg-danger/10`), `var(--color-*)` or `color-mix(in srgb, var(--color-x) N%, transparent)` (in a class, `color-mix(in_srgb,var(--color-x)_N%,transparent)`, never a space). In an SVG presentation attribute use a plain `var()` only; a `color-mix()` goes in `style={{ fill: ... }}`. JS that paints a canvas or Leaflet layer keeps its colours in `utils/palette.js`, named by role (the one whole-file exemption). Counted exceptions sit in `controlsStandard.allowlist.js` with a reason: the Met Office colours (`utils/warnings.js`), the heat-field alpha mask (`heatFieldKernel.js`) and the score-ramp stops (`scoreRamp.js`, `F3:`). Phase labels: `U<n>` or `F<n>` with an optional lowercase suffix (`F3a` ranks as F3, so an `F3:` entry fails at F3a); `compareToAllowlist` throws when `CURRENT_PHASE` is not a label. jsdom cannot resolve `var()` or `color-mix()`, so a computed-style test reads declaration text or substitutes resolved colours into the injected CSS. Role colours: errors and destructive actions use `danger` / `danger-2`; warnings use `caution`; `verdict-5` and `verdict-4` are the served-tier word colours only (one token per tier, never a status). Spec: `screen-spec.md` section 3, C8.
+Use a token (`text-ink`, `bg-danger/10`), `var(--color-*)` or `color-mix(in srgb, var(--color-x) N%, transparent)` (in a class, `color-mix(in_srgb,var(--color-x)_N%,transparent)`, never a space). In an SVG presentation attribute use a plain `var()` only; a `color-mix()` goes in `style={{ fill: ... }}`. JS that paints a canvas or Leaflet layer keeps its colours in `utils/palette.js`, named by role (the one whole-file exemption). Counted exceptions sit in `controlsStandard.allowlist.js` with a reason: the Met Office colours (`utils/warnings.js`), the heat-field alpha mask (`heatFieldKernel.js`) and the score-ramp stops (`scoreRamp.js`, `F3:`). Phase labels: `U<n>` or `F<n>` with an optional lowercase suffix (`F3a` ranks as F3, so an `F3:` entry fails at F3a); `compareToAllowlist` throws when `CURRENT_PHASE` is not a label. jsdom cannot resolve `var()` or `color-mix()`, so a computed-style test reads declaration text or substitutes resolved colours into the injected CSS. Role colours: errors and destructive actions use `danger` / `danger-2`; warnings use `caution`; `verdict-5` and `verdict-4` are the served-tier word colours (one token per tier, never a status); `verdict-5` also colours "Also good", a rise in the forecast and the better-window link (verdict-green-plan.md). Spec: `screen-spec.md` section 3, C8.
 
 ## Test Standards
 
@@ -129,6 +129,14 @@ only in CI), frontend **8,398** Vitest tests in **331** files (`npx vitest run`)
 `prompt-regression`, excluded by default). A run well below these numbers has stopped early, not passed.
 
 ---
+
+## The entry size limit
+
+`npm run check:entry` (CI's frontend build job) fails when the gzip total of the files `index.html` references passes
+its ceiling, JS and CSS separately; lazy chunks, AuthPages included, do not count. The numbers, with the date and the
+sizes they were measured from, are in `frontend/scripts/entryBudget.mjs`, and every run prints the headroom. If it
+fails, make the code lazy or smaller, or raise that number in the same PR and say why there. Lower it after a saving:
+build from a clean `npm ci`, run the check, and set each ceiling to the printed bytes plus 3 KB (JS) or 1 KB (CSS).
 
 ## The E2E smoke gate (Playwright, a required check)
 
@@ -235,6 +243,7 @@ window from T-3 to T+4 (T-4 is left empty on purpose, so the window control reac
 | `screen.spec.js` | The one screen (one-screen-plan.md O3): no tab list and no Map button, and every device opens on This week; This week renders its heat cards, Further ahead its almanac list, and a card opens a Leaflet map view. The ☰ menu: the admin's has Operations, a Pro and a Lite reader's have no such row at all; Escape closes it with focus on its button. Operations opens from the menu, hides the screen, closes with "‹ PhotoCast" (focus back on ☰), Back steps out of a sub-view and then out of the view, an admin's `#manage/runs` link opens it on load, and a non-admin's is cleared without ever fetching the `ManageView` chunk. Rewritten from `tabs.spec.js`, which went with the tabs. |
 | `phone.spec.js` | At 390 px there is no tab bar, This week is on screen, and the ☰ menu holds Settings and Sign out. |
 | `map-phone-overflow.spec.js` | At 360, 375 and 390 (Chromium mobile emulation, not a real phone) the Map states (default, Best bet reason, Regions, Filters, windows, List, callout) keep every shown element inside the viewport and add no inner horizontal scroller or clipped overflow. It measures boxes, not `documentElement.scrollWidth` (the Map root and sheets clip). 320 is report-only (`M1_REPORT=1`, known debt); `M1_SHOTS=<dir>` saves screenshots. |
+| `emailed-links.spec.js` | A reset link on `/reset` and an invitation on `/register`, each opened over the sign-in page: no reload, the fragment stripped, the right form shown. Nothing is submitted. |
 | `map.spec.js` | Leaflet draws and tiles are requested (a counter, polled); every visible chip's star equals the served star for the active window; a chip opens the callout whose score agrees; the close button and Escape both close it. Chips are the visible ones **by role** and polled, after `data-placed="true"` on `map-labels` (the placement-settled signal, a one-line frontend seam). |
 | `window-stepping.spec.js` | From the current window forward to the last (`›` disables, no wrap), back through today into the past (`wf-win-past` appears), the keyboard with the pill focused, then `‹` loading the two older days (T-3 with rows, T-4 empty) and stopping at the floor, where `‹` is disabled and the status line explains why. At each step the pill changes and every chip present in both windows changes star. A phone leg uses the peek sheet. |
 | `drilldown-map.spec.js` | Chip, callout and region panel on the seeded scores, and the Escape order back out. Read the spec for the current list. |
@@ -243,6 +252,7 @@ window from T-3 to T+4 (T-4 is left empty on purpose, so the window control reac
 | `roles.spec.js` | Read-only role gating, signed in as `lite` and `pro` (not the admin, so the sign-out hazard does not apply). Every non-admin: (no Operations menu row: `screen.spec.js`), and `GET /api/admin/scheduler/jobs` is 403 through `page.request` (the page's hygiene never sees it), with the admin's 200 as the control. LITE: Pro doors (`wf-heat-bestbets-upsell-*` on the Plan, `wf-scores-upsell-*` on a place card) open a worded popover with a Pro pill and no link; Ask is locked (`ask-field[data-locked]`, the Pro lens, the upsell) and no `/api/ask*` request is made; "How was it?" is locked (`pro-pill`, "Rating is part of Pro.", no write); chips outside the picks carry `data-gated`, the callout says "Outside your sub-regions" and the sheet shows `location-sheet-outside`; and the served `/api/forecast`, `/api/briefing/evaluate/scores` and `/api/briefing` carry no Red Sky/Golden Hour scores, no written why and no picks, with the gated places unrated, against PRO's full bodies as the contrast. PRO: none of the locks. |
 | `roles-write.spec.js` | The Pro reader rates one past window (`outcome-rating-block`): the `PUT /api/outcome/ratings` is 200, the block reads rated, and the row reads back from `GET /api/outcome/ratings`. The only spec that writes shared state, so it is its own serial project, `roles-write` (`dependencies: ['smoke']`, `workers: 1`), before `logout`. |
 | `nginx.spec.js` | The production nginx config, read FROM the mounted file (`E2E_NGINX_CONF`; each parse asserts it matched). **Skips unless `E2E_WEB=nginx`.** The document's CSP equals the config's `$csp` (the mode guard: a silent fall back to `vite preview` fails here); the seven `add_header ... always` names of `location /`, each once with the configured value, on the shell, a hashed asset and a deep link (`page.request` and `headersArray()`); caching (`no-cache` on the shell and a deep link, `public` and `immutable` plus a far `Expires` on assets); the SPA fallback (`try_files` only: the app has no client router); `/assets/missing.js` is a 404 that still carries the headers; the sha256 of the `<script nomodule>` body is in the CSP (Chromium skips that script before CSP, so a stale hash logs nothing); the first `/api/status/stream` event arrives within 8 s through the proxy (measured at about 20 ms; a buffering nginx would hold it to the 30 s heartbeat); no inline `<style>` on any tab or in the window sheet. Not covered: `worker-src` (service workers are blocked). |
+| `large-text-width.spec.js` | At 320 px with text at 200% (the `--fs-*` tokens doubled, then every computed font size doubled, both through the CSSOM) the main screen has no sideways scroll, before or after enlarging, and the sky word stays inside its card: admin with the postcode prompt (also at 125% and 150%, at 320 and 360), Pro at home with the light popover closed and open (the popover wholly on screen) and with a saved plan's strip on This week, admin planning from a long-named place with and without its light times and with the Drive popover open (also at 125% and 390), Lite with every Further ahead row opened (mocked almanac) and with Drive open when away. An open popover must still be open after enlarging, and wholly on screen. At normal text the masthead row is still 51 px, and the ☰ menu and Drive catchers cover the screen and close on a press far down (the masthead and lens are size containers). |
 | `ask.spec.js`, `scheduler.spec.js`, `auth.spec.js`, `logout.spec.js` | As in Phase 2. Ask asserts the box and its allowance only: nothing runs `AskReadyPrecompute`, so no Ready answers exist. |
 
 The browser Back button closes the top dialog (`back-closes-dialogs-plan.md`; PR 2a wires Settings, the guide, the Ask sheet,
@@ -399,6 +409,11 @@ of `maven-wrapper.properties`) and warms the distribution with `./mvnw -v`, up t
 then fails with a clear `::error::`. A new workflow job that calls `./mvnw` must add the same step. `backend/Dockerfile`
 uses Alpine's `apk` Maven, not the wrapper, so it is unaffected.
 
+**No wrapper jar.** `only-script` needs none, and `mvnw` 3.4.0 runs `.mvn/wrapper/maven-wrapper.jar` as its installer if the
+file exists, so a leftover older jar breaks `./mvnw` wherever Maven is not yet cached (CI's cache hides it). The jar is
+git-ignored, and `scripts/test/maven-wrapper.test.sh` fails if one is tracked. An old checkout with an untracked copy
+should delete it.
+
 The dependency cache (`~/.m2/repository`) has one saver: `ci.yml`'s Backend job, which runs `actions/cache@v4` under
 setup-java's own key shape (`setup-java-<OS>-<arch>-maven-<pom hash>`) with a prefix `restore-keys`, and saves only when
 the job succeeded. E2E, a11y, codeql, pitest and real-api-smoke are restore-only (`actions/cache/restore@v4`, prefix-matching
@@ -408,6 +423,15 @@ changed `backend/pom.xml` (every Dependabot bump) logged `maven cache is not fou
 several jobs at once; on PR #2059 Maven Central answered HTTP 429 through every retry and the E2E job died before any test.
 `security-scan` still uses setup-java's own `cache: maven` on `main` (its cache input is tied to the NVD handling) and is
 the one remaining saver of a non-Backend cache.
+
+**The OWASP scan's NVD database** (`security-scan.yml`) is built from NVD's public data feeds (`-DnvdDatafeedUrl`, no API
+key) and cached under `nvd-feeds-db-*`. Only `main` saves and prunes, and only when the download step (`update-only`)
+succeeded, so everything under that prefix came from a completed download; a failed download leaves the last good copy.
+The old `owasp-db-*` entries are never restored (one held a part-finished database that passed the size test) and are
+pruned after the first new save. The 50 MB floor (`NVD_DB_MIN_BYTES`) only catches an empty copy, not a partial one.
+A PR scans the cached copy without updating it, and downloads the feeds itself when there is none.
+A local `./mvnw dependency-check:check` still uses the NVD API
+(with `NVD_API_KEY` if set); pass the workflow's `-DnvdDatafeedUrl` to use the feeds.
 
 The Backend job also warms the `local-dev` profile (`dependency:go-offline -Plocal-dev`, right after `clean verify`), because
 the restore-only jobs build with `-Plocal-dev` and its `build-helper-maven-plugin` is not part of the plain verify build. The
@@ -433,9 +457,12 @@ text sent with every request into a general rule (`haiku-local-caps-plan.md` §1
 schema; CI and the Sonnet ValleyMist run were green, and on Haiku 4.5 the `st-marys-7apr` clear sky fell from 3★ to 1★ on 8 of 8
 runs until #1970 took the cap off. So a PR that changes the sky system prompt, `PromptBuilder`'s user message or
 `buildOutputConfig()` asks, in a "Before merge (owner-run)" section of its body, for the owner's Haiku 5.5 (thinking) Sky-Rating Eval
-(Operations → Sky Eval, 8 runs per fixture), and does not merge until the owner reports it: every fixture in band and none
-worse than on `main`. A single CI run on Haiku was considered and rejected: Haiku varies too much run to run for one draw to
-decide anything.
+(Operations → Sky Eval, 8 runs per fixture), and does not merge until the owner reports it: **at least 99% of ratings in band, and
+no fixture worse than on `main`** (owner, 2026-12-27; it was every fixture in band). One eval is 88 ratings (11 fixtures × 8), so
+all 88 in band passes outright. One miss is 87/88 (98.9%), which is under the bar: run the eval once more and pool the two, as
+the model's own approval did, where 175/176 (99.4%) passes. Two or more misses fail. One stray rating does not on its own make
+its fixture worse than on `main`. A single CI run on Haiku was considered and rejected: Haiku varies too much run to run for
+one draw to decide anything.
 
 - **The smoke (owner, 2026-11-27).** The paid jobs run only when the `run-prompt-regression` label is added to the PR (remove and
   re-add it to rerun); never on a push. The session adds the label once, as the last step before merge, when Codex is clean on
@@ -508,7 +535,9 @@ be automated; they belong to the manual device pass in the plan (a release block
 to report active only after a trusted click or key press (the stub never expires and cannot tell click from pointerdown;
 the Vitest hook test covers that). Before any `goBack`/`goForward`/
 reload, wait for the store to settle by polling `data-back-depth` on `<html>` (a number when idle, `busy` while a
-traversal or reconcile is outstanding).
+traversal or reconcile is outstanding). In the smoke suite use `historySettled(page, depth)` from `fixture.js`; it matters most
+right after a close, because the layer leaves the DOM before its entry is stepped off, and a reload or `goto` issued then
+can be cancelled by that traversal (`net::ERR_ABORTED`).
 
 ### Back (dialog history), tests of the wired consumers
 
@@ -575,6 +604,19 @@ runs mutations.
 
 ---
 
+
+## The production build: propTypes and shared date formatters
+
+`vite build` drops propTypes (React 19 ignores them) through `frontend/scripts/stripPropTypes.mjs` (`apply: 'build'`,
+so `npm run dev` and Vitest keep them and tests may assert them). It removes top-level `X.propTypes = ...`
+statements, the constants built from `PropTypes` that only those read (an exported one keeps its name with `undefined`)
+and then the `prop-types` import. Removed text is overwritten with spaces, so lines, columns and sourcemaps are
+unchanged. The build **fails** if surviving code reads `.propTypes`, or imports a blanked constant and still reads it:
+do not use a shape as runtime data (give the data its own constant).
+
+Dates on a reader's screen go through `utils/intlFormat.js` (`formatDate`, one memoised `Intl.DateTimeFormat` per
+locale and option content), not `toLocale*String` with options, which builds a formatter on every call. Always pass
+`timeZone`, and name the fields to print.
 
 ## Speeding Up the Dev Build Cycle
 
@@ -840,6 +882,9 @@ It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run ope
 - **Forced runs.** Incremental mode cannot see changes to `setup.js`, `vite.config.js` or dependency
   bumps, so `stryker run --force` re-tests everything: via the `force` input of a manual dispatch, and
   automatically on any scheduled run whose UTC day of the month is 7 or less (the first Wednesday).
+- **Import inside the test for module-level code.** A test meant to cover a module's constants or top-level functions must
+  import the module inside the test or in `beforeEach`. With `beforeAll` the module runs outside any single test, so Stryker
+  cannot attribute those mutants: they stay alive even on a forced run, and incremental mode keeps the old result.
 - **Deliberate trade-offs, revisit once reports exist:** `ignoreStatic: true` (module-level tables are
   static mutants that re-run every covering test) and `mutator.excludedMutations: ['StringLiteral']`
   (strings in `utils` are mostly user-facing labels: low value, high cost). `coverageAnalysis` is not

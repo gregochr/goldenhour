@@ -5,10 +5,10 @@ import { formatGbp, untilText } from '../../../utils/runsDay.js';
 /** One cell of the strip: a label, a mono value and a sub-line. */
 function Cell({ label, value, sub = '', valueClass = 'text-ink', subClass = 'text-ink-2', testId }) {
   return (
-    <div className="min-w-0 bg-surface px-4 py-3 max-[639px]:px-3" data-testid={testId}>
-      <p className="text-row text-ink-2 max-[639px]:text-meta">{label}</p>
+    <div className="min-w-0 bg-surface px-4 py-3 phone:px-3" data-testid={testId}>
+      <p className="text-row text-ink-2 phone:text-meta">{label}</p>
       <p className={`mt-0.5 tabular-nums text-[20px] leading-tight ${valueClass}`} data-testid={`${testId}-value`}>{value}</p>
-      <p className={`mt-0.5 min-h-4 text-row max-[639px]:text-meta ${subClass}`} data-testid={`${testId}-sub`}>{sub}</p>
+      <p className={`mt-0.5 min-h-4 text-row phone:text-meta ${subClass}`} data-testid={`${testId}-sub`}>{sub}</p>
     </div>
   );
 }

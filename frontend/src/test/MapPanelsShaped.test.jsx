@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import MapRegionPanel from '../components/map/MapRegionPanel.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const ROW = {
   id: 'solar:2026-10-28:SUNRISE', kind: 'solar', eventType: 'SUNRISE', label: 'Wed 28 sunrise', time: '07:43', confidence: 'high',
@@ -55,7 +56,7 @@ describe('MapWindowPanel — a shaped body', () => {
     const row = rowOf('The Yorkshire Dales');
 
     expect(within(row).getByTestId('wf-win-panel-stat')).toHaveTextContent('Outside your sub-regions · 62 places');
-    expect(within(row).getByTestId('wf-win-panel-word')).toHaveTextContent(/worth it/i);
+    expect(within(row).getByTestId('wf-win-panel-word')).toHaveTextContent(new RegExp(VERDICT_WORDS.WORTH_IT, 'i'));
     const best = within(row).getByTestId('wf-win-panel-best');
     expect(within(best).getByText('Pro')).toHaveClass('wf-lens-pro');
     expect(best.textContent).toBe('Pro');
@@ -79,11 +80,11 @@ describe('MapWindowPanel — a shaped body', () => {
     expect(screen.getByTestId('wf-win-panel-stat')).not.toHaveTextContent('1 places');
   });
 
-  it('prints "k of m at 4 stars+" for a region with picks, with no drive and no "more outside" when none lie outside', () => {
+  it('prints the worth-it count for a region with picks, with no drive and no "more outside" when none lie outside', () => {
     renderWindow([SOME]);
     const stat = within(rowOf('Northumberland & Tyneside')).getByTestId('wf-win-panel-stat');
 
-    expect(stat.textContent).toContain('6 of 21 at 4');
+    expect(stat.textContent).toBe('6 of 21 places');
     expect(stat.textContent).not.toContain('more outside');
     expect(stat.textContent).not.toMatch(/\bmin\b|\bh\b/);
   });
@@ -92,9 +93,9 @@ describe('MapWindowPanel — a shaped body', () => {
     renderWindow([{ ...MIXED, bestRating: 4 }]);
     const row = rowOf('The Lake District');
 
-    expect(within(row).getByTestId('wf-win-panel-stat').textContent).toContain('2 of 10 at 4');
+    expect(within(row).getByTestId('wf-win-panel-stat').textContent).toContain('2 of 10 worth it');
     expect(within(row).getByTestId('wf-win-panel-more-outside')).toHaveTextContent('· 54 more outside');
-    expect(within(row).getByTestId('wf-win-panel-best').textContent).toContain('4');
+    expect(within(row).getByTestId('wf-win-panel-best')).toHaveTextContent('best Worth it');
     expect(within(row).queryByText('Pro')).toBeNull();
   });
 
@@ -131,13 +132,13 @@ describe('MapWindowPanel — a shaped body', () => {
   });
 });
 
-describe('MapWindowPanel — not shaped: byte-identical to before', () => {
+describe('MapWindowPanel — not shaped', () => {
   const plain = { ...MIXED, shaped: undefined, hasPicks: undefined, outsideCount: undefined };
 
-  it('draws the old stat and best column, and never a Pro pill or "outside"', () => {
+  it('draws the count and best column, and never a Pro pill or "outside"', () => {
     const { container } = renderWindow([plain, { ...plain, name: 'North East', bestRating: 4 }], { note: 'Verdict.' });
 
-    expect(within(rowOf('The Lake District')).getByTestId('wf-win-panel-stat')).toHaveTextContent('2 of 10 at 4');
+    expect(within(rowOf('The Lake District')).getByTestId('wf-win-panel-stat')).toHaveTextContent('2 of 10 worth it');
     expect(within(rowOf('The Lake District')).getByTestId('wf-win-panel-best')).toHaveTextContent('not scored');
     expect(container.textContent).not.toMatch(/outside|Pro\b|more outside/i);
     expect(screen.getByTestId('wf-win-panel-note')).toHaveTextContent('Verdict.');
@@ -221,11 +222,11 @@ describe('MapRegionPanel — a shaped body', () => {
     expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('1 sub-region · 1 place · none picked');
   });
 
-  it('names the picked sub-regions, the places the reader holds and the 4-star count when some are picked', () => {
+  it('names the picked sub-regions, the places the reader holds and the worth-it count when some are picked', () => {
     renderRegion({ region: { ...MIXED, atFourPlus: 2 }, picks: PICKED_MIXED(5), locations: [] });
 
     expect(screen.getByTestId('wf-reg-panel-stats'))
-      .toHaveTextContent('Keswick & Borrowdale, Newlands · 10 places · 2 at 4★+');
+      .toHaveTextContent('Keswick & Borrowdale, Newlands · 10 places · 2 worth it');
   });
 
   it('says the reader\'s own places are unrated, not the region\'s, when none of them has a rating', () => {
@@ -317,7 +318,7 @@ describe('MapRegionPanel — a shaped body', () => {
       />,
     );
 
-    expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent(/2 of 10 at 4★\+.*· nearest 1h 35min · average 4\.2★/);
+    expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent('2 of 10 worth it · nearest 1h 35min');
     expect(screen.getAllByTestId('wf-reg-panel-row')).toHaveLength(1);
     expect(container.textContent).not.toMatch(/outside|none picked|sub-region/i);
   });

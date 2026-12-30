@@ -85,7 +85,7 @@ describe('WarningWhere', () => {
   it('puts the matrix on its own line below the text on a phone only (max-sm), leaving larger screens as they were', () => {
     draw(<WarningDetail warning={W} locations={LOCATIONS} />);
     const article = screen.getByTestId('window-warning');
-    expect(article).toHaveClass('max-sm:flex-col', 'flex-wrap');
+    expect(article).toHaveClass('phone:flex-col', 'flex-wrap');
   });
 
   it('says "+1 more region" in the singular', () => {

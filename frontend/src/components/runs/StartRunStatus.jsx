@@ -24,7 +24,7 @@ export default function StartRunStatus({ status = null }) {
   return (
     <div
       ref={box}
-      className="max-h-24 overflow-y-auto break-words px-[18px] text-xs max-[639px]:px-4"
+      className="max-h-24 overflow-y-auto break-words px-[18px] text-xs phone:px-4"
       data-testid="start-run-status"
     >
       <p role="alert" className="text-danger not-empty:pt-3" data-testid="start-run-status-error">

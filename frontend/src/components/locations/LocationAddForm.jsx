@@ -8,12 +8,14 @@ import {
   CheckRow, Field, FieldError, RegionSelect, SubRegionSelect, heldButtonClass, heldFieldClass,
 } from './LocationFormParts.jsx';
 import LocationShootingFields from './LocationShootingFields.jsx';
+import ParkingSpotsField from './ParkingSpotsField.jsx';
 import PanelFormFooter from '../data/PanelFormFooter.jsx';
 import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 import { bortleBlurb } from '../../utils/locationAdmin.js';
+import { pastePending } from '../../utils/parkingSpots.js';
 import useShownError from '../../hooks/useShownError.js';
 
-const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
+const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 phone:px-4';
 const MONO_INPUT = `${inputClass} tabular-nums`;
 
 /** A found value, or an em dash. */
@@ -79,7 +81,7 @@ function lookupFields(add, held) {
           />
           <button
             type="button"
-            className={`btn-secondary shrink-0 text-xs max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-chip`}
+            className={`btn-secondary shrink-0 text-xs phone:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-chip`}
             // `aria-disabled` while looking up, not `disabled`, which would drop keyboard focus.
             onClick={() => { if (!add.geocoding) add.geocode(); }}
             aria-disabled={held || add.geocoding || undefined}
@@ -233,12 +235,55 @@ function AddToggles({ add, held }) {
 
 AddToggles.propTypes = { add: PropTypes.object.isRequired, held: PropTypes.bool.isRequired };
 
+/**
+ * The drive point, the walk from it and the other places to park, once there is a pin to be near (or a refused save,
+ * or rows already typed, which must never be sent unseen).
+ */
+function AddParking({ add, pin, held }) {
+  const { form } = add;
+  const typed = form.parkingSpots.length > 0 || pastePending(form.paste);
+  if (!pin && !form.drivePointRequired && !typed) return null;
+  return (
+    <div className={BLOCK}>
+      <DrivePointField
+        value={form.drivePoint}
+        onChange={add.setDrivePoint}
+        lat={pin?.lat ?? ''}
+        lon={pin?.lon ?? ''}
+        required={form.drivePointRequired}
+        error={add.errorField === 'drivePoint' || add.errorField === 'paste' ? add.error : ''}
+        paste={form.paste}
+        onPaste={add.setPaste}
+        pasteInvalid={add.errorField === 'paste'}
+        testIdPrefix="location-add-drive-point"
+        errorTestId="location-add-error"
+        held={held}
+      />
+      <ParkingSpotsField
+        drivePoint={form.drivePoint}
+        walk={form.drivePointWalk}
+        onWalk={add.setWalk}
+        spots={form.parkingSpots}
+        onSpots={add.setSpots}
+        onMakeMain={add.makeMain}
+        error={add.error}
+        errorField={add.errorField}
+        held={held}
+        testIdPrefix="location-add-parking"
+        errorTestId="location-add-error"
+      />
+    </div>
+  );
+}
+
+AddParking.propTypes = { add: PropTypes.object.isRequired, pin: PropTypes.object, held: PropTypes.bool.isRequired };
+
 /** Region and Sub-region (enabled regions only), and the message for a refusal that belongs to no field. */
 function AddRegionFields({ add, regions, subRegions, held, unplaced }) {
   const { form } = add;
   return (
     <div className={`${BLOCK} border-b-0`}>
-      <div className="grid grid-cols-2 gap-3 max-[639px]:grid-cols-1">
+      <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
         <Field label="Region" htmlFor="add-region">
           <RegionSelect
             id="add-region"
@@ -314,7 +359,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
     >
       <button
         type="button"
-        className={`btn-primary max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
+        className={`btn-primary phone:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
         onClick={onSubmit}
         disabled={!add.canSubmit && !held}
         aria-disabled={busy || undefined}
@@ -340,21 +385,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
           {form.manualEntry ? manualFields(add, held, errorFor) : lookupFields(add, held)}
         </div>
 
-        {(pin || form.drivePointRequired) && (
-          <div className={BLOCK}>
-            <DrivePointField
-              value={form.drivePoint}
-              onChange={add.setDrivePoint}
-              lat={pin?.lat ?? ''}
-              lon={pin?.lon ?? ''}
-              required={form.drivePointRequired}
-              error={errorFor('drivePoint')}
-              testIdPrefix="location-add-drive-point"
-              errorTestId="location-add-error"
-              held={held}
-            />
-          </div>
-        )}
+        <AddParking add={add} pin={pin} held={held} />
 
         <div className={BLOCK}>
           <LocationShootingFields

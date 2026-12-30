@@ -85,7 +85,7 @@ function useNightField({
 /** The field's points after the dark-sky pool and the door's lens, and the two grounds drawn beside them. */
 function useFieldPoints({
   heat, heatOffered, isAstroMode, isAuroraMode, heatWindow, heatSpotPool, focusLensNames, shaped,
-  astroHeatPoints, auroraHeatPoints, regionVerdictIndex, date, eventType,
+  astroHeatPoints, auroraHeatPoints,
 }) {
   const heatPointsUnlensed = useMemo(
     () => unlensedPointsFor({
@@ -113,12 +113,12 @@ function useFieldPoints({
   );
 
   /**
-   * The stand-down ground (big-seas plan F3): the places this window stood down FOR THE WEATHER,
-   * the rated points the hatch's mask yields to, and the regions that earn a "stood down" label.
+   * The ruled-out ground (big-seas plan F3): the places this window ruled out FOR THE WEATHER, which the field blends
+   * at 1 star and the hatch's mask yields to.
    *
    * <p>SOLAR windows only (past ones included), never an astro or aurora night.
    * ⚠️ <b>Gated on evidence, not on {@code heatWindow.bestRating}</b>: a window where every place
-   * stood down has no rated place, and that is the window this exists for. The evidence is the
+   * was ruled out has no rated place, and that is the window this exists for. The evidence is the
    * window's states holding at least one rated or stood place, so an empty or failed scores response
    * (which reads every place unrated) draws nothing. {@code TIDE_MISALIGNED} is not "ruled out by the
    * weather" and is excluded. Narrowed ONLY by the dark-sky pool and the door's spot-set lens, as the
@@ -126,9 +126,7 @@ function useFieldPoints({
    */
   const standGround = useMemo(() => standGroundFor({
     isAstroMode, isAuroraMode, heatOffered, heatWindow, heat, heatSpotPool, focusLensNames,
-    regionVerdictIndex, date, eventType,
-  }), [isAstroMode, isAuroraMode, heatOffered, heatWindow, heat, heatSpotPool, focusLensNames,
-    regionVerdictIndex, date, eventType]);
+  }), [isAstroMode, isAuroraMode, heatOffered, heatWindow, heat, heatSpotPool, focusLensNames]);
 
   return { heatPoints, unratedPoints, standGround };
 }
@@ -136,7 +134,7 @@ function useFieldPoints({
 /** The heat field's model, as one object. */
 export function useMapField({
   heat, date, eventType, activeWindowPast, darkSkyFilter, focusLensNames, isAstroMode, isAuroraMode, astroScores,
-  liveAuroraOnScreen, auroraScores, storedAuroraResults, nightDate, mapTodayStr, regionVerdictIndex, ramp, zoom,
+  liveAuroraOnScreen, auroraScores, storedAuroraResults, nightDate, mapTodayStr, ramp, zoom,
 }) {
   /**
    * The heat field's opt-in, and the one place it is decided.
@@ -175,7 +173,7 @@ export function useMapField({
   });
   const { heatPoints, unratedPoints, standGround } = useFieldPoints({
     heat, heatOffered, isAstroMode, isAuroraMode, heatWindow, heatSpotPool, focusLensNames, shaped,
-    astroHeatPoints, auroraHeatPoints, regionVerdictIndex, date, eventType,
+    astroHeatPoints, auroraHeatPoints,
   });
   const stoodPoints = standGround.stood;
 

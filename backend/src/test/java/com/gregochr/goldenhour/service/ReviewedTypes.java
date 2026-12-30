@@ -45,7 +45,10 @@ final class ReviewedTypes {
                 "fog", "sky",
                 // changeable (changeable-plan 2): a blanked not-attempted region still inside the rated horizon; a
                 // fact about the pipeline's record, no rating and no prose, the same for every role.
-                "changeable")),
+                "changeable",
+                // worthItCount and placeCount: how many places, no location named and no star; LitePickShaper
+                // recomputes them over the reader's own places.
+                "worthItCount", "placeCount")),
         entry("BriefingSlot", Set.of(
                 "canopy", "claudeHeadline", "claudeRating", "claudeSummary", "displayVerdict", "eclipse",
                 "fierySkyPotential", "flags", "gated", "goldenHourPotential", "locationId", "locationName",
@@ -86,7 +89,9 @@ final class ReviewedTypes {
                 // about the pipeline's record, not a rating or prose, the same for every role.
                 "coverageReason", "fog", "sky", "changeable",
                 // earlyPromise: the free verdict's own qualifier, no rating and no prose, the same for every role.
-                "earlyPromise")),
+                "earlyPromise",
+                // worthItCount and placeCount: the top region's counts, recomputed for Lite over their own places.
+                "worthItCount", "placeCount")),
         entry("BriefingWindow$WarningPlaceCount", Set.of(
                 "covered", "regionName", "total", "warningId")),
         entry("BriefingWindow$Pick", Set.of(

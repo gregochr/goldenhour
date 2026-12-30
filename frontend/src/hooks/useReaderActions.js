@@ -132,7 +132,7 @@ export default function useReaderActions({ user, loadSub, onUsersChanged, onTemp
   const [actionError, setActionError] = useState('');
   // The actions that are out, each with its own flag, so that answering one does not free another.
   const [busy, setBusy] = useState(() => new Set());
-  const begin = useLateRefusal(onToast);
+  const begin = useLateRefusal();
   // Set at once, so that two presses before the panel has redrawn send one request.
   const sending = useRef(new Set());
   const { openDialog, closeDialog, dialogElement } = useConfirmDialog();

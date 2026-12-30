@@ -32,6 +32,7 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div /> }));
 import './mapViewLeafletMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const TODAY = '2026-01-15';
 const TOMORROW = '2026-01-16';
@@ -180,14 +181,14 @@ describe('MapView — the window pill\'s "is better" line', () => {
     await renderMap();
     // Non-vacuous: the pill is on tonight's sunset, with its verdict.
     expect(pillText()).toContain('Tonight');
-    expect(screen.getByTestId('wf-win-verdict-word')).toHaveTextContent(/maybe/i);
+    expect(screen.getByTestId('wf-win-verdict-word')).toHaveTextContent(new RegExp(VERDICT_WORDS.MAYBE, 'i'));
     expect(lines()).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Tomorrow sunrise is better' })).toBe(lines()[0]);
   });
 
   it('draws nothing when both windows are in the same tier (the one change from the case above)', async () => {
     await renderMap({ days: daysFor([['The Lakes', ['MAYBE', 'MAYBE', 'MAYBE']]]) });
-    expect(screen.getByTestId('wf-win-verdict-word')).toHaveTextContent(/maybe/i);
+    expect(screen.getByTestId('wf-win-verdict-word')).toHaveTextContent(new RegExp(VERDICT_WORDS.MAYBE, 'i'));
     expect(lines()).toHaveLength(0);
   });
 

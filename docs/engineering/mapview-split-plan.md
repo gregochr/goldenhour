@@ -238,7 +238,7 @@ M5 to M10 were built before M-shape was decided; the choice of A changes nothing
 | Aurora and astro confidence may keep yesterday's strength over UK midnight (1734, 1748) | fixed, #2411 |
 | After a scope change the tide strip may show the old view's places until the next pan (§4) | fixed, #2430 |
 | A failed older-day fetch retried between a day's rows arriving and its landing effect loads the day, but the map does not move to it (old and rare; not caused by M17) | open |
-| `placeShiftNonce` is the constant 0 and still passed down | harmless; `MapCanvasLayers` tests assert it, so its own PR, not M1 |
+| `placeShiftNonce` is the constant 0 and still passed down | removed (2026-12-26, last small-screen faults) |
 | With a place selected, a plain door drops it and waits for its card; if the reader picks that same place again meanwhile, the best bet replaces their pick (`useBestBetArrival`'s `stale` compares only the door's nonce and the name) | open, found by M16's review; present before the split |
 
 ## 8. Gates

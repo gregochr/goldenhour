@@ -146,17 +146,18 @@ export function entryWindow({
  * @param {Set<number>} args.coveredIds the places inside the lens
  * @param {Set<string>} args.drawnNames the names the map draws (the filtered pool)
  * @param {function(object): ?number} args.ratingOf the place's rating for the window on screen
- * @param {function(object): boolean} args.isStoodDown whether the place is stood down for the window
+ * @param {function(object): boolean} args.isRuledOut whether the weather ruled the place out for the window
  * @param {function(object): boolean} [args.isGated] whether the place is outside the reader's picks
  * @returns {number}
  */
 export function hiddenByFilters({
-  locations, coveredIds, drawnNames, ratingOf, isStoodDown, isGated = () => false,
+  locations, coveredIds, drawnNames, ratingOf, isRuledOut, isGated = () => false,
 }) {
   let hidden = 0;
   for (const loc of locations) {
     if (!coveredIds.has(Number(loc.id)) || drawnNames.has(loc.name)) continue;
-    if (isGated(loc) || isStoodDown(loc) || ratingOf(loc) == null) continue;
+    // A place the weather ruled out has no rating and is still one the filters can hide, as a rated Poor is.
+    if (isGated(loc) || (ratingOf(loc) == null && !isRuledOut(loc))) continue;
     hidden += 1;
   }
   return hidden;

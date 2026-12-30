@@ -28,7 +28,7 @@ describe('AuroraSimulateModal', () => {
     setup({ isActive: true });
     ['simulate-preset-G3', 'simulate-kp', 'simulate-ovation', 'simulate-bz', 'simulate-gscale',
       'simulate-clear-btn', 'simulate-cancel-btn', 'simulate-submit-btn'].forEach((id) => {
-      expect(screen.getByTestId(id)).toHaveClass('max-[639px]:min-h-11');
+      expect(screen.getByTestId(id)).toHaveClass('phone:min-h-11');
     });
   });
 

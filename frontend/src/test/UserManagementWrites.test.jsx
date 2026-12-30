@@ -17,6 +17,7 @@ import {
   POLICY, PICKS, SECRET, makeUser, makeState, fixtureUsers, rowFor, renderList, openReader, deferred, refusal,
   openAdd, fillAdd, pressCreate, confirm,
 } from './userViewKit.jsx';
+import { forgetUserRefusals } from '../utils/userRefusals.js';
 
 vi.mock('../api/userApi.js', async () => (await import('./userApiMock.js')).userApiMock());
 vi.mock('../api/subRegionPolicyApi.js', async () => (await import('./userApiMock.js')).policyApiMock());
@@ -29,6 +30,7 @@ const spies = [];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  forgetUserRefusals();
   window.location.hash = '';
   useIsMobile.mockReturnValue(false);
   useIsSplitLayout.mockReturnValue(false);
@@ -46,6 +48,8 @@ afterEach(() => {
 const reads = () => getUsers.mock.calls.length;
 const byTestId = (id) => screen.getByTestId(id);
 const toast = () => screen.queryByTestId('sub-region-toast');
+/** A refusal answered after its form was left: kept at the top of the screen until dismissed. */
+const notice = () => screen.queryByTestId('users-notice');
 const heading = (name) => screen.queryByRole('heading', { name });
 const settle = () => act(async () => {});
 
@@ -264,7 +268,7 @@ describe('Add user: after the server has made the account', () => {
     expect(toast()).toHaveTextContent('Added jane.');
   });
 
-  it('says in a toast, naming them, what was refused after the form was left', async () => {
+  it('says in a notice, naming them, what was refused after the form was left', async () => {
     const post = deferred();
     createUser.mockReturnValue(post.promise);
     await renderList();
@@ -275,8 +279,8 @@ describe('Add user: after the server has made the account', () => {
 
     await act(async () => post.reject(refusal('Username already exists')));
 
-    expect(toast()).toHaveTextContent("Couldn't add jane: Username already exists");
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(notice()).toHaveTextContent("Couldn't add jane: Username already exists");
+    expect(screen.getAllByRole('alert')).toEqual([expect.objectContaining({ textContent: "Couldn't add jane: Username already exists" })]);
     expect(heading('anna_r')).toBeInTheDocument();
     expect(reads()).toBe(1);
     expectNoTrace(SECRET);
@@ -456,14 +460,14 @@ describe('Edit account: an answer that arrives after switching reader', () => {
     expect(toast()).toHaveTextContent("Saved anna_r's picks.");
   });
 
-  it('keeps a refusal off the other reader\'s form and says it in a toast', async () => {
+  it('keeps a refusal off the other reader\'s form and says it in a notice', async () => {
     const put = deferred();
     await saveThenSwitch(put);
 
     await act(async () => put.reject(refusal('That address is taken')));
 
-    expect(toast()).toHaveTextContent("Couldn't save anna_r: That address is taken");
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(notice()).toHaveTextContent("Couldn't save anna_r: That address is taken");
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(editing()).toHaveTextContent('Edit bea.holy');
     expect(screen.getByLabelText('Email')).toHaveValue('bea@example.com');
     expect(reads()).toBe(1);
@@ -604,13 +608,13 @@ describe('a form reopened while a save is out', () => {
     expect(updateUserRole).toHaveBeenCalledTimes(1);
   });
 
-  it('says in a toast that a save of picks was refused after moving on', async () => {
+  it('says in a notice that a save of picks was refused after moving on', async () => {
     const put = await saveOnePickLess();
     await openReader('bea.holy');
 
     await act(async () => put.reject(refusal('Choose at most 3 sub-regions')));
 
-    expect(toast()).toHaveTextContent("Couldn't save anna_r: Choose at most 3 sub-regions");
+    expect(notice()).toHaveTextContent("Couldn't save anna_r: Choose at most 3 sub-regions");
   });
 });
 
@@ -756,12 +760,12 @@ describe('Delete', () => {
     expectClosedAndReadAgain();
   });
 
-  it('keeps a late refusal off the other reader and says it in a toast', async () => {
+  it('keeps a late refusal off the other reader and says it in a notice', async () => {
     const del = await deleteThenSwitch();
 
     await act(async () => del.reject(refusal('Cannot delete')));
 
-    expect(toast()).toHaveTextContent("Couldn't delete anna_r: Cannot delete");
+    expect(notice()).toHaveTextContent("Couldn't delete anna_r: Cannot delete");
     expect(screen.queryByTestId('panel-action-error')).toBeNull();
     expect(heading('bea.holy')).toBeInTheDocument();
   });
@@ -814,7 +818,7 @@ describe('an account action refused after moving to another reader', () => {
 
     await act(async () => answer.reject(refusal('Not today')));
 
-    expect(toast()).toHaveTextContent(`Couldn't ${what} ${username}: Not today`);
+    expect(notice()).toHaveTextContent(`Couldn't ${what} ${username}: Not today`);
   });
 });
 
@@ -969,7 +973,7 @@ describe('the panel\'s names and buttons', () => {
     expect(back()).toHaveAccessibleName('Back to Users');
     const edit = within(byTestId('user-backbar')).getByRole('button', { name: 'Edit' });
     expect(edit.outerHTML).toBe('<button type="button" class="text-sm text-ink-2 hover:text-ink rounded-sm px-1 py-0.5 '
-      + 'focus-visible:outline-2 focus-visible:outline-focus cursor-pointer max-[639px]:min-h-11 min-h-[44px] px-3 '
+      + 'focus-visible:outline-2 focus-visible:outline-focus cursor-pointer phone:min-h-11 min-h-[44px] px-3 '
       + 'font-medium" data-testid="edit-user-1">Edit</button>');
 
     fireEvent.click(edit);

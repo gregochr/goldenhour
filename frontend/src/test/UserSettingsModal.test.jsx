@@ -215,7 +215,7 @@ describe('UserSettingsModal', () => {
 
       await screen.findByRole('slider', { name: 'Local radius' });
 
-      expect(screen.getByTestId('settings-radius-value')).toHaveClass('max-[639px]:w-[5.5rem]', 'max-[639px]:whitespace-nowrap');
+      expect(screen.getByTestId('settings-radius-value')).toHaveClass('phone:w-[5.5rem]', 'phone:whitespace-nowrap');
     });
 
     it('separates the radius label\'s words in its own text, not only in the slider\'s name', async () => {
@@ -428,7 +428,7 @@ describe('UserSettingsModal', () => {
 
   it('shows lookup error on failure', async () => {
     getSettings.mockResolvedValue({ ...PRO_SETTINGS, homePostcode: null });
-    lookupPostcode.mockRejectedValue(new Error('fail'));
+    lookupPostcode.mockRejectedValue({ response: { status: 400 } });
     renderModal();
     await waitFor(() => expect(screen.getByTestId('settings-postcode-input')).toBeInTheDocument());
     fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'INVALID' } });
@@ -1368,7 +1368,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
       const classes = input.className.split(/\s+/).filter(Boolean);
 
       expect(classes).toContain('field');
-      // `text-sm` would beat `text-base sm:text-sm` and put the iOS focus-zoom back.
+      // `text-sm` would beat `text-base not-phone:text-sm` and put the iOS focus-zoom back.
       expect(classes).not.toContain('text-sm');
       expect(classes).not.toContain('bg-chip');
       expect(classes).not.toContain('rounded');
@@ -1389,7 +1389,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
 
     it('wears field-error, aria-invalid and the error token after a failed lookup, and sheds all three on the next', async () => {
       const input = await open();
-      lookupPostcode.mockRejectedValueOnce(new Error('bad'));
+      lookupPostcode.mockRejectedValueOnce({ response: { status: 400 } });
       fireEvent.change(input, { target: { value: 'XX1' } });
       fireEvent.click(screen.getByTestId('settings-lookup-btn'));
 
@@ -1706,7 +1706,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
     it('a successful location result clears a typed "Invalid postcode" beside it, field-error included', async () => {
       installGeolocation(fix(54.776, -1.575));
       reverseLookupPostcode.mockResolvedValue(DURHAM);
-      lookupPostcode.mockRejectedValue(new Error('bad'));
+      lookupPostcode.mockRejectedValue({ response: { status: 400 } });
       const input = await open();
       fireEvent.change(input, { target: { value: 'XX1' } });
       fireEvent.click(screen.getByTestId('settings-lookup-btn'));
@@ -2782,9 +2782,10 @@ describe('UserSettingsModal — the home location', () => {
   });
 
   it.each([
-    ['not found', { response: { status: 404 } }],
-    ['out of reach', new Error('Network Error')],
-  ])('says the postcode is invalid when it is %s, dropping the earlier result', async (_name, failure) => {
+    ['refused', { response: { status: 400 } }, 'Invalid postcode'],
+    ['out of reach', new Error('Network Error'), "Couldn't look that up. Try again."],
+    ['not answered by the postcode service', { response: { status: 502 } }, "Couldn't look that up. Try again."],
+  ])('drops the earlier result and says why when a lookup is %s', async (_name, failure, words) => {
     await open();
     type('NE61 1AA');
     await lookUp();
@@ -2793,7 +2794,9 @@ describe('UserSettingsModal — the home location', () => {
 
     await lookUp();
 
-    expect(screen.getByTestId('settings-lookup-error')).toHaveTextContent('Invalid postcode');
+    expect(screen.getByTestId('settings-lookup-error')).toHaveTextContent(words);
+    expect(screen.getByTestId('settings-postcode-input').classList.contains('field-error'))
+      .toBe(words === 'Invalid postcode');
     expect(screen.queryByTestId('settings-lookup-result')).toBeNull();
     expect(screen.getByTestId('settings-lookup-btn')).not.toHaveAttribute('aria-disabled');
   });

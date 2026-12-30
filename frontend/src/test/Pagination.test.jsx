@@ -133,9 +133,9 @@ describe('Pagination', () => {
 
     for (const id of ['pagination-first', 'pagination-prev', 'pagination-next', 'pagination-last', 'pagination-size-10']) {
       const cls = screen.getByTestId(id).className;
-      expect(cls).toContain('max-[639px]:px-[14px]');
-      expect(cls).toContain('max-[639px]:py-[9px]');
-      expect(cls).toContain('max-[639px]:min-h-11');
+      expect(cls).toContain('phone:px-[14px]');
+      expect(cls).toContain('phone:py-[9px]');
+      expect(cls).toContain('phone:min-h-11');
     }
     expect(screen.getByTestId('pagination-next').className).toContain('px-2 py-0.5');
   });

@@ -76,13 +76,28 @@ describe('ThisWeekBar', () => {
     );
   });
 
-  it('names the week\'s best by its visible words, the stars and a spoken tail', () => {
+  it('names the week\'s best by its visible words, the verdict word and a spoken tail', () => {
     renderBar({ weekBest: BEST });
-    expect(screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach 4 stars, the week\'s best, opens the map' }))
+    expect(screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach, Worth it, the week\'s best, opens the map' }))
       .toHaveAttribute('data-testid', 'this-week-best');
   });
 
-  it('leaves the stars out when the best has no rating', () => {
+  it('names a Standout best, printing that word and saying Worth it after it', () => {
+    renderBar({ weekBest: { ...BEST, rating: 5 } });
+    const button = screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach, Standout, Worth it, the week\'s best, opens the map' });
+    expect(button.querySelector('[data-rating="5"] .wf-rmark')).toHaveAttribute('data-mark', 'standout');
+  });
+
+  it('truncates the name and place, never the rating: two parts that read as one line', () => {
+    renderBar({ weekBest: BEST });
+    const line = screen.getByTestId('this-week-best').querySelector('.wf-sec-best-t');
+
+    expect(line.querySelector('.wf-sec-best-n').textContent).toBe('Mon 10 sunrise, Crimdon Beach,');
+    expect(line.querySelector('.wf-sec-best-r [data-rating="4"]')).not.toBeNull();
+    expect(line.textContent.replace(/\s+/g, ' ')).toBe('Mon 10 sunrise, Crimdon Beach, Worth it');
+  });
+
+  it('leaves the word out when the best has no rating', () => {
     renderBar({ weekBest: { ...BEST, rating: null } });
     expect(screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach, the week\'s best, opens the map' }))
       .toHaveAttribute('data-testid', 'this-week-best');

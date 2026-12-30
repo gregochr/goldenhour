@@ -3,9 +3,10 @@ import {
   aloneBadgeModel, buildLabelFrame, chromeRootOf, favouritesStarKey, forcedBox, forcedDot, inDomOrder, inViewNameSets,
   isBookmarked, topicAloneSize, topicNamesOf, TOPIC_ALONE_NUDGES,
   buttonBoxStyle, labelBoxStyle, labelProps, OUTSIDE_PICKS_WORDS, pickChipModel, placeChipModel, regionLabelModel, regionWarns,
-  ringRadii, storeRef, stoodLabelText, tipPlaceLine, tipRatingLine, tipTideLine, visibleSpots, warnName, warnOf,
+  ringRadii, storeRef, tipPlaceLine, tipRatingLine, tipTideLine, visibleSpots, warnName, warnOf,
 } from '../utils/mapLabelLayout.js';
 import { NO_BIG_SEAS_CHIPS } from '../utils/mapLabels.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /**
  * The label layer's pure steps, one case per branch (code-quality-plan.md §4.1). Expected values are written out
@@ -163,14 +164,12 @@ describe('buildLabelFrame', () => {
     spots: [A, B],
     selectedName: null,
     bigSeasChips: NO_BIG_SEAS_CHIPS,
-    standRegions: [],
     homeCoords: null,
     rings: false,
     reachMeasured: false,
     toPoint,
     getBounds: null,
     pxPerKm: () => 2,
-    stoodPlaces: [],
     warnCovered: null,
   };
 
@@ -187,7 +186,6 @@ describe('buildLabelFrame', () => {
     expect(frame.homeItems).toEqual([]);
     expect(frame.ringItems).toEqual([]);
     expect(frame.fallbackChips).toEqual([]);
-    expect(frame.stood).toEqual([]);
     expect(frame.bigSeasItems).toEqual([]);
   });
 
@@ -254,14 +252,10 @@ describe('buildLabelFrame', () => {
     expect(frame.chips.map((c) => c.spot.name)).toEqual(['Appended', 'A', 'B']);
   });
 
-  it('replaces a region label with its stood-down one', () => {
-    const frame = buildLabelFrame({
-      ...base,
-      standRegions: [{ rid: 'R1', cause: 'rain', points: [{ lat: 50, lng: -1, rid: 'R1' }] }],
-    });
-    expect(frame.regionItems.map((it) => [it.key, it.standDown])).toEqual([
-      ['region:R1', 'rain'], ['region:R2', undefined],
-    ]);
+  it('builds the region labels with the ruled-out places too, and counts one drawn and ruled out once', () => {
+    const ruled = spot('Ruled', { lat: 52, lng: -1, rid: 'R3', rating: null, ruledOut: true });
+    const frame = buildLabelFrame({ ...base, ruledOutSpots: [ruled, A] });
+    expect(frame.regionItems.map((it) => it.key)).toEqual(['region:R1', 'region:R2', 'region:R3']);
   });
 
   it('leaves out of the ordinary chips a place a big-seas chip stands for, and offers it as a fallback', () => {
@@ -285,99 +279,6 @@ describe('buildLabelFrame', () => {
       .map((it) => it.key)).toEqual(['bs:1', 'bs:2']);
   });
 
-  describe('stood-down places', () => {
-    const stoodAt = (n, lat = 50) => ({
-      key: `@Stood${n}`, name: `Stood${n}`, lat, lng: -1, reason: 'LOW_VISIBILITY', driveMinutes: n,
-    });
-    const many = (count) => Array.from({ length: count }, (_, i) => stoodAt(i));
-    const at12 = { ...base, zoom: 12 };
-
-    it('names them from zoom 11.2, projected, and not below', () => {
-      const stoodPlaces = [stoodAt(1)];
-      expect(buildLabelFrame({ ...at12, stoodPlaces }).stood).toEqual([{ place: stoodPlaces[0], x: 200, y: 600 }]);
-      expect(buildLabelFrame({ ...base, zoom: 11.1, stoodPlaces }).stood).toEqual([]);
-    });
-
-    it('spends only what the ordinary chips left of the 43-label budget at zoom 12', () => {
-      // 2 ordinary chips, a topic-ringed place and a warning-covered place that do not spend the budget.
-      const extra = [
-        spot('Marked', { rid: 'R3', topicMarks: [{ type: 'MIST', name: 'Mist' }] }),
-        spot('Covered', { rid: 'R4', warnIn: true }),
-      ];
-      const frame = buildLabelFrame({ ...at12, spots: [A, B, ...extra], stoodPlaces: many(60) });
-      expect(frame.stood).toHaveLength(41);
-      expect(frame.stood[40].place.name).toBe('Stood40');
-    });
-
-    it('offers none when the ordinary chips spent the whole budget', () => {
-      const crowd = Array.from({ length: 50 }, (_, i) => spot(`C${i}`, { rid: `X${i}`, rating: 2 }));
-      expect(buildLabelFrame({ ...at12, spots: crowd, stoodPlaces: many(5) }).stood).toEqual([]);
-    });
-
-    it('leaves out a place that already carries a chip, by id or by name', () => {
-      const withId = spot('Idd', { id: 7, rid: 'R5' });
-      const stoodPlaces = [
-        { ...stoodAt(1), key: '#7', name: 'Idd' },
-        { ...stoodAt(2), key: '@A', name: 'A' },
-        { ...stoodAt(3), key: '@Free', name: 'Free' },
-      ];
-      const frame = buildLabelFrame({ ...at12, spots: [A, B, withId], stoodPlaces });
-      expect(frame.stood.map((s) => s.place.key)).toEqual(['@Free']);
-    });
-
-    it('leaves out a place a big-seas chip stands for, by its location id', () => {
-      const seas = {
-        key: 'bs:7', locationId: 7, name: 'Pier', label: 'Pier', lat: 53, lng: -2, heightM: 4, ringed: false,
-      };
-      const stoodPlaces = [{ ...stoodAt(1), key: '#7' }, stoodAt(2)];
-      const frame = buildLabelFrame({ ...at12, bigSeasChips: [seas], stoodPlaces });
-      expect(frame.stood.map((s) => s.place.key)).toEqual(['@Stood2']);
-    });
-
-    it('counts only the in-view ordinary chips against the budget', () => {
-      // 45 rated places, all out of view (above lat 51): none spends the budget, so every stood place in view fits.
-      const far = Array.from({ length: 45 }, (_, i) => spot(`Far${i}`, { rid: `F${i}`, lat: 60 }));
-      const getBounds = () => ({ contains: ([lat]) => lat < 51 });
-      const frame = buildLabelFrame({
-        ...at12, spots: far, getBounds, stoodPlaces: many(5),
-      });
-      expect(frame.stood.map((s) => s.place.key)).toEqual(['@Stood0', '@Stood1', '@Stood2', '@Stood3', '@Stood4']);
-    });
-
-    it('leaves out a place that is only a fallback chip', () => {
-      const seas = {
-        key: 'bs:9', locationId: 9, name: 'A', label: 'A pier', lat: 53, lng: -2, heightM: 4, ringed: false,
-      };
-      const stoodPlaces = [{ ...stoodAt(1), key: '@A', name: 'A' }, stoodAt(2)];
-      const frame = buildLabelFrame({ ...at12, bigSeasChips: [seas], stoodPlaces });
-      expect(frame.fallbackChips.map((c) => c.spot.name)).toEqual(['A']);
-      expect(frame.stood.map((s) => s.place.key)).toEqual(['@Stood2']);
-    });
-
-    it('keeps the selected place even below the zoom gate', () => {
-      const stoodPlaces = [stoodAt(1), stoodAt(2)];
-      const frame = buildLabelFrame({
-        ...base, zoom: 8, stoodPlaces, selectedName: 'Stood2',
-      });
-      expect(frame.stood.map((s) => s.place.key)).toEqual(['@Stood2']);
-    });
-
-    it('offers a place inside the picked-out warning beyond the budget', () => {
-      const crowd = Array.from({ length: 50 }, (_, i) => spot(`C${i}`, { rid: `X${i}`, rating: 2 }));
-      const frame = buildLabelFrame({
-        ...at12, spots: crowd, stoodPlaces: many(3), warnCovered: new Set(['Stood1']),
-      });
-      expect(frame.stood.map((s) => s.place.key)).toEqual(['@Stood1']);
-    });
-
-    it('drops a place outside the bounds, and reads the bounds each time it needs them', () => {
-      const getBounds = vi.fn(() => ({ contains: ([lat]) => lat > 49 }));
-      const stoodPlaces = [stoodAt(1, 50), stoodAt(2, 40)];
-      const frame = buildLabelFrame({ ...at12, stoodPlaces, getBounds });
-      expect(frame.stood.map((s) => s.place.key)).toEqual(['@Stood1']);
-      expect(getBounds).toHaveBeenCalledTimes(2);
-    });
-  });
 });
 
 describe('labelBoxStyle', () => {
@@ -422,6 +323,7 @@ describe('placeChipModel', () => {
   it('names a rated place with its stars and carries no data attributes', () => {
     expect(model(spot('Bamburgh', { rating: 5 }))).toEqual({
       hasRating: true,
+      ruledOut: false,
       outside: false,
       tideTier: null,
       ariaLabel: 'Bamburgh, 5 star',
@@ -432,6 +334,12 @@ describe('placeChipModel', () => {
       dataAsk: undefined,
       dataWarn: undefined,
     });
+  });
+
+  it('names a ruled-out place "Poor", and a rated one by its rating whatever it was told', () => {
+    const m = model(spot('Whitby', { rating: null, ruledOut: true }));
+    expect([m.ruledOut, m.hasRating, m.ariaLabel]).toEqual([true, false, 'Whitby, Poor']);
+    expect(model(spot('Whitby', { rating: 4, ruledOut: true })).ruledOut).toBe(false);
   });
 
   it('names an unrated place by its name alone', () => {
@@ -544,21 +452,6 @@ describe('pickChipModel', () => {
   });
 });
 
-describe('stoodLabelText', () => {
-  it('names the cause when there is one', () => {
-    expect(stoodLabelText({ reason: 'LOW_VISIBILITY' }, false)).toBe('stood down · visibility');
-  });
-
-  it('drops the cause on a tiny frame', () => {
-    expect(stoodLabelText({ reason: 'LOW_VISIBILITY' }, true)).toBe('stood down');
-  });
-
-  it('drops a cause the words do not know', () => {
-    expect(stoodLabelText({ reason: 'MYSTERY' }, false)).toBe('stood down');
-    expect(stoodLabelText({ reason: null }, false)).toBe('stood down');
-  });
-});
-
 describe('regionWarns', () => {
   it('reads the region\'s lines, or null without any', () => {
     const lines = [{ warningId: 'rain' }];
@@ -577,7 +470,6 @@ describe('regionLabelModel', () => {
       className: 'wf-maplab-region',
       dataHot: undefined,
       dataTiny: undefined,
-      dataStandDown: undefined,
       dataPicks: undefined,
       dataWarn: undefined,
     });
@@ -588,13 +480,6 @@ describe('regionLabelModel', () => {
     expect(m.dataHot).toBe('true');
     expect(m.dataTiny).toBe('true');
     expect(m.dataPicks).toBe('true');
-  });
-
-  it('gives a stood-down label its own class and carries the cause, with no picks mark', () => {
-    const m = regionLabelModel({ rid: 'R', standDown: 'rain' }, view({ regionPicks: new Map() }));
-    expect(m.className).toBe('wf-maplab-region wf-maplab-standdown');
-    expect(m.dataStandDown).toBe('rain');
-    expect(m.dataPicks).toBeUndefined();
   });
 
   it('marks a warned region, and stands the hot ink down for an Amber or Red warning only', () => {
@@ -616,12 +501,12 @@ describe('regionLabelModel', () => {
 
 describe('the tooltip lines', () => {
   it('reads the event and the rating word', () => {
-    expect(tipRatingLine(spot('A', { rating: 4 }), 'Sunset · Tonight 19:58')).toBe('Sunset · Tonight 19:58 · 4★ Worth it');
-    expect(tipRatingLine(spot('A', { rating: 2 }), 'Sunset')).toBe('Sunset · 2★ Poor');
+    expect(tipRatingLine(spot('A', { rating: 4 }), 'Sunset · Tonight 19:58')).toBe(`Sunset · Tonight 19:58 · 4★ ${VERDICT_WORDS.WORTH_IT}`);
+    expect(tipRatingLine(spot('A', { rating: 2 }), 'Sunset')).toBe(`Sunset · 2★ ${VERDICT_WORDS.STAND_DOWN}`);
   });
 
   it('reads the rating alone with no event, and the event alone with no rating', () => {
-    expect(tipRatingLine(spot('A', { rating: 3 }), '')).toBe('3★ Maybe');
+    expect(tipRatingLine(spot('A', { rating: 3 }), '')).toBe(`3★ ${VERDICT_WORDS.MAYBE}`);
     expect(tipRatingLine(spot('A', { rating: null }), 'Sunset')).toBe('Sunset');
     expect(tipRatingLine(spot('A', { rating: null }), '')).toBe('');
   });
@@ -631,14 +516,24 @@ describe('the tooltip lines', () => {
     expect(tipRatingLine(spot('A', { gated: true }), '')).toBe('Outside your sub-regions');
   });
 
-  it('reads region, drive time and sky class', () => {
-    expect(tipPlaceLine(spot('A', { driveMinutes: 75, bortleClass: 3 }))).toBe('North East · 1h 15min · sky 3');
+  it.each(['ASTRO', 'AURORA'])('reads region, drive time and Dark sky class on an %s window', (eventType) => {
+    expect(tipPlaceLine(spot('A', { driveMinutes: 75, bortleClass: 3 }), eventType))
+      .toBe('North East · 1h 15min · Dark sky 3');
+  });
+
+  it.each(['SUNRISE', 'SUNSET', 'HIGH_WATER', undefined])('leaves the sky class off a %s window', (eventType) => {
+    expect(tipPlaceLine(spot('A', { driveMinutes: 75, bortleClass: 3 }), eventType)).toBe('North East · 1h 15min');
   });
 
   it('leaves out an unknown drive time and sky class, and keeps a Bortle class of 0', () => {
-    expect(tipPlaceLine(spot('A', { driveMinutes: null, bortleClass: null }))).toBe('North East');
-    expect(tipPlaceLine(spot('A', { driveMinutes: undefined, bortleClass: 0 }))).toBe('North East · sky 0');
-    expect(tipPlaceLine(spot('A', { driveMinutes: 0 }))).toBe('North East · 0 min');
+    expect(tipPlaceLine(spot('A', { driveMinutes: null, bortleClass: null }), 'ASTRO')).toBe('North East');
+    expect(tipPlaceLine(spot('A', { driveMinutes: undefined, bortleClass: 0 }), 'ASTRO'))
+      .toBe('North East · Dark sky 0');
+    expect(tipPlaceLine(spot('A', { driveMinutes: 0 }), 'ASTRO')).toBe('North East · 0 min');
+  });
+
+  it('is empty with no region, no drive time and no sky class to show', () => {
+    expect(tipPlaceLine(spot('A', { rid: null, driveMinutes: null, bortleClass: 3 }), 'SUNSET')).toBe('');
   });
 
   it('heads the tide line with its tier\'s words', () => {
@@ -689,14 +584,12 @@ describe('isBookmarked', () => {
 });
 
 describe('labelProps, on a fresh load of the module', () => {
-  it('defaults the stood-down regions and places to empty lists', async () => {
+  it('defaults the ruled-out places to an empty list', async () => {
     vi.resetModules();
     const fresh = await import('../utils/mapLabelLayout.js');
     const got = fresh.labelProps({ spots: [] });
-    expect(got.standRegions).toHaveLength(0);
-    expect(got.stoodPlaces).toHaveLength(0);
-    expect(Array.isArray(got.standRegions)).toBe(true);
-    expect(Object.isFrozen(got.stoodPlaces)).toBe(true);
+    expect(got.ruledOutSpots).toHaveLength(0);
+    expect(Object.isFrozen(got.ruledOutSpots)).toBe(true);
   });
 });
 
@@ -706,7 +599,7 @@ describe('labelProps', () => {
     const got = labelProps(given);
     expect(got).toMatchObject({
       spots: given.spots,
-      standRegions: [],
+      ruledOutSpots: [],
       homeCoords: null,
       rings: false,
       reachMeasured: false,
@@ -719,10 +612,10 @@ describe('labelProps', () => {
       omitUnrated: false,
       bigSeasChips: NO_BIG_SEAS_CHIPS,
       regionPicks: null,
-      stoodPlaces: [],
       warnCovered: null,
       markOnlySpots: [],
       warnRegions: null,
+      plannedNames: null,
     });
     expect(Object.keys(got)).toHaveLength(18);
   });
@@ -739,9 +632,8 @@ describe('labelProps', () => {
   it('hands the same stable defaults on every call, so a default never repaints the pass', () => {
     const one = labelProps({ spots: [] });
     const two = labelProps({ spots: [] });
-    expect(two.standRegions).toBe(one.standRegions);
-    expect(two.stoodPlaces).toBe(one.stoodPlaces);
-    expect(Object.isFrozen(one.stoodPlaces)).toBe(true);
+    expect(two.ruledOutSpots).toBe(one.ruledOutSpots);
+    expect(Object.isFrozen(one.ruledOutSpots)).toBe(true);
     expect(one.bigSeasChips).toBe(NO_BIG_SEAS_CHIPS);
   });
 
@@ -790,14 +682,12 @@ describe('the hot-topic symbols (map-topics-back-plan.md T2)', () => {
     spots: [],
     selectedName: null,
     bigSeasChips: NO_BIG_SEAS_CHIPS,
-    standRegions: [],
     homeCoords: null,
     rings: false,
     reachMeasured: false,
     toPoint,
     getBounds: null,
     pxPerKm: () => 2,
-    stoodPlaces: [],
     warnCovered: null,
   };
 

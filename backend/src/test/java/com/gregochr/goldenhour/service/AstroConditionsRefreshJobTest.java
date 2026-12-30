@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.config.AuroraProperties;
@@ -18,12 +19,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -66,8 +70,15 @@ class AstroConditionsRefreshJobTest {
     @Mock
     private AskReadyPrecompute askReadyPrecompute;
 
+    @Mock
+    private AstroCycleCoverage coverage;
+
     private final SolarCalculator sun = new SolarCalculator();
     private JobRunEntity jobRun;
+    private AfternoonNightAnswer nightAnswer;
+    private AstroConditionsRefreshJob.CycleWait cycleWait = held -> {
+        throw new AssertionError("nothing should wait here");
+    };
 
     @BeforeEach
     void setUp() {
@@ -86,7 +97,16 @@ class AstroConditionsRefreshJobTest {
     /** The job with the given executor standing in for the background one the precompute runs on. */
     private AstroConditionsRefreshJob jobAt(Instant instant, Executor executor) {
         return new AstroConditionsRefreshJob(astroConditionsService, selectorAt(instant), jobRunService,
-                dynamicSchedulerService, askReadyPrecompute, executor, Clock.fixed(instant, ZoneOffset.UTC));
+                dynamicSchedulerService, askReadyPrecompute, executor, Clock.fixed(instant, ZoneOffset.UTC),
+                coverage, nightAnswer(), cycleWait);
+    }
+
+    /** One holder per test, over the mocked coverage. */
+    private AfternoonNightAnswer nightAnswer() {
+        if (nightAnswer == null) {
+            nightAnswer = new AfternoonNightAnswer(coverage);
+        }
+        return nightAnswer;
     }
 
     /** Nautical dawn on {@link #TODAY}: the instant the selector itself says the small-hours night ends. */
@@ -116,6 +136,21 @@ class AstroConditionsRefreshJobTest {
 
         // The manual flag reaches the job run: the Scheduler screen's Run now is recorded as manual.
         verify(jobRunService).startRun(RunType.WEATHER, true, null);
+    }
+
+    @Test
+    @DisplayName("the job's Open-Meteo calls count to astro")
+    void callsCountToAstro() {
+        stubRun(false);
+        List<OpenMeteoSource> seen = new java.util.ArrayList<>();
+        when(astroConditionsService.evaluateAndPersist(List.of(TODAY, TODAY.plusDays(1)))).thenAnswer(call -> {
+            seen.add(OpenMeteoSource.current());
+            return 0;
+        });
+
+        jobAt(Instant.parse("2026-10-11T15:30:00Z")).run(false);
+
+        assertThat(seen).containsExactly(OpenMeteoSource.ASTRO);
     }
 
     @Test
@@ -467,12 +502,311 @@ class AstroConditionsRefreshJobTest {
         AstroConditionsRefreshJob job = jobAt(AFTERNOON);
         java.lang.reflect.Field running = AstroConditionsRefreshJob.class.getDeclaredField("running");
         running.setAccessible(true);
-        ((java.util.concurrent.atomic.AtomicBoolean) running.get(job)).set(true);
+        java.lang.reflect.Field fire = AstroConditionsRefreshJob.class.getDeclaredField("FIRE");
+        fire.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        java.util.concurrent.atomic.AtomicReference<Object> holder =
+                (java.util.concurrent.atomic.AtomicReference<Object>) running.get(job);
+        holder.set(fire.get(null));
 
         SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(() -> job.run(false));
 
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SKIPPED);
         assertThat(report.summary()).isEqualTo("Already running — skipped");
         verifyNoInteractions(jobRunService, astroConditionsService);
+    }
+
+    // ── The cycle and the fallback (open-meteo-savings-plan S2) ──────────────
+
+    private static final Long CYCLE = 77L;
+
+    @Test
+    @DisplayName("a cycle's run scores from the held forecasts under the cycle's job run and asks nothing")
+    void cycleRunReusesAndAsksNothing() throws Exception {
+        when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
+        when(astroConditionsService.evaluateAndPersistReusingCycle(NIGHTS)).thenReturn(6);
+
+        int scored = jobAt(AFTERNOON).runForCycle(CYCLE, CycleType.INTRADAY);
+
+        assertThat(scored).isEqualTo(6);
+        verify(jobRunService).completeRun(jobRun, 6, 0, NIGHTS);
+        verify(astroConditionsService, never()).evaluateAndPersist(NIGHTS);
+        verifyNoInteractions(askReadyPrecompute, coverage);
+    }
+
+    @Test
+    @DisplayName("the cycle and the fallback key the same nights, in British Summer Time too")
+    void cycleKeysTheSameNights() throws Exception {
+        // 23:30 UTC on 14 June is 00:30 BST on 15 June: the UK date leads.
+        Instant summer = Instant.parse("2027-06-14T23:30:00Z");
+        List<LocalDate> nights = List.of(LocalDate.of(2027, 6, 15), LocalDate.of(2027, 6, 16));
+        when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
+        stubRun(false);
+
+        jobAt(summer).runForCycle(CYCLE, CycleType.INTRADAY);
+        jobAt(summer).run(false);
+
+        verify(astroConditionsService).evaluateAndPersistReusingCycle(nights);
+        verify(astroConditionsService).evaluateAndPersist(nights);
+    }
+
+    @Test
+    @DisplayName("a cycle's run that fails records the failure and returns 0 without throwing")
+    void cycleRunFailureIsContained() throws Exception {
+        when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
+        when(astroConditionsService.evaluateAndPersistReusingCycle(NIGHTS))
+                .thenThrow(new IllegalStateException("database unavailable"));
+
+        assertThat(jobAt(AFTERNOON).runForCycle(CYCLE, CycleType.INTRADAY)).isZero();
+
+        verify(jobRunService).completeRun(jobRun, 0, 2, NIGHTS);
+    }
+
+    private void assertEveningNights(Instant instant, LocalDate first) throws InterruptedException {
+        List<LocalDate> nights = List.of(first, first.plusDays(1));
+        when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
+        when(astroConditionsService.evaluateAndPersistEvening(nights)).thenReturn(4);
+
+        assertThat(jobAt(instant).runForCycle(CYCLE, CycleType.EVENING)).isEqualTo(4);
+
+        verify(astroConditionsService).evaluateAndPersistEvening(nights);
+        verify(astroConditionsService, never()).evaluateAndPersistReusingCycle(nights);
+        verifyNoInteractions(askReadyPrecompute);
+    }
+
+    @Test
+    @DisplayName("evening, before dusk in midsummer: tonight and tomorrow night")
+    void eveningMidsummer() throws Exception {
+        // 21:00 BST on 15 June.
+        assertEveningNights(Instant.parse("2026-06-15T20:00:00Z"), LocalDate.of(2026, 6, 15));
+    }
+
+    @Test
+    @DisplayName("evening, after dusk in winter: tonight, though it is under way")
+    void eveningWinterAfterDusk() throws Exception {
+        assertEveningNights(Instant.parse("2025-12-29T21:00:00Z"), LocalDate.of(2025, 12, 29));
+    }
+
+    @Test
+    @DisplayName("evening run ending after UK midnight in BST skips the running night")
+    void eveningPastUkMidnightInSummer() throws Exception {
+        // 23:30 UTC on 15 June is 00:30 BST on 16 June.
+        assertEveningNights(Instant.parse("2026-06-15T23:30:00Z"), LocalDate.of(2026, 6, 16));
+    }
+
+    @Test
+    @DisplayName("evening run ending after UTC midnight skips the running night")
+    void eveningPastUtcMidnight() throws Exception {
+        assertEveningNights(Instant.parse("2025-12-30T00:30:00Z"), LocalDate.of(2025, 12, 30));
+    }
+
+    @Test
+    @DisplayName("the fallback stands down when the cycle has scored both nights: no run, no fetch, no answer")
+    void fallbackSkipsAfterAGoodCycle() {
+        when(coverage.refreshedByCycle(NIGHTS)).thenReturn(Optional.of(526));
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(() -> jobAt(AFTERNOON).run(false));
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.SKIPPED);
+        assertThat(report.summary()).isEqualTo("Already scored by the afternoon cycle (526 location-nights)");
+        verifyNoInteractions(jobRunService, astroConditionsService, askReadyPrecompute);
+    }
+
+    @Test
+    @DisplayName("Run now scores fresh even when the cycle has already scored")
+    void runNowAlwaysRuns() {
+        stubRun(true);
+        when(astroConditionsService.evaluateAndPersist(NIGHTS)).thenReturn(4);
+
+        jobAt(AFTERNOON).run(true);
+
+        verify(astroConditionsService).evaluateAndPersist(NIGHTS);
+        verify(coverage, never()).refreshedByCycle(NIGHTS);
+        verify(askReadyPrecompute).precomputeOnDemand(AstroConditionsRefreshJob.NIGHT_ONLY);
+    }
+
+    @Test
+    @DisplayName("a fallback while the afternoon cycle is still running leaves the night answer to that cycle")
+    void fallbackLeavesTheAnswerToARunningCycle() {
+        when(coverage.cycleStillRunning()).thenReturn(true);
+        stubRun(false);
+        when(astroConditionsService.evaluateAndPersist(NIGHTS)).thenReturn(4);
+
+        jobAt(AFTERNOON).run(false);
+
+        verify(jobRunService).completeRun(jobRun, 4, 0, NIGHTS);
+        verifyNoInteractions(askReadyPrecompute);
+    }
+
+    @Test
+    @DisplayName("a cycle's run waits for a fallback in progress, so the two never overlap")
+    void cycleWaitsForTheFallback() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger inside = new AtomicInteger();
+        AtomicInteger most = new AtomicInteger();
+        stubRun(false);
+        when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
+        when(astroConditionsService.evaluateAndPersist(NIGHTS)).thenAnswer(call -> {
+            most.accumulateAndGet(inside.incrementAndGet(), Math::max);
+            entered.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            inside.decrementAndGet();
+            return 4;
+        });
+        when(astroConditionsService.evaluateAndPersistReusingCycle(NIGHTS)).thenAnswer(call -> {
+            most.accumulateAndGet(inside.incrementAndGet(), Math::max);
+            inside.decrementAndGet();
+            return 4;
+        });
+        AstroConditionsRefreshJob job = jobAt(AFTERNOON);
+        Thread fallback = new Thread(() -> job.run(false));
+        fallback.start();
+        assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+        AtomicInteger cycleScored = new AtomicInteger(-1);
+        Thread cycle = new Thread(() -> {
+            try {
+                cycleScored.set(job.runForCycle(CYCLE, CycleType.INTRADAY));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        cycle.start();
+        cycle.join(500);
+        assertThat(cycle.isAlive()).isTrue();
+        verify(astroConditionsService, never()).evaluateAndPersistReusingCycle(NIGHTS);
+
+        release.countDown();
+        cycle.join(5000);
+        fallback.join(5000);
+
+        assertThat(cycleScored.get()).isEqualTo(4);
+        assertThat(most.get()).isEqualTo(1);
+    }
+
+    // ── The fallback around the end of the cycle ─────────────────────────────
+
+    @Test
+    @DisplayName("a fallback between the run's end and the cycle's precompute leaves the answer to the cycle")
+    void fallbackWhileFollowUpPendingDefers() {
+        stubRun(false);
+        when(astroConditionsService.evaluateAndPersist(NIGHTS)).thenReturn(2);
+        nightAnswer().followUpPending();
+
+        jobAt(AFTERNOON).run(false);
+
+        verifyNoInteractions(askReadyPrecompute);
+        assertThat(nightAnswer().followUpEnded()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Run now asks on demand even while the cycle's follow-up is pending")
+    void runNowStillAsksWhilePending() {
+        stubRun(true);
+        when(astroConditionsService.evaluateAndPersist(NIGHTS)).thenReturn(2);
+        when(askReadyPrecompute.precomputeOnDemand(NIGHT_ONLY))
+                .thenReturn(new AskReadyPrecompute.Result(1, 0, 0, null));
+        nightAnswer().followUpPending();
+
+        jobAt(AFTERNOON).run(true);
+
+        verify(askReadyPrecompute).precomputeOnDemand(NIGHT_ONLY);
+    }
+
+    /** Runs a cycle's scoring on its own thread and holds it until the returned latch is opened. */
+    private CountDownLatch holdCycle(AstroConditionsRefreshJob job, List<Thread> threads) throws Exception {
+        CountDownLatch inside = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
+        when(astroConditionsService.evaluateAndPersistReusingCycle(NIGHTS)).thenAnswer(inv -> {
+            inside.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return 2;
+        });
+        Thread cycle = new Thread(() -> {
+            try {
+                job.runForCycle(CYCLE, CycleType.INTRADAY);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        threads.add(cycle);
+        cycle.start();
+        assertThat(inside.await(5, TimeUnit.SECONDS)).isTrue();
+        return release;
+    }
+
+    @Test
+    @DisplayName("a scheduled fire that finds the cycle scoring waits for it, then stands down")
+    void scheduledFireWaitsForTheCycleThenSkips() throws Exception {
+        List<Thread> threads = new ArrayList<>();
+        CountDownLatch[] release = new CountDownLatch[1];
+        cycleWait = held -> {
+            release[0].countDown();
+            return AstroConditionsRefreshJob.awaitCycle(held, Duration.ofSeconds(5));
+        };
+        AstroConditionsRefreshJob job = jobAt(AFTERNOON);
+        release[0] = holdCycle(job, threads);
+        when(coverage.refreshedByCycle(NIGHTS)).thenReturn(Optional.of(2));
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(() -> job.run(false));
+        threads.getFirst().join(5000);
+
+        assertThat(report.summary()).isEqualTo("Already scored by the afternoon cycle (2 location-nights)");
+        verify(astroConditionsService, never()).evaluateAndPersist(NIGHTS);
+    }
+
+    @Test
+    @DisplayName("a scheduled fire that waited and finds the night still uncovered scores it")
+    void scheduledFireWaitsThenScoresWhatIsMissing() throws Exception {
+        List<Thread> threads = new ArrayList<>();
+        CountDownLatch[] release = new CountDownLatch[1];
+        cycleWait = held -> {
+            release[0].countDown();
+            return AstroConditionsRefreshJob.awaitCycle(held, Duration.ofSeconds(5));
+        };
+        AstroConditionsRefreshJob job = jobAt(AFTERNOON);
+        release[0] = holdCycle(job, threads);
+        stubRun(false);
+
+        job.run(false);
+        threads.getFirst().join(5000);
+
+        verify(astroConditionsService).evaluateAndPersist(NIGHTS);
+    }
+
+    @Test
+    @DisplayName("a scheduled fire that gives up waiting skips; Run now and a second fire never wait")
+    void boundedWaitAndNoWaitForOthers() throws Exception {
+        List<Thread> threads = new ArrayList<>();
+        AtomicInteger waits = new AtomicInteger();
+        cycleWait = held -> {
+            waits.incrementAndGet();
+            return false;
+        };
+        AstroConditionsRefreshJob job = jobAt(AFTERNOON);
+        CountDownLatch release = holdCycle(job, threads);
+
+        SchedulerFireOutcome.Report scheduled = SchedulerFireOutcome.capture(() -> job.run(false));
+        SchedulerFireOutcome.Report manual = SchedulerFireOutcome.capture(() -> job.run(true));
+        release.countDown();
+        threads.getFirst().join(5000);
+
+        assertThat(scheduled.summary()).isEqualTo("Already running — skipped");
+        assertThat(manual.summary()).isEqualTo("Already running — skipped");
+        assertThat(waits.get()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("the wait is true on release and false on timeout, failure or interrupt")
+    void awaitCycleOutcomes() {
+        CompletableFuture<Void> done = CompletableFuture.completedFuture(null);
+        assertThat(AstroConditionsRefreshJob.awaitCycle(done, Duration.ofSeconds(1))).isTrue();
+        assertThat(AstroConditionsRefreshJob.awaitCycle(new CompletableFuture<>(), Duration.ofMillis(1))).isFalse();
+        assertThat(AstroConditionsRefreshJob.awaitCycle(
+                CompletableFuture.failedFuture(new IllegalStateException("boom")), Duration.ofSeconds(1))).isFalse();
+        Thread.currentThread().interrupt();
+        assertThat(AstroConditionsRefreshJob.awaitCycle(new CompletableFuture<>(), Duration.ofSeconds(1))).isFalse();
+        assertThat(Thread.interrupted()).isTrue();
     }
 }

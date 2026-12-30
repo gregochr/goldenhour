@@ -9,6 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildPanelRegionRows, windowPanelNote, PANEL_STAR_FLOOR } from '../utils/mapDrilldown.js';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const DATE = '2026-01-15';
 /** The real index, built by the real builder — so the canopy filter under test is the shipped one. */
@@ -229,7 +230,7 @@ describe('buildPanelRegionRows', () => {
 
     const rows = build({ summary, regionsInScope: ['Legacy'], points: [], spots: [] });
 
-    expect(rows[0]).toMatchObject({ tier: 'WORTH_IT', verdictLabel: 'Worth it' });
+    expect(rows[0]).toMatchObject({ tier: 'WORTH_IT', verdictLabel: VERDICT_WORDS.WORTH_IT });
   });
 
   it('has NO rows for a night window, because nothing serves a per-region night rollup', () => {
@@ -250,6 +251,23 @@ describe('buildPanelRegionRows', () => {
     expect(build({ regionsInScope: [] })).toEqual([]);
     // A window the index has no entry for at all — a date beyond the briefing.
     expect(build({ date: '2026-12-25' })).toEqual([]);
+  });
+});
+
+describe('a place never forecast for the window’s event', () => {
+  const spots = [
+    { id: 1, name: 'Both', regionName: 'The Lakes', skySubject: true, solarEventType: ['SUNRISE', 'SUNSET'] },
+    { id: 2, name: 'Any', regionName: 'The Lakes', skySubject: true, solarEventType: ['ALLDAY'] },
+    { id: 3, name: 'Evening only', regionName: 'The Lakes', skySubject: true, solarEventType: ['SUNSET'] },
+    { id: 4, name: 'Untyped', regionName: 'The Lakes', skySubject: true, solarEventType: null },
+  ];
+
+  it.each([['SUNRISE', 3], ['SUNSET', 4]])('is out of the %s place count only when it cannot be forecast', (targetType, total) => {
+    const [row] = build({
+      summary: { ...SUMMARY, targetType }, spots, points: [], regionsInScope: ['The Lakes'],
+    });
+
+    expect(row.placeCount).toBe(total);
   });
 });
 
@@ -314,14 +332,14 @@ describe('windowPanelNote — the four branches, and only their own states', () 
     const note = solar({ verdict: { tier: 'WORTH_IT', sharingCount: 2, allInScope: false, scopedRegionCount: 5 } });
 
     // Three, not two: `sharingCount` is the OTHERS that share the tier.
-    expect(note).toMatch(/^3 regions are worth it for this window, so the choice between them is drive time\./);
+    expect(note).toMatch(new RegExp(`^3 regions are ${VERDICT_WORDS.WORTH_IT.toLowerCase()} for this window, so the choice between them is drive time\\.`));
     expect(note).toMatch(/Regions rank on that average/);
   });
 
   it('all in scope and Poor: DROPS the drive-time sentence — there is no choice to make', () => {
     const note = solar({ verdict: { tier: 'STAND_DOWN', sharingCount: 4, allInScope: true, scopedRegionCount: 5 } });
 
-    expect(note).toBe('Poor in all 5 regions in your area — nothing here is worth the drive on '
+    expect(note).toBe(`${VERDICT_WORDS.STAND_DOWN} in all 5 regions in your area — nothing here is worth the drive on `
       + 'this window. Rows are ranked by average, best first; a region too thinly rated for a '
       + 'verdict ranks last.');
     expect(note).not.toMatch(/drive time/);
@@ -333,7 +351,7 @@ describe('windowPanelNote — the four branches, and only their own states', () 
     // them it is "your area" was the exact defect L2 and L4 each fixed once.
     const verdict = { tier: 'STAND_DOWN', sharingCount: 4, allInScope: true, scopedRegionCount: 5 };
 
-    expect(solar({ verdict, scopeIsArea: false })).toMatch(/^Poor in all 5 regions — nothing/);
+    expect(solar({ verdict, scopeIsArea: false })).toMatch(new RegExp(`^${VERDICT_WORDS.STAND_DOWN} in all 5 regions — nothing`));
   });
 
   it('all in scope but NOT Poor keeps the several-regions branch', () => {
@@ -341,7 +359,7 @@ describe('windowPanelNote — the four branches, and only their own states', () 
     // is a choice between them, which is exactly what the drive-time sentence is for.
     const note = solar({ verdict: { tier: 'WORTH_IT', sharingCount: 4, allInScope: true, scopedRegionCount: 5 } });
 
-    expect(note).toMatch(/^5 regions are worth it/);
+    expect(note).toMatch(new RegExp(`^5 regions are ${VERDICT_WORDS.WORTH_IT.toLowerCase()}`));
   });
 
   it('several regions POOR: no drive-time advice, even when the all-in-scope branch did not fire', () => {
@@ -352,7 +370,7 @@ describe('windowPanelNote — the four branches, and only their own states', () 
     // exists to prevent. Two review lenses found it independently.
     const note = solar({ verdict: { tier: 'STAND_DOWN', sharingCount: 3, allInScope: false, scopedRegionCount: 5 } });
 
-    expect(note).toBe('4 regions are poor for this window — nothing there is worth the drive. '
+    expect(note).toBe(`4 regions are ${VERDICT_WORDS.STAND_DOWN.toLowerCase()} for this window — nothing there is worth the drive. `
       + 'Rows are ranked by average, best first; a region too thinly rated for a verdict ranks last.');
     expect(note).not.toMatch(/drive time/);
   });

@@ -18,6 +18,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { getAstroAvailableDates } from '../api/astroApi.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const { auroraStatusRef, roleRef, mobileRef } = vi.hoisted(() => ({
   auroraStatusRef: { current: null },
@@ -127,7 +128,7 @@ afterEach(() => {
 });
 
 describe('a real live alert, no solar forecast and no stored run', () => {
-  it('opens the map on the aurora night, in aurora mode, with the live stars on the pill row', async () => {
+  it('opens the map on the aurora night, in aurora mode, with the live rating on the pill row', async () => {
     await mount();
     const pill = await screen.findByTestId('wf-win-pill');
     await waitFor(() => expect(pill).toHaveTextContent('Aurora'));
@@ -137,7 +138,7 @@ describe('a real live alert, no solar forecast and no stored run', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].getAttribute('data-ev-id')).toBe(`aur:${THE_NIGHT}:AURORA`);
     // bestOfNight over the live scores: the same best the field paints.
-    expect(rows[0]).toHaveTextContent('5★');
+    expect(rows[0]).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}`);
   });
 
   it('marks the pill\'s Aurora chip with the alert\'s level', async () => {
@@ -180,10 +181,10 @@ describe('a real live alert, no solar forecast and no stored run', () => {
     expect(rows[0].getAttribute('data-ev-id')).toBe(`aur:${THE_NIGHT}:AURORA`);
   });
 
-  it('gives the only control a name that says what it is: kind, night and best star', async () => {
+  it('gives the only control a name that says what it is: kind, night and best word', async () => {
     await mount();
     const pill = await screen.findByTestId('wf-win-pill');
-    await waitFor(() => expect(pill).toHaveAccessibleName(/^Aurora, Tonight.*best 5 stars$/));
+    await waitFor(() => expect(pill).toHaveAccessibleName(new RegExp(`^Aurora, Tonight.*best ${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}$`)));
   });
 
   it('says why both steppers are dead: there is one window', async () => {
@@ -230,7 +231,7 @@ describe('a real live alert, no solar forecast and no stored run', () => {
     await settled();
     const rows = await openRows();
     expect(rows).toHaveLength(1);
-    await waitFor(() => expect(rows[0]).toHaveTextContent('3★'));
+    await waitFor(() => expect(rows[0]).toHaveTextContent(`best ${VERDICT_WORDS.MAYBE}`));
   });
 
   it('on a phone the Windows section has a heading even with no solar rows to name one', async () => {
@@ -278,9 +279,9 @@ describe('where the live row must NOT appear', () => {
     // row its best is made only in aurora mode), and the pill's name carries the time the row knows.
     expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Aurora');
     await waitFor(() => expect(screen.getByTestId('wf-win-pill'))
-      .toHaveAccessibleName(/^Aurora, Tonight, \d{2}:\d{2}, best 3 stars$/));
-    await waitFor(() => expect(auroraRows[0]).toHaveTextContent('3★'));
-    expect(auroraRows[0]).not.toHaveTextContent('5★');
+      .toHaveAccessibleName(new RegExp(`^Aurora, Tonight, \\d{2}:\\d{2}, best ${VERDICT_WORDS.MAYBE}$`)));
+    await waitFor(() => expect(auroraRows[0]).toHaveTextContent(`best ${VERDICT_WORDS.MAYBE}`));
+    expect(auroraRows[0]).not.toHaveTextContent(STANDOUT_WORD);
   });
 });
 

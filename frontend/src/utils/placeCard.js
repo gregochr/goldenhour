@@ -1,9 +1,11 @@
 /**
  * The map place card's view-model helpers (docs/engineering/one-place-card-plan.md §5). Pure functions over served
  * data: nothing here re-derives a rating or a verdict. The derivations they do make (the row of windows, the amber
- * "best here" dot, the star breakdown, the conditions line) are licensed in architecture-decisions.md "Backend-heavy".
+ * "best here" dot, the tide's cost, the conditions line) are licensed in architecture-decisions.md "Backend-heavy".
  */
-import { lookupForWindow, shortDow, slotVerdictOf, unratedSlotWord } from './locationSheet.js';
+import { lookupForWindow, shortDow, unratedSlotWord } from './locationSheet.js';
+import { oneLightWord } from './locationTypes.js';
+import { isRuledOut, triageReasonOf } from './standDown.js';
 import { formatTemperature, formatWind } from './hourlyComfort.js';
 import { formatInstantUk, isTravelDate } from './conversions.js';
 import { modelLabel } from './modelLabels.js';
@@ -11,6 +13,10 @@ import { SKY_LABEL, WET_SKIES } from './skyCondition.js';
 import { AWAY_STATE_LABEL } from './windowFirstStrip.js';
 import { NIGHT_RETRY_LINE } from './mapCallout.js';
 import { CONFIDENCE_TIERS } from './confidenceUtils.js';
+import { ratingFace, speaksWords } from './ratingFace.js';
+import { scoreWord, tideWord, verdictWord } from './verdictWord.js';
+import { tideCostSentence } from './verdictSentences.js';
+import { SCORE_WORDS, VERDICT_WORDS } from './verdictWords.js';
 
 /**
  * The skies the conditions box names: weather a reader dresses or decides by. The cloud ladder is left out, because
@@ -55,38 +61,89 @@ function awaiting(retrying) {
     : { state: 'loading', rating: null, word: 'Loading…' };
 }
 
+/** A verdict with no rating: what kind it is, and the word it prints. */
+const stateOf = (state, word) => ({ state, rating: null, word });
+
+/** The word state, flagged where the weather ruled the place out. */
+function wordState(word, ruledOut) {
+  return ruledOut ? { ...stateOf('word', word), ruledOut } : stateOf('word', word);
+}
+
 /**
  * The one precedence the verdict line and every cell share, so a cell can never disagree with the headline:
  * high water, travel day, a rating, a wildlife hide, outside the reader's picks, the slot's served word, and only
  * then what the request is doing.
  *
- * @returns {{state: string, rating: ?number, word: ?string}}
+ * @returns {{state: string, rating: ?number, word: ?string, ruledOut: (boolean|undefined)}}
  */
 export function windowState({
   isHighWater = false, away = false, rating = null, comfort = false, outsidePicks = false, known = false,
-  retrying = false, unratedWord = null,
+  retrying = false, unratedWord = null, ruledOut,
 }) {
-  const stateOf = (state, word) => ({ state, rating: null, word });
   if (isHighWater) return stateOf('hw', 'Big seas');
   if (away) return stateOf('away', AWAY_STATE_LABEL);
   if (Number.isFinite(rating)) return { state: 'rating', rating: Math.round(rating), word: null };
   if (comfort) return stateOf('comfort', 'Comfort only');
   if (outsidePicks) return stateOf('outside', 'Outside your sub-regions');
-  if (known) return stateOf('word', unratedWord);
+  if (known) return wordState(unratedWord, ruledOut);
   return awaiting(retrying);
 }
 
-/** What a cell prints for a state, and what a screen reader hears. */
-export function cellText({ state, rating, word }) {
-  if (state === 'rating') return { text: `${rating}★`, spoken: `${rating} ${rating === 1 ? 'star' : 'stars'}` };
+/**
+ * What a cell says for a state, printed and aloud.
+ *
+ * @param {object} state {@code windowState}'s answer
+ * @param {boolean} [words] {@code speaksWords} of the cell's window; a rated cell then draws a mark, so has no text
+ * @param {?string} [eventType] the cell's window's kind
+ */
+export function cellText({
+  state, rating, word, ruledOut,
+}, words = false, eventType) {
+  if (state === 'rating') {
+    const { text, spoken } = ratingFace(rating, words, eventType);
+    return words ? { spoken } : { text, spoken };
+  }
   if (state === 'comfort' || state === 'outside') return { text: '—', spoken: word.toLowerCase() };
   if (state === 'loading' || state === 'retry') return { text: '…', spoken: word.replace('…', '').toLowerCase() };
-  return { text: word, spoken: word.toLowerCase() };
+  // A ruled-out place says the verdict word, so it is spoken as a rated Poor is.
+  return { text: word, spoken: ruledOut ? word : word.toLowerCase() };
+}
+
+/** This place's forecast row for a solar window, or undefined. */
+function forecastRowOf(row, location) {
+  const day = location.forecastsByDate?.get?.(row.date);
+  return row.eventType === 'SUNRISE' ? day?.sunrise : day?.sunset;
+}
+
+/**
+ * Whether the weather check ruled this place out for a solar window. A past window older than the scores endpoint
+ * keeps has no score row, so its forecast row speaks, as the map's own label does ({@code buildPastHeat}).
+ */
+export function isRuledOutWindow(row, location, scoreEntry) {
+  if (scoreEntry) return isRuledOut(scoreEntry);
+  if (!row.past) return false;
+  const forecast = forecastRowOf(row, location);
+  return isRuledOut({
+    displayVerdict: 'STAND_DOWN', rating: forecast?.rating ?? null, triageReason: forecast ? triageReasonOf(forecast) : null,
+  });
 }
 
 /** The unrated word a solar window carries: its score row's served verdict, else its briefing slot's. */
 export function unratedWordFor(row, scoreEntry, slotEntry) {
-  return pastUnratedWord(unratedSlotWord(slotVerdictOf(scoreEntry, slotEntry)), row.past);
+  return pastUnratedWord(unratedSlotWord(scoreEntry, slotEntry), row.past);
+}
+
+/**
+ * The word a solar window with no rating carries, and whether the
+ * weather ruled the place out, which the card draws as it draws a rated Poor. A place never forecast for this light
+ * says so ({@code oneLightWord}) rather than promise a score.
+ *
+ * @returns {{unratedWord: string, ruledOut: boolean}}
+ */
+export function unratedFaceOf(row, location, scoreEntry, slotEntry) {
+  if (isRuledOutWindow(row, location, scoreEntry)) return { unratedWord: VERDICT_WORDS.STAND_DOWN, ruledOut: true };
+  const oneLight = oneLightWord(location, row.eventType);
+  return { unratedWord: oneLight ?? unratedWordFor(row, scoreEntry, slotEntry), ruledOut: false };
 }
 
 /** This place's rating in a night window's served list, or null. */
@@ -100,8 +157,7 @@ export function nightStars(row, location, { astroConditionsByDate, auroraResults
 
 /** A solar window's rating as the map's own accessor reads it, for a caller that hands none. */
 function fallbackSolarRating(row, location, scoreEntry) {
-  const day = location.forecastsByDate?.get?.(row.date);
-  const forecast = row.eventType === 'SUNRISE' ? day?.sunrise : day?.sunset;
+  const forecast = forecastRowOf(row, location);
   const served = row.past ? null : scoreEntry?.rating;
   return served ?? forecast?.rating ?? null;
 }
@@ -143,7 +199,7 @@ function otherCellState(row, args) {
     comfort: isHide,
     outsidePicks,
     known: scoresKnown || Boolean(row.past),
-    unratedWord: unratedWordFor(row, scoreEntry, slotEntry),
+    ...unratedFaceOf(row, location, scoreEntry, slotEntry),
   });
 }
 
@@ -157,47 +213,60 @@ export function bestCellId(cells) {
 /**
  * The window row's cells. `current` is the headline's own state, restated in the cell for the window on screen.
  *
- * @returns {Array<{row: object, state: string, rating: ?number, text: string, spoken: string, current: boolean,
+ * @returns {Array<{row: object, state: string, rating: ?number, text: (string|undefined), spoken: string, current: boolean,
  *          best: boolean}>}
  */
 export function buildPlaceCells(args) {
   const { event, current } = args;
   const cells = placeRows({ ...args, currentId: event.id }).map((row) => {
     const state = row.id === event.id ? current : otherCellState(row, args);
-    return { row, current: row.id === event.id, ...state, ...cellText(state) };
+    return { row, current: row.id === event.id, ...state, ...cellText(state, speaksWords(row), row.eventType) };
   });
   const bestId = bestCellId(cells);
   return cells.map((c) => ({ ...c, best: c.row.id === bestId }));
 }
 
-/** What lifted the star: water that is good but not timed to the light makes no claim about the light. */
-function liftWords(fact) {
-  if (fact.aligned !== true) return 'good water here';
-  return fact.onTheLight ? 'tide on the light' : 'the tide it wants';
+/**
+ * Whether the card has any Pro word to print under its verdict.
+ *
+ * @param {object} figures the two served 0 to 100 scores and the tide fact, each possibly null
+ * @returns {boolean}
+ */
+export function hasProWords({ fiery, golden, tide }) {
+  return [scoreWord(fiery, 'fiery'), scoreWord(golden, 'golden'), tideWord(tide?.good)].some(Boolean);
 }
 
 /**
- * The "4★ sky · tide on the light +1" line, only when it is provably true (plan item 5): a coastal place that is not a
- * bluebell one (bluebells can move its stars too), the slot's
- * own combined rating equal to the one printed (so two payloads a generation apart print nothing), the sky score one
- * star away, and the tide fact agreeing with the direction.
+ * Whether the card's two sky words seem to argue with its verdict (verdict-words-plan.md R7): a Poor place with a
+ * Strong Red Sky or Golden Hour, or a Worth it place where both are Weak.
  *
- * @returns {?{sky: number, detail: string}}
+ * @param {object} figures the printed rating and the two served 0 to 100 scores, each possibly null
+ * @returns {boolean}
  */
-export function starBreakdown({
+export function scoresClash({ rating, fiery, golden }) {
+  const verdict = verdictWord(rating);
+  const words = [scoreWord(fiery, 'fiery'), scoreWord(golden, 'golden')];
+  if (verdict === VERDICT_WORDS.STAND_DOWN) return words.includes(SCORE_WORDS.STRONG);
+  return verdict === VERDICT_WORDS.WORTH_IT && words.every((word) => word === SCORE_WORDS.WEAK);
+}
+
+/**
+ * The tide as the reason for the word, only when it provably changed it (verdict-words-plan.md R6): a coastal place that
+ * is not a bluebell one (bluebells can move its stars too), the slot's own combined rating equal to the one printed (so
+ * two payloads a generation apart print nothing), one star below the sky's, the tide served as missing, and the sky's
+ * word not the place's. A lift can only turn 4★ into 5★, which changes no word, so it has no line.
+ *
+ * @returns {?string} "Maybe · Worth it sky, tide badly timed"
+ */
+export function tideReason({
   rating, fact, coastal, locationType = [],
 }) {
   if (!coastal || locationType.includes('BLUEBELL') || !fact || !Number.isFinite(rating) || !Number.isFinite(fact.skyRating)) return null;
   const printed = Math.round(rating);
-  if (fact.slotRating !== printed) return null;
-  const difference = printed - fact.skyRating;
-  if (difference === 1 && fact.good === true && fact.skyRating >= 4) {
-    return { sky: fact.skyRating, detail: `${liftWords(fact)} +1` };
-  }
-  if (difference === -1 && fact.good === false) {
-    return { sky: fact.skyRating, detail: 'tide badly timed −1' };
-  }
-  return null;
+  if (fact.slotRating !== printed || fact.skyRating - printed !== 1 || fact.good !== false) return null;
+  const word = verdictWord(printed);
+  const skyWord = verdictWord(fact.skyRating);
+  return word === skyWord ? null : tideCostSentence(word, skyWord);
 }
 
 /** "medium confidence", or null when the slot serves no known tier. */

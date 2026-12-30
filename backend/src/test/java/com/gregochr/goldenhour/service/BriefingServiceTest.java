@@ -279,7 +279,8 @@ class BriefingServiceTest {
      */
     private BriefingWeatherLoader weatherLoader() {
         return new BriefingWeatherLoader(openMeteoClient, locationRepository, jobRunService,
-                loaderEpoch, new SolarService(), new RecentForecastCache());
+                loaderEpoch, new SolarService(), new RecentForecastCache(),
+                new RecentCloudCache());
     }
 
     /** NLC clarity service wired with a real transect sampler over the mocked Open-Meteo client. */
@@ -4133,8 +4134,10 @@ class BriefingServiceTest {
             MeteorClarityService meteorService = mock(MeteorClarityService.class);
             SurgeCurveService surgeService = mock(SurgeCurveService.class);
             org.mockito.Mockito.doThrow(new IllegalStateException("nlc down")).when(nlcService).refresh(dates);
+            ArgumentCaptor<List<BriefingSlotBuilder.LocationWeather>> meteorInput =
+                    ArgumentCaptor.forClass(List.class);
             org.mockito.Mockito.doThrow(new IllegalStateException("meteor down")).when(meteorService)
-                    .refresh(dates);
+                    .refresh(meteorInput.capture(), eq(dates));
             ArgumentCaptor<List<BriefingSlotBuilder.LocationWeather>> surgeInput =
                     ArgumentCaptor.forClass(List.class);
             org.mockito.Mockito.doThrow(new IllegalStateException("surge down")).when(surgeService)
@@ -4158,7 +4161,8 @@ class BriefingServiceTest {
             assertThat(cached).isNotNull();
             assertThat(cached.days()).hasSize(5);
             verify(nlcService).refresh(dates);
-            verify(meteorService).refresh(dates);
+            assertThat(meteorInput.getValue()).extracting(BriefingSlotBuilder.LocationWeather::location)
+                    .containsExactly(loc);
             assertThat(surgeInput.getValue()).extracting(BriefingSlotBuilder.LocationWeather::location)
                     .containsExactly(loc);
             assertThat(persisted.getValue().getId()).isEqualTo(1);

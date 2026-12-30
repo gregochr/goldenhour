@@ -1,10 +1,12 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { CardMemoryContext } from '../context/CardMemoryContext.js';
 import { dragIntent } from '../utils/placeSheet.js';
 
 /**
  * The phone place sheet's two views: whether the full one is showing, and the ways to change it (the grabber and "More
  * about this place" press it; a drag on the grabber or head pulls it). The choice survives a window step and resets for
- * a new place. Collapsing unmounts the rest, so focus inside it is moved to the grabber first.
+ * a new place, and survives the card being swapped for the docked panel and back (`utils/cardMemory.js`). Collapsing
+ * unmounts the rest, so focus inside it is moved to the grabber first.
  *
  * @param {?*} locKey the selected place's id or name
  * @returns {{expanded: boolean, setExpanded: function(boolean): void, toggle: function(): void,
@@ -12,12 +14,16 @@ import { dragIntent } from '../utils/placeSheet.js';
  *            swallowClick: function(object): boolean}}
  */
 export function useSheetExpansion(locKey) {
-  const [expanded, setState] = useState(false);
+  const memory = useContext(CardMemoryContext);
+  const [expanded, setState] = useState(() => memory.read(locKey).expanded ?? false);
   const [prevKey, setPrevKey] = useState(locKey);
   if (locKey !== prevKey) {
     setPrevKey(locKey);
     setState(false);
   }
+  useLayoutEffect(() => {
+    memory.write(locKey, { expanded });
+  }, [memory, locKey, expanded]);
   const grabberRef = useRef(null);
   const restRef = useRef(null);
   const startRef = useRef(null);

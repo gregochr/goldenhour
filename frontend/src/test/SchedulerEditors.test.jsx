@@ -514,7 +514,7 @@ describe('phone and desktop', () => {
       screen.getByTestId('cron-day-tide_refresh-mon'),
       screen.getByTestId('cron-times-tide_refresh'),
     ];
-    phoneOnly.forEach((el) => expect(el.className).toContain('max-[639px]:min-h-11'));
+    phoneOnly.forEach((el) => expect(el.className).toContain('phone:min-h-11'));
     // Nothing in the editor sets a minimum height without the phone breakpoint: desktop keeps its sizes.
     editor.querySelectorAll('[class]').forEach((el) => {
       expect(el.className).not.toMatch(/(^|\s)min-h-11/);
@@ -526,15 +526,15 @@ describe('phone and desktop', () => {
   it('wraps the sun-relative controls and sizes their targets for a phone', () => {
     renderEditing(solarJob());
     const form = screen.getByTestId('solar-edit-near_term_batch_evaluation');
-    expect(screen.getByTestId('solar-edit-near_term_batch_evaluation-offset').className).toContain('max-[639px]:h-11');
-    expect(screen.getByTestId('solar-edit-near_term_batch_evaluation-event').className).toContain('max-[639px]:min-h-11');
-    expect(screen.getByTestId('save-btn-near_term_batch_evaluation').className).toContain('max-[639px]:min-h-11');
+    expect(screen.getByTestId('solar-edit-near_term_batch_evaluation-offset').className).toContain('phone:h-11');
+    expect(screen.getByTestId('solar-edit-near_term_batch_evaluation-event').className).toContain('phone:min-h-11');
+    expect(screen.getByTestId('save-btn-near_term_batch_evaluation').className).toContain('phone:min-h-11');
     expect(form.querySelectorAll('[style]')).toHaveLength(0);
   });
 
   it('gives the fixed-delay presets and buttons phone targets', () => {
     renderEditing(pollingJob());
-    expect(screen.getByTestId('fixed-delay-aurora_polling-60000').className).toContain('max-[639px]:min-h-11');
-    expect(screen.getByTestId('save-btn-aurora_polling').className).toContain('max-[639px]:min-h-11');
+    expect(screen.getByTestId('fixed-delay-aurora_polling-60000').className).toContain('phone:min-h-11');
+    expect(screen.getByTestId('save-btn-aurora_polling').className).toContain('phone:min-h-11');
   });
 });

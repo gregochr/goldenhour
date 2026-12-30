@@ -18,11 +18,11 @@ const css = () => readCssNoComments().replace(/\s+/g, ' ');
 /** The body of the FIRST top-level-or-nested rule whose selector LIST is exactly `selector`. */
 const ruleBody = (selector, source = css()) => firstRuleBody(source, selector);
 
-/** Every `@media (max-width: 639px) { … }` body in the sheet (brace-matched). */
+/** Every `@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) { … }` body in the sheet (brace-matched). */
 function phoneMediaBlocks() {
   const source = css();
   const blocks = [];
-  const opener = '@media (max-width: 639px) {';
+  const opener = '@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {';
   let from = 0;
   for (;;) {
     const at = source.indexOf(opener, from);

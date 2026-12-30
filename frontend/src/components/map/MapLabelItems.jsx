@@ -2,14 +2,11 @@ import PropTypes from 'prop-types';
 import { pickedLineText } from '../../utils/pickGeography.js';
 import { regionCountText } from '../../utils/warningLens.js';
 import { levelClasses } from '../../utils/warnings.js';
-import { stoodPlaceAriaLabel } from '../../utils/standDown.js';
-import {
-  regionLabelModel, stoodLabelText, warnName, warnOf,
-} from '../../utils/mapLabelLayout.js';
+import { regionLabelModel } from '../../utils/mapLabelLayout.js';
 
 /**
  * The label layer's text labels (code-quality-plan.md §4.1): the home marker, a reach ring's label, a region
- * name and a stood-down place. Each renders exactly the element `MapLabels` used to render inline, with its
+ * name. Each renders exactly the element `MapLabels` used to render inline, with its
  * ref and inline position handed in; none holds state, and the layer re-renders them whenever it renders.
  */
 
@@ -71,27 +68,19 @@ RingLabel.propTypes = {
 };
 
 /**
- * A region label's lines: the stood-down pair, the shaped body with its picks line, or the bare name.
+ * A region label's lines: the shaped body with its picks line, or the bare name.
  *
  * @param {object} props
- * @param {{rid: string, standDown: ?string}} props.item the region item
+ * @param {{rid: string}} props.item the region item
  * @param {?Map<string, number>} props.regionPicks sub-regions held per region, or null
  * @param {boolean} props.warned whether a warning covers the region
  * @returns {import('react').ReactNode} the lines
  */
 function RegionBody({ item, regionPicks, warned }) {
-  if (item.standDown) {
-    return (
-      <>
-        <span className="wf-maplab-standdown-name">{item.rid}</span>
-        <span className="wf-maplab-standdown-cause">{`stood down · ${item.standDown}`}</span>
-      </>
-    );
-  }
   if (regionPicks) {
     // A shaped body (S5a-2): a third line saying how many of the region's sub-regions the reader holds, or that
     // none are theirs. Plain text in this aria-hidden, click-through pane (no button; the door lives in the
-    // region panel). A stood-down label keeps its two lines instead.
+    // region panel).
     const held = regionPicks.get(item.rid) ?? 0;
     return (
       <>
@@ -110,7 +99,7 @@ function RegionBody({ item, regionPicks, warned }) {
 }
 
 RegionBody.propTypes = {
-  item: PropTypes.shape({ rid: PropTypes.string, standDown: PropTypes.string }).isRequired,
+  item: PropTypes.shape({ rid: PropTypes.string }).isRequired,
   regionPicks: PropTypes.instanceOf(Map),
   warned: PropTypes.bool.isRequired,
 };
@@ -171,7 +160,6 @@ export function RegionLabel({
       aria-hidden="true"
       data-hot={model.dataHot}
       data-tiny={model.dataTiny}
-      data-standdown={model.dataStandDown}
       data-picks={model.dataPicks}
       data-warn={model.dataWarn}
       data-testid="map-label-region"
@@ -190,55 +178,4 @@ RegionLabel.propTypes = {
   tiny: PropTypes.bool,
   regionPicks: PropTypes.instanceOf(Map),
   warns: PropTypes.arrayOf(PropTypes.shape({})),
-};
-
-/**
- * A stood-down place's muted label, a button that selects the place.
- *
- * @param {object} props
- * @param {{name: string, reason: ?string}} props.place the stood place
- * @param {Function} props.refCallback files the node under its key
- * @param {object} props.style the inline position
- * @param {boolean} props.selected whether the place is the selection
- * @param {boolean} props.tiny whether the frame is tiny
- * @param {boolean} props.askActive whether an answer's picks are on the map
- * @param {?Set<string>} props.warnCovered the names inside the picked-out warning, or null
- * @param {Function} props.onPress called when the label is pressed (hides any tooltip, then selects)
- * @returns {import('react').ReactElement} the label
- */
-export function StoodLabel({
-  place, refCallback, style, selected, tiny, askActive, warnCovered, onPress,
-}) {
-  return (
-    <button
-      type="button"
-      ref={refCallback}
-      className="wf-maplab-chip wf-maplab-stood"
-      data-testid="map-label-stood"
-      data-selected={selected ? 'true' : undefined}
-      data-tiny={tiny ? 'true' : undefined}
-      data-ask={askActive ? 'fade' : undefined}
-      data-warn={warnOf(warnCovered, place.name)}
-      style={style}
-      aria-label={warnName(stoodPlaceAriaLabel(place.name, place.reason), place.name, warnCovered)}
-      onClick={onPress}
-    >
-      <i className="wf-legend-swatch wf-legend-swatch-standdown wf-maplab-stood-sw" aria-hidden="true" />
-      <b className="wf-maplab-chip-n">{place.name}</b>
-      <span className="wf-maplab-stood-w" aria-hidden="true">
-        {stoodLabelText(place, tiny)}
-      </span>
-    </button>
-  );
-}
-
-StoodLabel.propTypes = {
-  place: PropTypes.shape({ name: PropTypes.string, reason: PropTypes.string }).isRequired,
-  refCallback: PropTypes.func.isRequired,
-  style: PropTypes.shape({}).isRequired,
-  selected: PropTypes.bool,
-  tiny: PropTypes.bool,
-  askActive: PropTypes.bool,
-  warnCovered: PropTypes.instanceOf(Set),
-  onPress: PropTypes.func.isRequired,
 };

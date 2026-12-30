@@ -1,10 +1,11 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
-import { leaveBy } from '../utils/leaveBy.js';
-import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
-import { rampFor } from '../utils/scoreRamp.js';
-import { useTheme } from '../hooks/useTheme.js';
+import { departureWithDay } from '../utils/locationSheet.js';
+import { isBadgeRating } from '../utils/windowFirstSpots.js';
+import { ratingFace } from '../utils/ratingFace.js';
+import RatingText from './map/RatingText.jsx';
+import { RULED_OUT_FACE, filterRankOf } from '../utils/standDown.js';
 import { FavouriteMark, useIsStarredPlace } from './shared/FavouriteToggle.jsx';
 import Facts from './shared/Facts.jsx';
 
@@ -30,13 +31,16 @@ function SpotHead({
           outside your sub-regions
         </span>
       )}
-      {badge && (
+      {isBadgeRating(badge) && (
         <span
           data-testid="window-spot-rating"
-          className="flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
-          style={badge}
+          data-mark={ratingFace(badge, true).mark}
+          className="wf-spot-rating flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
         >
-          {`${spot.rating}★`}
+          {/* The sheet lists a sunrise or sunset window still to come (a past one has no card), so its rating is
+              always a word, drawn as the place card's pill is. A place the weather ruled out has no rating: the word
+              "Poor", in the badge a rated Poor wears. */}
+          {spot.ruledOut ? RULED_OUT_FACE.word : <RatingText rating={badge} />}
         </span>
       )}
     </span>
@@ -48,10 +52,12 @@ SpotHead.propTypes = {
     locationId: PropTypes.number,
     locationName: PropTypes.string.isRequired,
     rating: PropTypes.number,
+    ruledOut: PropTypes.bool,
   }).isRequired,
   bookmarked: PropTypes.bool.isRequired,
   outside: PropTypes.bool.isRequired,
-  badge: PropTypes.object,
+  /** The rating to badge, or null for none. */
+  badge: PropTypes.number,
 };
 
 /**
@@ -77,13 +83,13 @@ SpotHead.propTypes = {
  * <ul>
  *   <li><b>No rating badge when the rating is null.</b> An unrated spot is one nothing has looked
  *       at, which is a different statement from a poor one — the window header omits its own star
- *       for the same reason, and {@link spotBadgeStyle} returns null rather than a grey placeholder
- *       so the rule cannot be bypassed by rendering the element anyway.</li>
+ *       for the same reason, and {@link isBadgeRating} gates the element itself rather than
+ *       filling it with a grey placeholder.</li>
  *   <li><b>No drive line when the drive time is unknown.</b> Plan §2.5 rule 1: absence means
  *       "unknown", never "out of reach", and it is the normal state for a user with no home
  *       postcode.</li>
  *   <li><b>No leave-by line without both a drive time and this slot's own event time.</b> The two
- *       absences mean different things and both mean silence — {@link leaveBy} carries which and
+ *       absences mean different things and both mean silence — {@code departureWithDay} carries which and
  *       why. Note it needs the <em>drive</em>, not the reach line: {@link reachLine} prints on
  *       either half, so a user who has saved a postcode but never run the drive-time calculation
  *       gets {@code 🚗 47 mi} with no leave-by under it. That state is ordinary, not
@@ -111,13 +117,11 @@ export default function WindowSpotCard({
   onMouseEnter, onMouseLeave, onFocus, onBlur,
 }) {
   const bookmarked = useIsStarredPlace(spot.locationId);
-  // The theme's ramp (F4a): a theme change re-renders this and re-colours the badge.
-  const ramp = rampFor(useTheme());
   // Outside the reader's sub-regions (S5b-1): no star, no badge, no unrated word — only where the place lies.
   const outside = spot.gated === true;
-  const badge = outside ? null : spotBadgeStyle(spot.rating, ramp);
+  const badge = outside ? null : filterRankOf(spot.rating, spot.ruledOut);
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
-  const leave = leaveBy(spot.solarEventTime, spot.driveMinutes);
+  const leave = departureWithDay(spot.solarEventTime, spot.driveMinutes, spot.walkMinutes);
   // The region and the types share one line and one separator, so a spot with no region still
   // reads `Seascape` rather than a leading gap. Both halves are independently absent.
   const meta = [spot.regionName, ...(typeLabels || [])].filter(Boolean);
@@ -168,7 +172,7 @@ export default function WindowSpotCard({
         </span>
       )}
 
-      {/* The plan, under the cost. Absent whenever either term is unknown — `leaveBy` carries the
+      {/* The plan, under the cost. Absent whenever either term is unknown — `departureWithDay` carries the
           two ways that happens and why both are silence rather than a guess.
 
           The time takes the card's brightest ink at 600 while the words stay secondary: the
@@ -194,7 +198,8 @@ export default function WindowSpotCard({
               The visible words are all still in the name, so 2.5.3 holds. */}
           <span aria-hidden="true">↰</span>
           {' leave '}
-          <b className="font-semibold text-ink">{leave}</b>
+          <b className="font-semibold text-ink">{leave.time}</b>
+          {leave.dayWord && ` (${leave.dayWord})`}
         </span>
       )}
 
@@ -227,10 +232,12 @@ export const SPOT_SHAPE = {
   locationId: PropTypes.number,
   locationName: PropTypes.string.isRequired,
   regionName: PropTypes.string,
-  /** This location's own solar event time, a bare UTC instant. Feeds {@link leaveBy}. */
+  /** This location's own solar event time, a bare UTC instant. Feeds {@code departureWithDay}. */
   solarEventTime: PropTypes.string,
   rating: PropTypes.number,
   driveMinutes: PropTypes.number,
+  /** The walk from the drive point the minutes are to; present only when recorded. */
+  walkMinutes: PropTypes.number,
   distanceMiles: PropTypes.number,
   far: PropTypes.bool,
   /** Outside the reader's sub-regions (S5b-1); present only on a shaped body's spot. */

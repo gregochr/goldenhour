@@ -4,7 +4,7 @@ import { shiftMonth, monthLabel, monthOf, sameMonth } from '../../utils/travelDa
 /** The header's three buttons: a 28px tile (44px on a phone), muted until hovered. */
 const NAV_BUTTON = 'h-7 rounded-ctl bg-chip text-row text-ink-2 transition-colors '
   + 'enabled:cursor-pointer enabled:hover:bg-wash/8 enabled:hover:text-ink disabled:opacity-40 '
-  + 'focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11';
+  + 'focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11';
 
 /**
  * The calendar's month title with Today, previous and next. Today puts the cursor on today; paging drops the cursor.
@@ -35,7 +35,7 @@ export default function CalendarHeader({ viewMonth, today, onViewMonthChange, on
         </button>
         <button
           type="button"
-          className={`${NAV_BUTTON} w-7 text-read max-[639px]:min-w-11`}
+          className={`${NAV_BUTTON} w-7 text-read phone:min-w-11`}
           aria-label="Previous month"
           onClick={() => { onViewMonthChange(shiftMonth(viewMonth, -1)); onCursor(null); }}
           data-testid="travel-calendar-prev"
@@ -44,7 +44,7 @@ export default function CalendarHeader({ viewMonth, today, onViewMonthChange, on
         </button>
         <button
           type="button"
-          className={`${NAV_BUTTON} w-7 text-read max-[639px]:min-w-11`}
+          className={`${NAV_BUTTON} w-7 text-read phone:min-w-11`}
           aria-label="Next month"
           onClick={() => { onViewMonthChange(shiftMonth(viewMonth, 1)); onCursor(null); }}
           data-testid="travel-calendar-next"

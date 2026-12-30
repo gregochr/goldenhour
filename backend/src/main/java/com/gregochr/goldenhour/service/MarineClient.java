@@ -83,6 +83,15 @@ public class MarineClient {
     @RateLimiter(name = "open-meteo")
     public List<OpenMeteoMarineResponse> fetchMarineBatch(List<Point> coords) {
         usage.record(coords.size(), HOURLY_VARIABLES, FORECAST_DAYS);
+        try {
+            return requestMarine(coords);
+        } catch (RuntimeException e) {
+            usage.noteRefusal(e);
+            throw e;
+        }
+    }
+
+    private List<OpenMeteoMarineResponse> requestMarine(List<Point> coords) {
         if (coords.size() == 1) {
             Point only = coords.getFirst();
             return Collections.singletonList(

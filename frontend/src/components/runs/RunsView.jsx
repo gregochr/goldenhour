@@ -30,7 +30,7 @@ const TAB = 'runs';
 
 /**
  * Operations → Runs (runs-deep-dive-plan.md D2): the Runs header, the progress panel and the running-cycle banner, the
- * view tabs (Day, Cost trends, Timing) and the view, on the shared Data list-and-panel shell. The server serves
+ * view tabs (Day, Cost trends, Timing, Weather calls) and the view, on the shared Data list-and-panel shell. The server serves
  * every row, status, figure and count (R-D1); this view asks and renders.
  *
  * <p>The view, the Day's date and its filter chip ride the hash query ({@code ?view=day&date=2026-11-01&filter=cycles},
@@ -110,7 +110,9 @@ export default function RunsView({
   usePanelEscape({ active: panelOpen, panelRef, onEscape: isBatch ? backToCycle : closePanel });
 
   useBatchRowFocus({ selection, isCycle, cycleDetail: cycle.detail, panelRef });
-  const { handleRunStarted, handleStartFinished, toast, clearToast } = useRunsStartOutcome({
+  const {
+    handleRunStarted, handleStartFinished, toast, clearToast, hushToast,
+  } = useRunsStartOutcome({
     starting, onActiveRunChange, refreshAll, select, closePanel, rootRef,
   });
   const startButtonRef = useStartButtonFocus(starting);
@@ -142,7 +144,9 @@ export default function RunsView({
     cycle,
     cycleRow,
     run: { activeRunId, progress: progress.slot, progressInPanel },
-    start: { onRunStarted: handleRunStarted, onFinished: handleStartFinished, runState: startState },
+    start: {
+      onRunStarted: handleRunStarted, onFinished: handleStartFinished, onHeldSaid: hushToast, runState: startState,
+    },
     actions: {
       onClose: closePanel,
       onBackToCycle: backToCycle,
@@ -168,12 +172,12 @@ export default function RunsView({
   return (
     <div
       ref={rootRef}
-      className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible"
+      className="-m-4 overflow-clip rounded-xl phone:m-0 phone:overflow-visible"
       data-testid="runs-view"
     >
       <DataSplitLayout
         list={(
-          <div className="@container flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="runs-list-pane">
+          <div className="@container flex flex-col gap-4 p-4 phone:px-[14px] phone:py-3" data-testid="runs-list-pane">
             <RunsHeader
               headingRef={headingRef}
               startButtonRef={startButtonRef}

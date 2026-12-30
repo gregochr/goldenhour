@@ -93,7 +93,8 @@ function measureMenu(page) {
           overflow: row.scrollWidth - row.clientWidth,
           height: Math.round(row.getBoundingClientRect().height),
           score: score && box(score),
-          scored: Boolean(score?.querySelector('i')),
+          // A word row (a night's included) draws its verdict's shape, a past row a swatch.
+          scored: Boolean(score?.querySelector('i, .wf-rmark[data-mark]')),
           cell: cell && box(cell),
           icons: cell ? icons(cell) : [],
           pending: Boolean(row.querySelector('[data-testid="wf-clock-held"]')),
@@ -123,6 +124,7 @@ function expectTidy({ menu, menuOverflow, rows }) {
   const rights = scores.map((row) => row.score.right);
   expect(Math.max(...rights) - Math.min(...rights), 'the score column ends at one x on every row').toBeLessThan(0.5);
   const lefts = scores.filter((row) => row.scored).map((row) => row.score.left);
+  expect(lefts.length, 'more than one scored row to compare').toBeGreaterThan(1);
   expect(Math.max(...lefts) - Math.min(...lefts), 'scored rows start at one x').toBeLessThan(0.5);
 }
 

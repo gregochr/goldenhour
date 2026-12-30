@@ -6,8 +6,6 @@
  * fully-controlled component instead, so a prop-wiring mistake shows up here without a whole map
  * to render around it.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -16,6 +14,7 @@ import {
 } from '@testing-library/react';
 import FiltersPopover, { DRIVE_TIME_TIERS } from '../components/map/FiltersPopover.jsx';
 import { mockOpenGuide } from './guideContextMock.js';
+import { readAppCss } from './appCss.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -57,9 +56,6 @@ function baseProps(overrides = {}) {
     isAuroraMode: false,
     isAstroMode: false,
     showAdminRow: false,
-    showStandDown: false,
-    onToggleStandDown: vi.fn(),
-    hasStandDown: false,
     showUnrated: false,
     onToggleUnrated: vi.fn(),
     hasUnrated: false,
@@ -196,14 +192,20 @@ describe('FiltersPopover — close semantics', () => {
 });
 
 describe('FiltersPopover — rows', () => {
-  it('the minimum-rating row calls onSelectMinStars with the pressed star, and marks it and every star above it pressed', () => {
+  it('the minimum-rating row presses the floor in force alone, and calls onSelectMinStars with the one chosen', () => {
     const onSelectMinStars = vi.fn();
     render(<FiltersPopover {...baseProps({ open: true, minStars: 3, onSelectMinStars })} />);
     expect(screen.getByTestId('star-filter-3')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('star-filter-5')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('star-filter-2')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('star-filter-4')).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByTestId('star-filter-4'));
     expect(onSelectMinStars).toHaveBeenCalledWith(4);
+  });
+
+  it('offers the floors in words, with their marks, where the window speaks words', () => {
+    render(<FiltersPopover {...baseProps({ open: true, minStars: 4, words: true })} />);
+    const group = screen.getByRole('group', { name: 'Minimum rating' });
+    expect([...group.children].map((b) => b.textContent)).toEqual(['Any', 'Maybe and up', 'Worth it']);
+    expect(screen.getByTestId('star-filter-4').querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'worth-it');
   });
 
   it('the subject row renders every chip passed in and calls onToggleType with its key', () => {
@@ -254,11 +256,11 @@ describe('FiltersPopover — rows', () => {
     expect(onToggleDarkSky).toHaveBeenCalled();
   });
 
-  it('the admin row (stand-down/unrated) only appears when showAdminRow is true', () => {
+  it('the admin row (unrated only, no stand-down toggle) only appears when showAdminRow is true', () => {
     const { rerender } = render(<FiltersPopover {...baseProps({ open: true, showAdminRow: false })} />);
-    expect(screen.queryByTestId('star-filter-standdown')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('star-filter-unrated')).not.toBeInTheDocument();
     rerender(<FiltersPopover {...baseProps({ open: true, showAdminRow: true })} />);
-    expect(screen.getByTestId('star-filter-standdown')).toBeInTheDocument();
+    expect(screen.queryByTestId('star-filter-standdown')).not.toBeInTheDocument();
     expect(screen.getByTestId('star-filter-unrated')).toBeInTheDocument();
   });
 });
@@ -325,7 +327,7 @@ describe('FiltersPopover — phone: the same rows in a BottomSheet (map-tab-v2-p
     expect(screen.getByTestId('location-type-filter-LANDSCAPE')).toBeInTheDocument();
     expect(screen.getByTestId('drive-time-filter-90')).toBeInTheDocument();
     expect(screen.getByTestId('dark-sky-filter-toggle')).toBeInTheDocument();
-    expect(screen.getByTestId('star-filter-standdown')).toBeInTheDocument();
+    expect(screen.getByTestId('star-filter-unrated')).toBeInTheDocument();
     expect(screen.getByTestId('clear-all-filters')).toBeInTheDocument();
   });
 
@@ -517,7 +519,7 @@ describe('FiltersPopover — the panel fits the map frame', () => {
   });
 
   it('the stylesheet lets the panel grow to the measured room and scrolls inside it', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+    const css = readAppCss()
       .replace(/\/\*[\s\S]*?\*\//g, '');
     const blocks = [...css.matchAll(/(?<=^|})(\s*)([^{}]+)\{([^{}]*)\}/g)]
       .filter(([, , selector]) => selector.split(',').some((s) => s.trim() === '.wf-filters-panel'));
@@ -531,7 +533,7 @@ describe('FiltersPopover — the panel fits the map frame', () => {
   });
 
   it('the open panel lifts its cluster to the menus rung, above the bottom-left chrome', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+    const css = readAppCss()
       .replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toMatch(
       /\.wf-map-chrome-tl:has\(> \.wf-map-toolbar > \.wf-filters > \.wf-filters-panel\)[^{}]*\{\s*z-index:\s*1500;\s*\}/,
@@ -675,10 +677,10 @@ describe('FiltersPopover — focus is never dropped', () => {
     press('clear-all-filters');
     rerender(popover());
 
-    screen.getByTestId('star-filter-2').focus();
+    screen.getByTestId('star-filter-3').focus();
     rerender(popover({ activeCount: 0 }));
 
-    expect(screen.getByTestId('star-filter-2')).toHaveFocus();
+    expect(screen.getByTestId('star-filter-3')).toHaveFocus();
   });
 
   it('moves no focus when "Clear all" goes without having been pressed', () => {

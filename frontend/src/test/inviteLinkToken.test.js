@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { takeInviteToken, resetInviteTokenForTests } from '../utils/inviteLinkToken.js';
+import { takeInviteToken, takeNewInviteToken, resetInviteTokenForTests } from '../utils/inviteLinkToken.js';
 
 /** Puts the browser on `url` without a navigation; the spy is installed after, so seeding is not counted. */
 function openAt(url) {
@@ -63,5 +63,40 @@ describe('takeInviteToken', () => {
   it('keeps a malformed escape as raw text rather than losing the token', () => {
     openAt('/register#invite=%E0%A4%A');
     expect(takeInviteToken()).toBe('%E0%A4%A');
+  });
+});
+
+describe('takeNewInviteToken', () => {
+  beforeEach(() => {
+    resetInviteTokenForTests();
+  });
+
+  afterEach(() => {
+    resetInviteTokenForTests();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('replaces the remembered token and strips it from the address', () => {
+    openAt('/register#invite=fake-first');
+    takeInviteToken();
+    openAt('/register#invite=fake-second');
+
+    expect(takeNewInviteToken()).toBe('fake-second');
+    expect(takeInviteToken()).toBe('fake-second');
+    expect(address()).toBe('/register');
+  });
+
+  it.each([
+    ['/register#invite=', '/register'],
+    ['/register#manage/users', '/register#manage/users'],
+    ['/register#map/2026-01-01/sunrise', '/register#map/2026-01-01/sunrise'],
+  ])('at %s leaves the remembered token alone and the address as %s', (url, after) => {
+    openAt('/register#invite=fake-first');
+    takeInviteToken();
+    openAt(url);
+
+    expect(takeNewInviteToken()).toBeNull();
+    expect(takeInviteToken()).toBe('fake-first');
+    expect(address()).toBe(after);
   });
 });

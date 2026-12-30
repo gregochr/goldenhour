@@ -283,7 +283,6 @@ describe('buildTideAlignmentIndex', () => {
       direction: 'FALLING',
       shortfall: null,
       fitPhrase: 'high water, falling · HW 19:52 · 36m before sunset',
-      tideMatch: null,
       slotRating: null,
       skyRating: null,
     });
@@ -359,7 +358,6 @@ describe('buildTideAlignmentIndex', () => {
       direction: null,
       shortfall: null,
       fitPhrase: null,
-      tideMatch: null,
       slotRating: null,
       skyRating: null,
     });
@@ -622,14 +620,14 @@ describe('buildScoreIndex', () => {
     ]);
     expect(lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNSET'))
       .toEqual({
-        rating: 5, displayVerdict: null, summary: 'Here.', fierySky: null, goldenHour: null, evaluatedAt: null, evaluationModel: null,
+        rating: 5, displayVerdict: null, triageReason: null, summary: 'Here.', fierySky: null, goldenHour: null, evaluatedAt: null, evaluationModel: null,
         goldenHourStart: null, goldenHourEnd: null, blueHourStart: null, blueHourEnd: null,
       });
   });
 
   it('discards a rating outside 1–5 rather than displaying it', () => {
-    // The projector's own bounds. A 0 or a 6 would otherwise reach `spotBadgeStyle`, which clamps,
-    // and paint a badge for a rating the pipeline never produced.
+    // The projector's own bounds. A 0 or a 6 would otherwise reach the ramp, which clamps,
+    // and paint a rating the pipeline never produced.
     for (const bad of [0, 6, 2.5, null, undefined, '4']) {
       const idx = buildScoreIndex(rows([{ date: '2026-08-14', targetType: 'SUNSET', rating: bad }]));
       expect(lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNSET').rating).toBeNull();
@@ -648,9 +646,9 @@ describe('buildScoreIndex', () => {
   });
 
   /**
-   * Location-sheet superset plan, Phase 1: the two score bars ride the same index as `rating`, so
+   * Location-sheet superset plan, Phase 1: the two sky scores ride the same index as `rating`, so
    * they take the same discard rule — an out-of-range or non-integer value never reaches
-   * `ScoreBar`, which clamps and would otherwise draw a bar for a number nothing produced.
+   * the card, which would otherwise word a reading nothing produced.
    */
   it('⚠️ discards a fierySky/goldenHour value outside 0–100 rather than displaying it', () => {
     // Band edges held constant on the OTHER axis (rating stays valid throughout) — the project's own
@@ -754,16 +752,26 @@ describe('buildScoreIndex', () => {
 });
 
 describe('unratedSlotWord (unrated-verdict-plan.md U2)', () => {
-  it('says "Not rated" for UNRATED and "Stood down" for a weather STAND_DOWN', () => {
-    expect(unratedSlotWord('UNRATED')).toBe('Not rated');
-    expect(unratedSlotWord('STAND_DOWN')).toBe('Stood down');
+  const ruledOut = { displayVerdict: 'STAND_DOWN', rating: null, triageReason: 'HIGH_CLOUD' };
+
+  it('says "Poor" only for a score row the weather ruled out', () => {
+    expect(unratedSlotWord(ruledOut, null)).toBe('Poor');
+  });
+
+  it.each([
+    ['a tide stand-down', { ...ruledOut, triageReason: 'TIDE_MISALIGNED' }, null],
+    ['a row with no reason', { ...ruledOut, triageReason: null }, null],
+    ['the briefing slot alone', null, { displayVerdict: 'STAND_DOWN' }],
+    ['an UNRATED slot', null, { displayVerdict: 'UNRATED' }],
+  ])('says "Not rated", never "Poor", for %s', (_, score, slot) => {
+    expect(unratedSlotWord(score, slot)).toBe('Not rated');
   });
 
   it('keeps "Not scored yet" for AWAITING, null, a legacy row and any word it does not know', () => {
     // Unknown never claims more than it knew — including a rated word on a row whose rating the
     // index discarded as out of bounds.
     for (const v of ['AWAITING', null, undefined, '', 'WORTH_IT', 'MAYBE', 'SOMETHING_NEW']) {
-      expect(unratedSlotWord(v)).toBe('Not scored yet');
+      expect(unratedSlotWord(v == null ? null : { displayVerdict: v }, null)).toBe('Not scored yet');
     }
   });
 });

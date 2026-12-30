@@ -7,6 +7,7 @@ import useReachLens from '../hooks/useReachLens.js';
 import useLensReserve from '../hooks/useLensReserve.js';
 import useLensPastWeek from '../hooks/useLensPastWeek.js';
 import { mockOpenGuide } from './guideContextMock.js';
+import { installViewport, resetViewport } from './askViewport.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -23,17 +24,8 @@ const TUESDAY = '2026-08-04';
 const AHEAD_BAR = 30;
 const WIDTHS = [['phone, 390', 390, 90, true], ['tablet, 768', 768, 54, false], ['desktop, 1280', 1280, 54, false]];
 
-let phoneListeners;
-const setMatches = (matches) => vi.stubGlobal('matchMedia', (query) => ({
-  matches: matches && query === '(max-width: 639px)',
-  media: query,
-  onchange: null,
-  addEventListener(type, handler) { phoneListeners.push(handler); },
-  removeEventListener(type, handler) { phoneListeners = phoneListeners.filter((h) => h !== handler); },
-  addListener() {},
-  removeListener() {},
-  dispatchEvent() { return false; },
-}));
+let viewport;
+const setMatches = (phone) => { viewport = installViewport(phone ? 390 : 1280); };
 
 let lensHeight;
 let resizeObservers;
@@ -46,7 +38,6 @@ let realMatches;
 beforeEach(() => {
   localStorage.clear();
   mockOpenGuide.mockClear?.();
-  phoneListeners = [];
   lensHeight = 90;
   resizeObservers = [];
   intersectionObservers = [];
@@ -91,6 +82,7 @@ afterEach(() => {
   heading.remove();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  resetViewport();
 });
 
 /** The shell's wiring in miniature: the lifted hook, the bar, the reserve hook, and Further ahead's bar to measure. */
@@ -209,7 +201,7 @@ describe.each(WIDTHS)('the lens past This week at %s', (label, width, height, ph
   it(`keeps the very same bar mounted when the viewport crosses 639px (${width}px)`, () => {
     render(<Host guess={height} />);
     const bar = lensEl();
-    act(() => phoneListeners.forEach((handler) => handler({ matches: !phone })));
+    act(() => viewport.resize(phone ? 1280 : 390));
     expect(lensEl()).toBe(bar);
     expect(chips().length).toBeGreaterThan(0);
   });

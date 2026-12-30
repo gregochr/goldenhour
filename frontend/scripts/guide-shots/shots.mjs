@@ -3,14 +3,18 @@ import { hotTopics, WINDOWS, tomorrowTide } from './mock-topics.mjs';
 // Sizes are the originals' pixel sizes (CSS px x 2), so the pages' width/height attributes still hold.
 
 /** A signed-in page with a home postcode, light, bookmarks and (optionally) illustrative briefing content. */
-async function std(ctx, { scale = 2, now = null, w = 840, h = 900, hint = false, briefing = {}, favDates = [], extra = {}, extraReplace = {} } = {}) {
+async function std(ctx, { scale = 2, now = null, w = 840, h = 900, hint = false, briefing = {}, favDates = [], extra = {}, extraReplace = {}, force = null } = {}) {
   const { M } = ctx;
   const { page } = await ctx.openSession(ctx.browser, {
     width: w, height: h, scale, now: now || M.NOW,
     patch: {
       '/user/settings': (s) => M.settingsWithHome(s, { hint }),
-      '/briefing': (b) => M.patchBriefing(b, briefing),
-      '/briefing/evaluate/scores': (rows) => rows.map((r) => (briefing.summaries?.[r.locationName] ? { ...r, summary: briefing.summaries[r.locationName] } : r)),
+      '/briefing': (b) => M.patchBriefingRatings(M.patchBriefing(b, briefing), force),
+      '/forecast': (rows) => M.patchRows(rows, force),
+      '/briefing/evaluate/scores': (rows) => M.patchRows(
+        rows.map((r) => (briefing.summaries?.[r.locationName] ? { ...r, summary: briefing.summaries[r.locationName] } : r)),
+        force,
+      ),
       ...extra,
     },
     replace: {
@@ -129,7 +133,11 @@ export const SHOTS = {
   },
 
   async 'this-week-days'(ctx) {
-    const page = await std(ctx, { w: 800, briefing: topicBriefing(), favDates: [`king-tide:${ctx.M.dayIso(0)}`], extra: { '/almanac': addTopicEntries(ctx.M) } });
+    // The King tide lane names the best place of today's windows, which must be a coastal one.
+    const page = await std(ctx, {
+      w: 800, briefing: topicBriefing(), favDates: [`king-tide:${ctx.M.dayIso(0)}`], extra: { '/almanac': addTopicEntries(ctx.M) },
+      force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: COAST_SUNRISE },
+    });
     // From the Your places line, which now sits above the This week bar.
     const t = await box(page, 'your-places');
     // Tall enough for the first row of cards to show its sky rows, place lines (and the friendly line, when a card has one), and no
@@ -295,7 +303,8 @@ export const SHOTS = {
     await ctx.save(page, 'further-ahead-tide', clip, { pad });
   },
   async 'this-week-warning'(ctx) {
-    const page = await std(ctx, { w: 800, h: 900, briefing: { verdicts: ctx.M.VERDICT_PLAN } });
+    // Today's sunrise is forced Poor, so the Best bet moves to tomorrow's sunrise, a Worth it card.
+    const page = await std(ctx, { w: 800, h: 900, briefing: { verdicts: ctx.M.VERDICT_PLAN, bestOn: '1:SUNRISE' } });
     // Found by the warning lane itself, not a weekday word: the seeded warning sits on the backend's real T+1 sunset, so the
     // weekday moves with the day the shot is taken (and "Mon" first matched Further ahead once the date drifted).
     const t = await pageBox(page.getByText('Yellow warning of rain').first());
@@ -378,18 +387,44 @@ export const SHOTS = {
     await ctx.save(page, 'aurora-strip', { x: 0, y: b.y - 8, width: 800, height: b.height + 16 });
   },
   async 'map-sunset'(ctx) {
-    const page = await std(ctx, { w: 1000, h: 615 });
+    const page = await std(ctx, { w: 1000, h: 615, force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: COAST_SUNRISE } });
     await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
     await page.waitForTimeout(3500);
+    // A desktop opens the window's best place by itself; the picture is of the whole map.
+    const close = page.getByTestId('map-callout-close');
+    if (await close.count()) {
+      await close.first().click();
+      await page.waitForTimeout(1500);
+      // A resize redraws the heat field at the map's full width.
+      await page.setViewportSize({ width: 1000, height: 616 });
+      await page.setViewportSize({ width: 1000, height: 615 });
+      await page.waitForTimeout(2000);
+    }
     await ctx.save(page, 'map-sunset', { x: 0, y: 0, width: 1000, height: 615 });
   },
+  // A folding phone's open screen (foldable-layout-plan.md §7.5): sideways as a book, upright split at the fold.
+  async 'map-book'(ctx) {
+    await openPlaceAt(ctx, 'map-book', 951, 585);
+  },
+  async 'map-split'(ctx) {
+    await openPlaceAt(ctx, 'map-split', 669, 867);
+  },
   async 'ask-on-map'(ctx) {
-    const page = await std(ctx, { w: 1280, h: 786 });
+    const page = await std(ctx, { w: 1280, h: 786, force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: COAST_SUNRISE } });
     await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
     await page.waitForTimeout(2500);
     await page.locator('[data-testid="ask-field"]:visible').last().click();
     await page.waitForTimeout(1500);
-    await page.keyboard.type('Sunrise or sunset tomorrow?');
+    // The first press only brings the field's code in here; a second press (Space on the focused field) opens the dock.
+    // Text typed before the dock opens is lost, so fill the box once it is live.
+    const input = page.locator('[data-testid="ask-input"]');
+    if (await input.evaluate((el) => Boolean(el.closest('[inert]')))) await page.keyboard.press('Space');
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-testid="ask-input"]');
+      return Boolean(el) && !el.closest('[inert]');
+    });
+    await input.fill('Sunrise or sunset tomorrow?');
+    await input.focus();
     await page.waitForTimeout(800);
     await ctx.save(page, 'ask-on-map', { x: 0, y: 0, width: 1280, height: 786 }, { size: [1600, 982] });
   },
@@ -403,6 +438,48 @@ export const SHOTS = {
     await ctx.save(page, 'map-place-panel', { x: 0, y: 0, width: 1564, height: 845 });
   },
 };
+
+/** Today's sunrise with the Lake District best, for the two folding-phone pictures: the made-up write-up's place is 5★. */
+const LAKES_SUNRISE = {
+  'Coniston Old Man': 5, Haweswater: 5, Loweswater: 4, 'Kentmere Pike': 4, Blencathra: 2, 'Wast Water': 2,
+  Ingleborough: 4, 'Simons Seat': 3, 'Malham Cove': 2, 'Hardraw Force': 3, 'Buckden Pike': 2, 'Cautley Spout': 3,
+  'Craster Rocks': 3, 'Druridge Bay': 3, 'Bamburgh Beach': 2, 'Simonside Ridge': 3, 'Housesteads Crags': 2, 'Cheviot Edge': 2,
+};
+
+/** Today's sunrise with the Northumberland Coast best (Craster Rocks), for the whole-map picture. */
+const COAST_SUNRISE = {
+  'Craster Rocks': 5, 'Simonside Ridge': 4, 'Druridge Bay': 4, 'Housesteads Crags': 4, 'Bamburgh Beach': 3, 'Cheviot Edge': 3,
+  Haweswater: 4, 'Coniston Old Man': 4, Loweswater: 3, 'Kentmere Pike': 3, Blencathra: 2, 'Wast Water': 1,
+  Ingleborough: 3, 'Malham Cove': 2, 'Hardraw Force': 2, 'Buckden Pike': 1, 'Simons Seat': 2, 'Cautley Spout': 2,
+};
+
+/**
+ * Today's sunrise from its card (the window `map-sunset` shows: no weather warning), with the 5★ place open, at a folding
+ * phone's size. The write-up and the two earlier forecasts are made up to agree with that rating.
+ */
+async function openPlaceAt(ctx, name, width, height) {
+  const summaries = {
+    'Coniston Old Man': 'Clear horizon at first light with thin high cloud over the fells, so the colour should build. '
+      + 'The sky looks likely to warm well before the sun is up and to hold its colour for a while afterwards.',
+  };
+  const rated = (daysAgo, stars) => ({
+    at: new Date(Date.parse(ctx.M.NOW) - daysAgo * 86400000).toISOString(), state: 'RATED', stars, tooChangeable: false,
+  });
+  const history = () => ({
+    points: [rated(2, 3), rated(1, 4), rated(0.02, 5)],
+    move: { from: 4, to: 5, at: rated(0.02, 5).at, acrossGap: false },
+    reason: null,
+  });
+  const page = await std(ctx, {
+    w: width, h: height, briefing: { summaries }, extraReplace: { '/forecast/history': history },
+    force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: LAKES_SUNRISE },
+  });
+  await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
+  await page.waitForTimeout(6000);
+  await page.getByTestId('map-label-chip').filter({ hasText: 'Coniston Old Man' }).first().click({ force: true });
+  await page.waitForTimeout(3000);
+  await ctx.save(page, name, { x: 0, y: 0, width, height });
+}
 
 /** The briefing with the illustrative king tide and supermoon, and high water on today's sunset. */
 function topicBriefing() {

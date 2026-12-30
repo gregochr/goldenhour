@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.model;
 
+import com.gregochr.goldenhour.exception.DrivePointTooFarException;
+
 /**
  * A location's drive point (reach-scoped-card-plan R1c): a place a driver can reach, with a name a reader
  * recognises, that drive times are routed to instead of the location's own pin.
@@ -69,11 +71,11 @@ public record DrivePoint(String name, double lat, double lon) {
      *
      * @param pinLat the location's latitude
      * @param pinLon the location's longitude
-     * @throws IllegalArgumentException if the drive point is more than {@link #MAX_DISTANCE_KM} from the pin (HTTP 400)
+     * @throws DrivePointTooFarException if the point is more than {@link #MAX_DISTANCE_KM} from the pin (HTTP 400)
      */
     public void requireWithinRangeOf(double pinLat, double pinLon) {
         if (com.gregochr.goldenhour.util.GeoUtils.distanceKm(pinLat, pinLon, lat, lon) > MAX_DISTANCE_KM) {
-            throw new IllegalArgumentException("The drive point must be within 25 km of the location");
+            throw new DrivePointTooFarException("The drive point must be within 25 km of the location");
         }
     }
 }

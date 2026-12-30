@@ -1,12 +1,12 @@
 # Skipped-slot drift: a rating kept beside fresh stand-downs
 
-**Status:** plan, 2026-12-17, revised after adversarial review (§10). Four parts:
+**Status:** plan, 2026-12-17, revised after adversarial review (§10). A and B have been live since v2.45.1 (2026-12-17). Four parts:
 
 | Part | What | Claude spend | What readers see |
 |---|---|---|---|
 | **A. Stopgap** (one PR) | A place whose rating was carried forward is never named as a pick when a place within 5 km stands down on low cloud | none | the star stays; it is no longer a numbered pick or a Best |
 | **B. Capture** (one PR) | Store the triage inputs on every disposition | none | nothing |
-| **C. Measurement** | Pre-registered; **script built** (`scripts/far-cloud-p1/drift.py`, `export_dispositions.sql`); the owner runs it once its gates are met (day 10 of B's data at the earliest) | none | nothing |
+| **C. Measurement** | Pre-registered; **script built** (`scripts/far-cloud-p1/drift.py`, `export_dispositions.sql`); **first run 2026-12-29: INCONCLUSIVE (§11)**; one rerun on day 42, 2027-01-27, then stop | none | nothing |
 | **D. Trigger** | Named only; a separate reviewed plan if C says so | some | — |
 
 A and B are independent and can merge in either order. C needs B to be live. D needs C's verdict. A is removed or
@@ -379,3 +379,42 @@ neighbour-triggered re-rate was considered as Phase 1 and dropped. It would most
 where the place had not drifted it would spend a Claude call and return the same star. The free pick stopgap
 (A) was added instead. The order was set as capture, then measurement, then trigger, with the stopping rule
 replacing a padded three weeks.
+
+## 11. Result, first run (2026-12-29): INCONCLUSIVE
+
+The owner ran `drift.py` on day 13 of B's data (day 1 = 2026-12-17), with every count gate met.
+
+**Verdict: INCONCLUSIVE (row 7).**
+
+| Quantity | Value | 5-day blocks | What a verdict needed |
+|---|---|---|---|
+| Population | 1,656 slots, 12 dates | | ≥150 on ≥10: met |
+| Drifted / steady / mirror | 258 (12 dates) / 1,182 / 216 | | ≥30 on ≥8, ≥60: met |
+| `p_drift` | 15.6% | [11.4%, 18.5%] | |
+| `p_down` given drift | 48.4% (118/244) | [30.3%, 61.1%] | above 40% to matter, below 40% to be harmless |
+| `p_down` steady, band-weighted | 43.2% | [36.3%, 51.6%] | |
+| `Δ_w` | **+5.2 points** | **[−8.5, +11.9]** | above 0 to matter, below 0 to be harmless |
+| Harm per day | 9.83 slots | [5.74, 14.50] | upper bound below 1 for RARE |
+
+- **Reading.** Drifted slots are common, so RARE is ruled out. The next look downgraded them a little more often than steady
+  slots at the same cloud level, but the interval spans 0. Most of the downgrading happens without drift: 40.1% of steady
+  slots (436/1,086, unweighted) were downgraded too.
+- **Staleness.** A drifted slot that was then downgraded had been served for a median of 7.8 h, afternoon to evening refresh.
+- **Neighbour split (A's cases).** 65 of 1,656 slots had a low-cloud stand-down within 5 km in the same cycle; 16 had
+  drifted, and 9 of those were downgraded. Too few to judge A.
+- **ERA5 (never deciding).** It sides with the fresh cone on 47.8% of drifted slots (66/138) and 37.7% of the mirror (23/61).
+- **Sensitivities.** None decides. `Δ_w` runs from +6.6 (evening deferrals only) to −5.8 (drift bar 30, interval
+  [−18.9, −3.6]), so a larger rise did not mean more downgrades.
+- **Scope.** All of it is T+1 in December; 1,643 of the 1,656 are evening deferrals.
+
+**Two notes on the report.**
+- *49,076 disposition rows were dropped for a null `location_id`.* In the code, a null id is written only where triage never
+  ran (`BriefingCandidateCollector`: past dates, cached regions, unknown names). Those rows carry no cone, so none can be a
+  qualifying skip.
+- *Item 6 (context) is not usable for `EVALUATED` rows.* Its "served row" is the latest rated row before the disposition,
+  which for an evaluated slot appears to be the row that same run wrote, so drift reads about 0 (0 of 466 at ≥20). Skips
+  write no row, so the population and the verdict are not affected.
+
+**Next, per §6.** One rerun on **day 42, 2027-01-27**, joined to this export, then stop. Dispositions are pruned at 30 days, so
+that day's export reaches back only to about 28 December: the 29 December export must be kept, and the rerun must not slip
+by more than a day. Until then nothing changes: A stays on and D is not planned.

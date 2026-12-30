@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -71,6 +72,17 @@ class WarningsControllerTest {
         ResponseStatus status = WarningsAdminController.class
                 .getMethod("simulate", SimulateWarningRequest.class).getAnnotation(ResponseStatus.class);
         assertThat(status.value()).isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    @DisplayName("the clear endpoint passes to the service and answers 204")
+    void clearSimulated() throws NoSuchMethodException {
+        new WarningsAdminController(service).clearSimulated();
+
+        verify(service).clearSimulated();
+        ResponseStatus status = WarningsAdminController.class
+                .getMethod("clearSimulated").getAnnotation(ResponseStatus.class);
+        assertThat(status.value()).isEqualTo(HttpStatus.NO_CONTENT);
     }
 
     @Test

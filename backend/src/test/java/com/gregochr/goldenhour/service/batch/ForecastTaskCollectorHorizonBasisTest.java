@@ -55,6 +55,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.lenient;
@@ -149,7 +150,10 @@ class ForecastTaskCollectorHorizonBasisTest {
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
                 MIN_PREFETCH_RATIO, 0, BST_PRE_MIDNIGHT,
-                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache());
+                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache(),
+                new com.gregochr.goldenhour.service.RecentCloudCache(),
+                new com.gregochr.goldenhour.service.RecentAirQualityCache(BST_PRE_MIDNIGHT,
+                        org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));
         lenient().when(freshnessResolver.maxAgeFor(any())).thenReturn(Duration.ofHours(6));
         lenient().when(freshnessResolver.maxAgeFor(anyInt(), any())).thenReturn(Duration.ofHours(6));
     }
@@ -245,7 +249,7 @@ class ForecastTaskCollectorHorizonBasisTest {
                 .thenReturn(EvaluationModel.SONNET);
         lenient().when(modelSelectionService.getActiveModel(RunType.BATCH_FAR_TERM))
                 .thenReturn(EvaluationModel.HAIKU);
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any()))
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any()))
                 .thenReturn(Map.of(OpenMeteoService.coordKey(loc.getLat(), loc.getLon()),
                         new WeatherExtractionResult(null, new OpenMeteoForecastResponse(),
                                 new OpenMeteoAirQualityResponse())));

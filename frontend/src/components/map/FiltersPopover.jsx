@@ -50,7 +50,7 @@ import FiltersRows from './FiltersRows.jsx';
  */
 export default function FiltersPopover({
   open, onOpenChange, activeCount, onClearAll,
-  chipHidden = false, restoreFallback = null, doorLens = null,
+  chipHidden = false, restoreFallback = null, doorLens = null, eventType,
   ...rows
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
@@ -110,6 +110,7 @@ export default function FiltersPopover({
   const panelBody = (
     <FiltersRows
       {...rows}
+      eventType={eventType}
       ramp={ramp}
       doorLens={doorLens}
       onClearDoorLens={clearDoorLens}
@@ -156,9 +157,11 @@ export { DRIVE_TIME_TIERS } from '../../utils/driveTimeTiers.js';
 
 FiltersPopover.propTypes = {
   open: PropTypes.bool.isRequired,
+  eventType: PropTypes.string,
   onOpenChange: PropTypes.func.isRequired,
   minStars: PropTypes.number.isRequired,
   onSelectMinStars: PropTypes.func.isRequired,
+  words: PropTypes.bool,
   activeTypeFilters: PropTypes.instanceOf(Set).isRequired,
   onToggleType: PropTypes.func.isRequired,
   subjectChips: PropTypes.arrayOf(PropTypes.array).isRequired,
@@ -189,9 +192,6 @@ FiltersPopover.propTypes = {
   isAuroraMode: PropTypes.bool,
   isAstroMode: PropTypes.bool,
   showAdminRow: PropTypes.bool,
-  showStandDown: PropTypes.bool,
-  onToggleStandDown: PropTypes.func,
-  hasStandDown: PropTypes.bool,
   showUnrated: PropTypes.bool,
   onToggleUnrated: PropTypes.func,
   hasUnrated: PropTypes.bool,

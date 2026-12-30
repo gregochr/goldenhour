@@ -5,8 +5,6 @@ import {
 import {
   act, cleanup, fireEvent, render, screen,
 } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 /** `ShellAskDocks` (shell-app-split-plan.md W10): the docked column, Ask's or the guide's. */
 const dockChild = vi.hoisted(() => ({ props: null, guide: null, mode: 'draw' }));
@@ -26,6 +24,7 @@ vi.mock('../components/guide/GuideDock.jsx', () => ({
 import { ASK_DOCK_ID } from '../components/ask/askIds.js';
 import { ASK_DOCK_CONTEXT } from '../utils/shellTables.js';
 import ShellAskDocks from '../components/shell/ShellAskDocks.jsx';
+import { readAppCss } from './appCss.js';
 
 const askContent = { askViewSpec: { view: 'plan', label: 'This week' }, askPickActions: vi.fn(), askPlanActions: {} };
 const inputRef = { current: null };
@@ -123,7 +122,7 @@ describe('ShellAskDocks', () => {
 });
 
 describe('the dock that replaces its fallback', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
   it('has no width-in of its own', () => {
     expect(css).toMatch(/\.wf-ask-dock\[data-held\]\s*\{\s*animation:\s*none;\s*\}/);

@@ -41,7 +41,7 @@
 
 import { drawGeoOn } from './heatFieldDraw.js';
 import { coverageOf } from './heatFieldContours.js';
-import { paintStandDownLayer, paintUnknownLayer } from './heatFieldMasks.js';
+import { paintUnknownLayer } from './heatFieldMasks.js';
 
 // Re-exported so the ported surface is unchanged and every existing caller — the strip, the row
 // map, the tests — imports exactly what it always did. The definitions moved to `heatGeometry.js`
@@ -90,30 +90,6 @@ export function paintUnknown(ctx, w, h, unrated, rated, opts) {
 }
 
 /**
- * Paints the stand-down hatch around the places a window stood down for the weather, UNDER the
- * field and ABOVE the plate (big-seas plan F3; docs/design/big-seas/README.md "Stand-down hatch").
- *
- * <p>The same projection-independent signature as {@link paintUnknown} (points already in CSS px,
- * no Leaflet {@code map}), so the Map and the Plan tab's d3 hosts share it. It differs in the
- * texture (a {@link STAND_FILL} veil, then the {@link STAND_RULE} lines), in taking the disc radius
- * from {@code opts.standRadius} (the stood places' reach, not the field's), and in nothing else:
- * the mask is {@link unknownMask} with the stood places in place of the unrated ones, so a rated
- * place's colour wins where the two overlap, and the clip is the same soft land path.
- *
- * @param {CanvasRenderingContext2D} ctx target context, drawing in CSS px
- * @param {number} w surface width in CSS px
- * @param {number} h surface height in CSS px
- * @param {Array<{x: number, y: number, rid: *}>} stood stood places, in CSS px
- * @param {Array<{x: number, y: number, rid: *}>} rated rated places, in CSS px
- * @param {object} [opts] what {@link paintUnknown} takes, plus {@code standRadius} (the disc
- *        radius in px; absent, the field's {@code radius})
- * @returns {boolean} whether anything was drawn
- */
-export function paintStandDown(ctx, w, h, stood, rated, opts) {
-  return paintStandDownLayer({ ctx, w, h }, stood, rated, opts);
-}
-
-/**
  * Gaussian coverage of a set of places over a grid: per cell, {@code 1 - exp(-sum / 1.15)} of the
  * places' weights (the field's own clamp), the same lattice and cut-off as {@link unknownMask}.
  * {@code opts.focus} multiplies every other region's weight by 1e-4, as the field's colour does.
@@ -145,12 +121,10 @@ export function coverageGrid(points, w, h, radius, gp, focus) {
  *        everything {@link field} takes. `unrated` is the "not rated yet" places
  *        ({@code unratedPointsFor}'s shape): the ground around them is hatched, under the field and
  *        over the plate, so colour wins where a rated place is near — absent, nothing is drawn.
- *        `stood` (with `standRadius`, the disc radius in px) does the same for the weather-stood
- *        places ({@link paintStandDown}), painted straight after the unrated hatch.
- *        `stoodField` (same shape) blends those places into the colour at {@link STOOD_FIELD_SCORE}
- *        and nowhere else: never the rated mask, so the hatches are unchanged.
- *        `beyond` ({@code {points, unrated?, stood?, stoodField?}}, same shapes) is the faded layer of the
- *        places beyond the drive tier: its hatches ({@link REACH_FADE} opacity) go under the within
+ *        `stoodField` (same shape) blends the weather-ruled-out places into the colour at
+ *        {@link STOOD_FIELD_SCORE}, and the unrated hatch yields to them as it does to rated places.
+ *        `beyond` ({@code {points, unrated?, stoodField?}}, same shapes) is the faded layer of the
+ *        places beyond the drive tier: its hatch ({@link REACH_FADE} opacity) goes under the within
  *        hatches and its field (alpha x {@link REACH_FADE}, {@link REACH_DESAT}, no bloom) under the
  *        within field; the within lists are then the within places only. Absent, nothing changes.
  *        `hatch` rules {@link hatchPlate}'s no-data texture over the plate;

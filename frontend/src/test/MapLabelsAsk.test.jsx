@@ -31,8 +31,9 @@ const PICK = (rank, over = {}) => ({
   shortWindow: 'Sat AM',
   rating: 4,
   verdict: 'WORTH_IT',
-  label: `Pick ${rank}, Whitby, Sat AM, 4 stars, Saturday sunrise`,
+  label: `Pick ${rank}, Whitby, Sat AM, Worth it, Saturday sunrise`,
   selected: false,
+  eventType: 'SUNSET',
   ...over,
 });
 
@@ -55,17 +56,18 @@ describe('a pick chip — built from the pick\'s own window', () => {
     expect(chip).toHaveTextContent('1');
     expect(chip).toHaveTextContent('Whitby');
     expect(chip).toHaveTextContent('Sat AM');
-    // The PICK window's 4★, not the active window's 2★ the spot itself carries.
-    expect(chip).toHaveTextContent('4★');
-    expect(chip).not.toHaveTextContent('2★');
+    // The PICK window's 4, not the active window's 2 the spot itself carries: a mark, and no star figure.
+    expect(chip).toHaveAttribute('data-rating', '4');
+    expect(chip.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'worth-it');
+    expect(chip.textContent).not.toContain('★');
   });
 
-  it('names itself for a screen reader the way the card does: "Pick 1, Whitby, Sat AM, 4 stars, Saturday sunrise"', async () => {
+  it('names itself for a screen reader the way the card does: "Pick 1, Whitby, Sat AM, Worth it, Saturday sunrise"', async () => {
     h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1) }] });
 
-    expect(screen.getByRole('button', { name: 'Pick 1, Whitby, Sat AM, 4 stars, Saturday sunrise' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pick 1, Whitby, Sat AM, Worth it, Saturday sunrise' })).toBeInTheDocument();
   });
 
   it('⚠️ carries no tide glyph, no tide attribute and no tooltip, even on a coastal spot with a served tide fact', async () => {
@@ -89,20 +91,53 @@ describe('a pick chip — built from the pick\'s own window', () => {
     expect(chips()[0].querySelector('[data-testid="map-label-chip-tide"]')).not.toBeNull();
   });
 
-  it('colours the rating by the pick window\'s verdict tier, not the ramp', async () => {
+  it.each([[5, 'standout'], [4, 'worth-it'], [3, 'maybe'], [2, 'poor']])(
+    'marks a %i with its own shape, one fixed colour per word, and prints no figure',
+    async (rating, mark) => {
+      h.measure(60, 14);
+      currentMap = makeMap();
+      await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating }) }] });
+
+      const drawn = chips()[0].querySelector('.wf-rmark');
+      expect(drawn).toHaveAttribute('data-mark', mark);
+      expect(drawn.getAttribute('style')).toBeNull();
+      expect(chips()[0].querySelector('em')).toBeNull();
+    },
+  );
+
+  it.each([['ASTRO', 'worth-it'], ['AURORA', 'standout']])(
+    'marks a night pick’s 5 by its own kind (%s is %s), and prints no figure',
+    async (eventType, shape) => {
+      h.measure(60, 14);
+      currentMap = makeMap();
+      await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: 5, eventType, shortWindow: 'Sat night' }) }] });
+
+      expect(chips()[0].querySelector('.wf-rmark')).toHaveAttribute('data-mark', shape);
+      expect(chips()[0].querySelector('em')).toBeNull();
+      expect(chips()[0].textContent).not.toContain('★');
+    },
+  );
+
+  // A pick is often on another window than the one the map shows.
+  it.each([
+    ['an aurora pick on a sunset window is green', 'AURORA', 'SUNSET', 'aurora'],
+    ['a sunset pick on an aurora window is not', 'SUNSET', 'AURORA', null],
+  ])('%s', async (_name, pickType, shown, night) => {
     h.measure(60, 14);
     currentMap = makeMap();
-    await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: 2, verdict: 'MAYBE' }) }] });
+    await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { eventType: pickType }) }], eventType: shown });
 
-    expect(chips()[0].querySelector('em')).toHaveAttribute('data-tier', 'MAYBE');
+    expect(chips()[0].querySelector('.wf-rmark').getAttribute('data-night')).toBe(night);
   });
 
   it('draws no rating when the pick\'s slot had none (the card says "Not scored")', async () => {
     h.measure(60, 14);
     currentMap = makeMap();
-    await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: null, verdict: 'AWAITING' }) }] });
+    await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: null }) }] });
 
     expect(chips()[0].querySelector('em')).toBeNull();
+    expect(chips()[0].querySelector('.wf-rmark')).toBeNull();
+    expect(chips()[0]).not.toHaveAttribute('data-rating');
   });
 
   it('marks the chosen pick (aria-current and data-ask-selected)', async () => {
@@ -285,7 +320,7 @@ describe('a place that won more than one pick (a ranking follow-up)', () => {
   const TWO = (over = {}) => PICK(1, {
     ranks: [1, 2],
     selectedRank: null,
-    label: 'Ask picks 1 and 2: Pick 1, Whitby, Saturday sunrise, 4 stars; Pick 2, Whitby, Saturday sunset, 3 stars',
+    label: 'Ask picks 1 and 2: Pick 1, Whitby, Saturday sunrise, Worth it; Pick 2, Whitby, Saturday sunset, Maybe',
     ...over,
   });
 
@@ -349,7 +384,7 @@ describe('a pick chip — label in name (WCAG 2.5.3, axe\'s own rule)', () => {
   it.each([
     ['a rated pick', PICK(1)],
     ['an unrated pick (no star)', PICK(1, { rating: null, verdict: 'AWAITING', label: 'Pick 1, Whitby, Sat AM, Saturday sunrise' })],
-    ['a night pick', PICK(1, { shortWindow: 'Sat night', label: 'Pick 1, Whitby, Sat night, 4 stars, Tonight astro' })],
+    ['a night pick', PICK(1, { eventType: 'ASTRO', shortWindow: 'Sat night', label: 'Pick 1, Whitby, Sat night, Worth it, Tonight astro' })],
     ['a chosen pick', PICK(1, { selected: true })],
     ['a multi-rank pick', PICK(1, {
       ranks: [1, 2],
@@ -366,7 +401,7 @@ describe('a pick chip — label in name (WCAG 2.5.3, axe\'s own rule)', () => {
 
   it('names a multi-rank chip with its ranks, place, window and rating first', () => {
     expect(multiRankLabel({ ranks: [1, 2], shortWindow: 'Sat AM', rating: 5 }, 'Whitby', ['Pick 1, x', 'Pick 2, y']))
-      .toBe('Ask picks 1, 2, Whitby, Sat AM, 5 stars: Pick 1, x; Pick 2, y');
+      .toBe('Ask picks 1, 2, Whitby, Sat AM, Worth it, Standout: Pick 1, x; Pick 2, y');
     expect(multiRankLabel({ ranks: [1, 2], shortWindow: null, rating: null }, 'Whitby', ['a']))
       .toBe('Ask picks 1, 2, Whitby: a');
   });

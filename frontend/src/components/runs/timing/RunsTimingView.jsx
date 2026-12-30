@@ -5,6 +5,7 @@ import SlowerScatter from './SlowerScatter.jsx';
 import SunsetPlanner from './SunsetPlanner.jsx';
 import { Chip, ChipDivider, ChipGroup, ChipRow } from '../../data/Chips.jsx';
 import Segmented from '../../data/Segmented.jsx';
+import StatStrip from '../StatStrip.jsx';
 import { ViewError, ViewSkeleton, ViewStaleNote } from '../RunsViewState.jsx';
 import { costTypeLabel } from '../../../utils/runsCost.js';
 import { isCycleType, typeStyle } from '../../../utils/runsDay.js';
@@ -18,48 +19,19 @@ const MEASURES = [
   { value: 'ready', label: 'Until answers ready' },
 ];
 
-/** One cell of the stat strip: a label, a mono value and a sub-line. */
-function Cell({ label, value, sub = '', valueClass = 'text-ink', className = '', testId }) {
-  return (
-    <div className={`min-w-0 bg-surface px-4 py-3 max-[639px]:px-3 ${className}`} data-testid={testId}>
-      <p className="text-row text-ink-2">{label}</p>
-      <p className={`mt-0.5 tabular-nums text-[20px] leading-tight ${valueClass}`} data-testid={`${testId}-value`}>{value}</p>
-      <p className="mt-0.5 min-h-4 text-row text-ink-2" data-testid={`${testId}-sub`}>{sub}</p>
-    </div>
-  );
-}
-
-Cell.propTypes = {
-  label: PropTypes.string.isRequired,
-  value: PropTypes.string.isRequired,
-  sub: PropTypes.string,
-  valueClass: PropTypes.string,
-  className: PropTypes.string,
-  testId: PropTypes.string.isRequired,
-};
-
-/** The five-cell stat strip: Median, 9 in 10 within, Slowest, Fastest, Runs measured (all served). */
-function StatStrip({ timing }) {
+/** The Timing view's five cells: Median, 9 in 10 within, Slowest, Fastest, Runs measured (all served). */
+function timingCells(timing) {
   const { stats, rangeDays, measure } = timing;
   const dash = (seconds) => (seconds == null ? '—' : formatSeconds(seconds));
   const measured = measure === 'ready' ? 'start to answers ready' : 'run duration';
-  return (
-    <div className="@container">
-      <div
-        className="grid grid-cols-5 gap-px overflow-hidden rounded-ctl border border-line bg-line @max-[700px]:grid-cols-2"
-        data-testid="runs-timing-stats"
-      >
-        <Cell testId="runs-timing-median" label="Median" value={dash(stats.medianSeconds)} sub={stats.count > 0 ? 'half of runs are faster' : ''} />
-        <Cell testId="runs-timing-p90" label="9 in 10 within" value={dash(stats.p90Seconds)} valueClass="text-caution" sub={stats.p90Seconds != null ? '90th percentile' : ''} />
-        <Cell testId="runs-timing-slowest" label="Slowest" value={dash(stats.slowest?.seconds)} sub={stats.slowest ? formatDay(stats.slowest.date) : ''} />
-        <Cell testId="runs-timing-fastest" label="Fastest" value={dash(stats.fastest?.seconds)} sub={stats.fastest ? formatDay(stats.fastest.date) : ''} />
-        <Cell testId="runs-timing-count" className="@max-[700px]:col-span-2" label="Runs measured" value={String(stats.count)} sub={`last ${rangeDays} days · ${measured}`} />
-      </div>
-    </div>
-  );
+  return [
+    { testId: 'runs-timing-median', label: 'Median', value: dash(stats.medianSeconds), sub: stats.count > 0 ? 'half of runs are faster' : '' },
+    { testId: 'runs-timing-p90', label: '9 in 10 within', value: dash(stats.p90Seconds), valueClass: 'text-caution', sub: stats.p90Seconds != null ? '90th percentile' : '' },
+    { testId: 'runs-timing-slowest', label: 'Slowest', value: dash(stats.slowest?.seconds), sub: stats.slowest ? formatDay(stats.slowest.date) : '' },
+    { testId: 'runs-timing-fastest', label: 'Fastest', value: dash(stats.fastest?.seconds), sub: stats.fastest ? formatDay(stats.fastest.date) : '' },
+    { testId: 'runs-timing-count', label: 'Runs measured', value: String(stats.count), sub: `last ${rangeDays} days · ${measured}` },
+  ];
 }
-
-StatStrip.propTypes = { timing: PropTypes.object.isRequired };
 
 /** On the "until answers ready" measure only: how many cycles are left out for want of a linked answers run. */
 function UnlinkedNote({ measure, count = 0 }) {
@@ -140,7 +112,7 @@ export default function RunsTimingView({
     body = (
       <>
         {timing.error && <ViewStaleNote message={timing.error} onRetry={timing.refresh} testId="runs-timing-stale" />}
-        <StatStrip timing={data} />
+        <StatStrip cells={timingCells(data)} testId="runs-timing-stats" />
         <UnlinkedNote measure={measure} count={data.withoutAnswersLink} />
         <DurationHistogram timing={data} />
         <div className="grid grid-cols-2 gap-4 @max-[1000px]:grid-cols-1" data-testid="runs-timing-lower">

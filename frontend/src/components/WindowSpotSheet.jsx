@@ -12,9 +12,11 @@ import {
   browseCountLine,
   browseEmptyLine,
   browseSpots,
+  listedSpots,
   hasRatings,
   isWidened,
   ratingFloorById,
+  floorIdFor,
   spotTypes,
   typeOptionsFor,
 } from '../utils/windowSpotBrowse.js';
@@ -334,11 +336,6 @@ SheetFoot.propTypes = {
  * changes are local, which is precisely how the reach control here has always worked. Nothing in
  * this component reads or writes storage any more.
  *
- * <p>Its option list is one step longer than the bar's — the 5★ step lives here and nowhere else.
- * A floor that usually empties the rendered windows at once is no use on a sticky bar; over one window's
- * whole list "show me only the best" is a real question, and it is a browsing choice that dies with
- * the dialog rather than a stored preference the bar could not then draw a pressed chip for.
- *
  * <h2>The reach control inherits, and says so only when it has moved</h2>
  *
  * <p>{@code Adversarial Review.html} charge c6 ("Reach is stated in three places", Guilty) asks for
@@ -364,8 +361,8 @@ SheetFoot.propTypes = {
  * header omits its star in exactly that case, so the header loses nothing it could have said.
  *
  * <p>It also removes the one thing here that could contradict the card behind it. That card's
- * {@code best N★} is deliberately NOT re-derived from any filtered set (§5c`:913-918`), so a sheet
- * header repeating it above a list its own rating floor had trimmed would print a star no card in
+ * {@code bestRating} is deliberately NOT re-derived from any filtered set (§5c`:913-918`), so a sheet
+ * header printing it above a list its own rating floor had trimmed would state a rating nothing in
  * view could account for.
  *
  * @param {object}   props
@@ -381,15 +378,17 @@ SheetFoot.propTypes = {
  * @param {'modal'|'sheet'} [props.presentation] {@code 'sheet'} hosts the card in a bottom sheet (the Map's phone list)
  * @param {?Set<number>} [props.warnIds] the places inside the warning the Map has picked out (the warning lens, plan
  *        section 16.6): the list then shows "In this warning" first and "Others" after, each in the usual order
+ * @param {boolean}  [props.ratedOnly] lists only rated and ruled-out places, as the Map that opened it does
+ * @param {?Set<string>} [props.ruledOutKeys] the places the Map says the weather ruled out
  */
 export default function WindowSpotSheet({
   card, barTierId, barFloorId, reachLocked = false, typesByName, onClose, onOpenSpot, escapeEnabled = true,
-  presentation = 'modal', warnIds = null,
+  presentation = 'modal', warnIds = null, ratedOnly = false, ruledOutKeys = null,
 }) {
-  const spots = card.allSpots || [];
+  const spots = listedSpots(card, ratedOnly, ruledOutKeys);
   // Inherited from the bar, exactly as the tier below is, and local from there on. Type is the one
   // that starts loose rather than inheriting, because the bar has no type control to inherit from.
-  const [ratingFloorId, setRatingFloorId] = useState(barFloorId);
+  const [ratingFloorId, setRatingFloorId] = useState(() => floorIdFor(barFloorId));
   // The bar's tier — the sheet inherits, which is charge c6's own remedy; a widening is local and dies with the sheet.
   const [tierId, setTierId] = useState(barTierId);
   const [typeId, setTypeId] = useState(ANY_TYPE_ID);
@@ -505,4 +504,6 @@ WindowSpotSheet.propTypes = {
   /** {@code 'sheet'}: hosted in a bottom sheet (the Map's phone list); the default is the centred dialog. */
   presentation: PropTypes.oneOf(['modal', 'sheet']),
   warnIds: PropTypes.instanceOf(Set),
+  ratedOnly: PropTypes.bool,
+  ruledOutKeys: PropTypes.instanceOf(Set),
 };

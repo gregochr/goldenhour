@@ -11,6 +11,7 @@ import com.gregochr.goldenhour.util.PlaceNames;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The pure place and area matching {@code look_up_place} and the named-area filters share: a query as
@@ -18,6 +19,9 @@ import java.util.List;
  * {@link AskTools} keeps delegating shims, because its tests call them there.
  */
 public final class PlaceMatching {
+
+    /** What an unrated place the weather check ruled out says (stood-down-is-poor-plan.md §3 C1). */
+    static final String RULED_OUT_REASON = "Poor: ruled out by the weather, so not rated.";
 
     private PlaceMatching() {
     }
@@ -62,11 +66,33 @@ public final class PlaceMatching {
                                     ? "ruled out by the weather." : "not scored.");
             case CANOPY -> "A woodland canopy rating: how good the light under the trees is, not the sky.";
             case NEIGHBOUR_OUTLIER ->
-                    "Its rating is out of line with the places beside it, so PhotoCast doubts that star and is not "
+                    "Its rating is out of line with the places beside it, so PhotoCast doubts that rating and is not "
                             + "suggesting it.";
             case THIN_SAMPLE -> "Too few places in this region were rated to recommend one.";
             case BELOW_GAME_ON, PICK -> null;
         };
+    }
+
+    /**
+     * Adds one row's reason to the reasons given per status. The reasons are keyed by status, so the text that
+     * says a place was ruled out by the weather stands only while every unrated row it covers was.
+     *
+     * @param reasons   the reasons so far, keyed by status name
+     * @param status    the row's status
+     * @param region    the row's region
+     * @param ruledOut  whether the weather check ruled this row's place out
+     */
+    static void addStatusReason(Map<String, String> reasons, PlaceStatus status, AskSnapshot.Region region,
+            boolean ruledOut) {
+        boolean weather = status == PlaceStatus.UNRATED && ruledOut;
+        String reason = weather ? RULED_OUT_REASON : statusReason(status, region);
+        if (reason == null) {
+            return;
+        }
+        String held = reasons.get(status.name());
+        if (held == null || (RULED_OUT_REASON.equals(held) && !weather)) {
+            reasons.put(status.name(), reason);
+        }
     }
 
     /**

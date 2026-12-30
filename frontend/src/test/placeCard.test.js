@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   bestCellId, buildPlaceCells, cellText, conditionsLine, forecastStamp, mergeTopics, placeRows, skyHeadline,
-  starBreakdown, unratedWordFor, verdictWhen, windowState,
+  hasProWords, scoresClash, tideReason, unratedFaceOf, unratedWordFor, verdictWhen, windowState,
 } from '../utils/placeCard.js';
 
 const solar = (date, eventType, extra = {}) => ({
@@ -44,6 +44,7 @@ describe('windowState', () => {
   it('rounds a fractional rating and words each state for its cell', () => {
     expect(windowState({ rating: 3.6 }).rating).toBe(4);
     expect(cellText({ state: 'rating', rating: 1 })).toEqual({ text: '1★', spoken: '1 star' });
+    expect(cellText({ state: 'rating', rating: 5 }, true)).toEqual({ spoken: 'Worth it, Standout' });
     expect(cellText({ state: 'comfort', word: 'Comfort only' })).toEqual({ text: '—', spoken: 'comfort only' });
     expect(cellText({ state: 'outside', word: 'Outside your sub-regions' }).text).toBe('—');
     expect(cellText({ state: 'loading', word: 'Loading…' })).toEqual({ text: '…', spoken: 'loading' });
@@ -90,7 +91,9 @@ describe('placeRows and the cells', () => {
       travelRanges: [],
       ratingFor: () => 5,
     });
-    expect(cells.map((c) => c.text)).toEqual(['2★', '3★', '5★']);
+    // The astro night in the middle draws a mark too (night-words-plan.md N1).
+    expect(cells.map((c) => c.text)).toEqual([undefined, undefined, undefined]);
+    expect(cells.map((c) => c.spoken)).toEqual(['Poor', 'Maybe', 'Worth it, Standout']);
     expect(cells.map((c) => c.best)).toEqual([false, false, true]);
   });
 
@@ -114,7 +117,7 @@ describe('placeRows and the cells', () => {
     const cells = buildPlaceCells({
       ...base, location, event: rows[0], current: windowState({ rating: 2 }), scoresKnown: true, travelRanges: [],
     });
-    expect(cells.at(-1).text).toBe('4★');
+    expect(cells.at(-1).spoken).toBe('Worth it');
   });
 
   it('reads "…" until the scores land, and a past row is known by its own forecast row', () => {
@@ -127,7 +130,7 @@ describe('placeRows and the cells', () => {
       scoresKnown: false,
       travelRanges: [],
     });
-    expect(cells.map((c) => c.text)).toEqual(['Not scored', '…', '2★']);
+    expect(cells.map((c) => c.spoken)).toEqual(['not scored', 'loading', 'Poor']);
   });
 });
 
@@ -143,45 +146,52 @@ describe('bestCellId', () => {
   });
 });
 
-describe('starBreakdown', () => {
-  const fact = (over) => ({
-    skyRating: 4, slotRating: 5, aligned: true, onTheLight: true, ...over,
-    // The index serves `good` beside `aligned`; a case that sets only `aligned` means both.
-    good: over && 'good' in over ? over.good : (over && 'aligned' in over ? over.aligned : true),
+describe('scoresClash', () => {
+  // Red Sky: Strong from 72, Weak under 55. Golden Hour: Strong from 74, Weak under 55.
+  it.each([
+    ['Poor with a Strong Red Sky', 2, 72, 20, true],
+    ['Poor with a Strong Golden Hour', 1, 20, 74, true],
+    ['Poor with neither Strong', 2, 71, 73, false],
+    ['Poor with no scores', 2, null, null, false],
+    ['Worth it with both Weak', 4, 54, 54, true],
+    ['Standout with both Weak', 5, 10, 10, true],
+    ['Worth it with one Moderate', 4, 55, 54, false],
+    ['Worth it with one score missing', 4, 20, null, false],
+    ['Maybe, whatever the words', 3, 90, 10, false],
+    ['no rating', null, 90, 90, false],
+  ])('%s', (_, rating, fiery, golden, clash) => {
+    expect(scoresClash({ rating, fiery, golden })).toBe(clash);
   });
-  it('words a lift by whether the water is on the light', () => {
-    expect(starBreakdown({ rating: 5, fact: fact(), coastal: true })).toEqual({ sky: 4, detail: 'tide on the light +1' });
-    expect(starBreakdown({ rating: 5, fact: fact({ onTheLight: null }), coastal: true }).detail)
-      .toBe('the tide it wants +1');
-  });
-  it('words a cost only for a tide served as missing', () => {
-    expect(starBreakdown({
-      rating: 3, fact: fact({ slotRating: 3, aligned: false }), coastal: true,
-    })).toEqual({ sky: 4, detail: 'tide badly timed −1' });
+});
+
+describe('tideReason', () => {
+  const fact = (over) => ({ skyRating: 4, slotRating: 3, good: false, ...over });
+  const say = (over) => tideReason({
+    rating: 3, fact: fact(), coastal: true, ...over,
   });
 
-  it('says nothing for a bluebell place, whose stars the bluebells can move', () => {
-    expect(starBreakdown({
-      rating: 5, fact: fact(), coastal: true, locationType: ['SEASCAPE', 'BLUEBELL'],
-    })).toBeNull();
+  it('gives the tide as the reason when it took the word down', () => {
+    expect(say()).toBe('Maybe · Worth it sky, tide badly timed');
+    expect(say({ rating: 2, fact: fact({ skyRating: 3, slotRating: 2 }) }))
+      .toBe('Poor · Maybe sky, tide badly timed');
   });
 
   it.each([
     ['inland', { coastal: false }],
+    ['a bluebell place, whose stars the bluebells can move', { locationType: ['SEASCAPE', 'BLUEBELL'] }],
     ['no fact', { fact: null }],
     ['no sky score', { fact: fact({ skyRating: null }) }],
     ['a slot a payload apart from the printed star', { fact: fact({ slotRating: 4 }) }],
-    ['a lift from a 3 star sky', { rating: 4, fact: fact({ skyRating: 3, slotRating: 4 }) }],
-    ['a lift with the tide unknown', { fact: fact({ aligned: null }) }],
-    ['a lift with a tide that misses', { fact: fact({ aligned: false }) }],
-    ['a cost with a tide that fits', { rating: 3, fact: fact({ slotRating: 3 }) }],
-    ['two stars apart', { rating: 5, fact: fact({ skyRating: 3 }) }],
+    ['a cost that leaves the word as it was (2 to 1)', { rating: 1, fact: fact({ skyRating: 2, slotRating: 1 }) }],
+    ['a cost that only takes Standout (5 to 4)', { rating: 4, fact: fact({ skyRating: 5, slotRating: 4 }) }],
+    ['a lift', { rating: 5, fact: fact({ slotRating: 5, good: true }) }],
+    ['a tide that fits', { fact: fact({ good: true }) }],
+    ['a tide unknown', { fact: fact({ good: null }) }],
+    ['two stars apart', { fact: fact({ skyRating: 5 }) }],
     ['no change', { rating: 4, fact: fact({ slotRating: 4 }) }],
     ['no rating', { rating: null }],
-  ])('prints nothing for %s', (_, over) => {
-    expect(starBreakdown({
-      rating: 5, fact: fact(), coastal: true, ...over,
-    })).toBeNull();
+  ])('says nothing for %s', (_, over) => {
+    expect(say(over)).toBeNull();
   });
 });
 
@@ -238,5 +248,49 @@ describe('the words around a window', () => {
     );
     expect(merged.entries).toEqual([{ type: 'KING_TIDE', label: 'King tide', detail: 'HW on the light' }]);
     expect(merged.extraMarks.map((m) => m.type)).toEqual(['MIST']);
+  });
+});
+
+describe('hasProWords', () => {
+  it.each([
+    [{ fiery: 80 }, true],
+    [{ golden: 10 }, true],
+    [{ tide: { good: false } }, true],
+    [{ tide: { fitPhrase: 'high water' } }, false],
+    [{}, false],
+  ])('%j: %s', (figures, expected) => {
+    expect(hasProWords({
+      fiery: null, golden: null, tide: null, ...figures,
+    })).toBe(expected);
+  });
+});
+
+describe('unratedFaceOf: a past window with no score row (stood-down-is-poor-plan.md)', () => {
+  const row = { past: true, date: '2026-12-01', eventType: 'SUNRISE' };
+  const withRow = (forecast) => ({ forecastsByDate: new Map([['2026-12-01', { sunrise: forecast }]]) });
+
+  it.each([['HIGH_CLOUD'], ['PRECIPITATION'], ['LOW_VISIBILITY'], ['GENERIC']])(
+    'reads the forecast row\'s %s stand-down as Poor', (triageReason) => {
+      expect(unratedFaceOf(row, withRow({ triageReason }), null, null)).toEqual({ unratedWord: 'Poor', ruledOut: true });
+    },
+  );
+
+  it.each([
+    ['a tide-only reason', { triageReason: 'TIDE_MISALIGNED' }],
+    ['a rated row', { triageReason: 'HIGH_CLOUD', rating: 3 }],
+    ['no reason', { triageReason: null }],
+    ['no forecast row', undefined],
+  ])('reads %s as Not scored', (_, forecast) => {
+    expect(unratedFaceOf(row, withRow(forecast), null, null)).toEqual({ unratedWord: 'Not scored', ruledOut: false });
+  });
+
+  it('does not read the forecast row for a window still to come', () => {
+    const coming = { ...row, past: false };
+    expect(unratedFaceOf(coming, withRow({ triageReason: 'HIGH_CLOUD' }), null, null).ruledOut).toBe(false);
+  });
+
+  it('lets a score row speak over the forecast row', () => {
+    const score = { displayVerdict: 'UNRATED', rating: null, triageReason: null };
+    expect(unratedFaceOf(row, withRow({ triageReason: 'HIGH_CLOUD' }), score, null).ruledOut).toBe(false);
   });
 });

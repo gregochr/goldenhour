@@ -50,7 +50,7 @@ function GridHeader({ columns, gridVars, sort = undefined, onSort = undefined, t
             {column.sortKey != null && onSort ? (
               <button
                 type="button"
-                className={`${HEADER_LABEL} ${tone} cursor-pointer whitespace-nowrap hover:text-ink focus-visible:outline-2 focus-visible:outline-focus`}
+                className={`${HEADER_LABEL} ${tone} cursor-pointer whitespace-nowrap phone:min-h-11 phone:min-w-11 phone:text-left hover:text-ink focus-visible:outline-2 focus-visible:outline-focus`}
                 aria-label={sorted ? `${column.header}, sorted ${sort.dir === 'asc' ? 'ascending' : 'descending'}` : undefined}
                 onClick={() => onSort(column.sortKey)}
                 data-testid={`${testIdPrefix}-sort-${column.sortKey}`}

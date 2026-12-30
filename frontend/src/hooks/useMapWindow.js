@@ -13,6 +13,36 @@ import { EVENT_KIND, HIGH_WATER, isForwardableRow, isNightKind } from '../utils/
  */
 
 /**
+ * The door's window, adopted DURING render. `App` moves `date` in the same batch as the handoff, but `eventType`
+ * used to follow in the door's landing effect (`usePlanDoor`), so the first committed paint was the new date with the
+ * OLD event. Keyed on the nonce, like that effect; `null` to start, so a mount door is adopted (0 and -1 are real
+ * nonces).
+ *
+ * <p>⚠️ Mirrors `applyDoorWindow`'s order: `keepWindow` and `night` adopt nothing, then the named event, else auto.
+ * Event, override flag and kept night go TOGETHER: the event alone would let `useLiveOnlyNight` run in the door's
+ * commit with a stale override flag and queue AURORA after the landing. The effect still runs and writes the same
+ * values. No ref is written here, and the render pass that sets state is discarded by React before it commits.
+ *
+ * @param {object} args the handoff, the auto event, the stored event and the three setters
+ * @returns {string} the event for this render
+ */
+function useDoorWindowAdoption({
+  planHandoff, autoEventType, storedEvent, setEventType, setLocalNightDate, setUserHasOverriddenEvent,
+}) {
+  const [seenDoor, setSeenDoor] = useState(null);
+  const nonce = planHandoff?.nonce ?? null;
+  if (nonce === seenDoor) return storedEvent;
+  setSeenDoor(nonce);
+  if (!planHandoff || planHandoff.keepWindow || planHandoff.night) return storedEvent;
+  const next = planHandoff.eventType || autoEventType;
+  setLocalNightDate(null);
+  setUserHasOverriddenEvent(Boolean(planHandoff.eventType));
+  if (!next) return storedEvent;
+  setEventType(next);
+  return next;
+}
+
+/**
  * The window as state, with the night kept here when `App` would refuse its date.
  *
  * @param {object} args
@@ -20,11 +50,15 @@ import { EVENT_KIND, HIGH_WATER, isForwardableRow, isNightKind } from '../utils/
  * @param {?string} [args.date] the date `App` holds
  * @param {?number} [args.dateChoice] how many times something has chosen `App`'s date; with none, every move is a choice
  * @param {boolean} [args.isLite] a Lite reader, who is never told the night in progress: the calendar answers
+ * @param {?object} [args.planHandoff] the door's handoff, whose window is adopted here, during render
+ * @param {?string} [args.autoEventType] the forecast's own event, for a door that names none
  * @returns {object} the event, the kept night, their setters, the forwarding ref and the night on screen
  */
-export function useMapWindowState({ locations, date, dateChoice = null, isLite = false }) {
+export function useMapWindowState({
+  locations, date, dateChoice = null, isLite = false, planHandoff = null, autoEventType = null,
+}) {
   const [userHasOverriddenEvent, setUserHasOverriddenEvent] = useState(false);
-  const [eventType, setEventType] = useState(() => getNextEventType(locations, date));
+  const [storedEvent, setEventType] = useState(() => getNextEventType(locations, date));
   /**
    * The EV-ownership forwarding rule's local half (map-tab-v2-plan.md §3 P6). A night (astro or
    * aurora) EV row `App` would reject cannot be forwarded through `onSelectDate` — one whose date is
@@ -34,6 +68,9 @@ export function useMapWindowState({ locations, date, dateChoice = null, isLite =
    * override cannot survive past the selection that would have superseded it.
    */
   const [localNightDate, setLocalNightDate] = useState(null);
+  const eventType = useDoorWindowAdoption({
+    planHandoff, autoEventType, storedEvent, setEventType, setLocalNightDate, setUserHasOverriddenEvent,
+  });
   /**
    * The date value THIS component itself just asked the parent to adopt via `onSelectDate` —
    * distinguishes "the `date` prop changed because we forwarded a row" from "the `date` prop
@@ -175,7 +212,7 @@ export function useMapWindowResets({
     void (async () => {
       setEventType(land ? next.eventType : fallback);
       // ⚠️ No reader asked for this change, so it leaves what the reader set alone — an owner
-      // decision. The rating floor and the stand-down lens keep their values and their saved
+      // decision. The rating floor keeps its value and its saved
       // copies, and the subject, drive-time and dark-sky filters stand; only the admin "unknown"
       // lens and the kept-local night reset. It used to set the floor to `null` and clear the saved
       // one. `null` meant "no floor" when that was written (a5a23f2e), but since 7618a02c the floor
@@ -380,8 +417,8 @@ export function useMapRowWriters({
    * <p>Filters reset only when the KIND actually changes — the same condition
    * the removed {@code ForecastTypeSelector}'s {@code onChange} reset unconditionally on, since
    * every one of its presses IS a kind change. Stepping between two dates of the same kind (the
-   * old {@code DateStrip}'s entire job) must not silently clear a star floor or the stand-down/
-   * unknown toggles the reader only just set.
+   * old {@code DateStrip}'s entire job) must not silently clear a star floor or the
+   * unknown toggle the reader only just set.
    */
   function selectEvRow(row, options) {
     // The reader's own press: it overtakes any Ask choice made before it.
@@ -412,7 +449,6 @@ export function useMapRowWriters({
     if (typeChanged && !keepFilters) {
       filters.resetMinStars();
       setShowUnrated(false);
-      filters.resetShowStandDown();
     }
     // ⚠️ <b>`App`'s own acceptance rule, stated on the row — never a looser one.</b>
     // `localNightDate` exists for "a row whose date `App` would reject", and `App` rejects a date

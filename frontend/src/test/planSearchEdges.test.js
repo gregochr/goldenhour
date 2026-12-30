@@ -46,7 +46,7 @@ describe('the figure column on a location row', () => {
       locations: [{ id: 5, name: 'Lake View', regionName: 'Lake District' }],
       scoreIndex,
     });
-    expect(rowsOf(groups, 'locations')[0].figure).toEqual({ value: '4★', caption: 'Thursday Sunrise' });
+    expect(rowsOf(groups, 'locations')[0].figure).toEqual({ rating: 4, caption: 'Thursday Sunrise' });
   });
 
   it('has no figure at all when the windows list is null, whatever the index would answer', () => {
@@ -162,5 +162,15 @@ describe('nextSelectable boundaries', () => {
   it('treats an empty slot in the list as selectable rather than failing', () => {
     const list = [{ key: 'a' }, null];
     expect(search.nextSelectable(list, 0, 1)).toBe(1);
+  });
+});
+
+describe('a window with no date', () => {
+  it.each([['SUNRISE', 'sunrise'], ['SUNSET', 'sunset']])('is found by its event (%s)', (targetType, word) => {
+    const windows = [{ key: 'w', label: 'Next one', dow: 'Thu', time: '07:00', targetType }];
+
+    const [group] = search.buildSearchGroups(word, { windows });
+
+    expect(group.rows).toHaveLength(1);
   });
 });

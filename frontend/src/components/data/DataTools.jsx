@@ -12,7 +12,7 @@ import { inputClass } from '../users/userFormClasses.js';
 export function DataTools({ children, testId = undefined }) {
   return (
     <div
-      className="flex flex-wrap items-center gap-2 max-[639px]:flex-col max-[639px]:flex-nowrap max-[639px]:items-stretch"
+      className="flex flex-wrap items-center gap-2 phone:flex-col phone:flex-nowrap phone:items-stretch"
       data-testid={testId}
     >
       {children}
@@ -33,12 +33,12 @@ DataTools.propTypes = { children: PropTypes.node.isRequired, testId: PropTypes.s
  */
 export function DataSearch({ value, onChange, placeholder, testId }) {
   return (
-    <div className="relative w-[280px] max-w-full max-[639px]:w-full">
+    <div className="relative w-[280px] max-w-full phone:w-full">
       <input
         type="search"
         aria-label={placeholder}
         placeholder={placeholder}
-        className={`${inputClass} pr-8 max-[639px]:min-h-11 [&::-webkit-search-cancel-button]:appearance-none`}
+        className={`${inputClass} pr-8 phone:min-h-11 [&::-webkit-search-cancel-button]:appearance-none`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         data-testid={testId}

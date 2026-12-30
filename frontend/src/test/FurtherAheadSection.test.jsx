@@ -81,6 +81,29 @@ describe('the section frame', () => {
   });
 });
 
+describe('the pending floor attribute (index.css keeps the screen-tall floor on it alone)', () => {
+  const floor = () => screen.getByTestId('further-ahead').getAttribute('data-pending');
+
+  it.each([
+    ['idle', 'true'],
+    ['loading', 'true'],
+    ['ready', null],
+    ['error', null],
+  ])('%s: data-pending is %s', (status, expected) => {
+    render(pane({ status, events: status === 'ready' ? FEED : null }));
+    expect(floor()).toBe(expected);
+  });
+
+  it('goes when the feed settles, and stays off when a ready feed is replaced (a background refetch stays ready)', () => {
+    const { rerender } = render(pane({ status: 'loading', events: null }));
+    expect(floor()).toBe('true');
+    rerender(pane({ status: 'ready' }));
+    expect(floor()).toBeNull();
+    rerender(pane({ status: 'ready', events: { ...FEED, entries: [METEOR] } }));
+    expect(floor()).toBeNull();
+  });
+});
+
 describe('what shows in each fetch status', () => {
   it('draws the chips, the since-line, the stale footer and the months once ready', () => {
     const onMarkSeen = vi.fn();

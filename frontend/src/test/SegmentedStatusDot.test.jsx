@@ -34,7 +34,7 @@ describe('Segmented', () => {
 
   it('is 44px tall on a phone', () => {
     render(<Segmented label="Range" options={OPTIONS} value="WEEK" onChange={vi.fn()} testId="range" />);
-    expect(screen.getByTestId('range-today').className).toContain('max-[639px]:min-h-11');
+    expect(screen.getByTestId('range-today').className).toContain('phone:min-h-11');
   });
 });
 

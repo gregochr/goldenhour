@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { readAppCss } from './appCss.js';
 
 /**
  * The big-seas chip's stylesheet contract, asserted against the REAL `index.css` (big-seas plan F2).
@@ -9,7 +8,7 @@ import { describe, it, expect } from 'vitest';
  * forced-colours fallback (a 1px border, and the ring as a 2px outline since box-shadows vanish).
  */
 
-const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const CSS = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The declaration body of the first rule whose selector list STARTS with {@code selector}. */
 function ruleBody(selector, from = 0) {
@@ -63,7 +62,7 @@ describe('the big-seas chip stylesheet', () => {
   });
 
   it('is 10px on a phone, and only there', () => {
-    const phone = mediaBlock('(max-width: 639px)', chipStart);
+    const phone = mediaBlock('(max-width: 639px), (orientation: portrait) and (max-width: 759px)', chipStart);
     expect(phone).toContain(`${CHIP} {`);
     expect(phone).toContain('font-size: 10px');
   });

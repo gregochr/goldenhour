@@ -1,5 +1,5 @@
 import {
-  createContext, useContext, useMemo, useReducer,
+  createContext, useContext, useMemo, useReducer, useState, useCallback,
 } from 'react';
 import PropTypes from 'prop-types';
 import useAskAllowance from '../hooks/useAskAllowance.js';
@@ -49,7 +49,7 @@ import askAvailability from '../utils/askAvailability.js';
  *
  * <h2>Rules this file exists to keep</h2>
  * <ul>
- *   <li><b>A Ready tap makes no request.</b> The answer is already in the list the surface fetched;
+ *   <li><b>A Ready tap asks nothing of Claude.</b> The answer is already in the list the surface fetched;
  *       {@code openReady} only holds the busy line for {@code READY_OPEN_MS}.</li>
  *   <li><b>The allowance is the server's.</b> It is read from {@code GET /api/user/settings/ask}
  *       and replaced by the figure a POST response carries; nothing counts it down here. An answer
@@ -103,7 +103,7 @@ const EMPTY_THREAD = [];
  *           earlier answer back — what a camera fit should key on
  * @property {Array<object>} pickCards {@code answer.picks} joined to the briefing; see askModel
  * @property {?{view: ?string, viewLabel: ?string, windowLabel: ?string, windowId: ?string,
- *           regionIds: Array<number>}} asked the context the question on screen was ASKED in — what
+ *           regionIds: Array<number>, offeredFrom: (Array<object>|undefined)}} asked the context the question on screen was ASKED in — what
  *           was sent, not what the surface says now. A tab switch must not relabel an answer, and
  *           "Try again" re-sends it
  * @property {Array<object>} thread every answered exchange of the session, oldest first, the live answer
@@ -111,6 +111,8 @@ const EMPTY_THREAD = [];
  *           carries to the server
  * @property {Array<object>} history {@code thread} without the answer on screen: the earlier exchanges,
  *           drawn collapsed above the live turn. Empty for a first question
+ * @property {Array<string>} askedQuestions every question answered this session, can't-answers included, so no button
+ *           offers it again; never sent. Emptied by {@code clear()}, started afresh by a thread reset
  * @property {?string} resetReason set while the answer on screen is the first of a thread the server
  *           ended because the forecast moved; cleared by the next question
  * @property {?number} selectedPick the selected card's rank, or null
@@ -149,7 +151,7 @@ const EMPTY_THREAD = [];
  * @property {boolean} isPro PRO_USER or ADMIN
  * @property {function(string, {windowId?: string, regionIds?: Array<number>, view?: string,
  *           viewLabel?: string, windowLabel?: string}=):
- *           Promise<'ignored'|'answered'|'refused'|'failed'|'superseded'>} askTyped resolves with what
+ *           Promise<'ignored'|'duplicate'|'answered'|'refused'|'failed'|'superseded'>} askTyped resolves with what
  *           became of the question, so a field knows whether to keep the text it typed.
  *           {@code viewLabel}/{@code windowLabel} are only what the chips will say about it
  * @property {function(object, object=): void} openReady takes a question from the Ready list; the
@@ -185,6 +187,7 @@ const AskContext = createContext({
   pickCards: EMPTY_CARDS,
   thread: EMPTY_THREAD,
   history: EMPTY_THREAD,
+  askedQuestions: EMPTY_THREAD,
   resetReason: null,
   asked: null,
   selectedPick: null,
@@ -231,20 +234,32 @@ export function AskProvider({ children }) {
   const { mapContext, registerMapContext } = useAskMapContext();
 
   const [conv, dispatch] = useReducer(reduce, INITIAL_CONVERSATION);
+  // The words typed and not yet sent, so closing the sheet or the dock (a phone unfolded) does not lose them. A plain box,
+  // not state: typing must not re-render every consumer.
+  const [draft] = useState(() => {
+    let words = '';
+    return { read: () => words, write: (next) => { words = next; } };
+  });
   const { thread } = conv;
 
   // ⚠️ Call order is effect order: the Ready timer's clean-up, the role clear, then the night fetch.
   // `useAskAllowance` (above) stays first of all: one commit can trigger both an allowance re-read and a
   // night fetch, and the two GETs go out in that order.
   const {
-    send, openReady, clear, serverOff, blocked,
+    send, openReady, clear: clearConversation, serverOff, blocked,
   } = useAskSend({
     dispatch, thread, isPro, refetchAllowance, applyServed,
   });
+  // A lost role takes the unsent words with the conversation: they must never be left for another account.
+  // "New conversation" (`clear` below) leaves them where they are.
+  const forgetAll = useCallback(() => {
+    draft.write('');
+    clearConversation();
+  }, [draft, clearConversation]);
   const {
     removedWindow, askTyped, retry, removeContextWindow, restoreContextWindow,
   } = useAskRequests({
-    isPro, conv, send, clear,
+    isPro, conv, send, clear: forgetAll,
   });
   const {
     pickCards, phase, planPick, selectedPick, selectPick, openPlan, backToAnswer,
@@ -264,6 +279,7 @@ export function AskProvider({ children }) {
     pickCards,
     thread,
     history,
+    askedQuestions: conv.askedQuestions,
     resetReason: conv.resetReason,
     asked: conv.asked,
     selectedPick,
@@ -288,13 +304,14 @@ export function AskProvider({ children }) {
     openPlan,
     backToAnswer,
     registerMapContext,
-    clear,
+    clear: clearConversation,
     retry,
     removeContextWindow,
     restoreContextWindow,
+    draft,
   }), [conv, phase, planPick, pickCards, thread, history, selectedPick, mapContext, removedWindow, allowance,
     typedDisabled, availability, isPro, askTyped, openReady, selectPick, openPlan, backToAnswer,
-    registerMapContext, clear, retry, removeContextWindow, restoreContextWindow]);
+    registerMapContext, clearConversation, retry, removeContextWindow, restoreContextWindow, draft]);
 
   return <AskContext.Provider value={value}>{children}</AskContext.Provider>;
 }

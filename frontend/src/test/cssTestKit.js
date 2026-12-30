@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
+import { readAppCss } from './appCss.js';
 
 /**
  * Shared helpers for the tests that read `getComputedStyle` against slices of the REAL `index.css`.
@@ -14,12 +14,14 @@ import { expect } from 'vitest';
  * `tokenColor()` gives the value a rule must resolve to when it picked the right token.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-/** A stylesheet's text (index.css by default) with comments stripped: they carry both braces and class names. */
-export function readCssNoComments(path = CSS_PATH) {
-  expect(existsSync(path), `${path} not found: run vitest from frontend/`).toBe(true);
-  return readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/**
+ * A stylesheet's text with comments stripped (they carry both braces and class names): the app's two sheets as one
+ * ({@code readAppCss}) unless {@code path} names another file.
+ */
+export function readCssNoComments(path) {
+  if (path) expect(existsSync(path), `${path} not found: run vitest from frontend/`).toBe(true);
+  const text = path ? readFileSync(path, 'utf8') : readAppCss();
+  return text.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
 /** The body of every top-level `@theme ... { }` block in `css`, brace-aware. */

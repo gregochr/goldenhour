@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Proves V231 against a real Postgres: {@code snow_state} exists with its plain unique key on
+ * Proves V231 (and V244's added column) against a real Postgres: {@code snow_state} exists with its plain unique key on
  * (point_key, evaluation_date, event_type) and a date index, takes nullable readings, has no foreign key or CHECK,
  * and the {@code snow_state_refresh} job is seeded as an ACTIVE UTC CRON three times a day.
  *
@@ -40,10 +40,14 @@ class SnowStateMigrationTest {
     }
 
     private void migrate() {
+        migrate("231");
+    }
+
+    private void migrate(String target) {
         Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
-                .target("231")
+                .target(target)
                 .load()
                 .migrate();
     }
@@ -85,6 +89,34 @@ class SnowStateMigrationTest {
                 rs.getDouble("snow_water_mm");
                 assertThat(rs.wasNull()).isTrue();
                 rs.getInt("low_cloud_pct");
+                assertThat(rs.wasNull()).isTrue();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("V244 adds a nullable double snow_water_now_mm and leaves rows written before it unknown")
+    void addsSnowWaterNow() throws SQLException {
+        migrate("243");
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            st.executeUpdate("INSERT INTO snow_state (point_key, evaluation_date, event_type, computed_at) "
+                    + "VALUES ('loc:1', DATE '2026-11-25', 'SUNRISE', NOW())");
+        }
+
+        migrate("244");
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT data_type, is_nullable, column_default "
+                    + "FROM information_schema.columns WHERE table_name = 'snow_state' "
+                    + "AND column_name = 'snow_water_now_mm'")) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getString("data_type")).isEqualTo("double precision");
+                assertThat(rs.getString("is_nullable")).isEqualTo("YES");
+                assertThat(rs.getString("column_default")).isNull();
+            }
+            try (ResultSet rs = st.executeQuery("SELECT snow_water_now_mm FROM snow_state")) {
+                assertThat(rs.next()).isTrue();
+                rs.getDouble(1);
                 assertThat(rs.wasNull()).isTrue();
             }
         }

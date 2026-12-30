@@ -70,7 +70,7 @@ export const emptyBriefingContext = () => ({
   heatStripCards: [], heatSpots: [], heatPointSets: new Map(), regionSeries: new Map(),
   todayStr: '2026-08-14', tomorrowStr: '2026-08-15', reachLens: reachLens(),
   ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' }, floorId: 'any', minRating: null,
+    floor: { id: 'any', min: null, label: 'Any' }, floorId: 'any', minRating: null,
     selectFloor: vi.fn(),
   },
   homePlace: null, origin: null, setOrigin: vi.fn(), regions: [],

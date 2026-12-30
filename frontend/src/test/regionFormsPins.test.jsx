@@ -92,12 +92,12 @@ describe('the region forms as they are drawn', () => {
   it('keeps the form, footer and button classes', () => {
     form('rename');
     expect(panel('rename').querySelector('[data-panel-edit-form]').className)
-      .toBe('flex flex-col gap-4 px-[18px] py-4 max-[639px]:px-4');
+      .toBe('flex flex-col gap-4 px-[18px] py-4 phone:px-4');
     const cancel = byId('region-form-cancel');
-    expect(cancel.parentElement.className).toBe('flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4');
+    expect(cancel.parentElement.className).toBe('flex items-center justify-end gap-3 px-[18px] py-3 phone:px-4');
     expect(cancel.className).not.toContain('disabled:opacity-50');
     expect(byId('save-region-btn').className).toBe(
-      'btn-primary max-[639px]:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on',
+      'btn-primary phone:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on',
     );
     expect(byId('save-region-btn')).toHaveTextContent('Save');
     expect(cancel).toHaveTextContent('Cancel');

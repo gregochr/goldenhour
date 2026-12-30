@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
 import { pinnedNow, pinnedUkToday } from './pinned-clock.js';
+import { verdictWord } from '../../../utils/verdictWord.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../../../utils/verdictWords.js';
 
 /**
  * The smoke suite's shared fixture (docs/engineering/engineering-gaps-plan.md, Phases 2 and 3a.1).
@@ -28,7 +30,7 @@ const PNG_1X1 = Buffer.from(
   'base64',
 );
 
-const TURNSTILE_STUB = `window.turnstile = {
+export const TURNSTILE_STUB = `window.turnstile = {
   render: function (el, o) { o.callback('e2e-token'); return 'w1'; },
   remove: function () {},
 };`;
@@ -173,8 +175,19 @@ export const test = base.extend({
 // Helpers shared by the seeded journeys
 // ---------------------------------------------------------------------------------------------------------
 
-/** A chip's accessible name is "{name}, {n} star" plus an optional ", ..." clause. Seeded names carry no ", ". */
-export const CHIP_NAME = /^(.+?), (\d) star(?:,|$)/;
+/**
+ * A chip's accessible name is "{name}, {its rating}" plus optional ", ..." clauses: the verdict word on a sunrise or
+ * sunset still to come, "{n} star" on a past window. Seeded names carry no ", ".
+ */
+const CHIP_NAME = new RegExp(`^(.+?), (${Object.values(VERDICT_WORDS).join('|')}|\\d star)(?:,|$)`);
+
+/** The name and the spoken rating in a chip's accessible name; throws, naming the label, where it is not one. */
+export function readChipName(label) {
+  const match = CHIP_NAME.exec(label);
+  if (!match) throw new Error(`Not a map chip's rated name: ${JSON.stringify(label)}`);
+  const [, name, said] = match;
+  return { name, said };
+}
 
 /** A Lite reader's chip for a place outside their picks: "{name}, outside your sub-regions" (no star). */
 export const OUTSIDE_CHIP = /^(.+?), outside your sub-regions$/;
@@ -213,6 +226,28 @@ export async function installDialogDepthObserver(page) {
  */
 export function dialogDepth(page) {
   return page.evaluate(() => ({ ...window.__dialogDepth }));
+}
+
+/**
+ * Waits for the dialog-history engine to settle at `depth` (0 when no layer is left), from `<html data-back-depth>`,
+ * which reads `busy` while anything is outstanding. Call it before `reload`, `goto`, `goBack`, `goForward` or a hash
+ * write, above all after closing a layer: the layer leaves the DOM BEFORE its history entry is stepped off (one
+ * asynchronous `history.go`), and a traversal that starts during a reload cancels it (`net::ERR_ABORTED`).
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {number} depth the number of history entries the open layers should own
+ */
+export async function historySettled(page, depth) {
+  await expect
+    .poll(
+      async () => {
+        const value = await page.evaluate(() => document.documentElement.getAttribute('data-back-depth'));
+        // A page that never registered a layer has no attribute at all: that is idle, depth 0.
+        return value === null && depth === 0 ? '0' : value;
+      },
+      { message: `data-back-depth settles at ${depth}` },
+    )
+    .toBe(String(depth));
 }
 
 /**
@@ -278,6 +313,16 @@ export function starsOf(rows, evId) {
     if (row.rating != null) stars.set(row.locationName, row.rating);
   }
   return stars;
+}
+
+/**
+ * What the place card prints for a sunrise or sunset still to come that the server rated {@code rating}.
+ *
+ * @param {number} rating 1 to 5
+ * @returns {string}
+ */
+export function verdictText(rating) {
+  return rating === 5 ? `${verdictWord(rating)} ${STANDOUT_WORD}` : verdictWord(rating);
 }
 
 /**
@@ -368,9 +413,12 @@ export async function stubGuideFrame(page, hygiene) {
   });
 }
 
-/** The chips a reader can see now (hidden and culled chips stay in the DOM but not in the role tree). */
+/**
+ * The rated chips a reader can see now (hidden and culled chips stay in the DOM but not in the role tree). Scoped to
+ * chips: a "Your places" button under the view is named "{name}, {its word}" too.
+ */
 export function visibleChips(page) {
-  return page.getByRole('button', { name: CHIP_NAME });
+  return page.getByTestId('map-label-chip').and(page.getByRole('button', { name: CHIP_NAME }));
 }
 
 /**
@@ -423,16 +471,17 @@ export async function closeMapView(page) {
 }
 
 /**
- * Every visible chip as `{name, star}`.
+ * Every visible chip as `{name, star, said}`: the star is the chip's `data-rating`, `said` the rating its name speaks.
  *
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<Array<{name: string, star: number}>>}
+ * @returns {Promise<Array<{name: string, star: number, said: string}>>}
  */
 export async function chipStars(page) {
-  const labels = await visibleChips(page).evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
-  return labels.map((label) => {
-    const [, name, star] = CHIP_NAME.exec(label);
-    return { name, star: Number(star) };
+  const chips = await visibleChips(page).evaluateAll((els) => els.map((el) => (
+    [el.getAttribute('aria-label'), el.getAttribute('data-rating')])));
+  return chips.map(([label, rating]) => {
+    const { name, said } = readChipName(label);
+    return { name, star: Number(rating), said };
   });
 }
 

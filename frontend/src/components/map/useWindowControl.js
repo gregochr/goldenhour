@@ -211,7 +211,7 @@ function lineMakesPillOverflow(pillRef) {
  * ⚠️ **The "is better" line shows only if it fits** (map-landing-nocard-plan.md D1, owner 2026-10-25).
  * The control is a constant 504px, so the line is paid for by the pill (432px down to about 245px), and
  * measured in Chromium the verdict word clips on a first window that carries a pick and on a weekday
- * label, at every viewport width; and the frame is not the viewport (`<main>`'s `sm:px-4`, the 1080px
+ * label, at every viewport width; and the frame is not the viewport (`<main>`'s `not-phone:px-4`, the 1080px
  * cap, the Ask dock), so no media query could name the width. The fit is therefore asked of the layout.
  *
  * <p>A ResizeObserver keeps the control's width in state. The key joins window, sentence, width, fonts

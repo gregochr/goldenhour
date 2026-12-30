@@ -68,8 +68,8 @@ describe('MapCallout — the aurora alert level', () => {
   ])('names a served %s level on an aurora window', async (level, word) => {
     await mount({ event: AURORA, auroraAlertLevel: level });
     expect(screen.getByTestId('map-callout-aurora-level')).toHaveTextContent(`Alert level: ${word}`);
-    // The stars are still the headline — the level is a second line, not a replacement.
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★');
+    // The rating's word is still the headline — the level is a second line, not a replacement.
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Worth it');
   });
 
   it('draws nothing when no level is served, or when the value is not one it knows', async () => {

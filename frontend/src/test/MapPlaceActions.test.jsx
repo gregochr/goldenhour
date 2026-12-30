@@ -11,6 +11,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { buildScoreIndex } from '../utils/locationSheet.js';
+import { declared } from './cssRuleKit.js';
 import MapPlaceActions from '../components/map/MapPlaceActions.jsx';
 
 vi.mock('../components/shared/ProUpsell.jsx', () => ({
@@ -52,8 +53,22 @@ function actions(props = {}) {
   );
 }
 
+/** The same place with its drive point named, so its minutes can be measured to it. */
+const WITH_POINT = { ...PLACE, drivePointName: 'Portinscale' };
+
 describe('MapPlaceActions, a live window', () => {
-  it('is one amber go link, "Leave by" over the drive and arrival, opening a new tab safely', () => {
+  it.each([['with a drive', {}], ['with none', { driveMinutes: null }]])(
+    'holds its visible words, whole and in order, in its name (WCAG 2.5.3), %s',
+    (_name, props) => {
+      actions(props);
+      const link = screen.getByTestId('map-callout-go');
+      // Punctuation aside, as a label-in-name check reads it: the two lines must be two words apart.
+      const words = (text) => text.toLowerCase().replace(/[^a-z0-9 ]/g, '');
+      expect(words(link.getAttribute('aria-label')).startsWith(words(link.textContent))).toBe(true);
+    },
+  );
+
+  it('is one amber go link, "Leave by" over the arrival, drive and destination, opening a new tab safely', () => {
     actions();
     const link = screen.getByTestId('map-callout-go');
     expect(link.tagName).toBe('A');
@@ -61,10 +76,35 @@ describe('MapPlaceActions, a live window', () => {
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Leave by 19:02');
-    expect(screen.getByTestId('map-callout-go-sub'))
-      .toHaveTextContent('1h 48min drive, arrive 20:50, 20 min before sunset');
-    // The accessible name carries the visible words and says it leaves the page.
-    expect(link).toHaveAccessibleName(/^Leave by 19:02, 1h 48min drive, arrive 20:50, 20 min before sunset, opens maps in a new tab$/);
+    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('Arrive 20:50, 1h 48min drive to Cat Bells');
+    expect(link).toHaveAccessibleName(
+      'Leave by 19:02, Arrive 20:50, 1h 48min drive to Cat Bells, arriving 20 minutes before sunset. Opens maps in a new tab.',
+    );
+  });
+
+  it('draws one ↗ icon after the words, hidden from a screen reader, and no navigation arrow', () => {
+    actions();
+    const link = screen.getByTestId('map-callout-go');
+    const icons = link.querySelectorAll('svg');
+    expect(icons).toHaveLength(1);
+    expect(icons[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(link.lastElementChild).toBe(icons[0]);
+    expect(icons[0].querySelector('path').getAttribute('d')).not.toContain('12 2 4.5 21');
+  });
+
+  it('gives it a third line beside the Plan button, never none, so only a very long name is cut', () => {
+    expect(declared('.wf-place-go-row .wf-place-go-sub', '-webkit-line-clamp')).toBe('3');
+    expect(declared('.wf-place-go-row .wf-place-go-sub', 'display')).toBeNull();
+    expect(declared('.wf-place-go-row .wf-place-go-sub', 'overflow')).toBeNull();
+  });
+
+  it('draws the parking links\' focus ring inside the link, where the scroller\'s edge cannot cut it', () => {
+    expect(declared('.wf-btn.wf-place-park-link:focus-visible', 'outline-offset')).toBe('-2px');
+  });
+
+  it('clamps the line under the label to two lines', () => {
+    expect(declared('.wf-place-go-sub', '-webkit-line-clamp')).toBe('2');
+    expect(declared('.wf-place-go-sub', 'overflow-wrap')).toBe('anywhere');
   });
 
   it('links to the place\'s own coordinates, and to nothing else: no postcode, no origin', () => {
@@ -75,23 +115,23 @@ describe('MapPlaceActions, a live window', () => {
     expect(href).not.toMatch(/postcode|origin|saddr|home/i);
   });
 
-  it('links to the drive point when the minutes are measured to one', () => {
-    actions({ driveTo: 'Portinscale' });
+  it('links to the drive point the minutes were measured to, and names it', () => {
+    actions({ location: WITH_POINT, driveTo: 'Portinscale' });
     expect(screen.getByTestId('map-callout-go').getAttribute('href')).toContain('destination=54.55,-3.15');
     expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 48min drive to Portinscale');
   });
 
-  it('reads Directions with no measured drive (Pro without drive, and Lite)', () => {
+  it('reads Directions over the destination with no measured drive (Pro without drive, and Lite)', () => {
     actions({ driveMinutes: null });
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Directions');
-    expect(screen.queryByTestId('map-callout-go-sub')).toBeNull();
+    expect(screen.getByTestId('map-callout-go-sub').textContent).toBe('To Cat Bells');
     expect(screen.getByTestId('map-callout-go').getAttribute('href')).toContain('destination=54.57,-3.17');
   });
 
   it('reads Directions on a night window', () => {
     actions({ event: { kind: 'aurora', eventType: 'AURORA', date: TODAY } });
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Directions');
-    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent(/^1h 48min drive$/);
+    expect(screen.getByTestId('map-callout-go-sub').textContent).toBe('1h 48min drive to Cat Bells');
   });
 
   it('reads Directions on the wildlife day card, which has no window', () => {

@@ -1,14 +1,14 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, afterEach,
 } from 'vitest';
 import { blocksText, flattenRules, readCssNoComments } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
+import { PHONE_QUERY } from '../utils/phoneLayout.js';
 
 /**
  * The phone masthead chrome (map-mobile-compact-plan.md C1, README §1–§3 and §6), asserted against the
  * REAL `index.css` with the slicer `mapPhoneChromeCascade.test.jsx` documents — a rule inside
- * `@media (max-width: 639px)` is lifted out with its wrapper stripped, which is "what wins once the
+ * `@media (max-width: 639px), (orientation: portrait) and (max-width: 759px)` is lifted out with its wrapper stripped, which is "what wins once the
  * query matches". jsdom evaluates no media query, so the PHONE slice and the BASE slice (top-level
  * rules only) are injected separately: what the phone changes is the difference, and what desktop
  * keeps is the base alone.
@@ -16,17 +16,16 @@ import { blocksText, flattenRules, readCssNoComments } from './cssTestKit.js';
  * <p>(The phone tab bar's hit-area tests lived here until the tabs went, one-screen-plan.md O3.)
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
 /**
  * Rules whose selector contains any needle, in source order.
  *
  * @param {string[]} needles substrings, any one of which selects a rule
  * @param {'phone'|'base'} arm `base` keeps top-level rules only; `phone` adds the rules of every
- *        `@media (max-width: 639px)` block (wrapper stripped), at their source position
+ *        `@media (max-width: 639px), (orientation: portrait) and (max-width: 759px)` block (wrapper stripped), at their source position
  */
 function rules(needles, arm) {
-  const phone = (header) => arm === 'phone' && header.startsWith('@media') && header.includes('(max-width: 639px)');
+  const phone = (header) => arm === 'phone' && header === `@media ${PHONE_QUERY}`;
   return blocksText(flattenRules(readCssNoComments(), phone)
     .filter((b) => needles.some((n) => b.selector.includes(n))));
 }
@@ -71,7 +70,7 @@ describe('the masthead line (README §1)', () => {
   });
 
   it('has no light-time rules at all: the phone masthead draws no times (screen-spec.md P4)', () => {
-    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toContain('.wf-mast-times');
     expect(css).not.toContain('.wf-mast-time ');
     expect(css).not.toContain('.wf-mast-arrow');
@@ -90,9 +89,14 @@ describe('the masthead line (README §1)', () => {
   });
 
   it('draws the light popover under the row, non-modal, above a transparent catcher', () => {
-    const css = rules(['.wf-today-pop', '.wf-today-catcher'], 'phone');
+    const css = rules(['.wf-today-pop', '.wf-today-catcher', '.wf-today-wrap'], 'phone');
     expect(css).toMatch(/\.wf-today-catcher \{[^}]*position: fixed[^}]*inset: 0/);
-    expect(css).toMatch(/\.wf-today-pop \{[^}]*position: absolute[^}]*top: calc\(100% \+ 6px\)[^}]*width: 250px/);
+    // Bleeds above and below the screen, for a browser that confines a fixed box to the size container around it.
+    expect(css).toMatch(/\.wf-today-catcher::before \{[^}]*position: absolute; inset: -100vh 0/);
+    // Placed against the row (the wrap is not positioned): 2.5px under the 51px row, and never past the screen's edge.
+    expect(css).toMatch(/\.wf-today-wrap \{[^}]*position: static/);
+    expect(css).toMatch(/\.wf-today-pop \{[^}]*position: absolute[^}]*top: calc\(100% \+ 2\.5px\)[^}]*width: 250px/);
+    expect(css).toMatch(/\.wf-today-pop \{[^}]*left: min\(95\.6px, calc\(100% \+ 16px - 250px\)\);[^}]*max-width: 100%/);
   });
 
   it('hides the lens past This week with visibility, at EVERY width, keeping its sticky slot (no display, no spacer)', () => {

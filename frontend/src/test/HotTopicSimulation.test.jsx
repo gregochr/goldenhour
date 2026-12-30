@@ -49,9 +49,9 @@ describe('HotTopicSimulation', () => {
   it('makes the toggle and the checkbox rows 44px tap targets on a phone', async () => {
     getSimulationState.mockResolvedValue(state(true, [true, false, false]));
     render(<HotTopicSimulation />);
-    expect(await screen.findByTestId('simulation-master-toggle')).toHaveClass('max-[639px]:min-h-11');
-    expect(screen.getByTestId('simulation-type-AURORA')).toHaveClass('max-[639px]:min-h-11');
-    expect(screen.getByTestId('simulation-checkbox-AURORA')).toHaveClass('max-[639px]:size-5');
+    expect(await screen.findByTestId('simulation-master-toggle')).toHaveClass('phone:min-h-11');
+    expect(screen.getByTestId('simulation-type-AURORA')).toHaveClass('phone:min-h-11');
+    expect(screen.getByTestId('simulation-checkbox-AURORA')).toHaveClass('phone:size-5');
   });
 
   it('when on, says what is being simulated and shows the tab hint', async () => {

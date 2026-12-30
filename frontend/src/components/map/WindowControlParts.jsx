@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
 import { auroraChipLevel } from '../../utils/auroraChipLevel.js';
-import { rampFor } from '../../utils/scoreRamp.js';
-import { useTheme } from '../../hooks/useTheme.js';
 import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeShort, verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import TopicIcon from './TopicIcon.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
+import BestWord from './BestWord.jsx';
 import { drawsBigSeas, kindClass, kindText, rowTopicIcons, scoreCellKind } from './windowControlModel.js';
 import RowClock from './RowClock.jsx';
 import {
@@ -38,10 +37,10 @@ export const PICK_TEXT = { best: { glyph: '\u25CE', words: 'Best bet' }, also: {
  * {@code ::first-letter} does not work, because these glyphs are symbols rather than letters and the
  * chip renders as an empty bordered box.
  *
- * <p><b>The colours are this arm's own pick channel, not the bundle's.</b> BEST BET is {@code --color-verdict-5}
- * and ALSO GOOD {@code --color-verdict-4} (F3b), the same pair as the Plan matrix's notch label. {@code verdict-4} is
- * also the Maybe word, so the pick is told apart by the medallion's outline, glyph, words and weight (700 vs 600),
- * never by colour alone (map-landing-plan.md §4 #12).
+ * <p><b>The colours are this arm's own pick channel, not the bundle's.</b> BEST BET and ALSO GOOD are both
+ * {@code --color-verdict-5} (golden-labels-plan.md), as on the Plan matrix's notch label. It is also the Worth it word,
+ * so the two picks are told apart by the medallion's outline strength, glyph, words and weight (700 vs 600), never by
+ * colour (map-landing-plan.md §4 #12).
  */
 export function Medallion({ kind }) {
   const pick = kind ? PICK_TEXT[kind] : null;
@@ -64,7 +63,7 @@ Medallion.propTypes = MedallionPropTypes;
  * is the part that yields at phone width.
  *
  * <p>Renders nothing at all when there is no verdict. That covers a night row (§6 Q1: the cell is
- * empty, and nothing is borrowed from the solar vocabulary or synthesised from the night's stars),
+ * empty, and nothing is borrowed from the solar vocabulary or synthesised from the night's ratings),
  * an unscored window, and a date beyond the briefing.
  */
 export function VerdictCell({ verdict, scopeIsArea, ratedCount = null }) {
@@ -102,7 +101,7 @@ function VerdictLine({ verdict, ratedCount }) {
     <>
       {/* ⚠️ `mode="swap"`: "TOO FEW RATED" (91px) clipped the day label at 320–430px and itself at
           640–700px (measured), so the pill swaps to the short form at 811px and below on one media
-          query (`.wf-vw-short` / `.wf-vw-full` in index.css) and the full word stays in the
+          query (`.wf-vw-short` / `.wf-vw-full` in map.css) and the full word stays in the
           accessible name (unrated-verdict-plan.md U2, review F3). From 812px the full word is drawn. */}
       <span className="wf-win-verdict-line">
         <b className="wf-win-verdict-word" data-testid="wf-win-verdict-word"><VerdictWord tier={verdict.tier} mode="swap" /></b>
@@ -229,19 +228,15 @@ function WindowRowMain({ row }) {
 
 WindowRowMain.propTypes = WindowRowMainPropTypes;
 
-/** A window row's score cell: the stars with their swatch, nothing, or the unscored dash. */
+/**
+ * A window row's score cell: the best place's mark and word, nothing, or the unscored dash. Only an upcoming window or
+ * a night draws it (a past one is a {@code PastWindowRow}), so it always speaks words.
+ */
 function WindowRowScore({ row, shaped, verdict = null }) {
-  // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
-  const ramp = rampFor(useTheme());
   const cell = scoreCellKind(row, shaped, verdict);
   return (
     <span className="wf-win-row-score">
-      {cell === 'scored' && (
-        <>
-          <i aria-hidden="true" style={{ background: ramp.hex(row.bestRating) }} />
-          {row.bestRating}&#9733; best
-        </>
-      )}
+      {cell === 'scored' && <BestWord rating={row.bestRating} eventType={row.eventType} />}
       {/* A shaped body (S5a-2) carries no served best star for a window (the server strips it), so a dash
           here would claim "unscored" of a window that HAS a verdict, or of a night: nothing is drawn. The
           High-water row and a solar row with no verdict keep theirs (no verdict is true of them). */}
@@ -252,7 +247,7 @@ function WindowRowScore({ row, shaped, verdict = null }) {
 
 WindowRowScore.propTypes = WindowRowScorePropTypes;
 
-/** One dropdown row — kind chip · label+time · `N★ best` with swatch · topic icons. */
+/** One dropdown row — kind chip · label+time · the best place · topic icons. */
 export function WindowRow({
   row, active, onSelect, ratedCount = null, shaped = false, verdict = null,
   auroraAlertNight = null, auroraAlertLevel = null,

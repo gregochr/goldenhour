@@ -308,6 +308,23 @@ class AskSnapshotBuilderTest {
     }
 
     @Test
+    @DisplayName("a slot is ruled out by the weather only when unrated, triaged and not a wood")
+    void build_ruledOutByWeather() {
+        BriefingRegion region = AskFixtures.region("Coast", true,
+                AskFixtures.slot(1L, "Triaged", null).withReachStamps(false, true),
+                AskFixtures.slot(2L, "Unrated", null),
+                AskFixtures.slot(3L, "Rated", 4).withReachStamps(false, true),
+                AskFixtures.wood(4L, "Wood", null).withReachStamps(false, true));
+        stub(AskFixtures.briefing(List.of(AskFixtures.sunsetDay(TODAY, null, region)), List.of()));
+
+        List<AskSnapshot.Slot> slots = builder.build().orElseThrow().windows().getFirst()
+                .regions().getFirst().slots();
+
+        assertThat(slots).extracting(AskSnapshot.Slot::ruledOutByWeather)
+                .containsExactly(true, false, false, false);
+    }
+
+    @Test
     @DisplayName("tide comes from the window's facts when the slot carries none")
     void build_tideComesFromWindowFactsWhenSlotTideIsNull() {
         BriefingWindow window = AskFixtures.withFacts(

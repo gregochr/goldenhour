@@ -44,6 +44,7 @@ describe('useLocationSheetIndexes values', () => {
     expect(entry).toEqual({
       rating: 4,
       displayVerdict: null,
+      triageReason: null,
       summary: 'Fiery',
       fierySky: null,
       goldenHour: null,

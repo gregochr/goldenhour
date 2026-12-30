@@ -56,7 +56,7 @@ describe('WindowSpotSheet for a shaped body', () => {
   it('keeps the outside places out of "N of M" when a filter hides some of the reader\'s own', () => {
     renderSheet([MINE, MINE_UNRATED, OUT_A, OUT_B]);
     // The rating floor acts on the reader's rated place only: the unrated one and the outside ones fall away.
-    fireEvent.click(within(screen.getByTestId('window-spot-sheet-rating')).getByRole('button', { name: /4/ }));
+    fireEvent.click(within(screen.getByTestId('window-spot-sheet-rating')).getByRole('button', { name: 'Worth it' }));
 
     expect(screen.getByTestId('window-spot-sheet-count').textContent).toMatch(/^1 of 2/);
     expect(screen.getByTestId('window-spot-sheet-count').textContent).not.toMatch(/outside/);

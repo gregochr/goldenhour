@@ -86,7 +86,7 @@ export default function ModelCard({ model, activeTab, isActive, switching, profi
         // Not `disabled`, which drops the focus of the button just pressed (`utils/busyButton.js`); a press on the active
         // model, or while one is saving, is refused by the switch itself (`useModelConfig`).
         aria-disabled={isActive || switching || undefined}
-        className={`w-full py-2 px-3 rounded-lg text-sm font-medium transition-colors max-[639px]:min-h-11 ${
+        className={`w-full py-2 px-3 rounded-lg text-sm font-medium transition-colors phone:min-h-11 ${
           isActive
             ? 'bg-line text-ink-3 cursor-default'
             : 'bg-on hover:bg-on-hover text-on-ink aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-on'

@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import { focusPill } from '../../utils/focusPill.js';
 import { MapBestBetPanel } from './MapBestBetWhy.jsx';
 import MapRegionPanel from './MapRegionPanel.jsx';
 import MapWindowPanel from './MapWindowPanel.jsx';
@@ -53,6 +54,7 @@ function RegionLevel({ activeMapEvent, region }) {
   const locations = buildRegionLocationRows({
     regionName: row.name,
     points: region.points,
+    ruledOut: region.ruledOut,
     driveMap: region.driveMap,
     scoreIndex: region.scoreIndex,
     tideIndex: region.tideIndex,
@@ -88,7 +90,7 @@ function RegionLevel({ activeMapEvent, region }) {
       // and the sheet handoff missed it: `jumpToRegion` ends with `setOpenMapMenu(null)`,
       // so the pressed button goes with the panel and focus falls to `<body>`. Same
       // survivor, same reason.
-      onZoomToRegion={(name) => { region.winPillRef.current?.focus(); region.onJumpToRegion(name); }}
+      onZoomToRegion={(name) => { focusPill(region.winPillRef.current); region.onJumpToRegion(name); }}
       onSelectLocation={region.onSelectLocation}
     />
   );
@@ -170,6 +172,7 @@ const EVENT_ROW = PropTypes.shape({
 const REGION_SHAPE = PropTypes.shape({
   row: PropTypes.shape({ name: PropTypes.string.isRequired }),
   points: PropTypes.array,
+  ruledOut: PropTypes.array,
   driveMap: PropTypes.instanceOf(Map),
   scoreIndex: PropTypes.object,
   tideIndex: PropTypes.object,

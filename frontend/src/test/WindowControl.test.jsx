@@ -11,22 +11,9 @@ import {
   act, render, screen, fireEvent, within,
 } from '@testing-library/react';
 import WindowControl from '../components/map/WindowControl.jsx';
-import { rampFor } from '../utils/scoreRamp.js';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
-// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
-const rampHex = rampFor('dark').hex;
-
-/**
- * jsdom normalises a hex `background` inline style to `rgb(r, g, b)` when read back — the same
- * conversion `MapViewHeat.test.jsx`'s ramp-legend tests already use for exactly this reason.
- */
-function hexToRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-}
+import { readAppCss } from './appCss.js';
+import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 
 function row(overrides = {}) {
   return {
@@ -262,18 +249,31 @@ describe('WindowControl — the dropdown', () => {
     expect(rows[0]).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('states a scored row\'s best rating with a whole-star swatch, coloured to the SAME whole star', () => {
-    // Adversarial review, minor #9: the swatch's own colour was never asserted, only that some
-    // `<i>` existed — a swatch painted the wrong colour (an interpolated pool-mean, say, rather
-    // than the whole-star fill the README's labelled-fill rule requires) would have passed.
+  it('states a scored row\'s best place as a word, its mark carrying no ramp colour', () => {
     renderControl();
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     const rows = screen.getAllByTestId('wf-win-row');
     // EVENTS[1] — SUNSET, bestRating 4, scored.
-    expect(rows[1]).toHaveTextContent('4★ best');
-    const swatch = rows[1].querySelector('i');
-    expect(swatch).toBeTruthy();
-    expect(swatch.style.background).toBe(hexToRgb(rampHex(4)));
+    expect(rows[1]).toHaveTextContent('best Worth it');
+    const mark = rows[1].querySelector('.wf-rmark');
+    expect(mark).toHaveAttribute('data-mark', 'worth-it');
+    // One fixed colour per word, from the stylesheet: no ramp colour inline.
+    expect(mark.getAttribute('style')).toBeNull();
+  });
+
+  it.each([
+    ['ASTRO', 'astro', 4, `best ${VERDICT_WORDS.WORTH_IT}`, 'worth-it'],
+    ['ASTRO', 'astro', 5, `best ${VERDICT_WORDS.WORTH_IT}`, 'worth-it'],
+    ['AURORA', 'aur', 5, `best ${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}`, 'standout'],
+  ])('says a %s night\'s best (case %#) as its mark and word (N1, N10)', (eventType, kind, bestRating, text, mark) => {
+    renderControl({ events: [{ ...EVENTS[1], kind, eventType, bestRating }] });
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+
+    const row = screen.getAllByTestId('wf-win-row')[0];
+    expect(row).toHaveTextContent(text);
+    expect(row).not.toHaveTextContent('★');
+    expect(row.querySelector('.wf-rmark[data-mark]')).toHaveAttribute('data-mark', mark);
+    if (mark === 'worth-it') expect(row).not.toHaveTextContent(STANDOUT_WORD);
   });
 
   it('shows an unscored row with no star figure', () => {
@@ -582,7 +582,7 @@ describe('WindowControl — the verdict cell, medallion and ticks (map-landing-p
     it('names the region alone when it is the only one in its tier', () => {
       renderControl({ verdicts: new Map([[SUNRISE, verdict('WORTH_IT', 'The Lake District')]]) });
 
-      expect(screen.getByTestId('wf-win-verdict')).toHaveTextContent('Worth it');
+      expect(screen.getByTestId('wf-win-verdict')).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
       expect(screen.getByTestId('wf-win-verdict-region')).toHaveTextContent('The Lake District');
     });
 
@@ -654,18 +654,21 @@ describe('WindowControl — the verdict cell, medallion and ticks (map-landing-p
       renderControl({ verdicts: new Map([[SUNRISE, verdict('WORTH_IT', 'The Lakes')]]) });
       const word = screen.getByTestId('wf-win-verdict-word');
       expect(word.children).toHaveLength(0);
-      expect(word).toHaveTextContent(/^Worth it$/);
+      expect(word).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
     });
 
     it('swaps the pair on max-width: 811px in the stylesheet, hides the full word visually only, and gives the pill no hue (F3, F7)', () => {
       // jsdom applies no stylesheet; these are the rules the swap rests on, read as text.
-      const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
       expect(css).toMatch(/\n\.wf-vw-short \{ display: none; \}/);
       const at = css.indexOf('@media (max-width: 811px)');
       expect(at).toBeGreaterThan(-1);
       const block = css.slice(at, css.indexOf('\n}\n', at));
       // Not hidden behind the 389px block any more: the first cut swapped there and left 390 clipping.
-      expect(css.slice(css.indexOf('@media (max-width: 389px)'))).not.toMatch(/wf-vw-/);
+      // Asked of each sheet on its own: in the joined text every `map.css` rule follows `index.css`'s blocks.
+      const phoneBlocks = css.split(/(?=@media \(max-width: 389px\))/);
+      expect(phoneBlocks.length).toBeGreaterThan(1);
+      phoneBlocks.slice(1).forEach((tail) => expect(tail.slice(0, tail.indexOf('\n}\n'))).not.toMatch(/wf-vw-/));
       expect(block).toMatch(/\.wf-vw-short \{ display: inline; \}/);
       const hidden = block.slice(block.indexOf('.wf-win-verdict-word .wf-vw-full'));
       // Visually hidden, NOT display:none — display:none would drop the spoken full word.
@@ -840,8 +843,8 @@ describe('WindowControl — the verdict cell, medallion and ticks (map-landing-p
       );
 
       const name = screen.getByTestId('wf-win-pill').textContent;
-      expect(name).toContain('Also good Worth it');
-      expect(name).toContain('Worth it The Lake District');
+      expect(name).toContain(`Also good ${VERDICT_WORDS.WORTH_IT}`);
+      expect(name).toContain(`${VERDICT_WORDS.WORTH_IT} The Lake District`);
       expect(name).not.toMatch(/[a-z][A-Z]/);
     });
 
@@ -854,7 +857,7 @@ describe('WindowControl — the verdict cell, medallion and ticks (map-landing-p
         verdicts: new Map([[EVENTS[1].id, verdict('MAYBE', 'The Dales')]]),
       });
 
-      expect(screen.getByRole('button', { name: 'Next event, Maybe' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: `Next event, ${VERDICT_WORDS.MAYBE}` })).toBeInTheDocument();
     });
 
     it('says only "Previous event" when the neighbour has no verdict to report', () => {

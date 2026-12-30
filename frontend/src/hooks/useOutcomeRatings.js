@@ -4,7 +4,7 @@ import {
 import { fetchMyRatings, putRating } from '../api/outcomeRatingApi.js';
 import {
   coversDate, entriesFromRows, keepLocalWrites, optimisticMine, rolledBackMine, rowKey, settledSeen, starSeen,
-  storedMine, toggledSet, wasReadDate,
+  stillFailed, storedMine, toggledSet, wasReadDate,
 } from './outcomeRatingsModel.js';
 
 export { rowKey, settledSeen };
@@ -98,12 +98,12 @@ function useRatingRefs(mine, setMine, canRate, rewound) {
  * written, since the read began keeps its local value; a read overtaken by a newer read is dropped.
  *
  * @param {object} range `{rewound, from, to, refresh}`: the range to read, `rewound` suppressing it
- * @param {object} ctx `{refs, commitMine, beginRead, setLoadedRange, setReadFailed}`
+ * @param {object} ctx `{refs, commitMine, beginRead, setLoadedRange, setReadFailed, setFailed, setTagFailed}`
  */
 function useRangeRead({
   rewound, from, to, refresh,
 }, {
-  refs, commitMine, beginRead, setLoadedRange, setReadFailed,
+  refs, commitMine, beginRead, setLoadedRange, setReadFailed, setFailed, setTagFailed,
 }) {
   useEffect(() => {
     if (rewound || !from || !to) return undefined;
@@ -111,13 +111,17 @@ function useRangeRead({
     fetchMyRatings(from, to).then((rows) => {
       if (!settle()) return;
       // A key written since this read began keeps what the writes decided.
-      commitMine(keepLocalWrites(
+      const before = refs.mine.current;
+      const next = keepLocalWrites(
         entriesFromRows(rows),
         refs.touchedAt.current,
         refs.latestWrite.current,
         startedAt,
-        refs.mine.current,
-      ));
+        before,
+      );
+      commitMine(next);
+      setFailed((current) => stillFailed(current, before, next));
+      setTagFailed((current) => stillFailed(current, before, next));
       setLoadedRange({ from, to });
       setReadFailed(false);
     }).catch(() => {
@@ -130,7 +134,8 @@ function useRangeRead({
     });
     return undefined;
     // refs, commitMine and the setters never change identity: listed for the rules, not to re-run.
-  }, [rewound, from, to, refresh, commitMine, refs, beginRead, setLoadedRange, setReadFailed]);
+  }, [rewound, from, to, refresh, commitMine, refs, beginRead, setLoadedRange, setReadFailed, setFailed,
+    setTagFailed]);
 }
 
 /**
@@ -344,7 +349,8 @@ function useRatingWrites(ctx) {
  * <p>{@link rate} writes {@code mine} first, then PUTs. On failure it restores the value the key held
  * before — or deletes the key when there was none — and reports {@code saveError} for that key. The
  * error stays through the retry's own saving and clears on the next success or when
- * {@link clearSaveError} is called (the block's "Change", and its unmount: a re-selection). A response
+ * {@link clearSaveError} is called (the block's "Change"). Closing the card keeps it, so that the reader learns on
+ * reopening that the save failed. A response
  * that has been overtaken (a newer {@code rate} for the same key started after it) is dropped whole,
  * the Ask `send` rule, so a slow answer can never repaint what a later tap decided.
  *
@@ -431,7 +437,7 @@ export function useOutcomeRatings({
     to: isLite ? initial.to : to,
     refresh: isLite ? initial.refreshKey : refreshKey,
   }, {
-    refs, commitMine, beginRead, setLoadedRange, setReadFailed,
+    refs, commitMine, beginRead, setLoadedRange, setReadFailed, setFailed, setTagFailed,
   });
 
   const writeCtx = useMemo(() => ({

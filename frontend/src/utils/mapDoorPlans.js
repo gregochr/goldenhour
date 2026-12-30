@@ -4,10 +4,12 @@
  * frames the camera. Each returns a plain value; MapView applies the writes (state setters, refs, the camera) in the
  * same order the effects always did, so nothing here sets state or touches a ref.
  */
+import { floorLabel } from './ratingFace.js';
 import { clampPadding } from './askCamera.js';
 import { isDarkSkyLocation } from './locationPredicates.js';
 import { EMPTY_POINTS } from './mapViewModel.js';
 import { windowKey } from './windowKeys.js';
+import { filterRankOf } from './standDown.js';
 
 // ── A plan door's lens ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -23,6 +25,16 @@ import { windowKey } from './windowKeys.js';
  * @returns {{types: Set<string>, dark: boolean, applied: object}} the filter values to write and the record
  */
 export function doorLensPlan(door, base) {
+  // Every named place must be seen: no subject chip and no dark-sky filter, both put back when the lens is cleared.
+  if (door.showAll) {
+    return {
+      types: new Set(),
+      dark: false,
+      applied: {
+        active: true, before: base, doorTypes: new Set(), doorDark: base.dark === true,
+      },
+    };
+  }
   const nextDark = door.darkSky === true;
   const nextAction = door.filterAction ?? null;
   return {
@@ -45,6 +57,18 @@ export function doorLensPlan(door, base) {
  */
 export function doorFocusNames(door) {
   return door.focusNames?.length ? new Set(door.focusNames) : null;
+}
+
+/**
+ * Whether the named-spot lens on screen is still that of a door whose places must all be seen.
+ *
+ * @param {?object} door the plan handoff
+ * @param {?Set<string>} lensNames the lens in force
+ * @returns {boolean} true while it is, so the reader's drive tier stands aside
+ */
+export function showsAllNamed(door, lensNames) {
+  if (!door?.showAll || !lensNames) return false;
+  return lensNames.size === door.focusNames.length && door.focusNames.every((name) => lensNames.has(name));
 }
 
 /**
@@ -220,20 +244,6 @@ export function findPickLocation(pick, locations) {
 }
 
 /**
- * Whether the drive-time filter hides a place: a tier is set and the place has no drive time or is beyond it.
- *
- * @param {object} loc the location
- * @param {number} tier the drive-time filter in minutes
- * @param {function(*): ?number} driveMinutesFor the drive-time lookup, asked only when a tier is set
- * @returns {boolean} true when the filter would hide it
- */
-function driveFilterHides(loc, tier, driveMinutesFor) {
-  if (!(tier > 0)) return false;
-  const mins = driveMinutesFor(loc.id);
-  return mins == null || mins > tier;
-}
-
-/**
  * Whether a place lies outside the area the map is framed to: it has a region the heat catalogue holds spots for,
  * and none of the area's spots is in that region.
  *
@@ -250,28 +260,31 @@ export function outsideAreaOf(loc, heatArea, heat) {
 
 /**
  * What a Find pick relaxes so the place is not hidden by the reader's own filters, in the order it is told to the
- * reader: the star floor (only for a place rated below it; a place with no rating is never hidden by the floor), the
+ * reader: the star floor (only for a place rated below it, or one the weather ruled out, which filters as Poor; a place not
+ * rated is never hidden by the floor), the
  * place-type filter, dark sky, the drive-time filter and the My area scope.
  *
  * @param {object} loc the picked place
- * @param {object} ctx {@code rating}, {@code minStars}, {@code activeTypeFilters}, {@code darkSkyFilter},
- *     {@code effectiveDriveTimeFilter}, {@code driveMinutesFor},
+ * @param {object} ctx {@code rating}, {@code ruledOut}, {@code minStars}, {@code words} (the window speaks words), {@code activeTypeFilters}, {@code darkSkyFilter},
+ *     {@code passesDrive} (`useMapReach`'s gate, so a clause is said only for a place the tier really hides),
  *     {@code heatArea} and {@code heat}
  * @returns {{floorTo: ?number, typesToAdd: Array<string>, toggleDark: boolean, driveRelaxed: boolean,
  *     outsideArea: boolean, relaxed: Array<string>}} the writes to make and the clauses to say
  */
 export function findPickRelaxation(loc, ctx) {
-  const { rating, minStars } = ctx;
+  const { minStars } = ctx;
+  // A place the weather ruled out relaxes the floor as a rated Poor one does.
+  const rating = filterRankOf(ctx.rating, ctx.ruledOut);
   const relaxed = [];
   const floorTo = rating != null && rating < minStars ? rating : null;
-  if (floorTo != null) relaxed.push(`the ${minStars}★ floor`);
+  if (floorTo != null) relaxed.push(ctx.words ? `the ${floorLabel(minStars, true)} filter` : `the ${minStars}★ floor`);
   const types = loc.locationType ?? [];
   const typeHidden = ctx.activeTypeFilters.size > 0 && types.length > 0
     && !types.some((t) => ctx.activeTypeFilters.has(t));
   if (typeHidden) relaxed.push('the place-type filter');
   const toggleDark = Boolean(ctx.darkSkyFilter) && !isDarkSkyLocation(loc);
   if (toggleDark) relaxed.push('dark sky');
-  const driveRelaxed = driveFilterHides(loc, ctx.effectiveDriveTimeFilter, ctx.driveMinutesFor);
+  const driveRelaxed = !ctx.passesDrive(loc.id);
   if (driveRelaxed) relaxed.push('the drive-time filter');
   const outsideArea = outsideAreaOf(loc, ctx.heatArea, ctx.heat);
   if (outsideArea) relaxed.push('the My area scope');

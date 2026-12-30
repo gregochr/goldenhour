@@ -106,7 +106,7 @@ export function renderedEventsFromNow(b) {
  * Edits the served briefing: today's sunset becomes a rendered window, and each `windows` entry
  * (`${dayIso(0)}:SUNSET`) merges its fields into that window (its `tide` merges one level down).
  */
-export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {}, quietDays = [], skies = SKY_PLAN, verdicts = {} } = {}) {
+export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {}, quietDays = [], skies = SKY_PLAN, verdicts = {}, bestOn = null } = {}) {
   // Four days (today and three more), as the screen draws a week: the seed carries a fifth.
   b.days = b.days.slice(0, 4);
   b.renderedEvents = renderedEventsFromNow(b);
@@ -165,7 +165,27 @@ export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {},
       }
     }
   }
+  if (bestOn) moveBestPick(b, bestOn);
   return b;
+}
+
+/**
+ * Moves the served Best bet onto the window `dayIndex:TARGET` (its best place), for a shot whose forced verdicts would
+ * otherwise leave the "Best this week" frame on a Poor card.
+ */
+function moveBestPick(b, at) {
+  for (const d of b.days) {
+    for (const e of d.eventSummaries) {
+      if (e.window.pick?.kind === 'BEST') e.window.pick = null;
+      if (`${dayIndex(b, d)}:${e.targetType}` !== at) continue;
+      const places = e.regions.flatMap((r) => r.slots.map((s) => ({ r, s })));
+      const top = places.reduce((x, y) => (y.s.claudeRating > x.s.claudeRating ? y : x));
+      e.window.pick = {
+        kind: 'BEST', regionName: top.r.regionName, locationName: top.s.locationName, locationId: top.s.locationId,
+        averageRating: top.s.claudeRating, headline: 'Colour should build', detail: 'Thin high cloud should catch the colour.',
+      };
+    }
+  }
 }
 
 /** The day's position in the briefing (0 = the first day served), which is how the sky plan names a window. */
@@ -228,4 +248,87 @@ export function auroraStatus() {
 export function auroraLocations() {
   const at = (id, name, lat, lon, stars) => ({ location: { id, name, lat, lon }, stars });
   return [at(4, 'Cheviot Edge', 55.478, -2.145, 4), at(5, 'Simonside Ridge', 55.33, -2.15, 3), at(6, 'Housesteads Crags', 55.01, -2.33, 3)];
+}
+
+// ---- the seeded ratings move with the date (E2eLocalFixtureSeeder rotates them), so a shot that must show a given
+// best place sets that window's stars itself, in every payload the screen reads, and every seeded developer sentence
+// is replaced with one that agrees with its rating. ----
+const SEEDED = /Seeded E2E fixture|Not a forecast|Fixed text so a pick exists/;
+
+/** A plausible write-up for a star rating. */
+const WRITE_UP = {
+  5: 'Clear horizon with thin high cloud, so the colour should build well.',
+  4: 'Good high cloud and a mostly clear horizon, so colour looks likely.',
+  3: 'Some broken cloud could catch the colour, though it may stay muted.',
+  2: 'Cloud may sit across the horizon, so colour looks limited.',
+  1: 'Thick cloud looks likely to keep the sky flat.',
+};
+const HEADLINE = { 5: 'Colour should build', 4: 'Good high cloud', 3: 'Broken cloud', 2: 'Cloud on the horizon', 1: 'Flat, thick cloud' };
+
+const say = (table, text, stars) => (typeof text === 'string' && SEEDED.test(text) ? table[stars] || table[3] : text);
+const displayOf = (stars) => (stars >= 4 ? 'WORTH_IT' : stars === 3 ? 'MAYBE' : 'STAND_DOWN');
+const regionVerdictOf = (stars) => (stars >= 4 ? 'GO' : stars === 3 ? 'MARGINAL' : 'STANDDOWN');
+
+/** The star a window's override gives a place, or null where the window is not overridden. */
+const forcedStar = (force, date, type, name) => force?.[`${date}:${type}`]?.[name] ?? null;
+
+/** `/forecast` and `/briefing/evaluate/scores` rows: forced stars, then readable summaries. */
+export function patchRows(rows, force) {
+  return rows.map((r) => {
+    const star = forcedStar(force, r.date || r.targetDate, r.targetType, r.locationName);
+    const stars = star ?? r.rating;
+    return {
+      ...r,
+      ...(star != null && { rating: star, displayVerdict: displayOf(star) }),
+      summary: say(WRITE_UP, r.summary, stars),
+      headline: say(HEADLINE, r.headline, stars),
+    };
+  });
+}
+
+/** Applies forced stars to a served briefing's slots, regions, windows and picks, and clears seeded developer text. */
+export function patchBriefingRatings(b, force) {
+  for (const d of b.days) {
+    for (const e of d.eventSummaries) {
+      const forced = force?.[`${d.date}:${e.targetType}`];
+      let best = null;
+      for (const r of e.regions) {
+        const stars = [];
+        for (const s of r.slots) {
+          const star = forced?.[s.locationName];
+          if (star != null) Object.assign(s, { claudeRating: star, skyRating: star, displayVerdict: displayOf(star), verdict: regionVerdictOf(star) });
+          s.claudeSummary = say(WRITE_UP, s.claudeSummary, s.claudeRating);
+          s.claudeHeadline = say(HEADLINE, s.claudeHeadline, s.claudeRating);
+          if (s.claudeRating != null) stars.push([s.claudeRating, s]);
+        }
+        if (forced && stars.length) {
+          const max = Math.max(...stars.map(([n]) => n));
+          const mean = stars.reduce((a, [n]) => a + n, 0) / stars.length;
+          Object.assign(r, {
+            bestRating: max, meanRating: Math.round(mean * 10) / 10, displayVerdict: displayOf(Math.round(mean)),
+            verdict: regionVerdictOf(Math.round(mean)), verdictLabel: null, worthItCount: stars.filter(([n]) => n >= 4).length,
+          });
+          const top = stars.find(([n]) => n === max)[1];
+          if (!best || mean > best.mean) best = { mean, region: r, top, max };
+        }
+      }
+      const w = e.window;
+      if (best && w) {
+        Object.assign(w, {
+          bestRating: best.max, verdict: displayOf(best.max), worthItCount: best.region.worthItCount,
+          placeCount: best.region.slots.length,
+          pick: w.pick && {
+            ...w.pick, regionName: best.region.regionName, locationName: best.top.locationName, locationId: best.top.locationId,
+            averageRating: best.mean,
+          },
+        });
+      }
+      const bestStar = w?.bestRating ?? 3;
+      if (w?.pick) {
+        w.pick.headline = say(WRITE_UP, w.pick.headline, bestStar);
+        w.pick.detail = say(WRITE_UP, w.pick.detail, bestStar);
+      }
+    }
+  }
+  return b;
 }

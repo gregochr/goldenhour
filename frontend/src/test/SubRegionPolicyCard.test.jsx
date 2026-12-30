@@ -56,8 +56,8 @@ describe('SubRegionPolicyCard', () => {
   it('makes the limit input and Save 44px tap targets on a phone', async () => {
     render(<SubRegionPolicyCard />);
 
-    expect(await screen.findByLabelText('Picks per Lite reader')).toHaveClass('max-[639px]:min-h-11');
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('max-[639px]:min-h-11');
+    expect(await screen.findByLabelText('Picks per Lite reader')).toHaveClass('phone:min-h-11');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('phone:min-h-11');
   });
 
   it('shows Checking… and keeps Save disabled until the check for the current draft has answered', async () => {

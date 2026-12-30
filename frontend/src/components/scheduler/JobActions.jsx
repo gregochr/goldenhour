@@ -11,8 +11,8 @@ const RUN_NOW_OTHER = 'Runs the job straight away.';
 /** What the confirmation says once the server has accepted the trigger. */
 export const TRIGGERED_TEXT = "Started. It'll appear in Runs in a moment.";
 
-const ROW = 'flex items-start justify-between gap-4 max-[639px]:flex-col max-[639px]:items-stretch max-[639px]:gap-2';
-const BUTTON = 'btn-secondary shrink-0 text-xs disabled:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-default max-[639px]:min-h-11';
+const ROW = 'flex items-start justify-between gap-4 phone:flex-col phone:items-stretch phone:gap-2';
+const BUTTON = 'btn-secondary shrink-0 text-xs disabled:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-default phone:min-h-11';
 
 /**
  * One job's Run now row. It holds no state: whether a call is in flight or confirmed lives in

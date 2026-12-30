@@ -22,6 +22,7 @@ import { withFavourites } from './favouritesKit.jsx';
 import { refuseHiddenFocus } from './refuseHiddenFocus.js';
 import { cssNumber } from './cssTestKit.js';
 import { coverTheFrame } from './coverTheFrame.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 const rampHex = rampFor('dark').hex;
@@ -388,7 +389,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       name: 'Craster', lat: 55.47, lng: -1.59, rid: 'North East', rating: null, gated: true, ...over,
     });
 
-    it('wears a small grey dot and its name, and is named "outside your sub-regions" — never "not rated"', async () => {
+    it('wears a small grey cross and its name, and is named "outside your sub-regions" — never "not rated"', async () => {
       await zoomedIn({ spots: [gatedSpot()] });
 
       const chip = document.querySelector('[data-testid="map-label-chip"]');
@@ -400,9 +401,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       expect(dot).not.toBeNull();
       // The dot is drawn by the stylesheet's token, not an inline colour.
       expect(dot.getAttribute('style')).toBeNull();
-      // Still the solid dot, never the hollow ring that marks an unrated place.
-      expect(dot).toHaveAttribute('data-gated', 'true');
-      expect(dot).not.toHaveAttribute('data-unrated');
+      // The cross, never the hollow ring that marks an unrated place.
+      expect(chip).toHaveAttribute('data-mark', 'outside');
+      expect(dot.tagName.toLowerCase()).toBe('svg');
       expect(chip.querySelector('[data-testid="map-label-chip-unrated"]')).toBeNull();
     });
 
@@ -533,19 +534,23 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       expect(chip).toHaveAttribute('aria-label', 'Bamburgh, 5 star, wants the water lower');
     });
 
-    it('⚠️ a MISS with no served shortfall (a straddling want) draws the PLAIN wave, never a guessed arrow', async () => {
+    it('⚠️ a MISS with no served shortfall (a straddling want) draws an up-and-down arrow, never a guessed direction', async () => {
       await zoomedIn({
         spots: [bamburgh({ tideTier: 'miss', tideShortfall: null })],
       });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip).toHaveAttribute('data-tide', 'miss');
       const glyph = chip.querySelector('[data-testid="map-label-chip-tide"]');
-      expect(glyph).not.toHaveAttribute('data-wide');
-      expect(glyph.querySelectorAll('path')).toHaveLength(1);
+      // Colour alone would part it from the plain wave of a match not timed to the light.
+      expect(glyph).toHaveAttribute('data-wide', 'true');
+      expect(glyph.querySelectorAll('path')).toHaveLength(2);
+      const arrow = glyph.querySelectorAll('path')[1].getAttribute('d');
+      expect(arrow).toContain('M15.4 3.3L17.5 1.2');
+      expect(arrow).toContain('M15.4 4.7L17.5 6.8');
       expect(chip).toHaveAttribute('aria-label', 'Bamburgh, 5 star, wrong water');
     });
 
-    it('the star numeral is drawn on a miss chip — dimming is a container opacity, never a re-colour (§7 check 12)', async () => {
+    it('the star numeral is drawn on a miss chip — a miss never re-colours it (§7 check 12)', async () => {
       await zoomedIn({
         spots: [bamburgh({ rating: 3, tideTier: 'miss' })],
       });
@@ -554,8 +559,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       expect(star).toHaveTextContent('3★');
       // Same assertion `MapLabels.test.jsx`'s own ink test makes for an ordinary chip — the star's
       // colour comes ONLY from the `.wf-maplab-chip-r` CSS rule, never an inline style, on a miss
-      // exactly as on a match: the rule dims the whole `.wf-maplab-chip[data-tide='miss']` box via
-      // CSS `opacity`, so nothing here re-colours the numeral.
+      // exactly as on a match: the tide speaks through its glyph alone.
       expect(star.style.color).toBe('');
       // The swatch half of §7 check 12 — "the swatch's background equals the ramp's for the same
       // rating" — not only the star's ink. A mutation that fell back to the unrated
@@ -613,20 +617,34 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
   });
 
-  it('hover shows the tooltip with name, event, rating+verdict, and region · drive · sky Bortle', async () => {
-    await zoomedIn({ eventLabel: 'Sunset · Tonight 19:58' });
+  it('hover shows the tooltip with name, event, rating+verdict, and region · drive, with no sky class on a sunset', async () => {
+    await zoomedIn({ eventLabel: 'Sunset · Tonight 19:58', eventType: 'SUNSET' });
     const chip = chipWith('Bamburgh');
     fireEvent.pointerEnter(chip, MOUSE);
     const tip = document.querySelector('[data-testid="map-label-tip"]');
     expect(tip).not.toBeNull();
     expect(tip).toHaveTextContent('Bamburgh');
     expect(tip).toHaveTextContent('Sunset · Tonight 19:58');
-    expect(tip).toHaveTextContent('5★ Worth it');
+    expect(tip).toHaveTextContent(`5★ ${VERDICT_WORDS.WORTH_IT}`);
     expect(tip).toHaveTextContent('North East');
     expect(tip).toHaveTextContent('1h 30min');
-    expect(tip).toHaveTextContent('sky 4');
+    expect(tip.textContent).not.toMatch(/sky/i);
     fireEvent.pointerLeave(chip, MOUSE);
     expect(document.querySelector('[data-testid="map-label-tip"]')).toBeNull();
+  });
+
+  it.each(['ASTRO', 'AURORA'])('the tooltip gives the dark-sky class on an %s window', async (eventType) => {
+    await zoomedIn({ eventType });
+    fireEvent.pointerEnter(chipWith('Bamburgh'), MOUSE);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent('North East · 1h 30min · Dark sky 4');
+  });
+
+  it('renders no empty place line when there is nothing to put on it', async () => {
+    await zoomedIn({ spots: [bamburgh({ rid: null, bortleClass: 4 })], eventType: 'SUNSET' });
+    fireEvent.pointerEnter(chipWith('Bamburgh'), MOUSE);
+    const lines = screen.getByTestId('map-label-tip').querySelectorAll('.wf-maplab-tip-s');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toBeEmptyDOMElement();
   });
 
   it('asks an event-label function for the hovered place\'s own line', async () => {
@@ -729,12 +747,13 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('omits the drive segment from the tooltip when this location has no measured drive time', async () => {
-    await zoomedIn();
+    await zoomedIn({ eventType: 'ASTRO' });
     const chip = chipWith('Buttermere');
     fireEvent.pointerEnter(chip, MOUSE);
     const tip = document.querySelector('[data-testid="map-label-tip"]');
     expect(tip.textContent).not.toMatch(/\bmin\b/);
-    expect(tip).toHaveTextContent('sky 3');
+    // The sky class follows the region directly: no drive segment, and no empty one, between them.
+    expect(tip).toHaveTextContent('The Lakes · Dark sky 3');
   });
 
   it('portals the tooltip to the CHROME wrapper, never inside the label pane (map-tab-v2-plan.md §3 P8 review)', async () => {
@@ -914,7 +933,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     const result = await mountPainted({ spots, eventLabel: SAT });
     const chip = screen.getByRole('button', { name: /^Bamburgh, 5 star/ });
     fireEvent.pointerEnter(chip, MOUSE);
-    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ Worth it`);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ ${VERDICT_WORDS.WORTH_IT}`);
     return { result, chip };
   }
 
@@ -933,9 +952,9 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     // is owed.
     expect(screen.getByRole('button', { name: 'Bamburgh, 3 star' })).toBe(chip);
     const tip = screen.getByTestId('map-label-tip');
-    expect(tip).toHaveTextContent(`${SUN} · 3★ Maybe`);
+    expect(tip).toHaveTextContent(`${SUN} · 3★ ${VERDICT_WORDS.MAYBE}`);
     expect(tip).not.toHaveTextContent('5★');
-    expect(tip).not.toHaveTextContent('Worth it');
+    expect(tip).not.toHaveTextContent(VERDICT_WORDS.WORTH_IT);
   });
 
   it('carries no star at all when the new window has none for this place — never the old window\'s', async () => {
@@ -962,7 +981,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
 
     // The card itself is still up — without this, a tooltip that vanished outright would pass the
     // tide assertion below for the wrong reason.
-    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SUN} · 5★ Worth it`);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SUN} · 5★ ${VERDICT_WORDS.WORTH_IT}`);
     expect(screen.queryByTestId('map-label-tip-tide')).toBeNull();
   });
 
@@ -996,7 +1015,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     // A pan settling re-projects every label into a fresh frame and re-runs the placement pass.
     await act(async () => { currentMap.fire('moveend'); });
 
-    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ Worth it`);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   it('stays open through a fresh pool that still carries its location — it is found by name, not by object', async () => {
@@ -1006,7 +1025,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     // `labelSpots` hands over.
     await showWindow(result, SPOTS.map((s) => ({ ...s })), SAT);
 
-    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ Worth it`);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   describe('when the chip leaves the map while its location stays in the pool', () => {
@@ -1026,7 +1045,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
       const result = await mountPainted({ spots: rateCraster(5), eventLabel: SAT });
       const chip = screen.getByRole('button', { name: 'Craster, 5 star' });
       fireEvent.pointerEnter(chip, MOUSE);
-      expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ Worth it`);
+      expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ ${VERDICT_WORDS.WORTH_IT}`);
 
       // Sunday: Craster falls to 1★ below six 3★ neighbours — neither the region's best nor one of
       // the six best in view, so it loses its chip while staying in the pool.
@@ -1060,7 +1079,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
       await mountPainted({ spots: rateCraster(1), eventLabel: SAT });
       const chip = screen.getByRole('button', { name: 'Craster, 1 star' });
       fireEvent.pointerEnter(chip, MOUSE);
-      expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 1★ Poor`);
+      expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 1★ ${VERDICT_WORDS.STAND_DOWN}`);
 
       // A wheel zoom over the chip reaches Leaflet (`disableClickPropagation` stops clicks, not the
       // wheel) and settles at county zoom, where only six of the seven are drawn.
@@ -1483,42 +1502,34 @@ describe('MapLabels — the "you rated this" badge (outcome-rating-plan.md §2 #
   });
 });
 
-describe('MapLabels — a stood-down region\'s label (big-seas plan F3)', () => {
-  const STOOD_REGIONS = [{
-    rid: 'North East',
-    cause: 'rain',
-    points: [{ lat: 55.0, lng: -1.5, rid: 'North East' }, { lat: 55.2, lng: -1.7, rid: 'North East' }],
-  }];
+describe('MapLabels — a wholly ruled-out region keeps its name label (stood-down-is-poor-plan.md C2)', () => {
+  const RULED_OUT = [
+    { name: 'Ruled A', lat: 57.0, lng: -1.5, rid: 'Cheviots', rating: null, ruledOut: true },
+    { name: 'Ruled B', lat: 57.2, lng: -1.7, rid: 'Cheviots', rating: null, ruledOut: true },
+  ];
+  const regionNames = () => [...document.querySelectorAll('[data-testid="map-label-region"]')]
+    .map((r) => r.textContent).sort();
 
-  it('replaces that region\'s ordinary label with its name over "stood down · cause"', async () => {
+  it('names it when no drawn place is left in it, with no second line', async () => {
     h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mountPainted({ standRegions: STOOD_REGIONS });
-    const regions = [...document.querySelectorAll('[data-testid="map-label-region"]')];
-    expect(regions).toHaveLength(2);
-    const stood = regions.find((r) => r.dataset.standdown);
-    expect(stood.dataset.standdown).toBe('rain');
-    expect(stood.querySelector('.wf-maplab-standdown-name')).toHaveTextContent('North East');
-    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('stood down · rain');
-    expect(stood).toHaveAttribute('aria-hidden', 'true');
-    // The other region keeps its ordinary label.
-    const other = regions.find((r) => !r.dataset.standdown);
-    expect(other).toHaveTextContent('The Lakes');
-    expect(other.className).not.toContain('wf-maplab-standdown');
+    await mountPainted({ ruledOutSpots: RULED_OUT });
+    expect(regionNames()).toEqual(['Cheviots', 'North East', 'The Lakes']);
+    expect(document.querySelector('[data-standdown]')).toBeNull();
   });
 
-  it('is absent at or above the region zoom gate, like every region label', async () => {
+  it('counts a place drawn AND ruled out once', async () => {
     h.measure(60, 12);
-    currentMap = makeFullMap({ zoom: 12 });
-    await mountPainted({ standRegions: STOOD_REGIONS });
-    expect(document.querySelectorAll('[data-testid="map-label-region"]')).toHaveLength(0);
+    currentMap = makeFullMap({ zoom: 9 });
+    await mountPainted({ spots: [...SPOTS, RULED_OUT[0]], ruledOutSpots: RULED_OUT });
+    expect(regionNames()).toEqual(['Cheviots', 'North East', 'The Lakes']);
   });
 
-  it('changes nothing without the prop', async () => {
+  it('is absent without the prop', async () => {
     h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
     await mountPainted();
-    expect(document.querySelector('[data-standdown]')).toBeNull();
+    expect(regionNames()).toEqual(['North East', 'The Lakes']);
   });
 });
 
@@ -1609,26 +1620,6 @@ describe('MapLabels — the region labels of a body shaped by the reader\'s pick
     regionsOf().forEach((label) => expect(lineOf(label)).toHaveTextContent('outside your sub-regions'));
   });
 
-  it('lets a stood-down label win: it keeps its two lines and carries no picks line', async () => {
-    h.measure(60, 12);
-    currentMap = makeFullMap({ zoom: 9 });
-    await mountPainted({
-      regionPicks: new Map([['North East', 2], ['The Lakes', 0]]),
-      standRegions: [{
-        rid: 'North East',
-        cause: 'rain',
-        points: [{ lat: 55.0, lng: -1.5, rid: 'North East' }, { lat: 55.2, lng: -1.7, rid: 'North East' }],
-      }],
-    });
-
-    const stood = regionsOf().find((r) => r.dataset.standdown);
-    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('stood down · rain');
-    expect(lineOf(stood)).toBeNull();
-    expect(stood).not.toHaveAttribute('data-picks');
-    // The other region still gets its line.
-    expect(lineOf(nameOf('The Lakes'))).toHaveTextContent('outside your sub-regions');
-  });
-
   it('draws the labels exactly as before without the prop (Pro, Admin, flag off)', async () => {
     h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
@@ -1708,9 +1699,30 @@ describe('MapLabels — Your places marks (find-and-favourites-plan.md F4)', () 
     await zoomedIn({ spots: IDENTIFIED });
     expect(document.querySelector('[data-testid="favourite-mark"]')).toBeNull();
   });
+
+  it('⚠️ planning a place repaints the layer so the wider chip, now ticked, is re-measured', async () => {
+    h.measure(50, 14);
+    currentMap = makeFullMap({ zoom: 13 });
+    const project = vi.spyOn(currentMap, 'latLngToContainerPoint');
+    let view;
+    await act(async () => { view = render(<MapLabels spots={IDENTIFIED} plannedNames={null} />); });
+    await act(async () => { runFrames(); });
+    const before = project.mock.calls.length;
+    await act(async () => { view.rerender(<MapLabels spots={IDENTIFIED} plannedNames={new Set(['Bamburgh'])} />); });
+    await act(async () => { runFrames(); });
+    expect(project.mock.calls.length).toBeGreaterThan(before);
+    expect(chipFor('Bamburgh').querySelector('[data-testid="planned-mark"]')).not.toBeNull();
+    expect(chipFor('Bamburgh').getAttribute('aria-label')).toContain('in your plan');
+    expect(chipFor('Whitby').querySelector('[data-testid="planned-mark"]')).toBeNull();
+    // The same names in a new Set are the same frame.
+    const painted = project.mock.calls.length;
+    await act(async () => { view.rerender(<MapLabels spots={IDENTIFIED} plannedNames={new Set(['Bamburgh'])} />); });
+    await act(async () => { runFrames(); });
+    expect(project.mock.calls.length).toBe(painted);
+  });
 });
 
-describe('MapLabels chip mark — the unrated ring and the gated dot (Fell F3a)', () => {
+describe('MapLabels chip mark — the unrated ring and the gated cross (Fell F3a)', () => {
   const chipFor = (name) => [...document.querySelectorAll('[data-testid="map-label-chip"]')]
     .find((el) => el.textContent.includes(name));
   it('a rating-less place draws a hollow ring, not gated, and its accessible name is the name alone', async () => {
@@ -1722,8 +1734,8 @@ describe('MapLabels chip mark — the unrated ring and the gated dot (Fell F3a)'
     const chip = chipFor('Unrated Point');
     expect(chip).toBeTruthy();
     const ring = chip.querySelector('[data-testid="map-label-chip-unrated"]');
-    expect(ring).toHaveAttribute('data-unrated', 'true');
-    expect(ring).not.toHaveAttribute('data-gated');
+    expect(chip).toHaveAttribute('data-mark', 'unrated');
+    expect(ring.tagName.toLowerCase()).toBe('i');
     expect(chip).not.toHaveAttribute('data-gated', 'true');
     expect(chip).toHaveAttribute('aria-label', 'Unrated Point');
   });

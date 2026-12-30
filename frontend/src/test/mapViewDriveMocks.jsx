@@ -62,13 +62,14 @@ export function SelectingLabels(props) {
 vi.mock('../components/MapHeatLayer.jsx', () => ({
   default: (props) => { kit.heatLayerCalls.push(props); return <div data-testid="map-heat-layer" />; },
 }));
-// The callout is a probe of what `MapView` passes it from `driveMinutesFor` and `driveToFor`.
+// The callout is a probe of what `MapView` passes it from `driveMinutesFor`, `driveToFor` and `walkMinutesFor`.
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: (props) => (
     <div data-testid="probe-callout">
       <span data-testid="probe-callout-name">{props.location?.name ?? ''}</span>
       <span data-testid="probe-callout-drive-minutes">{JSON.stringify(props.driveMinutes)}</span>
       <span data-testid="probe-callout-drive-to">{JSON.stringify(props.driveTo)}</span>
+      <span data-testid="probe-callout-walk">{JSON.stringify(props.walkMinutes)}</span>
     </div>
   ),
 }));

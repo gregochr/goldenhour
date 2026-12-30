@@ -51,6 +51,7 @@ import { act, render, screen } from '@testing-library/react';
 import { focusPastGap } from './pollGap.js';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { clearSwrCache, readSwrCache } from '../utils/swrCache.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /** The provider's poll. Not exported by it; a changed cadence fails the poll tests' call counts. */
 const POLL_INTERVAL_MS = 10 * 60 * 1000;
@@ -247,7 +248,7 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
       .mockReturnValueOnce(focusAnswer.promise);
 
     await mount();
-    expect(briefingShown()).toEqual({ built: `${TODAY}T06:00:00`, verdicts: 'Maybe' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T06:00:00`, verdicts: VERDICT_WORDS.MAYBE });
 
     await poll();
     await refocus();
@@ -256,13 +257,13 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
 
     await land(() => focusAnswer.resolve(briefing('18:00', 'STAND_DOWN')));
     // Control: the newer briefing is applied.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
 
     await land(() => pollAnswer.resolve(briefing('12:00', 'WORTH_IT')));
 
     // Still the newer one. Broken, the withdrawn "Worth it" came back on the card until the next
     // poll or focus — an evening out on a window the forecast had already stood down.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
   });
 
   it('drops an older briefing that lands after a newer one — a lifted "Poor" stays lifted', async () => {
@@ -272,13 +273,13 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
 
     await land(() => later.resolve(briefing('18:00', 'WORTH_IT')));
     // Control: the newer briefing is applied.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Worth it' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.WORTH_IT });
 
     await land(() => earlier.resolve(briefing('12:00', 'STAND_DOWN')));
 
     // Still the newer one. Broken, the card went back to "Poor" — a reader stood down from an
     // evening the forecast had since said was worth it.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Worth it' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.WORTH_IT });
   });
 
   it('never writes a dropped briefing to the SWR cache — the next cold start paints the newer one', async () => {
@@ -314,11 +315,11 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
     const [earlier, later] = await twoRefreshesOut(getDailyBriefing, briefing('06:00', 'MAYBE'));
 
     await land(() => earlier.resolve(briefing('12:00', 'WORTH_IT')));
-    expect(briefingShown()).toEqual({ built: `${TODAY}T12:00:00`, verdicts: 'Worth it' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T12:00:00`, verdicts: VERDICT_WORDS.WORTH_IT });
     expect(cachedBuild()).toBe(`${TODAY}T12:00:00`);
 
     await land(() => later.resolve(briefing('18:00', 'STAND_DOWN')));
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
     expect(cachedBuild()).toBe(`${TODAY}T18:00:00`);
   });
 
@@ -330,12 +331,12 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
 
     await land(() => later.reject(new Error('502 from /api/briefing')));
     // Control: the failure has landed, and nothing on screen or in the cache moved for it.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T06:00:00`, verdicts: 'Maybe' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T06:00:00`, verdicts: VERDICT_WORDS.MAYBE });
     expect(cachedBuild()).toBe(`${TODAY}T06:00:00`);
 
     await land(() => earlier.resolve(briefing('12:00', 'WORTH_IT')));
 
-    expect(briefingShown()).toEqual({ built: `${TODAY}T12:00:00`, verdicts: 'Worth it' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T12:00:00`, verdicts: VERDICT_WORDS.WORTH_IT });
     expect(cachedBuild()).toBe(`${TODAY}T12:00:00`);
   });
 
@@ -347,12 +348,12 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
 
     await land(() => later.resolve(null));
     // Control: the null has landed, and — as before this fix — it blanked nothing and cached nothing.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T06:00:00`, verdicts: 'Maybe' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T06:00:00`, verdicts: VERDICT_WORDS.MAYBE });
     expect(cachedBuild()).toBe(`${TODAY}T06:00:00`);
 
     await land(() => earlier.resolve(briefing('12:00', 'WORTH_IT')));
 
-    expect(briefingShown()).toEqual({ built: `${TODAY}T12:00:00`, verdicts: 'Worth it' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T12:00:00`, verdicts: VERDICT_WORDS.WORTH_IT });
     expect(cachedBuild()).toBe(`${TODAY}T12:00:00`);
   });
 
@@ -366,11 +367,11 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
 
     await land(() => later.resolve(briefing('18:00', 'STAND_DOWN')));
     // Control: the newer serve is applied.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
 
     await land(() => earlier.resolve(briefing('18:00', 'WORTH_IT')));
 
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
   });
 
   it('applies a newer briefing while a still newer request is out — the mark follows what was applied', async () => {
@@ -396,14 +397,14 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
 
     await land(() => oldest.resolve(briefing('12:00', 'WORTH_IT')));
     // Control: the oldest answer is still newer than the mount's, so it is applied.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T12:00:00`, verdicts: 'Worth it' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T12:00:00`, verdicts: VERDICT_WORDS.WORTH_IT });
 
     await land(() => middle.resolve(briefing('15:00', 'STAND_DOWN')));
-    expect(briefingShown()).toEqual({ built: `${TODAY}T15:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T15:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
     expect(cachedBuild()).toBe(`${TODAY}T15:00:00`);
 
     await land(() => newest.reject(new Error('502 from /api/briefing')));
-    expect(briefingShown()).toEqual({ built: `${TODAY}T15:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T15:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
     expect(cachedBuild()).toBe(`${TODAY}T15:00:00`);
   });
 
@@ -422,14 +423,14 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
     await land(() => failing.reject(new Error('Network Error')));
 
     // Still the briefing it had, in both places.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T06:00:00`, verdicts: 'Worth it' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T06:00:00`, verdicts: VERDICT_WORDS.WORTH_IT });
     expect(cachedBuild()).toBe(`${TODAY}T06:00:00`);
 
     // Control, settled through the same helper: the next answer still lands and applies. Without
     // it this test could not tell a swallowed failure from a helper that never let the failure land.
     await refocus();
     await land(() => next.resolve(briefing('18:00', 'STAND_DOWN')));
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
     expect(cachedBuild()).toBe(`${TODAY}T18:00:00`);
   });
 
@@ -451,12 +452,12 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
 
     await land(() => secondRun.resolve(briefing('18:00', 'STAND_DOWN')));
     // Control: the second run's answer is applied and cached.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
     expect(cachedBuild()).toBe(`${TODAY}T18:00:00`);
 
     await land(() => firstRun.resolve(briefing('12:00', 'WORTH_IT')));
 
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
     expect(cachedBuild()).toBe(`${TODAY}T18:00:00`);
   });
 
@@ -480,7 +481,7 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
 
     // Control: it landed, and as the newest answer it was applied to the page — which `logout`
     // unmounts a moment later, so that costs nothing.
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Poor' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.STAND_DOWN });
     // But it belongs to the session that just ended, so it is never written back.
     expect(cachedBuild()).toBe('none');
   });
@@ -674,7 +675,7 @@ describe('WindowFirstBriefingProvider — the briefing and the ratings are order
 
     await land(() => briefingAnswer.resolve(briefing('18:00', 'WORTH_IT')));
 
-    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: 'Worth it' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T18:00:00`, verdicts: VERDICT_WORDS.WORTH_IT });
     expect(cachedBuild()).toBe(`${TODAY}T18:00:00`);
   });
 });
@@ -695,7 +696,7 @@ describe('WindowFirstBriefingProvider — the briefing and the ratings are asked
     expect(ratingsShown()).toEqual(expected(row(3)));
 
     await land(() => briefingAnswer.resolve(briefing('06:00', 'MAYBE')));
-    expect(briefingShown()).toEqual({ built: `${TODAY}T06:00:00`, verdicts: 'Maybe' });
+    expect(briefingShown()).toEqual({ built: `${TODAY}T06:00:00`, verdicts: VERDICT_WORDS.MAYBE });
   });
 });
 

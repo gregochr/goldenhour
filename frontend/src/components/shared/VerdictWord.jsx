@@ -19,7 +19,7 @@ import { VERDICT_LABEL, VERDICT_LABEL_SHORT } from '../../utils/windowFirstCards
  *       track, the peek sheet's 78px flex-none cell): the short form is always the drawn one and
  *       the full word is visually hidden ({@code sr-only}).</li>
  *   <li>{@code "swap"} — the cell only runs short below a width (the window pill at 811px and
- *       below): both spans render and {@code index.css} swaps them on {@code max-width: 811px}
+ *       below): both spans render and {@code map.css} swaps them on {@code max-width: 811px}
  *       ({@code .wf-vw-short} / {@code .wf-vw-full}), so there is no script and no measurement.</li>
  * </ul>
  *

@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { auroraRampGradientCss } from '../utils/auroraRamp.js';
 import { ruleBodies } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The aurora banner's stylesheet, read as text. jsdom applies no stylesheet, so a component test
@@ -11,7 +12,7 @@ import { ruleBodies } from './cssTestKit.js';
  * how it looks is a browser check (docs/engineering/aurora-banner-plan.md §8).
  */
 const SRC = resolve(process.cwd(), 'src');
-const css = readFileSync(join(SRC, 'index.css'), 'utf8');
+const css = readAppCss();
 const startAt = css.indexOf('Aurora alert banner (docs/engineering/aurora-banner-plan.md B1)');
 // The banner's block, header comment to its end marker (the Ask block after it has tests that slice
 // to the end of the file, so this block sits before it): comments stripped, so prose that names a
@@ -105,7 +106,11 @@ describe('the aurora banner stylesheet', () => {
 
     it('never clips the edge: a clip-path would clip its own glow, which was the B1 defect', () => {
       expect(ruleBody('.wf-aurora-strip::after')).not.toMatch(/clip-path/);
-      expect(block).not.toMatch(/clip-path/);
+      // The one clip in the block hides a word from sight; it is on no plate or edge.
+      const clipping = [...block.matchAll(/([^{}]+)\{[^{}]*clip-path[^{}]*\}/g)].map((m) => m[1].trim());
+      expect(clipping).toEqual([
+        '.wf-aurora-strip-l2 .wf-aurora-rating:not(.wf-aurora-rating-poor) .wf-aurora-word',
+      ]);
     });
 
     it('stretches the ramp back across the whole strip, once, so a narrower edge is not a squeezed gradient', () => {
@@ -162,11 +167,22 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(name, 'min-width', '0')).toBe(true);
       expect(declares(name, 'overflow', 'hidden')).toBe(true);
       expect(declares(name, 'text-overflow', 'ellipsis')).toBe(true);
-      expect(ruleBody('.wf-aurora-strip-l2-best > .wf-aurora-stars')).toContain('flex: none');
+      expect(ruleBody('.wf-aurora-strip-l2-best > .wf-aurora-rating')).toContain('flex: none');
     });
 
-    it('sets the best site\'s stars in the severity ink', () => {
-      expect(ruleBody('.wf-aurora-stars')).toContain('color: var(--acc-ink)');
+    it('draws the mark alone where the strip is too narrow for name and word, and keeps the word spoken (N6)', () => {
+      expect(declares(ruleBody('.wf-aurora-strip-text'), 'container', 'wf-aurorastrip / inline-size')).toBe(true);
+      const css = readAppCss();
+      const narrow = css.slice(css.indexOf('@container wf-aurorastrip (max-width: 19em)'));
+      expect(narrow).toMatch(
+        /\.wf-aurora-rating:not\(\.wf-aurora-rating-poor\) \.wf-aurora-word \{[^}]*position: absolute;[^}]*width: 1px;/,
+      );
+      // Hidden from sight only: `display: none` would take the word from a screen reader too.
+      expect(narrow.slice(0, narrow.indexOf('@container wf-aurorastrip (max-width: 11em)'))).not.toContain('display');
+    });
+
+    it('sets the best site\'s word in the severity ink, never a ramp colour', () => {
+      expect(ruleBody('.wf-aurora-rating')).toContain('color: var(--acc-ink)');
     });
   });
 
@@ -300,7 +316,7 @@ describe('the aurora banner stylesheet', () => {
     });
 
     it('widens the strip only inside a 640px-and-up media query, so the phone strip is unchanged', () => {
-      const wide = /@media \(min-width: 640px\)\s*\{\s*\.wf-aurora-strip:not\(\.wf-aurora-strip--lite\)\s*\{([^{}]*)\}\s*\}/.exec(block);
+      const wide = /@media \(min-width: 760px\), \(min-width: 640px\) and \(orientation: landscape\)\s*\{\s*\.wf-aurora-strip:not\(\.wf-aurora-strip--lite\)\s*\{([^{}]*)\}\s*\}/.exec(block);
       // Not the Lite banner's strip, which is out of scope for the collapse.
       expect(wide).not.toBeNull();
       expect(declares(wide[1], 'padding', '0 8px 0 16px')).toBe(true);

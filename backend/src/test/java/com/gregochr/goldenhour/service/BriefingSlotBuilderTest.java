@@ -19,6 +19,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -1148,6 +1150,69 @@ class BriefingSlotBuilderTest {
             response.getHourly().setCloudCoverMid(new ArrayList<>(java.util.Collections.nCopies(hours, mid)));
             response.getHourly().setCloudCoverHigh(new ArrayList<>(java.util.Collections.nCopies(hours, high)));
             return response;
+        }
+
+        /** 72 hours from {@code firstDay}; each value is its hour's day of month plus the offset given. */
+        private OpenMeteoForecastResponse dayStamped(LocalDate firstDay, int low, int mid, int high) {
+            LocalDateTime start = firstDay.atStartOfDay();
+            List<LocalDateTime> hours = java.util.stream.IntStream.range(0, 72)
+                    .mapToObj(start::plusHours).toList();
+            OpenMeteoForecastResponse response = new OpenMeteoForecastResponse();
+            OpenMeteoForecastResponse.Hourly hourly = new OpenMeteoForecastResponse.Hourly();
+            hourly.setTime(hours.stream().map(LocalDateTime::toString).toList());
+            hourly.setCloudCoverLow(hours.stream().map(h -> h.getDayOfMonth() + low).toList());
+            hourly.setCloudCoverMid(hours.stream().map(h -> h.getDayOfMonth() + mid).toList());
+            hourly.setCloudCoverHigh(hours.stream().map(h -> h.getDayOfMonth() + high).toList());
+            response.setHourly(hourly);
+            return response;
+        }
+
+        /** A location forecast whose 48 hours start on {@code firstDay}. */
+        private OpenMeteoForecastResponse forecastFrom(LocalDate firstDay) {
+            OpenMeteoForecastResponse forecast = buildForecastResponse();
+            forecast.getHourly().setTime(java.util.stream.IntStream.range(0, 48)
+                    .mapToObj(i -> firstDay.atStartOfDay().plusHours(i).toString()).toList());
+            return forecast;
+        }
+
+        private BriefingSlot slotWithHorizonsFrom(LocalDate horizonStart) {
+            LocationEntity loc = inlandLoc();
+            when(solarService.sunsetUtc(eq(54.8), eq(-1.6), eq(SOLAR_TIME.toLocalDate())))
+                    .thenReturn(SOLAR_TIME);
+            when(locationService.isCoastal(loc)).thenReturn(false);
+            return slotBuilder.buildSlot(
+                    new BriefingSlotBuilder.LocationWeather(loc,
+                            forecastFrom(SOLAR_TIME.toLocalDate().minusDays(1))),
+                    SOLAR_TIME.toLocalDate(), TargetType.SUNSET,
+                    dayStamped(horizonStart, 0, 1, 2), dayStamped(horizonStart, 0, 30, 40), null);
+        }
+
+        @ParameterizedTest(name = "horizon starting {0} days from the location forecast's first day")
+        @ValueSource(ints = {-1, 0, 1})
+        @DisplayName("horizon and anti-sun layers are read at the event's hour, whatever day each response starts")
+        void horizonReadByTime(int startOffsetDays) {
+            // The location forecast starts on the 24th; the event is on the 25th.
+            LocalDate forecastStart = SOLAR_TIME.toLocalDate().minusDays(1);
+
+            BriefingSlot slot = slotWithHorizonsFrom(forecastStart.plusDays(startOffsetDays));
+
+            assertThat(slot.weather().sunSideLowCloudPercent()).isEqualTo(25);
+            assertThat(slot.weather().sunSideMidCloudPercent()).isEqualTo(26);
+            assertThat(slot.weather().sunSideHighCloudPercent()).isEqualTo(27);
+            assertThat(slot.weather().antiSunSideMidCloudPercent()).isEqualTo(55);
+            assertThat(slot.weather().antiSunSideHighCloudPercent()).isEqualTo(65);
+        }
+
+        @Test
+        @DisplayName("horizon responses that do not reach back to the event's hour give no horizon reading")
+        void horizonWithoutTheHour_isAbsent() {
+            BriefingSlot slot = slotWithHorizonsFrom(SOLAR_TIME.toLocalDate().plusDays(1));
+
+            assertThat(slot.weather().sunSideLowCloudPercent()).isNull();
+            assertThat(slot.weather().sunSideMidCloudPercent()).isNull();
+            assertThat(slot.weather().sunSideHighCloudPercent()).isNull();
+            assertThat(slot.weather().antiSunSideMidCloudPercent()).isNull();
+            assertThat(slot.weather().antiSunSideHighCloudPercent()).isNull();
         }
 
         @Test

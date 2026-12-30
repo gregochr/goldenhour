@@ -14,6 +14,11 @@ import {
   DERWENTWATER, emptyBriefingContext, noHomeSettings, seedAuth, solarRows, stubAppData,
 } from './appFixtures.js';
 import { fetchForecasts } from '../api/forecastApi.js';
+import { fetchTripPlans } from '../api/tripPlanApi.js';
+
+vi.mock('../api/tripPlanApi.js', () => ({
+  fetchTripPlans: vi.fn(() => Promise.resolve({ plans: [] })), setTripPlanPlace: vi.fn(), fetchTripPlanUpdate: vi.fn(),
+}));
 
 /**
  * The rewind at the app root (`RewindGate` in `App.jsx`): the pill, who sees it, what a change
@@ -60,6 +65,15 @@ describe('App — the admin rewind', () => {
     act(() => setRewind(null));
     localStorage.clear();
     vi.restoreAllMocks();
+  });
+
+  it('asks for the reader\'s plans when live, and never while rewound', async () => {
+    setRewind(REWIND_TO);
+    renderApp('ADMIN');
+    await mapOffered();
+    expect(fetchTripPlans).not.toHaveBeenCalled();
+    act(() => setRewind(null));
+    await waitFor(() => expect(fetchTripPlans).toHaveBeenCalled());
   });
 
   it('live, there is no pill', async () => {

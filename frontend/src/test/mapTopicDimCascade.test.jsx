@@ -1,33 +1,33 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
 import { sliceRuleList } from './cssTestKit.js';
+import { hexToken, tokenValue } from './themeCss.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * What the topic dim does to a chip or a pin, asserted against the REAL `index.css`
  * (hot-topics-by-day-plan §3 M1 "Dim"; the technique and its limits are `askMapCascade.test.jsx`'s).
  *
  * <p>The dim is a specificity question in three places: it must NOT override Ask's .25 fade, it must
- * beat the coastal-miss .72, and it must not touch a big-seas chip, an Ask pick or the selected
+ * dim a coastal miss like any other chip, and it must not touch a big-seas chip, an Ask pick or the selected
  * place. jsdom resolves specificity and source order; it does not match {@code :hover} or
  * {@code :focus-visible} or lay anything out, so the hover/focus restores are pinned as exclusions in
  * the selector rather than by a hover jsdom cannot make.
  */
 
-const INDEX_CSS = resolve(process.cwd(), 'src/index.css');
 
 let style;
 beforeAll(() => {
   const rules = [
-    ...sliceRuleList('wf-maplab-chip'), ...sliceRuleList('wf-maplab-pick'),
+    ...sliceRuleList((selector) => /wf-maplab-chip|wf-maplab-pick|wf-plabel/.test(selector)),
     ...sliceRuleList('wf-topics'), ...sliceRuleList('wf-tch'), ...sliceRuleList('wf-topic-alone'),
     ...sliceRuleList('wf-map-chrome-tl'), ...sliceRuleList('wf-win-control'), ...sliceRuleList('wf-big-seas'),
   ].join('\n');
   expect(rules).toContain('data-topic-selected');
   style = document.createElement('style');
-  style.textContent = rules;
+  // jsdom drops a `var()` colour from the computed style, so each colour token is written out as its value.
+  style.textContent = rules.replace(/var\(--color-([a-z0-9-]+)\)/g, (all, name) => tokenValue(name));
   document.head.appendChild(style);
 });
 afterAll(() => style.remove());
@@ -49,6 +49,11 @@ function mark(tag, className, attrs = {}, { selectedTopic = true } = {}) {
   return el;
 }
 const opacityOf = (el) => getComputedStyle(el).opacity;
+const rgb = (name) => {
+  const probe = document.createElement('i');
+  probe.style.color = hexToken(name);
+  return probe.style.color;
+};
 
 describe.each([['chip', 'wf-maplab-chip']])('an ordinary %s', (_, className) => {
   it('steps back to .5 while a topic is selected, and not otherwise', () => {
@@ -56,8 +61,9 @@ describe.each([['chip', 'wf-maplab-chip']])('an ordinary %s', (_, className) => 
     expect(opacityOf(mark('button', className, {}, { selectedTopic: false }))).not.toBe('0.5');
   });
 
-  it('⚠️ a tide MISS dims to .5 as well - the dim beats the .72', () => {
-    expect(opacityOf(mark('button', className, { 'data-tide': 'miss' }, { selectedTopic: false }))).toBe('0.72');
+  it('a tide MISS is not dimmed on its own, and dims to .5 like any other', () => {
+    expect(opacityOf(mark('button', className, { 'data-tide': 'miss' }, { selectedTopic: false })))
+      .toBe(opacityOf(mark('button', className, {}, { selectedTopic: false })));
     expect(opacityOf(mark('button', className, { 'data-tide': 'miss' }))).toBe('0.5');
   });
 
@@ -124,7 +130,7 @@ describe('the chips row', () => {
   });
 
   it('the phone column is a 36px round icon button, and nothing hides a "where" text any more', () => {
-    const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     const column = sliceRuleList('.wf-topics--column .wf-tch').filter((r) => r.startsWith('.wf-topics--column .wf-tch '));
     expect(column.join('\n')).toMatch(/width:\s*36px/);
     expect(column.join('\n')).toMatch(/border-radius:\s*50%/);
@@ -132,7 +138,7 @@ describe('the chips row', () => {
   });
 
   it('keeps a real outline on the selected chip in forced colours', () => {
-    const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toMatch(/@media \(forced-colors: active\) \{\s*\.wf-tch\[aria-pressed='true'\] \{ outline: 2px solid Highlight; \}/);
   });
 });
@@ -171,12 +177,29 @@ describe('hit-testing in the top-left chrome group', () => {
   });
 });
 
-describe('a stood-down place label', () => {
-  const STOOD = 'wf-maplab-chip wf-maplab-stood';
+describe('a quiet name under the dim (golden-labels-plan.md)', () => {
+  it.each(['poor', 'unrated', 'outside'])('%s takes the stronger name colour, so it reads no worse', (kind) => {
+    const dimmed = mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': kind });
+    const plain = mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': kind }, { selectedTopic: false });
 
-  it('steps back with the other chips while a topic is selected, and is kept by the same exclusions', () => {
-    expect(opacityOf(mark('button', STOOD))).toBe('0.5');
-    expect(opacityOf(mark('button', STOOD, { 'data-ask': 'fade' }))).toBe('0.25');
-    expect(opacityOf(mark('button', STOOD, { 'data-selected': 'true' }))).not.toBe('0.5');
+    expect(getComputedStyle(dimmed).color).toBe(rgb('rate-name-maybe'));
+    expect(getComputedStyle(plain).color).toBe(rgb('rate-name-poor'));
+  });
+});
+
+describe('a Worth it under the dim', () => {
+  const worth = (attrs, options) => mark('button', 'wf-maplab-chip wf-plabel', { 'data-mark': 'worth-it', ...attrs }, options);
+  const plate = (el) => getComputedStyle(el).backgroundColor;
+
+  it('takes the page colour as its plate, so its name is no less readable for the dim', () => {
+    expect(plate(worth())).toBe(rgb('bg'));
+    expect(plate(worth({}, { selectedTopic: false }))).toBe(rgb('rate-tint-worth'));
+  });
+
+  it.each([
+    ['selected', { 'data-selected': 'true' }],
+    ['marked by the topic', { 'data-topic-mark': 'true' }],
+  ])('keeps its tint when %s', (_, attrs) => {
+    expect(plate(worth(attrs))).toBe(rgb('rate-tint-worth'));
   });
 });

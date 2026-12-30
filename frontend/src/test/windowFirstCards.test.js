@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
-  badgeChannel, buildWindowCards, formatRegionMean, VERDICT_LABEL, SLOT_VERDICT_LABEL, CONFIDENCE_VERDICTS,
+  badgeChannel, buildWindowCards, VERDICT_LABEL, SLOT_VERDICT_LABEL, CONFIDENCE_VERDICTS,
   VERDICT_LABEL_SHORT, shortVerdictLabel,
 } from '../utils/windowFirstCards.js';
 import { bestReachLine } from '../components/WindowFirstHeatStrip.jsx';
 import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 const TODAY = '2026-08-04';
 const TOMORROW = '2026-08-05';
@@ -141,9 +142,9 @@ describe('buildWindowCards', () => {
 
   describe('the verdict', () => {
     it.each([
-      ['WORTH_IT', 'Worth it'],
-      ['MAYBE', 'Maybe'],
-      ['STAND_DOWN', 'Poor'],
+      ['WORTH_IT', VERDICT_WORDS.WORTH_IT],
+      ['MAYBE', VERDICT_WORDS.MAYBE],
+      ['STAND_DOWN', VERDICT_WORDS.STAND_DOWN],
       ['UNRATED', 'Too few rated'],
       ['AWAITING', 'Not scored'],
     ])('labels %s as "%s"', (verdict, label) => {
@@ -888,14 +889,14 @@ describe('badgeChannel', () => {
   });
 });
 
-describe('buildWindowCards — topMeanRating, the Order control\'s ranking key', () => {
+describe('buildWindowCards — the window\'s leading region', () => {
   const withRegions = (regions) => ({
     events: events([TODAY, 'SUNSET']),
     days: [day(TODAY, [{ targetType: 'SUNSET', regions, unregioned: [], window: { verdict: 'WORTH_IT', badges: [] } }])],
   });
 
   describe('movement — the leading region\'s change since the previous run', () => {
-    it('reports the delta of the SAME region topMeanRating names, and names it', () => {
+    it('reports the delta of the SAME region the card brightens, and names it', () => {
       // The chip sits on a thumbnail whose verdict and star already describe the leading region,
       // so a delta taken from anywhere else in the window would qualify a claim it is not about.
       const [card] = build(withRegions([
@@ -903,13 +904,12 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'B', meanRating: 4.6, meanRatingDelta: -0.3 },
       ]));
 
-      expect(card.topMeanRating).toBe(4.6);
+      expect(card.hotRegionName).toBe('B');
       expect(card.movement).toEqual({ regionName: 'B', delta: -0.3 });
     });
 
     it('is null when the leading region carries no delta', () => {
-      // Silence, never a zero. `movement.js` renders null as nothing at all and 0 as `—`, and the
-      // two are different claims.
+      // Silence, never a zero: null is "no basis" and 0 is "did not move", two different claims.
       expect(build(withRegions([{ regionName: 'A', meanRating: 4.6 }]))[0].movement).toBeNull();
     });
 
@@ -943,11 +943,10 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       ]));
 
       expect(card.movement).toEqual({ regionName: 'Cumbria', delta: -0.2 });
-      expect(card.topMeanRating).toBe(3.4);
     });
 
     it('takes the delta of the sky region, never of an excluded wood', () => {
-      // The same exclusion `topMeanRating` applies. A wood scores on inverted polarity, so its
+      // The same exclusion the brightened area name applies. A wood scores on inverted polarity, so its
       // movement is a claim about mist rather than about the sky the thumbnail is painting.
       const [card] = build({
         events: events([TODAY, 'SUNSET']),
@@ -976,20 +975,20 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
     });
   });
 
-  it('takes the BEST of the window\'s region means', () => {
+  it('leads with the region that has the BEST mean', () => {
     const [card] = build(withRegions([
       { regionName: 'A', meanRating: 2.4 },
       { regionName: 'B', meanRating: 4.6 },
       { regionName: 'C', meanRating: 3.1 },
     ]));
 
-    expect(card.topMeanRating).toBe(4.6);
+    expect(card.hotRegionName).toBe('B');
   });
 
   describe('the region behind the verdict word (verdict-honesty H1)', () => {
     // `PlanWindowProjector.BY_RANK` puts verdict-ELIGIBLE regions first, then the better mean, then
-    // the name — and the window's verdict word is that top region's displayVerdict. The card prints
-    // `topMeanRating` beside the word, so the two must come from one region.
+    // the name — and the window's verdict word is that top region's displayVerdict. The card's `verdictMean` stands
+    // behind the word, so the two must come from one region.
     it('prefers a verdict-eligible region over a higher-mean INELIGIBLE one, as the projector does', () => {
       const [card] = build(withRegions([
         // Thinly sampled: the sample gate withholds its own verdict, so it cannot speak for the window.
@@ -997,7 +996,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'Sound', meanRating: 3.5, sampleSufficient: true },
       ]));
 
-      expect(card.topMeanRating).toBe(3.5);
+      expect(card.verdictMean).toBe(3.5);
       expect(card.hotRegionName).toBe('Sound');
       expect(card.movement).toBeNull();
     });
@@ -1008,7 +1007,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'Forced', meanRating: 3.9, sampleSufficient: false, forcedSample: true },
       ]));
 
-      expect(card.topMeanRating).toBe(3.9);
+      expect(card.verdictMean).toBe(3.9);
     });
 
     it('reads an ABSENT flag as ineligible, the record\'s own safe direction', () => {
@@ -1019,7 +1018,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'Sound', meanRating: 3.2, sampleSufficient: true },
       ]));
 
-      expect(card.topMeanRating).toBe(3.2);
+      expect(card.verdictMean).toBe(3.2);
     });
 
     it('still ranks by mean, then name, WITHIN the eligible set (and within the ineligible one)', () => {
@@ -1027,7 +1026,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'A', meanRating: 3.6, sampleSufficient: true },
         { regionName: 'B', meanRating: 4.1, sampleSufficient: true },
         { regionName: 'C', meanRating: 4.9, sampleSufficient: false },
-      ]))[0].topMeanRating).toBe(4.1);
+      ]))[0].hotRegionName).toBe('B');
       expect(build(withRegions([
         { regionName: 'Zed', meanRating: 4.1, sampleSufficient: true },
         { regionName: 'Alpha', meanRating: 4.1, sampleSufficient: true },
@@ -1036,11 +1035,11 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       expect(build(withRegions([
         { regionName: 'A', meanRating: 2.1 },
         { regionName: 'B', meanRating: 3.3, sampleSufficient: false },
-      ]))[0].topMeanRating).toBe(3.3);
+      ]))[0].hotRegionName).toBe('B');
     });
 
-    it('keeps the origin-scoped mean when away: the scoped region speaks, whatever its eligibility', () => {
-      // Away, the card is the ORIGIN region's own record (verdict, mean and all), so eligibility
+    it('leads with the origin\'s own region when away, whatever its eligibility', () => {
+      // Away, the card is the ORIGIN region's own record (verdict, name and all), so eligibility
       // never reaches it.
       const cards = buildWindowCards(
         events([TODAY, 'SUNSET']),
@@ -1056,14 +1055,14 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         TODAY, TOMORROW, new Set(), undefined,
         { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 3, name: 'Elsewhere' } },
       );
-      expect(cards[0].topMeanRating).toBe(2.8);
+      expect(cards[0].hotRegionName).toBe('Elsewhere');
     });
   });
 
-  describe('verdictMean — the mean the card may PRINT beside its word (review F1)', () => {
+  describe('verdictMean — the mean behind the card\'s word (review F1)', () => {
     // An INELIGIBLE region (sample gate failed, no force exemption) still ranks and still carries a
-    // served mean, but its displayVerdict is the weather-triage fallback — "Worth it 2.0★" would
-    // print a figure the word does not come from. `topMeanRating` (the Order key) is unchanged.
+    // served mean, but its displayVerdict is the weather-triage fallback — "Worth it" from that must not read as
+    // standing on a rating.
     it('is the top region\'s mean when that region is verdict-eligible', () => {
       const [card] = build(withRegions([
         { regionName: 'Sound', meanRating: 3.5, sampleSufficient: true },
@@ -1078,12 +1077,12 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       expect(card.verdictMean).toBe(3.9);
     });
 
-    it('is null for an ineligible top region, while topMeanRating still carries its mean', () => {
+    it('is null for an ineligible top region, though that region still leads the window', () => {
       // One region, two rated slots at 2★ in a roster of 20, triage GO: the production-shaped input.
       const [card] = build(withRegions([
         { regionName: 'Thin', meanRating: 2, sampleSufficient: false, displayVerdict: 'WORTH_IT' },
       ]));
-      expect(card.topMeanRating).toBe(2);
+      expect(card.hotRegionName).toBe('Thin');
       expect(card.verdictMean).toBeNull();
     });
 
@@ -1109,7 +1108,6 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       )[0];
 
       expect(away({ sampleSufficient: false }).verdictMean).toBeNull();
-      expect(away({ sampleSufficient: false }).topMeanRating).toBe(2.8);
       expect(away({ sampleSufficient: true }).verdictMean).toBe(2.8);
     });
   });
@@ -1333,7 +1331,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       // A mean beside "Poor" would contradict it: the word is the WEATHER's call, the mean a rating.
       const [card] = build(unratedWindow([unrated({ displayVerdict: 'STAND_DOWN' })]));
 
-      expect(card.topMeanRating).toBe(3.6);
+      expect(card.hotRegionName).not.toBeNull();
       expect(card.verdictMean).toBeNull();
     });
 
@@ -1377,36 +1375,17 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
     });
   });
 
-  describe('formatRegionMean', () => {
-    it('always keeps one decimal and returns null for anything that is not a finite number', () => {
-      expect(formatRegionMean(3.53)).toBe('3.5');
-      expect(formatRegionMean(4)).toBe('4.0');
-      expect(formatRegionMean(null)).toBeNull();
-      expect(formatRegionMean(undefined)).toBeNull();
-      expect(formatRegionMean(Number.NaN)).toBeNull();
-      expect(formatRegionMean('3.5')).toBeNull();
-    });
+  it('names no region for a window with no regions at all', () => {
+    expect(build(withRegions([]))[0].hotRegionName).toBeNull();
   });
 
-  it('is null when no region carries a mean, so an unrated window can rank last', () => {
-    // Deliberately not 0. A zero would sort an unlooked-at window among the poor ones, and
-    // AWAITING is the absence of a forecast rather than a bad one — every ranking in this arm reads
-    // the null and ranks it last.
-    expect(build(withRegions([{ regionName: 'A' }, { regionName: 'B', meanRating: null }]))[0]
-      .topMeanRating).toBeNull();
-  });
-
-  it('is null for a window with no regions at all', () => {
-    expect(build(withRegions([]))[0].topMeanRating).toBeNull();
-  });
-
-  it('ignores a non-numeric mean rather than propagating NaN into the sort', () => {
+  it('ignores a non-numeric mean rather than ranking on NaN', () => {
     const [card] = build(withRegions([
       { regionName: 'A', meanRating: Number.NaN },
       { regionName: 'B', meanRating: 3 },
     ]));
 
-    expect(card.topMeanRating).toBe(3);
+    expect(card.hotRegionName).toBe('B');
   });
 
   it('EXCLUDES an all-woodland region, which the backend\'s own ranking drops too', () => {
@@ -1414,9 +1393,9 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
     // non-canopy slot before it ranks anything, and `BriefingRegion.meanRating` falls back to canopy
     // slots PER REGION — so an all-wood region publishes a mean derived from inverted-polarity
     // scores (a canopy GO means heavy cloud and mist). Reduced over the raw region list, the wood
-    // at 4.8 outranks the sky at 4.2 and takes rank 1 under `Order · Best`, beneath its own header
-    // reading "Poor" and beside a thumbnail that paints no heat there at all — the field is
-    // sky-gated. Precisely the defect P1's review caught in the field, one surface along.
+    // at 4.8 outranks the sky at 4.2 and brightens its name over a thumbnail that paints no heat
+    // there at all — the field is sky-gated. Precisely the defect P1's review caught in the field,
+    // one surface along.
     const [card] = build({
       events: events([TODAY, 'SUNSET']),
       days: [day(TODAY, [{
@@ -1430,7 +1409,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       }])],
     });
 
-    expect(card.topMeanRating).toBe(4.2);
+    expect(card.hotRegionName).toBe('Sky');
   });
 
   it('keeps a region that has a sky slot beside its wood', () => {
@@ -1451,13 +1430,13 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       }])],
     });
 
-    expect(card.topMeanRating).toBe(4.8);
+    expect(card.hotRegionName).toBe('Mixed');
   });
 
-  it('keeps the woods when the WHOLE window is canopy, rather than ranking on nothing', () => {
+  it('keeps the woods when the WHOLE window is canopy, rather than leading with nothing', () => {
     // The projector\'s `canopyCounts` fallback, mirrored. With no sky answer anywhere in the window
-    // there is nothing to prefer, and dropping every region would leave the window unrankable — it
-    // would sort last as though unforecast, which is a different and false claim.
+    // there is nothing to prefer, and dropping every region would leave the window with no leader, as
+    // though unforecast, which is a different and false claim.
     const [card] = build({
       events: events([TODAY, 'SUNSET']),
       days: [day(TODAY, [{
@@ -1468,7 +1447,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       }])],
     });
 
-    expect(card.topMeanRating).toBe(4.8);
+    expect(card.hotRegionName).toBe('Woods');
   });
 
   it('keeps a region carrying no slots at all, as the projector\'s own filter does', () => {
@@ -1487,11 +1466,11 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       }])],
     });
 
-    expect(card.topMeanRating).toBe(3.9);
+    expect(card.hotRegionName).toBe('Empty');
   });
 
   describe('hotRegionName — reused from topRegion, never a fresh argmax (field-geography plan §2.3)', () => {
-    it('names the SAME region topMeanRating and movement do', () => {
+    it('names the SAME region movement does', () => {
       const [card] = build(withRegions([
         { regionName: 'A', meanRating: 2.4, meanRatingDelta: 1.9 },
         { regionName: 'B', meanRating: 4.6, meanRatingDelta: -0.3 },
@@ -1506,7 +1485,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         .toBeNull();
     });
 
-    it('breaks a tie on the NAME, exactly as topMeanRating and the region rail do', () => {
+    it('breaks a tie on the NAME, exactly as the movement chip and the region rail do', () => {
       const [card] = build(withRegions([
         { regionName: 'Northumberland', meanRating: 3.4 },
         { regionName: 'Cumbria', meanRating: 3.4 },
@@ -1531,24 +1510,6 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
 
       expect(card.hotRegionName).toBe('Sky');
     });
-  });
-
-  it('is a DIFFERENT quantity from bestRating, which is one location\'s score', () => {
-    // Ranking six windows by a single best spot would put a window with one exceptional location
-    // above one where a whole region is good — the opposite of "which window is the best bet". The
-    // two are allowed to disagree, and this is where that is stated.
-    const [card] = build({
-      events: events([TODAY, 'SUNSET']),
-      days: [day(TODAY, [{
-        targetType: 'SUNSET',
-        regions: [{ regionName: 'A', meanRating: 2.5 }],
-        unregioned: [],
-        window: { verdict: 'WORTH_IT', badges: [], bestRating: 5 },
-      }])],
-    });
-
-    expect(card.bestRating).toBe(5);
-    expect(card.topMeanRating).toBe(2.5);
   });
 });
 
@@ -1581,6 +1542,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
         slots: [SPOTS[0]],
         displayVerdict: 'MAYBE',
         bestRating: 4,
+        sampleSufficient: true,
         meanRating: 3.2,
         confidence: 'low',
         meanRatingDelta: -0.4,
@@ -1590,6 +1552,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
         slots: [SPOTS[1]],
         displayVerdict: 'WORTH_IT',
         bestRating: 5,
+        sampleSufficient: true,
         meanRating: 4.6,
         confidence: 'high',
         meanRatingDelta: 0.6,
@@ -1659,7 +1622,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
   });
 
   it('⚠️ hotRegionName is null for a scoped region present in the payload but carrying no mean — an ordinary AWAITING state', () => {
-    // The gap an adversarial review caught: `topMeanRating`'s scoped branch gates on
+    // The gap an adversarial review caught: the mean behind the word gates on
     // `scopedRegion.meanRating` being a finite number before returning it; `hotRegionName`'s must
     // do the same, or a window whose origin region is served but unrated would still brighten that
     // region's label — exactly what §2.3's "nothing rated → null, no label brightens" forbids.
@@ -1698,15 +1661,15 @@ describe('buildWindowCards — the origin\'s scope', () => {
 
     expect(home.verdict).toBe('WORTH_IT');
     expect(home.bestRating).toBe(5);
-    expect(home.topMeanRating).toBe(4.6);
+    expect(home.verdictMean).toBe(4.6);
     expect(home.confidence).toBe('high');
     expect(home.movement).toEqual({ regionName: 'Northumberland', delta: 0.6 });
     expect(home.hotRegionName).toBe('Northumberland');
 
     expect(away.verdict).toBe('MAYBE');
-    expect(away.verdictLabel).toBe('Maybe');
+    expect(away.verdictLabel).toBe(VERDICT_WORDS.MAYBE);
     expect(away.bestRating).toBe(4);
-    expect(away.topMeanRating).toBe(3.2);
+    expect(away.verdictMean).toBe(3.2);
     expect(away.confidence).toBe('low');
     expect(away.movement).toEqual({ regionName: 'Lake District', delta: -0.4 });
     // Away, `hotRegionName` re-points to the scoped region itself (§2.3) — never an argmax over a
@@ -1714,7 +1677,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
     expect(away.hotRegionName).toBe('Lake District');
   });
 
-  it('⚠️ falls back to the roster-wide leader when the origin\'s own region has no record, like movement and topMeanRating', () => {
+  it('⚠️ falls back to the roster-wide leader when the origin\'s own region has no record, like movement', () => {
     // `originRegion` returns null for a region the window carries no record for — an ordinary
     // state, not every region appears in every window — and every sibling header field then falls
     // back to describing the WHOLE window rather than fabricating a value for the missing scoped
@@ -1735,7 +1698,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
     // class Phase 3 of the verdict consolidation moved server-side.
     const [away] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 90, origin: ORIGIN });
     expect(away.spots.map((s) => s.rating)).toEqual([4]);
-    expect(away.topMeanRating).toBe(3.2);
+    expect(away.verdictMean).toBe(3.2);
   });
 
   it('withholds a pick that names a region the origin has scoped away', () => {
@@ -1840,7 +1803,7 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
     // The state exactly: a non-empty pool, nothing rated in it, a rated verdict behind the word.
     expect(card.pool.map((s) => s.locationName)).toEqual(['Nearby Wood']);
     expect(card.pool.every((s) => s.rating == null)).toBe(true);
-    expect(card.topMeanRating).toBe(3.5);
+    expect(card.verdictMean).toBe(3.5);
     expect(card.hotRegionName).toBe(REGION);
     expect(card.reachMeasured).toBe(true);
 
@@ -1872,7 +1835,7 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
     expect(card.reachLimitMinutes).toBe(45);
     expect(card.pool).toHaveLength(3);
     expect(card.pool.filter((s) => s.rating != null)).toHaveLength(2);
-    expect(card.topMeanRating).toBe(3.5);
+    expect(card.verdictMean).toBe(3.5);
     expect(lineOf(card)).toMatchObject({ rating: 4, value: 'Far Beach' });
     expect(lineOf(card).beyond).toBeUndefined();
   });
@@ -1904,7 +1867,7 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
       { limitMinutes: 45, defaultLimitMinutes: 45 },
     )[0];
 
-    expect(card.topMeanRating).toBeNull();
+    expect(card.verdictMean).toBeNull();
     expect(lineOf(card)).toMatchObject({ label: 'Best', value: 'not scored yet', muted: true });
   });
 
@@ -1924,8 +1887,77 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
 
     expect(card.away).toBeUndefined();
     expect(card.hotRegionName).toBe(REGION);
-    expect(card.topMeanRating).toBe(3.5);
+    expect(card.verdictMean).toBe(3.5);
     expect(card.pool.every((s) => s.rating == null)).toBe(true);
     expect(lineOf(card).value).toBe(`Nearest: ${REGION}, beyond 45 min`);
+  });
+});
+
+describe('buildWindowCards — the served worth-it count (R3)', () => {
+  const origin = { id: 2, name: 'Lake District', baseName: 'Keswick' };
+  const days = [day(TODAY, [{
+    targetType: 'SUNSET',
+    regions: [{ regionName: 'Lake District', worthItCount: 5, placeCount: 9, meanRating: 3, sampleSufficient: true }],
+    unregioned: [],
+    window: { verdict: 'WORTH_IT', badges: [], worthItCount: 23, placeCount: 38 },
+  }])];
+  const tier = {
+    date: TODAY, targetType: 'SUNSET', displayVerdict: 'MAYBE', worthItCount: 8, placeCount: 20, topRegionName: 'Northumberland',
+  };
+  const build = (lens) => buildWindowCards(
+    events([TODAY, 'SUNSET']), days, TODAY, TOMORROW, new Set(), new Map(), lens,
+  )[0];
+  const counts = (card) => [card.worthItCount, card.placeCount, card.countRegion];
+
+  it('reads the window\'s own two figures for the whole roster', () => {
+    expect(counts(build({}))).toEqual([23, 38, 'Lake District']);
+  });
+
+  it('reads the origin region\'s figures on a page scoped to it', () => {
+    expect(counts(build({ origin }))).toEqual([5, 9, 'Lake District']);
+  });
+
+  it('reads the reach tier\'s figures when the tier supplies the verdict', () => {
+    expect(counts(build({
+      limitMinutes: 45, defaultLimitMinutes: 90, reachMeasured: true, reachVerdicts: { 45: [tier] },
+    }))).toEqual([8, 20, 'Northumberland']);
+  });
+
+  it('is null, never zero, when the record serves none', () => {
+    const bare = [day(TODAY, [{
+      targetType: 'SUNSET', regions: [], unregioned: [], window: { verdict: 'WORTH_IT', badges: [] },
+    }])];
+    const [card] = buildWindowCards(events([TODAY, 'SUNSET']), bare, TODAY, TOMORROW, new Set());
+    expect(counts(card)).toEqual([null, null, null]);
+  });
+
+  // The server's window counts are its leading region's alone, while the best place is picked from every region.
+  it('names the leading region beside the window\'s count, though the best place is in another', () => {
+    const slot = (locationId, locationName, claudeRating) => ({
+      locationId, locationName, claudeRating, canopy: false, solarEventTime: `${TODAY}T17:41:00`,
+    });
+    const region = (regionName, meanRating, slots) => ({
+      regionName, meanRating, slots, sampleSufficient: true, worthItCount: 0, placeCount: slots.length,
+    });
+    const two = [day(TODAY, [{
+      targetType: 'SUNSET',
+      regions: [
+        region('Northumberland', 3, [slot(1, 'Bamburgh', 3)]),
+        region('Lake District', 2.5, [slot(2, 'Castlerigg', 5), slot(3, 'Derwentwater', 1)]),
+      ],
+      unregioned: [],
+      window: { verdict: 'MAYBE', badges: [], worthItCount: 0, placeCount: 1 },
+    }])];
+    const [card] = buildWindowCards(events([TODAY, 'SUNSET']), two, TODAY, TOMORROW, new Set());
+    expect(counts(card)).toEqual([0, 1, 'Northumberland']);
+    expect(card.bestReach).toMatchObject({ locationName: 'Castlerigg', regionName: 'Lake District' });
+  });
+
+  it('names the region a shaped body says it leads with', () => {
+    const shaped = [day(TODAY, [{
+      ...days[0].eventSummaries[0], shapedLeadRegion: 'North York Moors',
+    }])];
+    const [card] = buildWindowCards(events([TODAY, 'SUNSET']), shaped, TODAY, TOMORROW, new Set());
+    expect(card.countRegion).toBe('North York Moors');
   });
 });

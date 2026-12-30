@@ -26,6 +26,7 @@ import { planMapHandoff } from '../utils/mapHandoff.js';
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 async function renderMap({ leadOutside = false, ...props } = {}) {
   let result;
@@ -187,9 +188,10 @@ describe('MapView, shaped chrome — the window panel', () => {
     expect(rows.map((r) => r.dataset.region)).toEqual(['North East', 'The Lakes']);
 
     const ne = within(rowOf('North East'));
-    expect(ne.getByTestId('wf-win-panel-stat').textContent).toMatch(/1 of 2 at 4/);
+    expect(ne.getByTestId('wf-win-panel-stat').textContent).toMatch(/^1 of 2 places/);
     expect(ne.getByTestId('wf-win-panel-more-outside')).toHaveTextContent('· 2 more outside');
-    expect(ne.getByTestId('wf-win-panel-best').textContent).toContain('4');
+    // The row already says "Worth it", so a best of 4 adds no word of its own.
+    expect(ne.getByTestId('wf-win-panel-best').textContent).toBe('');
 
     const lakes = within(rowOf('The Lakes'));
     expect(lakes.getByTestId('wf-win-panel-stat')).toHaveTextContent('Outside your sub-regions · 1 place');
@@ -203,7 +205,7 @@ describe('MapView, shaped chrome — the window panel', () => {
     openPanel();
 
     expect(screen.getByTestId('wf-win-panel-note')).toHaveTextContent(
-      'Best in the Lakes, outside your sub-regions. In your sub-regions, North East is Maybe.',
+      `Best in the Lakes, outside your sub-regions. In your sub-regions, North East is ${VERDICT_WORDS.MAYBE}.`,
     );
     // The lead outside the picks still ranks below the region the reader holds.
     expect(screen.getAllByTestId('wf-win-panel-row').map((r) => r.dataset.region)).toEqual(['North East', 'The Lakes']);
@@ -275,7 +277,7 @@ describe('MapView, shaped chrome — the region panel', () => {
     fireEvent.click(rowOf('North East'));
 
     expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent(
-      'Bamburgh to Howick, Druridge Bay to Tynemouth · 2 places · 1 at 4',
+      'Bamburgh to Howick, Druridge Bay to Tynemouth · 2 places · 1 worth it',
     );
     expect(screen.getByTestId('wf-reg-panel-outside-head')).toHaveTextContent('Outside your sub-regions');
     expect(screen.getByTestId('wf-reg-panel-outside-count')).toHaveTextContent('2 places in 1 sub-region');
@@ -296,7 +298,7 @@ describe('MapView, shaped chrome — the region panel', () => {
 
     expect(screen.queryByTestId('wf-reg-panel-outside-head')).toBeNull();
     expect(screen.queryByTestId('wf-reg-panel-outside-block')).toBeNull();
-    expect(screen.getByTestId('wf-reg-panel-stats').textContent).toMatch(/of \d+ at 4/);
+    expect(screen.getByTestId('wf-reg-panel-stats').textContent).toBe('1 of 4 worth it');
   });
 });
 

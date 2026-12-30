@@ -1,5 +1,6 @@
 import { heatSpotKey } from './heatSpots.js';
 import { hasSpreadSample } from './windowFirstSpread.js';
+import { forecastFor } from './locationTypes.js';
 import { isGatedIn } from './pickScope.js';
 
 /**
@@ -35,15 +36,18 @@ const NOT_A_RATED_WORD = new Set(['UNRATED', 'STAND_DOWN', 'AWAITING']);
  * @param {?{tier: string}} args.verdict the pill's verdict for the window
  * @param {?Map<string, string>} args.states the window's place states by {@code heatSpotKey}
  * @param {Array<{id: *, name: ?string, skySubject: boolean}>} args.scopePool the scope pool's spots
+ * @param {string} args.eventType {@code SUNRISE} or {@code SUNSET}: a place never forecast for it is in neither half
  * @returns {?number} rated sky places in scope, or null
  */
-export function thinRatedCount({ verdict, states, scopePool }) {
+export function thinRatedCount({
+  verdict, states, scopePool, eventType,
+}) {
   if (!verdict?.tier || NOT_A_RATED_WORD.has(verdict.tier)) return null;
   if (!(states instanceof Map)) return null;
   let total = 0;
   let rated = 0;
   for (const spot of Array.isArray(scopePool) ? scopePool : []) {
-    if (!spot?.skySubject) continue;
+    if (!spot?.skySubject || !forecastFor(spot.solarEventType, eventType)) continue;
     if (isGatedIn(states, spot)) continue;
     total += 1;
     if (states.get(heatSpotKey(spot)) === 'rated') rated += 1;
@@ -79,6 +83,7 @@ export function buildThinCounts({
     const verdict = verdicts?.get(row.id) ?? null;
     const count = thinRatedCount({
       verdict,
+      eventType: row.eventType,
       states: windowStates.get(`${row.date}:${row.eventType}`)?.states,
       // A verdict taken from the drive tier's answer (it carries `scope`) is about the places inside the tier, so its
       // rated count is over those; any other row keeps the scope pool (reach-scoped-card-plan R3).

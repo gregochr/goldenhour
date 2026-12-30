@@ -179,19 +179,19 @@ describe('the words for what a door carried', () => {
 
     await openFilters();
 
-    expect(note()).toMatch(/^Carrying 4★\+ · within .+ · The Lakes · dark-sky spots$/);
+    expect(note()).toMatch(/^Carrying Worth it · within .+ · The Lakes · dark-sky spots$/);
   });
 
   it('drops the floor once the reader moves it, and keeps it when they put it back', async () => {
     await open(door({ minRating: 4 }));
     await openFilters();
-    expect(note()).toBe('Carrying 4★+');
+    expect(note()).toBe('Carrying Worth it');
 
     await press('star-filter-3');
     expect(note()).toBeNull();
 
     await press('star-filter-4');
-    expect(note()).toBe('Carrying 4★+');
+    expect(note()).toBe('Carrying Worth it');
   });
 
   it('drops the tier once the reader moves it', async () => {
@@ -226,7 +226,7 @@ describe('what lifting the lens puts back', () => {
     await lift();
 
     expect(hasClass(`star-filter-${DEFAULT_MIN_STARS}`, 'on')).toBe(true);
-    expect(hasClass(`star-filter-${DEFAULT_MIN_STARS - 1}`, 'on')).toBe(false);
+    expect(hasClass('star-filter-4', 'on')).toBe(false);
     expect(hasClass('wf-filters-scope-home', 'on')).toBe(true);
     expect(mapViewState.tierPicked).toHaveBeenLastCalledWith(ANY_TIER_ID);
     // The stand-in lens does not move on its own, so hand the map the tier it was told.
@@ -283,7 +283,7 @@ describe('what lifting the lens puts back', () => {
     const view = await open(null);
     await openFilters();
     await press('location-type-filter-LANDSCAPE');
-    await view.again(door({ filterAction: 'SEASCAPE', minRating: 2 }));
+    await view.again(door({ filterAction: 'SEASCAPE', minRating: 3 }));
     await openFilters();
 
     await press('location-type-filter-SEASCAPE');
@@ -297,7 +297,7 @@ describe('what lifting the lens puts back', () => {
     const view = await open(null);
     await openFilters();
     await press('dark-sky-filter-toggle');
-    await view.again(door({ darkSky: true, minRating: 2 }));
+    await view.again(door({ darkSky: true, minRating: 3 }));
     await openFilters();
 
     await press('dark-sky-filter-toggle');
@@ -552,7 +552,7 @@ describe('a lens of one kind alone goes with its handoff', () => {
   });
 
   it('a warning\'s places go with the one Clear too', async () => {
-    await open(door({ warnFilter: { warningId: 'a', regionId: null }, minRating: 2 }));
+    await open(door({ warnFilter: { warningId: 'a', regionId: null }, minRating: 3 }));
     expect(screen.getByTestId('map-warn-lens')).toBeTruthy();
 
     await lift();
@@ -590,14 +590,14 @@ describe('what a lifted or edited lens no longer remembers', () => {
 
 describe('an area picked in Find over a door\'s named places', () => {
   it('is not described as the door\'s', async () => {
-    const view = await open(door({ focusNames: ['Bamburgh'], minRating: 2 }));
+    const view = await open(door({ focusNames: ['Bamburgh'], minRating: 4 }));
 
-    await view.again(door({ focusNames: ['Bamburgh'], minRating: 2 }), {
+    await view.again(door({ focusNames: ['Bamburgh'], minRating: 4 }), {
       findPick: { kind: 'area', ids: [1, 2], name: 'The coast', nonce: 5 },
     });
     await openFilters();
 
-    expect(note()).toBe('Carrying 2★+');
+    expect(note()).toBe('Carrying Worth it');
   });
 });
 
@@ -624,7 +624,7 @@ describe('a Find pick that takes off the dark sky the reader set before a door',
     const view = await open(null);
     await openFilters();
     await press('dark-sky-filter-toggle');
-    const d = door({ darkSky: true, minRating: 2 });
+    const d = door({ darkSky: true, minRating: 3 });
     await view.again(d);
 
     await view.again(d, { findPick: { kind: 'place', id: 2, name: 'Tynemouth', nonce: 1 } });
@@ -656,7 +656,7 @@ describe('Clear drops the door itself, so none of its words stand or come back',
   it('takes off the words for a floor that is the map\'s default', async () => {
     await open(door({ minRating: DEFAULT_MIN_STARS }));
     await openFilters();
-    expect(note()).toBe(`Carrying ${DEFAULT_MIN_STARS}★+`);
+    expect(note()).toBe('Carrying Maybe and up');
 
     await lift();
 
@@ -702,7 +702,7 @@ describe('Clear drops the door itself, so none of its words stand or come back',
     await view.again(door({ nonce: 2, minRating: DEFAULT_MIN_STARS, filterAction: 'SEASCAPE' }));
     await openFilters();
 
-    expect(note()).toBe(`Carrying ${DEFAULT_MIN_STARS}★+ · coastal spots`);
+    expect(note()).toBe('Carrying Maybe and up · coastal spots');
   });
 
   it('leaves the window and the place the door opened', async () => {

@@ -1,8 +1,10 @@
 import { originAction } from './planOrigin.js';
 import { lookupForWindow, outsideLabel } from './locationSheet.js';
+import { isRuledOut } from './standDown.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { verdictScopeText } from './reachLens.js';
 import { favouriteFirst, YOUR_PLACES } from './favourites.js';
+import { formatDate } from './intlFormat.js';
 
 /**
  * The Plan tab's search — one box over three kinds of thing (plan §4.8).
@@ -201,13 +203,13 @@ function windowRatingFor(spot, card, scoreIndex) {
  * <p>⚠️ <b>The sky-subject gate fronts it</b> (ground rule 12). {@code buildHeatSpots} keeps a
  * waterfall or a wood in the catalogue and nulls only its {@code scores}, carrying
  * {@code skySubject: false} to say why — but this walk reads the RAW score rows, so without the
- * check a waterfall would print `4★ · Thu sunset` in the box beside a field that refuses to paint
+ * check a waterfall would name a window in the box beside a field that refuses to paint
  * it. A spot that predates the flag (undefined) is treated as a sky subject, which is what the rest
  * of the arm does with an unset boolean.
  *
  * <p>It deliberately does NOT apply the sheet's "a max over one is not a comparison" rule, and the
  * difference is that the sheet labels its row "best" while this one names the window. With a single
- * rated window "4★ · Thu sunset" is simply true; "best" would claim a ranking that never ran.
+ * rated window, naming it is simply true; "best" would claim a ranking that never ran.
  *
  * @param {object}  spot       a heat spot
  * @param {Array}   windows    the strip's descriptors, in render order
@@ -233,8 +235,21 @@ export function topWindowFor(spot, windows, scoreIndex) {
   return best;
 }
 
-/** A rating as the figure column draws it. Integers only — the pipeline produces no half stars. */
-export const starFigure = (rating) => (rating == null ? null : `${rating}★`);
+/**
+ * Whether the weather ruled this place out in every window it has an answer for: at least one ruled out and none
+ * unrated (a rated window means it has a figure to say instead). Away days are not forecast, so they do not count.
+ *
+ * @param {object}  spot       a heat spot
+ * @param {?Array}  windows    the strip's descriptors
+ * @param {?object} scoreIndex from {@code buildScoreIndex}
+ * @returns {boolean}
+ */
+export function onlyRuledOut(spot, windows, scoreIndex) {
+  if (!scoreIndex || spot?.skySubject === false) return false;
+  const answers = (windows || []).filter((card) => card && !card.away)
+    .map((card) => lookupForWindow(scoreIndex, spot?.id ?? null, spot?.name ?? '', card.date, card.targetType));
+  return answers.length > 0 && answers.every(isRuledOut);
+}
 
 /**
  * A sub-line's clauses, dropping the unknown ones and normalising a bare string to a toneless part.
@@ -371,8 +386,7 @@ function windowTerms(card) {
   // is "Thu 17 sunset" (`dayNames.js`), so the phrase the caption used to spell is indexed whole, or "thursday
   // sunset" would stop being one contiguous run of the folded string.
   if (card.date) {
-    const weekday = new Date(`${card.date}T12:00:00Z`)
-      .toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+    const weekday = formatDate(new Date(`${card.date}T12:00:00Z`), 'en-GB', { weekday: 'long', timeZone: 'UTC' });
     terms.push(weekday, `${weekday} ${event}`);
     terms.push(card.date);
   }
@@ -422,11 +436,13 @@ function reachCaption(reachMeasured) {
  *
  * @param {object}  card          a strip descriptor
  * @param {boolean} reachMeasured whether any drive time exists
- * @returns {?{value: string, caption: ?string, reason: (string|undefined)}} the figure, or null
+ * @returns {?{rating: (number|undefined), value: (string|undefined), caption: ?string, reason: (string|undefined)}}
+ *   the figure, or null: a rating, or words where none is named
  */
 function windowFigure(card, reachMeasured) {
   if (card.bestReach) {
-    return { value: starFigure(card.bestReach.rating), caption: reachCaption(reachMeasured) };
+    // The rating is one place's, not the window's word in the sub-line beside it, so the caption says whose.
+    return { rating: card.bestReach.rating ?? null, caption: reachMeasured ? 'best in reach' : 'best place' };
   }
   if (card.bestReachWithheld !== true) return null;
   return {
@@ -610,11 +626,11 @@ function areaSubParts(area, figure, alias) {
   ]);
 }
 
-/** An area row's figure column: the served top rating with its window, never a verdict. */
+/** An area row's figure column: the word of its served top rating with its window, never the area's verdict. */
 function areaFigureColumn(figure) {
   if (figure?.topRating == null) return null;
   return {
-    value: starFigure(figure.topRating),
+    rating: figure.topRating,
     caption: figure.label,
     reason: `: the top of ${figure.ratedMembers} rated spots, not a verdict on the area`,
   };
@@ -712,7 +728,7 @@ function locationRow({ item: spot, fuzzy }, ctx) {
     label: spot.name,
     glyph: GLYPH.location,
     marks: fuzzy ? null : matchRange(spot.name, ctx.query),
-    figure: top ? { value: starFigure(top.rating), caption: top.label } : null,
+    figure: top ? { rating: top.rating, caption: top.label } : null,
     // ⚠️ NOT the bundle's `4 DAYS`. The sheet this opens derives its own span, so a fixed 4 in the chip above it
     // would be a number we never measured sitting beside the same number measured. The chip names the surface
     // instead, which is true at every span.

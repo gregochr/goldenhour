@@ -46,12 +46,12 @@ describe('windowFigure', () => {
 
   it('prefers the best reach over a withheld flag', () => {
     expect(figureOf({ bestReach: { rating: 5 }, bestReachWithheld: true }, measured))
-      .toStrictEqual({ value: '5★', caption: 'in reach' });
+      .toStrictEqual({ rating: 5, caption: 'best in reach' });
   });
 
   it('treats a reach map whose entries all lack a drive time as unmeasured', () => {
     expect(figureOf({ bestReach: { rating: 2 } }, new Map([[1, { driveMinutes: null }], [2, undefined]])))
-      .toStrictEqual({ value: '2★', caption: null });
+      .toStrictEqual({ rating: 2, caption: 'best place' });
   });
 });
 
@@ -197,7 +197,7 @@ describe('area rows', () => {
     expect(row.sub).toBe('Sub-region · 2 spots · 3 rated · 2 outside your picks');
     expect(row.subParts[3]).toStrictEqual({ text: '2 outside your picks', tone: 'outside' });
     expect(row.figure).toStrictEqual({
-      value: '4★',
+      rating: 4,
       caption: 'Thursday Sunrise',
       reason: ': the top of 3 rated spots, not a verdict on the area',
     });
@@ -269,7 +269,7 @@ describe('location rows', () => {
   it('carries the top window as the figure', () => {
     const windows = [win({ date: '2026-08-06', targetType: 'SUNRISE' })];
     const scoreIndex = idx([{ id: 5, date: '2026-08-06', type: 'SUNRISE', rating: 4 }]);
-    expect(rowOf(spot(), { windows, scoreIndex }).figure).toStrictEqual({ value: '4★', caption: 'Thursday Sunrise' });
+    expect(rowOf(spot(), { windows, scoreIndex }).figure).toStrictEqual({ rating: 4, caption: 'Thursday Sunrise' });
   });
 
   it('marks a bookmarked place, and never one with no id', () => {
@@ -411,7 +411,7 @@ describe('full row shapes', () => {
       label: 'Thursday Sunrise',
       glyph: '◷',
       marks: [0, 8],
-      figure: { value: '4★', caption: 'in reach' },
+      figure: { rating: 4, caption: 'best in reach' },
       action: 'Open',
       subParts: [{ text: '05:22', tone: null }, { text: 'Maybe', tone: null }, { text: 'within 45m', tone: null }],
       sub: '05:22 · Maybe · within 45m',
@@ -420,9 +420,12 @@ describe('full row shapes', () => {
     });
   });
 
-  it('map region row has exactly these keys and values', () => {
+  it.each([
+    ['map', { context: 'map' }, 'Show', 'Frame on the map'],
+    ['screen', {}, 'Plan from here', 'Plan from Alnwick'],
+  ])('%s region row has exactly these keys and values', (_surface, options, action, sub) => {
     const r = region();
-    const row = rowsOf(buildSearchGroups('north', { regions: [r], context: 'map' }), 'regions')[0];
+    const row = rowsOf(buildSearchGroups('north', { regions: [r], ...options }), 'regions')[0];
     expect(Object.keys(row)).toStrictEqual(ROW_KEYS.region);
     expect(row).toStrictEqual({
       kind: 'region',
@@ -432,29 +435,9 @@ describe('full row shapes', () => {
       glyph: '◎',
       marks: [0, 5],
       figure: null,
-      action: 'Show',
-      subParts: [{ text: 'Frame on the map', tone: null }],
-      sub: 'Frame on the map',
-      disabled: false,
-      reason: null,
-    });
-  });
-
-  it('screen region row has exactly these keys and values', () => {
-    const r = region();
-    const row = rowsOf(buildSearchGroups('north', { regions: [r] }), 'regions')[0];
-    expect(Object.keys(row)).toStrictEqual(ROW_KEYS.region);
-    expect(row).toStrictEqual({
-      kind: 'region',
-      key: 'region:1',
-      region: r,
-      label: 'Northumberland',
-      glyph: '◎',
-      marks: [0, 5],
-      figure: null,
-      action: 'Plan from here',
-      subParts: [{ text: 'Plan from Alnwick', tone: null }],
-      sub: 'Plan from Alnwick',
+      action,
+      subParts: [{ text: sub, tone: null }],
+      sub,
       disabled: false,
       reason: null,
     });

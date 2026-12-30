@@ -7,6 +7,7 @@ import { windowKey } from '../utils/windowKeys.js';
 import {
   astroRow, auroraRow, briefing, KIELDER, nightPick, pick, readyResponse, ROSEBERRY, SALTBURN, slot, WHITBY,
 } from './askFixtures.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 /** The reader's HOME reach map, as the provider's `reachById` serves it. */
 const home = (entries) => new Map(entries.map(([id, driveMinutes]) => [id, { driveMinutes, distanceMiles: 10 }]));
@@ -21,7 +22,7 @@ describe('buildPickCards — a served pick joined to the briefing', () => {
       name: 'Whitby',
       rating: 5,
       verdict: 'WORTH_IT',
-      verdictLabel: 'Worth it',
+      verdictLabel: VERDICT_WORDS.WORTH_IT,
       targetType: 'SUNSET',
       dayWord: 'Mon',
       shortWindow: 'Mon PM',
@@ -58,21 +59,21 @@ describe('buildPickCards — a served pick joined to the briefing', () => {
   it('gives a rank circle the accessible name the map’s marker for the same pick will carry', () => {
     const [card] = buildPickCards([pick()], briefing().days, null);
 
-    expect(card.label).toBe('Pick 1, Whitby, Mon PM, 5 stars, Monday sunset');
+    expect(card.label).toBe('Pick 1, Whitby, Mon PM, Worth it, Standout, Monday sunset');
   });
 
   it('opens the name with the chip\'s visible run: rank, place, short window, then the rating (label in name)', () => {
     const [card] = buildPickCards([pick()], briefing().days, null);
 
-    // The chip draws "1", "Whitby", "Mon PM", "5★"; axe needs those words contiguous in this order.
-    expect(card.label.startsWith(`Pick ${card.rank}, ${card.name}, ${card.shortWindow}, ${card.rating} stars`)).toBe(true);
+    // The chip prints "1", "Whitby", "Mon PM" (the rating is its mark); axe needs those words contiguous in this order.
+    expect(card.label.startsWith(`Pick ${card.rank}, ${card.name}, ${card.shortWindow}, Worth it, Standout`)).toBe(true);
   });
 
-  it('says "1 star" in the singular', () => {
+  it('says a 1 as Poor', () => {
     const days = briefing().days;
     days[0].eventSummaries[0].regions[0].slots[0].claudeRating = 1;
 
-    expect(buildPickCards([pick()], days, null)[0].label).toBe('Pick 1, Whitby, Mon PM, 1 star, Monday sunset');
+    expect(buildPickCards([pick()], days, null)[0].label).toBe('Pick 1, Whitby, Mon PM, Poor, Monday sunset');
   });
 
   it('reads a matched tide on the PREFERENCE axis, with the served state', () => {
@@ -95,7 +96,7 @@ describe('buildPickCards — a served pick joined to the briefing', () => {
       briefing().days, null);
 
     expect(card.tide).toBeNull();
-    expect(card.verdictLabel).toBe('Maybe');
+    expect(card.verdictLabel).toBe(VERDICT_WORDS.MAYBE);
     expect(card.rating).toBe(3);
   });
 
@@ -209,6 +210,15 @@ describe('buildPickCards — the star and the verdict are the served ones', () =
     expect(card.verdict).toBe('UNRATED');
     expect(card.verdictLabel).toBe('Not rated');
     expect(card.verdictLabel).not.toBe('Too few rated');
+  });
+
+  it('reads an unrated slot\'s STAND_DOWN as "Not rated", never "Poor": the slot alone may be the tide\'s', () => {
+    const days = briefing().days;
+    const slot = days[0].eventSummaries[0].regions[0].slots[0];
+    slot.displayVerdict = 'STAND_DOWN';
+    slot.claudeRating = null;
+
+    expect(buildPickCards([pick()], days, null)[0]).toMatchObject({ verdict: 'UNRATED', verdictLabel: 'Not rated' });
   });
 
   it('reads an unknown display verdict as not scored rather than as a verdict', () => {
@@ -421,7 +431,7 @@ describe('buildPickCards — a NIGHT pick (docs/engineering/ask-night-plan.md §
   });
 
   it('gives a rank circle a name that says the night and the kind, as the map marker for the pick will', () => {
-    expect(build([nightPick()])[0].label).toBe('Pick 1, Kielder Observatory, Mon night, 4 stars, Tonight astro');
+    expect(build([nightPick()])[0].label).toBe('Pick 1, Kielder Observatory, Mon night, Worth it, Tonight astro');
   });
 
   it('joins the HOME drive, never anything else', () => {
@@ -431,12 +441,12 @@ describe('buildPickCards — a NIGHT pick (docs/engineering/ask-night-plan.md §
     expect(card.driveLabel).toBe('1h 35min');
   });
 
-  it('puts the aurora star beside the astro one for a reader who may see it, when that payload is held', () => {
+  it('puts the aurora rating beside the astro one for a reader who may see it, when that payload is held', () => {
     const nights = nightsOf({ aurora: new Map([[TODAY, [auroraRow()]]]) });
     const [card] = build([nightPick()], nights);
 
     expect(card).toMatchObject({ rating: 4, astroStars: 4, auroraStars: 3 });
-    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon night, 4 stars, Tonight astro, aurora 3 stars');
+    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon night, Worth it, Tonight astro, aurora Maybe');
   });
 
   it('⚠️ never prints an aurora figure for a reader who may not see it, even when one was somehow held', () => {
@@ -455,7 +465,19 @@ describe('buildPickCards — a NIGHT pick (docs/engineering/ask-night-plan.md §
       kind: 'aurora', rating: 3, auroraStars: 3, astroStars: 4, windowKey: `${TODAY}:AURORA`,
     });
     expect(card.summary).toBe('Kp 6 forecast; dark horizon to the north.');
-    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon aurora, 3 stars, Tonight aurora, astro 4 stars');
+    expect(card.label).toBe('Pick 1, Kielder Observatory, Mon aurora, Maybe, Tonight aurora, astro Worth it');
+  });
+
+  it.each([
+    ['ASTRO', 'Pick 1, Kielder Observatory, Mon night, Worth it, Tonight astro, aurora Worth it, Standout'],
+    ['AURORA', 'Pick 1, Kielder Observatory, Mon aurora, Worth it, Standout, Tonight aurora, astro Worth it'],
+  ])('a 5 is Standout on the aurora rating and never on the astro one (%s pick)', (targetType, label) => {
+    const nights = nightsOf({
+      astro: new Map([[TODAY, [astroRow({ stars: 5 })]]]),
+      aurora: new Map([[TODAY, [auroraRow({ stars: 5 })]]]),
+    });
+
+    expect(build([nightPick({ targetType })], nights)[0].label).toBe(label);
   });
 
   it('⚠️ drops an AURORA pick for a reader who may not see aurora: no aurora payload is ever read for them', () => {

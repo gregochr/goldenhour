@@ -1,24 +1,18 @@
 import { openMapView, registerMapDoor } from './shellMapDoor.js';
 import React from 'react';
-import {
-  describe, it, expect, vi, beforeEach, afterEach,
-} from 'vitest';
-import {
-  act, cleanup, fireEvent, render, screen, waitFor, within,
-} from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AskApiError } from '../api/askApi.js';
 import { READY_ONLY_PLACEHOLDER } from '../utils/askModel.js';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import * as shellChunks from '../components/shell/shellChunks.js';
-import { installViewport, resetViewport } from './askViewport.js';
+import { installViewport } from './askViewport.js';
 import {
-  MAP_PANE, OPERATIONS_PANE, renderAskShell, shellCtx,
+  MAP_PANE, OPERATIONS_PANE, renderAskShell, shellCtx, registerAskShellLifecycle,
 } from './askShellHarness.jsx';
-import {
-  cantResponse, deferred, NOW, ownResponse, readyResponse, settings,
-} from './askFixtures.js';
+import { cantResponse, deferred, ownResponse, settings } from './askFixtures.js';
 
 /**
  * Ask's entry and sheet as the shell wires them (F1b): the phone's bar, the tablet's field, the
@@ -32,19 +26,11 @@ import {
  * <p>jsdom has no layout and no {@code inert}: what is asserted is the attribute the component sets
  * and the behaviour it has, never a pixel or a browser's refusal to focus an inert node.
  */
-vi.mock('../api/almanacApi.js', () => ({
-  getAlmanac: vi.fn(() => Promise.resolve({
-    builtFor: '2026-10-05', bands: null, counts: null, conditions: [], entries: [],
-  })),
-  ALMANAC_DAYS: 90,
-}));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getReady: vi.fn(),
-  ask: vi.fn(),
-  getAskSettings: vi.fn(),
-}));
-import { ask, getAskSettings, getReady } from '../api/askApi.js';
+vi.mock('../api/almanacApi.js', async () => (await import('./askShellApiMocks.js')).almanacApiMock());
+vi.mock('../api/askApi.js', async (importOriginal) => (
+  (await import('./askShellApiMocks.js')).askApiMock(importOriginal)
+));
+import { ask, getAskSettings } from '../api/askApi.js';
 import { findAskSheet } from './findAskSheet.js';
 
 const bar = () => screen.getByTestId('ask-bar');
@@ -68,21 +54,7 @@ async function openSheet() {
   return findAskSheet();
 }
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  localStorage.clear();
-  vi.resetAllMocks();
-  getReady.mockResolvedValue(readyResponse());
-  getAskSettings.mockResolvedValue(settings());
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  resetViewport();
-});
+registerAskShellLifecycle();
 
 describe('the phone bar (below 640px)', () => {
   it('is drawn on Plan, reading the one Ask prompt', async () => {

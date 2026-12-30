@@ -12,15 +12,20 @@ import { cancelAskTypeahead, takeAskTypeahead } from '../../utils/askTypeahead.j
 const MAX_QUESTION_LENGTH = 200;
 
 /**
- * The field's text, seeded once per mounting with the keys typed while the lazy surface was opening
+ * The field's text, kept in the Ask context's `draft` while no field is mounted, and seeded once per mounting with the
+ * keys typed while the lazy surface was opening
  * ({@code utils/askTypeahead.js}), with the caret put after them. Taken in an effect, not in the
  * {@code useState} initialiser: StrictMode runs an initialiser twice and the second call would find the buffer
  * already taken. A surface that mounts without focusing (the quiet dock) never started a buffer, so this
  * finds nothing and cancels nothing of anyone else's. Typed questions off: the keys are dropped.
  */
-function useTypeaheadSeed(inputRef, readyOnly) {
-  const [text, setText] = useState('');
-  const seeded = useRef(false);
+function useTypeaheadSeed(inputRef, readyOnly, draft) {
+  const [text, setText] = useState(() => draft?.read() ?? '');
+  // A kept draft is put back with the caret after it, as typed-ahead keys are.
+  const seeded = useRef(Boolean(draft?.read()));
+  useEffect(() => {
+    draft?.write(text);
+  }, [draft, text]);
   useEffect(() => {
     if (readyOnly) {
       cancelAskTypeahead();
@@ -101,11 +106,11 @@ NextQuestionRow.propTypes = {
  * The question field and its ↑ button — the sheet's input row (`Ask Everywhere.html`'s `.inrow`),
  * and the row F2's dock and F4's peek row repeat, which is why it is a component of its own.
  *
- * <p>Mounted only while its surface is open, so its text resets with every opening.
+ * <p>Mounted only while its surface is open; the words not yet sent are kept in the context and come back with it.
  *
- * <p><b>Submits on Enter and on ↑, and never while an answer is being fetched</b>: the provider has no
- * in-flight guard — a second question would supersede the first and drop a charged answer — so this
- * is the guard. The field is cleared on submit and the text PUT BACK when the question was refused or
+ * <p><b>Submits on Enter and on ↑, and never while an answer is being fetched</b>: a different question
+ * would supersede the first and drop a charged answer, so this is the guard. (The provider refuses only the
+ * same question sent twice before the busy state is drawn, answering {@code 'duplicate'}.) The field is cleared on submit and the text PUT BACK when the question was refused or
  * ignored, so a typo costs the reader nothing to correct; an answer, a failure (which has its own
  * "Try again") and a superseded question leave it empty.
  *
@@ -147,7 +152,7 @@ export default function AskInputRow({ inputRef, view, viewLabel = undefined }) {
   const reasonId = useId();
   const busy = ask.phase === 'busy';
   const readyOnly = ask.typedDisabled;
-  const [text, setText] = useTypeaheadSeed(inputRef, readyOnly);
+  const [text, setText] = useTypeaheadSeed(inputRef, readyOnly, ask.draft);
   const empty = text.trim() === '';
   const { showNext, nextWindowId } = nextQuestion(ask, requestContext);
   const removeNextWindow = () => {

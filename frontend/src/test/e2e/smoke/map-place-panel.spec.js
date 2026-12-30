@@ -40,6 +40,10 @@ for (const W of [1024, 1280, 1440]) {
       await expect(page.getByTestId('map-best-bet-why')).toHaveCount(0);
       // Focus stayed where the door put it: on the view's title, not in the panel.
       await expect(page.getByTestId('map-screen-title')).toBeFocused();
+      // The action is pinned in view and says where it goes; nothing scrolls sideways.
+      await expect(go).toBeInViewport({ ratio: 0.99 });
+      await expect(page.getByTestId('map-callout-go-sub')).toHaveText(/ (to|drive to) \S|^To \S/);
+      await expectNoSidewaysScroll(page);
 
       const panelBox = await panel.boundingBox();
       // The chrome wrappers have no box of their own and the window control is slotted elsewhere, so judge every visible
@@ -93,7 +97,7 @@ async function ringAboveSheet(page) {
   return ring.y + ring.height <= sheet.y ? 'clear' : 'under the sheet';
 }
 
-/** The sheet spans the frame and nothing in the page, or in the sheet, scrolls sideways. */
+/** The card (sheet or panel) spans the frame and nothing in the page, or in the sheet, scrolls sideways. */
 async function expectNoSidewaysScroll(page) {
   const width = page.viewportSize().width;
   const sheet = await page.getByTestId('map-callout').boundingBox();
@@ -102,12 +106,14 @@ async function expectNoSidewaysScroll(page) {
   const overflow = await page.evaluate(() => {
     // The phone sheet's body; the desktop panel's one scroller.
     const body = document.querySelector('[data-testid="map-sheet-body"], [data-testid="map-callout-scroll"]');
+    const inner = document.querySelector('[data-testid="map-sheet-scroll"]');
     return {
       page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       body: body.scrollWidth - body.clientWidth,
+      inner: inner ? inner.scrollWidth - inner.clientWidth : 0,
     };
   });
-  expect(overflow).toEqual({ page: 0, body: 0 });
+  expect(overflow).toEqual({ page: 0, body: 0, inner: 0 });
 }
 
 /** A real finger: CDP touch events, from one point to another in steps. */
@@ -160,7 +166,7 @@ for (const [W, H] of [[390, 844], [320, 568]]) {
       await expect(page.getByTestId('map-sheet-rest')).toHaveCount(0);
       const frame = await page.locator('.leaflet-container').first().boundingBox();
       const first = await sheet.boundingBox();
-      expect(first.height).toBeLessThanOrEqual(Math.max(frame.height * 0.55, 300) + 1);
+      expect(first.height).toBeLessThanOrEqual(Math.max(frame.height * 0.55, 340) + 1);
       const peek = await page.locator('.wf-map-peek').boundingBox();
       expect(first.y + first.height).toBeLessThanOrEqual(peek.y + 1);
 
@@ -173,6 +179,8 @@ for (const [W, H] of [[390, 844], [320, 568]]) {
       await secondary.scrollIntoViewIfNeeded();
       // Sub-pixel rounding at the sheet's clipped edge: all but a fraction of a pixel.
       await expect(secondary).toBeInViewport({ ratio: 0.95 });
+      // Scrolled away from the top, the action is still pinned in view.
+      await expect(go).toBeInViewport({ ratio: 0.99 });
       await expectNoSidewaysScroll(page);
       const full = await sheet.boundingBox();
       expect(full.height).toBeGreaterThan(first.height);
@@ -419,10 +427,13 @@ function measureWindow(page) {
 // wide window: each is where the title block was once squeezed until the confidence was clipped.
 // 1366 with a home is a common laptop: the header must still be one row beside the widest origin chip.
 for (const [W, H, extra] of [
-  [1390, 800], [1366, 768, 'home'], [1100, 800, 'dock'], [1026, 768], [1024, 768], [720, 800], [390, 844], [320, 640],
+  [1390, 800], [1366, 768, 'home'], [1100, 800, 'dock'], [1026, 768], [1024, 768], [720, 600], [720, 800], [390, 844], [320, 640],
 ]) {
   const titled = { dock: ' with the Ask dock open', home: ' with a home' }[extra] ?? '';
-  test.describe(`The map header while stepping windows at ${W}${titled}`, () => {
+  // The phone layout is a shape (`utils/phoneLayout.js`): under 640px, or upright under 760px.
+  const phone = W < 640 || (H >= W && W < 760);
+  const shape = W === 720 ? ` x ${H}` : '';
+  test.describe(`The map header while stepping windows at ${W}${shape}${titled}`, () => {
     test.use({ viewport: { width: W, height: H } });
 
     test('keeps one height, and the card below it does not move', async ({ page }) => {
@@ -466,8 +477,8 @@ for (const [W, H, extra] of [
         if (W >= 390 && s.headWidth != null) expect(s.headWidth, `best width at ${s.id}`).toBeGreaterThanOrEqual(60);
         // The docked panel hangs from the header; the phone's sheet stands on the peek bar, so its row is read
         // against the sheet's own top.
-        const rowTop = W < 640 ? s.row - s.card : s.row;
-        const firstTop = W < 640 ? seen[0].row - seen[0].card : seen[0].row;
+        const rowTop = phone ? s.row - s.card : s.row;
+        const firstTop = phone ? seen[0].row - seen[0].card : seen[0].row;
         expect(Math.abs(rowTop - firstTop), `card row top at ${s.id}`).toBeLessThanOrEqual(0.5);
       }
       // The fixture really alternates: a long best name with confidence, and windows with none.

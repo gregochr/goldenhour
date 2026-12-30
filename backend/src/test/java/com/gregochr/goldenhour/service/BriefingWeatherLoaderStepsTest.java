@@ -64,7 +64,8 @@ class BriefingWeatherLoaderStepsTest {
     @BeforeEach
     void setUp() {
         loader = new BriefingWeatherLoader(openMeteoClient, locationRepository, jobRunService, servedEpoch,
-                solarService, cache);
+                solarService, cache,
+                new RecentCloudCache());
         jobRun = new JobRunEntity();
         jobRun.setId(JOB_RUN_ID);
     }

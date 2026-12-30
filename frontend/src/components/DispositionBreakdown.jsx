@@ -99,7 +99,7 @@ function DispositionRow({
         type="button"
         onClick={() => onToggle(key)}
         aria-expanded={isExpanded}
-        className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 py-2 text-left transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+        className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 py-2 text-left transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
       >
         <span className={`size-2 shrink-0 rounded-[2px] ${swatch}`} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate text-ink">{label}</span>
@@ -132,7 +132,7 @@ function DispositionRow({
             <button
               type="button"
               onClick={onShowAll}
-              className="text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+              className="text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
               data-testid={`disposition-more-${key}`}
             >
               +{hidden} more

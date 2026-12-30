@@ -8,16 +8,18 @@ const words = (text) => text.split(/\s+/).filter(Boolean);
 const under = (prefix, keys) => keys.map((key) => `${prefix}${key}`);
 
 const FILTERS_KEYS = words(`
+  eventType words
   activeCount activeTypeFilters areaLabel darkSkyFilter darkSkyThreshold doorLens driveLocked
-  driveTimeFilter driveUnmeasured filteredCount hasHome hasStandDown hasUnrated heatArea isAstroMode
+  driveTimeFilter driveUnmeasured filteredCount hasHome hasUnrated heatArea isAstroMode
   isAuroraMode minStars onClearAll onOpenChange onSelectDriveTime onSelectMinStars onSelectScope
-  onToggleDarkSky onToggleStandDown onToggleType onToggleUnrated open picksScope role scopeCount
-  seasonalFeatures showAdminRow showStandDown showUnrated subjectChips
+  onToggleDarkSky onToggleType onToggleUnrated open picksScope role scopeCount
+  seasonalFeatures showAdminRow showUnrated subjectChips
 `);
 const FILTERS_NEW = words(`
   onClearAll onOpenChange onSelectScope onToggleDarkSky onToggleType
 `);
 const REGIONS_KEYS = words(`
+  eventType words
   activeFavourite activeRegion onOpenChange onReset onSelectFavourite onSelectRegion open resetLabel rows
 `);
 const REGIONS_NEW = words(`
@@ -34,15 +36,15 @@ const COLOUR = words(`
   gradient high label low
 `);
 const COUNTS = words(`
-  noPicks scopeOwnCount scopedOwnCount scopedRatedCount standFooterCount
+  hiddenPoorCount noPicks scopeOwnCount scopedOwnCount scopedRatedCount
 `);
 
 export const ON_EVERY_WIDTH = {
   canvas: {
     names: words(`
       askActive camera.askAnswerId camera.askInset camera.askPanelRoom camera.askPickSpots camera.askSelection
-      camera.doorNonce camera.fitBoundsTarget camera.flyTarget camera.overtakenAnswerId camera.paneVisible
-      camera.panelWouldDock camera.placeCover camera.setFlyInFlight camera.stampAskMove
+      camera.chromeTlNonce camera.doorNonce camera.fitBoundsTarget camera.flyTarget camera.overtakenAnswerId camera.paneVisible
+      camera.panelWouldDock camera.placeCover camera.placeSelected camera.setFlyInFlight camera.stampAskMove
       camera.stampOwnCameraMove camera.stampViewTaken card.allowedIds card.astroConditionsByDate
       card.auroraAlertLevel card.auroraAlertNight card.auroraNightRows card.auroraScores card.backToAsk
       card.bestPick card.bigSeasSelection card.closeCallout card.date card.distanceMilesFor
@@ -52,7 +54,7 @@ export const ON_EVERY_WIDTH = {
       card.ratingFor card.ratingKnown card.ratingRetrying card.regionGlossIndex card.role card.scoreIndex
       card.scoresKnown card.selectEvRow card.shaped card.slotIndex card.stackNode card.stampOwnCameraMove
       card.storedAuroraResults card.topicIndex card.topicMarks card.travelRanges card.viewTakenRef
-      card.viewlineUpsell.mapPaneRef card.viewlineUpsell.onDismiss card.viewlineUpsell.show
+      card.viewlineUpsell.mapPaneRef card.viewlineUpsell.onDismiss card.viewlineUpsell.show card.walkMinutesFor
       chrome.handleTideBounds chrome.homeCoords chrome.onOpenSettings chrome.origin chrome.resetToMyArea
       chrome.setZoom dismiss.askMode dismiss.askMoveClockRef dismiss.askPhase dismiss.closeTideUpsell
       dismiss.resizeNonce dismiss.setOpenMapMenu dismiss.setSelectedLocationName dismiss.sheetSection
@@ -62,10 +64,10 @@ export const ON_EVERY_WIDTH = {
       heatBounds.tappedMark heatLayer.activeWindowTier heatLayer.astroConfidence heatLayer.auroraConfidence
       heatLayer.heatWindow heatLayer.isAstroMode heatLayer.outsideGround heatLayer.points heatLayer.stood
       heatLayer.unrated heatOffered homeGeo isAuroraMode isMobile labels.bigSeasChips labels.chromeBlNonce
-      labels.chromeTlNonce labels.eventLabel labels.markOnlySpots labels.onSelect labels.onSelectAskPick
-      labels.openMapMenu labels.peekTarget labels.placeShiftNonce labels.reachMeasured labels.regionPicks
-      labels.selectedName labels.spots labels.standRegions labels.stoodPlaces labels.topicChipsKey
-      labels.warnCovered labels.warnRegions panelShown placePanelOpen ringsEnabled selection.activeMapEvent
+      labels.chromeTlNonce labels.eventLabel labels.eventType labels.markOnlySpots labels.onSelect labels.onSelectAskPick
+      labels.openMapMenu labels.peekTarget labels.plannedNames labels.reachMeasured labels.regionPicks labels.ruledOutSpots
+      labels.selectedName labels.spots labels.topicChipsKey
+      labels.warnCovered labels.warnRegions labels.words panelShown placePanelOpen ringsEnabled selection.activeMapEvent
       selection.eventType selection.hideDayCard selection.loc selection.sunriseAzimuth selection.sunsetAzimuth
       viewline.eligible viewline.viewline zoom
     `),
@@ -83,7 +85,7 @@ export const ON_EVERY_WIDTH = {
       card.auroraAlertLevel card.outcomeRatings card.panelPickNav card.regionGlossIndex card.scoreIndex
       card.slotIndex card.stackNode chrome.onOpenSettings chrome.origin dismiss.resizeNonce
       dismiss.sheetSection heatBounds.doorNonce heatLayer.astroConfidence heatLayer.auroraConfidence
-      heatLayer.outsideGround labels.onSelectAskPick labels.openMapMenu labels.regionPicks labels.selectedName
+      heatLayer.outsideGround labels.onSelectAskPick labels.openMapMenu labels.plannedNames labels.regionPicks labels.selectedName
       labels.warnCovered selection.loc selection.sunriseAzimuth selection.sunsetAzimuth viewline.viewline
     `),
   },
@@ -113,7 +115,7 @@ export const ON_EVERY_WIDTH = {
     names: words(`
       activeMapEvent bestBet.onClose bestBet.pick bestBet.shown region.doorFacts region.driveMap
       region.glossIndex region.onClose region.onJumpToRegion region.onSelectLocation region.onSetRegion
-      region.onSetReturnTo region.picks region.points region.row region.scoreIndex region.tideIndex
+      region.onSetReturnTo region.picks region.points region.row region.ruledOut region.scoreIndex region.tideIndex
       region.winPillRef window.focusRegion window.onClose window.onSetRegion window.reachVerdictSource
       window.regionPicks window.rows window.scopeIsArea window.verdicts windowPanelOpen
     `),
@@ -130,10 +132,10 @@ export const ON_EVERY_WIDTH = {
     names: [
       ...words(`
       chromeBlRef heatOffered isMobile legend.countsProps.activeMapEvent legend.countsProps.bigSeasCount
-      legend.countsProps.filterActiveCount legend.countsProps.secondLine legend.groundKey
+      legend.countsProps.filterActiveCount legend.countsProps.secondLine legend.eventType legend.groundKey
       legend.handoverFraction legend.hasHome legend.onOpenChange legend.onToggleRings legend.open legend.picks
-      legend.reachMeasured legend.ringsEnabled legend.seasKey legend.stoodKey legend.unscoredLineShown
-      legend.unscoredLineText legend.variant legend.viewlineShown legend.windowUnscored mapPaneRef topicSky
+      legend.reachMeasured legend.ringsEnabled legend.seasKey legend.ruledOutPainted legend.unscoredLineShown
+      legend.unscoredLineText legend.variant legend.viewlineShown legend.windowUnscored legend.words mapPaneRef topicSky
       viewlineUpsell.onDismiss viewlineUpsell.show
     `),
       ...under('legend.countsProps.counts.', COUNTS),
@@ -162,7 +164,7 @@ export const ON_EVERY_WIDTH = {
   },
   toast: {
     names: words(`
-      briefingScores date eventType isAstroMode isAuroraMode isMobile solarWindowOnScreen
+      briefingScores date eventType isAstroMode isAuroraMode isMobile onFadedChange solarWindowOnScreen words
     `),
     renewed: [],
     unset: [],
@@ -299,9 +301,9 @@ export const ON_A_PHONE_ONLY = {
     names: [
       ...words(`
       activeEvent ask.canShowPick ask.onOpenSettings ask.onSeenError ask.onShowPick ask.rowOn ask.seenError
-      ask.setSelectedLocationName askMode layers.bigSeasShown layers.filterActiveCount layers.heatOffered
+      ask.setSelectedLocationName askMode layers.bigSeasShown layers.eventType layers.filterActiveCount layers.heatOffered
       layers.isAstroMode layers.isAuroraMode layers.legendPicks layers.stoodPoints layers.unscoredLineShown
-      layers.unscoredLineText layers.windowUnscored onPeekPress openMapMenu refs.askButtonRef refs.askDoorRef
+      layers.unscoredLineText layers.windowUnscored layers.words onPeekPress openMapMenu refs.askButtonRef refs.askDoorRef
       refs.layersPeekBtnRef refs.mapPaneRef refs.tidePeekBtnRef refs.windowsPeekBtnRef section setOpenMapMenu
       tide.locked tide.mode tide.onButtonBlur tide.onButtonFocus tide.onModePress tide.onPulseEnd
       tide.onSelectEv tide.pulse tide.shown tide.sunriseTime tide.sunsetTime windows.auroraAlertLevel
@@ -372,7 +374,7 @@ export const SHARED_VALUES = [
   'canvas:dismiss.setSelectedLocationName phonePeek:ask.setSelectedLocationName',
   'canvas:dismiss.tideUpsellMoveClocks canvas:heatBounds.ownMoveUntil',
   'canvas:heatBounds.bounds container:bounds',
-  `canvas:heatLayer.stood canvas:heatLayer.unrated canvas:labels.standRegions drilldown:region.points
+  `canvas:heatLayer.stood canvas:heatLayer.unrated drilldown:region.points
     phonePeek:layers.stoodPoints`,
   'drilldown:region.onClose drilldown:window.onClose',
   'drilldown:region.onJumpToRegion phonePeek:hosts.regionsJumpProps.onSelectRegion toolbar:regionsJumpProps.onSelectRegion',

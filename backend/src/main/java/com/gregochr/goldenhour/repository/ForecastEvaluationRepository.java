@@ -291,4 +291,26 @@ public interface ForecastEvaluationRepository extends JpaRepository<ForecastEval
     @Transactional
     @Query("UPDATE ForecastEvaluationEntity e SET e.promptHash = :hash WHERE e.id IN :ids")
     int stampPromptHash(@Param("hash") String hash, @Param("ids") Collection<Long> ids);
+
+    /**
+     * Whether anything has been sent to Claude for a slot since an instant: a batch row ({@code PENDING},
+     * {@code SCORED} or {@code ABANDONED}) submitted after it. A row with no batch state is a triage
+     * stand-down or a pre-batch row and proves no submission.
+     *
+     * @param locationId the place
+     * @param targetDate the event date
+     * @param targetType SUNRISE or SUNSET
+     * @param after      the instant, in UTC
+     * @return true when such a row exists
+     */
+    @Query("SELECT COUNT(e) > 0 FROM ForecastEvaluationEntity e"
+            + " WHERE e.location.id = :locationId"
+            + " AND e.targetDate = :targetDate"
+            + " AND e.targetType = :targetType"
+            + " AND e.batchState IS NOT NULL"
+            + " AND e.forecastRunAt > :after")
+    boolean existsSubmittedSince(@Param("locationId") Long locationId,
+            @Param("targetDate") LocalDate targetDate,
+            @Param("targetType") TargetType targetType,
+            @Param("after") LocalDateTime after);
 }

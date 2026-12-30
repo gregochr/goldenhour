@@ -14,15 +14,12 @@ import {
 
 /**
  * The warning lens as the label layer draws it (weather-warnings-plan.md section 16.6, WW3): every chip kind says
- * whether its place is inside the picked-out warning, a faded one says so in its accessible name, and a covered stood
+ * whether its place is inside the picked-out warning, a faded one says so in its accessible name, and a covered ruled-out
  * place is offered outside the budget. The fade itself is `warningLensCascade.test.jsx`'s (the real stylesheet).
  */
 
 const spot = (name, lat, lng, over = {}) => ({
   name, lat, lng, rid: 'North East', rating: 3, bortleClass: null, driveMinutes: null, ...over,
-});
-const stoodPlace = (name, over = {}) => ({
-  key: `@${name}`, name, lat: 55.0, lng: -1.4, reason: 'LOW_VISIBILITY', driveMinutes: 30, ...over,
 });
 const SEAS = {
   key: 'seas:1',
@@ -40,7 +37,7 @@ const h = setupLabelHarness();
 
 const mount = (props = {}) => renderLabels(h, <MapLabels spots={[]} {...props} />);
 const chipNamed = (name) => [
-  ...document.querySelectorAll('[data-testid="map-label-chip"], [data-testid="map-label-stood"]'),
+  ...document.querySelectorAll('[data-testid="map-label-chip"]'),
 ].find((el) => (el.getAttribute('aria-label') ?? '').startsWith(name));
 
 describe('MapLabels with the warning lens on', () => {
@@ -96,17 +93,18 @@ describe('MapLabels with the warning lens on', () => {
     expect(chip).toHaveAttribute('aria-label', 'Pick 1: Whitby, not in this warning');
   });
 
-  it('marks a stood place; one inside the warning is named as it always was', async () => {
+  it('marks a ruled-out place; one inside the warning is named as it always was', async () => {
+    const ruled = (name, lat, over = {}) => spot(name, lat, -1.4, { rating: null, ruledOut: true, ...over });
     await mount({
-      stoodPlaces: [stoodPlace('Tynemouth'), stoodPlace('Seaham', { key: '@Seaham', lat: 54.8 })],
+      spots: [ruled('Tynemouth', 55.0, { warnIn: true }), ruled('Seaham', 54.8)],
       warnCovered: new Set(['Tynemouth']),
     });
     const inside = chipNamed('Tynemouth');
     expect(inside).toHaveAttribute('data-warn', 'in');
-    expect(inside.getAttribute('aria-label')).not.toContain('not in this warning');
+    expect(inside).toHaveAttribute('aria-label', 'Tynemouth, Poor');
     const outside = chipNamed('Seaham');
     expect(outside).toHaveAttribute('data-warn', 'out');
-    expect(outside.getAttribute('aria-label')).toMatch(/, not in this warning$/);
+    expect(outside.getAttribute('aria-label')).toBe('Seaham, Poor, not in this warning');
   });
 
   it('marks a big-seas chip and names a faded one', async () => {

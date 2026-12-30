@@ -4,12 +4,10 @@ import {
   render, screen, fireEvent, within, cleanup, waitFor,
 } from '@testing-library/react';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
-import { rampFor } from '../utils/scoreRamp.js';
-import { auroraRampHex } from '../utils/auroraRamp.js';
-import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
+import MapPeekSheet, { OtherWindowValue, otherWindowNightName, MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
-const rampHex = rampFor('dark').hex;
 
 /**
  * `components/map/MapPeekSheet.jsx` — map-mobile-sheet-plan.md §3 M2.
@@ -400,10 +398,10 @@ describe('MapPeekSheet — the Tide button (map-mobile-sheet-plan.md §3 M3 task
       <MapPeekSheet
         section={null} onPressWindows={() => {}} onPressLayers={() => {}}
         onPressTide={() => {}} tideVisible
-        tideButtonContent="Mid ↑ · 6 dim"
+        tideButtonContent="Mid ↑ · 6 off"
       />,
     );
-    expect(screen.getByTestId('wf-map-peek-btn-tide')).toHaveTextContent('Mid ↑ · 6 dim');
+    expect(screen.getByTestId('wf-map-peek-btn-tide')).toHaveTextContent('Mid ↑ · 6 off');
   });
 
   it('the Tide body renders only while section is "tide", never alongside the Windows/Layers bodies', () => {
@@ -464,6 +462,23 @@ describe('MapPeekSheet — the Tide button (map-mobile-sheet-plan.md §3 M3 task
     );
     expect(tideButtonRef.current).toBe(screen.getByTestId('wf-map-peek-btn-tide'));
     expect(windowsButtonRef.current).toBe(screen.getByTestId('wf-map-peek-btn-win'));
+  });
+});
+
+describe('the "Other windows" caption', () => {
+  it('prints a night\'s name in its place and keeps "Other windows" spoken', () => {
+    render(<MapPeekSheet otherWindowName="Aurora Tonight" otherWindowContent={<b>Standout</b>} />);
+    const button = screen.getByTestId('wf-map-peek-btn-win');
+
+    expect(within(button).getByText('Other windows')).toHaveClass('sr-only');
+    expect(within(button).getByText('Aurora Tonight')).toHaveClass('wf-map-peek-k-night');
+    expect(button).toHaveAccessibleName(/^Other windows ?Aurora Tonight ?Standout$/);
+  });
+
+  it('prints "Other windows" with no night name', () => {
+    render(<MapPeekSheet />);
+
+    expect(within(screen.getByTestId('wf-map-peek-btn-win')).getByText('Other windows')).not.toHaveClass('sr-only');
   });
 });
 
@@ -529,25 +544,47 @@ describe('OtherWindowValue', () => {
     });
   });
 
-  it('a night row with no verdict renders the licensed `{bestRating}★ best` figure, never a verdict word', () => {
+  it('a night row with no verdict renders the licensed best figure as the word of its own rating', () => {
     render(
       <OtherWindowValue
         row={{
-          kind: 'astro', dayLabel: 'Friday', label: 'Friday night', scored: true, bestRating: 4,
+          kind: 'astro', eventType: 'ASTRO', dayLabel: 'Friday', label: 'Friday night', scored: true, bestRating: 4,
         }}
         verdict={null}
       />,
     );
-    expect(screen.getByTestId('wf-map-peek-other-best')).toHaveTextContent('4★ best');
+    expect(screen.getByTestId('wf-map-peek-other-best')).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}`);
     expect(screen.queryByTestId('wf-map-peek-other-verdict')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['ASTRO', 'astro', 'Astro'], ['AURORA', 'aur', 'Aurora'],
+  ])('a rated %s night is named by the button, so the value is the mark and word, "best" spoken only', (eventType, kind, word) => {
+    const row = { kind, eventType, dayLabel: 'Tonight', label: 'Tonight', scored: true, bestRating: 4 };
+    const { container } = render(<OtherWindowValue row={row} />);
+
+    expect(otherWindowNightName(row)).toBe(`${word} Tonight`);
+    expect(container.querySelector('.wf-map-peek-v-day')).toBeNull();
+    const best = screen.getByTestId('wf-map-peek-other-best');
+    expect(best).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}`);
+    expect(within(best).getByText('best')).toHaveClass('sr-only');
+  });
+
+  it('leaves "Other windows" as the caption for a solar row, an unscored night and no row', () => {
+    expect(otherWindowNightName({ kind: 'solar', eventType: 'SUNSET', dayLabel: 'Friday' })).toBeNull();
+    expect(otherWindowNightName({ kind: 'aur', eventType: 'AURORA', dayLabel: 'Friday', scored: false })).toBeNull();
+    expect(otherWindowNightName({ kind: 'astro', eventType: 'ASTRO', dayLabel: 'Friday', scored: true })).toBeNull();
+    expect(otherWindowNightName(null)).toBeNull();
   });
 
   it('an unscored night row renders no verdict/star clause at all — no AM/PM either', () => {
     render(
-      <OtherWindowValue row={{ kind: 'aur', dayLabel: 'Saturday', label: 'Saturday night', scored: false }} />,
+      <OtherWindowValue
+        row={{ kind: 'aur', eventType: 'AURORA', dayLabel: 'Saturday', label: 'Saturday night', scored: false }}
+      />,
     );
     expect(screen.queryByTestId('wf-map-peek-other-best')).not.toBeInTheDocument();
-    expect(screen.getByText('Saturday')).toBeInTheDocument();
+    expect(screen.getByText('Aurora Saturday')).toBeInTheDocument();
     expect(screen.queryByText(/AM|PM/)).not.toBeInTheDocument();
   });
 });
@@ -573,8 +610,8 @@ describe('MapPeekWindowsSection', () => {
   it('a solar row shows its verdict word; a night row shows the licensed best-of-night figure', () => {
     render(<MapPeekWindowsSection heading="H" rows={ROWS} verdicts={VERDICTS} onSelect={() => {}} />);
     const rows = screen.getAllByTestId('wf-map-peek-win-row');
-    expect(rows[0]).toHaveTextContent('Worth it');
-    expect(screen.getByTestId('wf-map-peek-wr-best-of-night')).toHaveTextContent('3★ best');
+    expect(rows[0]).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
+    expect(screen.getByTestId('wf-map-peek-wr-best-of-night')).toHaveTextContent(`best ${VERDICT_WORDS.MAYBE}`);
   });
 
   it('a solar row whose verdict is UNRATED reads "Too few rated", not the weather call it replaced (U2)', () => {
@@ -585,20 +622,18 @@ describe('MapPeekWindowsSection', () => {
     );
     const row = screen.getByTestId('wf-map-peek-win-row');
     expect(row).toHaveTextContent('Too few rated');
-    expect(row.textContent).not.toMatch(/Worth it|Maybe|Poor/);
+    expect(row.textContent).not.toMatch(new RegExp(`${VERDICT_WORDS.WORTH_IT}|${VERDICT_WORDS.MAYBE}|${VERDICT_WORDS.STAND_DOWN}`));
   });
 
-  it('swatches an aurora row on the aurora ramp, an astro row on the shared ramp (aurora heat A3)', () => {
+  it('marks an aurora row green and an astro row in the ordinary colour', () => {
     const rows = [
       { id: 'au', kind: 'aur', eventType: 'AURORA', dayLabel: 'Tonight', label: 'Tonight, aurora', time: '22:00', scored: true, bestRating: 4 },
       { id: 'as', kind: 'astro', eventType: 'ASTRO', dayLabel: 'Tonight', label: 'Tonight, astro', time: '22:00', scored: true, bestRating: 4 },
     ];
     render(<MapPeekWindowsSection heading="H" rows={rows} verdicts={new Map()} onSelect={() => {}} />);
-    const swatch = (i) => screen.getAllByTestId('wf-map-peek-wr-best-of-night')[i].querySelector('i');
-    const hexOf = (hex) => { const d = document.createElement('div'); d.style.background = hex; return d.style.background; };
-    expect(swatch(0).style.background).toBe(hexOf(auroraRampHex(4)));
-    expect(swatch(1).style.background).toBe(hexOf(rampHex(4)));
-    expect(hexOf(auroraRampHex(4))).not.toBe(hexOf(rampHex(4)));
+    const mark = (i) => screen.getAllByTestId('wf-map-peek-wr-best-of-night')[i].querySelector('.wf-rmark[data-mark]');
+    expect(mark(0)).toHaveAttribute('data-night', 'aurora');
+    expect(mark(1)).not.toHaveAttribute('data-night');
   });
 
   it('tapping a row calls onSelect with that row — the sheet itself decides whether to stay open', () => {
@@ -772,9 +807,9 @@ describe('MapPeekWindowsSection — the EARLIER group', () => {
     expect(rows.map((r) => r.getAttribute('data-ev-id'))).toEqual(ROWS.map((r) => r.id));
     expect(rows[0]).toHaveAttribute('data-past', 'true');
     expect(within(rows[0]).getByTestId('wf-map-peek-wr-past')).toHaveTextContent('Past');
-    expect(rows[0].textContent).not.toMatch(/Worth it|Maybe|Poor|—/);
+    expect(rows[0].textContent).not.toMatch(new RegExp(`${VERDICT_WORDS.WORTH_IT}|${VERDICT_WORDS.MAYBE}|${VERDICT_WORDS.STAND_DOWN}|—`));
     // The served row beside them keeps its verdict and no tag.
-    expect(rows[3]).toHaveTextContent('Worth it');
+    expect(rows[3]).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
     expect(within(rows[3]).queryByTestId('wf-map-peek-wr-past')).not.toBeInTheDocument();
   });
 
@@ -824,7 +859,7 @@ describe('MapPeekWindowsSection — the EARLIER group', () => {
       renderSection({ ratedCounts: new Map([[LIVE.id, 4]]) });
       const live = screen.getAllByTestId('wf-map-peek-win-row')[3];
       expect(within(live).queryByTestId('wf-win-rated')).not.toBeInTheDocument();
-      expect(live).toHaveTextContent('Worth it');
+      expect(live).toHaveTextContent(VERDICT_WORDS.WORTH_IT);
     });
   });
 });

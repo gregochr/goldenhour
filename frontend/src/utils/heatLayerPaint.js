@@ -84,8 +84,9 @@ export function outlineWidthAt(zoom) {
 }
 
 /**
- * The clip's own blur, in px — a hard {@code ctx.clip()} would put a crisp edge through a blurred
- * field, which reads as an artefact wherever the eye knows the line should not be sharp.
+ * The clip's own blur, in px of the target canvas's BITMAP (a {@code ctx.filter} length ignores the transform; the
+ * soft route scales it for its smaller surface, so it looks the same) — a hard {@code ctx.clip()} would put a crisp
+ * edge through a blurred field, which reads as an artefact wherever the eye knows the line should not be sharp.
  */
 const LAND_CLIP_SOFT_PX = 4;
 
@@ -98,14 +99,6 @@ const LAND_CLIP_SOFT_PX = 4;
 const COAST_ERROR_METRES = 4200;
 const COAST_ERROR_MIN_PX = 3;
 const COAST_ERROR_MAX_PX = 120;
-
-/**
- * The stand-down hatch's disc radius (big-seas plan F3): the design's `radiusFor(map, 6500, 22, 150)`.
- * Smaller than the field's own radius, so a stood place's hatch hugs the place.
- */
-const STAND_RADIUS_METRES = 6500;
-const STAND_RADIUS_MIN_PX = 22;
-const STAND_RADIUS_MAX_PX = 150;
 
 /**
  * The coastline stroke's own fade-out, independent of the land clip's own threshold above: the
@@ -289,21 +282,17 @@ export function bloomOptions({ bloom, bloomAllowed, palette }) {
  * today's exact options object. The field's `opacity` is the hatches' too: `paintUnknown` reads it from the same
  * options, so they fade with the field at the handover and under Ask's dim.
  *
- * @param {{map: object, zoom: number, unrated: ?Array, stood: ?Array, outside: ?Array, allowed: ?Array,
+ * @param {{zoom: number, unrated: ?Array, stood: ?Array, outside: ?Array, allowed: ?Array,
  *   clipActive: boolean, landPath: ?object}} inputs the window's place lists and the clip they depend on
  * @returns {object} the keys that apply, possibly none
  */
 export function placeOptions({
-  map, zoom, unrated, stood, outside, allowed, clipActive, landPath,
+  zoom, unrated, stood, outside, allowed, clipActive, landPath,
 }) {
   return {
     ...(unrated?.length ? { unrated } : null),
-    // The stand-down hatch (big-seas plan F3), the same absence rule; it fades and dims with the
-    // field through the same `opacity`.
-    ...(stood?.length
-      ? { stood, standRadius: radiusFor(map, STAND_RADIUS_METRES, STAND_RADIUS_MIN_PX, STAND_RADIUS_MAX_PX) } : null),
-    // The same list blended into the colour at 1 star (stood-down-field plan D2): draw time only, never
-    // a point set, so every count and the hatch's rated mask are unchanged.
+    // The ruled-out places blended into the colour at 1 star (stood-down-field plan D2): draw time only, never
+    // a point set, so every count is unchanged. The unrated hatch yields to them.
     ...(stood?.length ? { stoodField: stoodFieldPointsFor(stood) } : null),
     // Outside the picks (sub-regions-plan S5a): only for a shaped body, and only where the land clip
     // is live (below LAND_CLIP_MAX_ZOOM, with the land path in hand) — the veil and the outline are

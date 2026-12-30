@@ -96,8 +96,7 @@ describe('the away drive line, from the served location', () => {
   it('names nothing for a place without a drive point, and navigates to the pin', async () => {
     await renderAway('Tynemouth');
 
-    expect(screen.getByRole('link')).toHaveTextContent('40 min drive');
-    expect(screen.getByRole('link')).not.toHaveTextContent('drive to');
+    expect(screen.getByRole('link')).toHaveTextContent('40 min drive to Tynemouth');
     expect(screen.getByRole('link')).toHaveAttribute('href', expect.stringContaining('55.02,-1.42'));
   });
 
@@ -107,7 +106,7 @@ describe('the away drive line, from the served location', () => {
       const id = SERVED_LOCATIONS.find((l) => l.name === name).id;
 
       expect(seen.context.effectiveReachById.get(id)).toMatchObject({ driveMinutes: null, driveStatus: status });
-      expect(screen.getByRole('link')).not.toHaveTextContent('drive');
+      expect(screen.getByRole('link')).not.toHaveTextContent(/\d+ ?(h|min) drive/);
     },
   );
 

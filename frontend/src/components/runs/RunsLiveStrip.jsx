@@ -39,7 +39,7 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
   ].filter(Boolean).join(' · ');
   return (
     <div
-      className="rounded-ctl border border-tide/40 bg-tide/10 px-4 py-3 max-[639px]:px-3"
+      className="rounded-ctl border border-tide/40 bg-tide/10 px-4 py-3 phone:px-3"
       data-testid="runs-live-strip"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -56,7 +56,7 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
         </span>
         <button
           type="button"
-          className="ml-auto rounded px-2 text-ctl font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+          className="ml-auto rounded px-2 text-ctl font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
           onClick={onOpen}
           aria-label={`Open ${cycleName(run, item)}`}
           data-testid="runs-live-open"
@@ -64,12 +64,12 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
           Open
         </button>
       </div>
-      <div className="mt-2 flex gap-2 max-[639px]:gap-1" aria-hidden="true" data-testid="runs-live-bar">
+      <div className="mt-2 flex gap-2 phone:gap-1" aria-hidden="true" data-testid="runs-live-bar">
         {rows.map((p) => (
           <div key={`${p.phase}-${p.sequenceOrder}`} className="min-w-0 flex-1">
             <div className={`h-1 rounded-full ${segmentClass(p.status)}`} data-testid={`runs-live-seg-${p.phase}`} />
             <span
-              className={`mt-1 block truncate whitespace-nowrap tabular-nums text-meta tracking-tight max-[639px]:text-kicker ${p.status === 'RUNNING' ? 'text-tide' : 'text-ink-3'}`}
+              className={`mt-1 block truncate whitespace-nowrap tabular-nums text-meta tracking-tight phone:text-kicker ${p.status === 'RUNNING' ? 'text-tide' : 'text-ink-3'}`}
               title={phaseLabel(p.phase)}
             >
               {phaseShort(p.phase)}

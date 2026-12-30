@@ -97,7 +97,7 @@ describe('the Location actions row', () => {
     expect(button()).toHaveTextContent('Turn off');
     expect(button()).not.toHaveAttribute('aria-disabled');
     expect(button().className)
-      .toBe('btn-secondary shrink-0 text-xs max-[639px]:min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50');
+      .toBe('btn-secondary shrink-0 text-xs phone:min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50');
     fireEvent.click(button());
     expect(fns.onToggle).toHaveBeenCalledWith(PLACE);
   });

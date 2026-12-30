@@ -90,8 +90,7 @@ function props(over = {}) {
     },
     labels: {
       spots: [{ name: 'a' }],
-      standRegions: ['r'],
-      stoodPlaces: ['s'],
+      ruledOutSpots: ['r'],
       reachMeasured: true,
       selectedName: 'Roker Pier',
       onSelect: vi.fn(),
@@ -101,7 +100,6 @@ function props(over = {}) {
       chromeTlNonce: 1,
       chromeBlNonce: 2,
       topicChipsKey: 4,
-      placeShiftNonce: 3,
       regionPicks: { north: 2 },
       warnCovered: null,
       warnRegions: null,
@@ -144,6 +142,7 @@ function props(over = {}) {
       driveMinutesFor: vi.fn(() => 35),
       distanceMilesFor: vi.fn(() => 20),
       driveToFor: vi.fn(() => 'drive'),
+      walkMinutesFor: vi.fn(() => 45),
       getTideOnLightForLocation: vi.fn(() => 'tide'),
       getEclipseForLocation: vi.fn(() => 'eclipse'),
       scoreIndex: { s: 1 },
@@ -401,6 +400,7 @@ describe('MapCanvasLayers selection card', () => {
     expect(p.card.driveMinutesFor).toHaveBeenCalledWith(7);
     expect(p.card.distanceMilesFor).toHaveBeenCalledWith(7);
     expect(p.card.driveToFor).toHaveBeenCalledWith(7);
+    expect(p.card.walkMinutesFor).toHaveBeenCalledWith(7);
     expect(card.rating).toEqual({ stars: 4 });
     expect(card.driveMinutes).toBe(35);
     expect(card.distanceMiles).toBe(20);
@@ -664,8 +664,7 @@ describe('MapCanvasLayers labels', () => {
     const labels = seen['map-labels'];
 
     expect(labels.spots).toBe(p.labels.spots);
-    expect(labels.standRegions).toBe(p.labels.standRegions);
-    expect(labels.stoodPlaces).toBe(p.labels.stoodPlaces);
+    expect(labels.ruledOutSpots).toBe(p.labels.ruledOutSpots);
     expect(labels.homeCoords).toBe(p.homeGeo);
     expect(labels.rings).toBe(true);
     expect(labels.reachMeasured).toBe(true);
@@ -682,7 +681,7 @@ describe('MapCanvasLayers labels', () => {
     await act(async () => { setFakeTheme('dark'); });
     expect(labels.omitUnrated).toBe(false);
     expect(labels.bigSeasChips).toBe(p.labels.bigSeasChips);
-    expect(labels.chromeKey).toBe('1.2.4.p3');
+    expect(labels.chromeKey).toBe('1.2.4.p');
     expect(labels.regionPicks).toBe(p.labels.regionPicks);
     expect(labels.warnCovered).toBeNull();
     expect(labels.warnRegions).toBeNull();
@@ -693,18 +692,18 @@ describe('MapCanvasLayers labels', () => {
     mount({ placePanelOpen: false });
     await screen.findByTestId('map-labels');
 
-    expect(seen['map-labels'].chromeKey).toBe('1.2.4.n3');
+    expect(seen['map-labels'].chromeKey).toBe('1.2.4.n');
   });
 
   it('puts the open map menu in the chrome key, and drops it when the menu closes', async () => {
     const { p } = mount({ placePanelOpen: false, labels: { openMapMenu: 'filters' } });
     await screen.findByTestId('map-labels');
-    expect(seen['map-labels'].chromeKey).toBe('filters|1.2.4.n3');
+    expect(seen['map-labels'].chromeKey).toBe('filters|1.2.4.n');
     expect(p.labels.openMapMenu).toBe('filters');
   });
 
   it('omits unrated places and uses the aurora ramp on an aurora night', async () => {
-    mount({ isAuroraMode: true });
+    mount({ isAuroraMode: true, labels: { eventType: 'AURORA' } });
     await screen.findByTestId('map-labels');
 
     expect(seen['map-labels'].rampHex).toBe(AURORA_RAMP.hex);

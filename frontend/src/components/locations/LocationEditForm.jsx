@@ -3,6 +3,7 @@ import PanelShell from '../data/PanelShell.jsx';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import DrivePointField from './DrivePointField.jsx';
 import LocationEditMore from './LocationEditMore.jsx';
+import ParkingSpotsField from './ParkingSpotsField.jsx';
 import {
   Field, FieldError, RegionSelect, SubRegionSelect, heldButtonClass, heldFieldClass,
 } from './LocationFormParts.jsx';
@@ -12,7 +13,7 @@ import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 import { locationMeta } from '../../utils/locationAdmin.js';
 import useShownError, { ERROR_SCROLL_MARGIN } from '../../hooks/useShownError.js';
 
-const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
+const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 phone:px-4';
 const MONO_INPUT = `${inputClass} tabular-nums`;
 
 /** The error of one field, when the form's current error belongs to it. */
@@ -74,6 +75,45 @@ function EditPinFields({ editor, held }) {
 }
 
 EditPinFields.propTypes = { editor: PropTypes.object.isRequired, held: PropTypes.bool.isRequired };
+
+/** The pin, the drive point, the walk from it and the other places to park. */
+function EditPlaceFields({ editor, held }) {
+  const v = editor.values;
+  return (
+    <div className={BLOCK}>
+      <EditPinFields editor={editor} held={held} />
+      <DrivePointField
+        value={v.drivePoint}
+        onChange={editor.setDrivePoint}
+        lat={v.lat}
+        lon={v.lon}
+        required={v.drivePointRequired}
+        error={errorFor(editor, 'drivePoint') || errorFor(editor, 'paste')}
+        paste={v.paste}
+        onPaste={editor.setPaste}
+        pasteInvalid={editor.errorField === 'paste'}
+        testIdPrefix="location-edit-drive-point"
+        errorTestId="location-edit-error"
+        held={held}
+      />
+      <ParkingSpotsField
+        drivePoint={v.drivePoint}
+        walk={v.drivePointWalk}
+        onWalk={editor.setWalk}
+        spots={v.parkingSpots}
+        onSpots={editor.setSpots}
+        onMakeMain={editor.makeMain}
+        error={editor.error}
+        errorField={editor.errorField}
+        held={held}
+        testIdPrefix="location-edit-parking"
+        errorTestId="location-edit-error"
+      />
+    </div>
+  );
+}
+
+EditPlaceFields.propTypes = { editor: PropTypes.object.isRequired, held: PropTypes.bool.isRequired };
 
 /** Region (the enabled ones and the location's own) and Sub-region. */
 function EditRegionFields({ editor, regions, subRegions, held }) {
@@ -147,7 +187,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
     >
       <button
         type="button"
-        className={`btn-primary max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
+        className={`btn-primary phone:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
         onClick={editor.save}
         disabled={v.floorBusy === true}
         aria-disabled={held || undefined}
@@ -171,20 +211,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
       footer={footer}
     >
       <div ref={body} {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
-        <div className={BLOCK}>
-          <EditPinFields editor={editor} held={held} />
-          <DrivePointField
-            value={v.drivePoint}
-            onChange={editor.setDrivePoint}
-            lat={v.lat}
-            lon={v.lon}
-            required={v.drivePointRequired}
-            error={errorFor(editor, 'drivePoint')}
-            testIdPrefix="location-edit-drive-point"
-            errorTestId="location-edit-error"
-            held={held}
-          />
-        </div>
+        <EditPlaceFields editor={editor} held={held} />
 
         <div className={BLOCK}>
           <LocationShootingFields
@@ -203,7 +230,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
         <LocationEditMore editor={editor} aliasesFailed={aliasesFailed} />
 
         {unplaced && (
-          <p className={`px-[18px] pb-4 text-xs text-danger max-[639px]:px-4 ${ERROR_SCROLL_MARGIN}`} role="alert" data-testid="location-edit-error">
+          <p className={`px-[18px] pb-4 text-xs text-danger phone:px-4 ${ERROR_SCROLL_MARGIN}`} role="alert" data-testid="location-edit-error">
             {unplaced}
           </p>
         )}

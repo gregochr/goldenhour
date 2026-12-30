@@ -6,8 +6,11 @@
 /** The first view's cap, as a share of the map frame's height (the stylesheet's `max-height` states the same figure). */
 export const SHEET_FIRST_VIEW_SHARE = 0.55;
 
-/** The cap's floor, px: on a short phone a 55% sheet would clip the go link (the stylesheet states it too). */
-export const SHEET_FIRST_VIEW_MIN = 300;
+/** The cap's floor, px: on a short phone a 55% sheet would clip the go link and squeeze out the verdict row (the stylesheet states it too). */
+export const SHEET_FIRST_VIEW_MIN = 340;
+
+/** The split's floor, px, where the first view holds no weather warning (with one it is {@link SHEET_FIRST_VIEW_MIN}). */
+export const SPLIT_FIRST_VIEW_MIN = 300;
 
 /** How far a place keeps from the sheet's top, the frame's sides and the top chrome, px (its ring is 17px of radius). */
 const CLEAR_MARGIN = 26;
@@ -22,18 +25,23 @@ export const SHEET_DRAG_PX = 40;
  * @param {number} frameHeight the map frame's height
  * @param {number} psh the peek bar's resting height, which the sheet stands on
  * @param {number} [measured] the first view's measured height, when a sheet is already up
+ * @param {number} [splitHeight] the window's height when it is the split shape (`sheetShape`), whose first view reaches
+ *        the middle of the window; 0 otherwise
+ * @param {number} [floor] the first view's least height, where the card can be asked; the larger figure before it is drawn
  * @returns {number} px, or 0 for a frame with no height
  */
-export function sheetCover(frameHeight, psh, measured = 0) {
+export function sheetCover(frameHeight, psh, measured = 0, splitHeight = 0, floor = SHEET_FIRST_VIEW_MIN) {
   if (!(frameHeight > 0)) return 0;
-  const cap = Math.max(Math.round(frameHeight * SHEET_FIRST_VIEW_SHARE), SHEET_FIRST_VIEW_MIN);
-  return psh + (measured > 0 ? measured : cap);
+  if (measured > 0) return psh + measured;
+  if (splitHeight > 0) return Math.max(Math.round(splitHeight / 2), psh + floor);
+  return psh + Math.max(Math.round(frameHeight * SHEET_FIRST_VIEW_SHARE), SHEET_FIRST_VIEW_MIN, floor);
 }
 
 /**
  * The pan that brings a selected place clear of the sheet, or none. The clear area is the frame below the top chrome and
  * above everything the sheet covers; a place already in it leaves the map where it is. When the frame is too short for
- * any clear area at all, the place goes just above the sheet, never under it.
+ * any clear area at all, the place goes just above the sheet, never under it. When there is a gap between the top chrome
+ * and the sheet but too small for the usual margins, the place is centred in it.
  *
  * @param {object} args
  * @param {{x: number, y: number}} args.point the place's container pixel
@@ -48,9 +56,15 @@ export function placeSheetPan({
   const left = CLEAR_MARGIN;
   const right = size.x - CLEAR_MARGIN;
   const bottom = size.y - cover - CLEAR_MARGIN;
+  const across = point.x >= left && point.x <= right;
+  const x = across ? point.x : size.x / 2;
+  const floor = size.y - cover;
+  if (top > 0 && floor > top && floor - top < 2 * CLEAR_MARGIN) {
+    const middle = (top + floor) / 2;
+    return across && Math.abs(point.y - middle) < 1 ? null : [point.x - x, point.y - middle];
+  }
   const upper = Math.min(top + CLEAR_MARGIN, bottom);
-  if (point.x >= left && point.x <= right && point.y >= upper && point.y <= bottom) return null;
-  const x = point.x >= left && point.x <= right ? point.x : size.x / 2;
+  if (across && point.y >= upper && point.y <= bottom) return null;
   return [point.x - x, point.y - (upper + bottom) / 2];
 }
 

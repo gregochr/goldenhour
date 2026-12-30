@@ -145,7 +145,7 @@ describe('PostcodeCapture: focus, node identity and held controls', () => {
   it('a failed lookup after a location refusal reads Invalid postcode, not the location sentence', async () => {
     const user = userEvent.setup();
     installGeolocation(vi.fn((_ok, fail) => fail({ code: 1 })));
-    lookupPostcode.mockRejectedValue(new Error('no'));
+    lookupPostcode.mockRejectedValue({ response: { status: 400 } });
     mount();
     await user.click(screen.getByTestId('home-use-location'));
 

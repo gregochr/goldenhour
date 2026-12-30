@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { maskPoints, paintMask, ratedMaskPoints, unknownMask, withStoodField } from '../utils/heatFieldMasks.js';
 import { STOOD_FIELD_SCORE } from '../utils/heatSpots.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
-import { hatchPlate, paintStandDownLayer, paintUnknownLayer } from './heatHost.js';
+import { hatchPlate, paintUnknownLayer } from './heatHost.js';
 
 /**
  * The masks module, tested directly (code-quality plan, Phase 3). The hatch texture, the unknown
@@ -179,44 +179,6 @@ describe('paintUnknownLayer', () => {
     expect(drawn).toBe(true);
     const textured = stub.allContexts.find((c) => c !== t.ctx && c.calls.some((k) => k.name === 'stroke'));
     expect(textured.calls.filter((k) => k.name === 'moveTo').length).toBeGreaterThan(5);
-  });
-
-  it('tolerates absent options', () => {
-    expect(paintUnknownLayer(target(), [{ x: 40, y: 20, rid: 'A' }], [])).toBe(true);
-  });
-});
-
-describe('paintStandDownLayer', () => {
-  it('veils the temp canvas, then rules the cool grey hatch', () => {
-    const t = target();
-
-    const drawn = paintStandDownLayer(t, [{ x: 40, y: 20, rid: 'A' }], [], { radius: 20 });
-
-    expect(drawn).toBe(true);
-    const textured = stub.allContexts.find((c) => c.calls.some((k) => k.name === 'fillRect'));
-    expect(textured.calls.find((k) => k.name === 'fillRect')).toMatchObject({ fill: 'rgba(16,15,19,.66)' });
-    expect(textured.calls.find((k) => k.name === 'fillRect').args).toEqual([0, 0, 100, 50]);
-    expect(textured.calls.find((k) => k.name === 'stroke')).toMatchObject({
-      stroke: 'rgba(184,197,220,.5)', line: 1.2,
-    });
-  });
-
-  it('takes the disc radius from standRadius, so a wider reach covers more ground', () => {
-    const wide = target();
-    const narrow = target();
-    const stood = [{ x: 40, y: 20, rid: 'A' }];
-
-    paintStandDownLayer(wide, stood, [], { radius: 10, standRadius: 40 });
-    paintStandDownLayer(narrow, stood, [], { radius: 10 });
-
-    const maskAt = (n) => stub.allContexts.flatMap((c) => c.calls)
-      .filter((c) => c.name === 'putImageData')[n].args[0];
-    const lit = (img) => Array.from(img.data).filter((v, i) => i % 4 === 3 && v > 0).length;
-    expect(lit(maskAt(0))).toBeGreaterThan(lit(maskAt(1)));
-  });
-
-  it('tolerates absent options', () => {
-    expect(paintStandDownLayer(target(), [{ x: 40, y: 20, rid: 'A' }], [])).toBe(true);
   });
 });
 

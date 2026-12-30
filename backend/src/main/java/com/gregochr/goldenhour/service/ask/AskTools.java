@@ -65,7 +65,7 @@ public class AskTools {
     public static final int DETAIL_CAP = 200;
 
     /** The note {@code rank_spots} gives when nothing is pick-eligible. */
-    public static final String NOTHING_ELIGIBLE_NOTE = "Nothing rated 3★ or better in scope.";
+    public static final String NOTHING_ELIGIBLE_NOTE = "Nothing rated 3 or better in scope.";
 
     /** The note {@code rank_spots} gives when the filters leave nothing. */
     public static final String NOTHING_MATCHES_NOTE =
@@ -416,7 +416,9 @@ public class AskTools {
      * @param id         the window id
      * @param day        Today, Tomorrow or the weekday
      * @param event      sunrise or sunset
-     * @param time       the event time, {@code HH:mm} UK local, or null
+     * @param time       HH:mm in the UK, or null. For a sunrise or sunset it is the EARLIEST event time across all
+     *                   places, never any one place's own (that is {@link SpotInfo#time} or {@link PlaceInfo#time});
+     *                   for a night row, the night's start
      * @param verdict    the window's served verdict
      * @param bestRating the window's served best rating with any neighbour outlier left out, or null
      * @param bestBet    the BEST BET pick when it is in scope, or null
@@ -453,7 +455,7 @@ public class AskTools {
      * @param id    the window id, for {@code look_up_place} only
      * @param day   Today, Tomorrow or the weekday
      * @param event sunrise or sunset
-     * @param time  the event's UK clock time
+     * @param time  the earliest UK clock time of the event across all places, never any one place's own
      */
     public record LaterWindowInfo(String id, String day, String event, String time) {
     }
@@ -493,12 +495,41 @@ public class AskTools {
      *                      favourites ({@code favourites: true}, or the favourite tie-break changed the list)
      * @param favouriteArea the name of the reader's starred area this place belongs to; same presence rule as
      *                      {@code favourite}
+     * @param time          this place's own sunrise or sunset, HH:mm in the UK; omitted when the slot has none
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record SpotInfo(long locationId, String name, String region, String windowId,
             int rating, String verdict, String tideState, Boolean tideAligned,
             String tideFitPhrase, String headline, String pick, Integer driveMinutes,
-            Integer fierySky, Integer goldenHour, Boolean favourite, String favouriteArea) {
+            Integer fierySky, Integer goldenHour, Boolean favourite, String favouriteArea, String time) {
+
+        /**
+         * A spot with no time of its own.
+         *
+         * @param locationId    the location id
+         * @param name          the location name
+         * @param region        the region name
+         * @param windowId      the window id
+         * @param rating        the served rating
+         * @param verdict       the slot's served verdict
+         * @param tideState     the served tide state
+         * @param tideAligned   whether the water suits here ({@code tideGood})
+         * @param tideFitPhrase the served tide-fit sentence
+         * @param headline      the served headline
+         * @param pick          BEST or ALSO, else null
+         * @param driveMinutes  minutes from home, or null
+         * @param fierySky      Red Sky out of 100, or null
+         * @param goldenHour    Golden Hour out of 100, or null
+         * @param favourite     true when a favourite, or null
+         * @param favouriteArea the starred area's name, or null
+         */
+        public SpotInfo(long locationId, String name, String region, String windowId,
+                int rating, String verdict, String tideState, Boolean tideAligned,
+                String tideFitPhrase, String headline, String pick, Integer driveMinutes,
+                Integer fierySky, Integer goldenHour, Boolean favourite, String favouriteArea) {
+            this(locationId, name, region, windowId, rating, verdict, tideState, tideAligned, tideFitPhrase,
+                    headline, pick, driveMinutes, fierySky, goldenHour, favourite, favouriteArea, null);
+        }
 
         /**
          * A spot that shows no favourite marks.
@@ -717,12 +748,41 @@ public class AskTools {
      *                      {@code HW 06:42 · 40m after sunrise}), only on a tide-miss row of the one place the
      *                      answer is about, at most {@value AskTools#NEAREST_TIDE_CAP} characters; of either kind,
      *                      so it never says when the tide would suit; null otherwise
+     * @param time          this place's own sunrise or sunset, HH:mm in the UK; omitted when the slot has none
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record PlaceInfo(long locationId, String name, String region, String windowId, String day,
             String event, Integer rating, String verdict, String headline, String tideState,
             Boolean tideAligned, String tideFitPhrase, String status, String matchedAlias,
-            PlaceDetail detail, String nearestTide) {
+            PlaceDetail detail, String nearestTide, String time) {
+
+        /**
+         * A place row with no time of its own.
+         *
+         * @param locationId    the location id
+         * @param name          the location name
+         * @param region        the region name
+         * @param windowId      the window id
+         * @param day           Today, Tomorrow or the weekday
+         * @param event         sunrise or sunset
+         * @param rating        the served rating, or null
+         * @param verdict       the served verdict, or null
+         * @param headline      the served headline, or null
+         * @param tideState     the served tide state, or null
+         * @param tideAligned   whether the water suits here ({@code tideGood}), or null
+         * @param tideFitPhrase the served tide-fit sentence, or null
+         * @param status        a {@link PlaceStatus} name
+         * @param matchedAlias  the other name the reader's words matched, or null
+         * @param detail        the forecast's own reason, or null
+         * @param nearestTide   the nearest water phrase, or null
+         */
+        public PlaceInfo(long locationId, String name, String region, String windowId, String day,
+                String event, Integer rating, String verdict, String headline, String tideState,
+                Boolean tideAligned, String tideFitPhrase, String status, String matchedAlias,
+                PlaceDetail detail, String nearestTide) {
+            this(locationId, name, region, windowId, day, event, rating, verdict, headline, tideState,
+                    tideAligned, tideFitPhrase, status, matchedAlias, detail, nearestTide, null);
+        }
 
         /**
          * A place row with no nearest-tide phrase.

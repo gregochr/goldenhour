@@ -12,7 +12,6 @@ import org.slf4j.LoggerFactory;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,7 +21,7 @@ import java.util.function.Consumer;
 
 /**
  * The batch pre-fetches {@link OpenMeteoService} offers a run: the resilient weather pre-fetch (forecast and
- * air quality for every location) and the cloud pre-fetch (cloud-only grid cells, then the far points'
+ * air quality for every location not already held) and the cloud pre-fetch (cloud-only grid cells, then the far points'
  * pressure levels). Every Open-Meteo call is reported to the caller's sink as a {@link PrefetchCall}.
  *
  * <p>Extracted from {@code OpenMeteoService}; behaviour, call order and log text are unchanged, and it logs
@@ -51,12 +50,13 @@ final class OpenMeteoPrefetcher {
      * Resilient weather pre-fetch: briefing-grade chunk retry and isolation, partial results, and one
      * call-level failure row for a call that fails before the client method body runs.
      *
-     * @param coords list of unique [lat, lon] pairs
-     * @param sink   receives the Open-Meteo calls made
+     * @param coords         list of unique [lat, lon] pairs
+     * @param heldAirQuality coordinate key to an air-quality response still current, not asked for again
+     * @param sink           receives the Open-Meteo calls made
      * @return map from coordinate key to the paired responses; may be smaller than the input
      */
     Map<String, WeatherExtractionResult> weatherBatchResilient(List<double[]> coords,
-            Consumer<PrefetchCall> sink) {
+            Map<String, OpenMeteoAirQualityResponse> heldAirQuality, Consumer<PrefetchCall> sink) {
         if (coords.isEmpty()) {
             LOG.info("Open-Meteo resilient batch prefetch: 0 locations — skipping");
             return Map.of();
@@ -65,7 +65,6 @@ final class OpenMeteoPrefetcher {
         long startMs = System.currentTimeMillis();
 
         List<OpenMeteoForecastResponse> forecasts;
-        List<OpenMeteoAirQualityResponse> airQualities;
 
         Set<ServiceName> recorded = EnumSet.noneOf(ServiceName.class);
         Consumer<PrefetchCall> tracking = call -> {
@@ -85,18 +84,8 @@ final class OpenMeteoPrefetcher {
             return Map.of();
         }
 
-        long airStartMs = System.currentTimeMillis();
-        LocalDateTime airCalledAt = LocalDateTime.now(ZoneOffset.UTC);
-        try {
-            airQualities = openMeteoClient.fetchAirQualityBatchResilient(coords, tracking);
-        } catch (Exception e) {
-            recordCallLevelFailure(sink, recorded, new FailedCall(ServiceName.OPEN_METEO_AIR_QUALITY,
-                    "batch-prefetch air-quality", coords.size(), airCalledAt),
-                    System.currentTimeMillis() - airStartMs, e);
-            LOG.warn("Open-Meteo resilient batch: air quality call failed — continuing "
-                    + "without AQ data: {}", e.getMessage());
-            airQualities = new ArrayList<>(Collections.nCopies(coords.size(), null));
-        }
+        List<OpenMeteoAirQualityResponse> airQualities =
+                airQualityFor(coords, heldAirQuality, new CallSinks(sink, tracking, recorded));
 
         openMeteoClient.logUsageToday();
         Map<String, WeatherExtractionResult> cache = new LinkedHashMap<>();
@@ -117,6 +106,51 @@ final class OpenMeteoPrefetcher {
                 cache.size(), coords.size(), durationMs, nullCount);
 
         return cache;
+    }
+
+    /** The caller's sink, the one handed to the client, and the services the latter has reported. */
+    private record CallSinks(Consumer<PrefetchCall> caller, Consumer<PrefetchCall> client,
+            Set<ServiceName> recorded) {
+    }
+
+    /**
+     * The air quality for {@code coords}, by position: the held response where there is one, else what the
+     * client returns for the rest (none are asked for when all are held). A failed call leaves the unheld
+     * positions {@code null}.
+     */
+    private List<OpenMeteoAirQualityResponse> airQualityFor(List<double[]> coords,
+            Map<String, OpenMeteoAirQualityResponse> held, CallSinks sinks) {
+        List<OpenMeteoAirQualityResponse> merged = new ArrayList<>(coords.size());
+        List<double[]> missing = new ArrayList<>();
+        List<Integer> missingAt = new ArrayList<>();
+        for (int i = 0; i < coords.size(); i++) {
+            OpenMeteoAirQualityResponse kept =
+                    held.get(OpenMeteoService.coordKey(coords.get(i)[0], coords.get(i)[1]));
+            merged.add(kept);
+            if (kept == null) {
+                missing.add(coords.get(i));
+                missingAt.add(i);
+            }
+        }
+        if (missing.isEmpty()) {
+            return merged;
+        }
+        long startMs = System.currentTimeMillis();
+        LocalDateTime calledAt = LocalDateTime.now(ZoneOffset.UTC);
+        try {
+            List<OpenMeteoAirQualityResponse> fetched =
+                    openMeteoClient.fetchAirQualityBatchResilient(missing, sinks.client());
+            for (int j = 0; j < missingAt.size(); j++) {
+                merged.set(missingAt.get(j), fetched.get(j));
+            }
+        } catch (Exception e) {
+            recordCallLevelFailure(sinks.caller(), sinks.recorded(), new FailedCall(
+                    ServiceName.OPEN_METEO_AIR_QUALITY, "batch-prefetch air-quality", missing.size(), calledAt),
+                    System.currentTimeMillis() - startMs, e);
+            LOG.warn("Open-Meteo resilient batch: air quality call failed — continuing "
+                    + "without AQ data: {}", e.getMessage());
+        }
+        return merged;
     }
 
     /**

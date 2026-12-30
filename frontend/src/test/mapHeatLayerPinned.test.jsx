@@ -199,20 +199,14 @@ describe('the options handed to drawTiles, whole', () => {
     expect(lastOptions()).toStrictEqual({ ...darkBase(), unrated: UNRATED });
   });
 
-  it('adds the stand-down hatch, its radius and the weather-only field', async () => {
-    const stood = [WEATHER, TIDE];
-    await mount({ stood });
-    expect(lastOptions()).toStrictEqual({
-      ...darkBase(), stood, standRadius: 65, stoodField: [WEATHER],
-    });
+  it('adds only the weather-only colour field for ruled-out places, with no hatch', async () => {
+    await mount({ stood: [WEATHER, TIDE] });
+    expect(lastOptions()).toStrictEqual({ ...darkBase(), stoodField: [WEATHER] });
   });
 
   it('keeps an empty stoodField key when every stand-down is the tide\'s', async () => {
-    const stood = [TIDE];
-    await mount({ stood });
-    expect(lastOptions()).toStrictEqual({
-      ...darkBase(), stood, standRadius: 65, stoodField: [],
-    });
+    await mount({ stood: [TIDE] });
+    expect(lastOptions()).toStrictEqual({ ...darkBase(), stoodField: [] });
   });
 
   it('adds the outside veil and outline on a clipped paint with the land in hand', async () => {
@@ -223,8 +217,6 @@ describe('the options handed to drawTiles, whole', () => {
       clipPath: LAND_PATH,
       opacity: 0.92 * ASK_HEAT_DIM,
       unrated: UNRATED,
-      stood: [WEATHER],
-      standRadius: 65,
       stoodField: [WEATHER],
       outside: OUTSIDE,
       allowed: ALLOWED,

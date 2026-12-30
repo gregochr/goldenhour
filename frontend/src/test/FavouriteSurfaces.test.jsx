@@ -152,11 +152,36 @@ describe('the toggle in the area sheet', () => {
 
 describe('the mark on a popup spot card', () => {
   const SPOT = { locationId: 3, locationName: 'Bamburgh', regionName: 'North', rating: 4 };
+  it.each([
+    [2, 'poor', 'Poor'], [3, 'maybe', 'Maybe'], [4, 'worth-it', 'Worth it'], [5, 'standout', 'Standout'],
+  ])('badges a %s as its mark, with no inline ramp colour', (rating, mark, word) => {
+    render(withFavourites(<WindowSpotCard spot={{ ...SPOT, rating }} typeLabels={[]} onOpen={vi.fn()} />, { places: [] }));
+    const badge = screen.getByTestId('window-spot-rating');
+    expect(badge).toHaveAttribute('data-mark', mark);
+    expect(badge).toHaveClass('wf-spot-rating');
+    expect(badge).toHaveTextContent(word);
+    expect(badge).not.toHaveAttribute('style');
+  });
+
+  it('badges a ruled-out place "Poor" in the grey a rated Poor wears', () => {
+    const spot = { ...SPOT, rating: null, ruledOut: true };
+    render(withFavourites(<WindowSpotCard spot={spot} typeLabels={[]} onOpen={vi.fn()} />, { places: [] }));
+    const badge = screen.getByTestId('window-spot-rating');
+    expect(badge).toHaveAttribute('data-mark', 'poor');
+    expect(badge).toHaveTextContent(/^Poor$/);
+    expect(badge).not.toHaveAttribute('style');
+  });
+
+  it.each([null, 0, 6, 2.5])('draws no badge for a rating of %s', (rating) => {
+    render(withFavourites(<WindowSpotCard spot={{ ...SPOT, rating }} typeLabels={[]} onOpen={vi.fn()} />, { places: [] }));
+    expect(screen.queryByTestId('window-spot-rating')).toBeNull();
+  });
+
   it('adds the bookmark mark and a spoken "bookmarked" for a bookmarked place only; the rating is untouched', () => {
     const { rerender } = render(withFavourites(<WindowSpotCard spot={SPOT} typeLabels={[]} onOpen={vi.fn()} />, { places: [3] }));
     expect(screen.getByTestId('favourite-mark')).toBeInTheDocument();
     expect(screen.getByTestId('window-spot')).toHaveTextContent('bookmarked');
-    expect(screen.getByTestId('window-spot-rating')).toHaveTextContent('4★');
+    expect(screen.getByTestId('window-spot-rating')).toHaveTextContent('Worth it');
     rerender(withFavourites(<WindowSpotCard spot={SPOT} typeLabels={[]} onOpen={vi.fn()} />, { places: [] }));
     expect(screen.queryByTestId('favourite-mark')).toBeNull();
     expect(screen.getByTestId('window-spot')).not.toHaveTextContent('bookmarked');
@@ -295,7 +320,7 @@ describe('Your places, the line above This week', () => {
     }]);
   });
 
-  /** The chip's accessible name: the words a reader hears (the glyphs are hidden, stars are spoken). */
+  /** The chip's accessible name: the words a reader hears (the marks are hidden). */
   const names = (chips) => chips.map((chip) => chip.getAttribute('data-testid') && chip.textContent
     && within(chip).getByTestId('your-places-detail').textContent);
 
@@ -304,15 +329,15 @@ describe('Your places, the line above This week', () => {
     await screen.findByText(/Mon sunrise/);
     const rows = await screen.findAllByTestId('your-places-chip');
     expect(rows.map((r) => r.dataset.kind)).toEqual(['area', 'place', 'place', 'place']);
-    expect(rows[0]).toHaveAccessibleName("Hadrian's Wall, Mon sunrise 5 stars");
-    expect(rows[1]).toHaveAccessibleName('Bamburgh, Mon sunset 4 stars');
-    expect(rows[2]).toHaveAccessibleName('Craster, nothing above 2 stars');
+    expect(rows[0]).toHaveAccessibleName("Hadrian's Wall, Mon sunrise, Standout, Worth it");
+    expect(rows[1]).toHaveAccessibleName('Bamburgh, Mon sunset, Worth it');
+    expect(rows[2]).toHaveAccessibleName('Craster, nothing better than Poor');
     expect(rows[3]).toHaveAccessibleName('Unrated, not rated yet');
     // Text, not a box: the name and the figure are siblings in one button, with no mark of its own (the label carries
     // the one mark), and the glyphs are hidden.
     expect(rows[1].querySelector('[data-testid="bookmark-mark"]')).toBeNull();
-    expect(rows[1].textContent).toMatch(/^Bamburgh.* Mon sunset 4★ stars$/);
-    expect(rows[1].querySelector('[aria-hidden="true"]:not(svg)')).not.toHaveTextContent('4');
+    expect(rows[1].textContent).toMatch(/^Bamburgh.* Mon sunset,\s+Worth it$/);
+    expect(rows[1].querySelector('[data-rating="4"] .wf-rmark')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('the quiet rows (under 3★, not rated, outside the picks) are last and muted; the rest are not', async () => {
@@ -320,7 +345,19 @@ describe('Your places, the line above This week', () => {
     await screen.findByText(/Mon sunrise/);
     const rows = await screen.findAllByTestId('your-places-chip');
     expect(rows.map((r) => r.classList.contains('wf-yp-quiet'))).toEqual([false, false, true, true]);
-    expect(names(rows).slice(2)).toEqual(['nothing above 2★ stars', 'not rated yet']);
+    expect(names(rows).slice(2)).toEqual(['nothing better than Poor', 'not rated yet']);
+  });
+
+  it('says Poor, quietly, for a place the weather ruled out in every window', async () => {
+    const stood = (targetType) => ({
+      locationId: 4, locationName: 'Unrated', date: '2026-10-05', targetType, rating: null,
+      displayVerdict: 'STAND_DOWN', triageReason: 'HIGH_CLOUD',
+    });
+    render(list({ places: [4] }, { scoreIndex: buildScoreIndex([stood('SUNRISE'), stood('SUNSET')]) }));
+
+    const row = await screen.findByTestId('your-places-chip');
+    expect(row).toHaveAccessibleName('Unrated, Poor');
+    expect(row).toHaveClass('wf-yp-quiet');
   });
 
   it('one weight for every name: the name\'s class list is identical for quiet and rated places', async () => {
@@ -348,8 +385,8 @@ describe('Your places, the line above This week', () => {
     render(list({ places: [1, 2] }, { scoreIndex: index }));
     const rows = await screen.findAllByTestId('your-places-chip');
     expect(rows.map((r) => r.querySelector('.wf-yp-name').textContent)).toEqual(['Craster', 'Bamburgh']);
-    expect(rows[0]).toHaveAccessibleName('Craster, Mon sunrise 5 stars');
-    expect(rows[1]).toHaveAccessibleName('Bamburgh, Mon sunset 3 stars');
+    expect(rows[0]).toHaveAccessibleName('Craster, Mon sunrise, Standout, Worth it');
+    expect(rows[1]).toHaveAccessibleName('Bamburgh, Mon sunset, Maybe');
   });
 
   it('ties go by drive minutes, then by name; an area (no drive) ties like a place with an unknown drive', async () => {

@@ -1,3 +1,4 @@
+import { FLOORS, floorLabel, normaliseFloor } from '../utils/ratingFace.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   doorFocusNames, doorLensPlan, doorLensScope, selectionAfterDoorLens,
@@ -92,6 +93,7 @@ function recordWithout(applied, { types = [], dark = false }) {
  * @param {function} args.setFocusLensNames the named-spot lens's setter
  * @param {function} args.setWarnFilter the warning lens's setter
  * @param {object} args.filters `useMapFilters`' object
+ * @param {boolean} args.words whether the window on screen speaks words ({@code speaksWords})
  * @returns {{planDoor: ?object, dropPlanDoor: function, appliedDoorLensRef: {current: object},
  *   applyDoorFilterLens: function, clearDoorLens: function, endDoorFilterLens: function, toggleTypeFilter: function,
  *   toggleDarkSky: function}} `planDoor` is null once a Clear has dropped it
@@ -259,9 +261,15 @@ function subjectWords(filterAction) {
  * recomputed from the state in force against what the door carried, so move the floor after landing and its clause goes.
  * `standing` is whether the region the door jumped to still narrows the map.
  */
-function carryClauses({ planDoor, minStars, effectiveDriveTimeFilter, jumpFitOverride }) {
+function carryClauses({
+  planDoor, minStars, words, effectiveDriveTimeFilter, jumpFitOverride,
+}) {
   const clauses = [];
-  if (planDoor.minRating != null && minStars === planDoor.minRating) clauses.push(`${planDoor.minRating}★+`);
+  // A door's floor of Any narrowed nothing, so it has no words.
+  const floor = planDoor.minRating == null ? FLOORS[0] : normaliseFloor(planDoor.minRating);
+  if (floor > FLOORS[0] && minStars === floor) {
+    clauses.push(floorLabel(planDoor.minRating, words));
+  }
   if (planDoor.limitMinutes != null && effectiveDriveTimeFilter === planDoor.limitMinutes) {
     const tier = DRIVE_TIME_TIERS.find(([minutes]) => minutes === planDoor.limitMinutes);
     if (tier) clauses.push(`within ${tier[1]}`);
@@ -288,10 +296,14 @@ function noneDrawnWords({ named, anyRated }) {
  * The words for the named spot set. The spot count is the pool actually drawn, not the size of the set the door named,
  * so "showing 4 spots" cannot outrun the reader's other filters.
  */
-function namedSpotWords({ focusLensNames, visibleLocations, locations, getRatingForLocation }) {
+function namedSpotWords({
+  focusLensNames, visibleLocations, locations, getRatingForLocation, isRuledOutLocation,
+}) {
   const shown = visibleLocations.length;
   if (shown > 0) return `showing ${shown} ${shown === 1 ? 'spot' : 'spots'}`;
-  const anyRated = locations.some((l) => focusLensNames.has(l.name) && getRatingForLocation(l) != null);
+  // A place the weather ruled out is hidden by the filters as a rated Poor is, never "not rated".
+  const anyRated = locations.some((l) => focusLensNames.has(l.name)
+    && (getRatingForLocation(l) != null || isRuledOutLocation(l)));
   return noneDrawnWords({ named: focusLensNames.size, anyRated });
 }
 
@@ -340,11 +352,16 @@ function lensText(carried, lensed) {
  * @param {{mapScreen: ?object, mapPaneRef: {current: ?HTMLElement}}} args.focus where focus goes after Clear
  * @returns {{doorLens: ?{text: string, onClear: function}, doorLensStanding: boolean, liftDoorLens: function}}
  */
-export function buildDoorLens({ planDoor, dropPlanDoor, filters, drive, scope, spots, clearDoorLens, focus }) {
+export function buildDoorLens({
+  planDoor, dropPlanDoor, filters, words, drive, scope, spots, clearDoorLens, focus,
+}) {
   /** What the door's one Clear lifts: five resets in the retired breadcrumb's order (see {@code doorLens}), then the door. */
   function liftDoorLens() {
-    filters.resetMinStars();
-    drive.setDriveTimeFilter(0);
+    // A show-all door wrote no saved filter, so clearing it writes none either.
+    if (!planDoor?.showAll) {
+      filters.resetMinStars();
+      drive.setDriveTimeFilter(0);
+    }
     scope.resetToMyArea();
     clearDoorLens();
     dropPlanDoor();
@@ -353,6 +370,7 @@ export function buildDoorLens({ planDoor, dropPlanDoor, filters, drive, scope, s
   const carried = carryClauses({
     planDoor,
     minStars: filters.minStars,
+    words,
     effectiveDriveTimeFilter: drive.effectiveDriveTimeFilter,
     jumpFitOverride: scope.jumpFitOverride,
   });

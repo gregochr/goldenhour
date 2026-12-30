@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildWindowSpots, compareSpots, readableInkOn, spotBadgeStyle, spotOrderStatement,
+  buildWindowSpots, compareSpots, readableInkOn, isBadgeRating, spotOrderStatement,
 } from '../utils/windowFirstSpots.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { factsOf } from './tideFactsFixture.js';
@@ -75,7 +75,7 @@ describe('buildWindowSpots', () => {
   });
 
   it('carries THIS location\'s own event time, never the summary\'s', () => {
-    // Not the window's time. Sunrise spans tens of minutes across the roster and `leaveBy` is
+    // Not the window's time. Sunrise spans tens of minutes across the roster and leave-by is
     // advice to one person driving to one place, so the descriptor has to hold the slot's own
     // instant rather than let the card reach for the header's. The summary fixture carries
     // 19:00 and the slot 03:40, so a fallback to `eventSummary.solarEventTime` — the exact
@@ -400,33 +400,32 @@ describe('spotOrderStatement', () => {
 });
 
 describe('the rating badge', () => {
-  it.each([1, 2, 3, 4, 5])('prints %s★ readably — at least 4.5:1, the AA floor for 10px type', (rating) => {
-    // The whole reason `readableInkOn` is computed rather than tabulated: the dark ramp's luminance
-    // climbs from 1★ to 5★, so NO single ink clears AA on all five steps. Dark ink fails 1★, 2★ and
-    // 3★; the light one fails 4★ and 5★.
-    const { background, color } = spotBadgeStyle(rating, rampFor('dark'));
-    expect(background).toBe(rampHex(rating));
-    expect(contrast(background, color)).toBeGreaterThanOrEqual(4.5);
+  it.each([1, 2, 3, 4, 5])('badges a whole %s', (rating) => {
+    expect(isBadgeRating(rating)).toBe(true);
   });
 
-  it('takes its fill from the score ramp, the app\'s single colour language', () => {
-    // D2, the P5 half: a badge and the heat field beneath it mean the same thing by the same
-    // colour. The ramp owns the stops (v1's separate marker palette is gone entirely, so there is no second table
-    // left to disagree with), and the badge is theme-keyed: the light ramp's 5★ is a different colour.
-    expect(spotBadgeStyle(5, rampFor('dark')).background).toBe(rampFor('dark').hex(5));
-    expect(spotBadgeStyle(5, rampFor('dark')).background).not.toBe(rampFor('light').hex(5));
-    expect(spotBadgeStyle(1, rampFor('dark')).background).toBe('#2B3A4B');
+  it.each([null, undefined, 0, -1, 6, 2.5, '4'])('gives no badge to %s', (rating) => {
+    // Not a grey placeholder: an unrated spot is one nothing has looked at, which is a different statement from a
+    // poor one. A value outside the projector's bounds, or between two stars, has no word to print.
+    expect(isBadgeRating(rating)).toBe(false);
+  });
+});
+
+describe('the ink on a ramp fill', () => {
+  it.each([1, 2, 3, 4, 5])('reads on the %s★ stop at 4.5:1 or better', (rating) => {
+    // The whole reason `readableInkOn` is computed rather than tabulated: the dark ramp's luminance
+    // climbs from 1★ to 5★, so NO single ink clears AA on all five steps.
+    expect(contrast(rampHex(rating), readableInkOn(rampHex(rating)))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('picks the light ink exactly where the dark one would fail', () => {
-    // The flip lands between 2.8★ and 3★ on this ramp since the 3★ warm amendment (3★ is the first warm stop, a saturated
-    // gold that takes white at only 3.03 and the dark ink at 5.89). Pinned per step rather than as a rule,
-    // because a palette edit moves the flip first.
-    expect(spotBadgeStyle(1, rampFor('dark')).color).toBe('#FFFFFF');
-    expect(spotBadgeStyle(2, rampFor('dark')).color).toBe('#FFFFFF');
-    expect(spotBadgeStyle(3, rampFor('dark')).color).toBe('#0F172A');
-    expect(spotBadgeStyle(4, rampFor('dark')).color).toBe('#0F172A');
-    expect(spotBadgeStyle(5, rampFor('dark')).color).toBe('#0F172A');
+    // The flip lands between 2.8★ and 3★ on this ramp since the 3★ warm amendment. Pinned per step rather than as a
+    // rule, because a palette edit moves the flip first.
+    expect(readableInkOn(rampHex(1))).toBe('#FFFFFF');
+    expect(readableInkOn(rampHex(2))).toBe('#FFFFFF');
+    expect(readableInkOn(rampHex(3))).toBe('#0F172A');
+    expect(readableInkOn(rampHex(4))).toBe('#0F172A');
+    expect(readableInkOn(rampHex(5))).toBe('#0F172A');
   });
 
   it('would fail AA at 3★ in white, which is why the dark ink is used there', () => {
@@ -434,28 +433,6 @@ describe('the rating badge', () => {
     // dark ink is the only answer. Stated as arithmetic so a retuned stop fails here with its own reason.
     expect(contrast(rampHex(3), '#FFFFFF')).toBeLessThan(4.5);
     expect(contrast(rampHex(3), '#0F172A')).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('renders no badge at all for an unrated spot', () => {
-    // Not a grey placeholder: an unrated spot is one nothing has looked at, which is a different
-    // statement from a poor one — the same rule that omits the header's star.
-    expect(spotBadgeStyle(null, rampFor('dark'))).toBeNull();
-    expect(spotBadgeStyle(undefined, rampFor('dark'))).toBeNull();
-    expect(spotBadgeStyle(0, rampFor('dark'))).toBeNull();
-  });
-
-  it('renders no badge outside 1–5, where the ramp itself would clamp', () => {
-    // The gate that had to be written out when the fill moved to the ramp. `RATING_COLOURS` was a
-    // five-key table and answered `undefined` here; `rampHex` clamps, so without this a 6 would
-    // paint the 5★ green and a 0 the 1★ red — both a claim nothing measured.
-    expect(spotBadgeStyle(6, rampFor('dark'))).toBeNull();
-    expect(spotBadgeStyle(-1, rampFor('dark'))).toBeNull();
-  });
-
-  it('renders no badge for a fractional rating the star glyph cannot print', () => {
-    // The card prints `${rating}★`, so a 2.5 would read "2.5★" beside four whole stars. The table
-    // gave the same answer by accident; the ramp interpolates, so it now has to be said.
-    expect(spotBadgeStyle(2.5, rampFor('dark'))).toBeNull();
   });
 
   it('derives the ink rather than tabulating five pairs', () => {

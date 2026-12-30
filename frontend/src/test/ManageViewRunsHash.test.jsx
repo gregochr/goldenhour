@@ -69,73 +69,104 @@ beforeEach(() => {
   fetchRuns.mockResolvedValue({ runningCount: 0 });
 });
 
-describe('ManageView: #manage/metrics redirects to #manage/runs', () => {
-  it('on mount, rewriting the address before the Runs view reads it', () => {
-    window.location.hash = '#manage/metrics';
-    render(<ManageView onComplete={vi.fn()} />);
+/** Arrives on `hash`, as a reload or a pasted link does: the address is set before the shell mounts. */
+function openOn(hash) {
+  window.location.hash = hash;
+  return render(<ManageView onComplete={vi.fn()} />);
+}
 
-    expect(window.location.hash).toBe('#manage/runs');
-    expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs');
+/** The two retired addresses, and what each redirect must leave on screen and in the address bar. */
+const REDIRECTS = [
+  {
+    name: '#manage/metrics',
+    mount: { from: '#manage/metrics', to: '#manage/runs', shows: 'Runs' },
+    query: { from: '#manage/metrics?range=today', to: '#manage/runs?range=today' },
+    onRuns: { from: '#manage/metrics/job/5', to: '#manage/runs/job/5', shows: 'Runs selected: {"job":5}' },
+    inPlace: { from: '#manage/metrics', to: '#manage/runs' },
+    lookalike: '#manage/metricsx',
+  },
+  {
+    name: '#manage/pipelineruns',
+    mount: { from: '#manage/pipelineruns/412', to: '#manage/runs/cycle/412', shows: 'Runs selected: {"cycle":412}' },
+    query: { from: '#manage/pipelineruns/412?kind=cycles', to: '#manage/runs/cycle/412?kind=cycles' },
+    onRuns: { from: '#manage/pipelineruns/77', to: '#manage/runs/cycle/77', shows: 'Runs selected: {"cycle":77}' },
+    inPlace: { from: '#manage/pipelineruns/9', to: '#manage/runs/cycle/9' },
+    lookalike: '#manage/pipelinerunsx',
+  },
+];
+
+describe.each(REDIRECTS)('ManageView: $name redirects to #manage/runs', ({
+  mount, query, onRuns, inPlace, lookalike,
+}) => {
+  it('on mount, rewriting the address before the Runs view reads it', () => {
+    openOn(mount.from);
+
+    expect(window.location.hash).toBe(mount.to);
+    expect(screen.getByTestId('stub-view')).toHaveTextContent(mount.shows);
   });
 
   it('on hashchange while mounted on another tab', () => {
-    window.location.hash = '#manage/users';
-    render(<ManageView onComplete={vi.fn()} />);
+    openOn('#manage/users');
     expect(screen.getByTestId('stub-view')).toHaveTextContent('Users');
 
-    goTo('#manage/metrics');
+    goTo(mount.from);
 
-    expect(window.location.hash).toBe('#manage/runs');
-    expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs');
+    expect(window.location.hash).toBe(mount.to);
+    expect(screen.getByTestId('stub-view')).toHaveTextContent(mount.shows);
   });
 
-  it('keeps a path and a query: #manage/metrics/job/5?kind=tide becomes #manage/runs/job/5?kind=tide', () => {
-    window.location.hash = '#manage/metrics/job/5?kind=tide';
-    render(<ManageView onComplete={vi.fn()} />);
-    expect(window.location.hash).toBe('#manage/runs/job/5?kind=tide');
+  it('keeps a query', () => {
+    openOn(query.from);
+    expect(window.location.hash).toBe(query.to);
   });
 
   it('hands the Runs view the redirected selection when it is already mounted on Runs', () => {
-    window.location.hash = '#manage/runs';
-    render(<ManageView onComplete={vi.fn()} />);
+    openOn('#manage/runs');
     expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs selected: none');
 
     // An old link pasted while on the Runs tab: the Runs view read the old address as nothing, then ManageView
     // rewrote it, and replaceState fires no event of its own.
-    goTo('#manage/metrics/job/5');
+    goTo(onRuns.from);
 
-    expect(window.location.hash).toBe('#manage/runs/job/5');
-    expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs selected: {"job":5}');
+    expect(window.location.hash).toBe(onRuns.to);
+    expect(screen.getByTestId('stub-view')).toHaveTextContent(onRuns.shows);
   });
 
-  it('keeps a bare query: #manage/metrics?range=today', () => {
-    window.location.hash = '#manage/metrics?range=today';
-    render(<ManageView onComplete={vi.fn()} />);
-    expect(window.location.hash).toBe('#manage/runs?range=today');
-  });
-
-  it('rewrites the entry in place, adding no history entry', () => {
-    window.location.hash = '#manage/users';
-    render(<ManageView onComplete={vi.fn()} />);
+  it('rewrites the entry in place, adding no history entry beyond the assignment itself', () => {
+    openOn('#manage/users');
     const before = window.history.length;
 
-    goTo('#manage/metrics');
+    goTo(inPlace.from);
 
     // The hash assignment itself is one entry; the redirect adds none beyond it.
     expect(window.history.length).toBeLessThanOrEqual(before + 1);
-    expect(window.location.hash).toBe('#manage/runs');
+    expect(window.location.hash).toBe(inPlace.to);
   });
 
   it('does not touch a hash that merely starts with the same letters', () => {
-    window.location.hash = '#manage/metricsx';
-    render(<ManageView onComplete={vi.fn()} />);
-    expect(window.location.hash).toBe('#manage/metricsx');
+    openOn(lookalike);
+    expect(window.location.hash).toBe(lookalike);
+  });
+});
+
+describe('ManageView: what only one of the old addresses does', () => {
+  it('keeps a path and a query: #manage/metrics/job/5?kind=tide becomes #manage/runs/job/5?kind=tide', () => {
+    openOn('#manage/metrics/job/5?kind=tide');
+    expect(window.location.hash).toBe('#manage/runs/job/5?kind=tide');
   });
 
   it('does not touch a hash outside manage/', () => {
-    window.location.hash = '#plan/metrics';
-    render(<ManageView onComplete={vi.fn()} />);
+    openOn('#plan/metrics');
     expect(window.location.hash).toBe('#plan/metrics');
+  });
+
+  it('the bare #manage/pipelineruns and a non-numeric id both become the bare Runs tab', () => {
+    openOn('#manage/pipelineruns');
+    expect(window.location.hash).toBe('#manage/runs');
+
+    goTo('#manage/pipelineruns/abc');
+    expect(window.location.hash).toBe('#manage/runs');
+    expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs selected: none');
   });
 });
 
@@ -163,69 +194,6 @@ describe('ManageView: the Runs tab and the landing', () => {
 
     goTo('#manage/runs/job/5');
     expect(window.location.hash).toBe('#manage/runs/job/5');
-  });
-});
-
-describe('ManageView: #manage/pipelineruns redirects to #manage/runs', () => {
-  it('on mount, a cycle id becomes cycle/{id}, before the Runs view reads it', () => {
-    window.location.hash = '#manage/pipelineruns/412';
-    render(<ManageView onComplete={vi.fn()} />);
-    expect(window.location.hash).toBe('#manage/runs/cycle/412');
-    expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs selected: {"cycle":412}');
-  });
-
-  it('on hashchange from another tab', () => {
-    window.location.hash = '#manage/users';
-    render(<ManageView onComplete={vi.fn()} />);
-
-    goTo('#manage/pipelineruns/412');
-
-    expect(window.location.hash).toBe('#manage/runs/cycle/412');
-    expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs selected: {"cycle":412}');
-  });
-
-  it('hands the Runs view the redirected selection when it is already mounted on Runs', () => {
-    window.location.hash = '#manage/runs';
-    render(<ManageView onComplete={vi.fn()} />);
-    expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs selected: none');
-
-    goTo('#manage/pipelineruns/77');
-
-    expect(window.location.hash).toBe('#manage/runs/cycle/77');
-    expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs selected: {"cycle":77}');
-  });
-
-  it('the bare address and a non-numeric id both become the bare Runs tab', () => {
-    window.location.hash = '#manage/pipelineruns';
-    render(<ManageView onComplete={vi.fn()} />);
-    expect(window.location.hash).toBe('#manage/runs');
-
-    goTo('#manage/pipelineruns/abc');
-    expect(window.location.hash).toBe('#manage/runs');
-    expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs selected: none');
-  });
-
-  it('keeps a query', () => {
-    window.location.hash = '#manage/pipelineruns/412?kind=cycles';
-    render(<ManageView onComplete={vi.fn()} />);
-    expect(window.location.hash).toBe('#manage/runs/cycle/412?kind=cycles');
-  });
-
-  it('does not touch a hash that merely starts with the same letters', () => {
-    window.location.hash = '#manage/pipelinerunsx';
-    render(<ManageView onComplete={vi.fn()} />);
-    expect(window.location.hash).toBe('#manage/pipelinerunsx');
-  });
-
-  it('rewrites the entry in place, adding no history entry beyond the assignment itself', () => {
-    window.location.hash = '#manage/users';
-    render(<ManageView onComplete={vi.fn()} />);
-    const before = window.history.length;
-
-    goTo('#manage/pipelineruns/9');
-
-    expect(window.history.length).toBeLessThanOrEqual(before + 1);
-    expect(window.location.hash).toBe('#manage/runs/cycle/9');
   });
 });
 

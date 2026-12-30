@@ -61,7 +61,11 @@ class SnowStateStoreJpaTest {
 
     private static Slot slot(String key, LocalDate date, TargetType event, Double water, Double fresh,
             Integer cloud) {
-        return new Slot(key, date, event, water, fresh, cloud);
+        return new Slot(key, date, event, water, fresh, cloud, null, true);
+    }
+
+    private static Slot slotNow(Double now, boolean ahead) {
+        return new Slot(PLACE, TODAY, TargetType.SUNRISE, 5.0, 0.0, 30, now, ahead);
     }
 
     private SnowStateEntity row(String key, LocalDate date, TargetType event) {
@@ -115,6 +119,34 @@ class SnowStateStoreJpaTest {
         assertThat(kept.getSnowWaterMm()).isEqualTo(5.0);
         assertThat(kept.getSnowfall24hCm()).isEqualTo(2.0);
         assertThat(kept.getLowCloudPct()).isEqualTo(30);
+    }
+
+    @Test
+    @DisplayName("for an event still ahead the snow now is overwritten, even with null")
+    void snowNowAhead_overwrittenEvenByNull() {
+        writer.write(List.of(slotNow(7.5, true)), TODAY, NOW_UTC.minusHours(8));
+        assertThat(row(PLACE, TODAY, TargetType.SUNRISE).getSnowWaterNowMm()).isEqualTo(7.5);
+
+        writer.write(List.of(slotNow(null, true)), TODAY, NOW_UTC);
+
+        SnowStateEntity updated = row(PLACE, TODAY, TargetType.SUNRISE);
+        assertThat(updated.getSnowWaterNowMm()).isNull();
+        assertThat(updated.getSnowWaterMm()).isEqualTo(5.0);
+    }
+
+    @Test
+    @DisplayName("for an event already passed the snow now is left alone, and a new row gets none")
+    void snowNowPassed_leftAlone() {
+        writer.write(List.of(slotNow(7.5, true)), TODAY, NOW_UTC.minusHours(8));
+
+        writer.write(List.of(slotNow(0.0, false)), TODAY, NOW_UTC);
+        assertThat(row(PLACE, TODAY, TargetType.SUNRISE).getSnowWaterNowMm()).isEqualTo(7.5);
+        writer.write(List.of(slotNow(null, false)), TODAY, NOW_UTC);
+        assertThat(row(PLACE, TODAY, TargetType.SUNRISE).getSnowWaterNowMm()).isEqualTo(7.5);
+
+        writer.write(List.of(new Slot("loc:8", TODAY, TargetType.SUNRISE, 5.0, 0.0, 30, 9.0, false)), TODAY,
+                NOW_UTC);
+        assertThat(row("loc:8", TODAY, TargetType.SUNRISE).getSnowWaterNowMm()).isNull();
     }
 
     @Test

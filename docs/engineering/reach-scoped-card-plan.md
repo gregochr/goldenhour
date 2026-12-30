@@ -475,6 +475,11 @@ Tests:
   the Plan bar does. A mount with no lens (tests, any host without the provider) keeps a local state pinned to Any. The Map's
   pin filter stays the deliberate R1 exception (drops every place with no drive time); it governs what is DRAWN, while the
   pill's population uses the Plan's `gateSpotsByReach` (`utils/mapReach.js`).
+  **Amendment 2026-12-29:** the R1 exception is withdrawn. A new or moved place (served PENDING) lost its label under a
+  finite tier while the heat field still painted it (production: Berwick Pier & Lighthouse, moved by V248, under 2h 30).
+  The pin filter is now `spotPassesReach` (`useMapReach.passesDrive`): it drops only over-limit places and, for a
+  measured reader, UNROUTABLE ones; Find's relaxation clause reads the same answer, and the List leaves the drive
+  gate to its sheet.
 - **Scope x tier.** `buildReachVerdictIndex` indexes the held tier's per-window `regions[]`; each record keeps its position
   in the server's best-first order (`reachRank`) because the entries carry no sample-gate flag, and `windowVerdict` selects the
   best-ranked in-scope record with a finite mean (so an `AWAITING` lead with no mean is skipped as the served ranking skips

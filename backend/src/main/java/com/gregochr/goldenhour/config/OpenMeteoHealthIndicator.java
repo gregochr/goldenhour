@@ -101,6 +101,7 @@ public class OpenMeteoHealthIndicator implements HealthIndicator {
                     .withDetail("latencyMs", latency)
                     .build();
         } catch (Exception ex) {
+            usage.noteRefusal(ex);
             long latency = System.currentTimeMillis() - start;
             // Never the message: Spring's I/O errors quote the full request URL.
             Health.Builder down = Health.down()

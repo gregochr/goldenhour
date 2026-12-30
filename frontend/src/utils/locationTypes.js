@@ -154,3 +154,30 @@ export function isWildlifeOnly(types) {
   const list = Array.isArray(types) ? types : (types == null ? [] : [types]);
   return list.length > 0 && list.every((t) => t === 'WILDLIFE');
 }
+
+/**
+ * Whether a place is ever forecast for an event: the server's own test ({@code supportsTargetType}). No light types,
+ * or ALLDAY, is every event.
+ *
+ * @param {?string|?Array<string>} solarEventType the record's {@code solarEventType}
+ * @param {string} eventType {@code SUNRISE} or {@code SUNSET}
+ * @returns {boolean}
+ */
+export function forecastFor(solarEventType, eventType) {
+  const types = [solarEventType ?? []].flat();
+  return types.length === 0 || types.includes('ALLDAY') || types.includes(eventType);
+}
+
+/**
+ * "Sunrise only" or "Sunset only" for a place never forecast for this sunrise or sunset, so never scored for it; null
+ * for any other window, a place forecast for it, and a wildlife hide (which has no sky rating either way).
+ *
+ * @param {object} location the record's {@code solarEventType} and {@code locationType}
+ * @param {string} eventType the window's kind
+ * @returns {?string}
+ */
+export function oneLightWord(location, eventType) {
+  if (eventType !== 'SUNRISE' && eventType !== 'SUNSET') return null;
+  if (isWildlifeOnly(location?.locationType) || forecastFor(location?.solarEventType, eventType)) return null;
+  return eventType === 'SUNRISE' ? 'Sunset only' : 'Sunrise only';
+}

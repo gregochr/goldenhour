@@ -26,7 +26,7 @@ import { sliceRuleList, sliceRules } from './cssTestKit.js';
 
 let style;
 beforeAll(() => {
-  const rules = `${sliceRules('wf-maplab-chip')}\n${sliceRules('wf-maplab-pick')}`;
+  const rules = sliceRules((selector) => /wf-maplab-chip|wf-maplab-pick|wf-plabel/.test(selector));
   expect(rules).toContain("[data-ask='fade']");
   expect(rules).toContain("[data-tide='miss']");
   style = document.createElement('style');
@@ -58,9 +58,8 @@ describe.each(KINDS)('a faded %s', (_, className) => {
     expect(opacityOf(mark('button', className, { 'data-ask': 'fade' }))).toBe('0.25');
   });
 
-  it('⚠️ is still .25 when it is also a tide MISS — the fade beats the .72', () => {
-    // The premise, asserted: without the fade the same mark IS .72, so a pass below is not vacuous.
-    expect(opacityOf(mark('button', className, { 'data-tide': 'miss' }))).toBe('0.72');
+  it('is .25 on a tide MISS as on any other, and a miss alone is not dimmed', () => {
+    expect(opacityOf(mark('button', className, { 'data-tide': 'miss' }))).toBe(opacityOf(mark('button', className, {})));
     expect(opacityOf(mark('button', className, { 'data-tide': 'miss', 'data-ask': 'fade' }))).toBe('0.25');
   });
 
@@ -113,7 +112,7 @@ describe('a pick paints above, and keeps a focus ring of its own', () => {
 describe('a pick', () => {
   it('is never faded, and the bare circle hides its words', () => {
     const pick = mark('button', 'wf-maplab-chip wf-maplab-pick', { 'data-ask': 'pick', 'data-compact': 'true' });
-    for (const cls of ['wf-maplab-pick-n', 'wf-maplab-pick-w', 'wf-maplab-pick-r']) {
+    for (const cls of ['wf-maplab-pick-n', 'wf-maplab-pick-w']) {
       const word = document.createElement('span');
       word.className = cls;
       pick.appendChild(word);
@@ -139,7 +138,7 @@ describe('the fade wins on SPECIFICITY, not on where its block happens to sit', 
   let reordered;
   beforeAll(() => {
     style.remove();
-    const rules = [...sliceRuleList('wf-maplab-chip'), ...sliceRuleList('wf-maplab-pick')];
+    const rules = sliceRuleList((selector) => /wf-maplab-chip|wf-maplab-pick|wf-plabel/.test(selector));
     const fade = rules.filter((rule) => rule.includes("data-ask='fade'"));
     const rest = rules.filter((rule) => !rule.includes("data-ask='fade'"));
     reordered = document.createElement('style');
@@ -155,18 +154,5 @@ describe('the fade wins on SPECIFICITY, not on where its block happens to sit', 
     expect(reordered.textContent.indexOf("data-ask='fade'"))
       .toBeLessThan(reordered.textContent.indexOf("data-tide='miss'"));
     expect(opacityOf(mark('button', className, { 'data-tide': 'miss', 'data-ask': 'fade' }))).toBe('0.25');
-  });
-});
-
-describe('a stood-down place label (stood-down-place-labels-plan.md)', () => {
-  const STOOD = 'wf-maplab-chip wf-maplab-stood';
-
-  it('fades to .25 while an answer\'s picks are showing, and is restored when selected', () => {
-    expect(opacityOf(mark('button', STOOD, { 'data-ask': 'fade' }))).toBe('0.25');
-    expect(opacityOf(mark('button', STOOD, { 'data-ask': 'fade', 'data-selected': 'true' }))).toBe('1');
-  });
-
-  it('is otherwise at full strength: "ruled out" is never written as opacity', () => {
-    expect(opacityOf(mark('button', STOOD, {}))).toBe('1');
   });
 });

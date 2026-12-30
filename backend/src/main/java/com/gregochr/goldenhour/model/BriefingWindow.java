@@ -103,6 +103,11 @@ import java.util.List;
  *                      "undecided" rather than "too far out" ({@link BriefingRegion#changeable}); null otherwise.
  *                      Same source region as {@code coverageReason}
  * @param earlyPromise  the top region's {@link BriefingRegion#earlyPromise}, taken before role or picks shaping
+ * @param worthItCount  the top region's {@link BriefingRegion#worthItCount}, so null wherever that region's mean may
+ *                      not be printed beside the window's word. On a response shaped by a Lite reader's picks, the
+ *                      figure over the allowed places of the region the shaped body leads with
+ *                      ({@link BriefingEventSummary#shapedLeadRegion}); null where the unshaped window had none
+ * @param placeCount    that region's {@link BriefingRegion#placeCount}, on the same terms as {@code worthItCount}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BriefingWindow(
@@ -120,7 +125,9 @@ public record BriefingWindow(
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fog,
         @JsonInclude(JsonInclude.Include.NON_NULL) SkyCondition sky,
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean changeable,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean earlyPromise) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean earlyPromise,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer worthItCount,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer placeCount) {
 
     /**
      * How many of a region's enabled places one warning covers.
@@ -169,7 +176,7 @@ public record BriefingWindow(
             List<WarningPlaceCount> warningPlaceCounts, CoverageReason coverageReason, Boolean fog,
             SkyCondition sky) {
         this(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts, warningIds,
-                warningPlaceCounts, coverageReason, fog, sky, null, null);
+                warningPlaceCounts, coverageReason, fog, sky, null, null, null, null);
     }
 
     /**
@@ -231,7 +238,8 @@ public record BriefingWindow(
     public BriefingWindow withCoverage(CoverageReason newCoverageReason, Boolean newFog, SkyCondition newSky,
             Boolean newChangeable) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts,
-                warningIds, warningPlaceCounts, newCoverageReason, newFog, newSky, newChangeable, earlyPromise);
+                warningIds, warningPlaceCounts, newCoverageReason, newFog, newSky, newChangeable, earlyPromise,
+                worthItCount, placeCount);
     }
 
     /**
@@ -279,7 +287,8 @@ public record BriefingWindow(
      */
     public BriefingWindow withTide(BriefingWindowTide newTide) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges,
-                newTide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
+                newTide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
+                worthItCount, placeCount);
     }
 
     /**
@@ -290,7 +299,8 @@ public record BriefingWindow(
      */
     public BriefingWindow withTideFacts(List<LocationTideFact> newTideFacts) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges,
-                tide, newTideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
+                tide, newTideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
+                worthItCount, placeCount);
     }
 
     /**
@@ -301,7 +311,8 @@ public record BriefingWindow(
      */
     public BriefingWindow withBadges(List<Badge> newBadges) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, newBadges,
-                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
+                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
+                worthItCount, placeCount);
     }
 
     /**
@@ -313,7 +324,8 @@ public record BriefingWindow(
      */
     public BriefingWindow withBestRating(Integer newBestRating) {
         return new BriefingWindow(eventTime, verdict, newBestRating, confidence, pick, badges,
-                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
+                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
+                worthItCount, placeCount);
     }
 
     /**
@@ -324,7 +336,8 @@ public record BriefingWindow(
      */
     public BriefingWindow withPick(Pick newPick) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, newPick, badges,
-                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
+                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
+                worthItCount, placeCount);
     }
 
     /**
@@ -336,7 +349,21 @@ public record BriefingWindow(
      */
     public BriefingWindow withWarnings(List<String> newWarningIds, List<WarningPlaceCount> newWarningPlaceCounts) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts,
-                newWarningIds, newWarningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
+                newWarningIds, newWarningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
+                worthItCount, placeCount);
+    }
+
+    /**
+     * Returns a copy carrying the two place counts, every other component unchanged.
+     *
+     * @param newWorthItCount the places rated 4 or 5, or null
+     * @param newPlaceCount   the places the window could rate, or null
+     * @return the copy
+     */
+    public BriefingWindow withPlaceCounts(Integer newWorthItCount, Integer newPlaceCount) {
+        return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts,
+                warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
+                newWorthItCount, newPlaceCount);
     }
 
     /** Which of the forecast's two picks this is. */

@@ -73,7 +73,7 @@ function NumberField({ label, value, min, max, step, testId, onChange }) {
           step={step}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
+          className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus phone:min-h-11"
           data-testid={testId}
         />
       </label>
@@ -103,7 +103,7 @@ function SimulateFields({ form, onPreset, onChange }) {
             <button
               key={p.label}
               onClick={() => onPreset(p)}
-              className="px-2.5 py-1 text-xs border border-astro/50 bg-astro/10 text-astro-bright rounded hover:bg-astro/20 transition-colors max-[639px]:min-h-11"
+              className="px-2.5 py-1 text-xs border border-astro/50 bg-astro/10 text-astro-bright rounded hover:bg-astro/20 transition-colors phone:min-h-11"
               data-testid={`simulate-preset-${p.gScale}`}
             >
               {p.label}
@@ -145,7 +145,7 @@ function SimulateFields({ form, onPreset, onChange }) {
             <select
               value={form.gScale}
               onChange={(e) => onChange('gScale', e.target.value)}
-              className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
+              className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus phone:min-h-11"
               data-testid="simulate-gscale"
             >
               {G_SCALE_OPTIONS.map((g) => (
@@ -179,7 +179,7 @@ function SimulateFooter({ isActive, submitting, clearing, onClear, onClose, onSi
           <button
             onClick={onClear}
             disabled={clearing || submitting}
-            className="px-3 py-1.5 text-xs border border-caution/50 bg-caution/10 text-caution rounded-lg hover:bg-caution/20 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
+            className="px-3 py-1.5 text-xs border border-caution/50 bg-caution/10 text-caution rounded-lg hover:bg-caution/20 transition-colors disabled:opacity-50 phone:min-h-11"
             data-testid="simulate-clear-btn"
           >
             {clearing ? 'Clearing…' : 'Clear Simulation'}
@@ -190,7 +190,7 @@ function SimulateFooter({ isActive, submitting, clearing, onClear, onClose, onSi
         <button
           onClick={onClose}
           disabled={submitting || clearing}
-          className="px-4 py-1.5 text-sm border border-edge text-ink-2 rounded-lg hover:bg-line/30 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
+          className="px-4 py-1.5 text-sm border border-edge text-ink-2 rounded-lg hover:bg-line/30 transition-colors disabled:opacity-50 phone:min-h-11"
           data-testid="simulate-cancel-btn"
         >
           Cancel
@@ -198,7 +198,7 @@ function SimulateFooter({ isActive, submitting, clearing, onClear, onClose, onSi
         <button
           onClick={onSimulate}
           disabled={submitting || clearing}
-          className="px-4 py-1.5 text-sm font-medium bg-astro hover:bg-astro-bright text-on-ink rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed max-[639px]:min-h-11"
+          className="px-4 py-1.5 text-sm font-medium bg-astro hover:bg-astro-bright text-on-ink rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed phone:min-h-11"
           data-testid="simulate-submit-btn"
         >
           {submitting ? 'Activating…' : 'Simulate'}

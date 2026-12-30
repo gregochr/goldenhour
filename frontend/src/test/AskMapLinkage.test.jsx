@@ -165,12 +165,12 @@ describe('an answer lands on the map', () => {
     // 5★ Whitby carries tonight, which is the window on screen.
     const [one, two] = pickChips().sort((a, b) => a.dataset.askRank - b.dataset.askRank);
     expect(one).toHaveTextContent('Saltburn');
-    expect(one).toHaveTextContent('4★');
+    expect(one).toHaveAttribute('data-rating', '4');
     expect(two).toHaveTextContent('Whitby');
-    expect(two).toHaveTextContent('4★');
-    expect(two).not.toHaveTextContent('5★');
+    expect(two).toHaveAttribute('data-rating', '4');
+    expect(two.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'worth-it');
     expect(two).toHaveTextContent('Tue AM');
-    expect(two).toHaveAccessibleName(/^Pick 2, Whitby, Tue AM, 4 stars, Tuesday sunrise$/);
+    expect(two).toHaveAccessibleName(/^Pick 2, Whitby, Tue AM, Worth it, Tuesday sunrise$/);
     // The one other location in the pool steps back.
     expect(chips().find((c) => c.textContent.includes('Roseberry'))).toHaveAttribute('data-ask', 'fade');
     expect(screen.getByTestId('map-heat-layer')).toHaveAttribute('data-dim', '0.36');

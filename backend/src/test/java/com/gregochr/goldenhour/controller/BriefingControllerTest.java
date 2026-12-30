@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.controller;
 
+import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.entity.CoastalStructure;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideState;
@@ -261,6 +262,21 @@ class BriefingControllerTest extends AbstractControllerTest {
         verify(briefingService).refreshBriefingIfIdle();
         // One build per press: not the refusing entry AND the waiting one after it.
         verify(briefingService, never()).refreshBriefing();
+    }
+
+    @Test
+    @WithMockUser(roles = {"ADMIN"})
+    @DisplayName("POST /api/briefing/run counts its Open-Meteo calls to the admin run")
+    void runBriefing_countsToAdminRun() throws Exception {
+        java.util.List<OpenMeteoSource> seen = new java.util.ArrayList<>();
+        when(briefingService.refreshBriefingIfIdle()).thenAnswer(call -> {
+            seen.add(OpenMeteoSource.current());
+            return true;
+        });
+
+        mockMvc.perform(post("/api/briefing/run")).andExpect(status().isOk());
+
+        org.assertj.core.api.Assertions.assertThat(seen).containsExactly(OpenMeteoSource.ADMIN_RUN);
     }
 
     /**

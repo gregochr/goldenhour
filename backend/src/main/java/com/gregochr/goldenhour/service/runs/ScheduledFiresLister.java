@@ -62,8 +62,6 @@ class ScheduledFiresLister {
     enum Role {
         /** A forecast cycle: chains a briefing at its end and an ask-ready run after. */
         CYCLE,
-        /** The astro job: chains an ask-ready run. */
-        ASTRO,
         /** Chains nothing. */
         PLAIN
     }
@@ -78,7 +76,7 @@ class ScheduledFiresLister {
             SchedulerRunsService.TIDE_JOB, new Def("Tide data", StatKey.ofJob(RunType.TIDE, null), Role.PLAIN, null),
             WILDLIFE_JOB, new Def("Wildlife comfort", StatKey.ofJob(RunType.WEATHER, EvaluationModel.WILDLIFE),
                     Role.PLAIN, null),
-            ASTRO_JOB, new Def("Astro conditions", StatKey.ofJob(RunType.WEATHER, null), Role.ASTRO, null),
+            ASTRO_JOB, new Def("Astro conditions", StatKey.ofJob(RunType.WEATHER, null), Role.PLAIN, null),
             SNOW_JOB, new Def("Snow state", StatKey.ofJob(RunType.SNOW_STATE, null), Role.PLAIN, null),
             // Aurora batches share a run type with the cycles' batch runs, so there is no population to estimate from.
             SchedulerRunsService.AURORA_BATCH_JOB, new Def("Aurora batch", null, Role.PLAIN, null),
@@ -206,8 +204,8 @@ class ScheduledFiresLister {
         if (fire.role() == Role.CYCLE && duration != null) {
             briefingChild(fire, own.id(), duration, stats, now).ifPresent(out::add);
         }
-        if (fire.role() != Role.PLAIN && (fire.role() == Role.ASTRO || duration != null)) {
-            askChild(fire, own.id(), duration == null ? 0 : duration, gap, stats, now).ifPresent(out::add);
+        if (fire.role() == Role.CYCLE && duration != null) {
+            askChild(fire, own.id(), duration, gap, stats, now).ifPresent(out::add);
         }
     }
 
@@ -248,7 +246,7 @@ class ScheduledFiresLister {
             return Optional.empty();
         }
         Instant start = fire.at().plusSeconds(afterSeconds + (gap == null ? 0 : gap));
-        String subline = fire.role() == Role.ASTRO ? "After " + fire.name() : "Runs after " + fire.name();
+        String subline = "Runs after " + fire.name();
         return Optional.of(new Upcoming(parentId + "-ask", RunDeepType.ASK_READY, RunDeepType.ASK_READY.label(),
                 subline, start, true, ask.medianSeconds(), ask.medianCost(),
                 start.plusSeconds(ask.medianSeconds())));

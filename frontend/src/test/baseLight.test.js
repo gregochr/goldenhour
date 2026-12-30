@@ -76,8 +76,8 @@ describe('a shaped Lite card', () => {
 describe('the plan-conflict line', () => {
   const line = (base) => buildPlanConflict({
     cards: buildWindowCards(
-      EVENTS, daysOf(), TODAY, TOMORROW, new Set(), new Map(), { limitMinutes: null, minRating: 5, base },
-    ), tierId: 'any', limitMinutes: null, floorId: '5', minRating: 5,
+      EVENTS, daysOf({ rating: 3 }), TODAY, TOMORROW, new Set(), new Map(), { limitMinutes: null, minRating: 4, base },
+    ), tierId: 'any', limitMinutes: null, floorId: '4', minRating: 4,
   }).line;
 
   it('names the window with the base\'s time', () => {

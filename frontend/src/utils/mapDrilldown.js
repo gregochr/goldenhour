@@ -6,8 +6,12 @@ import { formatDriveDuration } from './briefingDisplay.js';
 import { eventInstantOf, lookupForWindow } from './locationSheet.js';
 import { calloutLeaveBy } from './mapCallout.js';
 import { tierOf } from './mapTideFit.js';
+import { forecastFor } from './locationTypes.js';
 import { shapedTierRank } from './mapVerdict.js';
 import { compareNames } from './pickGeography.js';
+import { everyRegionPoorSentence, NO_NIGHT_VERDICT_SENTENCE, regionsPoorSentence } from './verdictSentences.js';
+import { worthItCount } from './verdictWords.js';
+import { filterRankOf } from './standDown.js';
 
 /**
  * The Map tab's drilldown — window → regions (map-landing-plan.md §3 L5,
@@ -149,7 +153,12 @@ export function buildPanelRegionRows({
   // <p>`=== false` rather than `!skySubject`: `skySubject` is set on every spot `buildHeatSpots`
   // emits, so an absent field means a shape this function has not seen, and counting it keeps the
   // pre-existing behaviour rather than silently emptying a region.
-  const scoreable = (Array.isArray(spots) ? spots : []).filter((s) => s?.skySubject !== false);
+  //
+  // A place never forecast for this event (sunset-only, in a sunrise window) is left out too: it can never be
+  // worth it here, and the server's own place count leaves it out.
+  const scoreable = (Array.isArray(spots) ? spots : []).filter(
+    (s) => s?.skySubject !== false && forecastFor(s?.solarEventType, targetType),
+  );
 
   // ⚠️ No pre-filter on region. A review lens measured that one was a dead guard: this map is keyed
   // by region name and read only at `minutes.get(name)` for names already in scope, so out-of-scope
@@ -158,7 +167,7 @@ export function buildPanelRegionRows({
   const minutes = regionDriveMinutes(scoreable, driveMap);
 
   const places = countPlaces(scoreable, inScope);
-  const strong = countStrong(points, inScope);
+  const strong = countStrong(points, inScope, new Set(scoreable.map((s) => s?.id)));
 
   const rows = [];
   if (!index || !date || !targetType) return rows;
@@ -191,13 +200,13 @@ function countPlaces(scoreable, inScope) {
 /**
  * The window's own scores at {@link PANEL_STAR_FLOOR} or better, bucketed by the region name the points already
  * carry ({@code rid} and {@code regionName} are set from one value in {@code heatSpots.js}; the points keep only
- * {@code rid}).
+ * {@code rid}). Only places in {@code scoreableIds} count, so the figure never exceeds the places it is out of.
  */
-function countStrong(points, inScope) {
+function countStrong(points, inScope, scoreableIds) {
   const strong = new Map();
   for (const point of Array.isArray(points) ? points : []) {
     const name = point?.rid;
-    if (!name || !inScope.has(name)) continue;
+    if (!name || !inScope.has(name) || !scoreableIds.has(point.id)) continue;
     const score = finite(point.r?.[0]);
     if (score != null && score >= PANEL_STAR_FLOOR) strong.set(name, (strong.get(name) ?? 0) + 1);
   }
@@ -353,9 +362,7 @@ export function windowPanelNote({
     : RANKING_NOTE;
   if (verdict.allInScope && verdict.tier === 'STAND_DOWN') {
     const area = scopeIsArea ? ' in your area' : '';
-    return `Poor in all ${verdict.scopedRegionCount} regions${area}${drive} — nothing here is worth the `
-      + 'drive on this window. Rows are ranked by average, best first; a region too thinly '
-      + 'rated for a verdict ranks last.';
+    return `${everyRegionPoorSentence(verdict.scopedRegionCount, `${area}${drive}`)} ${POOR_ROWS}`;
   }
   if (verdict.tier === 'UNRATED') return unratedNote(verdict, drive, scopeIsArea);
   const sharing = verdict.sharingCount + 1;
@@ -403,8 +410,7 @@ function sharedNote(verdict, sharing, drive, ranking) {
   // independently. The design's condition was `all AND Poor`; its stated REASON is "there is no
   // choice to make between N write-offs", and the reason is the part to implement.
   if (verdict.tier === 'STAND_DOWN') {
-    return `${sharing} regions are poor for this window${drive} — nothing there is worth the drive. `
-      + 'Rows are ranked by average, best first; a region too thinly rated for a verdict ranks last.';
+    return `${regionsPoorSentence(sharing, drive)} ${POOR_ROWS}`;
   }
   const word = (VERDICT_LABEL[verdict.tier] || VERDICT_LABEL.AWAITING).toLowerCase();
   return `${sharing} regions are ${word} for this window${drive}, so the choice between them is drive `
@@ -420,6 +426,9 @@ function driveWords(scope) {
 const WHOLE_REGION_ROWS = 'The rows below show each region as a whole, ranked on its average, best first; a region '
   + 'too thinly rated for a verdict ranks last.';
 
+/** The ranking rule as the two all-write-off notes state it. */
+const POOR_ROWS = 'Rows are ranked by average, best first; a region too thinly rated for a verdict ranks last.';
+
 /** Why the rows are in the order they are in — the answer the ranking itself provokes. */
 const RANKING_NOTE = 'Verdict is the strongest region’s average. Regions rank on that average, '
   + 'not on their ceiling, and a region too thinly rated for a verdict ranks last — the reach '
@@ -431,7 +440,7 @@ const UNRATED_LONE_NOTE = 'Too few rated to call: the regions here passed the we
 
 /** A night window has no solar verdict of its own, and cannot be a pick. */
 const NIGHT_NOTE = 'A night event, scored from darkness, clarity and Kp rather than the solar '
-  + 'forecast. It has no Worth it / Maybe / Poor of its own and cannot be the week’s Best bet.';
+  + `forecast. ${NO_NIGHT_VERDICT_SENTENCE}`;
 
 /**
  * How many locations the region panel names (map-landing-plan.md §3 L6 step 1, "top four
@@ -466,7 +475,7 @@ function locationRow(point, rating, {
   const eventTimeIso = eventInstantOf(
     lookupForWindow(scoreIndex, point.id, name, date, targetType), targetType,
   );
-  const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
+  const leave = calloutLeaveBy(eventTimeIso, driveMinutes, driveMap?.get?.(point.id)?.walkMinutes ?? null);
   const tideFact = lookupForWindow(tideIndex, point.id, name, date, targetType);
   return {
     id: point.id ?? null,
@@ -513,7 +522,7 @@ function locationRow(point, rating, {
  * disagreeing with that one about which boundary is the event ({@code eventInstantOf}'s own doc
  * records why it exists at all), and the callout and this panel can both be open over one map.
  * {@code heat.windows}' {@code time} is NOT usable for it: that is the window's roster-wide header
- * clock — some other location's sunrise, minutes away — and `leaveBy`'s own doc names per-location
+ * clock — some other location's sunrise, minutes away — and `leaveBy.js`'s own doc names per-location
  * event times as the reason it takes an instant rather than a window.
  *
  * <h2>Ranking: stars, then the shorter drive, then the name</h2>
@@ -531,6 +540,7 @@ function locationRow(point, rating, {
  *        served per-location scores (`heat.pointsByKey`), un-narrowed — this filters by region
  * @param {?Map<*, {driveMinutes: ?number}>} args.driveMap the drive map in force
  *        (`MapView`'s `activeDriveMap`) — home reach OR the region-base matrix, never both
+ * @param {?Array<object>} [args.ruledOut] the ruled-out places (label spots carrying {@code rid}), of any region
  * @param {?{byId: Map, byName: Map}} args.scoreIndex from `locationSheet.buildScoreIndex`
  * @param {?{byId: Map, byName: Map}} args.tideIndex from `locationSheet.buildTideAlignmentIndex`
  * @param {?string} args.date
@@ -539,7 +549,7 @@ function locationRow(point, rating, {
  * @returns {Array<object>} at most `limit` rows, best first
  */
 export function buildRegionLocationRows({
-  regionName, points, driveMap, scoreIndex, tideIndex, date, targetType,
+  regionName, points, ruledOut, driveMap, scoreIndex, tideIndex, date, targetType,
   limit = REGION_PANEL_LOCATIONS,
 }) {
   if (!regionName) return [];
@@ -552,14 +562,25 @@ export function buildRegionLocationRows({
       driveMap, scoreIndex, tideIndex, date, targetType,
     }));
   }
-  rows.sort((a, b) => (b.rating - a.rating)
+  // The places the weather ruled out in this region: no rating, listed with the Poor ones.
+  for (const spot of Array.isArray(ruledOut) ? ruledOut : []) {
+    if (spot.rid !== regionName) continue;
+    rows.push({
+      ...locationRow(spot, null, {
+        driveMap, scoreIndex, tideIndex, date, targetType,
+      }),
+      ruledOut: true,
+    });
+  }
+  rows.sort((a, b) => (filterRankOf(b.rating, b.ruledOut) - filterRankOf(a.rating, a.ruledOut))
     || ((a.driveMinutes ?? Infinity) - (b.driveMinutes ?? Infinity))
     || a.name.localeCompare(b.name));
   return rows.slice(0, Math.max(0, limit));
 }
 
 /**
- * The region panel's stats line, as segments — `N of M at 4★+ · nearest <drive> · average N★`
+ * The region panel's stats line, as segments — the count, then `nearest <drive>`. Where the window speaks words the
+ * count is {@link worthItCount} and there is no average; a past window keeps `N of M at 4★+ · … · average N★`
  * (map-landing-plan.md §3 L6 step 1).
  *
  * <p><b>Segments rather than one string</b>, for two reasons that are both already this file's
@@ -579,18 +600,24 @@ export function buildRegionLocationRows({
  * number as well as forbidden (map-landing-plan.md §4 #25).
  *
  * @param {?object} row one row from {@link buildPanelRegionRows}
+ * @param {boolean} words whether the window speaks words
  * @returns {Array<{key: string, text: string, glyph: ?string, spoken: ?string}>}
  */
-export function regionStatSegments(row) {
+export function regionStatSegments(row, words) {
   if (!row) return [];
-  const segments = [{
-    key: 'hits',
-    text: `${row.atFourPlus ?? 0} of ${row.placeCount ?? 0} at ${PANEL_STAR_FLOOR}`,
-    glyph: '★+',
-    spoken: ' stars or better',
-  }];
+  const count = row.atFourPlus ?? 0;
+  const total = row.placeCount ?? 0;
+  const segments = [words
+    ? {
+      key: 'hits',
+      // Never "of N places": the region's word is not beside this line.
+      text: worthItCount(count, total, false),
+      glyph: null,
+      spoken: null,
+    }
+    : { key: 'hits', text: `${count} of ${total} at ${PANEL_STAR_FLOOR}`, glyph: '★+', spoken: ' stars or better' }];
   if (row.driveLabel) segments.push({ key: 'near', text: `nearest ${row.driveLabel}`, glyph: null, spoken: null });
-  const mean = finite(row.meanRating);
+  const mean = words ? null : finite(row.meanRating);
   if (mean != null) {
     segments.push({
       key: 'mean',

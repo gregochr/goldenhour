@@ -7,7 +7,7 @@ import { Bar, CARD_CLASS, ModelName } from './parts.jsx';
 // Below 900 the Used for, Misses and Last tested columns go; on a phone only the model, its last four weekly
 // and the two monthly figures remain, so the figures never sit off-screen.
 const ROW_GRID =
-  'grid grid-cols-[minmax(0,1fr)_86px_92px_58px_52px_44px_54px_62px_62px_66px] items-center gap-1.5 max-[899px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_60px_56px_68px_72px_72px] max-[899px]:gap-2.5 max-[639px]:grid-cols-[minmax(0,1fr)_48px_60px_60px] max-[639px]:gap-1.5';
+  'grid grid-cols-[minmax(0,1fr)_86px_92px_58px_52px_44px_54px_62px_62px_66px] items-center gap-1.5 max-[899px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_60px_56px_68px_72px_72px] max-[899px]:gap-2.5 phone:grid-cols-[minmax(0,1fr)_48px_60px_60px] phone:gap-1.5';
 
 /** Bar fills by threshold: green at 97 and up, amber at 92 and up, coral below. */
 function barFill(pct) {
@@ -47,17 +47,17 @@ function ModelRow({ m, rated, pressed, laneLabel, onToggle, now }) {
       ) : (
         <span className="flex items-center gap-2 tabular-nums text-row">
           {formatPct(m.last4WeeklyPct)}
-          <span className="block flex-1 max-[639px]:hidden"><Bar widthPct={barWidthPct(m.last4WeeklyPct)} fillClass={barFill(m.last4WeeklyPct)} /></span>
+          <span className="block flex-1 phone:hidden"><Bar widthPct={barWidthPct(m.last4WeeklyPct)} fillClass={barFill(m.last4WeeklyPct)} /></span>
         </span>
       )}
-      <span className="text-right tabular-nums text-row max-[639px]:hidden">{formatPct(m.onHeadPct)}</span>
+      <span className="text-right tabular-nums text-row phone:hidden">{formatPct(m.onHeadPct)}</span>
       <span className="text-right tabular-nums text-row max-[899px]:hidden">
         {m.last4Ratings > 0 ? `${m.last4Below} / ${m.last4Above}` : '—'}
       </span>
-      <span className="text-right tabular-nums text-row max-[639px]:hidden">
+      <span className="text-right tabular-nums text-row phone:hidden">
         <span className="sr-only">{'£'} per run </span>{formatGbp(m.costPerRunGbp)}
       </span>
-      <span className="text-right tabular-nums text-row max-[639px]:hidden" data-testid="sky-eval-model-output">
+      <span className="text-right tabular-nums text-row phone:hidden" data-testid="sky-eval-model-output">
         <span className="sr-only">output tokens per rating </span>{formatTokens(m.outputTokensPerRating)}
       </span>
       <span className="text-right tabular-nums text-row" data-testid="sky-eval-model-near">
@@ -106,15 +106,15 @@ export default function AllModelsTable({ models, lanes, head, available, shown, 
         <span className="tabular-nums text-meta text-ink-3">click a model to show or hide it in the chart</span>
       </div>
       <div className="overflow-x-auto">
-        <div className="flex min-w-[760px] flex-col max-[899px]:min-w-[520px] max-[639px]:min-w-0">
+        <div className="flex min-w-[760px] flex-col max-[899px]:min-w-[520px] phone:min-w-0">
           <div className={`${ROW_GRID} px-1 text-kicker font-semibold text-ink-3`}>
             <span>Model</span>
             <span className="max-[899px]:hidden">Used for</span>
             <span>Last 4 weekly</span>
-            <span className="text-right max-[639px]:hidden">On {head?.shortSha ?? 'HEAD'}</span>
+            <span className="text-right phone:hidden">On {head?.shortSha ?? 'HEAD'}</span>
             <span className="text-right max-[899px]:hidden">Misses {'↓'}/{'↑'}</span>
-            <span className="text-right max-[639px]:hidden">{'£'}/run</span>
-            <span className="text-right max-[639px]:hidden">Output tokens per rating</span>
+            <span className="text-right phone:hidden">{'£'}/run</span>
+            <span className="text-right phone:hidden">Output tokens per rating</span>
             <span className="text-right">Near-term a month</span>
             <span className="text-right">Far-term a month</span>
             <span className="text-right max-[899px]:hidden">Last tested</span>

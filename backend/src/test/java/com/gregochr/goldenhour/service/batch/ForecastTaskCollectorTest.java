@@ -146,7 +146,10 @@ class ForecastTaskCollectorTest {
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
                 MIN_PREFETCH_RATIO, 0, CLOCK,
-                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache());
+                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache(),
+                new com.gregochr.goldenhour.service.RecentCloudCache(),
+                new com.gregochr.goldenhour.service.RecentAirQualityCache(CLOCK,
+                        org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));
         // Default freshness threshold (matches UNSETTLED-equivalent default in legacy code).
         // Both overloads are stubbed: the CACHED gate calls the horizon-aware 2-arg form, while
         // the two stability-breakdown log lines still call the 1-arg one. Stubbing only the
@@ -400,7 +403,7 @@ class ForecastTaskCollectorTest {
     void collectScheduledBatches_prefetchYieldsZero_returnsEmpty() {
         stubGoBriefingWithLocation("Durham UK");
         stubModels();
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any())).thenReturn(Map.of());
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any())).thenReturn(Map.of());
 
         ScheduledBatchTasks result = collectNightly(collector);
 
@@ -425,7 +428,7 @@ class ForecastTaskCollectorTest {
 
         // Only one location's coords come back — 1/3 = 0.33, below 0.5 threshold
         String key1 = OpenMeteoService.coordKey(loc1.getLat(), loc1.getLon());
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any()))
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any()))
                 .thenReturn(Map.of(key1, dummyExtraction()));
 
         ScheduledBatchTasks result = collectNightly(collector);
@@ -448,7 +451,7 @@ class ForecastTaskCollectorTest {
 
         // 1 of 2 locations prefetched — ratio 0.5, equal to threshold → continues
         String key1 = OpenMeteoService.coordKey(loc1.getLat(), loc1.getLon());
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any()))
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any()))
                 .thenReturn(Map.of(key1, dummyExtraction()));
         when(CollectorTriageStubs.triageOfAny(forecastService, TODAY, TargetType.SUNRISE, EvaluationModel.SONNET))
                 .thenReturn(triagedPreEval(loc1));
@@ -474,9 +477,9 @@ class ForecastTaskCollectorTest {
             Map<String, WeatherExtractionResult> result) {
         // The coordinates are pinned to the locations the collector should ask for, in order, so a collector
         // that sent none or the wrong ones would not receive the fixture. Only the sink is left as any().
-        when(openMeteoService.prefetchWeatherBatchResilient(argThat(coordsOf(expected)), any()))
+        when(openMeteoService.prefetchWeatherBatchResilient(argThat(coordsOf(expected)), eq(Map.of()), any()))
                 .thenAnswer(invocation -> {
-                    Consumer<PrefetchCall> sink = invocation.getArgument(1);
+                    Consumer<PrefetchCall> sink = invocation.getArgument(2);
                     sink.accept(FORECAST_CALL);
                     return result;
                 });
@@ -987,7 +990,7 @@ class ForecastTaskCollectorTest {
         LocationEntity loc = stubGoBriefingWithLocation("Durham UK");
         when(modelSelectionService.getActiveModel(RunType.BATCH_NEAR_TERM))
                 .thenReturn(EvaluationModel.HAIKU);
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any())).thenReturn(Map.of());
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any())).thenReturn(Map.of());
 
         RegionFilteredBatchTasks result = collector.collectRegionFilteredBatches(null);
 
@@ -1027,7 +1030,8 @@ class ForecastTaskCollectorTest {
         stubModels();
         Map<String, WeatherExtractionResult> prefetched = Map.of(
                 OpenMeteoService.coordKey(loc.getLat(), loc.getLon()), dummyExtraction());
-        when(openMeteoService.prefetchWeatherBatchResilient(argThat(onlyPoint(loc)), any())).thenReturn(prefetched);
+        when(openMeteoService.prefetchWeatherBatchResilient(argThat(onlyPoint(loc)),
+                eq(Map.of()), any())).thenReturn(prefetched);
         return new Run(loc, prefetched);
     }
 
@@ -1049,7 +1053,8 @@ class ForecastTaskCollectorTest {
 
     private void verifyPrefetchOrder(Run run, Map<Long, InversionProfile> profiles, EvaluationModel model) {
         InOrder order = inOrder(openMeteoService, forecastService);
-        order.verify(openMeteoService).prefetchWeatherBatchResilient(argThat(onlyPoint(run.loc())), any());
+        order.verify(openMeteoService).prefetchWeatherBatchResilient(argThat(onlyPoint(run.loc())),
+                eq(Map.of()), any());
         order.verify(openMeteoService).prefetchCloudBatch(eq(List.of()), eq(List.of()), any());
         order.verify(openMeteoService).prefetchInversionProfiles(List.of(run.loc()));
         triage(order.verify(forecastService), run, model, profiles);
@@ -1262,7 +1267,7 @@ class ForecastTaskCollectorTest {
         stubModels();
         String key1 = OpenMeteoService.coordKey(loc1.getLat(), loc1.getLon());
         String key2 = OpenMeteoService.coordKey(loc2.getLat(), loc2.getLon());
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any()))
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any()))
                 .thenReturn(Map.of(key1, dummyExtraction(), key2, dummyExtraction()));
         when(CollectorTriageStubs.triageOfAny(forecastService, TODAY.plusDays(1), TargetType.SUNRISE,
                 EvaluationModel.SONNET))
@@ -1304,7 +1309,7 @@ class ForecastTaskCollectorTest {
         stubModels();
         String key1 = OpenMeteoService.coordKey(loc1.getLat(), loc1.getLon());
         String key2 = OpenMeteoService.coordKey(loc2.getLat(), loc2.getLon());
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any()))
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any()))
                 .thenReturn(Map.of(key1, dummyExtraction(), key2, dummyExtraction()));
         when(CollectorTriageStubs.triageOfAny(forecastService, TODAY.plusDays(1), TargetType.SUNRISE,
                 EvaluationModel.SONNET))
@@ -1842,7 +1847,7 @@ class ForecastTaskCollectorTest {
 
     private void stubPrefetchSuccess(LocationEntity loc) {
         String key = OpenMeteoService.coordKey(loc.getLat(), loc.getLon());
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any()))
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any()))
                 .thenReturn(Map.of(key, dummyExtraction()));
     }
 

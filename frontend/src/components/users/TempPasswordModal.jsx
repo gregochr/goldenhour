@@ -33,7 +33,7 @@ export default function TempPasswordModal({ tempPassword, onClose, restoreFocusF
           {tempPassword.password}
         </code>
         <button
-          className="btn-secondary text-xs shrink-0 max-[639px]:min-h-11"
+          className="btn-secondary text-xs shrink-0 phone:min-h-11"
           onClick={() => navigator.clipboard.writeText(tempPassword.password)}
           data-testid="copy-temp-password"
         >
@@ -44,7 +44,7 @@ export default function TempPasswordModal({ tempPassword, onClose, restoreFocusF
         The user will be required to change this password on next login.
       </p>
       <button
-        className="btn-primary text-sm self-end max-[639px]:min-h-11"
+        className="btn-primary text-sm self-end phone:min-h-11"
         onClick={onClose}
         data-testid="close-temp-password-modal"
       >

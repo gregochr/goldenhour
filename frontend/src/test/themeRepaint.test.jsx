@@ -19,18 +19,15 @@ vi.mock('react-leaflet', () => ({
 }));
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
-import { LIGHT_INK_BLOOM, LIGHT_SWATCH, LIGHT_VALUES, themeState } from './themeFakes.js';
+import { LIGHT_INK_BLOOM, LIGHT_VALUES, themeState } from './themeFakes.js';
 import { BANNER_PALETTE, paletteFor } from '../utils/palette.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { drawGeo, load } from '../utils/heatField.js';
-import ScoreBar from '../components/ScoreBar.jsx';
 import MapLegendPanel from '../components/map/MapLegendPanel.jsx';
 import FiltersPopover from '../components/map/FiltersPopover.jsx';
 import AuroraViewlineOverlay from '../components/AuroraViewlineOverlay.jsx';
 import AuroraFieldThumb from '../components/AuroraFieldThumb.jsx';
 import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
-import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
-import { bestDotHex } from '../components/map/mapPeekSheetModel.js';
 
 /**
  * Fell F4a: each paint site calls `useTheme()` and keeps the theme's palette and ramp in its render or effect
@@ -51,14 +48,6 @@ function flipToLight(view, element) {
 }
 
 describe('the DOM ramp users repaint on a theme change', () => {
-  it('ScoreBar fills with the new ramp', () => {
-    const el = <ScoreBar label="Fiery" score={80} metric="fiery" testId="bar" />;
-    const view = render(el);
-    expect(view.container.innerHTML).not.toContain('rgb(17, 34, 51)');
-    flipToLight(view, el);
-    expect(view.container.innerHTML).toContain('rgb(17, 34, 51)');
-  });
-
   it('MapLegendPanel paints its bar from the new ramp', () => {
     const props = {
       open: true, onOpenChange: vi.fn(), handoverFraction: 0, ringsEnabled: false, onToggleRings: vi.fn(),
@@ -115,15 +104,6 @@ describe('the DOM palette users repaint on a theme change', () => {
     expect(screen.getByTestId('viewline-polyline')).toHaveAttribute('data-color', dark.viewlineLive);
     flipToLight(view, el);
     expect(screen.getByTestId('viewline-polyline')).toHaveAttribute('data-color', LIGHT_VALUES.viewlineLive);
-  });
-});
-
-describe('the helpers that take a ramp as a parameter follow the one they are given', () => {
-  it('spotBadgeStyle and bestDotHex use the ramp they are handed', () => {
-    expect(spotBadgeStyle(3, rampFor('light')).background).toBe(LIGHT_SWATCH);
-    expect(spotBadgeStyle(3, rampFor('dark')).background).toBe(rampFor('dark').hex(3));
-    expect(spotBadgeStyle(3, rampFor('dark')).background).not.toBe(LIGHT_SWATCH);
-    expect(bestDotHex({ kind: 'astro', bestRating: 3 }, rampFor('light'))).toBe(LIGHT_SWATCH);
   });
 });
 

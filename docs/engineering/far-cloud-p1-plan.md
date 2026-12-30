@@ -929,3 +929,19 @@ vivid sky: orange and pink across most of the mid and high canvas. The owner jud
   The cone also rose from 14 to 40, so the ceiling may not explain the whole drop.
 - The ceiling was then measured on stored forecasts: mixed, no change (`cloud-approach-veto-fix.md` §11).
 - ERA5 is pending.
+
+**ERA5 for the four December sunsets (added 2026-12-29).** Copt Hill, against the last T+0 run:
+
+| Sunset | Seen from home | Forecast cone / far | ERA5 cone / far | ERA5 overhead low / mid / high |
+|---|---|---|---|---|
+| 17 Dec | 1★ | 95 / 81, stood down | 43 / 69 | 48 / 23 / 64 |
+| 18 Dec | 1★ | 85 / 24, stood down | 82 / 5 | 30 / 14 / 0 |
+| 21 Dec | 1★ | 100 / 66, stood down | 75 / 58 | 100 / 100 / 98 |
+| 22 Dec | about 2★ (read from the photo) | 45 / 38, rated 2★ | 14 / 21 | 0 / 0 / 80 |
+
+- **18 and 21 Dec:** ERA5 agrees with the stand-downs.
+- **17 Dec:** ERA5's cone (43) is under the 60% line and equal to 16 Dec's, yet 16 Dec lit and 17 Dec did not. ERA5's far low
+  cloud differs, 7 against 69. That fits light blocked beyond the cone, but it is two evenings.
+- **22 Dec:** ERA5 shows an open horizon, no low cloud overhead and a high canvas, and the sky was still only a pale band.
+  An ERA5 "good sky" is a cloud shape, not proof of colour (it bears on `cloud-approach-veto-fix.md` §11 too).
+- 25 Dec's ERA5 is still pending. Nothing changes.

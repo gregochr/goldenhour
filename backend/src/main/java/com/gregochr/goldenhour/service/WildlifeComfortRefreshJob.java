@@ -131,7 +131,7 @@ public class WildlifeComfortRefreshJob {
             return;
         }
         try {
-            doRun(manual);
+            OpenMeteoSource.WILDLIFE.run(() -> doRun(manual));
         } finally {
             running.set(false);
         }

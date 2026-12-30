@@ -47,7 +47,7 @@ LocationSummary.propTypes = {
   total: PropTypes.number.isRequired,
 };
 
-const ROW_CLASS = 'flex min-h-8 cursor-pointer items-center gap-2.5 text-ctl text-ink max-[639px]:min-h-11';
+const ROW_CLASS = 'flex min-h-8 cursor-pointer items-center gap-2.5 text-ctl text-ink phone:min-h-11';
 const BOX_CLASS = 'size-4 shrink-0 cursor-pointer accent-on';
 const COUNT_CLASS = 'ml-auto tabular-nums text-row text-ink-3';
 

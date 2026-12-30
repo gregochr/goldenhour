@@ -4,30 +4,26 @@ import { shortVerdictLabel } from '../../utils/windowFirstCards.js';
 import { verdictWordTone } from '../../utils/heatCardView.js';
 
 /**
- * The verdict row: the served verdict word, the region mean behind it, and the reason note a window
- * nothing was scored in prints in the mean's slot.
+ * The verdict row: the served verdict word, how many places are worth it behind it, and the reason note a window
+ * nothing was scored in prints in the count's slot.
  *
- * <p>⚠️ ONE LINE, for every verdict, and no hook on the row for it to be otherwise. The value
- * column is 83–89px at 320, 640 and a docked 1024 (measured), "Too few rated 3.6★" is 113.8px, so
- * the UNRATED word prints its SHORT form here ("Too few 3.6★" = 74.2px) and the row never wraps — a
- * wrapped row would push this card's Spread and Best rows down against its neighbours'. The grid is
- * `aria-hidden`; the full word is in the card's spoken sentence (unrated-verdict-plan.md U2,
- * review F2).
+ * <p>⚠️ ONE LINE, for every verdict, and no hook on the row for it to be otherwise: a wrapped row would push this
+ * card's rows down against its neighbours'. A narrow card prints the short count ("23/38") beside "Worth it" alone, and
+ * the UNRATED word its short form; the full words of both are in the card's spoken sentence, the grid being `aria-hidden`. The widths
+ * are in `.wf-hc-count`'s comment (index.css).
  *
- * <p>H1: the served region mean is a SIBLING of the verdict word (not nested in it, so the word's
- * text content stays exactly the word). One decimal always, so "3.5★" cannot be mistaken for the
- * integer best-spot "4★" chip. Absent when null — no dash. The same figure is voiced in the card's
- * sentence.
+ * <p>The count is a SIBLING of the verdict word, never nested in it, so the word's text content stays exactly the
+ * word.
  *
  * @param {object} props
  * @param {?string} props.verdict the served {@code DisplayVerdict}
  * @param {?string} props.verdictLabel the served verdict word
- * @param {?string} props.regionMean the formatted region mean, or null
+ * @param {?{full: string, brief: string, short: ?string}} props.strength how many places are worth it, or null
  * @param {?{visible: string, spoken: string}} props.blankedWords the reason note's words, or null
  * @param {?string} props.blankedReason the served reason enum behind the note
  */
 export default function HeatVerdictRow({
-  verdict, verdictLabel, regionMean, blankedWords, blankedReason,
+  verdict, verdictLabel, strength, blankedWords, blankedReason,
 }) {
   return (
     <span className="wf-hc-pv">
@@ -39,13 +35,18 @@ export default function HeatVerdictRow({
       >
         {shortVerdictLabel(verdict, verdictLabel)}
       </span>
-      {regionMean && (
-        <span data-testid="wf-heat-mean" className="wf-hc-mean">{regionMean}★</span>
+      {strength && (
+        <span data-testid="wf-heat-count" className={`wf-hc-count${strength.short ? '' : ' wf-hc-count-wide'}`}>
+          <span aria-hidden="true">·</span>
+          <span className="wf-hc-count-full">{strength.full}</span>
+          <span className="wf-hc-count-brief">{strength.brief}</span>
+          {strength.short && <span className="wf-hc-count-short">{strength.short}</span>}
+        </span>
       )}
       {blankedWords != null && (
         <span
           data-testid="wf-heat-blanked"
-          className="wf-hc-mean wf-hc-note"
+          className="wf-hc-count wf-hc-note"
           data-reason={blankedReason}
           title={blankedWords.spoken}
         >
@@ -59,7 +60,7 @@ export default function HeatVerdictRow({
 HeatVerdictRow.propTypes = {
   verdict: PropTypes.string,
   verdictLabel: PropTypes.string,
-  regionMean: PropTypes.string,
+  strength: PropTypes.shape({ full: PropTypes.string, brief: PropTypes.string, short: PropTypes.string }),
   blankedWords: PropTypes.shape({ visible: PropTypes.string, spoken: PropTypes.string }),
   blankedReason: PropTypes.string,
 };

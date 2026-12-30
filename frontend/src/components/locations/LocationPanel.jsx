@@ -94,7 +94,7 @@ function LocationActions({ location, toggling, toggleError, onToggle }) {
         </div>
         <button
           type="button"
-          className="btn-secondary shrink-0 text-xs max-[639px]:min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          className="btn-secondary shrink-0 text-xs phone:min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           onClick={() => { if (!toggling) onToggle(location); }}
           aria-disabled={toggling || undefined}
           data-testid={`toggle-enabled-${location.id}`}

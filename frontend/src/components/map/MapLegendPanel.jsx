@@ -14,6 +14,8 @@ import { picksNoteText } from '../../utils/pickGeography.js';
 import { SubRegionActionButton } from '../subregions/SubRegionActions.jsx';
 import Caret from '../shared/Caret.jsx';
 import MapLegendCounts from './MapLegendCounts.jsx';
+import MarkKey from './MarkKey.jsx';
+import { VERDICT_WORDS } from '../../utils/verdictWords.js';
 
 /** Below this handover fraction the field is still whole — README §8's first zoom state. */
 const HANDOVER_FIELD_MAX = 0.05;
@@ -67,12 +69,15 @@ function LegendBarRamp({ colourKey }) {
   );
 }
 
-/** What the bar says: the unscored line while the window has no scores, else the colour key, else "Legend". */
+/**
+ * What the bar says: the unscored line while the window has no scores (with the colour key beside it where
+ * ruled-out places are painted, so the colour is never unexplained), else the colour key, else "Legend".
+ */
 function LegendBarContent({
-  windowUnscored, unscoredLineShown, unscoredLineText, colourKey,
+  windowUnscored, unscoredLineShown, unscoredLineText, colourKey, ruledOutPainted,
 }) {
   if (windowUnscored) {
-    return (
+    const line = (
       <span className="wf-legend-bar-line">
         {unscoredLineShown ? (
           <>
@@ -82,20 +87,47 @@ function LegendBarContent({
         ) : 'Legend'}
       </span>
     );
+    return ruledOutPainted && colourKey ? <>{line}<LegendBarRamp colourKey={colourKey} /></> : line;
   }
   if (!colourKey) return 'Legend';
   return <LegendBarRamp colourKey={colourKey} />;
 }
 
-/** The popover's colour key: the "not scored yet" row, the ramp bar and its whole-star labels. */
-function LegendRampKey({ aurora, unscored, unscoredText, ramp }) {
+/** The words under the popover's ramp bar, or on a past window the whole-star labels. */
+function LegendRampLabels({ words }) {
+  if (words) {
+    return (
+      <>
+        <span>{VERDICT_WORDS.STAND_DOWN}</span>
+        <span>{VERDICT_WORDS.MAYBE}</span>
+        <span>{VERDICT_WORDS.WORTH_IT}</span>
+      </>
+    );
+  }
+  return (
+    <>
+      <span>1&#9733; {VERDICT_WORDS.STAND_DOWN.toLowerCase()}</span>
+      <span>3&#9733;</span>
+      <span>5&#9733; {VERDICT_WORDS.WORTH_IT.toLowerCase()}</span>
+    </>
+  );
+}
+
+/**
+ * The popover's colour key: the "not scored yet" row, the ramp bar, its labels and, on a window that speaks words,
+ * what the four marks mean.
+ */
+function LegendRampKey({
+  aurora, words, eventType, unscored, unscoredText, ramp, ruledOutPainted,
+}) {
   return (
     <>
       {/* "Not scored yet" (Fell F5f, from the old toolbar cluster): a key row, while the window is unscored. */}
       {unscored && (
         <div data-testid="wf-legend-unscored" className="wf-legend-ground">
           <span className="wf-legend-ground-item">
-            <i aria-hidden="true" className="wf-legend-swatch" />
+            {/* A line saying places were ruled out has no ground of its own to key: they are painted on the ramp. */}
+            {!ruledOutPainted && <i aria-hidden="true" className="wf-legend-swatch" />}
             {unscoredText}
           </span>
         </div>
@@ -107,27 +139,16 @@ function LegendRampKey({ aurora, unscored, unscoredText, ramp }) {
         style={{ background: aurora ? AURORA_RAMP.gradientCss() : ramp.gradientCss }}
       />
       <div className="wf-legend-ramp-row">
-        {aurora ? (
-          <>
-            <span>1&#9733; dark sky, no show</span>
-            <span>3&#9733;</span>
-            <span>5&#9733; bright aurora</span>
-          </>
-        ) : (
-          <>
-            <span>1&#9733; poor</span>
-            <span>3&#9733;</span>
-            <span>5&#9733; worth it</span>
-          </>
-        )}
+        <LegendRampLabels words={words} />
       </div>
+      {words && <MarkKey eventType={eventType} />}
     </>
   );
 }
 
-/** The ground states beside the ramp's "rated": thin sample, sub-region picks, stand-downs and big seas. */
+/** The ground states beside the ramp's "rated": thin sample, sub-region picks and big seas. */
 function LegendGroundKeys({
-  aurora, groundKey, picks, stoodKey, seasKey,
+  aurora, groundKey, picks, seasKey,
 }) {
   return (
     <>
@@ -138,8 +159,12 @@ function LegendGroundKeys({
         <div data-testid="wf-legend-ground" className="wf-legend-ground">
           <span className="wf-legend-ground-item">
             <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-hatch" />
-            <i aria-hidden="true" className="wf-legend-ring" data-testid="wf-legend-unrated-ring" />
             not rated yet
+          </span>
+          {/* The label's hollow ring also marks a place never forecast for this light, so it promises no rating. */}
+          <span className="wf-legend-ground-item">
+            <i aria-hidden="true" className="wf-legend-ring" data-testid="wf-legend-unrated-ring" />
+            no rating for this window
           </span>
           <span className="wf-legend-ground-item">
             <i aria-hidden="true" className="wf-legend-swatch" />
@@ -165,23 +190,6 @@ function LegendGroundKeys({
               your sub-regions
             </span>
           )}
-        </div>
-      )}
-
-      {/* Big-seas plan F3: the stand-down hatch's key, while the hatch is drawn (solar, with a
-          weather stand-down in the window), beside the ground key. */}
-      {stoodKey && !aurora && (
-        <div data-testid="wf-legend-standdown">
-          <div className="wf-legend-ramp-label">Stood down</div>
-          <div className="wf-legend-ground">
-            <span className="wf-legend-ground-item">
-              <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-standdown" />
-              ruled out by the weather, cause named on the ground
-            </span>
-          </div>
-          <div data-testid="wf-legend-standdown-note" className="wf-legend-note">
-            Hatched: a region stood down for this window. Not a weather warning.
-          </div>
         </div>
       )}
 
@@ -264,7 +272,7 @@ function LegendNotes({ aurora, picks, viewlineShown }) {
         )
       ) : (
         <div data-testid="wf-legend-note" className="wf-legend-note">
-          Colour appears only near rated locations, and only over land. Later days look
+          Colour appears only near places we&apos;ve checked, and only over land. Later days look
           hazier &mdash; lower confidence.
         </div>
       )}
@@ -275,19 +283,22 @@ function LegendNotes({ aurora, picks, viewlineShown }) {
 /** Everything in the popover above the guide link; the shell keeps the popover's own node. */
 function LegendPanelBody({
   variant = 'solar', ramp, windowUnscored, unscoredLineShown, unscoredLineText, handoverFraction, ringsEnabled,
-  onToggleRings, hasHome = false, reachMeasured = false, viewlineShown = false, groundKey = true, stoodKey = false,
-  seasKey = false, picks = null,
+  onToggleRings, hasHome = false, reachMeasured = false, viewlineShown = false, groundKey = true,
+  seasKey = false, picks = null, words = false, eventType, ruledOutPainted = false,
 }) {
   const aurora = variant === 'aurora';
   return (
     <>
       <LegendRampKey
         aurora={aurora}
+        words={words}
+        eventType={eventType}
         unscored={windowUnscored && unscoredLineShown}
         unscoredText={unscoredLineText}
         ramp={ramp}
+        ruledOutPainted={ruledOutPainted}
       />
-      <LegendGroundKeys aurora={aurora} groundKey={groundKey} picks={picks} stoodKey={stoodKey} seasKey={seasKey} />
+      <LegendGroundKeys aurora={aurora} groundKey={groundKey} picks={picks} seasKey={seasKey} />
       <LegendHandover fraction={handoverFraction} />
       {hasHome && <RingsToggle enabled={ringsEnabled} onToggle={onToggleRings} reachMeasured={reachMeasured} />}
       <LegendNotes aurora={aurora} picks={picks} viewlineShown={viewlineShown} />
@@ -319,6 +330,7 @@ function LegendPanelBody({
  * @param {?{label: string, aurora: boolean, low: string, high: string, gradient: string}} [props.colourKey] the bar's
  *   ramp words and gradient (MapView's one source, the phone Layers legend reads the same); absent, the bar says "Legend"
  * @param {boolean} [props.windowUnscored] the window on screen is not scored: the bar says so in place of the ramp
+ * @param {boolean} [props.ruledOutPainted] whether ruled-out places are painted their colour on this window
  * @param {boolean} [props.unscoredLineShown] whether the "not scored yet" line has words to show
  * @param {*} [props.unscoredLineText] the line's words
  * @param {object} [props.countsProps] {@link MapLegendCounts}'s props (without `srOnly`); absent, no counts
@@ -353,7 +365,7 @@ function LegendPanelBody({
  */
 export default function MapLegendPanel({
   open, onOpenChange, colourKey = null, windowUnscored = false, unscoredLineShown = false, unscoredLineText = null,
-  countsProps = null, ...body
+  countsProps = null, ruledOutPainted = false, ...body
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-paints the bar.
   const ramp = rampFor(useTheme());
@@ -415,6 +427,7 @@ export default function MapLegendPanel({
           unscoredLineShown={unscoredLineShown}
           unscoredLineText={unscoredLineText}
           colourKey={colourKey}
+          ruledOutPainted={ruledOutPainted}
         />
         <Caret className="wf-caret--up" />
       </button>
@@ -427,6 +440,7 @@ export default function MapLegendPanel({
             windowUnscored={windowUnscored}
             unscoredLineShown={unscoredLineShown}
             unscoredLineText={unscoredLineText}
+            ruledOutPainted={ruledOutPainted}
           />
           <div className="wf-legend-guide">
             <GuideLink section="colour" label="What the map colours mean" />
@@ -463,11 +477,11 @@ const BODY_PROP_TYPES = {
   hasHome: PropTypes.bool,
   reachMeasured: PropTypes.bool,
   variant: PropTypes.oneOf(['solar', 'aurora']),
+  words: PropTypes.bool,
+  eventType: PropTypes.string,
   viewlineShown: PropTypes.bool,
   /** Whether the hatch is drawn for this window (solar, and rated); the ground key is withheld otherwise. */
   groundKey: PropTypes.bool,
-  /** Whether the stand-down hatch is drawn for this window (big-seas plan F3). */
-  stoodKey: PropTypes.bool,
   /** Whether big-seas chips are drawn (big-seas plan F2); the key is withheld otherwise. */
   seasKey: PropTypes.bool,
   /** The reader's sub-region picks for a shaped body (S5a); null draws none of the picks rows. */
@@ -479,10 +493,16 @@ LegendBarContent.propTypes = {
   unscoredLineShown: PropTypes.bool.isRequired,
   unscoredLineText: PropTypes.node,
   colourKey: COLOUR_KEY_SHAPE,
+  ruledOutPainted: PropTypes.bool.isRequired,
 };
 
+LegendRampLabels.propTypes = { words: PropTypes.bool.isRequired };
+
 LegendRampKey.propTypes = {
+  ruledOutPainted: PropTypes.bool.isRequired,
   aurora: PropTypes.bool.isRequired,
+  words: PropTypes.bool.isRequired,
+  eventType: PropTypes.string,
   unscored: PropTypes.bool.isRequired,
   unscoredText: PropTypes.node,
   ramp: RAMP_SHAPE.isRequired,
@@ -492,7 +512,6 @@ LegendGroundKeys.propTypes = {
   aurora: PropTypes.bool.isRequired,
   groundKey: PropTypes.bool.isRequired,
   picks: PICKS_SHAPE,
-  stoodKey: PropTypes.bool.isRequired,
   seasKey: PropTypes.bool.isRequired,
 };
 
@@ -511,6 +530,7 @@ LegendNotes.propTypes = {
 };
 
 LegendPanelBody.propTypes = {
+  ruledOutPainted: PropTypes.bool,
   ...BODY_PROP_TYPES,
   ramp: RAMP_SHAPE.isRequired,
   windowUnscored: PropTypes.bool.isRequired,

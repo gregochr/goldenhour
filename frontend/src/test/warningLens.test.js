@@ -199,13 +199,13 @@ describe('hiddenByFilters', () => {
     coveredIds: new Set([1, 2, 3, 4, 5]),
     drawnNames: new Set(['A']),
     ratingOf: (loc) => (loc.name === 'C' ? null : 4),
-    isStoodDown: (loc) => loc.name === 'D',
+    isRuledOut: (loc) => loc.name === 'D',
     isGated: (loc) => loc.name === 'E',
   };
 
-  it('counts covered places that are rated, not stood down, not gated and not drawn', () => {
-    // A drawn; B rated and hidden (a filter); C unrated; D stood down; E gated (held back for the role).
-    expect(hiddenByFilters(base)).toBe(1);
+  it('counts covered places that are rated or ruled out, not gated and not drawn', () => {
+    // A drawn; B rated and hidden (a filter); C unrated; D ruled out and hidden; E gated (held back for the role).
+    expect(hiddenByFilters(base)).toBe(2);
   });
 
   it('ignores places outside the lens', () => {
@@ -215,7 +215,7 @@ describe('hiddenByFilters', () => {
   it('treats a missing gated predicate as nothing gated', () => {
     const rest = { ...base };
     delete rest.isGated;
-    expect(hiddenByFilters(rest)).toBe(2);
+    expect(hiddenByFilters(rest)).toBe(3);
   });
 });
 
@@ -458,5 +458,40 @@ describe('the region lines at their edges', () => {
 
   it('draws nothing for a warning list that is not a list', () => {
     expect(regionWarningLines(null).size).toBe(0);
+  });
+});
+
+describe('entryWindow: only an upcoming sunrise or sunset is stepped to', () => {
+  const event = (date, eventType, over = {}) => ({
+    id: `${date}-${eventType}`, kind: 'solar', past: false, date, eventType, ...over,
+  });
+  const place = {
+    id: 1,
+    forecastsByDate: new Map([[DATE, { sunset: { solarEventTime: `${DATE}T17:12:00` } }]]),
+  };
+  const inForce = () => W({ validFrom: `${DATE}T00:00:00Z`, validTo: `${DATE}T23:00:00Z` });
+  const step = (first) => {
+    const w = inForce();
+    return entryWindow({
+      served: response([w]), warningId: w.warningId, rows: [first, event(DATE, 'SUNSET')], activeIndex: -1,
+      locations: [place],
+    });
+  };
+
+  it.each([
+    ['a row that is not a sunrise or sunset', { kind: 'astro' }],
+    ['a window already past', { past: true }],
+  ])('passes over %s that the warning also covers', (_what, over) => {
+    const out = step(event(DATE, 'SUNSET', { id: 'first', ...over }));
+    expect(out.action).toBe('step');
+    expect(out.row.id).toBe(`${DATE}-SUNSET`);
+  });
+});
+
+describe('regionWarningLines: holes in the served list', () => {
+  it('passes over null warnings', () => {
+    const region = { id: 10, name: 'North East', placeCount: 2, totalPlaces: 5 };
+    const one = W({ warningId: 'a', regions: [region] });
+    expect(regionWarningLines([null, one, undefined]).get('North East').map((l) => l.warningId)).toEqual(['a']);
   });
 });

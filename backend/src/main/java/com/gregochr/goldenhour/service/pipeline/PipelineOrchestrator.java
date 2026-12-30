@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.service.AlmanacService;
 import com.gregochr.goldenhour.service.BriefingService;
+import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.ForecastCycleJobs;
 import com.gregochr.goldenhour.service.LocationFailureService;
@@ -376,6 +377,15 @@ public class PipelineOrchestrator {
     }
 
     /**
+     * The end of a run, where {@link CycleAstro} registers the step the afternoon and evening cycles run after theirs.
+     *
+     * @return the finisher
+     */
+    CycleFinisher finisher() {
+        return finisher;
+    }
+
+    /**
      * The per-type budgets with the evening's own, validated: an out-of-range value fails startup.
      */
     static Map<CycleType, Duration> budgetsFrom(Duration safetyTimeout, Duration eveningSafetyTimeout) {
@@ -519,7 +529,8 @@ public class PipelineOrchestrator {
         SchedulerFireOutcome.linkPipelineRun(run.getId());
         SubmitResult submitted;
         try {
-            submitted = submitPhase(run.getId(), cycleType, candidateStrategy, eligibilityPolicy);
+            submitted = OpenMeteoSource.ofCycle(cycleType).call(
+                    () -> submitPhase(run.getId(), cycleType, candidateStrategy, eligibilityPolicy));
         } catch (Exception e) {
             LOG.error("Pipeline run {} ({}): submission phase failed — {}", run.getId(),
                     cycleType, e.getMessage(), e);
@@ -557,9 +568,9 @@ public class PipelineOrchestrator {
         Long runId = preCreatedRun.getId();
         SubmitResult submitted;
         try {
-            submitted = submitPhase(runId, CycleType.NIGHTLY,
+            submitted = OpenMeteoSource.ofCycle(CycleType.NIGHTLY).call(() -> submitPhase(runId, CycleType.NIGHTLY,
                     NightlyCandidateCollectionStrategy.INSTANCE,
-                    NightlyEligibilityPolicy.INSTANCE);
+                    NightlyEligibilityPolicy.INSTANCE));
         } catch (Exception e) {
             pipelineRunService.failRun(runId, "Submit phase failed: " + e.getMessage());
             return;
@@ -787,55 +798,9 @@ public class PipelineOrchestrator {
 
     private void waitAndBriefPhase(Long runId) {
         try {
-            // Idempotent re-entry: if we're resuming a run already mid-WAIT,
-            // mid-RETRY_FAILED, or mid-BRIEFING, don't re-run earlier phases or
-            // double-start their rows. The phases run in order WAIT → RETRY_FAILED
-            // (conditional) → BRIEFING.
             PipelineRunEntity run = pipelineRunService.findById(runId).orElseThrow();
-            Duration budget = budgetFor(run.getCycleType());
-            PipelinePhase phase = run.getCurrentPhase();
-            boolean atOrPastBrief = phase == PipelinePhase.BRIEFING;
-            boolean atOrPastRetry = atOrPastBrief || phase == PipelinePhase.RETRY_FAILED;
-
-            if (!atOrPastRetry && phase != PipelinePhase.FORECAST_BATCH_WAIT) {
-                pipelineRunService.startPhase(runId, PipelinePhase.FORECAST_BATCH_WAIT);
-            }
-            if (!atOrPastRetry) {
-                BatchCompletionResult result = batchWaiter.awaitBatchSet(runId, budget);
-                pipelineRunService.completePhase(runId, PipelinePhase.FORECAST_BATCH_WAIT,
-                        result.summary());
-            }
-
-            // RETRY_FAILED — conditional phase. Runs only when the cycle's precursor
-            // batches left retryable transient failures within the cap; a clean cycle
-            // records no phase. Placed before BRIEFING so recovered locations are in
-            // the data the briefing synthesises.
-            if (!atOrPastBrief) {
-                cycleRetry.retryFailedPhase(runId, phase == PipelinePhase.RETRY_FAILED, budget);
-            }
-
-            // A run resumed mid-BRIEFING already has a BRIEFING phase row — reuse it
-            // rather than starting a second one. refreshBriefing() below still re-runs
-            // either way; that is deliberate (see class javadoc — a republished briefing
-            // is harmless).
-            if (!atOrPastBrief) {
-                pipelineRunService.startPhase(runId, PipelinePhase.BRIEFING);
-            }
-            // Settled on EVERY path to the briefing, a run resumed at BRIEFING included: the claim
-            // is durable (pipeline_run.failures_settled_at), so a run the process stopped after
-            // startPhase(BRIEFING) committed but before the settle completed is settled here on
-            // resume, and a run already settled is refused by the claim.
-            settleLocationFailures(run);
-            try {
-                briefingService.refreshBriefing(runId);
-                pipelineRunService.completePhase(runId, PipelinePhase.BRIEFING, null);
-            } catch (RuntimeException e) {
-                pipelineRunService.failPhase(runId, PipelinePhase.BRIEFING, e.getMessage());
-                pipelineRunService.failRun(runId, "Briefing failed: " + e.getMessage());
-                return;
-            }
-
-            finisher.finish(runId);
+            // The tail runs on its own thread, so it binds the cycle as the count's source again.
+            OpenMeteoSource.ofCycle(run.getCycleType()).run(() -> waitAndBrief(run));
         } catch (BatchSafetyTimeoutException e) {
             // Safety backstop fired — log loudly and mark the run failed so the
             // next cron schedules a fresh cycle. The user-visible failureReason
@@ -853,6 +818,54 @@ public class PipelineOrchestrator {
             LOG.error("Pipeline run {}: wait/brief tail failed — {}", runId, e.getMessage(), e);
             pipelineRunService.failRun(runId, "Wait/brief tail failed: " + e.getMessage());
         }
+    }
+
+    private void waitAndBrief(PipelineRunEntity run) {
+        Long runId = run.getId();
+        Duration budget = budgetFor(run.getCycleType());
+        PipelinePhase phase = run.getCurrentPhase();
+        boolean atOrPastBrief = phase == PipelinePhase.BRIEFING;
+        boolean atOrPastRetry = atOrPastBrief || phase == PipelinePhase.RETRY_FAILED;
+
+        if (!atOrPastRetry && phase != PipelinePhase.FORECAST_BATCH_WAIT) {
+            pipelineRunService.startPhase(runId, PipelinePhase.FORECAST_BATCH_WAIT);
+        }
+        if (!atOrPastRetry) {
+            BatchCompletionResult result = batchWaiter.awaitBatchSet(runId, budget);
+            pipelineRunService.completePhase(runId, PipelinePhase.FORECAST_BATCH_WAIT,
+                    result.summary());
+        }
+
+        // RETRY_FAILED — conditional phase. Runs only when the cycle's precursor
+        // batches left retryable transient failures within the cap; a clean cycle
+        // records no phase. Placed before BRIEFING so recovered locations are in
+        // the data the briefing synthesises.
+        if (!atOrPastBrief) {
+            cycleRetry.retryFailedPhase(runId, phase == PipelinePhase.RETRY_FAILED, budget);
+        }
+
+        // A run resumed mid-BRIEFING already has a BRIEFING phase row — reuse it
+        // rather than starting a second one. refreshBriefing() below still re-runs
+        // either way; that is deliberate (see class javadoc — a republished briefing
+        // is harmless).
+        if (!atOrPastBrief) {
+            pipelineRunService.startPhase(runId, PipelinePhase.BRIEFING);
+        }
+        // Settled on EVERY path to the briefing, a run resumed at BRIEFING included: the claim
+        // is durable (pipeline_run.failures_settled_at), so a run the process stopped after
+        // startPhase(BRIEFING) committed but before the settle completed is settled here on
+        // resume, and a run already settled is refused by the claim.
+        settleLocationFailures(run);
+        try {
+            briefingService.refreshBriefing(runId);
+            pipelineRunService.completePhase(runId, PipelinePhase.BRIEFING, null);
+        } catch (RuntimeException e) {
+            pipelineRunService.failPhase(runId, PipelinePhase.BRIEFING, e.getMessage());
+            pipelineRunService.failRun(runId, "Briefing failed: " + e.getMessage());
+            return;
+        }
+
+        finisher.finish(runId, run.getCycleType());
     }
 
     /**

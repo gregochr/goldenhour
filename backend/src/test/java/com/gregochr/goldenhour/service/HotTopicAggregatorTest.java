@@ -162,6 +162,7 @@ class HotTopicAggregatorTest {
         return com.gregochr.goldenhour.entity.SnowStateEntity.builder()
                 .pointKey(com.gregochr.goldenhour.entity.SnowStateEntity.locationKey(place.getId()))
                 .evaluationDate(date).eventType(TargetType.SUNRISE).snowWaterMm(8.0).snowfall24hCm(0.0)
+                .snowWaterNowMm(8.0)
                 .computedAt(java.time.LocalDateTime.of(2026, 4, 25, 4, 0)).build();
     }
 
@@ -180,7 +181,10 @@ class HotTopicAggregatorTest {
         when(travelDayService.isTravelDay(FROM.plusDays(1))).thenReturn(false);
 
         HotTopicAggregator aggregator = new HotTopicAggregator(
-                List.of(new SnowFreshHotTopicStrategy(slotSignalReader, locationRepository, snowStateReader)),
+                List.of(new SnowFreshHotTopicStrategy(slotSignalReader, locationRepository, snowStateReader,
+                        new SolarEventFreshness(new SolarService(), java.time.Clock.fixed(
+                                Instant.parse("2026-04-25T00:00:00Z"), java.time.ZoneOffset.UTC)),
+                        java.time.Clock.fixed(Instant.parse("2026-04-25T00:00:00Z"), java.time.ZoneOffset.UTC))),
                 simulationService, travelDayService, eventEnricher, glanceDecorator,
                 slotSignalReader, locationRepository, snowStateReader);
 

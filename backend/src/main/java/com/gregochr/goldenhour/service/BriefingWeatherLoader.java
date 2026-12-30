@@ -5,9 +5,11 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.repository.LocationRepository;
+import com.gregochr.goldenhour.util.ForecastHorizon;
 import com.gregochr.goldenhour.util.GeoUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +21,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -47,12 +50,21 @@ public class BriefingWeatherLoader {
     /** Fallback sunset bearing (due west), used only when the solar azimuth cannot be computed. */
     private static final double FALLBACK_SUNSET_BEARING = 270.0;
 
+    /** Sun and anti-sun, sunrise and sunset. */
+    private static final int POINTS_PER_LOCATION = 4;
+
+    private static final int HOURS_PER_DAY = 24;
+
+    /** Keeps a held cycle cell's key apart from the briefing's own 0.25° keys. */
+    private static final String HELD_KEY_PREFIX = "held:";
+
     private final OpenMeteoClient openMeteoClient;
     private final LocationRepository locationRepository;
     private final JobRunService jobRunService;
     private final ServedBriefingEpoch servedEpoch;
     private final SolarService solarService;
     private final RecentForecastCache recentForecastCache;
+    private final RecentCloudCache recentCloudCache;
 
     /**
      * Constructs a {@code BriefingWeatherLoader}.
@@ -63,12 +75,14 @@ public class BriefingWeatherLoader {
      * @param servedEpoch        bumped after each grid-cell write
      * @param solarService       supplies the real sunrise and sunset azimuths for the horizon points
      * @param recentForecastCache the forecasts the cycle's batch prefetch already fetched, reused here
+     * @param recentCloudCache    the cloud cells the cycle's batch prefetch already fetched, reused here
      */
     public BriefingWeatherLoader(OpenMeteoClient openMeteoClient,
             LocationRepository locationRepository, JobRunService jobRunService,
             ServedBriefingEpoch servedEpoch, SolarService solarService,
-            RecentForecastCache recentForecastCache) {
+            RecentForecastCache recentForecastCache, RecentCloudCache recentCloudCache) {
         this.recentForecastCache = recentForecastCache;
+        this.recentCloudCache = recentCloudCache;
         this.openMeteoClient = openMeteoClient;
         this.locationRepository = locationRepository;
         this.jobRunService = jobRunService;
@@ -254,9 +268,18 @@ public class BriefingWeatherLoader {
      *
      * <p>Per location and event it samples 113 km toward the sun (the real sunrise or sunset
      * azimuth) and 113 km toward the anti-sun point (azimuth + 180°), so four points per
-     * location. They are de-duplicated by Open-Meteo grid cell (nearest 0.25°) and fetched in a
-     * single batch. With ~50 locations × 4 points → ~200 raw points → typically 80–120 unique
-     * grid cells after de-duplication.
+     * location.
+     *
+     * <p>Each point is first looked up, by {@link CloudPointCache#gridKey} (about 0.1°), in the
+     * cloud cells the forecast cycle fetched in the last 30 minutes ({@link RecentCloudCache}). A
+     * held cell is used only when it has every hour of the briefing window with all three cloud
+     * layers. The other points are de-duplicated by the briefing's own 0.25° cell and fetched in a
+     * single batch; when there are none, there is no Open-Meteo call and no API-call row. Fetched
+     * responses are not written back to the cache.
+     *
+     * <p><strong>Declared input change:</strong> a reused reading comes from the cycle's finer
+     * 0.1° cell, not the briefing's 0.25° one, so a horizon figure, and with it a verdict, can
+     * differ slightly.
      *
      * <p>The azimuth is computed once per location and event on {@code referenceDate} (the first
      * briefing date) and reused for every date in the window: it drifts by under 1° a day, and a
@@ -271,8 +294,7 @@ public class BriefingWeatherLoader {
     HorizonCloudData fetchHorizonCloud(List<LocationEntity> locations, LocalDate referenceDate,
             JobRunEntity jobRun) {
 
-        // Collect phase: compute horizon points and de-duplicate by grid key
-        Map<String, double[]> uniqueCoords = new LinkedHashMap<>();
+        HorizonPlan plan = new HorizonPlan(referenceDate);
         Map<Long, Map<TargetType, String>> locationKeys = new HashMap<>();
         Map<Long, Map<TargetType, String>> antiSunKeys = new HashMap<>();
 
@@ -281,43 +303,51 @@ public class BriefingWeatherLoader {
             Map<TargetType, String> antiKeys = new HashMap<>();
             for (TargetType event : List.of(TargetType.SUNRISE, TargetType.SUNSET)) {
                 double sunBearing = sunBearing(loc, event, referenceDate);
-                sunKeys.put(event, registerPoint(uniqueCoords, loc, sunBearing));
-                antiKeys.put(event, registerPoint(uniqueCoords, loc,
+                sunKeys.put(event, registerPoint(plan, loc, sunBearing));
+                antiKeys.put(event, registerPoint(plan, loc,
                         GeoUtils.antisolarBearing(sunBearing)));
             }
             locationKeys.put(loc.getId(), sunKeys);
             antiSunKeys.put(loc.getId(), antiKeys);
         }
 
-        // Single batch fetch for all unique horizon grid cells
-        List<String> keys = new ArrayList<>(uniqueCoords.keySet());
-        List<double[]> coords = keys.stream().map(uniqueCoords::get).toList();
+        LOG.info("Horizon cloud: {} of {} points reused from the cycle's fetch, {} grid cells fetched for the rest",
+                plan.reusedPoints, locations.size() * POINTS_PER_LOCATION, plan.misses.size());
+        if (!plan.misses.isEmpty()) {
+            fetchMissingHorizonCells(plan, jobRun);
+        }
+        return new HorizonCloudData(locationKeys, antiSunKeys, plan.responses);
+    }
 
-        Map<String, OpenMeteoForecastResponse> responseMap = new HashMap<>();
+    /** Fetches the points no held cell covers, in one batch, and files each response under its key. */
+    private void fetchMissingHorizonCells(HorizonPlan plan, JobRunEntity jobRun) {
+        List<String> keys = new ArrayList<>(plan.misses.keySet());
+        List<double[]> coords = keys.stream().map(plan.misses::get).toList();
+        String label = "horizon-cloud-batch(" + coords.size() + ")";
         long startMs = System.currentTimeMillis();
         try {
             List<OpenMeteoForecastResponse> responses =
                     openMeteoClient.fetchCloudOnlyBatch(coords);
             long durationMs = System.currentTimeMillis() - startMs;
-            long populated = responses.stream().filter(r -> r != null).count();
+            int populated = (int) responses.stream().filter(r -> r != null).count();
             LOG.info("Horizon cloud fetch: {}/{} grid cells returned ({}ms)",
                     populated, coords.size(), durationMs);
+            boolean complete = populated == coords.size();
             jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                    HttpExchange.get("horizon-cloud-batch(" + coords.size() + ")", durationMs, 200),
-                    CallOutcome.ok());
+                    HttpExchange.get(label, durationMs, populated > 0 ? 200 : null),
+                    CallOutcome.of(complete, complete ? null
+                            : (coords.size() - populated) + " of " + coords.size() + " cells not fetched"));
             for (int i = 0; i < keys.size(); i++) {
-                responseMap.put(keys.get(i), responses.get(i));
+                plan.responses.put(keys.get(i), responses.get(i));
             }
         } catch (Exception e) {
             long durationMs = System.currentTimeMillis() - startMs;
-            LOG.warn("Horizon cloud batch fetch failed — continuing without horizon data: {}",
+            LOG.warn("Horizon cloud batch fetch failed — continuing without the missing horizon data: {}",
                     e.getMessage());
             jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                    HttpExchange.get("horizon-cloud-batch(" + coords.size() + ")", durationMs, null),
+                    HttpExchange.get(label, durationMs, null),
                     CallOutcome.failed(e.getMessage()));
         }
-
-        return new HorizonCloudData(locationKeys, antiSunKeys, responseMap);
     }
 
     private double sunBearing(LocationEntity loc, TargetType event, LocalDate date) {
@@ -332,13 +362,44 @@ public class BriefingWeatherLoader {
         }
     }
 
-    private static String registerPoint(Map<String, double[]> uniqueCoords, LocationEntity loc,
-            double bearing) {
+    /**
+     * Resolves one horizon point to the key its response is filed under: a held cycle cell when one covers the
+     * window, else the briefing's own cell, queued for fetching.
+     */
+    private String registerPoint(HorizonPlan plan, LocationEntity loc, double bearing) {
         double[] point = GeoUtils.offsetPoint(
                 loc.getLat(), loc.getLon(), bearing, HORIZON_OFFSET_METRES);
+        String cell = CloudPointCache.gridKey(point[0], point[1]);
+        Optional<OpenMeteoForecastResponse> held = recentCloudCache.get(cell)
+                .filter(response -> coversWindow(response, plan.from));
+        if (held.isPresent()) {
+            String key = HELD_KEY_PREFIX + cell;
+            plan.responses.put(key, held.get());
+            plan.reusedPoints++;
+            return key;
+        }
         String key = horizonGridKey(point);
-        uniqueCoords.putIfAbsent(key, point);
+        plan.misses.putIfAbsent(key, point);
         return key;
+    }
+
+    /** True when the response has every hour of the briefing window from {@code from}, with all three layers. */
+    private static boolean coversWindow(OpenMeteoForecastResponse response, LocalDate from) {
+        OpenMeteoForecastResponse.Hourly hourly = response.getHourly();
+        if (hourly == null || hourly.getTime() == null) {
+            return false;
+        }
+        int start = hourly.getTime().indexOf(from.atStartOfDay().toString());
+        int end = start + ForecastHorizon.BRIEFING_WINDOW_DAYS * HOURS_PER_DAY;
+        return start >= 0 && end <= hourly.getTime().size()
+                && filled(hourly.getCloudCoverLow(), start, end)
+                && filled(hourly.getCloudCoverMid(), start, end)
+                && filled(hourly.getCloudCoverHigh(), start, end);
+    }
+
+    private static boolean filled(List<Integer> values, int start, int end) {
+        return values != null && end <= values.size()
+                && values.subList(start, end).stream().allMatch(Objects::nonNull);
     }
 
     /**
@@ -351,6 +412,19 @@ public class BriefingWeatherLoader {
         return String.format("%.2f,%.2f",
                 Math.round(point[0] * 4) / 4.0,
                 Math.round(point[1] * 4) / 4.0);
+    }
+
+    /** The horizon collect phase: held responses, and the points still to fetch keyed by the 0.25° cell. */
+    private static final class HorizonPlan {
+
+        private final LocalDate from;
+        private final Map<String, double[]> misses = new LinkedHashMap<>();
+        private final Map<String, OpenMeteoForecastResponse> responses = new HashMap<>();
+        private int reusedPoints;
+
+        private HorizonPlan(LocalDate from) {
+            this.from = from;
+        }
     }
 
     /**

@@ -4,7 +4,7 @@ import { NO_TOPIC_CHIPS } from '../../utils/mapViewConstants.js';
 /** The legend bar and its popover. */
 function legendProps({
   openMapMenu, setOpenMapMenu, field, ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode,
-  isAstroMode, night, bigSeasShown, legendPicks, unscoredLineShown, unscoredLineText, legendCountsProps,
+  isAstroMode, ratingWords, eventType, night, bigSeasShown, legendPicks, unscoredLineShown, unscoredLineText, legendCountsProps,
 }) {
   return {
     open: openMapMenu === 'legend',
@@ -17,9 +17,11 @@ function legendProps({
     variant: isAuroraMode ? 'aurora' : 'solar',
     viewlineShown: night.viewlineShown,
     groundKey: !isAstroMode && !isAuroraMode && !field.windowUnscored,
-    stoodKey: field.stoodPoints.length > 0,
+    ruledOutPainted: field.stoodPoints.length > 0,
     seasKey: bigSeasShown,
     picks: legendPicks,
+    words: ratingWords,
+    eventType,
     // The bar's ramp, the not-scored line and the counts (Fell F5f: the old toolbar cluster and counts footer).
     colourKey: field.colourKey,
     windowUnscored: field.windowUnscored,

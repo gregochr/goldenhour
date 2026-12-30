@@ -86,7 +86,7 @@ describe('what lifting a door\'s lens keeps of the reader\'s own filters', () =>
 describe('what the door\'s note goes on saying', () => {
   it('drops the dark-sky words once the reader switches it off', async () => {
     const view = await renderMap({ locations: mixed(), planHandoff: null });
-    await view.again({ locations: mixed(), planHandoff: door({ darkSky: true, minRating: 2 }) });
+    await view.again({ locations: mixed(), planHandoff: door({ darkSky: true, minRating: 3 }) });
     await openFilters();
     expect(note()).toContain('dark-sky spots');
 
@@ -115,7 +115,7 @@ describe('what the door\'s note goes on saying', () => {
     });
     await openFilters();
 
-    expect(note()).toContain('4★+');
+    expect(note()).toContain('Worth it');
   });
 
   it('goes when the handoff is withdrawn', async () => {

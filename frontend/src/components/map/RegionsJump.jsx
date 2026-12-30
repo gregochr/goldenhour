@@ -2,6 +2,10 @@ import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
+import BestWord from './BestWord.jsx';
+import { saysBest } from '../../utils/ratingFace.js';
+import { isWorthIt } from '../../utils/tierUtils.js';
+import { worthItCount } from '../../utils/verdictWords.js';
 import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import { formatDriveDuration } from '../../utils/briefingDisplay.js';
@@ -142,10 +146,18 @@ function driveWords(row) {
   return `${formatDriveDuration(row.driveMinutes)}${row.beyondArea ? ' · beyond your area' : ''}`;
 }
 
-/** A row's score cell: the Pro pill, the best rating with its swatch, or a dash. */
-function scoreCell(row, ramp) {
+/**
+ * A row's score cell: the Pro pill, a dash, or the best place: its mark and word where it adds one (a night row has no
+ * word of its own, so it always does), or on a past window its stars.
+ */
+function scoreCell(row, ramp, words, eventType) {
   if (row.outside) return <span className="wf-lens-pro" data-testid="wf-jump-pro">Pro</span>;
   if (row.bestRating == null) return <span className="wf-jump-unscored">&mdash;</span>;
+  if (words) {
+    return saysBest(row.bestRating, row.verdictLabel, eventType)
+      ? <BestWord rating={row.bestRating} eventType={eventType} />
+      : null;
+  }
   return (
     <>
       <i aria-hidden="true" style={{ background: ramp.hex(row.bestRating) }} />
@@ -156,7 +168,7 @@ function scoreCell(row, ramp) {
 
 /** One region row. */
 function JumpRow({
-  row, ramp, current, onSelectRegion,
+  row, words, ramp, eventType, current, onSelectRegion,
 }) {
   return (
     <button
@@ -171,16 +183,20 @@ function JumpRow({
     >
       <span className="wf-jump-name">{row.name}</span>
       <span data-testid="wf-jump-drive" className="wf-jump-drive">{driveWords(row)}</span>
-      <span className="wf-jump-score">{scoreCell(row, ramp)}</span>
+      <span className="wf-jump-score">{scoreCell(row, ramp, words, eventType)}</span>
       {/* The second line, only for a region the window's served verdict answers for (best-first order,
-          glance-to-map-plan.md G1). The Map's own wording "k of m at 4★+", never "in reach": this count is of the
+          glance-to-map-plan.md G1). The count is never "in reach": it is of the
           places the window could rate in the scope, the drilldown's figure, and the reach words carry a different
           claim (`reachWordHolds`). A shaped region with none of the reader's picks says what the drilldown says. */}
       {row.verdictLabel && (
         <span data-testid="wf-jump-sub" className="wf-jump-sub">
           <span data-testid="wf-jump-word" className="wf-jump-word" data-tier={row.tier}>{row.verdictLabel}</span>
           {row.showCounts && (
-            <span data-testid="wf-jump-count">{`${row.atFourPlus} of ${row.placeCount} at 4\u2605+`}</span>
+            <span data-testid="wf-jump-count">
+              {words
+                ? worthItCount(row.atFourPlus, row.placeCount, isWorthIt(row))
+                : `${row.atFourPlus} of ${row.placeCount} at 4\u2605+`}
+            </span>
           )}
           {row.outside && (
             <span data-testid="wf-jump-outside">
@@ -195,6 +211,8 @@ function JumpRow({
 
 JumpRow.propTypes = {
   row: ROW_SHAPE.isRequired,
+  words: PropTypes.bool.isRequired,
+  eventType: PropTypes.string,
   ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
   current: PropTypes.bool.isRequired,
   onSelectRegion: PropTypes.func.isRequired,
@@ -252,7 +270,7 @@ const chipOf = (root) => root?.querySelector('[data-testid="wf-jump-chip"]') ?? 
  *
  * <p>A jump is a completed navigation, so its inverse belongs beside the action that caused it.
  * Before this, undoing one meant `CentreOnHomeControl`'s `⌂` or `FiltersPopover`'s scope
- * segment — and on the phone the first is hidden outright (`index.css`'s
+ * segment — and on the phone the first is hidden outright (`map.css`'s
  * `.wf-map-tab .map-home-control { display: none }`, because the bottom bar covers Leaflet's
  * bottom-right corner) while the second is withheld whenever the area frame does not narrow
  * (`heat.hasHome`). A phone reader with no saved postcode therefore had NO way back at all, and one
@@ -283,9 +301,11 @@ const chipOf = (root) => root?.querySelector('[data-testid="wf-jump-chip"]') ?? 
  *        bookmarked area) the way a region is framed, given the entry from {@code pickerEntries}. Absent, the section is
  *        not drawn. The entries are a separate labelled section, never a rank position among the regions
  * @param {?string} [props.activeFavourite] the entry key whose frame is in force
+ * @param {boolean} [props.words] whether the window on screen speaks words ({@code speaksWords})
+ * @param {string} [props.eventType] the window on screen's kind: its marks' ramp and whether it has a Standout
  */
 export default function RegionsJump({
-  open, onOpenChange, rows, onSelectRegion,
+  open, onOpenChange, rows, onSelectRegion, words = false, eventType,
   activeRegion = null, resetLabel = null, onReset = null,
   chipHidden = false, restoreFallback = null, onSelectFavourite = null, activeFavourite = null,
 }) {
@@ -350,7 +370,7 @@ export default function RegionsJump({
     <JumpRow
       key={row.name}
       row={row}
-      ramp={ramp}
+      words={words} ramp={ramp} eventType={eventType}
       current={row.name === activeRegion}
       onSelectRegion={onSelectRegion}
     />
@@ -410,6 +430,8 @@ export default function RegionsJump({
 }
 
 RegionsJump.propTypes = {
+  words: PropTypes.bool,
+  eventType: PropTypes.string,
   open: PropTypes.bool.isRequired,
   onOpenChange: PropTypes.func.isRequired,
   rows: PropTypes.arrayOf(ROW_SHAPE).isRequired,

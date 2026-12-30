@@ -73,6 +73,12 @@ public class SolarOffsetTrigger implements Trigger {
     /** Latest sane sunset fire, UK local time (rule 5). */
     static final LocalTime LATEST_SUNSET_FIRE = LocalTime.of(20, 0);
 
+    /**
+     * Latest sane sunset fire for a job that fires close to sunset rather than hours before it: a midsummer
+     * sunset is later than {@link #LATEST_SUNSET_FIRE}.
+     */
+    static final LocalTime LATEST_EVENING_FIRE = LocalTime.of(23, 0);
+
     /** How far on the last-resort time is, when no solar time and no cron are available. */
     static final int LAST_RESORT_HOURS = 24;
 
@@ -134,6 +140,7 @@ public class SolarOffsetTrigger implements Trigger {
     private final int offsetMinutes;
     private final EventSource source;
     private final CronExpression cron;
+    private final LocalTime latestSunsetFire;
 
     /**
      * Creates a trigger.
@@ -148,6 +155,23 @@ public class SolarOffsetTrigger implements Trigger {
      */
     public SolarOffsetTrigger(String jobKey, SolarEvent event, int offsetMinutes, String storedCron,
             EventSource source) {
+        this(jobKey, event, offsetMinutes, storedCron, source, LATEST_SUNSET_FIRE);
+    }
+
+    /**
+     * As above, with a later bound on a sunset fire.
+     *
+     * @param jobKey           the job key, for logs
+     * @param event            the solar event
+     * @param offsetMinutes    minutes before the event to fire, 0..720
+     * @param storedCron       the job's stored cron, the fallback
+     * @param source           the calculator
+     * @param latestSunsetFire the latest UK time a sunset fire is believed
+     * @throws IllegalArgumentException if the event is null or the offset is outside 0..720
+     */
+    SolarOffsetTrigger(String jobKey, SolarEvent event, int offsetMinutes, String storedCron,
+            EventSource source, LocalTime latestSunsetFire) {
+        this.latestSunsetFire = latestSunsetFire;
         if (event == null) {
             throw new IllegalArgumentException("a solar trigger needs a solar event");
         }
@@ -227,7 +251,7 @@ public class SolarOffsetTrigger implements Trigger {
         }
         LocalTime local = fire.atZone(LONDON).toLocalTime();
         LocalTime min = event == SolarEvent.SUNRISE ? EARLIEST_LOCAL : EARLIEST_SUNSET_FIRE;
-        LocalTime max = event == SolarEvent.SUNRISE ? LATEST_SUNRISE_FIRE : LATEST_SUNSET_FIRE;
+        LocalTime max = event == SolarEvent.SUNRISE ? LATEST_SUNRISE_FIRE : latestSunsetFire;
         if (local.isBefore(min) || local.isAfter(max)) {
             return unusable(day, eventInstant, "the fire time " + local + " UK is outside the sane "
                     + "range " + min + "-" + max + " for a " + event.name().toLowerCase());

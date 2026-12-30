@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import PropTypes from 'prop-types';
 import RegionsJump from './RegionsJump.jsx';
 import FiltersPopover from './FiltersPopover.jsx';
-import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from './MapPeekSheet.jsx';
+import MapPeekSheet, { OtherWindowValue, otherWindowNightName, MapPeekWindowsSection } from './MapPeekSheet.jsx';
 import MapPeekTideSection from './MapPeekTideSection.jsx';
 import MapPeekAsk, { MapPeekAskButton } from './MapPeekAsk.jsx';
 import MapPhonePeekLayers from './MapPhonePeekLayers.jsx';
@@ -13,11 +13,11 @@ import { landingHeader } from '../../utils/mapLanding.js';
 import { foreignModalOver } from '../../utils/mapForeignModal.js';
 
 /**
- * The Tide peek button's value: the wave and the state word stay whole; only the trailing "· N dim" clause may
+ * The Tide peek button's value: the wave and the state word stay whole; only the trailing "· N off" clause may
  * ellipsise when the 390px row is tight (C2 review), never the word that says what the tide is doing.
  *
  * @param {object} props
- * @param {?string} props.summary {@code mapPeek.tideSummary}'s string, e.g. "Mid ↑ · 17 dim"
+ * @param {?string} props.summary {@code mapPeek.tideSummary}'s string, e.g. "Mid ↑ · 17 off"
  */
 function TideButtonValue({ summary = null }) {
   const at = summary ? summary.indexOf(' · ') : -1;
@@ -291,6 +291,7 @@ export default function MapPhonePeek({
         otherWindowContent={(
           <OtherWindowValue row={windows.otherRow} verdict={windows.otherVerdict} />
         )}
+        otherWindowName={otherWindowNightName(windows.otherRow)}
         windowsBody={(
           <PeekWindowsBody
             windows={windows}
@@ -372,6 +373,7 @@ MapPhonePeek.propTypes = {
     ]),
     isAuroraMode: PropTypes.bool.isRequired,
     isAstroMode: PropTypes.bool.isRequired,
+    words: PropTypes.bool,
     stoodPoints: PropTypes.arrayOf(PropTypes.any).isRequired,
   }).isRequired,
 };

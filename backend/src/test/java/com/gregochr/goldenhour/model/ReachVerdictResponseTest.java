@@ -52,7 +52,7 @@ class ReachVerdictResponseTest {
     @DisplayName("a window's regions are a copy that cannot be changed")
     void regionsAreAnImmutableCopy() {
         List<ReachVerdictResponse.RegionVerdict> source = new ArrayList<>();
-        source.add(new ReachVerdictResponse.RegionVerdict("Lakes", DisplayVerdict.MAYBE, 3.0));
+        source.add(new ReachVerdictResponse.RegionVerdict("Lakes", DisplayVerdict.MAYBE, 3.0, null, null));
 
         ReachVerdictResponse.Window window = window(source);
         source.clear();

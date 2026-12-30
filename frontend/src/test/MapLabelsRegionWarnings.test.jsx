@@ -127,22 +127,17 @@ describe('a region label that carries a warning (WG1)', () => {
     expect(regionNamed('North East').querySelector('[data-testid="map-label-region-count"]')).toHaveTextContent(/^9 places$/);
   });
 
-  it('puts the warning line after the existing lines in all three body variants', async () => {
-    // Plain: covered above. Stood down: after "stood down · cause".
+  it('keeps the warning line on a region that holds only ruled-out places', async () => {
     await mount({
+      spots: [],
       warnRegions: linesFor(YELLOW_RAIN),
-      standRegions: [{
-        rid: 'North East',
-        cause: 'rain',
-        points: [{ lat: 55.0, lng: -1.5, rid: 'North East' }, { lat: 55.2, lng: -1.7, rid: 'North East' }],
-      }],
+      ruledOutSpots: [{ name: 'Bamburgh', lat: 55.0, lng: -1.5, rid: 'North East', rating: null, ruledOut: true }],
     });
-    const stood = regions().find((r) => r.dataset.standdown);
-    expect([...stood.children].map((c) => c.className)).toEqual([
-      'wf-maplab-standdown-name', 'wf-maplab-standdown-cause', 'wf-maplab-region-warns',
+    const label = regionNamed('North East');
+    expect([...label.children].map((c) => c.className)).toEqual([
+      'wf-maplab-region-name', 'wf-maplab-region-warns',
     ]);
-    expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('stood down · rain');
-    expect(stood).toHaveAttribute('data-warn', 'true');
+    expect(label).toHaveAttribute('data-warn', 'true');
   });
 
   it('puts the warning line after the picks line on a body shaped by the reader\'s picks', async () => {

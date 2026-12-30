@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -63,4 +64,15 @@ public interface AstroConditionsRepository extends JpaRepository<AstroConditions
      */
     @Query("SELECT DISTINCT a.forecastDate FROM AstroConditionsEntity a ORDER BY a.forecastDate")
     List<LocalDate> findDistinctForecastDates();
+
+    /**
+     * Counts the rows of enabled, Bortle-rated places for the dates that were written at or after an instant.
+     *
+     * @param dates the nights
+     * @param since the earliest run time that counts
+     * @return how many such rows there are
+     */
+    @Query("SELECT COUNT(a) FROM AstroConditionsEntity a JOIN a.location l WHERE a.forecastDate IN :dates "
+            + "AND a.runTimestamp >= :since AND l.enabled = true AND l.bortleClass IS NOT NULL")
+    long countFresh(@Param("dates") List<LocalDate> dates, @Param("since") Instant since);
 }

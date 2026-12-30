@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 
 /**
  * The Coming up stylesheet, read as text, for the one thing jsdom cannot measure: whether the
@@ -10,7 +9,7 @@ import { resolve } from 'node:path';
  * The pins read `index.css` itself with comments stripped, so prose naming a selector cannot satisfy
  * or fail a rule check. The real fit is a browser check.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+const css = readAppCss()
   .replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** Every rule body whose selector list names `selector` exactly, in source order. */

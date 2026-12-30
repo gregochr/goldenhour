@@ -56,11 +56,14 @@ class DriveRoutabilityGuardStepsTest {
     @Mock
     private LocationService locationService;
 
+    @Mock
+    private ParkingSpotService parkingSpotService;
+
     private DriveRoutabilityGuard guard;
 
     @BeforeEach
     void setUp() {
-        guard = new DriveRoutabilityGuard(orsClient, regionRepository, locationService);
+        guard = new DriveRoutabilityGuard(orsClient, regionRepository, locationService, parkingSpotService);
     }
 
     private static Optional<RouteProbe> probe(List<Double> durations, List<Boolean> snapped) {

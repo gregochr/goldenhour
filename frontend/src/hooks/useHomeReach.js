@@ -10,10 +10,12 @@ export const EMPTY_REACH = new Map();
  * @param {boolean} driveLocked a Lite reader: nothing is asked and nothing held is offered
  * @param {number} [homeSettingsVersion] moves when the home on record changes
  * @param {number} [driveTimesVersion] moves when the drive-time stamp on record changes
- * @returns {Map<number, object>} the reach entries; {@code EMPTY_REACH} while there are none
+ * @returns {[Map<number, object>, boolean]} the reach entries ({@code EMPTY_REACH} while there are none), and whether
+ *          the first answer (or failure) has arrived: an empty map before that is not "no drive times"
  */
 export default function useHomeReach(driveLocked, homeSettingsVersion, driveTimesVersion) {
   const [fetchedReach, setReachById] = useState(EMPTY_REACH);
+  const [settled, setSettled] = useState(false);
   // Derived, not cleared in an effect: a demotion inside the session drops whatever a Pro answer left.
   const reachById = driveLocked ? EMPTY_REACH : fetchedReach;
   /**
@@ -90,6 +92,7 @@ export default function useHomeReach(driveLocked, homeSettingsVersion, driveTime
     getReach()
       .then((entries) => {
         if (cancelled) return;
+        setSettled(true);
         if (!entries || entries.length === 0) return;
         const next = new Map();
         for (const entry of entries) {
@@ -103,6 +106,8 @@ export default function useHomeReach(driveLocked, homeSettingsVersion, driveTime
             // The drive point the minutes are to ("Glenridding"), when the place has one (R1c). Only when served, so
             // an ordinary place's entry is shaped exactly as it was.
             ...(entry.driveTo ? { driveTo: entry.driveTo } : {}),
+            // The walk from that point, which the leave-by allows for (parking-spots-plan). Served only beside it.
+            ...(entry.walkMinutes != null ? { walkMinutes: entry.walkMinutes } : {}),
           });
         }
         setReachById(next);
@@ -111,10 +116,11 @@ export default function useHomeReach(driveLocked, homeSettingsVersion, driveTime
       // request has already filled.
       .catch(() => {
         if (cancelled) return;
+        setSettled(true);
         setReachById(EMPTY_REACH);
       });
     return () => { cancelled = true; };
   }, [homeSettingsVersion, driveTimesVersion, driveLocked]);
 
-  return reachById;
+  return [reachById, driveLocked || settled];
 }

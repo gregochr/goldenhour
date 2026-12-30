@@ -35,7 +35,7 @@ export default function LocationFailureBox({ location, pending, error, onReset }
   const lastFailed = lastFailedSentence(location);
   return (
     <div
-      className="border-b border-line bg-caution/10 px-[18px] py-3 text-ctl text-ink max-[639px]:px-4"
+      className="border-b border-line bg-caution/10 px-[18px] py-3 text-ctl text-ink phone:px-4"
       data-testid="location-failure-box"
     >
       {autoDisabled ? (
@@ -65,7 +65,7 @@ export default function LocationFailureBox({ location, pending, error, onReset }
       )}
       <button
         type="button"
-        className="btn-secondary mt-2 text-xs max-[639px]:min-h-11"
+        className="btn-secondary mt-2 text-xs phone:min-h-11"
         onClick={() => onReset(autoDisabled ? TURN_BACK_ON_FAILED : RESET_FAILED)}
         disabled={pending}
         data-testid={autoDisabled ? 'location-turn-back-on' : 'location-reset-failures'}

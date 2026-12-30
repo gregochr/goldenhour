@@ -62,8 +62,15 @@ public final class OpenMeteoResponseParser {
     /**
      * Extracts the forecast values nearest to the solar event time from the API responses.
      *
+     * <p>The two responses are fetched separately and each starts at 00:00 UTC of the day it was
+     * requested, so their positions need not line up. The air-quality readings are taken where the
+     * air-quality response's own time list holds the chosen forecast hour; if it does not hold that
+     * hour, or has no time list, all three readings are {@code null}. They are also {@code null}, never
+     * zero, when there is no air-quality response (its fetch failed) or it has no hourly block. The
+     * boundary layer height comes from the forecast, so it is unaffected.
+     *
      * @param forecast       the Open-Meteo forecast response
-     * @param airQuality     the Open-Meteo air quality response
+     * @param airQuality     the Open-Meteo air quality response, or {@code null} if it could not be fetched
      * @param locationName   human-readable location name
      * @param solarEventTime UTC time of the solar event
      * @param targetType     SUNRISE or SUNSET
@@ -76,11 +83,12 @@ public final class OpenMeteoResponseParser {
         int idx = TimeSlotUtils.findBestIndex(times, solarEventTime, targetType);
 
         OpenMeteoForecastResponse.Hourly h = forecast.getHourly();
-        OpenMeteoAirQualityResponse.Hourly aq = airQuality.getHourly();
+        // An absent block is an empty one: every list is null, so every reading is absent.
+        OpenMeteoAirQualityResponse.Hourly aq = airQuality == null || airQuality.getHourly() == null
+                ? new OpenMeteoAirQualityResponse.Hourly()
+                : airQuality.getHourly();
 
-        Double pm25Raw = getAirQualityValue(aq.getPm25(), idx);
-        Double dustRaw = getAirQualityValue(aq.getDust(), idx);
-        Double aodRaw = getAirQualityValue(aq.getAerosolOpticalDepth(), idx);
+        List<String> aqTimes = aq.getTime();
 
         CloudData cloud = new CloudData(
                 requireInt(h.getCloudCoverLow(), idx, "cloudCoverLow"),
@@ -107,10 +115,12 @@ public final class OpenMeteoResponseParser {
                 getDoubleValue(h.getTemperature850hPa(), idx),
                 extractPrecedingPrecipitationMm(h, idx));
 
+        // -1 (no such hour) reads as absent. Never fall back to the forecast's position.
+        int aqIdx = aqTimes == null ? -1 : aqTimes.indexOf(times.get(idx));
         AerosolData aerosol = new AerosolData(
-                toDecimal(pm25Raw, PRECIP_SCALE),
-                toDecimal(dustRaw, PRECIP_SCALE),
-                toDecimal(aodRaw, AOD_SCALE),
+                toDecimal(getAirQualityValue(aq.getPm25(), aqIdx), PRECIP_SCALE),
+                toDecimal(getAirQualityValue(aq.getDust(), aqIdx), PRECIP_SCALE),
+                toDecimal(getAirQualityValue(aq.getAerosolOpticalDepth(), aqIdx), AOD_SCALE),
                 (int) requireDouble(h.getBoundaryLayerHeight(), idx, "boundaryLayerHeight"));
 
         ComfortData comfort = new ComfortData(
@@ -382,7 +392,7 @@ public final class OpenMeteoResponseParser {
     }
 
     private static Double getAirQualityValue(List<Double> values, int idx) {
-        if (values == null || idx >= values.size()) {
+        if (values == null || idx < 0 || idx >= values.size()) {
             return null;
         }
         return values.get(idx);

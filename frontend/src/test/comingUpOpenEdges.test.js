@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
-import { defaultEntryOpen, isEntryOpen } from '../utils/comingUpOpen.js';
+import { describe, it, expect, afterEach } from 'vitest';
+import {
+  COMING_UP_OPEN_KEY, defaultEntryOpen, isEntryOpen, readOpenOverrides,
+} from '../utils/comingUpOpen.js';
 
 describe('defaultEntryOpen — only a watched row starts open (strip-back-plan.md, SB3)', () => {
   it('starts open when watched', () => {
@@ -37,5 +39,22 @@ describe('isEntryOpen — the reader\'s own press wins', () => {
   it('ignores a stored value that is not a boolean', () => {
     expect(isEntryOpen(view, { e1: 'yes' }, false)).toBe(false);
     expect(isEntryOpen(view, { e1: 1 }, true)).toBe(true);
+  });
+});
+
+describe('readOpenOverrides — anything that is not a map of presses is ignored', () => {
+  afterEach(() => {
+    sessionStorage.removeItem(COMING_UP_OPEN_KEY);
+  });
+
+  it.each([
+    ['a number', '5'],
+    ['a string', '"open"'],
+    ['a list', '[true]'],
+    ['nothing at all', 'null'],
+  ])('reads %s as no presses', (_name, stored) => {
+    sessionStorage.setItem(COMING_UP_OPEN_KEY, stored);
+
+    expect(readOpenOverrides()).toEqual({});
   });
 });

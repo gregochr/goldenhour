@@ -29,9 +29,10 @@
  * fix and belongs with P7's region bases.
  */
 
-import { isSkyPromptCandidate } from './locationTypes.js';
+import { forecastFor, isSkyPromptCandidate } from './locationTypes.js';
 import { windowKey } from './windowKeys.js';
 import { spotPassesReach } from './reachLens.js';
+import { hasTriageReason, triageReasonOf } from './standDown.js';
 
 /** Ratings are 1–5; the backend's {@code RatingValidator} bounds them and so does this. */
 const MIN_RATING = 1;
@@ -73,30 +74,6 @@ function coord(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-/** A score row's weather stand-down: a non-blank {@code triageReason}, served as a string or an object. */
-function hasTriageReason(row) {
-  const reason = row.triageReason;
-  if (reason == null) return false;
-  return typeof reason === 'string' ? reason.trim() !== '' : true;
-}
-
-/**
- * The stand-down reason a row carries, normalised the way {@link hasTriageReason} reads it: a
- * string trimmed, or an object's {@code name} / {@code reason} field. A reason that is present but
- * unreadable (an object with neither) is {@code GENERIC}, the served enum's own catch-all, so a
- * stood place never loses its reason to a shape. Null when the row is not a stand-down at all.
- *
- * @param {object} row a score row
- * @returns {?string} the reason (e.g. {@code HIGH_CLOUD}), or null
- */
-function triageReasonOf(row) {
-  if (!hasTriageReason(row)) return null;
-  const raw = row.triageReason;
-  if (typeof raw === 'string') return raw.trim();
-  const named = raw.name ?? raw.reason;
-  return typeof named === 'string' && named.trim() !== '' ? named.trim() : 'GENERIC';
-}
-
 /**
  * What a window knows about one place — the layer's five states, beside its score.
  *
@@ -106,8 +83,10 @@ function triageReasonOf(row) {
  *   and stood it down, which is an answer, not a gap;</li>
  *   <li>{@code unrated} — a sky place with neither a rating nor a triage reason, a row with
  *   neither included and no row at all included: nobody has looked;</li>
- *   <li>{@code na} — not a sky subject (a wood, a wildlife hide): never rated by design, so never
- *   "not rated yet";</li>
+ *   <li>{@code na} — never rated by design, so never "not rated yet": not a sky subject (a wood, a
+ *   wildlife hide), or a place never forecast for this light ({@code forecastFor} is false) with
+ *   neither a rating nor a triage reason. A rating or stand-down it does hold (a setting changed
+ *   since) still reads {@code rated} or {@code stood};</li>
  *   <li>{@code gated} — the server marked the place's row {@code gated: true}: it is outside the
  *   reader's sub-regions (sub-regions-plan D6). It is <b>its own state, never "unrated"</b>: it is in
  *   neither the colour pool, the hatch, the thin-sample count nor any "k of m". The state comes from
@@ -116,18 +95,19 @@ function triageReasonOf(row) {
  * </ul>
  *
  * @param {boolean} skySubject whether a sky verdict applies to the place at all
+ * @param {boolean} forecast whether the place is ever forecast for this window's light
  * @param {?{rating: ?number, stood: boolean, gated: boolean}} entry the window's score row, or null
  *        for none
  * @returns {'rated'|'stood'|'unrated'|'na'|'gated'} the state
  */
-function windowState(skySubject, entry) {
+function windowState(skySubject, forecast, entry) {
   // Before the sky-subject test: a gated wood is still outside the picks, and the marker drawn for it
   // must not depend on whether a sky verdict would have applied.
   if (entry && entry.gated) return 'gated';
   if (!skySubject) return 'na';
   if (entry && entry.rating != null) return 'rated';
   if (entry && entry.stood) return 'stood';
-  return 'unrated';
+  return forecast ? 'unrated' : 'na';
 }
 
 /**
@@ -203,7 +183,9 @@ function windowFacts(location, skySubject, events, { byId, byName }, allowedIds)
   // would otherwise read allowed. A selection by a list the server decided, never a client rule.
   const outsidePicks = allowedIds instanceof Set && (location.id == null || !allowedIds.has(location.id));
   const scores = found.map((entry) => (!outsidePicks && entry && !entry.gated ? entry.rating : null));
-  const states = found.map((entry) => (outsidePicks ? 'gated' : windowState(skySubject, entry)));
+  const states = found.map((entry, i) => (outsidePicks
+    ? 'gated'
+    : windowState(skySubject, forecastFor(location.solarEventType, events[i].targetType), entry)));
   // The stand-down reason beside each window's state (big-seas plan F3): null unless the window
   // state is `stood`, so a rated place can never carry one however its rows collided.
   const reasons = found.map((entry, i) => (states[i] === 'stood' ? entry.reason : null));
@@ -228,7 +210,7 @@ function windowFacts(location, skySubject, events, { byId, byName }, allowedIds)
  * backend half of this very phase ({@code BriefingRegion.bestRating}, over
  * {@code BriefingSlot.votingSlots}). The predicate is {@link isSkyPromptCandidate}, the
  * frontend's existing mirror of the backend's own sky-prompt gate — so the field's population is
- * the one the {@code best N★} printed beside it was computed from, rather than a third answer to
+ * the one the window's {@code bestRating} was computed from, rather than a third answer to
  * one question. The spot is kept (it is a real place in a region you can drive to); only its
  * scores are withheld, and {@code skySubject} records why.
  *
@@ -242,7 +224,7 @@ function windowFacts(location, skySubject, events, { byId, byName }, allowedIds)
  * @param {?Set<*>} [allowedIds] the served {@code allowedLocationIds} as a Set, on a shaped body only: a
  *        location not in it is {@code gated} in every window, whatever its rows say (or whether it has any)
  * @returns {Array<{id: *, name: string, lat: number, lng: number, regionName: string, rid: string,
- *   skySubject: boolean, bortleClass: ?number, scores: Array<?number>,
+ *   skySubject: boolean, solarEventType: (string[]|undefined), bortleClass: ?number, scores: Array<?number>,
  *   states: Array<'rated'|'stood'|'unrated'|'na'|'gated'>}>} one spot per joinable location, with each
  *   window's state beside its score
  */
@@ -277,6 +259,9 @@ export function buildHeatSpots(locations, scoreRows, renderedEvents, allowedIds 
       // coverage changed.
       rid: regionName,
       skySubject,
+      // Which of sunrise and sunset the place is ever forecast for, so a count of a window leaves out the rest
+      // (and so does the "not rated yet" hatch, through its `na` state).
+      solarEventType: location.solarEventType,
       bortleClass: location.bortleClass ?? null,
       // The served sub-region (S5a-2), for the picks chrome's counts and the region panel's outside rows.
       subRegionId: location.subRegionId ?? null,
@@ -325,7 +310,8 @@ export function heatPointsFor(spots, windowIndex) {
  * The kernel-ready points for one window's UNRATED places — the ground the "not rated yet" hatch
  * is drawn around. The same shape as {@link heatPointsFor} (a one-element {@code r}, never read by
  * the mask), for a spot whose state in that window is exactly {@code unrated}: a stood-down place
- * was looked at, a wood or hide takes no part, a rated place is the field's.
+ * was looked at, a wood, a hide or a place never forecast for this light takes no part, a rated place
+ * is the field's.
  *
  * <p>⚠️ <b>A window for which NO spot is {@code rated} or {@code stood} yields nothing.</b> Without a
  * single piece of evidence for the window (an empty or failed scores response under a briefing that

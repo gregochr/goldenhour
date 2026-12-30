@@ -24,13 +24,13 @@ const SPOT = {
 const CARD = {
   key: `${TODAY}:SUNSET`, kicker: 'Today', when: 'sunset', time: '20:41', allSpots: [SPOT], pool: [SPOT], spots: [],
 };
-/** The 4 star floor has shut a plan that tops out at 3 stars, inside a 45 minute reach. */
+/** The Worth it floor has shut a plan that tops out at Maybe, inside a 45 minute reach. */
 const floorShut = (reachMeasured) => ({
   ...lensShellCtx(TODAY),
   windowCards: [CARD],
   reachMeasured,
   ratingLens: {
-    floor: { id: '4', min: 4, label: '4★+' }, floorId: '4', minRating: 4, selectFloor: vi.fn(),
+    floor: { id: '4', min: 4, label: 'Worth it' }, floorId: '4', minRating: 4, selectFloor: vi.fn(),
   },
 });
 
@@ -81,21 +81,21 @@ describe('WindowFirstShell, the rating lens the bar draws', () => {
   const floor4 = () => {
     const ctx = lensShellCtx(TODAY);
     ctx.ratingLens = {
-      floor: { id: '4', min: 4, label: '4★+' }, floorId: '4', minRating: 4, selectFloor: vi.fn(),
+      floor: { id: '4', min: 4, label: 'Worth it' }, floorId: '4', minRating: 4, selectFloor: vi.fn(),
     };
     return ctx;
   };
 
   it('shows the real rating floor on the Rated button', () => {
     show(floor4());
-    expect(screen.getByRole('button', { name: /^Rated 4\s*stars\+$|^Rated 4★\+$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rated Worth it' })).toBeInTheDocument();
   });
 
   it('selects a chosen floor on the rating lens', () => {
     const ctx = floor4();
     show(ctx);
     fireEvent.click(screen.getByRole('button', { name: /^Rated / }));
-    fireEvent.click(screen.getByRole('button', { name: /^3/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Maybe and up' }));
     expect(ctx.ratingLens.selectFloor).toHaveBeenCalledWith('3');
   });
 });
@@ -103,12 +103,12 @@ describe('WindowFirstShell, the rating lens the bar draws', () => {
 describe('WindowFirstShell, the reach flag the plan conflict reads', () => {
   it('says the best is in reach when drive times were measured', () => {
     show(floorShut(true));
-    expect(screen.getByTestId('window-first-lens-readout')).toHaveTextContent('best in reach is 3★');
+    expect(screen.getByTestId('window-first-lens-readout')).toHaveTextContent('best in reach is Maybe');
   });
 
   it('says only that the best is, when no drive time was measured', () => {
     show(floorShut(false));
-    expect(screen.getByTestId('window-first-lens-readout')).toHaveTextContent(/best is 3★/);
+    expect(screen.getByTestId('window-first-lens-readout')).toHaveTextContent(/best is Maybe/);
     expect(screen.getByTestId('window-first-lens-readout')).not.toHaveTextContent('in reach');
   });
 });

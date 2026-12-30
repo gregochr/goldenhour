@@ -5,6 +5,7 @@ vi.mock('../api/axiosClient.js', () => ({ default: { get: vi.fn() } }));
 import apiClient from '../api/axiosClient.js';
 import {
   fetchRuns, fetchJobRun, fetchRunDay, fetchRunCalendar, fetchRunCalls, fetchRunCost, fetchRunTiming,
+  fetchRunWeatherCalls,
 } from '../api/runsApi.js';
 
 const BASE = '/api/admin/runs';
@@ -94,5 +95,17 @@ describe('runsApi', () => {
   it('propagates a failure', async () => {
     apiClient.get.mockRejectedValue(new Error('500'));
     await expect(fetchRunDay()).rejects.toThrow('500');
+  });
+
+  describe('fetchRunWeatherCalls', () => {
+    it('asks for the range', async () => {
+      expect(await fetchRunWeatherCalls(14)).toBe('body');
+      expect(apiClient.get).toHaveBeenCalledWith(`${BASE}/weather-calls`, { params: { days: 14 } });
+    });
+
+    it('leaves the range to the server when none is given', async () => {
+      await fetchRunWeatherCalls();
+      expect(apiClient.get).toHaveBeenCalledWith(`${BASE}/weather-calls`, { params: {} });
+    });
   });
 });

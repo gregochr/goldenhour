@@ -37,6 +37,7 @@ import { fetchRegions } from '../api/regionApi';
 import { fetchAreas, fetchUncoveredLocations, fetchLocationAliases } from '../api/areaApi';
 import { fetchTideStats } from '../api/tideApi';
 import { fetchUnroutableLocations, fetchDrivePointPlaces } from '../api/driveTimesAdminApi';
+import { openEdit as pressEdit } from './locationEditDoor.js';
 
 const BASE = {
   enabled: true, solarEventType: ['SUNRISE', 'SUNSET'], tideType: [], consecutiveFailures: 0,
@@ -64,8 +65,7 @@ function renderView() {
 }
 
 async function openEdit(id) {
-  fireEvent.click(await screen.findByTestId(`locations-row-${id}`));
-  fireEvent.click(await screen.findByTestId(`edit-location-${id}`));
+  await pressEdit(id);
   return screen.findByTestId('location-edit-panel');
 }
 
@@ -309,7 +309,7 @@ describe('Locations — the drive point (admin)', () => {
       expect(addLocation.mock.calls[0][0]).not.toHaveProperty('drivePointName');
     });
 
-    it('drops a drive point picked for another pin when the coordinate source or the pin changes', async () => {
+    it('drops a drive point on a new lookup or coordinate source, and keeps it through a hand edit of the pin', async () => {
       fetchDrivePointPlaces.mockResolvedValue([GLENRIDDING]);
       geocodePlace.mockResolvedValue({ lat: 54.5275, lon: -3.0162, displayName: 'Helvellyn' });
       enrichLocation.mockResolvedValue({});
@@ -334,17 +334,16 @@ describe('Locations — the drive point (admin)', () => {
       await lookUpPlace('Bamburgh');
       expect(screen.getByTestId('location-add-drive-point-none')).toBeInTheDocument();
 
-      // Switching to manual coordinates is a new pin, and so is typing one.
+      // Switching to manual coordinates is a new pin; correcting a typed one is not.
       await pick();
       fireEvent.click(screen.getByTestId('manual-entry-btn'));
       fireEvent.change(screen.getByTestId('manual-lat-input'), { target: { value: '54.5' } });
       fireEvent.change(screen.getByTestId('manual-lon-input'), { target: { value: '-3.0' } });
       await pick();
-      fireEvent.change(screen.getByTestId('manual-lat-input'), { target: { value: '55.6' } });
-      expect(screen.getByTestId('location-add-drive-point-none')).toBeInTheDocument();
+      fireEvent.change(screen.getByTestId('manual-lat-input'), { target: { value: '54.6' } });
+      expect(screen.getByTestId('location-add-drive-point-name')).toHaveTextContent('Glenridding');
 
       // And back to the lookup.
-      await pick();
       fireEvent.click(screen.getByTestId('back-to-geocode-btn'));
       fireEvent.click(screen.getByTestId('manual-entry-btn'));
       fireEvent.change(screen.getByTestId('manual-name-input'), { target: { value: 'X' } });

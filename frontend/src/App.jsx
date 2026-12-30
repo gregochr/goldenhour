@@ -26,15 +26,17 @@ import AppScreen from './components/app/AppScreen.jsx';
 import AppOverlays from './components/app/AppOverlays.jsx';
 import { GuideProvider } from './context/GuideContext.jsx';
 import { FavouritesProvider } from './context/FavouritesContext.jsx';
+import { TripPlanProvider } from './context/TripPlanContext.jsx';
 import ChunkErrorBoundary from './components/shared/ChunkErrorBoundary.jsx';
 import { bootDialogHistory } from './utils/dialogHistory.js';
 import { takeMapRoute } from './utils/mapRoute.js';
+import asChunkLoad from './utils/chunkLoad.js';
 
 // Sign-in and the other auth pages, as ONE route chunk (`components/auth/AuthPages.jsx` re-exports all
 // five; five `lazy()` calls on one module fetch it once). A signed-in reader never loads it, except
 // the forced password change. `PostcodeCapture` is NOT among them: `PostcodePromptOverlay` imports it
 // statically for every signed-in reader.
-const authPages = () => import('./components/auth/AuthPages.jsx');
+const authPages = () => asChunkLoad(import('./components/auth/AuthPages.jsx'));
 const LoginPage = lazy(() => authPages().then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => authPages().then((m) => ({ default: m.RegisterPage })));
 const ChangePasswordPage = lazy(() => authPages().then((m) => ({ default: m.ChangePasswordPage })));
@@ -54,7 +56,7 @@ function AuthFallback() {
  */
 function AuthSuspense({ children }) {
   return (
-    <ChunkErrorBoundary variant="page" label="The sign-in page">
+    <ChunkErrorBoundary variant="page" label="the sign-in page">
       <Suspense fallback={<AuthFallback />}>{children}</Suspense>
     </ChunkErrorBoundary>
   );
@@ -73,16 +75,24 @@ function AuthGate() {
   const { token, mustChangePassword, registrationPending } = useAuth();
   const [showRegister, setShowRegister] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
+  // A reset or invitation link opened in this tab goes to its own page, not the one the reader had chosen.
+  const leaveChosenPage = useCallback(() => {
+    setShowForgot(false);
+    setShowRegister(false);
+  }, []);
   const {
     resetToken, setResetToken, verifyToken, setVerifyToken, inviteToken, setInviteToken,
-  } = useAuthLinkTokens(token);
+  } = useAuthLinkTokens(token, leaveChosenPage);
 
   if (resetToken) {
     return (
       <AuthSuspense>
+        {/* Keyed by the token, so that a new link starts a clean form. */}
         <ResetPasswordPage
+          key={resetToken}
           token={resetToken}
-          onDone={() => setResetToken(null)}
+          // A submit still out for an earlier link must not clear the newer one.
+          onDone={() => setResetToken((current) => (current === resetToken ? null : current))}
           onRequestNewLink={() => {
             setResetToken(null);
             setShowForgot(true);
@@ -123,7 +133,9 @@ function AuthGate() {
     if (showRegister || inviteToken) {
       return (
         <AuthSuspense>
+          {/* Keyed by the invitation, so that a new one starts from the first step. */}
           <RegisterPage
+            key={inviteToken ?? 'register'}
             inviteToken={inviteToken}
             onBackToLogin={() => {
               setInviteToken(null);
@@ -266,6 +278,8 @@ function AppInner() {
     // while the map is showing.
     // Your places: a boolean, never the role, so a Lite reader's provider never calls the endpoint.
     <FavouritesProvider pro={role === 'PRO_USER' || role === 'ADMIN'}>
+    {/* The plans write to the bookmarks' toast, so they sit inside its provider. No request under a Rewind. */}
+    <TripPlanProvider on={(role === 'PRO_USER' || role === 'ADMIN') && !rewind}>
     <GuideProvider closeShellDialogs={closeAllShellDialogs} activeScreen={activeScreen}>
     <div className="app-safe min-h-screen bg-bg">
       {/* The boundary and the briefing provider wrap BOTH the banner block and <main>, in that order
@@ -314,6 +328,7 @@ function AppInner() {
 
     </div>
     </GuideProvider>
+    </TripPlanProvider>
     </FavouritesProvider>
   );
 }

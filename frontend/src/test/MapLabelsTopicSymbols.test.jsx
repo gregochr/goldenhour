@@ -60,7 +60,9 @@ describe('MapLabels: badges inside a placed label', () => {
     const chip = chipNamed('Castlerigg');
     const badges = chip.querySelector('.wf-topic-badges');
     expect(badges).toHaveAttribute('aria-hidden', 'true');
-    expect(badges).toBe(chip.firstElementChild);
+    // The rating's mark leads, then the badges.
+    expect(badges).toBe(chip.firstElementChild.nextElementSibling);
+    expect(chip.firstElementChild).toHaveClass('wf-maplab-chip-m');
     expect(topicsOf(chip)).toEqual(['SNOW_FRESH', 'MIST']);
     expect([...badges.querySelectorAll('.wf-topic-badge')].every((b) => b.dataset.size === 'chip')).toBe(true);
     expect(chip).toHaveAttribute('aria-label', 'Castlerigg, 3 star, Fresh snow, Mist');

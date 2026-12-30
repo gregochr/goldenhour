@@ -13,14 +13,15 @@ pages at this directory's top level skips that job, so run them locally first.
 
 ```
 index.html              the marketing page
+field.html              "From the field": real mornings, newest first (see the editorial guide, rule 4)
 faq.html                privacy.html   terms.html   acknowledgements.html
 guide/                  the user guide: twelve pages (plus two redirect stubs), guide.css, guide.js, guide-search.js, shots/*.webp
 photocast.css           the shared skin for all five pages
-home.css                rules for index.html only (kept apart: they style bare elements like section)
-viewer.js               the screenshot viewer (index.html only; plain JS, no dependencies)
-home.js                 phone-only enhancements for index.html (plain JS, no dependencies)
+home.css                rules for index.html and field.html (kept apart: they style bare elements like section)
+viewer.js               the image viewer (any page with an a.zoom link; plain JS, no dependencies)
+home.js                 index.html: the story rotator, and phone-only enhancements (plain JS, no dependencies)
 engineering.js          marks the current section in engineering.html's contents list (plain JS, no dependencies)
-favicon.svg  favicon.png  apple-touch-icon.png   shot-*.webp  field-*.webp (the page screenshots)
+favicon.svg  favicon.png  apple-touch-icon.png   shot-*.webp  field-*.webp (the page screenshots and photographs)
 Dockerfile              docker-compose.yml   nginx.conf
 ```
 
@@ -39,8 +40,10 @@ and publishing a landing change does not need a version tag. The two are indepen
 
 CI does not build or deploy it, but a change under `landing/guide/`, `nginx.conf`, `Dockerfile` or
 `security-headers.conf` runs the frontend suite (which pins the nginx headers) and the landing
-`nginx -t` step plus the access-log canary. The container is built **on the production host** from the
-files in this directory, and the release is a command you run from your laptop:
+`nginx -t` step plus the access-log canary. A change to `terms.html` also runs the suites: its
+"Last updated:" date must match `TermsConstants.CURRENT_TERMS_VERSION` in the backend. The container
+is built **on the production host** from the files in this directory, and the release is a command you
+run from your laptop:
 
 ```bash
 ./release-landing.sh                  # deploy origin/main
@@ -126,6 +129,14 @@ There is deliberately no `Strict-Transport-Security`: that is a long-lived commi
 The live `photocast.css` still needs a one-off Cloudflare purge to clear the copy cached under the
 old plain URL. That only matters for the plain URL: once fingerprinted URLs ship, nothing requests it.
 
+## From the field
+
+`field.html` holds one `<section class="field-entry" id="...">` per morning, newest first. It loads `home.css` and
+`viewer.js` but not `home.js`, so every picture shows at every width. The Hadrian's Wall story lives there, word for
+word. The home page's `#field` section rotates one slide per story (`home.js`, styles in `home.css`): a new story is
+one more `<article class="slide">`, newest first, plus its images' `COPY` lines. The photo frame is 4:3; a portrait
+photograph may need an `object-position` class of its own (see `.pos-hauxley`). Without script the slides stack.
+
 ## Guide pages
 
 `guide/` holds the user guide, served at `https://photocast.online/guide/`. The app's help panel (a
@@ -191,9 +202,9 @@ Its tokens are the app's Fell tokens (`frontend/src/index.css`, `palette.js`), n
 than re-tuned here. Dark is the default; the light values apply under `prefers-color-scheme: light`, with no
 toggle. Figtree is the only typeface (Google Fonts, `ital,wght@0,400..800;1,400..600`): headings 800, labels 600
 in sentence case, no monospace, no uppercase, no letter-spaced caps. The interactive accent is the app's `on`
-control (`--on` = `--color-on`, hover `--on-hover`), not amber. Warm colour means "worth going" and nothing
-else: the guide's example verdicts follow the app (*Worth it* `--verdict-5` on a `--heat-5` wash, *Maybe*
-`--verdict-4` on a `--heat-4` wash, *Poor* `--ink-3` on the stand-down hatch). The guide's colour keys (`.ramp`,
+control (`--on` = `--color-on`, hover `--on-hover`), not amber. A verdict is grey, amber or orange, as in the app:
+the guide's example verdicts follow it (*Worth it* `--verdict-5` on a wash of the same orange, *Maybe*
+`--verdict-4` on a wash of the same amber, *Poor* `--ink-3` on a faint hatch). The guide's colour keys (`.ramp`,
 `.ramp-night`, `.sw-tide`) switch with the theme and are pinned to `palette.js` by
 `frontend/src/test/landingGuideKeys.test.js`. Site text and focus contrast is pinned by
 `landingSiteContrast.test.js`, which reads the tokens from `photocast.css` itself. Screenshots sit on a surface

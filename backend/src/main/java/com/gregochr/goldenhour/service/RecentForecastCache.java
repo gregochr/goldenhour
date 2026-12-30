@@ -9,6 +9,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -16,13 +19,18 @@ import java.util.Optional;
  * cycle's briefing can reuse it instead of fetching the same cells from Open-Meteo again
  * ({@code docs/engineering/open-meteo-budget-plan.md}, Phase 1).
  *
- * <p>One direction only: {@code BatchWeatherPrefetcher} writes, {@code BriefingWeatherLoader} reads. The
- * briefing never writes its own fetches back, and the cycle never reads.
+ * <p>The same {@link #cellKey} also indexes the build's own forecasts ({@link #byCell}) for the aurora and
+ * meteor steps.
+ *
+ * <p>One direction only: {@code BatchWeatherPrefetcher} writes; {@code BriefingWeatherLoader} and, at the end of
+ * the afternoon and evening cycles, {@code AstroConditionsService} read. Neither writes its own fetches back,
+ * and the cycle's ratings never read.
  *
  * <p><strong>Why 30 minutes:</strong> the cycle's batch wait is at most 15 minutes and the evening
  * refresh's was 13, so the briefing the cycle chains always lands inside the window. A briefing built
  * outside a cycle within 30 minutes of one also reuses, which is the same freshness the cycle itself
- * scores with.
+ * scores with. When a cycle outlasts the window (a long evening batch wait), the astro scoring after it finds
+ * nothing held and fetches each dark-sky cell again: an extra Open-Meteo cost, not a different result.
  *
  * <p><strong>Declared input change:</strong> within a {@code cell:} group the cycle fetched at its first
  * candidate's coordinates and the briefing would have fetched at its first location's. With no
@@ -77,6 +85,24 @@ public class RecentForecastCache {
         return loc.hasGridCell()
                 ? "cell:" + loc.gridCellKey()
                 : "coord:" + OpenMeteoService.coordKey(loc.getLat(), loc.getLon());
+    }
+
+    /**
+     * Indexes the forecasts a briefing build holds by {@link #cellKey(LocationEntity)}, so a later step of the
+     * same build can read a place's cell without asking Open-Meteo again. Pairs with no forecast are left out.
+     * This reads nothing from the cache: it covers the cells the briefing fetched itself too.
+     *
+     * @param pairings the build's location-weather pairs
+     * @return forecasts by cell key; read-only for callers, like the cached responses
+     */
+    static Map<String, OpenMeteoForecastResponse> byCell(List<BriefingSlotBuilder.LocationWeather> pairings) {
+        Map<String, OpenMeteoForecastResponse> byCell = new HashMap<>();
+        for (BriefingSlotBuilder.LocationWeather pairing : pairings) {
+            if (pairing.forecast() != null) {
+                byCell.putIfAbsent(cellKey(pairing.location()), pairing.forecast());
+            }
+        }
+        return byCell;
     }
 
     /**

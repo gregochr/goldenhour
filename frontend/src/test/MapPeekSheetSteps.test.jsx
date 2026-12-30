@@ -176,7 +176,7 @@ describe('OtherWindowValue night rows', () => {
 
   it('draws the best figure for a scored night with a rating', () => {
     render(<OtherWindowValue row={{ ...night, scored: true, bestRating: 4 }} />);
-    expect(screen.getByTestId('wf-map-peek-other-best')).toHaveTextContent('4★ best');
+    expect(screen.getByTestId('wf-map-peek-other-best')).toHaveTextContent('best Worth it');
   });
 
   it('draws nothing for a night that is not scored, even with a rating', () => {

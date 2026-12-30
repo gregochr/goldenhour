@@ -20,7 +20,6 @@ import {
 } from 'vitest';
 import { sliceRules } from './cssTestKit.js';
 
-const APP_CSS = resolve(process.cwd(), 'src/index.css');
 const LEAFLET_CSS = resolve(process.cwd(), 'node_modules/leaflet/dist/leaflet.css');
 const PREFLIGHT_CSS = resolve(process.cwd(), 'node_modules/tailwindcss/preflight.css');
 
@@ -36,7 +35,7 @@ beforeAll(() => {
   // and an element is all this file reads.
   const universalRule = sliceRules(universal, PREFLIGHT_CSS);
   const preflight = `* ${universalRule.slice(universalRule.indexOf('{'))}`;
-  const app = sliceRules('.map-home-control', APP_CSS);
+  const app = sliceRules('.map-home-control');
   // Leaflet's container rules go in too, in bundle order. None sets `display` or `visibility` on the
   // container today; included so one that ever did would be weighed here rather than missed.
   const leaflet = ['.leaflet-control', '.leaflet-bar']

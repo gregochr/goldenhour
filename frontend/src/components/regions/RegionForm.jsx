@@ -32,7 +32,7 @@ function BaseTownFields({ baseName, setBaseName, baseLat, setBaseLat, baseLon, s
         onKeyDown={onEnter}
         data-testid="region-base-name-input"
       />
-      <div className="flex gap-2 max-[639px]:flex-col">
+      <div className="flex gap-2 phone:flex-col">
         <input
           id="region-base-lat"
           type="text"
@@ -101,7 +101,7 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
     <PanelFormFooter onCancel={onCancel} cancelDisabled={saving} cancelTestId="region-form-cancel">
       <button
         type="button"
-        className={`btn-primary max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
+        className={`btn-primary phone:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
         onClick={handleSave}
         disabled={saveDisabled}
         aria-disabled={saving || undefined}
@@ -121,7 +121,7 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
       testId={`region-form-${mode}`}
       footer={footer}
     >
-      <div ref={body} className="flex flex-col gap-4 px-[18px] py-4 max-[639px]:px-4" {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
+      <div ref={body} className="flex flex-col gap-4 px-[18px] py-4 phone:px-4" {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
         {nameForm && (
           <div>
             <label htmlFor="region-name" className={labelClass}>Region name</label>

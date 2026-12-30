@@ -31,12 +31,12 @@ const reachShut = () => {
   return ctx;
 };
 
-/** Reach is open ("Any") but the 4 star floor shuts every spot: the plan tops out at 3 stars. */
+/** Reach is open ("Any") but the Worth it floor shuts every spot: the plan tops out at Maybe. */
 const ratingShut = () => {
   const ctx = lensShellCtx(TODAY);
   ctx.reachLens = { ...ctx.reachLens, tier: { id: 'any', label: 'Any', limitMinutes: null }, tierId: 'any' };
   ctx.ratingLens = {
-    ...ctx.ratingLens, floor: { id: '4', min: 4, label: '4★+' }, floorId: '4', minRating: 4,
+    ...ctx.ratingLens, floor: { id: '4', min: 4, label: 'Worth it' }, floorId: '4', minRating: 4,
   };
   ctx.windowCards = [card({ pool: [SPOT], spots: [] })];
   return ctx;
@@ -78,7 +78,7 @@ describe('WindowFirstShell, the plan-conflict verdict action', () => {
   it('shows the rating verdict with its dropping action', () => {
     vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ratingShut());
     renderShell();
-    expect(screen.getByTestId('window-first-lens-verdict-act')).toHaveAccessibleName('Drop to 3stars+');
+    expect(screen.getByTestId('window-first-lens-verdict-act')).toHaveAccessibleName('Drop to Maybe and up');
   });
 
   it('shows the reach verdict with its widening action', () => {

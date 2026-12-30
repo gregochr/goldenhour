@@ -11,9 +11,9 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import WindowControl from '../components/map/WindowControl.jsx';
+import { readAppCss } from './appCss.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 
 function row(overrides = {}) {
   return {
@@ -116,7 +116,7 @@ describe('WindowControl — steppers beside a past window', () => {
 
   it('names a served next neighbour by its verdict as before', () => {
     renderControl({ activeIndex: 1 });
-    expect(screen.getByTestId('wf-win-next')).toHaveAccessibleName('Next event, Worth it');
+    expect(screen.getByTestId('wf-win-next')).toHaveAccessibleName(`Next event, ${VERDICT_WORDS.WORTH_IT}`);
   });
 
   it('names a past NEXT neighbour "past" too', () => {
@@ -152,7 +152,7 @@ describe('WindowControl — a past row in the open dropdown', () => {
 });
 
 describe('.wf-win-past — the design\'s .wpast on existing tokens', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+  const css = readAppCss()
     .replace(/\/\*[\s\S]*?\*\//g, '');
   const match = css.match(/\.wf-win-past\s*\{([^}]*)\}/);
   const body = match ? match[1] : '';

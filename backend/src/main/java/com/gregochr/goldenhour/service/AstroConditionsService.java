@@ -9,6 +9,7 @@ import com.gregochr.solarutils.LunarCalculator;
 import com.gregochr.solarutils.LunarPosition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,10 +18,16 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Scores nightly astro observing conditions at all dark-sky locations.
@@ -45,6 +52,7 @@ public class AstroConditionsService {
     private final LunarCalculator lunarCalculator;
     private final LocationRepository locationRepository;
     private final AstroConditionsRepository astroConditionsRepository;
+    private final RecentForecastCache recentForecastCache;
 
     /**
      * Constructs the astro conditions service.
@@ -54,27 +62,82 @@ public class AstroConditionsService {
      * @param lunarCalculator          moon position/illumination calculator (solar-utils)
      * @param locationRepository       location data access
      * @param astroConditionsRepository astro conditions data access
+     * @param recentForecastCache      the forecasts a cycle has just fetched
      */
+    @Autowired
     public AstroConditionsService(OpenMeteoClient openMeteoClient,
                                   SolarService solarService,
                                   LunarCalculator lunarCalculator,
                                   LocationRepository locationRepository,
-                                  AstroConditionsRepository astroConditionsRepository) {
+                                  AstroConditionsRepository astroConditionsRepository,
+                                  RecentForecastCache recentForecastCache) {
         this.openMeteoClient = openMeteoClient;
         this.solarService = solarService;
         this.lunarCalculator = lunarCalculator;
         this.locationRepository = locationRepository;
         this.astroConditionsRepository = astroConditionsRepository;
+        this.recentForecastCache = recentForecastCache;
     }
 
     /**
-     * Scores all dark-sky locations for the given dates and persists results.
+     * As the full constructor with nothing held by a cycle, for tests that score from a fresh fetch.
+     *
+     * @param openMeteoClient           Open-Meteo API client
+     * @param solarService              solar/twilight calculator
+     * @param lunarCalculator           moon position/illumination calculator
+     * @param locationRepository        location data access
+     * @param astroConditionsRepository astro conditions data access
+     */
+    AstroConditionsService(OpenMeteoClient openMeteoClient, SolarService solarService,
+            LunarCalculator lunarCalculator, LocationRepository locationRepository,
+            AstroConditionsRepository astroConditionsRepository) {
+        this(openMeteoClient, solarService, lunarCalculator, locationRepository, astroConditionsRepository,
+                new RecentForecastCache());
+    }
+
+    /**
+     * Scores all dark-sky locations for the given dates from a fresh forecast fetch and persists results.
      *
      * @param dates the nights to score
      * @return total number of location-dates scored
      */
     @Transactional
     public int evaluateAndPersist(List<LocalDate> dates) {
+        return score(dates, this::prefetchForecasts, false);
+    }
+
+    /**
+     * As {@link #evaluateAndPersist}, but reading the forecasts a cycle has just fetched: a grid cell that
+     * {@link RecentForecastCache} still holds, with every hour and variable these nights need, is not fetched
+     * again, and each other cell is fetched once and shared by all its places.
+     *
+     * <p><b>Declared input change:</b> places in one grid cell share one forecast, as the cycle's ratings do.
+     *
+     * @param dates the nights to score
+     * @return total number of location-dates scored
+     */
+    @Transactional
+    public int evaluateAndPersistReusingCycle(List<LocalDate> dates) {
+        return score(dates, locations -> heldOrFetched(locations, dates), false);
+    }
+
+    /**
+     * As {@link #evaluateAndPersistReusingCycle}, for the evening's second look at nights the afternoon has
+     * already scored, so it must not make them worse. A place is scored only from a forecast with every night
+     * hour and value, and a night is written only when that rescores every place of its latest stored run.
+     * Otherwise the night is left as it was: readers that take only the latest run would lose the places missed.
+     *
+     * @param dates the nights to score
+     * @return total number of location-dates scored
+     */
+    @Transactional
+    public int evaluateAndPersistEvening(List<LocalDate> dates) {
+        return score(dates, locations -> heldOrFetched(locations, dates), true);
+    }
+
+    private int score(List<LocalDate> dates,
+            Function<List<LocationEntity>, Map<String, OpenMeteoForecastResponse>> forecasts,
+            boolean wholeNightsOnly) {
         List<LocationEntity> locations = locationRepository.findByBortleClassIsNotNullAndEnabledTrue();
         if (locations.isEmpty()) {
             LOG.info("Astro conditions: no dark-sky locations to score");
@@ -83,7 +146,8 @@ public class AstroConditionsService {
 
         // Pre-load existing records for merge (avoids duplicate key violations on re-runs)
         Map<String, Long> existingIds = new HashMap<>();
-        for (AstroConditionsEntity e : astroConditionsRepository.findByForecastDateIn(dates)) {
+        List<AstroConditionsEntity> stored = astroConditionsRepository.findByForecastDateIn(dates);
+        for (AstroConditionsEntity e : stored) {
             existingIds.put(e.getLocation().getId() + ":" + e.getForecastDate(), e.getId());
         }
 
@@ -91,31 +155,17 @@ public class AstroConditionsService {
         List<AstroConditionsEntity> allResults = new ArrayList<>();
 
         // Batch-fetch weather for all dark-sky locations in 1 API call
-        Map<String, OpenMeteoForecastResponse> forecastCache = prefetchForecasts(locations);
+        Map<String, OpenMeteoForecastResponse> forecastCache = forecasts.apply(locations);
 
         for (LocalDate date : dates) {
-            LocalDateTime dusk = solarService.nauticalDuskUtc(
-                    REFERENCE_LAT, REFERENCE_LON, date);
-            LocalDateTime dawn = solarService.nauticalDawnUtc(
-                    REFERENCE_LAT, REFERENCE_LON, date.plusDays(1));
-
-            for (LocationEntity loc : locations) {
-                try {
-                    AstroConditionsEntity result = scoreLocation(
-                            loc, date, dusk, dawn, now, forecastCache);
-                    if (result != null) {
-                        String key = result.getLocation().getId() + ":" + date;
-                        Long existingId = existingIds.get(key);
-                        if (existingId != null) {
-                            result.setId(existingId);
-                        }
-                        allResults.add(result);
-                    }
-                } catch (Exception e) {
-                    LOG.warn("Astro conditions scoring failed for {}: {}",
-                            loc.getName(), e.getMessage());
-                }
+            List<AstroConditionsEntity> night = scoreNight(date, locations, forecastCache, now, wholeNightsOnly);
+            if (wholeNightsOnly && !rescoresStoredNight(date, stored, locations, night)) {
+                LOG.warn("Astro conditions: {} could only be partly rescored, so the night is left as it was",
+                        date);
+                continue;
             }
+            night.forEach(result -> result.setId(existingIds.get(result.getLocation().getId() + ":" + date)));
+            allResults.addAll(night);
         }
 
         if (!allResults.isEmpty()) {
@@ -124,6 +174,50 @@ public class AstroConditionsService {
         LOG.info("Astro conditions: scored {} location-date(s) across {} date(s)",
                 allResults.size(), dates.size());
         return allResults.size();
+    }
+
+    /** Every place that can be scored for one night. */
+    private List<AstroConditionsEntity> scoreNight(LocalDate date, List<LocationEntity> locations,
+            Map<String, OpenMeteoForecastResponse> forecasts, Instant now, boolean wholeNightsOnly) {
+        LocalDateTime dusk = solarService.nauticalDuskUtc(REFERENCE_LAT, REFERENCE_LON, date);
+        LocalDateTime dawn = solarService.nauticalDawnUtc(REFERENCE_LAT, REFERENCE_LON, date.plusDays(1));
+        List<AstroConditionsEntity> night = new ArrayList<>();
+        for (LocationEntity loc : locations) {
+            try {
+                if (wholeNightsOnly && !holdsWholeNight(loc, date, forecasts)) {
+                    continue;
+                }
+                AstroConditionsEntity result = scoreLocation(loc, date, dusk, dawn, now, forecasts);
+                if (result != null) {
+                    night.add(result);
+                }
+            } catch (Exception e) {
+                LOG.warn("Astro conditions scoring failed for {}: {}", loc.getName(), e.getMessage());
+            }
+        }
+        return night;
+    }
+
+    private boolean holdsWholeNight(LocationEntity location, LocalDate date,
+            Map<String, OpenMeteoForecastResponse> forecasts) {
+        OpenMeteoForecastResponse forecast =
+                forecasts.get(OpenMeteoService.coordKey(location.getLat(), location.getLon()));
+        return forecast != null && coversNights(forecast, List.of(date));
+    }
+
+    /** Whether the results include every place, still scored, of the date's latest stored run. */
+    private static boolean rescoresStoredNight(LocalDate date, List<AstroConditionsEntity> stored,
+            List<LocationEntity> locations, List<AstroConditionsEntity> results) {
+        Set<Long> scoredPlaces = locations.stream().map(LocationEntity::getId).collect(Collectors.toSet());
+        List<AstroConditionsEntity> rows = stored.stream()
+                .filter(r -> date.equals(r.getForecastDate()) && scoredPlaces.contains(r.getLocation().getId()))
+                .toList();
+        Instant latest = rows.stream().map(AstroConditionsEntity::getRunTimestamp)
+                .max(Comparator.naturalOrder()).orElse(null);
+        Set<Long> rescored = results.stream().map(r -> r.getLocation().getId()).collect(Collectors.toSet());
+        return rows.stream()
+                .filter(r -> r.getRunTimestamp().equals(latest))
+                .allMatch(r -> rescored.contains(r.getLocation().getId()));
     }
 
     /**
@@ -166,6 +260,101 @@ public class AstroConditionsService {
                     e.getMessage());
             return Map.of();
         }
+    }
+
+    /**
+     * Forecasts by coordinate key, one per grid cell: the cycle's held response where it covers the nights,
+     * else one fetch at the cell's first place. A failed fetch leaves only those cells unscored.
+     */
+    private Map<String, OpenMeteoForecastResponse> heldOrFetched(List<LocationEntity> locations,
+            List<LocalDate> dates) {
+        Map<String, List<LocationEntity>> cells = new LinkedHashMap<>();
+        for (LocationEntity loc : locations) {
+            cells.computeIfAbsent(RecentForecastCache.cellKey(loc), k -> new ArrayList<>()).add(loc);
+        }
+        Map<String, OpenMeteoForecastResponse> byCell = new HashMap<>();
+        List<String> misses = new ArrayList<>();
+        List<double[]> coords = new ArrayList<>();
+        for (Map.Entry<String, List<LocationEntity>> cell : cells.entrySet()) {
+            OpenMeteoForecastResponse held = recentForecastCache.get(cell.getKey())
+                    .filter(forecast -> coversNights(forecast, dates))
+                    .orElse(null);
+            if (held != null) {
+                byCell.put(cell.getKey(), held);
+            } else {
+                LocationEntity first = cell.getValue().getFirst();
+                misses.add(cell.getKey());
+                coords.add(new double[]{first.getLat(), first.getLon()});
+            }
+        }
+        LOG.info("Astro conditions: {} of {} grid cells reused from the cycle's fetch, {} fetched",
+                byCell.size(), cells.size(), misses.size());
+        if (!coords.isEmpty()) {
+            try {
+                List<OpenMeteoForecastResponse> responses = openMeteoClient.fetchForecastBatch(coords);
+                openMeteoClient.logUsageToday();
+                for (int i = 0; i < misses.size(); i++) {
+                    if (responses.get(i) != null) {
+                        byCell.put(misses.get(i), responses.get(i));
+                    }
+                }
+            } catch (Exception e) {
+                LOG.warn("Astro conditions batch prefetch failed, those cells will not be scored: {}",
+                        e.getMessage());
+            }
+        }
+        Map<String, OpenMeteoForecastResponse> byCoord = new HashMap<>();
+        cells.forEach((key, members) -> {
+            OpenMeteoForecastResponse forecast = byCell.get(key);
+            if (forecast != null) {
+                members.forEach(loc ->
+                        byCoord.put(OpenMeteoService.coordKey(loc.getLat(), loc.getLon()), forecast));
+            }
+        });
+        return byCoord;
+    }
+
+    /**
+     * Whether a held forecast has, for every one of the nights, every hour from dusk to dawn with each value
+     * the scoring reads, and reaches the dawn's date.
+     */
+    private boolean coversNights(OpenMeteoForecastResponse forecast, List<LocalDate> dates) {
+        OpenMeteoForecastResponse.Hourly hourly = forecast.getHourly();
+        if (hourly == null || hourly.getTime() == null) {
+            return false;
+        }
+        Map<LocalDateTime, Integer> index = new HashMap<>();
+        for (int i = 0; i < hourly.getTime().size(); i++) {
+            index.put(LocalDateTime.parse(hourly.getTime().get(i)), i);
+        }
+        return dates.stream().allMatch(date -> coversNight(forecast, index, date));
+    }
+
+    /** As {@link #coversNights}, for one night, against the forecast's hours indexed by time. */
+    private boolean coversNight(OpenMeteoForecastResponse forecast, Map<LocalDateTime, Integer> index,
+            LocalDate date) {
+        OpenMeteoForecastResponse.Hourly hourly = forecast.getHourly();
+        LocalDateTime dusk = solarService.nauticalDuskUtc(REFERENCE_LAT, REFERENCE_LON, date);
+        LocalDateTime dawn = solarService.nauticalDawnUtc(REFERENCE_LAT, REFERENCE_LON, date.plusDays(1));
+        if (!coversWholeNight(forecast, dawn)) {
+            return false;
+        }
+        LocalDateTime hour = dusk.truncatedTo(ChronoUnit.HOURS);
+        if (hour.isBefore(dusk)) {
+            hour = hour.plusHours(1);
+        }
+        for (; hour.isBefore(dawn); hour = hour.plusHours(1)) {
+            Integer i = index.get(hour);
+            if (i == null || !hasValue(hourly.getCloudCoverLow(), i) || !hasValue(hourly.getCloudCoverMid(), i)
+                    || !hasValue(hourly.getCloudCoverHigh(), i) || !hasValue(hourly.getVisibility(), i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean hasValue(List<?> values, int index) {
+        return values != null && index < values.size() && values.get(index) != null;
     }
 
     /**

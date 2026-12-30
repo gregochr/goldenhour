@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, beforeEach, afterEach,
 } from 'vitest';
 import { sliceRules } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * Which `filter` a tile's warm-dress class resolves to, and which background wins on the
@@ -37,7 +37,6 @@ import { sliceRules } from './cssTestKit.js';
  * verification pass for this phase.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 const LEAFLET_CSS_PATH = resolve(process.cwd(), 'node_modules/leaflet/dist/leaflet.css');
 
 /**
@@ -94,7 +93,7 @@ function probe(className) {
 
 /** The value a `--basemap-*` token holds in the block opened by `selector` (comments already stripped). */
 function tokenIn(selector, name) {
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
   const from = css.indexOf(selector === ':root' ? ':root {\n  color-scheme: dark;' : `${selector} {`);
   expect(from, `${selector} block`).toBeGreaterThan(-1);
   const m = new RegExp(`${name}:\\s*([^;]+);`).exec(css.slice(from));
@@ -146,7 +145,7 @@ describe('the attribution restyle out-specifies Leaflet\'s own rule, and needs !
   let container;
 
   beforeAll(() => {
-    const appRules = sliceRules('leaflet-control-attribution', CSS_PATH);
+    const appRules = sliceRules('leaflet-control-attribution');
     const leafletRules = sliceRules('leaflet-control-attribution', LEAFLET_CSS_PATH);
     // Both sides have to be present or every assertion below passes for the wrong reason: with no
     // Leaflet rule there is nothing to out-specify, and with no rule of ours there is nothing to
@@ -158,12 +157,11 @@ describe('the attribution restyle out-specifies Leaflet\'s own rule, and needs !
     expect(leafletRules).toContain('.leaflet-container .leaflet-control-attribution');
     expect(leafletRules).toContain('rgba(255, 255, 255, 0.8)');
 
-    // ⚠️ OURS FIRST, then Leaflet's — the real load order (`MapView.jsx` imports
-    // `leaflet/dist/leaflet.css`, which lands after the app's own sheet — `main.jsx` imports
-    // `index.css` directly, before `App` transitively reaches `MapView.jsx`). The same order
-    // `markerInertCascade.test.jsx` uses, and for the same reason: reverse these two and a
-    // genuine regression (the `!important` stripped) would still pass on a source-order tie that
-    // does not exist in the real app.
+    // ⚠️ OURS FIRST, then Leaflet's, which is the stricter order to inject. It is how the entry's sheet meets
+    // `leaflet.css` (`main.jsx` imports `index.css`; `MapView.jsx` brings Leaflet's in later). The attribution restyle
+    // itself now sits in `map.css`, which the build loads AFTER `leaflet.css`, so in the app a tie would go to ours;
+    // ours first keeps the harder case, and the same order `markerInertCascade.test.jsx` uses: reverse the two and a
+    // genuine regression (the `!important` stripped) would pass here on source order alone.
     ours = document.createElement('style');
     // jsdom resolves neither `var()` nor `color-mix()`, so the one token read is written out as the colour it is.
     ours.textContent = appRules.replace('color-mix(in srgb, var(--color-bg) 62%, transparent)', 'rgba(14, 20, 27, 0.62)');

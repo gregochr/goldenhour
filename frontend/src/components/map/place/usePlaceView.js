@@ -1,12 +1,22 @@
 import { isCoastalTidalLocation, filterCalloutTopics, regionGlossFor } from '../../../utils/mapCallout.js';
-import { lookupForWindow, slotVerdictOf } from '../../../utils/locationSheet.js';
+import { oneLightWord } from '../../../utils/locationTypes.js';
+import { lookupForWindow } from '../../../utils/locationSheet.js';
 import {
-  buildPlaceCells, starBreakdown, unratedWordFor, windowState,
+  buildPlaceCells, hasProWords, scoresClash, tideReason, unratedFaceOf, unratedWordFor, windowState,
 } from '../../../utils/placeCard.js';
 import { windowKey } from '../../../utils/windowKeys.js';
 import { appNow } from '../../../utils/rewind.js';
+import { firstViewLine } from '../../../utils/movedWords.js';
+import { standDownSentence } from '../../../utils/standDown.js';
+import { SLOT_VERDICT_LABEL } from '../../../utils/windowFirstCards.js';
 
 const NO_REASONS = { ownReason: null, regionReason: null, region: null };
+
+/** What the card says under "Not rated" when the weather was too changeable to rate (owner, 2026-12-29). */
+const TOO_CHANGEABLE_SENTENCE = "The weather is too changeable to call this far ahead. We'll look again nearer the time.";
+
+/** Places under a canopy or carpet: overcast suits them, so triage's sky reason is not said of them. */
+const NO_SENTENCE_TYPES = ['WOODLAND', 'BLUEBELL'];
 
 /** `pendingNightRowIds`' default: one shared empty set rather than a fresh one per render. */
 const NO_PENDING_ROWS = new Set();
@@ -18,10 +28,16 @@ function windowEntries({ event, location, scoreIndex, slotIndex }, away) {
   return { scoreEntry: away ? null : find(scoreIndex), slotEntry: find(slotIndex) };
 }
 
-/** The written why: this place's own summary, else the region's gloss (solar windows only). */
-function reasons({ event, location, regionGlossIndex }, scoreEntry) {
+/** A sunrise or sunset this place is never forecast for, and shows nothing of an earlier forecast. */
+function isOneLight({ event, location }, verdict) {
+  return event?.kind === 'solar' && oneLightWord(location, event.eventType) != null
+    && verdict?.state !== 'rating' && !verdict?.ruledOut;
+}
+
+/** The written why: this place's own summary, else the region's gloss (solar windows only, not a one-light one). */
+function reasons({ event, location, regionGlossIndex }, scoreEntry, oneLight) {
   const ownReason = scoreEntry?.summary ?? null;
-  const regionReason = ownReason != null || event?.kind !== 'solar'
+  const regionReason = ownReason != null || event?.kind !== 'solar' || oneLight
     ? null
     : regionGlossFor(regionGlossIndex, event.date, event.eventType, location.regionName);
   return { ownReason, regionReason, region: regionReason != null ? (location.regionName ?? null) : null };
@@ -37,12 +53,12 @@ function pickHere(pick, location) {
 }
 
 /** Which of the Pro block, the Lite door and the breakdown this window may show. */
-function proGates({ userRole, event, outsidePicks }, { isHide, away }) {
+function proGates({ userRole, event, outsidePicks }, { isHide, away, oneLight }) {
   const solar = event?.kind === 'solar' && !event.past && !isHide;
   const isPro = userRole === 'ADMIN' || userRole === 'PRO_USER';
   return {
     isPro,
-    locked: userRole === 'LITE_USER' && solar && !outsidePicks && !away,
+    locked: userRole === 'LITE_USER' && solar && !outsidePicks && !away && !oneLight,
     scores: isPro && solar && !away,
   };
 }
@@ -58,17 +74,42 @@ function headline(props, { isHide, away, scoreEntry, slotEntry }) {
     outsidePicks: props.outsidePicks,
     known: props.ratingKnown,
     retrying: props.ratingRetrying,
-    unratedWord: unratedWordFor(event, scoreEntry, slotEntry),
+    ...(event.kind === 'solar'
+      ? unratedFaceOf(event, props.location, scoreEntry, slotEntry)
+      : { unratedWord: unratedWordFor(event, scoreEntry, slotEntry) }),
   });
 }
 
 /**
- * The headline's own words for the served "Not rated" of a window whose answer is in: the cell keeps the short word.
+ * Why the weather check ruled this place out, in a sentence: only where the SCORE row itself says {@code STAND_DOWN} and the card's
+ * verdict is that unrated word, on a solar window still to come. A travel day has no score row; a rated, hide, outside
+ * or unanswered window is not the {@code word} state.
  */
-function headlineWords(verdict, { ratingKnown }, { scoreEntry, slotEntry }) {
-  return verdict?.state === 'word' && ratingKnown && slotVerdictOf(scoreEntry, slotEntry) === 'UNRATED'
+function standDownWhy({ event, location }, verdict, scoreEntry) {
+  if (event?.kind !== 'solar' || event.past || verdict?.state !== 'word' || isOneLight({ event, location }, verdict)) return null;
+  if (scoreEntry?.displayVerdict !== 'STAND_DOWN') return null;
+  if ([location.locationType ?? []].flat().some((t) => NO_SENTENCE_TYPES.includes(t))) return null;
+  return standDownSentence(scoreEntry.triageReason);
+}
+
+/**
+ * The headline's own words for the "Not rated" of a window whose answer is in: the cell keeps the short word.
+ */
+function headlineWords(verdict, { ratingKnown }) {
+  return verdict?.state === 'word' && ratingKnown && verdict.word === SLOT_VERDICT_LABEL.UNRATED
     ? { ...verdict, word: 'Not rated in this window' }
     : verdict;
+}
+
+/**
+ * Why a place reads "Not rated", where the served history says changeable weather is why (the one served reason the card
+ * may give; stood-down-is-poor-plan.md §3 C1). A sunrise or sunset still ahead only, never a hide, and only beside the
+ * words "Not rated": a Lite reader has no history, so sees none.
+ */
+function tooChangeableWhy({ event, state }, verdict, isHide) {
+  if (isHide || event?.kind !== 'solar' || event.past) return null;
+  if (verdict?.state !== 'word' || !verdict.word?.startsWith(SLOT_VERDICT_LABEL.UNRATED)) return null;
+  return state.moved?.history?.tooChangeable ? TOO_CHANGEABLE_SENTENCE : null;
 }
 
 /** The row's cells; none in day mode, which has no window. */
@@ -95,7 +136,7 @@ function cellsFor(props, verdict, isHide) {
   });
 }
 
-/** The Pro figures of a window: the two score bars and the tide fact, and the breakdown when it is provably true. */
+/** The Pro figures of a window: the two sky scores and the tide fact, and the tide's cost when it is provably true. */
 function proFigures(props, gates, { scoreEntry, verdict, coastal }) {
   const locationType = props.location.locationType ?? [];
   const tide = gates.scores ? props.tideOnLight : null;
@@ -103,8 +144,8 @@ function proFigures(props, gates, { scoreEntry, verdict, coastal }) {
     tide,
     fiery: gates.scores ? (scoreEntry?.fierySky ?? null) : null,
     golden: gates.scores ? (scoreEntry?.goldenHour ?? null) : null,
-    breakdown: gates.scores && verdict?.state === 'rating'
-      ? starBreakdown({
+    tideCost: gates.scores && verdict?.state === 'rating'
+      ? tideReason({
         rating: verdict.rating, fact: tide, coastal, locationType,
       })
       : null,
@@ -155,17 +196,26 @@ export function placeView(rawProps) {
   const away = Boolean(props.travelDay) && event?.kind === 'solar';
   const entries = windowEntries(props, away);
   const verdict = event ? headline(props, { isHide, away, ...entries }) : null;
-  const gates = proGates(props, { isHide, away });
+  const oneLight = isOneLight(props, verdict);
+  const gates = proGates(props, { isHide, away, oneLight });
   const coastal = isCoastalTidalLocation(location);
-  const why = isHide ? NO_REASONS : reasons(props, entries.scoreEntry);
+  const why = isHide ? NO_REASONS : reasons(props, entries.scoreEntry, oneLight);
+  const figures = proFigures(props, gates, { scoreEntry: entries.scoreEntry, verdict, coastal });
+  const now = props.now ?? appNow();
   return {
     ...entries,
     ...why,
-    ...proFigures(props, gates, { scoreEntry: entries.scoreEntry, verdict, coastal }),
-    now: props.now ?? appNow(),
+    ...figures,
+    hasWords: hasProWords(figures),
+    // Only the place's own summary moves up: a region's gloss says nothing about this place's clash.
+    reasonLeads: why.ownReason != null && scoresClash({ ...figures, rating: verdict?.rating }),
+    now,
+    movedLine: firstViewLine(props.state.moved?.history, { past: Boolean(event?.past), now }),
     isHide,
     away,
-    verdict: headlineWords(verdict, props, entries),
+    verdict: headlineWords(verdict, props),
+    tooChangeableWhy: tooChangeableWhy(props, verdict, isHide),
+    standDownWhy: standDownWhy(props, verdict, entries.scoreEntry),
     isPro: gates.isPro,
     scoresLocked: gates.locked,
     cells: event && !isDay ? cellsFor(props, verdict, isHide) : [],

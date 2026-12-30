@@ -1,5 +1,4 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 import { expect } from 'vitest';
 
 /** Escapes every regular-expression metacharacter (and the hyphen) in `text`. */
@@ -8,20 +7,17 @@ function escapeRegExp(text) {
 }
 
 /**
- * A reader for `index.css` that keeps each rule's at-rule headers, so a cascade test can ask for a declaration inside
+ * A reader for the app's sheets (`index.css` and `map.css`) that keeps each rule's at-rule headers, so a cascade test can ask for a declaration inside
  * (or outside) a media query: `declared(selector, prop, media)`. Shared by the cascade tests that need the at-rule context.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
 /**
- * Every rule in `index.css` (comments stripped), with the at-rule headers it sits inside.
+ * Every rule of the app's sheets (comments stripped), with the at-rule headers it sits inside.
  *
  * @returns {Array<{selector: string, body: string, media: string[]}>}
  */
 function allRules() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH}: run vitest from frontend/`).toBe(true);
-  const source = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const source = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [];
   const stack = [];
   let head = '';

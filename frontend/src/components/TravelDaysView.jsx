@@ -96,7 +96,7 @@ function panelSlot(panel, abovePanel) {
   if (panel == null) return null;
   return (
     <>
-      {abovePanel ? <TravelNotices notices={abovePanel} className="px-[18px] pt-3 max-[639px]:px-4" /> : null}
+      {abovePanel ? <TravelNotices notices={abovePanel} className="px-[18px] pt-3 phone:px-4" /> : null}
       {panel}
     </>
   );
@@ -434,7 +434,7 @@ export default function TravelDaysView() {
   const { selectionKey, focusKey, panelLabel, backLabel } = panelNaming(adding, selectedRange, editing);
 
   return (
-    <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="travel-days-view">
+    <div className="-m-4 overflow-clip rounded-xl phone:m-0 phone:overflow-visible" data-testid="travel-days-view">
       <DataSplitLayout
         list={(
           <TravelDaysListPane

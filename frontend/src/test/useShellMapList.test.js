@@ -26,7 +26,7 @@ const mount = (given = inputs()) => ({
 });
 
 const request = (over = {}) => ({
-  key: 'k', spotKeys: new Set(['#1']), floorId: '4', tierId: '45', ...over,
+  key: 'k', spotKeys: new Set(['#1']), floorId: '4', ratedOnly: true, tierId: '45', ...over,
 });
 
 describe('useShellMapList', () => {
@@ -40,9 +40,17 @@ describe('useShellMapList', () => {
     expect(given.openSheetLayer).toHaveBeenCalledWith({
       sheetKey: 'k',
       sheetScope: {
-        spotKeys: new Set(['#1']), floorId: '4', tierId: '45', onPick, warnIds,
+        spotKeys: new Set(['#1']), floorId: '4', ratedOnly: true, ruledOutKeys: null, tierId: '45', onPick, warnIds,
       },
     });
+  });
+
+  it('carries the ruled-out places as a set of its own', () => {
+    const { result, given } = mount();
+
+    result.current.mapListDoor.openList(request({ ruledOutKeys: new Set(['#1']) }));
+
+    expect(given.openSheetLayer.mock.calls[0][0].sheetScope.ruledOutKeys).toEqual(new Set(['#1']));
   });
 
   it('carries no pick and no warning set unless it is handed them', () => {

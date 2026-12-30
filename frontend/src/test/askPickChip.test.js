@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  isMultiRank, rankBadge, rankOnPress, ranksOf, ranksPhrase,
+  isMultiRank, multiRankLabel, rankBadge, rankOnPress, ranksOf, ranksPhrase,
 } from '../utils/askPickChip.js';
 
 /** What one Ask chip says when its place won more than one pick (`utils/askPickChip.js`). */
@@ -40,5 +40,26 @@ describe('a multi-rank chip', () => {
     expect(rankOnPress({ ...two, selectedRank: 1 })).toBe(2);
     expect(rankOnPress({ ...two, selectedRank: 2 })).toBe(1);
     expect(rankOnPress({ rank: 1, ranks: [1, 2, 3], selectedRank: 2 })).toBe(3);
+  });
+});
+
+describe('a multi-rank chip’s accessible name', () => {
+  const facts = { ranks: [1, 2], shortWindow: 'Sat AM', rating: 5, eventType: 'SUNRISE' };
+
+  it('keeps the printed run together, then says a sunrise or sunset rating in words', () => {
+    expect(multiRankLabel(facts, 'Whitby', ['Pick 1, x', 'Pick 2, y']))
+      .toBe('Ask picks 1, 2, Whitby, Sat AM, Worth it, Standout: Pick 1, x; Pick 2, y');
+  });
+
+  it.each([
+    ['ASTRO', 'Sat night', 'Worth it'],
+    ['AURORA', 'Sat aurora', 'Worth it, Standout'],
+  ])('words a night’s 5 by its kind (%s)', (eventType, shortWindow, said) => {
+    expect(multiRankLabel({ ...facts, shortWindow, eventType }, 'Whitby', ['a', 'b']))
+      .toBe(`Ask picks 1, 2, Whitby, ${shortWindow}, ${said}: a; b`);
+  });
+
+  it('says no rating for an unrated pick', () => {
+    expect(multiRankLabel({ ...facts, rating: null }, 'Whitby', ['a', 'b'])).toBe('Ask picks 1, 2, Whitby, Sat AM: a; b');
   });
 });

@@ -8,7 +8,7 @@ import {
   PLANNER_BUFFERS, PLANNER_MAX, PLANNER_MIN, PLANNER_STEP, SCHEDULER_HREF, clampOffset, formatMinutes, replayPlanner,
 } from '../../../utils/runsTiming.js';
 
-const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 phone:px-3';
 const VIEW_W_FALLBACK = 420;
 const HEIGHT = 96;
 const LEFT = 6;
@@ -61,7 +61,7 @@ function PlannerControls({ offset, onOffsetChange, buffer, onBufferChange, ready
           value={offset}
           onChange={(event) => onOffsetChange(Number(event.target.value))}
           aria-valuetext={`${formatMinutes(offset)} before sunset`}
-          className="col-span-2 h-6 w-full cursor-pointer accent-on max-[639px]:h-11"
+          className="col-span-2 h-6 w-full cursor-pointer accent-on phone:h-11"
           data-testid="runs-planner-offset"
         />
       </div>
@@ -252,7 +252,7 @@ function PlannerSuggestion({ suggestion = null, offset, onOffsetChange, current,
       {suggestion != null && offset !== clampOffset(suggestion) && (
         <button
           type="button"
-          className="btn-secondary text-xs max-[639px]:min-h-11"
+          className="btn-secondary text-xs phone:min-h-11"
           onClick={() => onOffsetChange(clampOffset(suggestion))}
           data-testid="runs-planner-try"
         >
@@ -262,7 +262,7 @@ function PlannerSuggestion({ suggestion = null, offset, onOffsetChange, current,
       {offset !== current && (
         <button
           type="button"
-          className="cursor-pointer text-xs text-ink-2 underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+          className="cursor-pointer text-xs text-ink-2 underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus phone:min-h-11"
           onClick={() => onOffsetChange(current)}
           data-testid="runs-planner-reset"
         >
@@ -271,7 +271,7 @@ function PlannerSuggestion({ suggestion = null, offset, onOffsetChange, current,
       )}
       <a
         href={SCHEDULER_HREF}
-        className="btn-primary inline-flex items-center text-xs max-[639px]:min-h-11"
+        className="btn-primary inline-flex items-center text-xs phone:min-h-11"
         data-testid="runs-planner-scheduler"
       >
         Open in Scheduler

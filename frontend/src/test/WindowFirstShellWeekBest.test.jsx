@@ -83,7 +83,7 @@ const ctx = (heatStripCards, generatedAt = `${TODAY}T12:00:00`) => ({
     resetToDefault: vi.fn(),
   },
   ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' }, floorId: 'any', minRating: null, selectFloor: vi.fn(),
+    floor: { id: 'any', min: null, label: 'Any' }, floorId: 'any', minRating: null, selectFloor: vi.fn(),
   },
 });
 
@@ -151,11 +151,11 @@ describe('This week\'s bar: the week\'s best (screen-spec.md D3)', () => {
   it('shows the served Best bet in words, decoration aside, and names it fully', async () => {
     await renderShell([stripCard(), BEST]);
     const best = screen.getByTestId('this-week-best');
-    expect(best).toHaveTextContent('Mon 10 sunrise, Crimdon Beach 4★ stars ›, the week\'s best, opens the map');
-    // The accessible name STARTS with the visible words (WCAG 2.5.3), the stars spoken, and says what the button does.
+    expect(best).toHaveTextContent('Mon 10 sunrise, Crimdon Beach, Worth it ›, the week\'s best, opens the map');
+    // The accessible name STARTS with the visible words (WCAG 2.5.3), and says what the button does.
     expect(best).not.toHaveAttribute('aria-label');
     expect(best.getAttribute('data-testid')).toBe('this-week-best');
-    expect(best).toHaveAccessibleName(/^Mon 10 sunrise, Crimdon Beach 4 stars,? the week's best, opens the map$/);
+    expect(best).toHaveAccessibleName(/^Mon 10 sunrise, Crimdon Beach, Worth it,? the week's best, opens the map$/);
     // A sibling of the heading, never inside it.
     expect(screen.getByTestId('this-week-heading')).not.toContainElement(best);
     expect(screen.getByTestId('this-week-heading')).toHaveAccessibleName('This week');

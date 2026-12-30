@@ -121,7 +121,7 @@ public class OpenMeteoClient {
     static final int OPEN_METEO_MINUTE_LIMIT = 600;
 
     /** Open-Meteo's free-tier daily allowance, in weighted calls, logged beside each snow run's cost. */
-    static final int OPEN_METEO_DAILY_LIMIT = 10_000;
+    public static final int OPEN_METEO_DAILY_LIMIT = 10_000;
 
     /** Hourly variables per snow fetch point, for the weighted cost. */
     private static final int SNOW_STATE_VARIABLES = SNOW_STATE_PARAMS.split(",").length;
@@ -264,7 +264,8 @@ public class OpenMeteoClient {
     LongSupplier elapsedClockMs = System::currentTimeMillis;
 
     /** The cool-off rules: when one starts, extends and ends. Reads {@link #elapsedClockMs} lazily. */
-    private final OpenMeteoCoolOff coolOff = new OpenMeteoCoolOff(() -> elapsedClockMs.getAsLong());
+    private final OpenMeteoCoolOff coolOff =
+            new OpenMeteoCoolOff(() -> elapsedClockMs.getAsLong(), this::recordDailyLimit);
 
     /** The resilient chunk loop of the briefing and air-quality batches; reads the seam fields per run. */
     private final OpenMeteoChunkRunner chunkRunner = new OpenMeteoChunkRunner(coolOff, this::chunkPacing);
@@ -320,6 +321,10 @@ public class OpenMeteoClient {
         this.objectMapper = objectMapper;
         this.forecastRestClient = forecastRestClient;
         this.airQualityRestClient = airQualityRestClient;
+    }
+
+    private void recordDailyLimit() {
+        usage.recordDailyLimit();
     }
 
     /**

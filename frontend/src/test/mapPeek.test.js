@@ -6,7 +6,7 @@ import {
 /**
  * `utils/mapPeek.js`'s pure logic (map-mobile-sheet-plan.md §3 M2 task 3, §3 M3 task 4).
  * `otherWindow`'s four named cases: forward non-Poor, wrap, all-Poor fallback, night row.
- * `tideSummary`'s own named cases: High (no arrow), Mid rising/falling (arrow), the dimmed-count
+ * `tideSummary`'s own named cases: High (no arrow), Mid rising/falling (arrow), the off-count
  * clause at N > 0, and its absence at N = 0.
  */
 
@@ -153,12 +153,12 @@ describe('tideSummary (map-mobile-sheet-plan.md §3 M3 task 4)', () => {
     expect(tideSummary({ state: 'MID', direction: 'FALLING' }, 0)).toBe('Mid ↓');
   });
 
-  it('the dimmed-count clause appears only when N > 0', () => {
-    expect(tideSummary({ state: 'HIGH', direction: 'FALLING' }, 6)).toBe('High · 6 dim');
-    expect(tideSummary({ state: 'MID', direction: 'RISING' }, 6)).toBe('Mid ↑ · 6 dim');
+  it('the off-count clause appears only when N > 0', () => {
+    expect(tideSummary({ state: 'HIGH', direction: 'FALLING' }, 6)).toBe('High · 6 off');
+    expect(tideSummary({ state: 'MID', direction: 'RISING' }, 6)).toBe('Mid ↑ · 6 off');
   });
 
-  it('no chip at 0 — omitted entirely, never "· 0 dim"', () => {
+  it('no chip at 0 — omitted entirely, never "· 0 off"', () => {
     expect(tideSummary({ state: 'HIGH', direction: 'FALLING' }, 0)).toBe('High');
     expect(tideSummary({ state: 'HIGH', direction: 'FALLING' })).toBe('High');
   });

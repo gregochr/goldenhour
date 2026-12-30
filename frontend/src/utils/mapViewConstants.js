@@ -4,13 +4,10 @@
  */
 import { LOCATION_TYPE_META, DISPLAY_TYPES } from './locationTypes.js';
 
-/** No stood-down place labels: one frozen identity, so an empty answer never repaints the label pass. */
-export const NO_STOOD_PLACES = Object.freeze([]);
-
-/** The Heat view's key-slot line for a window where every place stood down (big-seas plan F3). */
-export const STOOD_DOWN_UNSCORED_LINE = 'Stood down by the weather — no place rated for this event';
+/** The Heat view's key-slot line for a window where the weather ruled every place out (big-seas plan F3). */
+export const STOOD_DOWN_UNSCORED_LINE = 'Ruled out by the weather — no place rated for this event';
 /** The same line when the window still has places nobody has looked at. */
-export const STOOD_DOWN_SOME_UNRATED_LINE = 'Some places stood down by the weather — none rated yet';
+export const STOOD_DOWN_SOME_UNRATED_LINE = 'Some places ruled out by the weather — none rated yet';
 /** Stable empty rows — the window panel's fallback while it is closed (map-landing-plan.md §3 L5). */
 export const EMPTY_ROWS = [];
 

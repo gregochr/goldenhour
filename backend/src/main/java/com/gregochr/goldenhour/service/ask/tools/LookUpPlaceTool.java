@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.ask.tools;
 
+import com.gregochr.goldenhour.service.ask.AskClock;
 import com.gregochr.goldenhour.service.ask.AskSnapshot;
 import com.gregochr.goldenhour.service.ask.AskToolResult;
 import com.gregochr.goldenhour.service.ask.AskToolSchemas;
@@ -43,7 +44,7 @@ import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.classify;
 import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.matchPlace;
 import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.matchingAreas;
 import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.placeWords;
-import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.statusReason;
+import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.addStatusReason;
 
 /**
  * The {@code look_up_place} tool: one named place's or named area's served rating, never a pick. Stateless
@@ -241,6 +242,7 @@ public final class LookUpPlaceTool {
         final List<PlaceInfo> all = new ArrayList<>();
         final List<PlaceStatus> statuses = new ArrayList<>();
         final List<AskSnapshot.Region> regions = new ArrayList<>();
+        final List<Boolean> ruledOut = new ArrayList<>();
         boolean anyDetail;
         int detailRows;
     }
@@ -307,16 +309,14 @@ public final class LookUpPlaceTool {
         rows.all.add(placeInfo(entry.getKey(), row, status, entry.getValue().matchedAlias, detail, nearestTide));
         rows.statuses.add(status);
         rows.regions.add(row.region());
+        rows.ruledOut.add(row.slot().ruledOutByWeather());
     }
 
     /** Each status's reason, once, over the rows that survive the cap. */
     private static Map<String, String> statusReasons(Rows rows, int rowCap) {
         Map<String, String> reasons = new LinkedHashMap<>();
         for (int i = 0; i < Math.min(rows.all.size(), rowCap); i++) {
-            String reason = statusReason(rows.statuses.get(i), rows.regions.get(i));
-            if (reason != null) {
-                reasons.putIfAbsent(rows.statuses.get(i).name(), reason);
-            }
+            addStatusReason(reasons, rows.statuses.get(i), rows.regions.get(i), rows.ruledOut.get(i));
         }
         return reasons;
     }
@@ -485,6 +485,6 @@ public final class LookUpPlaceTool {
                 ctx.dayWord(row.window().date()), row.window().targetType().name().toLowerCase(Locale.ROOT),
                 rating, s.verdict() == null ? null : s.verdict().name(), cap(s.headline(), HEADLINE_CAP),
                 s.tideState(), s.coastal() ? s.tideGood() : null, s.tideFitPhrase(), status.name(),
-                matchedAlias, detail, nearestTide);
+                matchedAlias, detail, nearestTide, AskClock.londonHHmm(s.solarEventTime()));
     }
 }

@@ -8,8 +8,6 @@ import {
   placeLabelPass,
   BADGE_OVERHANG_X, BADGE_OVERHANG_Y, chipBoxWithinBadgedBox, hasRatedBadge, withBadgeOverhang,
   verdictWord, WORTH_IT_THRESHOLD, MAYBE_THRESHOLD,
-  standDownRegionItems, withStandDownLabels,
-  STOOD_PLACE_LABEL_MIN_ZOOM, stoodPlaceCandidates,
 } from '../utils/mapLabels.js';
 import { MAP_NUDGES, mapDxOffsets, placeWithNudges } from '../utils/labelPlacement.js';
 import { withoutBigSeasDuplicates } from '../utils/bigSeasChips.js';
@@ -84,6 +82,13 @@ describe('mapLabels — hottestRegion', () => {
 
   it('returns null for an empty catalogue', () => {
     expect(hottestRegion([])).toBeNull();
+  });
+
+  it('highlights no region when none holds a rating, as on a window that is all ruled out', () => {
+    const spots = [spot('a', 'North', null), spot('b', 'South', null)];
+    expect(hottestRegion(spots)).toBeNull();
+    expect(regionLabelItems(spots.map((s) => ({ ...s, lat: 55, lng: -2 })), () => [10, 10], 8).map((i) => i.hot))
+      .toEqual([false, false]);
   });
 });
 
@@ -695,145 +700,6 @@ describe('hasRatedBadge', () => {
   });
 });
 
-describe('mapLabels — the stood-down region labels (big-seas plan F3)', () => {
-  const project = (s) => [s.lng * 10, s.lat * 10];
-  const region = (rid, cause, ...pts) => ({
-    rid, cause, points: pts.map(([lat, lng]) => ({ lat, lng, rid })),
-  });
-
-  it('sits at the centroid of the region\'s STOOD places, under the ordinary label\'s key', () => {
-    const items = standDownRegionItems([region('North', 'rain', [54, 2], [56, 4])], project, 9);
-    expect(items).toEqual([{
-      key: 'region:North', rid: 'North', x: 30, y: 550, hot: false, standDown: 'rain',
-    }]);
-  });
-
-  it('shares the regions tier zoom gate: nothing at or above 11.2', () => {
-    const r = [region('North', 'rain', [54, 2])];
-    expect(standDownRegionItems(r, project, REGION_LABEL_MAX_ZOOM - 0.01)).toHaveLength(1);
-    expect(standDownRegionItems(r, project, REGION_LABEL_MAX_ZOOM)).toEqual([]);
-  });
-
-  it('tolerates no regions and skips a region with an unprojectable centroid', () => {
-    expect(standDownRegionItems(undefined, project, 9)).toEqual([]);
-    expect(standDownRegionItems([region('North', 'rain', [NaN, 2])], project, 9)).toEqual([]);
-  });
-
-  it('REPLACES the region\'s ordinary label and leaves the others alone', () => {
-    const ordinary = regionLabelItems(
-      [spot('a', 'North', 4), spot('b', 'South', 3)].map((s, i) => ({ ...s, lat: 50 + i, lng: 1 })),
-      project,
-      9,
-    );
-    const stood = standDownRegionItems([region('North', 'cloud', [54, 2])], project, 9);
-    const merged = withStandDownLabels(ordinary, stood);
-    expect(merged.map((m) => m.key).sort()).toEqual(['region:North', 'region:South']);
-    expect(merged.find((m) => m.key === 'region:North').standDown).toBe('cloud');
-    expect(merged.find((m) => m.key === 'region:South').standDown).toBeUndefined();
-  });
-
-  it('substitutes IN PLACE by key, so the region order (and the pass\'s priority) is unchanged', () => {
-    const ordinary = [{ key: 'region:A' }, { key: 'region:B' }, { key: 'region:C' }];
-    const stood = [{ key: 'region:B', standDown: 'rain' }, { key: 'region:Z', standDown: 'visibility' }];
-    const merged = withStandDownLabels(ordinary, stood);
-    expect(merged.map((m) => m.key)).toEqual(['region:A', 'region:B', 'region:C', 'region:Z']);
-    expect(merged[1].standDown).toBe('rain');
-  });
-
-  it('adds the label for a region with no ordinary one (every place stood down)', () => {
-    const merged = withStandDownLabels([], standDownRegionItems([region('North', 'visibility', [54, 2])], project, 9));
-    expect(merged).toHaveLength(1);
-  });
-
-  it('returns the ordinary list untouched when nothing stood down', () => {
-    const ordinary = [{ key: 'region:South' }];
-    expect(withStandDownLabels(ordinary, [])).toBe(ordinary);
-  });
-});
-
-describe('stood-down place labels (stood-down-place-labels-plan.md)', () => {
-  const place = (key, name, over = {}) => ({
-    key, name, lat: 55, lng: -1.5, reason: 'HIGH_CLOUD', driveMinutes: null, ...over,
-  });
-  const ALL_IN_VIEW = { contains: () => true };
-
-  it('starts at exactly the zoom the region stand-down labels stop at', () => {
-    expect(STOOD_PLACE_LABEL_MIN_ZOOM).toBe(REGION_LABEL_MAX_ZOOM);
-    const project = () => [10, 10];
-    const regions = [{ rid: 'North', cause: 'rain', points: [{ lat: 55, lng: -1.5, rid: 'North' }] }];
-    const stood = [place('#1', 'A')];
-    const args = (zoom) => ({ stoodPlaces: stood, zoom, bounds: ALL_IN_VIEW, budgetLeft: 5 });
-
-    expect(standDownRegionItems(regions, project, 11.19)).toHaveLength(1);
-    expect(stoodPlaceCandidates(args(11.19))).toHaveLength(0);
-    expect(standDownRegionItems(regions, project, 11.2)).toHaveLength(0);
-    expect(stoodPlaceCandidates(args(11.2))).toHaveLength(1);
-  });
-
-  it('keeps only places inside the (unpadded) bounds', () => {
-    const inside = place('#1', 'In');
-    const outside = place('#2', 'Out', { lat: 60 });
-    const bounds = { contains: ([lat]) => lat < 58 };
-    const result = stoodPlaceCandidates({
-      stoodPlaces: [inside, outside], zoom: 12, bounds, budgetLeft: 9,
-    });
-    expect(result.map((p) => p.name)).toEqual(['In']);
-  });
-
-  it('drops a place that already has a chip, by join key: an id point and a name point', () => {
-    const result = stoodPlaceCandidates({
-      stoodPlaces: [place('#1', 'Same'), place('@Same', 'Same'), place('#2', 'Same')],
-      zoom: 12,
-      bounds: ALL_IN_VIEW,
-      takenKeys: new Set(['#1', '@Same']),
-      budgetLeft: 9,
-    });
-    // Two places that share a display name are told apart by key, not name.
-    expect(result.map((p) => p.key)).toEqual(['#2']);
-  });
-
-  it('keeps the selected place first and outside the budget', () => {
-    const result = stoodPlaceCandidates({
-      stoodPlaces: [place('#1', 'A'), place('#2', 'B'), place('#3', 'C')],
-      zoom: 12,
-      bounds: ALL_IN_VIEW,
-      budgetLeft: 1,
-      selectedName: 'C',
-    });
-    expect(result.map((p) => p.name)).toEqual(['C', 'A']);
-  });
-
-  it('keeps the selected place at any zoom and outside the bounds, but still de-duplicated', () => {
-    const stoodPlaces = [place('#1', 'A'), place('#2', 'B')];
-    const none = { contains: () => false };
-    const args = { stoodPlaces, bounds: none, budgetLeft: 0, selectedName: 'B' };
-    expect(stoodPlaceCandidates({ ...args, zoom: 10 }).map((p) => p.name)).toEqual(['B']);
-    expect(stoodPlaceCandidates({ ...args, zoom: 12 }).map((p) => p.name)).toEqual(['B']);
-    expect(stoodPlaceCandidates({ ...args, zoom: 10, takenKeys: new Set(['#2']) })).toEqual([]);
-  });
-
-  it('takes at most budgetLeft, none at 0, in the order given (drive time, then name, set by the caller)', () => {
-    const stoodPlaces = [place('#1', 'A'), place('#2', 'B'), place('#3', 'C')];
-    const base = { stoodPlaces, zoom: 12, bounds: ALL_IN_VIEW };
-    expect(stoodPlaceCandidates({ ...base, budgetLeft: 0 })).toEqual([]);
-    expect(stoodPlaceCandidates({ ...base, budgetLeft: -3 })).toEqual([]);
-    expect(stoodPlaceCandidates({ ...base, budgetLeft: 1 }).map((p) => p.name)).toEqual(['A']);
-  });
-
-  it('offers a place inside a picked-out warning once, outside the budget, and spends the budget on the others', () => {
-    const stoodPlaces = [place('#1', 'A'), place('#2', 'B'), place('#3', 'C')];
-    const result = stoodPlaceCandidates({
-      stoodPlaces, zoom: 12, bounds: ALL_IN_VIEW, budgetLeft: 1, warnNames: new Set(['A']),
-    });
-    expect(result.map((p) => p.name)).toEqual(['A', 'B']);
-  });
-
-  it('tolerates no places and no bounds', () => {
-    expect(stoodPlaceCandidates({ stoodPlaces: null, zoom: 12, budgetLeft: 3 })).toEqual([]);
-    expect(stoodPlaceCandidates({ stoodPlaces: [place('#1', 'A')], zoom: 12, budgetLeft: 3 })).toHaveLength(1);
-  });
-});
-
 describe('mapLabels — the places inside a picked-out warning (weather-warnings-plan.md section 16.6)', () => {
   const warnSpot = (name, rid, rating) => ({ ...spot(name, rid, rating), warnIn: true });
 
@@ -873,40 +739,5 @@ describe('mapLabels — the places inside a picked-out warning (weather-warnings
       spots: [warnSpot('Covered', 'C', 4), spot('Sel', 'B', 1), pick], zoom: 13, selectedName: 'Sel',
     }).map((s) => s.name);
     expect(names.slice(0, 3)).toEqual(['Pick', 'Sel', 'Covered']);
-  });
-
-  describe('stood places', () => {
-    const stood = (key, name, over = {}) => ({
-      key, name, lat: 55, lng: -1.5, reason: 'HIGH_CLOUD', driveMinutes: null, ...over,
-    });
-    const IN_VIEW = { contains: () => true };
-
-    it('offers the covered ones outside the budget, ahead of the budgeted rest', () => {
-      const result = stoodPlaceCandidates({
-        stoodPlaces: [stood('#1', 'A'), stood('#2', 'B'), stood('#3', 'Wet'), stood('#4', 'Wet too')],
-        zoom: 12,
-        bounds: IN_VIEW,
-        budgetLeft: 1,
-        warnNames: new Set(['Wet', 'Wet too']),
-      });
-      expect(result.map((p) => p.name)).toEqual(['Wet', 'Wet too', 'A']);
-    });
-
-    it('still holds the zoom gate and the in-view test for a covered one', () => {
-      const wet = stood('#3', 'Wet');
-      expect(stoodPlaceCandidates({
-        stoodPlaces: [wet], zoom: 11.19, bounds: IN_VIEW, budgetLeft: 0, warnNames: new Set(['Wet']),
-      })).toEqual([]);
-      expect(stoodPlaceCandidates({
-        stoodPlaces: [wet], zoom: 12, bounds: { contains: () => false }, budgetLeft: 0, warnNames: new Set(['Wet']),
-      })).toEqual([]);
-    });
-
-    it('is the same as ever with no lens', () => {
-      const result = stoodPlaceCandidates({
-        stoodPlaces: [stood('#1', 'A'), stood('#2', 'B')], zoom: 12, bounds: IN_VIEW, budgetLeft: 1,
-      });
-      expect(result.map((p) => p.name)).toEqual(['A']);
-    });
   });
 });

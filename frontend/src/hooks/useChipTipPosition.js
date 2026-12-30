@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 /**
- * The tooltip's own CSS `max-width` (`.wf-maplab-tip` in index.css) — the fallback used to clamp
+ * The tooltip's own CSS `max-width` (`.wf-maplab-tip` in map.css) — the fallback used to clamp
  * its position before the node has rendered once and so cannot yet report a real
  * {@code offsetWidth}.
  */

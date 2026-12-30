@@ -132,8 +132,9 @@ Read these before re-proposing any of them.
   it saves little and risks the calibration. The trend `event` slots in the user message look like
   duplicates but are not: the labels and the mist and clearing rules read them. Only three safe user-message
   trims remain, worth ~25 tokens a request or **~$1/month**. The owner chose to build them anyway
-  (`sky-user-message-trim-plan.md`). Dropping the `headline` output field would save ~6% more, but Ask
-  would have to switch to reading `summary`. Not done. Re-measure the answer-versus-thinking split with
+  (`sky-user-message-trim-plan.md`). Dropping the `headline` output field was built
+  (PR #2355) and **dropped by the owner on 2026-12-27**: the ~6% (~$5 a month) was a Sonnet 5.5 figure, worth roughly
+  30p a month on Haiku 5.5 (thinking) (`model-registry-plan.md` Phase 5). Re-measure the answer-versus-thinking split with
   `scripts/measurements/output-token-split/` before revisiting.
 - **The overnight run does far-term only: REJECTED (2026-11-04).** Measured with `short-term-looks.sql`
   (production, 45 days). The overnight's T+1 look replaces the far-term rating, and it moves it a lot:
@@ -205,6 +206,10 @@ before. Query: `overnight-and-ask-daily.sql` (production, 40 days, UTC days).
     so the cache saves little, and cost per day hardly fell ($0.68–1.02).
   - Next: decide whether the evening needs a full Ask precompute (or only the answers about tomorrow),
     and find out why the cache prefix is written fresh on most calls. Not started.
+  - **Closed (noted 2026-12-27).** The cause was measured on 3 November (`ask-ready-cost-plan.md` §2): the shared
+    prompt was under Haiku 4.5's 4,096-token minimum, so it was never cached. Ready answers have run on Haiku 5.5
+    since December, where the comparison read almost all input from the cache and 23 answers cost $0.0109 against
+    $0.2576. Whether to keep buying them at all is `ask-follow-ups-plan.md` §4.
 
 ## Whole-day render horizon (2026-11-10, `whole-day-horizon-plan.md` P1)
 
@@ -282,6 +287,11 @@ Cullercoats 2★ and stood the Angel and Penshaw down (62 and 66%); the owner sa
 T+1 run had said 3★. At 50% all four would have been stood down. Sunsets in the band had no 4★+ at all (0 of
 1,802), so a sunset-only 50% line is the one variant worth re-proposing, with its own pre-registered check that
 counts 3★ as harm.
+
+**Reconsidered on Haiku 5.5 (2026-12-29).** The 60% line now saves only about $1/30 days (estimated), so cost is no longer
+its reason. Moving it back alone is not recommended: the prompt caps the same skies at 1-2★ (`[BLOCKED]`, since
+2026-11-27). Rating every place, today to T+3, is estimated at $20–25/30 days extra; today and tomorrow only, about $12.
+Whether the cloud is really there is `near-term-60-line-check.sql`; plan: `near-term-cloud-line-plan.md`.
 
 ## Cost per call and shared cells (2026-11-15, production, 30 days)
 

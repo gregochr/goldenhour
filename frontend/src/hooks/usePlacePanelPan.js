@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { placePanelPan, placePanelWidth } from '../utils/mapCallout.js';
 import { controlObstacles } from '../utils/placePanelObstacles.js';
 import { usePlacePan } from './usePlacePan.js';
+import { matchesNow } from './useMediaQuery.js';
+import { BOOK_QUERY } from '../utils/phoneLayout.js';
 
 /** How long after a stacked panel returns to the map's edge the dock's resize is given to settle before the pan, ms. */
 const DOCK_SETTLE_MS = 300;
@@ -26,7 +28,7 @@ export function usePlacePanelPan(map, {
   const offsetFor = ({ container, size, point: at }) => {
     // Stacked over Ask, the panel is not over the map at all: the clear area is the whole map, and the controls rest
     // where they always do.
-    const panelWidth = stacked ? 0 : placePanelWidth(size.x);
+    const panelWidth = stacked ? 0 : placePanelWidth(size.x, matchesNow(BOOK_QUERY));
     return placePanelPan({
       point: at, size, panelWidth, obstacles: controlObstacles(container, size, panelWidth),
     });

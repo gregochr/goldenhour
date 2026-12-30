@@ -1,6 +1,6 @@
 /**
  * Reads the one-time token of an emailed link (verification, password reset) from the page's URL
- * and removes it from the address bar: once when the page loads, and again for a link pasted into the same tab.
+ * and removes it from the address bar: once when the page loads, and again for a link opened in a tab already on its page.
  *
  * <p>The token is a credential. Left in the address it rides in every `Referer` the page sends and
  * in browser history, so it is lifted into memory before React renders and the address is rewritten
@@ -12,32 +12,12 @@
  * relies on that).
  */
 
+import splitLinkPair from './linkPair.js';
+
 /** The newest token read, kept for the life of the page; `undefined` until first read. */
 let memo;
 
 const PAIR = 'token=';
-
-/**
- * Finds `token=` pairs in a `&`-separated string.
- *
- * @param {string} raw a query or fragment body, without its leading `?` or `#`
- * @returns {{found: boolean, value: string|null, rest: string}} whether a pair was present, the
- *     decoded value of the first (null when empty) and the text with every such pair removed
- */
-function splitToken(raw) {
-  const parts = raw.split('&');
-  const index = parts.findIndex((p) => p.startsWith(PAIR));
-  if (index === -1) {
-    return { found: false, value: null, rest: raw };
-  }
-  let value = parts[index].slice(PAIR.length);
-  try {
-    value = decodeURIComponent(value.replace(/\+/g, ' '));
-  } catch {
-    // A malformed escape: keep the raw text rather than lose the token.
-  }
-  return { found: true, value: value || null, rest: parts.filter((p) => !p.startsWith(PAIR)).join('&') };
-}
 
 /**
  * Returns the link token, reading and stripping it from the URL on the first call only.
@@ -56,7 +36,7 @@ export function takeLinkToken() {
 }
 
 /**
- * Reads and strips a token that arrived after the page loaded: a second emailed link pasted into the same tab
+ * Reads and strips a token that arrived after the page loaded: an emailed link opened in a tab already on its path
  * changes only the fragment, so no load reads it. A URL with no token leaves the remembered one alone.
  *
  * @returns {string|null} the new token, or null when the URL carried none
@@ -69,11 +49,14 @@ export function takeNewLinkToken() {
   return token;
 }
 
+/** A `+` in a token pair is a space, as in a query string. */
+const plusAsSpace = (value) => value.replace(/\+/g, ' ');
+
 /** The token in the address, which is rewritten without it. */
 function liftToken() {
   const { pathname, search, hash } = window.location;
-  const fromHash = splitToken(hash.slice(1));
-  const fromQuery = splitToken(search.slice(1));
+  const fromHash = splitLinkPair(hash.slice(1), PAIR, plusAsSpace);
+  const fromQuery = splitLinkPair(search.slice(1), PAIR, plusAsSpace);
   const token = fromHash.value || fromQuery.value || null;
 
   if (fromHash.found || fromQuery.found) {

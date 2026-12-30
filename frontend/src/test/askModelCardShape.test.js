@@ -21,7 +21,7 @@ describe('buildPickCards — the fields of a card', () => {
 
     expect(Object.keys(card)).toEqual([
       ...LEAD, 'rating', 'verdict', 'verdictLabel', 'eventTime', 'eventInstant', 'summary', 'dayWord',
-      'shortWindow', 'driveMinutes', 'driveLabel', 'tide', 'label',
+      'shortWindow', 'driveMinutes', 'driveLabel', 'walkMinutes', 'tide', 'label',
     ]);
   });
 
@@ -31,7 +31,7 @@ describe('buildPickCards — the fields of a card', () => {
     expect(Object.keys(card)).toEqual([
       ...LEAD, 'rating', 'verdict', 'verdictLabel', 'night', 'kind', 'nightWord', 'astroStars', 'auroraStars',
       'nightStart', 'nightEnd', 'nightWindow', 'bortle', 'moon', 'clearSky', 'eventTime', 'eventInstant',
-      'summary', 'dayWord', 'shortWindow', 'driveMinutes', 'driveLabel', 'tide', 'label',
+      'summary', 'dayWord', 'shortWindow', 'driveMinutes', 'driveLabel', 'walkMinutes', 'tide', 'label',
     ]);
   });
 

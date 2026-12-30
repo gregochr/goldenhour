@@ -25,6 +25,9 @@ const EVENT = {
 };
 const NEXT = { ...EVENT, id: `solar:${DATE}:SUNRISE`, eventType: 'SUNRISE', label: 'Sunrise', time: '04:30' };
 /** `latLngToContainerPoint` below puts this at (130, 40): clear of any sheet that leaves 66px above it. */
+import { createCardMemory } from '../utils/cardMemory.js';
+import { CardMemoryContext } from '../context/CardMemoryContext.js';
+
 const LOCATION = {
   id: 7, name: 'Bamburgh', lat: 55.6, lon: -1.7, regionName: 'North East', locationType: ['SEASCAPE'],
 };
@@ -202,6 +205,57 @@ describe('the two views', () => {
     drag(screen.getByTestId('map-callout-head'), 500, 400);
     enter(grabber());
     expect(sheet()).toHaveAttribute('data-view', 'first');
+  });
+
+  it('keeps a why that the sky words make necessary in the first view, once, through both views', async () => {
+    await mount({
+      rating: 2,
+      userRole: 'PRO_USER',
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: DATE, targetType: 'SUNSET', summary: 'Low cloud hides it.', goldenHourPotential: 90,
+      }]),
+    });
+    const why = () => screen.getByTestId('map-callout-reason');
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+    expect(why()).toHaveTextContent('Low cloud hides it.');
+    fireEvent.click(more());
+    expect(rest()).not.toContainElement(why());
+    expect(screen.getAllByTestId('map-callout-reason')).toHaveLength(1);
+  });
+
+  it('prints the Pro words in the first view, once, through both views', async () => {
+    await mount({
+      userRole: 'PRO_USER',
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: DATE, targetType: 'SUNSET', goldenHourPotential: 90,
+      }]),
+    });
+    const words = () => screen.getByTestId('map-callout-scores');
+    expect(words()).toHaveTextContent('Golden Hour Strong');
+    fireEvent.click(more());
+    expect(rest()).not.toContainElement(words());
+    expect(screen.getAllByTestId('map-callout-scores')).toHaveLength(1);
+  });
+
+  it('lets only the running text of the first view fade where it is cut', async () => {
+    await mount({
+      rating: 2,
+      userRole: 'PRO_USER',
+      scoreIndex: buildScoreIndex([{
+        locationName: 'Bamburgh', date: DATE, targetType: 'SUNSET', summary: 'Low cloud hides it.', goldenHourPotential: 90,
+      }]),
+    });
+    const prose = [...document.querySelectorAll('.wf-psheet-first [data-cut-prose]')];
+    expect(prose.map((node) => node.textContent)).toEqual(['Golden Hour Strong', 'Low cloud hides it.']);
+    expect(screen.getByTestId('map-callout-verdict').closest('[data-cut-prose]')).toBeNull();
+  });
+
+  it('keeps a Lite reader\'s Pro door out of the first view', async () => {
+    await mount({ userRole: 'LITE_USER' });
+    const door = () => screen.queryByTestId('map-callout-scores-door');
+    expect(door()).toBeNull();
+    fireEvent.click(more());
+    expect(rest()).toContainElement(door());
   });
 
   it('moves focus from inside the rest to the grabber when it collapses', async () => {
@@ -462,5 +516,72 @@ describe('the marker stays above the sheet', () => {
     const view = await mount({ onSheetHeight });
     view.unmount();
     expect(onSheetHeight).toHaveBeenLastCalledWith(0);
+  });
+});
+
+describe('one tree in both views (getting-there-placement-plan.md §3)', () => {
+  const scroller = () => screen.getByTestId('map-sheet-scroll');
+  const action = () => screen.getByTestId('map-callout-go').parentElement;
+
+  it('keeps the toggle and the action as the same nodes when it opens and closes, the action outside the scroller', async () => {
+    await mount();
+    const toggle = more();
+    const row = action();
+    const wrapper = scroller();
+    for (const view of ['full', 'first']) {
+      toggle.focus();
+      fireEvent.click(toggle);
+      expect(sheet()).toHaveAttribute('data-view', view);
+      expect(more()).toBe(toggle);
+      expect(action()).toBe(row);
+      expect(scroller()).toBe(wrapper);
+      expect(toggle).toHaveFocus();
+      expect(scroller()).not.toContainElement(row);
+      expect(scroller()).toContainElement(toggle);
+    }
+  });
+
+  it('orders the full view: first view, toggle, rest, then the action', async () => {
+    await mount();
+    fireEvent.click(more());
+    const order = [screen.getByTestId('map-callout-window-row'), more(), rest(), action()];
+    order.slice(1).forEach((node, i) => {
+      expect(order[i].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  it('keeps the same order on a past window, the rating block above the toggle and "Zoom to it" last', async () => {
+    await mount({ event: { ...EVENT, past: true } });
+    fireEvent.click(more());
+    const zoom = screen.getByTestId('map-callout-zoom');
+    expect(scroller()).not.toContainElement(zoom);
+    expect(rest().compareDocumentPosition(zoom) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens at the top: an old offset on the scroller or the body is dropped', async () => {
+    await mount();
+    scroller().scrollTop = 40;
+    screen.getByTestId('map-sheet-body').scrollTop = 40;
+    fireEvent.click(more());
+    expect(scroller().scrollTop).toBe(0);
+    expect(screen.getByTestId('map-sheet-body').scrollTop).toBe(0);
+    scroller().scrollTop = 40;
+    fireEvent.click(more());
+    fireEvent.click(more());
+    expect(scroller().scrollTop).toBe(0);
+  });
+});
+
+describe('the scroll a sheet remembers for the card that replaces it', () => {
+  it('is the body’s own, never that of a box inside it that scrolls sideways', async () => {
+    const memory = createCardMemory();
+    const write = vi.spyOn(memory, 'write');
+    await act(async () => { render(<CardMemoryContext.Provider value={memory}>{element()}</CardMemoryContext.Provider>); });
+    write.mockClear();
+    fireEvent.scroll(screen.getByTestId('map-sheet-scroll'), { target: { scrollTop: 40 } });
+    expect(write).toHaveBeenLastCalledWith(expect.anything(), { scroll: 40 });
+    write.mockClear();
+    fireEvent.scroll(screen.getByTestId('map-sheet-scroll').querySelector('[data-testid="map-callout-window"]').parentElement);
+    expect(write).not.toHaveBeenCalled();
   });
 });

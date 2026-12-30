@@ -1,6 +1,7 @@
 import { formatTime, getEventTime } from './briefingDisplay.js';
 import { eventWord } from './windowFirstCards.js';
 import { eventName } from './dayNames.js';
+import { formatDate } from './intlFormat.js';
 
 /**
  * The heat strip's thumbnail descriptors — one per rendered solar window, in the payload's own
@@ -36,8 +37,7 @@ import { eventName } from './dayNames.js';
  * defect a second spelling produces.
  */
 export function calDow(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { weekday: 'short', timeZone: 'UTC' });
 }
 
 /**
@@ -102,15 +102,15 @@ function verdictFields(card, away) {
     // records why at length. So the mark cannot move when the reader touches the reach tier or
     // the rating floor, which would be a quality control silently relabelling the forecast.
     bestRating: card.bestRating ?? null,
-    // The served mean of the region whose verdict WORD this card wears, for the face's quiet
-    // `3.5★` beside it (plan-card-verdict-honesty-plan.md H1). Folded from the card — which
-    // already selected the region in the projector's order and re-pointed it when away — never
-    // re-picked here, so the word and the figure cannot name two regions. Null is silence.
-    topMeanRating: card.topMeanRating ?? null,
-    // The part of that mean the card may PRINT: null unless the top region is verdict-eligible
-    // (review F1) — a triage-fallback word has no mean behind it, and the face, the spoken
-    // sentence and the H2 "beyond the tier" line all read THIS, never `topMeanRating`.
+    // The served mean of the region whose verdict WORD this card wears, and null unless that region is
+    // verdict-eligible (review F1): a triage-fallback word has no mean behind it, so the face and the spoken sentence
+    // say nothing of its strength. Folded from the card, which already selected the region in the projector's order
+    // and re-pointed it when away, never re-picked here. Never printed.
     verdictMean: card.verdictMean ?? null,
+    // The served "k of n places worth it" of the same record.
+    worthItCount: card.worthItCount ?? null,
+    placeCount: card.placeCount ?? null,
+    countRegion: card.countRegion ?? null,
     // Why the window was not scored (H4, unscored-reason-card-plan.md): the face prints the reason's short word
     // where the mean would sit. Folded from the card, never re-derived. Away cells print no note.
     blankedReason: away ? null : (card.blankedReason ?? null),
@@ -141,7 +141,7 @@ function pickFields(card, away) {
     // a false claim about that region. `buildWindowCards` already withholds the whole pick when an
     // away origin has scoped its region out, so this is null in exactly the cases the kind is.
     pickRegion: card.pick?.regionName ?? null,
-    // The pick's PLACE, folded for the This week bar's "best Fri sunrise, Crimdon Beach 4★" (screen-spec D3): the
+    // The pick's PLACE, folded for the This week bar's "best Fri sunrise, Crimdon Beach, Worth it" (screen-spec D3): the
     // served location, and the rating of that place's own slot, never the card's `bestRating` and never a lookup in
     // the detail index. Null when the pick names no place or its slot carries no rating.
     pickLocationId: card.pick?.locationId ?? null,
