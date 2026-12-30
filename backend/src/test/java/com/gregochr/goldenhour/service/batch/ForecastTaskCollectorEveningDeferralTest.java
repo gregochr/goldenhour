@@ -58,6 +58,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -111,7 +112,9 @@ class ForecastTaskCollectorEveningDeferralTest {
                 0.5, 0, CLOCK,
                 new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL"),
                 new com.gregochr.goldenhour.service.RecentForecastCache(),
-                new com.gregochr.goldenhour.service.RecentCloudCache());
+                new com.gregochr.goldenhour.service.RecentCloudCache(),
+                new com.gregochr.goldenhour.service.RecentAirQualityCache(CLOCK,
+                        org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));
     }
 
     @Test
@@ -129,7 +132,7 @@ class ForecastTaskCollectorEveningDeferralTest {
         assertThat(row.detail()).isEqualTo("tonight's evening refresh re-rates it");
         assertThat(row.locationId()).isEqualTo(42L);
         assertThat(row.daysAhead()).isEqualTo(1);
-        verify(openMeteoService).prefetchWeatherBatchResilient(any(), any());
+        verify(openMeteoService).prefetchWeatherBatchResilient(any(), eq(Map.of()), any());
         CollectorTriageStubs.triageOf(verify(forecastService), loc, TOMORROW, TargetType.SUNRISE,
                 EvaluationModel.SONNET);
         verify(forecastService, never()).persistPendingEvaluation(preEval);
@@ -319,7 +322,9 @@ class ForecastTaskCollectorEveningDeferralTest {
                 0.5, 0, springClock,
                 new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL"),
                 new com.gregochr.goldenhour.service.RecentForecastCache(),
-                new com.gregochr.goldenhour.service.RecentCloudCache());
+                new com.gregochr.goldenhour.service.RecentCloudCache(),
+                new com.gregochr.goldenhour.service.RecentAirQualityCache(springClock,
+                        org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));
         LocationEntity wood = location();
         wood.setLocationType(Set.of(com.gregochr.goldenhour.entity.LocationType.WOODLAND,
                 com.gregochr.goldenhour.entity.LocationType.BLUEBELL));
@@ -385,7 +390,7 @@ class ForecastTaskCollectorEveningDeferralTest {
         when(freshnessResolver.maxAgeFor(ForecastStability.UNSETTLED)).thenReturn(Duration.ofHours(6));
         when(briefingEvaluationService.hasFreshEvaluation(
                 CacheKeyFactory.build(REGION, date, type), Duration.ofHours(6))).thenReturn(false);
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any()))
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any()))
                 .thenReturn(Map.of(OpenMeteoService.coordKey(loc.getLat(), loc.getLon()),
                         new WeatherExtractionResult(null, new OpenMeteoForecastResponse(),
                                 new OpenMeteoAirQualityResponse())));

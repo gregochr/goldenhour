@@ -231,7 +231,7 @@ class OpenMeteoServiceStepOrderTest {
                 notNull())).thenReturn(airQualities);
         Consumer<PrefetchCall> sink = mock(Consumer.class);
 
-        Map<String, WeatherExtractionResult> cache = service.prefetchWeatherBatchResilient(coords, sink);
+        Map<String, WeatherExtractionResult> cache = service.prefetchWeatherBatchResilient(coords, Map.of(), sink);
 
         assertThat(cache).containsOnlyKeys("55.0,-1.5");
         assertThat(cache.get("55.0,-1.5").forecastResponse()).isSameAs(first);
@@ -255,7 +255,7 @@ class OpenMeteoServiceStepOrderTest {
     void prefetchWeatherBatchResilient_emptyMakesNoCall() {
         List<PrefetchCall> calls = new ArrayList<>();
 
-        assertThat(service.prefetchWeatherBatchResilient(List.of(), calls::add)).isEmpty();
+        assertThat(service.prefetchWeatherBatchResilient(List.of(), Map.of(), calls::add)).isEmpty();
 
         assertThat(calls).isEmpty();
         verifyNoMoreInteractions(client, jobRunService);
@@ -272,7 +272,7 @@ class OpenMeteoServiceStepOrderTest {
                 notNull())).thenThrow(failure);
         List<PrefetchCall> calls = new ArrayList<>();
 
-        assertThat(service.prefetchWeatherBatchResilient(coords, calls::add)).isEmpty();
+        assertThat(service.prefetchWeatherBatchResilient(coords, Map.of(), calls::add)).isEmpty();
 
         ArgumentCaptor<Consumer<PrefetchCall>> forecastSink = ArgumentCaptor.forClass(Consumer.class);
         InOrder order = inOrder(client);
@@ -301,7 +301,8 @@ class OpenMeteoServiceStepOrderTest {
                 .thenThrow(new IllegalStateException("limit 429 reached"));
         List<PrefetchCall> calls = new ArrayList<>();
 
-        Map<String, WeatherExtractionResult> cache = service.prefetchWeatherBatchResilient(coords, calls::add);
+        Map<String, WeatherExtractionResult> cache = service.prefetchWeatherBatchResilient(coords, Map.of(),
+                calls::add);
 
         assertThat(cache).containsOnlyKeys("55.0,-1.5", "54.0,-2.0");
         assertThat(cache.get("54.0,-2.0").forecastResponse()).isSameAs(second);

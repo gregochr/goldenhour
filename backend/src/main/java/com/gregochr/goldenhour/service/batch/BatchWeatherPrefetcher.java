@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.InversionProfile;
+import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
@@ -11,6 +12,7 @@ import com.gregochr.goldenhour.service.DirectionalSamplingGeometry;
 import com.gregochr.goldenhour.service.OpenMeteoResponseParser;
 import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
+import com.gregochr.goldenhour.service.RecentAirQualityCache;
 import com.gregochr.goldenhour.service.RecentCloudCache;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
@@ -18,9 +20,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
@@ -48,6 +52,7 @@ public final class BatchWeatherPrefetcher {
     private final Clock clock;
     private final RecentForecastCache recentForecastCache;
     private final RecentCloudCache recentCloudCache;
+    private final RecentAirQualityCache recentAirQualityCache;
 
     /**
      * Constructs a {@code BatchWeatherPrefetcher}.
@@ -57,14 +62,17 @@ public final class BatchWeatherPrefetcher {
      * @param clock            UTC clock supplying "now" for upwind sampling
      * @param recentForecastCache receives each fetched grid cell's forecast for the cycle's briefing to reuse
      * @param recentCloudCache receives each fetched cloud cell for the cycle's briefing to read horizon points from
+     * @param recentAirQualityCache air quality held per grid cell until a newer model run is published
      */
     public BatchWeatherPrefetcher(OpenMeteoService openMeteoService, SolarService solarService,
-            Clock clock, RecentForecastCache recentForecastCache, RecentCloudCache recentCloudCache) {
+            Clock clock, RecentForecastCache recentForecastCache, RecentCloudCache recentCloudCache,
+            RecentAirQualityCache recentAirQualityCache) {
         this.openMeteoService = openMeteoService;
         this.solarService = solarService;
         this.clock = clock;
         this.recentForecastCache = recentForecastCache;
         this.recentCloudCache = recentCloudCache;
+        this.recentAirQualityCache = recentAirQualityCache;
     }
 
     /**
@@ -105,7 +113,11 @@ public final class BatchWeatherPrefetcher {
      * same one-fetch-per-cell assumption {@code BriefingWeatherLoader} already makes.
      *
      * <p>Each group's forecast is also written to the {@link RecentForecastCache} so the cycle's briefing
-     * can reuse it. Write only: the cycle never reads the cache.
+     * can reuse it. Write only: the cycle never reads that cache.
+     *
+     * <p>Air quality is the exception that is read: a group the {@link RecentAirQualityCache} still holds is not
+     * asked for again, and each newly fetched response is stored there, stamped with the instant before the
+     * fetch began.
      *
      * @param candidates the candidate set
      * @param sink       receives each Open-Meteo call made, for the cycle's job run
@@ -128,8 +140,10 @@ public final class BatchWeatherPrefetcher {
         }
         LOG.info("Forecast batch: weather pre-fetch for {} distinct grid cell(s)/location(s) (from {} tasks)",
                 fetchCoords.size(), candidates.size());
-        Map<String, WeatherExtractionResult> fetched =
-                openMeteoService.prefetchWeatherBatchResilient(new ArrayList<>(fetchCoords.values()), sink);
+        Map<String, OpenMeteoAirQualityResponse> heldAirQuality = heldAirQuality(representativeKey);
+        Instant fetchStartedAt = clock.instant();
+        Map<String, WeatherExtractionResult> fetched = openMeteoService.prefetchWeatherBatchResilient(
+                new ArrayList<>(fetchCoords.values()), heldAirQuality, sink);
         if (fetched == null || fetched.isEmpty()) {
             return Map.of();
         }
@@ -140,11 +154,31 @@ public final class BatchWeatherPrefetcher {
                 continue;
             }
             recentForecastCache.put(group.getKey(), shared.forecastResponse());
+            // Re-storing a held response would restamp it, and so pass it off as a newer fetch.
+            if (!heldAirQuality.containsKey(representativeKey.get(group.getKey()))) {
+                recentAirQualityCache.put(group.getKey(), shared.airQualityResponse(), fetchStartedAt);
+            }
             for (String coordKey : group.getValue()) {
                 result.putIfAbsent(coordKey, shared);
             }
         }
         return result;
+    }
+
+    /**
+     * The air quality still current for any of the groups, keyed by the group's representative coordinate key.
+     *
+     * @param representativeKey group key to representative coordinate key
+     * @return the held responses; empty when there are none
+     */
+    private Map<String, OpenMeteoAirQualityResponse> heldAirQuality(Map<String, String> representativeKey) {
+        Map<String, OpenMeteoAirQualityResponse> current =
+                recentAirQualityCache.reusable(representativeKey.keySet());
+        Map<String, OpenMeteoAirQualityResponse> held = new HashMap<>();
+        current.forEach((groupKey, response) -> held.put(representativeKey.get(groupKey), response));
+        LOG.info("Air quality: {} of {} grid cells reused, {} fetched",
+                current.size(), representativeKey.size(), representativeKey.size() - current.size());
+        return held;
     }
 
     /**
