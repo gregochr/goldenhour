@@ -126,6 +126,36 @@ describe('HealthIndicator dismissal and positioning', () => {
     expect(screen.queryByTestId('health-panel')).not.toBeInTheDocument();
   });
 
+  it('clamps by the width the panel is drawn at, which enlarged text changes', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ bottom: 40, right: 50, left: 10, top: 20, width: 40, height: 20 });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(304);
+    vi.stubGlobal('innerWidth', 320);
+    render(<HealthIndicator status="UP" checkedAt={CHECKED} />);
+    fireEvent.click(screen.getByTestId('health-indicator'));
+    // 320 - 304 - 8: the panel's left edge is at the margin, not 16px off the screen.
+    expect(screen.getByTestId('health-panel').style.right).toBe('8px');
+    vi.unstubAllGlobals();
+  });
+
+  it('caps a panel taller than the room under its trigger, and makes it scroll', () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    rect.mockReturnValue({ bottom: 100, right: 300, left: 280, top: 80, width: 20, height: 20 });
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600);
+    vi.stubGlobal('innerHeight', 700);
+    render(<HealthIndicator status="UP" checkedAt={CHECKED} />);
+    fireEvent.click(screen.getByTestId('health-indicator'));
+    // 700 - 100 - 6 - 8
+    expect(screen.getByTestId('health-panel').style.maxHeight).toBe('586px');
+    expect(screen.getByTestId('health-panel').style.overflowY).toBe('auto');
+
+    height.mockReturnValue(300);
+    fireEvent.scroll(window);
+    expect(screen.getByTestId('health-panel').style.maxHeight).toBe('');
+    expect(screen.getByTestId('health-panel').style.overflowY).toBe('');
+    vi.unstubAllGlobals();
+  });
+
   it('keeps the panel on screen: anchored to the pill, then clamped to the viewport margins', () => {
     const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
     vi.stubGlobal('innerWidth', 1000);

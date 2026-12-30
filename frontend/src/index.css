@@ -5292,6 +5292,36 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   .wf-cu-row { grid-template-columns: 32px minmax(0, 1fr) auto 14px; column-gap: 10px; padding-right: 10px; }
 }
 
+/* Enlarged text on a phone (200% at 320 or 390): a week card's one-line value row cut the verdict word and count, and
+   a Further ahead figure ("~110/hr") was drawn over the name. So the verdict takes the card's whole width under the time
+   and wraps, and the figure takes its own line under the date. Both are gated on a size container whose em follows the
+   text size (`:where` hands its children the page's size back): 9em is 99px at the normal 11px text, under the 112px of
+   a card at a 320 phone, and 23em is 253px, under the 258px of a Further ahead entry there. Normal text is unchanged. Both containers are named
+   `wf-card` (no rule of one reaches the other's elements): a second name is more than the entry CSS ceiling has room for. */
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
+  .wf-hc, .wf-cu-ent { font-size: var(--fs-meta); }
+  .wf-cu-ent { container: wf-card / inline-size; }
+  .wf-cu-ent > *, :where(.wf-hc > *) { font-size: 1rem; }
+  @container wf-card (max-width: 9em) {
+    .wf-hc-pls > .wf-hc-pv {
+      grid-column: 1 / -1;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      height: auto;
+      line-height: normal;
+      overflow: visible;
+    }
+    .wf-hc-vd,
+    .wf-hc-count.wf-hc-note { white-space: normal; }
+  }
+  @container wf-card (max-width: 23em) {
+    /* The name takes the columns to its right, and the chevron sits beside the date and figure below it. */
+    .wf-cu-main { grid-column: 2 / -1; overflow-wrap: anywhere; }
+    .wf-cu-metric { grid-column: 2; grid-row: 3; }
+    .wf-cu-chev { grid-row: 2 / 4; }
+  }
+}
+
 /* ── Fell F5h: the desktop list + detail ── */
 .wf-cu-body { min-width: 0; }
 .wf-cu-listcol { min-width: 0; }
