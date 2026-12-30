@@ -678,7 +678,7 @@ function MapView(props) {
   const { spotOf, labelSpots, ruledOutSpots, panelRuledOutSpots, askPickSpots, askActive } = useMapSpots({
     getTideOnLightForLocation, getRatingForLocation, driveMinutesFor, tideCuesOn, activeStates, activeWindowPast,
     outcomeRatings, date, eventType, scopedVisibleLocations, selectedLoc, locations, askPicks, askSelectedRank,
-    isRuledOutLocation, ruledOutPool, ruledOutLocations,
+    isRuledOutLocation, ruledOutPool, ruledOutLocations, focusLensNames,
   });
   const plannedNames = usePlannedNames(locations, activeMapEvent);
   // The pools on screen, handed to the bounds handler in a layout effect (`hooks/useMapTide.js`).

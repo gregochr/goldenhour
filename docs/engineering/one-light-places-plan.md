@@ -76,3 +76,11 @@ field, This week thumbnails, shaped grounds, past windows, the "none rated yet" 
 window nothing has rated or ruled out on an unshaped thumbnail is still hatched whole: that is about the window, not
 a place.
 
+
+## 9. Labels only when zoomed in (owner, 2026-12-30: "Y, only show them when zoomed in")
+
+Production holds 81 such places (56 sunrise only, most of them along the coast; 25 sunset only), so a wide sunset map would
+fill with grey labels. `chipCandidates` appends them only at zoom 10.5 and above (one named constant beside the other
+label zooms; the owner's Steel Rigg screenshot was at about 10.9). At every zoom, a selected place, an Ask pick and a place a
+door names (its exact set) keep their label, and a place a selected topic marks keeps its badge. The pool, the counts, the
+filters and the card do not change.

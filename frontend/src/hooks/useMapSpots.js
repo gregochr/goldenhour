@@ -16,7 +16,7 @@ export function useMapSpots({
   getTideOnLightForLocation, getRatingForLocation, driveMinutesFor, tideCuesOn, activeStates, activeWindowPast,
   outcomeRatings, date, eventType, scopedVisibleLocations, selectedLoc, locations, askPicks, askSelectedRank,
   isRuledOutLocation, ruledOutPool,
-  ruledOutLocations,
+  ruledOutLocations, focusLensNames,
 }) {
   /**
    * The Map tab's label catalogue (map-tab-v2-plan.md §3 P8) — `MapLabels`' own "named" pool,
@@ -43,9 +43,10 @@ export function useMapSpots({
     outcomeRatings,
     date,
     eventType,
+    focusLensNames,
   }), [
     getRatingForLocation, isRuledOutLocation, getTideOnLightForLocation, driveMinutesFor, tideCuesOn,
-    activeWindowPast, outcomeRatings, date, eventType, activeStates,
+    activeWindowPast, outcomeRatings, date, eventType, activeStates, focusLensNames,
   ]);
   const labelSpots = useMemo(() => {
     const spots = scopedVisibleLocations.map(spotOf);

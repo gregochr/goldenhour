@@ -770,8 +770,10 @@ Measured limit: at 320x568 with two warnings, 2 of 4 far-apart places get a labe
   Drawn under Any and Maybe and up (`minStars < WORTH_IT_FLOOR`), only while some place in `locations` is rated or ruled
   out; a door's named set still passes.
 - **Labels:** `buildSpot` sets `oneLight` (null when rated or ruled out). `chipCandidates` leaves such a spot out of the
-  region, topic, warning and budget passes and appends the in-view ones within what is left of the budget; the selection
-  and Ask's picks keep their guarantee.
+  region, topic, warning and budget passes and appends the in-view ones within what is left of the budget, only from
+  `ONE_LIGHT_LABEL_MIN_ZOOM` (10.5) up (plan section 9). Below it the selection and Ask's picks keep their guarantee, a
+  place a door names (`doorNamed`, from `focusLensNames`, a Find area included) is still offered, and a topic-marked one
+  keeps its badge alone. The pool and counts do not change with zoom.
 - **Tide:** `coastalInView` skips `oneLight` entries, and `useMapTideCues` sets it on the gate pool, so they are never
   counted as aligned.
 - **Hatch** (plan section 8): such a place with no rating and no stand-down is `na` in `heatSpots.windowState`, so no

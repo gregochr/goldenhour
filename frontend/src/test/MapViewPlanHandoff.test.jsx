@@ -520,6 +520,9 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
     expect(fieldNames()).toEqual(['Far', 'Near']);
     // The floor the door lands on is 1★ (no minRating), so both named spots are in the pool.
     expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Showing 2 spots');
+    // The labels learn which places the door named (a one-light place keeps its label at every zoom).
+    expect(mapLabelsCalls.at(-1).spots.map((s) => [s.name, s.doorNamed]).sort())
+      .toEqual([['Near', true]]); // 'Far' is outside the area in scope
   });
 
   it('narrows the "not rated yet" hatch by the same lens as the colour (thin-sample F4)', async () => {
