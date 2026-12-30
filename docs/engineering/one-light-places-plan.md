@@ -65,3 +65,14 @@ accessible name and tooltip; a rated neighbour keeps its space.
 9. "x of y shown" may rise; "n rated" does not.
 10. The "something rated or ruled out" test is one memoised pass over `locations` in `useMapPlacePools`; do not reuse
     `fillerHasRatings`.
+
+## 8. The "not rated yet" hatch (owner, 2026-12-30: "Yes to removing the diagonal")
+
+The hatch still surrounded a one-light place on the other window, promising a rating that never comes. This replaces
+section 4's "the hatch [does] not change". `heatSpots.windowState`: a place with `forecastFor` false for the window's
+light, and no rating and no stand-down, reads `na` (takes no part) instead of `unrated`. Gated, rated and stood are as
+before; both-light, ALLDAY and unset places are unchanged. Every producer of unrated points reads that state (map
+field, This week thumbnails, shaped grounds, past windows, the "none rated yet" wording), so there is one change. A
+window nothing has rated or ruled out on an unshaped thumbnail is still hatched whole: that is about the window, not
+a place.
+
