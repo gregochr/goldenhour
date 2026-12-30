@@ -23,13 +23,15 @@ over, no longer reversed). Every picture that shows a rating mark, a verdict wor
 retaking; none was retaken with the change. Keep file names, sizes and pins, and rewrite each alt text with its picture
 (`map.html#shot-warn-region-label` still says "solid orange end", as its picture does).
 
-- [ ] `map-phone.webp` (home page)
-- [ ] `guide/shots/map-phone.webp`, `map-book.webp` (also on the home page), `map-split.webp`, `map-sunset.webp`,
+- [x] `map-phone.webp` (home page) — production, 2026-12-30
+- [x] `guide/shots/map-book.webp` (also on the home page) — local seeded build, 2026-12-30
+- [ ] `guide/shots/map-phone.webp`, `map-split.webp`, `map-sunset.webp`,
   `ask-on-map.webp`, `map-window.webp`, `map-hot-topics.webp`, `open-map.webp`
 - [ ] `guide/shots/map-place-panel.webp`, `bookmark-undo.webp`, `warn-callout.webp`, `warn-map-chips.webp`,
   `warn-map-open.webp`, `warn-places.webp`, `warn-region-label.webp`
 - [ ] `guide/shots/menu.webp`, `this-week-top.webp`, `this-week-days.webp`, `this-week-warning.webp`,
-  `this-week-phone.webp` (also on the home page), `quiet-days.webp`, `your-places-row.webp`, `find-open.webp`
+  `quiet-days.webp`, `your-places-row.webp`, `find-open.webp`
+- [x] `guide/shots/this-week-phone.webp` (also on the home page) — production, 2026-12-30
 - [ ] `guide/shots/aurora-strip.webp`, `aurora-banner.webp`
 
 `further-ahead-*`, `map-tide`, `tide-match`, `warn-where` and `shot-ahead` show no ratings.
@@ -61,16 +63,24 @@ Retaken from a local build on 2026-12-29 (seeded fixture, illustrative ratings; 
 
 These need a production capture:
 
-- [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars; the night in "Other windows" named ("Aurora Tonight"), with its mark and word
+- [x] `map-phone.webp` (home page) — production, 2026-12-30: verdict word in the header, rating labels on the chips without stars, the night in "Other windows" named ("Astro Tomorrow night") with its mark and word
 - [ ] `guide/shots/aurora-strip.webp` (`night-sky.html#shot-strip`) — the best place with its mark and word, not "4 stars"
 - [ ] `guide/shots/aurora-banner.webp` (`night-sky.html#shot-banner`) — the best site with its mark and word, not "1 star"
 - [ ] `guide/shots/map-place-panel.webp` — day row and rating in words, no "4★ sky" line, Red Sky and Golden Hour as Strong, Moderate or Weak, the tide as Good or Off
 - [ ] `guide/shots/bookmark-undo.webp` — the same panel changes as `map-place-panel`, with marks on the chips
 - [ ] `guide/shots/find-open.webp` — each result's rating as a mark and word
-- [ ] `guide/shots/this-week-phone.webp` (also on the home page) — the week's best and every card without stars, with the count of places worth it in the region that looks best
+- [x] `guide/shots/this-week-phone.webp` (also on the home page) — production, 2026-12-30: the week's best and the cards without stars, verdict words on each
 - [ ] `field-*.webp` (home page) — genuine historical captures and never replaced by this list; see the notes below
 
 `further-ahead-*`, `map-tide`, `tide-match`, `warn-where` and `shot-ahead` show no ratings.
+
+## Production captures of 2026-12-30
+
+`map-phone.webp` (home page), `shot-ahead.webp` and `guide/shots/this-week-phone.webp` were retaken from production on
+2026-12-30 (app v2.47.5), showing the golden labels and verdict words. The home marker, bookmarked places strip,
+drive-limit reset, admin status dot, reach rings and the Further ahead filter buttons were hidden, and map tile seams
+from page zoom were removed. No forecast figure was changed. `map-book.webp` was retaken the same day from the local
+seeded build (illustrative ratings).
 
 ## Production captures of 2026-12-23
 
