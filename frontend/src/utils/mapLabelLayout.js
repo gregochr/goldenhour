@@ -437,7 +437,7 @@ function spokenName(spot, {
   hasRating, ruledOut, words, eventType,
 }) {
   if (ruledOut) return `${spot.name}, ${RULED_OUT_FACE.word}`;
-  if (!hasRating) return spot.name;
+  if (!hasRating) return spot.oneLight ? `${spot.name}, ${spot.oneLight.toLowerCase()}` : spot.name;
   return `${spot.name}, ${words ? ratingFace(spot.rating, true, eventType).spoken : `${spot.rating} star`}`;
 }
 
@@ -568,7 +568,8 @@ function tipRating(rating, words, eventType) {
 }
 
 /**
- * The tooltip's second line: the event, then the place's rating, or "Outside your sub-regions".
+ * The tooltip's second line: the event, then the place's rating, "Sunrise only"/"Sunset only", or
+ * "Outside your sub-regions".
  *
  * @param {object} hover the hovered spot
  * @param {string} eventLabel the active event's label
@@ -579,7 +580,7 @@ function tipRating(rating, words, eventType) {
 export function tipRatingLine(hover, eventLabel, words, eventType) {
   const rated = hover.ruledOut && !Number.isFinite(hover.rating)
     ? RULED_OUT_FACE.word : tipRating(hover.rating, words, eventType);
-  const said = hover.gated === true ? 'Outside your sub-regions' : rated;
+  const said = hover.gated === true ? 'Outside your sub-regions' : rated ?? hover.oneLight;
   return [eventLabel, said].filter(Boolean).join(' · ');
 }
 

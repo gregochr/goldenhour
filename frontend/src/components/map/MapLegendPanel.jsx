@@ -159,8 +159,12 @@ function LegendGroundKeys({
         <div data-testid="wf-legend-ground" className="wf-legend-ground">
           <span className="wf-legend-ground-item">
             <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-hatch" />
-            <i aria-hidden="true" className="wf-legend-ring" data-testid="wf-legend-unrated-ring" />
             not rated yet
+          </span>
+          {/* The label's hollow ring also marks a place never forecast for this light, so it promises no rating. */}
+          <span className="wf-legend-ground-item">
+            <i aria-hidden="true" className="wf-legend-ring" data-testid="wf-legend-unrated-ring" />
+            no rating for this window
           </span>
           <span className="wf-legend-ground-item">
             <i aria-hidden="true" className="wf-legend-swatch" />

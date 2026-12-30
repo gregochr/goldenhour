@@ -757,3 +757,20 @@ places. If the chrome's height changes within 10 s (warnings arriving late) it f
 The faded scored toast (`.wf-map-scored-legend-gone`, phones only) is no label obstacle, and its fade re-places the labels.
 Measured limit: at 320x568 with two warnings, 2 of 4 far-apart places get a label. Desktop and tablet fit as before.
 
+## Places forecast for one light only (one-light-places-plan.md, 2026-12-30)
+
+- `utils/locationTypes.oneLightWord(location, eventType)` is the one test: `Sunrise only` / `Sunset only` when the
+  window is `SUNRISE` or `SUNSET`, the place is not a wildlife-only hide and `forecastFor` is false (the server builds no
+  slot, so nothing is ever scored).
+- **Card:** `placeCard.unratedFaceOf` prints it in place of the unrated word (a ruled-out row still reads Poor);
+  `usePlaceView` withholds the Lite Pro door, the region reason and the stand-down sentence on such a window.
+- **Pool** (`useMapPlacePools.unratedPasses`): answered before the admin "unknown" toggle and outside `hasUnrated`.
+  Drawn under Any and Maybe and up (`minStars < WORTH_IT_FLOOR`), only while some place in `locations` is rated or ruled
+  out; a door's named set still passes.
+- **Labels:** `buildSpot` sets `oneLight` (null when rated or ruled out). `chipCandidates` leaves such a spot out of the
+  region, topic, warning and budget passes and appends the in-view ones within what is left of the budget; the selection
+  and Ask's picks keep their guarantee.
+- **Tide:** `coastalInView` skips `oneLight` entries, and `useMapTideCues` sets it on the gate pool, so they are never
+  counted as aligned.
+- The List, heat field, hatch, rated counts, best picks and region verdicts are untouched.
+
