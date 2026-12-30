@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.47.5] - 2026-12-30
+
+### Changed — "Standout" stands alone beside the rating pill
+
+On a place card and on a Plan a shoot card, the small mark in front of the word Standout is gone: the pill beside it already carries that colour.
+
+### Changed — Places forecast for sunrise only, or sunset only, now say so
+
+Some places are only worth shooting at sunrise, or only at sunset. At the other time their place card now says
+"Sunrise only" or "Sunset only" instead of "Not scored yet", and they stay on the map as a quiet grey label with no
+rating (unless you're showing Worth it only) instead of disappearing. They give way to rated places when space is tight.
+
+### Fixed — No "not rated yet" stripes around a place that is never forecast for that light
+
+Places set to sunrise only no longer have the "not rated yet" diagonal stripes around them for a sunset, on the map
+or the This week pictures, because no rating is coming. The same applies to sunset-only places at sunrise.
+
 ## [v2.47.4] - 2026-12-30
 
 ### Changed — Stargazing scores are refreshed again in the evening
