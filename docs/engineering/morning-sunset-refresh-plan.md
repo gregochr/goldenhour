@@ -1,7 +1,8 @@
 # A morning run for sunsets, and an overnight run for sunrises
 
-**Status:** plan, 2026-12-30, revised the same day after an adversarial review (§9). No code. **Not approved to build**; §7 holds the gates. Follows
-`open-meteo-savings-plan.md`.
+**Status:** plan, 2026-12-30, revised the same day after an adversarial review (§9). **M1 is built** (2026-12-30). **M2 is
+not approved**; §7 holds the gates. **M3 is dropped** (owner, 2026-12-30: no saving of calls that worsens forecasts or hot
+topics). Follows `open-meteo-savings-plan.md`.
 
 **The idea.** Split today's overnight run by event, not by day. Overnight rates sunrises. A new morning run, after the
 midnight global forecasts arrive, rates sunsets. Ratings move rather than repeat.
@@ -26,7 +27,9 @@ November's logs (about 205 minutes before sunrise, 150 before sunset). **Confirm
 | Evening | 21:00 | 12:00 | 20:00 | 12:00 |
 
 So in midsummer all three cycles lean on the 12:00 run, and from 00:50 to 19:20 UK time nothing refreshes. The Met Office
-2 km model refreshes hourly, about 4 h 20 behind. We let Open-Meteo choose the model, so which one drives a reading is unknown.
+2 km model refreshes hourly, about 4 h 20 behind, and runs about two days ahead. A check at Durham on 2026-11-03
+(`evening-tomorrow-sunset-plan.md` §1) found our cloud matched it value for value, so today's and tomorrow's ratings gain with
+every hour of delay, and the global arrivals above matter mostly from T+2.
 
 ## 2. The runs
 
@@ -34,7 +37,7 @@ So in midsummer all three cycles lean on the 12:00 run, and from 00:50 to 19:20 
 |---|---|
 | Overnight | sunrises, today to T+3 |
 | **Morning, 07:30 UTC** (new) | sunsets, today to T+3 |
-| Afternoon | as now: today's sunset, and tomorrow's events where the evening will not re-rate them (M3 would narrow this) |
+| Afternoon | as now: today's sunset, and tomorrow's events where the evening will not re-rate them |
 | Evening | tomorrow's sunrise and sunset, as now |
 
 Eligibility by day and stability is the overnight's own (`NightlyEligibilityPolicy`), shared.
@@ -60,14 +63,13 @@ split added 1,130 to 1,290 and the add-on 1,580 to 1,760, so the order held in e
 |---|---|
 | Add a morning run for today's sunset only | about 1,850 to 2,000 |
 | Split the overnight run | about 1,400 to 1,500 |
-| Split, with air quality fetched once a day (M1 + M2) | about 750 to 850 |
-| The same, and the afternoon stops sampling tomorrow's sunrise (+ M3) | about 70 to 250 |
+| Split, with air quality reused until a newer run (M1 + M2) | about 1,000 to 1,100 |
 
-**This replaces earlier guesses** of 1,000 to 1,300 for the add-on and 750 to 1,000 for the split. The split wins: it costs
+**This replaces earlier guesses**, including 750 to 850 for M1 + M2, which assumed air quality updates once a day. The split wins: it costs
 less than a small add-on and refreshes more.
 
-On the savings plan's best-case figures, M1 and M2 take a winter day from about 7,780 to 8,600, and a summer night-cloud day
-to roughly 9,600 to 10,200. **Summer therefore needs M3 or the snow job paused (about 870) as well.**
+On the savings plan's best-case figures, M1 and M2 take a winter day from about 7,780 to 8,800, and a summer night-cloud day
+to roughly 9,800 to 10,400. **Summer therefore needs the snow job paused (about 870), when there is no snow to miss.**
 
 **Money.** Mostly the same slots are rated. In midsummer the overnight often skips today's sunset as already fresh; the morning
 would always rate it. Also new: one more briefing gloss, one more Ask Ready
@@ -82,16 +84,15 @@ precompute, one more cache primer. Size them from Operations before building.
 - **Sunsets at T+2 and T+3** move to the morning too, every day: their new ratings, and the stand-downs that remove old stars.
 - **If the evening failed or is paused,** today's sunset may show a rating about a day old until the morning.
 - **Ask PhotoCast's** overnight answers would probably rest on last night's sunset stars until the morning. Not verified.
-- **With M3 only, tomorrow's sunrise loses its afternoon look.** Old stars stay until 21:00 if the weather turns. Woodland and
-  in-season bluebell sunrises, and any not yet rated, really are rated in the afternoon today.
 
 ## 5. Phases
 
 One PR each, in order.
 
-- **M1. Fetch air quality once per model run.** Hold each cell's response and reuse it across cycles until the source
-  updates (daily for Europe). Needs the hour matching shipped in #2796. Useful alone: about 430 calls a day now, 650 with four
-  cycles. First confirm which model answers for UK points.
+- **M1. Reuse air quality until a newer run is published. Built 2026-12-30.** Open-Meteo combines CAMS Europe (daily, seen at
+  11:36 UTC) and CAMS global (twice daily, seen at 21:56). A cycle reuses a held response only when both sources' metadata was
+  just read and neither has published since; any doubt means a fetch. Expected: the evening reuses the afternoon's (about 216
+  calls a day), and with M2 the morning reuses the overnight's (about 430). Not measured.
 - **M2. The morning cycle, seeded PAUSED.** `CycleType.MORNING`; a job at `0 30 7 * * *` UTC;
   `MorningCandidateCollectionStrategy`
   (sunsets, today to T+3: it must stop there, because a briefing built the same day reaches T+4 and cloud is fetched before the
@@ -103,9 +104,8 @@ One PR each, in order.
   `runsDay`, `runsQuery`, `runsTiming`, `runsWeather`, `cycleView`, `startRunOptions`, `schedulerSolar`, `JobNextFires` and a run colour.
   It merges its places into the stability snapshot and gives no failure evidence. The public site says "three times a day" in
   `landing/faq.html`, `index.html` and `guide/getting-started.html`: change it only once the job is live, by the editorial guide.
-- **M3. Optional: the afternoon leaves tomorrow's sunrise alone** when the evening is due. It saves about 550 to 750 a day and
-  reverses an item `open-meteo-savings-plan.md` §5 held as "not pure waste". In its favour, the next look kept only 48% of
-  the afternoon's sunrise changes. Decide after M2, on real totals. If built, keep woodland, bluebell and unrated sunrises.
+- **M3. Dropped.** The afternoon would have stopped rating tomorrow's sunrise, saving about 550 to 750 calls a day by removing a
+  look at the forecast.
 
 ## 6. Traps found in the code
 
@@ -142,6 +142,6 @@ One PR each, in order.
 ## 9. Review (2026-12-30)
 
 One read-only reviewer, against the code. What changed: the missed-run fallback and catch-up, the T+4 stop, the watchdog, the
-snapshot merge, a fuller §4, M3 made optional, and an honest note on the model's accuracy. Checked and sound: the cached gate,
+snapshot merge, a fuller §4 and an honest note on the model's accuracy. Checked and sound: the cached gate,
 `firesLaterTodayUk` from a run just after midnight and across clock changes, submission order, the pending-row sweep and
 the database constraints.
