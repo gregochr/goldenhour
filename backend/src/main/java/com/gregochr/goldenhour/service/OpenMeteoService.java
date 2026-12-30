@@ -249,14 +249,17 @@ public class OpenMeteoService {
      * fails before the client method body runs (an open circuit breaker, a rate-limiter
      * rejection) leaves no chunk row, so one call-level failure row is recorded for it.
      *
-     * @param coords list of unique [lat, lon] pairs
-     * @param sink   receives the Open-Meteo calls made
+     * @param coords         list of unique [lat, lon] pairs
+     * @param heldAirQuality coordinate key to an air-quality response still current; those coordinates are not
+     *                       asked for again
+     * @param sink           receives the Open-Meteo calls made
      * @return map from coordinate key ("lat,lon") to the paired responses; may be smaller
      *         than the input if some chunks failed
      */
     public Map<String, WeatherExtractionResult> prefetchWeatherBatchResilient(
-            List<double[]> coords, Consumer<PrefetchCall> sink) {
-        return prefetcher.weatherBatchResilient(coords, sink);
+            List<double[]> coords, Map<String, OpenMeteoAirQualityResponse> heldAirQuality,
+            Consumer<PrefetchCall> sink) {
+        return prefetcher.weatherBatchResilient(coords, heldAirQuality, sink);
     }
 
     /**

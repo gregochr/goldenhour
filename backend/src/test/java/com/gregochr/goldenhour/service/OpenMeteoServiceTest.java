@@ -31,6 +31,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -402,7 +403,7 @@ class OpenMeteoServiceTest {
         when(openMeteoClient.fetchAirQualityBatchResilient(eq(coords), notNull()))
                 .thenThrow(new RuntimeException("AQ endpoint down"));
 
-        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, call -> { });
+        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, Map.of(), call -> { });
         AtmosphericData result = readFromCache(55.0, -1.5, cache);
 
         assertNoAerosolReadings(result);
@@ -421,7 +422,7 @@ class OpenMeteoServiceTest {
         when(openMeteoClient.fetchAirQualityBatchResilient(eq(coords), notNull()))
                 .thenReturn(java.util.Arrays.asList(null, aq));
 
-        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, call -> { });
+        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, Map.of(), call -> { });
 
         assertNoAerosolReadings(readFromCache(55.0, -1.5, cache));
         AtmosphericData other = readFromCache(54.0, -2.0, cache);
@@ -1608,7 +1609,7 @@ class OpenMeteoServiceTest {
     void prefetchWeatherBatchResilient_emptyCoords_returnsEmpty() {
         List<PrefetchCall> calls = new ArrayList<>();
 
-        var cache = openMeteoService.prefetchWeatherBatchResilient(List.of(), calls::add);
+        var cache = openMeteoService.prefetchWeatherBatchResilient(List.of(), Map.of(), calls::add);
 
         assertThat(cache).isEmpty();
         assertThat(calls).isEmpty();
@@ -1622,7 +1623,7 @@ class OpenMeteoServiceTest {
                 .thenThrow(new RuntimeException("all chunks timed out"));
 
         var cache = openMeteoService.prefetchWeatherBatchResilient(
-                List.of(new double[]{55.0, -1.5}), call -> { });
+                List.of(new double[]{55.0, -1.5}), Map.of(), call -> { });
 
         assertThat(cache).isEmpty();
         // A total forecast failure short-circuits — the AQ call must not be attempted
@@ -1648,7 +1649,7 @@ class OpenMeteoServiceTest {
         when(openMeteoClient.fetchAirQualityBatchResilient(anyList(), any()))
                 .thenReturn(List.of(aq1, aq2));
 
-        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, call -> { });
+        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, Map.of(), call -> { });
 
         assertThat(cache).hasSize(1);
         assertThat(cache).containsKey("55.0,-1.5");
@@ -1669,7 +1670,7 @@ class OpenMeteoServiceTest {
         when(openMeteoClient.fetchAirQualityBatchResilient(anyList(), any()))
                 .thenThrow(new RuntimeException("AQ endpoint down"));
 
-        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, call -> { });
+        var cache = openMeteoService.prefetchWeatherBatchResilient(coords, Map.of(), call -> { });
 
         assertThat(cache).hasSize(1);
         assertThat(cache.get("55.0,-1.5").forecastResponse()).isSameAs(f1);
@@ -1701,7 +1702,7 @@ class OpenMeteoServiceTest {
         });
         List<PrefetchCall> calls = new ArrayList<>();
 
-        openMeteoService.prefetchWeatherBatchResilient(List.of(new double[]{55.0, -1.5}), calls::add);
+        openMeteoService.prefetchWeatherBatchResilient(List.of(new double[]{55.0, -1.5}), Map.of(), calls::add);
 
         assertThat(calls).containsExactly(forecastChunk, aqChunk);
     }
@@ -1716,7 +1717,7 @@ class OpenMeteoServiceTest {
         List<PrefetchCall> calls = new ArrayList<>();
 
         var cache = openMeteoService.prefetchWeatherBatchResilient(
-                List.of(new double[]{55.0, -1.5}, new double[]{54.0, -2.0}), calls::add);
+                List.of(new double[]{55.0, -1.5}, new double[]{54.0, -2.0}), Map.of(), calls::add);
 
         assertThat(cache).isEmpty();
         assertThat(calls).hasSize(1);
@@ -1745,7 +1746,7 @@ class OpenMeteoServiceTest {
         List<PrefetchCall> calls = new ArrayList<>();
 
         var cache = openMeteoService.prefetchWeatherBatchResilient(
-                List.of(new double[]{55.0, -1.5}), calls::add);
+                List.of(new double[]{55.0, -1.5}), Map.of(), calls::add);
 
         assertThat(cache).hasSize(1);
         assertThat(calls).hasSize(1);
@@ -1768,7 +1769,7 @@ class OpenMeteoServiceTest {
         });
         List<PrefetchCall> calls = new ArrayList<>();
 
-        openMeteoService.prefetchWeatherBatchResilient(List.of(new double[]{55.0, -1.5}), calls::add);
+        openMeteoService.prefetchWeatherBatchResilient(List.of(new double[]{55.0, -1.5}), Map.of(), calls::add);
 
         assertThat(calls).containsExactly(chunkRow);
     }
@@ -1780,7 +1781,7 @@ class OpenMeteoServiceTest {
                 .thenThrow(new RuntimeException("forecast down"));
 
         var cache = openMeteoService.prefetchWeatherBatchResilient(
-                List.of(new double[]{55.0, -1.5}), call -> {
+                List.of(new double[]{55.0, -1.5}), Map.of(), call -> {
                     throw new IllegalStateException("sink broke");
                 });
 

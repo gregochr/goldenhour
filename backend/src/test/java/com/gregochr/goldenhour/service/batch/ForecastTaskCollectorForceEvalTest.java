@@ -51,6 +51,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
@@ -106,7 +107,9 @@ class ForecastTaskCollectorForceEvalTest {
                 stabilitySnapshotProvider, travelDayService, 0.5, cap,
                 CLOCK,
                 BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache(),
-                new com.gregochr.goldenhour.service.RecentCloudCache());
+                new com.gregochr.goldenhour.service.RecentCloudCache(),
+                new com.gregochr.goldenhour.service.RecentAirQualityCache(CLOCK,
+                        org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));
         lenient().when(freshnessResolver.maxAgeFor(any())).thenReturn(Duration.ofHours(6));
         return c;
     }
@@ -225,7 +228,7 @@ class ForecastTaskCollectorForceEvalTest {
         for (LocationEntity loc : locs) {
             prefetch.put(OpenMeteoService.coordKey(loc.getLat(), loc.getLon()), dummyExtraction());
         }
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any())).thenReturn(prefetch);
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any())).thenReturn(prefetch);
         lenient().when(stabilityClassifier.classify(any(), anyDouble(), anyDouble(), any()))
                 .thenAnswer(inv -> new GridCellStabilityResult(
                         inv.getArgument(0), inv.getArgument(1), inv.getArgument(2),
@@ -263,7 +266,7 @@ class ForecastTaskCollectorForceEvalTest {
         Map<String, WeatherExtractionResult> prefetch = Map.of(
                 OpenMeteoService.coordKey(inland.getLat(), inland.getLon()), dummyExtraction(),
                 OpenMeteoService.coordKey(coastal.getLat(), coastal.getLon()), dummyExtraction());
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any())).thenReturn(prefetch);
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any())).thenReturn(prefetch);
         lenient().when(stabilityClassifier.classify(any(), anyDouble(), anyDouble(), any()))
                 .thenAnswer(inv -> new GridCellStabilityResult(
                         inv.getArgument(0), inv.getArgument(1), inv.getArgument(2),
@@ -304,7 +307,7 @@ class ForecastTaskCollectorForceEvalTest {
     }
 
     private void stubPrefetch(LocationEntity loc) {
-        when(openMeteoService.prefetchWeatherBatchResilient(any(), any())).thenReturn(
+        when(openMeteoService.prefetchWeatherBatchResilient(any(), eq(Map.of()), any())).thenReturn(
                 Map.of(OpenMeteoService.coordKey(loc.getLat(), loc.getLon()), dummyExtraction()));
     }
 
