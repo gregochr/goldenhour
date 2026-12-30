@@ -1,0 +1,18 @@
+{
+ "mismatches": [],
+ "nearest_cell_brute_force": {
+  "arpege": "120/120",
+  "ecmwf": "120/120",
+  "icon": "120/120",
+  "ukmo": "120/120"
+ },
+ "units": [
+  "UKI0000EGNJ 2026-12-13 sunset evening",
+  "UKI0000EGOS 2026-12-12 sunrise overnight",
+  "UKI0000EGQA 2026-11-05 sunset evening",
+  "UKI0000EGUL 2026-10-29 sunset afternoon",
+  "UKI0000EGXZ 2026-12-26 sunset evening"
+ ],
+ "values_checked": 80,
+ "values_equal": 80
+}

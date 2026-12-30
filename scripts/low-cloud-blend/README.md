@@ -34,3 +34,31 @@ days: the committed `data/` tables are the record. `index` keeps what it has alr
   Harm means the one-sided 95% lower bound of the extra errors is above zero.
 - The no-fog verdict keeps the chosen candidate and uses lines fitted without fog on tuning days.
 - Every model, and the 10 km mean, must be present for a unit to count.
+
+## Part A at our own places (`cone_*.py`)
+
+Plan: `docs/engineering/low-cloud-blend-at-our-places-plan.md` sections 2, 3 and 8. Production's geometry, hour
+and whole-number means at made-up viewpoints whose middle horizon point is an airport. Small results in
+`data-cone/`, raw downloads in `cache/cone/` (GHCNh files in `cache/cone/obs/`).
+
+```bash
+$P cone_extract.py viewpoints             # where to stand, and the grid cells needed
+$P cone_extract.py fetch                  # rerun until "remaining: 0"
+$P cone_extract.py bucket                 # Met Office hourly runs (afternoon look)
+$P cone_extract.py assemble               # forecasts.csv.gz
+$P cone_observe.py                        # observations.csv.gz
+$P cone_extract.py proofs                 # spot checks against the bucket and brute-force cells
+$P cone_score.py tune                     # tuning days only: choice.json
+$P cone_score.py stats                    # forecast-only shares and unit counts
+$P cone_score.py test                     # once, after review: data-cone/result.md
+```
+
+Readings of the plan that the code fixes:
+
+- Event times and azimuths are solar-utils 2.1.0's own (ported), not `far-cloud-p1/sun.py`, at the viewpoint.
+- Exact coordinates are read: production requests the first exact coordinate seen in each 0.1 degree cell.
+- The table is described at the top of `cone_score.py`.
+- Without fog: the same blend and tables, with the own line re-fitted without fog on tuning days.
+- A thin strip is stood down only above 80 (the exemption variant, shown only).
+- ICON cells are searched in double precision. `grids.native_nearest` given the stored float32 coordinates
+  picks a neighbouring cell for one of the first test's 55 airports.
