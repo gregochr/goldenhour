@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -559,6 +560,141 @@ class AstroConditionsServiceTest {
         }
     }
 
+    /**
+     * A missing value is neither clear sky nor fog: the hour is left out, and a night with too few usable
+     * hours gets no score.
+     */
+    @Nested
+    @DisplayName("Missing cloud or visibility")
+    class MissingWeatherTests {
+
+        private final LocationEntity location = buildLocation(1L, "Kielder", 3);
+        private final LocalDate date = LocalDate.of(2026, 12, 21);
+        private final LocalDateTime dusk = LocalDateTime.of(2026, 12, 21, 22, 0);
+        private final LocalDateTime dawn = LocalDateTime.of(2026, 12, 22, 3, 0);
+
+        @ParameterizedTest(name = "{0}, {1}")
+        @DisplayName("an hour lacking any one variable is dropped")
+        @CsvSource({
+                "LOW, NULL_ELEMENT", "LOW, NULL_LIST", "LOW, SHORT_LIST",
+                "MID, NULL_ELEMENT", "MID, NULL_LIST", "MID, SHORT_LIST",
+                "HIGH, NULL_ELEMENT", "HIGH, NULL_LIST", "HIGH, SHORT_LIST",
+                "VISIBILITY, NULL_ELEMENT", "VISIBILITY, NULL_LIST", "VISIBILITY, SHORT_LIST"
+        })
+        void hourLackingAVariable_isDropped(Variable variable, Gap gap) {
+            OpenMeteoForecastResponse forecast = buildForecast(dusk, dawn, List.of(10, 20, 30),
+                    List.of(11000.0, 12000.0, 13000.0));
+            blank(forecast, variable, gap, 1);
+
+            List<NightHour> hours = service.extractNightHours(forecast, dusk, dawn);
+
+            List<NightHour> expected = switch (gap) {
+                case NULL_ELEMENT -> List.of(new NightHour(10, 11000.0), new NightHour(30, 13000.0));
+                case SHORT_LIST -> List.of(new NightHour(10, 11000.0));
+                case NULL_LIST -> List.of();
+            };
+            assertThat(hours).containsExactlyElementsOf(expected);
+        }
+
+        @Test
+        @DisplayName("one missing hour leaves a uniformly cloudy night's means and stars unchanged")
+        void oneMissingHour_doesNotBrightenTheNight() {
+            OpenMeteoForecastResponse forecast = buildForecast(dusk, dawn, Collections.nCopies(5, 70),
+                    Collections.nCopies(5, 8000.0));
+            blank(forecast, Variable.LOW, Gap.NULL_ELEMENT, 2);
+            blank(forecast, Variable.VISIBILITY, Gap.NULL_ELEMENT, 2);
+            stubNewMoon(LocalDateTime.of(2026, 12, 22, 0, 30));
+
+            AstroConditionsEntity result = score(forecast, dusk, dawn);
+
+            assertThat(result.getMeanCloudPct()).isEqualTo(70);
+            assertThat(result.getMeanVisibilityM()).isEqualTo(8000);
+            // base 3 + cloud -1.0 + visibility -0.5 + moon 0.5
+            assertThat(result.getStars()).isEqualTo(2);
+        }
+
+        @Test
+        @DisplayName("fog is judged on the hours that have a visibility reading")
+        void oneMissingVisibility_inFog_stillCaps() {
+            OpenMeteoForecastResponse forecast = buildForecast(dusk, dawn, Collections.nCopies(5, 5),
+                    Collections.nCopies(5, 500.0));
+            blank(forecast, Variable.VISIBILITY, Gap.NULL_ELEMENT, 2);
+            stubNewMoon(LocalDateTime.of(2026, 12, 22, 0, 30));
+
+            AstroConditionsEntity result = score(forecast, dusk, dawn);
+
+            assertThat(result.isFogCapped()).isTrue();
+            assertThat(result.getStars()).isEqualTo(1);
+            assertThat(result.getMeanVisibilityM()).isEqualTo(500);
+        }
+
+        @Test
+        @DisplayName("no visibility at all is not fog: the night is not scored")
+        void noVisibility_isNotScored() {
+            OpenMeteoForecastResponse forecast = buildForecast(dusk, dawn, Collections.nCopies(5, 5),
+                    Collections.nCopies(5, 30000.0));
+            blank(forecast, Variable.VISIBILITY, Gap.NULL_LIST, 0);
+
+            assertThat(score(forecast, dusk, dawn)).isNull();
+            verify(lunarCalculator, never()).calculate(any(), anyDouble(), anyDouble());
+        }
+
+        @ParameterizedTest(name = "{0} hours, {1} missing: scored {2}")
+        @DisplayName("scored with at most two hours missing and three quarters usable")
+        @CsvSource({
+                "14, 2, true",
+                "14, 3, false",
+                "4, 1, true",
+                "4, 2, false",
+                "7, 1, true",
+                "7, 2, false",
+                "8, 2, true"
+        })
+        void threshold(int nightLength, int missing, boolean scored) {
+            LocalDateTime end = dusk.plusHours(nightLength);
+            OpenMeteoForecastResponse forecast = buildForecast(dusk, end,
+                    Collections.nCopies(nightLength + 1, 50), Collections.nCopies(nightLength + 1, 15000.0));
+            for (int i = 0; i < missing; i++) {
+                blank(forecast, Variable.VISIBILITY, Gap.NULL_ELEMENT, i);
+            }
+            if (scored) {
+                stubNewMoon(dusk.plusMinutes(nightLength * 30L));
+            }
+
+            AstroConditionsEntity result = score(forecast, dusk, end);
+
+            assertThat(result != null).isEqualTo(scored);
+            if (!scored) {
+                verify(lunarCalculator, never()).calculate(any(), anyDouble(), anyDouble());
+            }
+        }
+
+        @Test
+        @DisplayName("an array reaching dawn's date but stopping three hours short is not scored")
+        void arrayStoppingShortOfDawn_isNotScored() {
+            LocalDateTime longDusk = LocalDateTime.of(2026, 12, 21, 17, 0);
+            LocalDateTime longDawn = LocalDateTime.of(2026, 12, 22, 7, 0);
+            // 17:00 to 03:00: eleven of the night's fourteen hours.
+            OpenMeteoForecastResponse forecast = buildForecast(longDusk, longDawn,
+                    Collections.nCopies(11, 5), Collections.nCopies(11, 30000.0));
+
+            assertThat(score(forecast, longDusk, longDawn)).isNull();
+            verify(lunarCalculator, never()).calculate(any(), anyDouble(), anyDouble());
+        }
+
+        private AstroConditionsEntity score(OpenMeteoForecastResponse forecast, LocalDateTime from,
+                LocalDateTime to) {
+            return service.scoreLocation(location, date, from, to, Instant.now(),
+                    forecastMap(location, forecast));
+        }
+
+        /** A new moon below the horizon, asked for at the night's midpoint (UTC) over the fixture's place. */
+        private void stubNewMoon(LocalDateTime midpoint) {
+            when(lunarCalculator.calculate(midpoint.atZone(ZoneOffset.UTC), 54.776, -1.575))
+                    .thenReturn(lunarPosition(-10, 0.01, LunarPhase.NEW_MOON));
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Summary generation
     // -------------------------------------------------------------------------
@@ -906,26 +1042,6 @@ class AstroConditionsServiceTest {
         }
 
         @Test
-        @DisplayName("Missing, short and null-element cloud and visibility arrays read as clear and zero")
-        void sparseArrays_readAsZero() {
-            OpenMeteoForecastResponse forecast = new OpenMeteoForecastResponse();
-            OpenMeteoForecastResponse.Hourly hourly = new OpenMeteoForecastResponse.Hourly();
-            hourly.setTime(List.of("2026-06-21T22:00", "2026-06-21T23:00", "2026-06-22T00:00"));
-            hourly.setCloudCoverLow(java.util.Arrays.asList(40, null));
-            hourly.setCloudCoverMid(null);
-            hourly.setCloudCoverHigh(List.of(70, 10, 20));
-            hourly.setVisibility(java.util.Arrays.asList(15000.0, null));
-            forecast.setHourly(hourly);
-
-            List<NightHour> hours = service.extractNightHours(forecast, dusk, dawn);
-
-            assertThat(hours).containsExactly(
-                    new NightHour(70, 15000.0),
-                    new NightHour(10, 0.0),
-                    new NightHour(20, 0.0));
-        }
-
-        @Test
         @DisplayName("Below-horizon moon wording follows illumination: new, part-lit, mostly lit")
         void belowHorizonMoon_wordingFollowsIllumination() {
             assertThat(service.scoreMoon(lunarPosition(-10, 0.01, LunarPhase.NEW_MOON)).explanation())
@@ -976,6 +1092,39 @@ class AstroConditionsServiceTest {
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    /** A variable the scoring reads. */
+    private enum Variable {
+        LOW, MID, HIGH, VISIBILITY
+    }
+
+    /** The ways a variable can be missing. */
+    private enum Gap {
+        NULL_ELEMENT, NULL_LIST, SHORT_LIST
+    }
+
+    /** Removes a variable's reading: at {@code index}, from {@code index} on, or altogether. */
+    private static void blank(OpenMeteoForecastResponse forecast, Variable variable, Gap gap, int index) {
+        OpenMeteoForecastResponse.Hourly hourly = forecast.getHourly();
+        switch (variable) {
+            case LOW -> hourly.setCloudCoverLow(blanked(hourly.getCloudCoverLow(), gap, index));
+            case MID -> hourly.setCloudCoverMid(blanked(hourly.getCloudCoverMid(), gap, index));
+            case HIGH -> hourly.setCloudCoverHigh(blanked(hourly.getCloudCoverHigh(), gap, index));
+            case VISIBILITY -> hourly.setVisibility(blanked(hourly.getVisibility(), gap, index));
+        }
+    }
+
+    private static <T> List<T> blanked(List<T> values, Gap gap, int index) {
+        return switch (gap) {
+            case NULL_LIST -> null;
+            case SHORT_LIST -> new ArrayList<>(values.subList(0, index));
+            case NULL_ELEMENT -> {
+                List<T> copy = new ArrayList<>(values);
+                copy.set(index, null);
+                yield copy;
+            }
+        };
+    }
 
     private static LocationEntity buildLocation(long id, String name, int bortleClass) {
         return LocationEntity.builder()
@@ -1324,6 +1473,58 @@ class AstroConditionsServiceTest {
             verify(astroConditionsRepository, never()).saveAll(argThat(rows -> rows != null));
             // Neither forecast got as far as being scored.
             verifyNoInteractions(lunarCalculator);
+        }
+
+        /** A forecast with no cloud reading in any hour. */
+        private OpenMeteoForecastResponse noCloud() {
+            OpenMeteoForecastResponse forecast = night(10);
+            blank(forecast, Variable.LOW, Gap.NULL_LIST, 0);
+            blank(forecast, Variable.MID, Gap.NULL_LIST, 0);
+            blank(forecast, Variable.HIGH, Gap.NULL_LIST, 0);
+            return forecast;
+        }
+
+        /**
+         * Runs one of the two routes that fetch and score, the first cell answering with {@code firstCell} and
+         * the other with {@code otherCellForecast}. The reusing route holds the gapped forecast too, which it
+         * must refetch.
+         */
+        private int scoreFromFetch(boolean reusingCycle, OpenMeteoForecastResponse firstCell,
+                OpenMeteoForecastResponse otherCellForecast) {
+            if (reusingCycle) {
+                cache.put(RecentForecastCache.cellKey(first), firstCell);
+                when(openMeteoClient.fetchForecastBatch(at(firstAt, otherAt)))
+                        .thenReturn(List.of(firstCell, otherCellForecast));
+                return reusing.evaluateAndPersistReusingCycle(nights);
+            }
+            when(openMeteoClient.fetchForecastBatch(at(firstAt, sameCellAt, otherAt)))
+                    .thenReturn(List.of(firstCell, firstCell, otherCellForecast));
+            return reusing.evaluateAndPersist(nights);
+        }
+
+        @ParameterizedTest(name = "reusing the cycle: {0}")
+        @DisplayName("a place with no cloud reading is not saved, while another place is")
+        @ValueSource(booleans = {false, true})
+        void noCloud_placeNotSaved(boolean reusingCycle) {
+            stubMoonFor(otherCell);
+
+            assertThat(scoreFromFetch(reusingCycle, noCloud(), night(90))).isEqualTo(1);
+
+            assertThat(saved()).extracting(e -> e.getLocation().getName()).containsExactly("Other cell");
+            verify(lunarCalculator, never()).calculate(any(), eq(54.70), eq(-2.10));
+            verify(lunarCalculator, never()).calculate(any(), eq(54.71), eq(-2.11));
+        }
+
+        @ParameterizedTest(name = "reusing the cycle: {0}")
+        @DisplayName("when no place can be scored nothing is saved")
+        @ValueSource(booleans = {false, true})
+        void noCloudAnywhere_nothingSaved(boolean reusingCycle) {
+            OpenMeteoForecastResponse gapped = noCloud();
+
+            assertThat(scoreFromFetch(reusingCycle, gapped, gapped)).isZero();
+
+            verify(astroConditionsRepository, never()).saveAll(any());
+            verify(lunarCalculator, never()).calculate(any(), anyDouble(), anyDouble());
         }
 
         private OpenMeteoForecastResponse uniform(LocalDateTime from, int hours, int cloud) {
