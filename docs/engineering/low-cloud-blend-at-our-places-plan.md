@@ -87,8 +87,9 @@ for four models is twelve, so **1.2 calls**.
 | Horizon points now | about 3,500 to 4,000 |
 | With four models in the same request | about 700 to 800 more |
 
-That replaces the 3,000 to 24,000 guessed in `low-cloud-blend-plan.md` §5. **It is still tight on the free 10,000:** winter days already run at an estimated
-7,800 to 8,800 before #2798 and #2799, so this would reach about 9,600, and summer would not fit. A paid plan covers it easily, and commercial use needs one
+That replaces the 3,000 to 24,000 guessed in `low-cloud-blend-plan.md` §5. **By the estimates in `open-meteo-savings-plan.md`**
+(about 7,800 calls on a winter day, 8,800 to 9,400 in the summer night-cloud season; no measured day yet) a winter day would reach about 8,600, inside the free
+10,000, and a summer day 9,500 to 10,200, which may not fit. A paid plan covers it easily, and commercial use needs one
 whatever the count.
 
 **To confirm before relying on it:** one live request that returns all four models at once, and one day's count from a real account. Also known now: our own
