@@ -211,13 +211,13 @@ describe('the page', () => {
     });
   });
 
-  it('names a Standout place beside its Worth it pill, behind its mark', async () => {
+  it('names a Standout place beside its Worth it pill, with no mark before it', async () => {
     fetchTripPlanUpdate.mockResolvedValue({ ...UPDATE, places: [fact(1, 'Sample Tor', 5), fact(2, 'Invented Pool', 3)] });
     mount();
     const page = await openPage();
     const [standout, maybe] = within(page).getAllByTestId('trip-plan-card');
     expect(standout).toHaveTextContent('Sample TorWorth it Standout');
-    expect(within(standout).getByTestId('trip-plan-standout').querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
+    expect(within(standout).getByTestId('trip-plan-standout').querySelector('.wf-rmark')).toBeNull();
     expect(maybe).toHaveTextContent('Invented PoolMaybe');
     expect(within(maybe).queryByTestId('trip-plan-standout')).not.toBeInTheDocument();
   });

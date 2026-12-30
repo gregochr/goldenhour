@@ -9,7 +9,7 @@ import { cardHistory } from '../../utils/tripPlanPageWords.js';
 const STATE_WORDS = { NOT_RATED: 'Not rated', UNAVAILABLE: 'No longer available' };
 
 /**
- * One place on the plan page: its name and the map's verdict pill (with the Standout mark at 5), how the forecast has
+ * One place on the plan page: its name and the map's verdict pill (with “Standout” beside it at 5), how the forecast has
  * moved ({@code cardHistory}), when to leave (or when the sunrise is) and Remove.
  *
  * @param {object} props
@@ -33,7 +33,7 @@ export default function TripPlanCard({
         <span className="wf-plan-card-name">{name}</span>
         {rated && (
           <span className="wf-plan-card-rating" data-rating={fact.stars}>
-            <WordPill rating={fact.stars} standoutClass="wf-plan-card-standout" standoutTestId="trip-plan-standout" withMark />
+            <WordPill rating={fact.stars} standoutClass="wf-plan-card-standout" standoutTestId="trip-plan-standout" />
           </span>
         )}
         {fact?.state === 'STOOD_DOWN' && <span className="wf-plan-card-rating"><RuledOutPill /></span>}

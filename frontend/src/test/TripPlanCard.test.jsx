@@ -132,11 +132,11 @@ describe('a place with no star', () => {
 });
 
 describe('a Standout on the plan page', () => {
-  it('keeps its mark before the word beside the pill', () => {
+  it('says the word beside the pill with no mark before it', () => {
     card(factOf([], { stars: 5 }));
 
     const standout = screen.getByTestId('trip-plan-standout');
     expect(standout).toHaveTextContent(/^Standout$/);
-    expect(standout.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
+    expect(standout.querySelector('.wf-rmark')).toBeNull();
   });
 });
