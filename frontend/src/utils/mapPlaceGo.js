@@ -1,7 +1,7 @@
 import { calloutFacts } from './mapCallout.js';
 import { eventInstantOf, lookupForWindow } from './locationSheet.js';
 import { formatDriveDuration } from './briefingDisplay.js';
-import { getMapsApp } from './mapsApp.js';
+import { deviceMapsApp, getMapsApp } from './mapsApp.js';
 
 /**
  * The place panel's one "go" action (Fell F5g, `docs/engineering/screen-spec.md` C4): "Leave by 06:13" with the arrival,
@@ -15,11 +15,20 @@ import { getMapsApp } from './mapsApp.js';
 /** The maps links a "go" button can open: a destination and nothing else (no origin, no postcode, no place name). */
 const DIRECTIONS_URL = {
   apple: (at) => `https://maps.apple.com/?daddr=${at}&dirflg=d`,
+  /** The Maps app itself, so that an Apple device does not load a web page that then asks about the app. */
+  appleApp: (at) => `maps://?daddr=${at}&dirflg=d`,
   google: (at) => `https://www.google.com/maps/dir/?api=1&destination=${at}`,
 };
 
+/** Which of {@link DIRECTIONS_URL} the app in force and this device call for. */
+function linkKind() {
+  const app = getMapsApp();
+  return app === 'apple' && deviceMapsApp(globalThis.navigator?.userAgent) === 'apple' ? 'appleApp' : app;
+}
+
 /**
- * A maps URL that carries ONLY a pair of coordinates, for the maps app in force ({@link getMapsApp}). The reader's maps app supplies the start (their own position),
+ * A maps URL that carries ONLY a pair of coordinates, for the maps app in force ({@link getMapsApp}): a `maps://`
+ * link for Apple Maps on an iPhone, iPad, iPod or Mac, else a web page. The reader's maps app supplies the start (their own position),
  * so neither the home postcode nor the planning origin can leave the app through this link.
  *
  * @param {number} lat the destination's latitude
@@ -27,7 +36,25 @@ const DIRECTIONS_URL = {
  * @returns {string} the URL
  */
 export function directionsUrl(lat, lon) {
-  return DIRECTIONS_URL[getMapsApp()](`${lat},${lon}`);
+  return DIRECTIONS_URL[linkKind()](`${lat},${lon}`);
+}
+
+/**
+ * {@link directionsUrl} with how a link to it is drawn and said, so that every directions link agrees. A web page opens
+ * in a new tab. The app link has no {@code target}: it would leave a blank tab behind.
+ *
+ * @param {number} lat the destination's latitude
+ * @param {number} lon the destination's longitude
+ * @returns {{href: string, target: (string|undefined), rel: (string|undefined), opens: string}} the anchor's
+ *          attributes, and the sentence that ends its accessible name
+ */
+export function directionsLink(lat, lon) {
+  const href = directionsUrl(lat, lon);
+  return href.startsWith('maps:')
+    ? { href, opens: 'Opens the Maps app.' }
+    : {
+      href, target: '_blank', rel: 'noopener noreferrer', opens: 'Opens maps in a new tab.',
+    };
 }
 
 /** The place's drive point, when it has one that can be navigated to and named; else null. */
@@ -95,10 +122,11 @@ function arrivalWords(leave) {
  *        do not fit the destination
  * @param {?number} [args.distanceMiles] the served straight-line miles (home origin only); said in the accessible name
  *        unless the minutes are to a drive point
- * @returns {{label: string, sub: string, name: string, href: string}} the button's label ("Leave by 06:13 (Sat)" or
+ * @returns {{label: string, sub: string, name: string, href: string, target: (string|undefined),
+ *          rel: (string|undefined), opens: string}} the button's label ("Leave by 06:13 (Sat)" or
  *          "Directions"), its sub-line ("Arrive 08:01, 1h 10min drive to X", "Arrive 07:26 for a 45 min walk, 1h 10min
  *          drive to X", "1h 10min drive to X" or "To X"), its
- *          accessible name and its link
+ *          accessible name and its link ({@link directionsLink})
  */
 export function placeGo({
   location, event, scoreIndex, driveMinutes, driveTo, walkMinutes, distanceMiles = null,
@@ -127,10 +155,8 @@ export function placeGo({
   const sub = subLine(leave, drive, destination);
   // The visible words come first, whole and in order (WCAG 2.5.3, label in name); what is only spoken follows.
   const said = [label, sub, miles, drive && arrivalWords(leave)].filter(Boolean).join(', ');
+  const link = directionsLink(lat, lon);
   return {
-    label,
-    sub,
-    name: `${said}. Opens maps in a new tab.`,
-    href: directionsUrl(lat, lon),
+    label, sub, name: `${said}. ${link.opens}`, ...link,
   };
 }

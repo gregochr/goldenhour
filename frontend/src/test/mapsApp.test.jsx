@@ -14,7 +14,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import MapPlaceActions from '../components/map/MapPlaceActions.jsx';
 import DirectionsSection from '../components/settings/DirectionsSection.jsx';
-import { directionsUrl } from '../utils/mapPlaceGo.js';
+import { directionsLink, directionsUrl } from '../utils/mapPlaceGo.js';
 import {
   MAPS_APP_KEY, deviceMapsApp, getMapsApp, resetMapsAppForTests, setMapsApp, subscribeMapsApp,
 } from '../utils/mapsApp.js';
@@ -25,6 +25,7 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chr
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36';
 
 const APPLE_LINK = 'https://maps.apple.com/?daddr=54.57,-3.17&dirflg=d';
+const APP_LINK = 'maps://?daddr=54.57,-3.17&dirflg=d';
 const GOOGLE_LINK = 'https://www.google.com/maps/dir/?api=1&destination=54.57,-3.17';
 
 const onDevice = (userAgent) => vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent);
@@ -56,7 +57,42 @@ describe('the device default', () => {
   it('is what is in force with nothing stored', () => {
     onDevice(IPHONE);
     expect(getMapsApp()).toBe('apple');
+    expect(directionsUrl(54.57, -3.17)).toBe(APP_LINK);
+  });
+});
+
+describe('what a directions link opens', () => {
+  const inNewTab = (href) => ({
+    href, target: '_blank', rel: 'noopener noreferrer', opens: 'Opens maps in a new tab.',
+  });
+
+  it.each([
+    ['an iPhone', IPHONE],
+    ['an iPad', 'Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X)'],
+    ['an iPod', 'Mozilla/5.0 (iPod touch; CPU iPhone OS 15_0 like Mac OS X)'],
+    ['a Mac (or an iPad reporting itself as one)', MAC],
+  ])('is the app, with no target, for Apple Maps on %s', (_name, userAgent) => {
+    onDevice(userAgent);
+    setMapsApp('apple');
+    expect(directionsLink(54.57, -3.17)).toStrictEqual({ href: APP_LINK, opens: 'Opens the Maps app.' });
+  });
+
+  it.each([
+    ['Apple Maps on Android', ANDROID, 'apple', APPLE_LINK],
+    ['Apple Maps on Windows', WINDOWS, 'apple', APPLE_LINK],
+    ['Google Maps on an iPhone', IPHONE, 'google', GOOGLE_LINK],
+    ['Google Maps on a Mac', MAC, 'google', GOOGLE_LINK],
+  ])('is a web page in a new tab for %s', (_name, userAgent, app, href) => {
+    onDevice(userAgent);
+    setMapsApp(app);
+    expect(directionsLink(54.57, -3.17)).toStrictEqual(inNewTab(href));
+  });
+
+  it('is a web page where there is no navigator', () => {
+    setMapsApp('apple');
+    vi.stubGlobal('navigator', undefined);
     expect(directionsUrl(54.57, -3.17)).toBe(APPLE_LINK);
+    vi.unstubAllGlobals();
   });
 });
 
@@ -131,6 +167,36 @@ describe('a place card already on screen', () => {
   });
 });
 
+describe('a place card on an iPhone', () => {
+  const card = () => render(
+    <MapPlaceActions
+      className="wf-place-actions"
+      location={{ id: 1, name: 'Example Point', lat: 54.57, lon: -3.17 }}
+      onZoom={vi.fn()}
+    />,
+  );
+
+  it('links to the Maps app with no target, and says so', () => {
+    onDevice(IPHONE);
+    card();
+    const link = screen.getByTestId('map-callout-go');
+    expect(link).toHaveAttribute('href', APP_LINK);
+    expect(link).not.toHaveAttribute('target');
+    expect(link).not.toHaveAttribute('rel');
+    expect(link).toHaveAccessibleName('Directions, To Example Point. Opens the Maps app.');
+  });
+
+  it('goes back to a new tab, on the card already drawn, when Google Maps is chosen', () => {
+    onDevice(IPHONE);
+    card();
+    act(() => setMapsApp('google'));
+    const link = screen.getByTestId('map-callout-go');
+    expect(link).toHaveAttribute('href', GOOGLE_LINK);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+});
+
 describe('the Settings control', () => {
   const pressed = (name) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
 
@@ -144,6 +210,11 @@ describe('the Settings control', () => {
     expect(pressed('Apple Maps')).toBe('true');
     expect(pressed('Google Maps')).toBe('false');
     expect(screen.getByText('Used by the directions buttons on this device.')).toBeInTheDocument();
+  });
+
+  it('gives each button an equal share of the row', () => {
+    render(<DirectionsSection />);
+    screen.getAllByRole('button').forEach((button) => expect(button).toHaveClass('flex-1'));
   });
 
   it('saves a choice as pressed, by mouse and by keyboard', async () => {

@@ -18,7 +18,7 @@ export default function DirectionsSection() {
   return (
     <section data-testid="settings-directions">
       <h3 className="text-xs font-semibold text-ink-3 mb-2">Directions</h3>
-      {/* Wraps: at 320px and 200% text the two do not fit a row, and `.wf-seg` clips what overflows. */}
+      {/* Equal shares of the row. Wraps: at 320px and 200% text the two do not fit a row, and `.wf-seg` clips what overflows. */}
       <div className="wf-seg flex-wrap" role="group" aria-label="Directions" data-testid="settings-directions-choice">
         {OPTIONS.map((option) => (
           <button
@@ -27,7 +27,7 @@ export default function DirectionsSection() {
             data-testid={`settings-directions-choice-${option.value}`}
             aria-pressed={option.value === current}
             onClick={() => setMapsApp(option.value)}
-            className={`wf-seg-btn${option.value === current ? ' on' : ''}`}
+            className={`wf-seg-btn flex-1${option.value === current ? ' on' : ''}`}
           >
             {option.label}
           </button>
