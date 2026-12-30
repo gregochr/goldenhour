@@ -1,7 +1,7 @@
 # A morning run for sunsets, and an overnight run for sunrises
 
 **Status:** plan, 2026-12-30, revised the same day after an adversarial review (§9). **M1 is built** (2026-12-30). **M2 is
-not approved**; §7 holds the gates. **M3 is dropped** (owner, 2026-12-30: no saving of calls that worsens forecasts or hot
+closed: the production check failed** (§10). **M3 is dropped** (owner, 2026-12-30: no saving of calls that worsens forecasts or hot
 topics). Follows `open-meteo-savings-plan.md`.
 
 **The idea.** Split today's overnight run by event, not by day. Overnight rates sunrises. A new morning run, after the
@@ -145,3 +145,22 @@ One read-only reviewer, against the code. What changed: the missed-run fallback 
 snapshot merge, a fuller §4 and an honest note on the model's accuracy. Checked and sound: the cached gate,
 `firesLaterTodayUk` from a run just after midnight and across clock changes, submission order, the pending-row sweep and
 the database constraints.
+
+## 10. Production check: not built (owner's run, 2026-12-30)
+
+`cost-queries/morning-refresh-value.sql`, against the rule written before it was run:
+
+| Rule | Needs | Result | Holds |
+|---|---|---|---|
+| (a) Stars moved by 2 or more, waits of 8 hours or more | at least 10% | 8.0% (19,237 sunsets, 136 days) | no |
+| (b) Days on which the later look was closer, horizon low cloud | at least 60% | 45% (130 checked days) | no |
+| (c) Extra horizon error, overnight lead over morning lead | at least 3 points | overnight lead: -0.5 winter (26 days), 0.8 summer (46); morning lead: 1 winter day, no summer day | not testable |
+
+- **Low cloud towards the sun does not improve with a later look on the day:** average error 22.4 points at the first look and
+  23.0 at the last. So a morning run would mostly move ratings about, not correct them.
+- **Mid and high cloud does improve:** 23.1 to 19.5 overall, most in September (36.0 to 26.9). The rule did not test it, and it
+  does not reverse the result. It is a reason to keep the afternoon look.
+- **The error left over is large at any lead.** Forecast and archive fall on different sides of the 60% low-cloud line for about
+  18 to 26% of winter looks with 14 or more days behind them. More runs do not address that; a second weather model might
+  (`low-cloud-disagreement-plan.md`, "Descriptive only").
+- **Limits.** The archive is itself a model, and neighbouring places share one sky.
