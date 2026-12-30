@@ -83,4 +83,28 @@ describe('TideWave — always aria-hidden', () => {
     expect(letter.querySelector('[data-testid="tw"]')).toHaveAttribute('aria-hidden', 'true');
     expect(arrow.querySelector('[data-testid="tw"]')).toHaveAttribute('aria-hidden', 'true');
   });
+
+  it('a miss told its tier with no shortfall draws the up-and-down arrow, not the plain wave', () => {
+    const { container } = render(<TideWave testId="tw" tier="miss" />);
+    const svg = container.querySelector('svg');
+
+    expect(svg).toHaveAttribute('data-wide', 'true');
+    expect(svg.querySelectorAll('path')).toHaveLength(2);
+    expect(svg.querySelectorAll('path')[1].getAttribute('d'))
+      .toBe('M17.5 1.2V6.8M15.4 3.3L17.5 1.2L19.6 3.3M15.4 4.7L17.5 6.8L19.6 4.7');
+  });
+
+  it.each([['HIGHER', 'M17.5 6.8V1.2'], ['LOWER', 'M17.5 1.2V6.8M15.4 4.7']])(
+    'a miss with a %s shortfall keeps its one-way arrow', (shortfall, start) => {
+      const { container } = render(<TideWave testId="tw" tier="miss" shortfall={shortfall} />);
+
+      expect(container.querySelectorAll('path')[1].getAttribute('d').startsWith(start)).toBe(true);
+    },
+  );
+
+  it('a match told its tier with no state stays the plain wave', () => {
+    const { container } = render(<TideWave testId="tw" tier="match" />);
+
+    expect(container.querySelector('svg')).not.toHaveAttribute('data-wide');
+  });
 });

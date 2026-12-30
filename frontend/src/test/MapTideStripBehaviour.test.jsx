@@ -251,7 +251,7 @@ describe('footerModel defaults', () => {
 
   it('treats the fit as known unless told otherwise', () => {
     expect(footerModel({ ...base, unserved: true, dimmed: [{}], dominantWant: 'LOW', dominantWantCount: 1 }))
-      .toStrictEqual({ countText: '1 of 2', restText: ' coastal spots are dimmed — they want low water' });
+      .toStrictEqual({ countText: '1 of 2', restText: ' coastal spots want low water' });
   });
 
   it('treats the row as served unless told otherwise', () => {

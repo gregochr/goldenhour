@@ -1,5 +1,5 @@
 /**
- * The place card's rating pill (verdict-green-plan.md §2 #7): in words it takes the marks' colours, the aurora's on an
+ * The place card's rating pill (golden-labels-plan.md §7 #6): in words it takes the marks' colours, the aurora's on an
  * aurora night, with the page colour as ink; in stars (a past window) it stays on the score ramp.
  */
 import {
@@ -52,7 +52,8 @@ describe('the pill in words', () => {
 const FILLS = {
   poor: [['rate-quiet'], 0.9],
   maybe: [['rate-mark-maybe', 'aurora-mark-maybe'], 0.9],
-  'worth-it': [['rate-mark-worth', 'aurora-mark-worth'], 1],
+  'worth-it': [['rate-mark-worth', 'aurora-mark-worth'], 0.9],
+  standout: [['rate-flip-fill', 'aurora-mark-worth'], 1],
 };
 
 describe('the pill\'s colours in the stylesheet', () => {
@@ -65,8 +66,9 @@ describe('the pill\'s colours in the stylesheet', () => {
       + 'color-mix(in srgb, var(--color-rate-quiet) 90%, var(--color-ink)); }');
     expect(css).toContain(`${both}[data-mark='maybe'] { background: `
       + 'color-mix(in srgb, var(--color-rate-mark-maybe) 90%, var(--color-ink)); }');
-    expect(css).toContain(`${both}:is([data-mark='worth-it'], [data-mark='standout']) `
-      + '{ background: var(--color-rate-mark-worth); }');
+    expect(css).toContain(`${both}[data-mark='worth-it'] { background: `
+      + 'color-mix(in srgb, var(--color-rate-mark-worth) 90%, var(--color-ink)); }');
+    expect(css).toContain(`${both}[data-mark='standout'] { background: var(--color-rate-flip-fill); }`);
   });
 
   it.each(['dark', 'light'])('reads at 4.5:1 on every fill, an aurora night included (%s)', (theme) => {

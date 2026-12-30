@@ -78,12 +78,12 @@
   /* "Yours" (screen-spec.md D1): the bookmark mark's lilac. The star is for ratings only. */
   --color-yours: #C9A0E8;
 
-  /* Verdict words (Fell F3b; verdict-green-plan.md): the two TEXT colours a served tier takes, and nothing else. They
-     follow the marks, lifted for 11-13px type: `verdict-5` is the green (WORTH_IT) and `verdict-4` the amber (MAYBE).
+  /* Verdict words (Fell F3b; golden-labels-plan.md): the two TEXT colours a served tier takes, and nothing else. They
+     follow the marks, lifted for 11-13px type: `verdict-5` is the orange (WORTH_IT) and `verdict-4` the amber (MAYBE).
      ONE token per tier on every surface, keyed on the served tier alone, never the star. STAND_DOWN is `ink-3` and
      UNRATED, AWAITING and away `ink-2`. `verdict-5` also marks an improvement in the strip's change line, the "also
      good" pick label and the "better window" link. Never a status colour and never a fill: a status is `ok`,
-     `caution` or `danger`. 8:1 or better on bg, surface and chip. Light values are #377019 and #94580E.
+     `caution` or `danger`. 4.5:1 or better on bg, surface and chip. Light values are #B8430F and #94580E.
      Static, so they survive with no scanned Tailwind reference. */
 
   /* Tide facts (objective, independent of the sky verdict). */
@@ -120,25 +120,26 @@
    a prefix and a variable is pruned however many times it is used, and the property just
    inherits. Build badge colours as classes here, referencing each token by its whole name. */
 @theme static {
-  /* The place labels' own rating colours (docs/engineering/verdict-green-plan.md): grey Poor, amber Maybe, green
-     Worth it and Standout. Each word has one fixed colour; the heat field keeps its ramp. `flip-fill` (Standout's plate)
-     repeats `mark-worth` as a literal in all three theme blocks: a `var()` alias would miss the night island. */
+  /* The place labels' own rating colours (docs/engineering/golden-labels-plan.md): grey Poor, amber Maybe, orange Worth
+     it, gold Standout. Each word has one fixed colour; the heat field keeps its ramp. All are literals in all three theme
+     blocks: a `var()` alias or a `color-mix()` at `:root` would miss the night island and the aurora swap. */
   --color-rate-quiet: #8FA1B5;
   --color-rate-name-poor: #9FAEBE;
   --color-rate-name-maybe: #DCE3EA;
   --color-rate-name-worth: #EDF2F7;
-  --color-rate-mark-maybe: #D9A03F;
-  --color-rate-mark-worth: #8CCB5E;
-  --color-rate-flip-fill: #8CCB5E;
-  --color-rate-tide-edge: #3E8FA3;
+  --color-rate-mark-maybe: #C4883A;
+  --color-rate-mark-worth: #FF9F40;
+  --color-rate-tint-worth: #654628;
+  --color-rate-flip-fill: #FFD27A;
   --color-rate-tide-wave: #5CC4DC;
   --color-rate-tide-wave-flip: #07505F;
   --color-rate-tide-off: #A3AFBB;
   --color-rate-tide-off-flip: #566676;
   /* The greens of the marks on an aurora night, swapped in by the data-night rule below: the teal and aqua of the
-     aurora ramp on a dark plate, darker aurora greens on the pale light one. */
+     aurora ramp on a dark plate, darker aurora greens on the pale light one. `tint-worth` is its Worth it plate. */
   --color-aurora-mark-maybe: #14968A;
   --color-aurora-mark-worth: #23E3B2;
+  --color-aurora-tint-worth: #165F51;
   /* Warmth means good light. `sun` is a sunset or sunrise date and `accent` the "Best this week" text; `go` and
      `go-ink` the primary action's fill and text; `ring-best` and its glow the best window's ring (the only card that
      glows). 9.3 / 8.3 / 7.3 on bg / surface / chip; go-ink on go 9.3. */
@@ -366,8 +367,8 @@
   --color-heat-3: #C4883A;
   --color-heat-4: #FFA544;
   --color-heat-5: #FFD27A;
-  --color-verdict-5: #94D366;
-  --color-verdict-4: #EDB95C;
+  --color-verdict-5: #FF9F40;
+  --color-verdict-4: #D69A48;
 
   /* ── Heat field, the two colours the canvas and the DOM both need ──
      Everything else the field paints comes from `scoreRamp.js`, which is the single source for the
@@ -459,16 +460,17 @@
   --color-rate-name-poor: #4D5E70;
   --color-rate-name-maybe: #2A3744;
   --color-rate-name-worth: #16202B;
-  --color-rate-mark-maybe: #A46D0E;
-  --color-rate-mark-worth: #377019;
-  --color-rate-flip-fill: #377019;
-  --color-rate-tide-edge: #3FA0B5;
+  --color-rate-mark-maybe: #A06C12;
+  --color-rate-mark-worth: #C24E0E;
+  --color-rate-tint-worth: #E6CABB;
+  --color-rate-flip-fill: #C43E10;
   --color-rate-tide-wave: #0B7189;
   --color-rate-tide-wave-flip: #B5E4F3;
   --color-rate-tide-off: #5F6E7E;
-  --color-rate-tide-off-flip: #AEB9C4;
+  --color-rate-tide-off-flip: #C5CFD8;
   --color-aurora-mark-maybe: #187749;
   --color-aurora-mark-worth: #00683F;
+  --color-aurora-tint-worth: #B3D0C8;
   --color-surface: #FFFFFF;
   --color-chip: #E5EAF0;
   --color-ink: #132030;
@@ -578,7 +580,7 @@
   --color-heat-3: #EDB54E;
   --color-heat-4: #E96C20;
   --color-heat-5: #C43E10;
-  --color-verdict-5: #377019;
+  --color-verdict-5: #B8430F;
   --color-verdict-4: #94580E;
   --color-heat-sea: #DBE4EE;
   --color-outside-dot: rgba(92, 102, 112, 0.55);
@@ -628,16 +630,17 @@
   --color-rate-name-poor: #9FAEBE;
   --color-rate-name-maybe: #DCE3EA;
   --color-rate-name-worth: #EDF2F7;
-  --color-rate-mark-maybe: #D9A03F;
-  --color-rate-mark-worth: #8CCB5E;
-  --color-rate-flip-fill: #8CCB5E;
-  --color-rate-tide-edge: #3E8FA3;
+  --color-rate-mark-maybe: #C4883A;
+  --color-rate-mark-worth: #FF9F40;
+  --color-rate-tint-worth: #654628;
+  --color-rate-flip-fill: #FFD27A;
   --color-rate-tide-wave: #5CC4DC;
   --color-rate-tide-wave-flip: #07505F;
   --color-rate-tide-off: #A3AFBB;
   --color-rate-tide-off-flip: #566676;
   --color-aurora-mark-maybe: #14968A;
   --color-aurora-mark-worth: #23E3B2;
+  --color-aurora-tint-worth: #165F51;
   --color-surface: #172029;
   --color-chip: #1F2A36;
   --color-ink: #EDF2F7;
@@ -748,8 +751,8 @@
   --color-heat-3: #C4883A;
   --color-heat-4: #FFA544;
   --color-heat-5: #FFD27A;
-  --color-verdict-5: #94D366;
-  --color-verdict-4: #EDB95C;
+  --color-verdict-5: #FF9F40;
+  --color-verdict-4: #D69A48;
   --color-heat-sea: #0B1016;
   --color-outside-dot: rgba(190, 198, 206, 0.55);
   --color-outside-plate: #2F3A46;
@@ -2806,7 +2809,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    OWN selector and deliberately not folded into a shared list with anything: today the declaration is
    the base rule's, but the two states are different claims ("nothing was said" / "something was said,
    too thinly") and a future divergence should be one edit here, not an un-grouping. It must never
-   take a verdict hue — green was the defect this verdict exists to remove. */
+   take a verdict hue — a verdict colour there was the defect this verdict exists to remove. */
 .wf-hc-vd[data-verdict="UNRATED"] { color: var(--color-ink-2); }
 /* How many places are worth it, beside the verdict word (verdict-words-plan.md R3). The count is the window's leading
    region's, so it names the region: "· 23 of 38 places in Northumberland" where the card has room, the region's short
@@ -3076,7 +3079,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 
    ⚠️ The card must stay `overflow: visible` for this to be on screen at all.
 
-   The ink is `verdict-5`, the Worth it green, for BEST BET and (at 600) for ALSO GOOD, on the plain surface. With no
+   The ink is `verdict-5`, the Worth it colour, for BEST BET and (at 600) for ALSO GOOD, on the plain surface. With no
    pick, EARLY PROMISE (a thin "Worth it", `[data-early]`) takes the same
    notch in muted `ink-2`, at 600: it is a qualifier and not a pick, so no ramp colour and no ring. */
 .wf-hc-lg {
@@ -3209,7 +3212,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-/* A rise takes `verdict-5`, the green that marks Worth it and "also good": it says better, not a tier here. */
+/* A rise takes `verdict-5`, the colour that marks Worth it and "also good": it says better, not a tier here. */
 .wf-hstrip-change b[data-tone="up"] { color: var(--color-verdict-5); }
 .wf-hstrip-change b[data-tone="down"] { color: var(--color-ink-2); }
 /* Named regions only. ⚠️ NOT the design's 34% bone (`.chgline.beyond`, `Plan Tab with Heat.html`):
@@ -3977,8 +3980,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   flex: none;
 }
 
-/* The small rating mark (`shared/VerdictMark.jsx`; lit-end-labels-plan.md, `.pc-mark` in
-   docs/design/lit-end-labels/place-label.css): a 16px box holding one `::before` shape per word. The negative
+/* The small rating mark (`shared/VerdictMark.jsx`; golden-labels-plan.md): a miniature of
+   the label, a 16px box holding one `::before` shape per word. The negative
    `margin-block` keeps a line from growing. In px, not rem: the text beside it is px-sized,
    so a rem mark alone would grow at a larger root and clip in the This week bar. Here and not in `map.css` because the plan page draws it outside the
    map's chunk. */
@@ -4002,42 +4005,42 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   border-radius: 999px;
   background: var(--color-rate-quiet);
 }
-.wf-rmark[data-mark='maybe']::before {
-  width: 4px;
-  height: 12px;
-  border-radius: 999px;
-  background: var(--color-rate-mark-maybe);
-}
-.wf-rmark[data-mark='worth-it']::before {
-  width: 13px;
-  height: 13px;
-  border-radius: 6.5px 2px 2px 6.5px;
-  background: var(--color-rate-mark-worth);
-}
+.wf-rmark[data-mark='maybe']::before,
+.wf-rmark[data-mark='worth-it']::before,
 .wf-rmark[data-mark='standout']::before {
+  box-sizing: border-box;
   width: 16px;
   height: 10px;
   border-radius: 999px;
-  background: var(--color-rate-flip-fill);
 }
-/* Aurora marks are the aurora's own aqua green and teal (night-words-plan.md N2): the same shapes, only these three
+/* A hollow pill, on an opaque fill: it sits on a pressed Filters segment too. */
+.wf-rmark[data-mark='maybe']::before {
+  border: 1.5px solid var(--color-rate-mark-maybe);
+  background: var(--color-bg);
+}
+.wf-rmark[data-mark='worth-it']::before {
+  border: 1.5px solid var(--color-rate-mark-worth);
+  background: var(--color-rate-tint-worth);
+}
+.wf-rmark[data-mark='standout']::before { background: var(--color-rate-flip-fill); }
+/* Aurora marks are the aurora's own aqua green and teal (night-words-plan.md N2): the same shapes, only these four
    values change, on a label, a small mark or the place card's pill that carries `data-night="aurora"`. The Worth it
-   edge is `rate-mark-worth` and Standout's plate is `rate-flip-fill`, so both follow. This rule is the whole switch.
-   Their values are tokens (dark, light and the night island), as every theme colour is. */
+   edge is `rate-mark-worth`, its plate `rate-tint-worth` and Standout's plate `rate-flip-fill`, so all follow. This rule
+   is the whole switch. Their values are tokens (dark, light and the night island), as every theme colour is. */
 [data-night='aurora'] {
   --color-rate-mark-maybe: var(--color-aurora-mark-maybe);
   --color-rate-mark-worth: var(--color-aurora-mark-worth);
+  --color-rate-tint-worth: var(--color-aurora-tint-worth);
   --color-rate-flip-fill: var(--color-aurora-mark-worth);
 }
-/* Forced colours drop backgrounds, which are all these shapes are: draw them in `CanvasText`. The four still differ by
-   shape. */
+/* Forced colours drop backgrounds and border colours: Standout is a solid `CanvasText` pill, Worth it a thick-edged one,
+   Maybe a thin-edged one, Poor the dash. */
 @media (forced-colors: active) {
   .wf-rmark { forced-color-adjust: none; }
-  .wf-rmark::before,
   .wf-rmark[data-mark='poor']::before,
-  .wf-rmark[data-mark='maybe']::before,
-  .wf-rmark[data-mark='worth-it']::before,
   .wf-rmark[data-mark='standout']::before { background: CanvasText; }
+  .wf-rmark[data-mark='maybe']::before { border: 1px solid CanvasText; background: Canvas; }
+  .wf-rmark[data-mark='worth-it']::before { border: 3px solid CanvasText; background: Canvas; }
 }
 .wf-callout-verdict-score {
   font-variant-numeric: tabular-nums;
@@ -4047,14 +4050,15 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   border-radius: 999px;
   white-space: nowrap;
 }
-/* The pill in words, and the List card's badge, take the marks' colours (verdict-green-plan.md), with the page colour
-   as ink. Grey and amber are
-   mixed 10% towards the ink, which moves them away from the page in both themes: unmixed, light reads 4.0:1. A pill in
-   stars (a past window) has no `data-mark` and keeps the score ramp, set inline. */
+/* The pill in words, and the List card's badge, take the marks' colours (golden-labels-plan.md), with the page colour
+   as ink. Grey, amber and Worth it are mixed 10% towards the ink, which moves them away from the page in both themes
+   (unmixed, light reads under 4.5:1); Standout takes its own solid fill. A pill in stars (a past window) has no
+   `data-mark` and keeps the score ramp, set inline. */
 :is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark] { color: var(--color-bg); }
 :is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='poor'] { background: color-mix(in srgb, var(--color-rate-quiet) 90%, var(--color-ink)); }
 :is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='maybe'] { background: color-mix(in srgb, var(--color-rate-mark-maybe) 90%, var(--color-ink)); }
-:is(.wf-callout-verdict-score, .wf-spot-rating):is([data-mark='worth-it'], [data-mark='standout']) { background: var(--color-rate-mark-worth); }
+:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='worth-it'] { background: color-mix(in srgb, var(--color-rate-mark-worth) 90%, var(--color-ink)); }
+:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='standout'] { background: var(--color-rate-flip-fill); }
 /* The three unscored lines may wrap, where the rated pill may not. `nowrap` is for the pill: a
    filled capsule broken over two lines reads as two badges. These have no fill, so wrapping costs
    nothing — and they need it. The card and its verdict row are fixed px; text enlarged on its own
@@ -6941,7 +6945,7 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   font-weight: 600;
   color: var(--color-ink);
 }
-/* The best site's rating: its green mark and its word in the severity ink (never a mark colour: it is text). */
+/* The best site's rating: its mark and its word in the severity ink (never a mark colour: it is text). */
 .wf-aurora-rating {
   font-weight: 600;
   color: var(--acc-ink);

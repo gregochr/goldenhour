@@ -46,7 +46,7 @@ export function hasTideCurve(tide) {
 
 /**
  * The footer's leading count clause, split into a bold count and its plain-text tail so the JSX can
- * bold only the figures — design §2's `<b>13 of 16</b> coastal spots are…` — without a second place
+ * bold only the figures — design §2's `<b>13 of 16</b> coastal spots need…` — without a second place
  * stating the sentence. Exported so the exact copy cases (now four, §7 T6 #8 plus the unserved,
  * no-tier sentence) can be asserted without rendering. {@code unserved && !fitKnown} gives the
  * no-per-spot-fit sentence; a served window with no tier keeps the "No coastal spot here…" wording.
@@ -71,11 +71,11 @@ export function footerModel({
   if (dimmed.length > 0) {
     const want = STATE_WORD[dominantWant] ?? '';
     const clause = dominantWantCount === dimmed.length
-      ? `they want ${want}`
-      : `${dominantWantCount} of them want ${want}`;
+      ? `want ${want}`
+      : `need different water: ${dominantWantCount} of them want ${want}`;
     return {
       countText: `${dimmed.length} of ${namedCoastal.length}`,
-      restText: ` coastal spots are dimmed — ${clause}`,
+      restText: ` coastal spots ${clause}`,
     };
   }
   if (matched.length > 0) {

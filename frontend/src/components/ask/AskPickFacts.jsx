@@ -156,6 +156,7 @@ export function PickTide({ tide, labelled = true }) {
     <>
       <TideWave
         className="wf-ask-tide-wave"
+        tier={tide.tier}
         shortfall={tide.tier === 'miss' ? tide.shortfall : null}
         state={matchState(tide.tier, tide.state, tide.timed)}
       />

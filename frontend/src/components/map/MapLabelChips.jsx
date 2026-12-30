@@ -106,23 +106,22 @@ function labelMark({
 }
 
 /**
- * The mark ahead of a label's name: a small cross for a place outside the reader's sub-regions, else the element
- * `map.css` shapes from the label's `data-mark` (a hollow ring for a place with no rating yet, or the word's own
- * shape), and on a past window the ramp's swatch. A Standout draws none: its whole plate is the mark.
+ * The mark ahead of a label's name, where it has one: a small cross for a place outside the reader's sub-regions, a
+ * hollow ring for a place with no rating yet, and on a past window the ramp's swatch. A rated or ruled-out label draws
+ * none: its plate and edge say the word (golden-labels-plan.md).
  *
  * @param {object} props
  * @param {boolean} props.outside whether the place is outside the reader's sub-regions
+ * @param {boolean} props.ruledOut whether the weather ruled the place out
  * @param {boolean} props.hasRating whether the place has a rating
  * @param {?number} props.rating the rating
  * @param {boolean} props.words whether the window speaks words
  * @param {Function} props.rampHex score to {@code '#rrggbb'}
- * @param {string} [props.mark] the label's {@code data-mark}
  * @returns {?import('react').ReactElement} the mark
  */
 function ChipMark({
-  outside, ruledOut, hasRating, rating, words, rampHex, mark,
+  outside, ruledOut, hasRating, rating, words, rampHex,
 }) {
-  if (mark === 'standout') return null;
   if (outside) {
     return (
       <svg
@@ -138,12 +137,11 @@ function ChipMark({
       </svg>
     );
   }
-  // Shaped by the label's `data-mark`, on a past window too: no swatch, and no star.
-  if (ruledOut) return <i aria-hidden="true" className="wf-plabel-mark" />;
+  if (ruledOut) return null;
   if (!hasRating) {
     return <i aria-hidden="true" className="wf-plabel-mark" data-testid="map-label-chip-unrated" />;
   }
-  if (words) return <i aria-hidden="true" className="wf-plabel-mark" />;
+  if (words) return null;
   return <i aria-hidden="true" className="wf-maplab-chip-m" style={{ background: rampHex(rating) }} />;
 }
 
@@ -154,7 +152,6 @@ ChipMark.propTypes = {
   rating: PropTypes.number,
   words: PropTypes.bool.isRequired,
   rampHex: PropTypes.func.isRequired,
-  mark: PropTypes.string,
 };
 
 /** The ✓ of a planned place (plan-a-shoot-plan.md §4): a mark only, its words in the chip's name. */
@@ -163,7 +160,7 @@ export function PlannedMark() {
 }
 
 /**
- * An ordinary location label (the "Lit end" label): the rating's mark, the topic badges, the name, the star rating on a
+ * An ordinary location label: the mark of a place with no rating (or a past window's swatch), the topic badges, the name, the star rating on a
  * past window, the tide glyph, the planned tick, the bookmark mark and, on a past window the reader rated,
  * the rated badge.
  *
@@ -202,7 +199,7 @@ function placeButton({
       ref={refCallback}
       className="wf-maplab-chip wf-plabel"
       data-mark={mark}
-      // An aurora night's marks are its own greens (index.css).
+      // An aurora night's plates and edges are its own greens (index.css).
       data-night={eventType === NIGHT_TYPE.AURORA ? 'aurora' : undefined}
       data-testid="map-label-chip"
       data-selected={model.dataSelected}
@@ -213,8 +210,7 @@ function placeButton({
       data-rating={model.hasRating && !model.outside ? spot.rating : undefined}
       // A place the selected hot topics mark keeps full strength while the rest step back: the dim rule excludes it.
       data-topic-mark={model.dataTopicMark}
-      // While an answer's picks are on the map every OTHER chip steps back (opacity .25, which beats the tide
-      // rule's .72 — see the cascade in index.css).
+      // While an answer's picks are on the map every OTHER chip steps back (opacity .25; see the cascade in map.css).
       data-ask={model.dataAsk}
       // Inside or outside the picked-out warning (index.css's warning fade; absent while no lens is on).
       data-warn={model.dataWarn}
@@ -232,9 +228,8 @@ function placeButton({
         rating={spot.rating}
         words={words}
         rampHex={rampHex}
-        mark={mark}
       />
-      {/* The topics marking this place follow the mark, inside its own element so the placer measures them. */}
+      {/* The topics marking this place follow any mark, inside its own element so the placer measures them. */}
       <TopicBadges marks={spot.topicMarks} />
       <b className="wf-maplab-chip-n">{spot.name}</b>
       {/* A text separator between the flex items: axe's label-in-name check glues sibling text
@@ -244,10 +239,11 @@ function placeButton({
       {tideTier && (
         // A glyph, not a second number: `shortfall` is null for a match, so the plain wave still draws there;
         // for a miss it is the served `HIGHER`/`LOWER` direction, or null for a straddling want, which
-        // `TideWave` itself draws as the plain wave rather than guessing.
+        // `TideWave` draws as an up-and-down arrow (it is told the tier) rather than guessing a direction.
         <TideWave
           className="wf-maplab-chip-tw"
           testId="map-label-chip-tide"
+          tier={tideTier}
           shortfall={tideTier === 'miss' ? spot.tideShortfall : null}
           state={matchState(tideTier, spot.tideState, spot.tideTimed)}
         />

@@ -58,9 +58,8 @@ describe.each(KINDS)('a faded %s', (_, className) => {
     expect(opacityOf(mark('button', className, { 'data-ask': 'fade' }))).toBe('0.25');
   });
 
-  it('⚠️ is still .25 when it is also a tide MISS — the fade beats the .72', () => {
-    // The premise, asserted: without the fade the same mark IS .72, so a pass below is not vacuous.
-    expect(opacityOf(mark('button', className, { 'data-tide': 'miss' }))).toBe('0.72');
+  it('is .25 on a tide MISS as on any other, and a miss alone is not dimmed', () => {
+    expect(opacityOf(mark('button', className, { 'data-tide': 'miss' }))).toBe(opacityOf(mark('button', className, {})));
     expect(opacityOf(mark('button', className, { 'data-tide': 'miss', 'data-ask': 'fade' }))).toBe('0.25');
   });
 

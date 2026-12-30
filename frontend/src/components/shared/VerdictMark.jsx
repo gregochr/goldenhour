@@ -4,7 +4,7 @@ import { NIGHT_TYPE } from '../../utils/askNights.js';
 
 /**
  * The small mark of a rating's word, on a window that speaks words: a 1rem box whose shape and fixed colour are the
- * word's (CSS {@code .wf-rmark}, lit-end-labels-plan.md and verdict-green-plan.md), the aurora's greens on an aurora
+ * word's (CSS {@code .wf-rmark}, golden-labels-plan.md), the aurora's greens on an aurora
  * night; a past window keeps its caller's plain swatch.
  * Decorative: every caller says the rating in words beside it.
  *

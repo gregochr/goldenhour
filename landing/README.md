@@ -202,8 +202,8 @@ Its tokens are the app's Fell tokens (`frontend/src/index.css`, `palette.js`), n
 than re-tuned here. Dark is the default; the light values apply under `prefers-color-scheme: light`, with no
 toggle. Figtree is the only typeface (Google Fonts, `ital,wght@0,400..800;1,400..600`): headings 800, labels 600
 in sentence case, no monospace, no uppercase, no letter-spaced caps. The interactive accent is the app's `on`
-control (`--on` = `--color-on`, hover `--on-hover`), not amber. A verdict is grey, amber or green, as in the app:
-the guide's example verdicts follow it (*Worth it* `--verdict-5` on a wash of the same green, *Maybe*
+control (`--on` = `--color-on`, hover `--on-hover`), not amber. A verdict is grey, amber or orange, as in the app:
+the guide's example verdicts follow it (*Worth it* `--verdict-5` on a wash of the same orange, *Maybe*
 `--verdict-4` on a wash of the same amber, *Poor* `--ink-3` on a faint hatch). The guide's colour keys (`.ramp`,
 `.ramp-night`, `.sw-tide`) switch with the theme and are pinned to `palette.js` by
 `frontend/src/test/landingGuideKeys.test.js`. Site text and focus contrast is pinned by

@@ -215,29 +215,31 @@ The behaviour is in `screen-spec.md`; older passages here that print `N★` for 
   once). `markKeyFor(eventType)` drops the key's Standout row with it. Nights wear the same labels and small mark as
   a sunset, with no figure. An aurora night's marks are the aurora's own greens: the label, `.wf-rmark` or rating pill
   carries `data-night="aurora"` and one rule in `index.css` swaps `rate-mark-maybe`, `rate-mark-worth` (the Worth it
-  edge with it) and `rate-flip-fill` (Standout's plate, to the aurora Worth it green) for the `aurora-mark-*` tokens
-  (dark, light and the night island). In light the two greens are nearly alike, which is accepted: green means Worth it
-  everywhere. `VerdictMark` takes `eventType` for both, so a caller that can show a night passes it. Contrast is held by
+  edge with it), `rate-tint-worth` (the Worth it plate) and `rate-flip-fill` (Standout's plate, to the aurora Worth it
+  green) for the `aurora-*` tokens (dark, light and the night island). `VerdictMark` takes `eventType` for both, so a caller that can show a night passes it. Contrast is held by
   `nightMarkContrast.test.jsx`. The words
   are `utils/verdictWords.js`, the sentences built from them `utils/verdictSentences.js` (lazy chunks only) and the day
   words `utils/dayWords.js`, so the first load carries no sentence. A spoken Standout is always "Worth it, Standout".
 - **Two drawings of the word** (`lit-end-labels-plan.md`, "Lit end"). On a place label (`.wf-plabel` in `map.css`,
   ordinary labels only, ruled-out ones included; Ask picks and big-seas chips keep their own plates) the button's `data-mark`
   (`standout`, `worth-it`, `maybe`, `poor`, or `unrated`, `outside`; absent on a rated past window,
-  which keeps the ramp swatch and stars) styles the whole plate; sizes are in em on a 10px name. Everywhere else it is
+  which keeps the ramp swatch and stars) styles the whole plate (rated and ruled-out labels draw no mark element); sizes are in em on a 10px name. Everywhere else it is
   the small 16px mark `components/shared/VerdictMark.jsx` (`.wf-rmark` in `index.css`, takes a rating and the window's kind, one fixed
   colour per word from the `--color-rate-*` tokens). The key is `MarkKey.jsx`, a row's best-place word
   `BestWord.jsx`. The label layer re-measures when `words` changes and when the web fonts finish loading.
   `place/RatingPill.jsx` is its own module because Plan a shoot draws it outside the map chunk.
-- **Grey, amber, green** (`verdict-green-plan.md`, 2026-12-29). `rate-mark-worth` and `rate-flip-fill` are the same green
-  in every theme block (a literal: a `var()` alias would miss the night island). A Standout label draws **no mark**
-  (`ChipMark` decides by the label's `data-mark`, never by a rating of 5: an astro 5 keeps its Worth it end) and is
-  padded `0 0.5em`, its border the page colour, with the teal tide line outside that border. Faded (warning lens, tide
-  miss, or both) it is `color-mix(flip-fill 35%, page)`, name in `--color-ink`, wave in `--color-ink-2`: opaque, so the
-  heat field cannot show through. It is therefore left out of the tide miss's `.72`; Ask's `.25`, selected, hover and
-  focus show the full green, and the topic dim's `.5` still applies. The place card's pill **in words** takes the mark's
-  colour from its own `data-mark` with the page colour as ink (grey and amber mixed 10% towards the ink so they clear
-  4.5:1 in light); in stars, on a past window, it stays on the score ramp.
+- **The label fills up** (`golden-labels-plan.md`, 2026-12-30; it replaced the green of `verdict-green-plan.md` and the
+  lit end of `lit-end-labels-plan.md`). Poor grey edge; Maybe `rate-mark-maybe` edge; Worth it an opaque
+  `rate-tint-worth` plate with the `rate-mark-worth` edge, bold; Standout a solid `rate-flip-fill` plate with the page
+  colour as ink and edge. All are literals in every theme block (a `var()` or a `color-mix()` at `:root` would miss the
+  night island and the aurora swap). The tide speaks through the glyph only: a match or a miss never changes the plate,
+  edge, ink or strength, and a miss with no served direction draws an up-and-down arrow. Faded by the warning lens, a
+  Standout is `color-mix(flip-fill 35%, page)` with its name in `--color-ink`, a Worth it a 15% tint with half its edge,
+  a Maybe half its edge; a topic dim gives a Worth it the page colour as plate. Forced colours tell the four apart by
+  edge (dashed, thin, thick) and by Standout's solid plate, on labels and on `.wf-rmark`. The place card's pill **in
+  words** takes the mark's colour from its own `data-mark` with the page colour as ink (grey, amber and Worth it mixed
+  10% towards the ink so they clear 4.5:1 in light; Standout takes `flip-fill`); in stars, on a past window, it stays on
+  the score ramp.
 - **The floor** is 1, 3 or 4. `normaliseFloor` runs on every read, set and door of the stored `mapFilterMinStars`.
 - **Format at the map's edge.** `bestReachLine` and `planSearch` also serve This week and still speak stars;
   `utils/mapHeader.js` builds the header's own line from the served parts: the name, then the word in brackets where it
@@ -550,7 +552,7 @@ warning on the forecast map so the ones inside stand out; **the area itself is n
   `w-[24rem] min-w-full max-w-full`. It may stand with the Find-area row. On a phone it wraps rather than truncating, and the group's height
   observer (`useChromeTlHeight`) re-places the labels and the peek sheet's neighbours.
 - **The fade is `data-warn="in"|"out"` on every `MapLabels` chip kind plus `data-warn-lens` on `.wf-map-tab`**, on the chip's parts (ring, swatch,
-  glyphs at .3; text in the muted ink) so axe's contrast holds. Order with the other fades: Ask .25 < warning .3 < topic .5 < tide miss .72. A
+  glyphs at .3; text in the muted ink) so axe's contrast holds. Order with the other fades: Ask .25 < warning .3 < topic .5. A
   faded chip's name ends ", not in this warning". Covered in-view places carry `warnIn` and are offered outside the label budget.
 - **The camera fits once, on entry, only when no covered place is in view.**
 - **The ☰ List splits into "In this warning" and "Others"** while the lens is on.

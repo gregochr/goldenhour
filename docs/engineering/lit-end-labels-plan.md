@@ -1,5 +1,8 @@
 # "Lit end" place labels (plan)
 
+*Superseded 2026-12-30 by `golden-labels-plan.md`: the colours follow the map's golden heat again, the filled lit end is gone and
+the tide speaks through its glyph only.*
+
 Status: **chosen by the owner 2026-12-28.** The handoff is `docs/design/lit-end-labels/` (`HANDOFF.md`, `place-label.css`,
 the exact values, and `reference.html`). It replaces the diamond, circle, half circle and bar of
 `verdict-words-plan.md` phase 3. One PR, frontend and docs only, no flag. The owner sees phone screenshots before the merge.

@@ -104,7 +104,7 @@ export function tideSummary(tide, dimmedCount = 0) {
   const arrow = tide.state === 'MID'
     ? (tide.direction === 'RISING' ? ' ↑' : tide.direction === 'FALLING' ? ' ↓' : '')
     : '';
-  const dim = dimmedCount > 0 ? ` · ${dimmedCount} dim` : '';
+  const dim = dimmedCount > 0 ? ` · ${dimmedCount} off` : '';
   return `${label}${arrow}${dim}`;
 }
 

@@ -9,7 +9,7 @@ import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
  * App Store forbids pointing at a web purchase, and `/upgrade` is not a route).
  */
 export const TIDE_UPSELL_HEADING = 'Match spots to the tide at your light';
-export const TIDE_UPSELL_BODY = 'See the tide curve for each sunrise and sunset, and dim coastal spots that need different water.';
+export const TIDE_UPSELL_BODY = 'See the tide curve for each sunrise and sunset, and see which coastal spots need different water.';
 
 /**
  * The popover's static preview: a committed curve with two light markers. ⚠️ It is built from

@@ -5,7 +5,7 @@
  * serve and the previous briefing build, so a null is "no basis", never "no change". The line prints which way it went
  * and no figure (verdict-words-plan.md, phase 4): a delta under {@code MIN_MOVE} is not a move.
  *
- * <p>A rising mean is better weather, so up is {@code --color-verdict-5} (the green, also the Worth it word and
+ * <p>A rising mean is better weather, so up is {@code --color-verdict-5} (the Worth it colour, also the Worth it word and
  * "also good") and down is {@code --color-ink-2}: a fall is information rather than a verdict. Both are small type, so
  * neither is a fill.
  */

@@ -1,6 +1,6 @@
 /**
- * night-words-plan.md N2 over lit-end-labels-plan.md and verdict-green-plan.md: an aurora night's marks are the aurora's
- * greens, every other window's the ordinary ones, by one rule that swaps three tokens. Every mark holds 3:1 against its plate or page and every name
+ * night-words-plan.md N2 over golden-labels-plan.md: an aurora night's marks are the aurora's
+ * greens, every other window's the ordinary ones, by one rule that swaps four tokens. Every mark holds 3:1 against its plate or page and every name
  * 4.5:1, in both themes (the night island is the dark values again).
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -20,12 +20,14 @@ import { readCssNoComments } from './cssTestKit.js';
 const css = readCssNoComments();
 const THEMES = ['dark', 'light'];
 /** Each swapped rating token and the aurora token it takes: Standout's plate is the aurora Worth it green. */
-const SWAPPED = [['mark-maybe', 'mark-maybe'], ['mark-worth', 'mark-worth'], ['flip-fill', 'mark-worth']];
+const SWAPPED = [
+  ['mark-maybe', 'mark-maybe'], ['mark-worth', 'mark-worth'], ['tint-worth', 'tint-worth'], ['flip-fill', 'mark-worth'],
+];
 
 describe('the aurora set', () => {
   const rule = /\[data-night='aurora'\]\s*\{([^}]*)\}/g;
 
-  it('is one rule that swaps the three mark tokens and nothing else', () => {
+  it('is one rule that swaps the four mark tokens and nothing else', () => {
     const rules = [...css.matchAll(rule)];
     expect(rules).toHaveLength(1);
     expect(rules[0][1].split(';').map((d) => d.trim()).filter(Boolean)).toEqual(
@@ -58,8 +60,8 @@ describe('who carries it', () => {
       expect(label.getAttribute('data-night')).toBe(night);
       expect(label).toHaveAttribute('data-mark', mark);
       expect(label.querySelector('.wf-maplab-chip-r')).toBeNull();
-      // A Standout draws no mark: an astro 5 is Worth it and keeps its end.
-      expect(label.querySelectorAll('.wf-plabel-mark')).toHaveLength(mark === 'standout' ? 0 : 1);
+      // A rated label draws no mark element: its plate and edge say the word.
+      expect(label.querySelector('.wf-plabel-mark')).toBeNull();
     },
   );
 });
@@ -75,6 +77,12 @@ describe.each(THEMES)('contrast (%s)', (theme) => {
     [...plates, token('surface'), token('chip')].forEach((ground) => {
       expect(contrast(fill, ground), `${word} on ${ground}`).toBeGreaterThanOrEqual(3);
     });
+  });
+
+  it('a Worth it on its aurora tint: the name at 4.5:1, the edge at 3:1', () => {
+    const tint = token('aurora-tint-worth');
+    expect(contrast(token('rate-name-worth'), tint)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('aurora-mark-worth'), tint)).toBeGreaterThanOrEqual(3);
   });
 
   it('a Standout\'s name reads at 4.5:1 on the aurora green, full and faded', () => {

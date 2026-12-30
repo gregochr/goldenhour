@@ -1,7 +1,8 @@
 /**
- * The "Lit end" place labels (docs/engineering/lit-end-labels-plan.md; values from
- * docs/design/lit-end-labels/place-label.css, the rating colours from docs/engineering/verdict-green-plan.md): which style a rating wears, how the states combine, the tokens' values
- * in both themes and the contrast of every name on its plate. The cascade half reads the REAL map.css rules.
+ * The place labels (docs/engineering/golden-labels-plan.md; the unchanged values still come from
+ * docs/design/lit-end-labels/place-label.css): which style a rating wears, how the states combine, the tokens' values
+ * in both themes and the contrast of every name, edge and tide glyph on its plate. The cascade half reads the REAL
+ * map.css rules. The file keeps the name of the design it first pinned.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -20,7 +21,7 @@ import { LocationChip } from '../components/map/MapLabelChips.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
 import { composite, contrast } from './colourContrast.js';
 import { hexToken, ISLAND, tokenValue } from './themeCss.js';
-import { flattenRules, sliceRules } from './cssTestKit.js';
+import { flattenRules, readCssNoComments, rulesInMedia, sliceRules } from './cssTestKit.js';
 
 const draw = (spot, props = {}, options = undefined) => render(
   <LocationChip
@@ -43,15 +44,9 @@ describe('a rating picks the label style', () => {
 
     expect(label()).toHaveClass('wf-maplab-chip', 'wf-plabel');
     expect(label()).toHaveAttribute('data-mark', mark);
-    const drawn = label().firstElementChild;
-    if (mark === 'standout') {
-      // The whole plate is the mark: the name leads.
-      expect(label().querySelector('.wf-plabel-mark')).toBeNull();
-      expect(drawn).toHaveClass('wf-maplab-chip-n');
-    } else {
-      expect(drawn).toHaveClass('wf-plabel-mark');
-      expect(drawn).toHaveAttribute('aria-hidden', 'true');
-    }
+    // The plate and edge say the word: the name leads, with no mark element.
+    expect(label().querySelector('.wf-plabel-mark')).toBeNull();
+    expect(label().firstElementChild).toHaveClass('wf-maplab-chip-n');
   });
 
   it('a past window has no data-mark: the same plate with its ramp swatch and stars', () => {
@@ -79,11 +74,12 @@ describe('a rating picks the label style', () => {
     expect(cross).toHaveClass('wf-plabel-mark');
   });
 
-  it.each([true, false])('a ruled-out place wears the Poor mark, with no star or cause (words %s)', (words) => {
+  it.each([true, false])('a ruled-out place wears Poor\'s look, with no mark, star or cause (words %s)', (words) => {
     draw({ rating: null, ruledOut: true }, { words });
 
     expect(label()).toHaveAttribute('data-mark', 'poor');
-    expect(label().firstElementChild).toHaveClass('wf-plabel-mark');
+    expect(label().querySelector('.wf-plabel-mark')).toBeNull();
+    expect(label().firstElementChild).toHaveClass('wf-maplab-chip-n');
     expect(label()).toHaveAccessibleName('Bamburgh, Poor');
     expect(label()).not.toHaveAttribute('data-rating');
     expect(label()).toHaveTextContent(/^Bamburgh\s*$/);
@@ -91,7 +87,7 @@ describe('a rating picks the label style', () => {
 });
 
 describe('combined states', () => {
-  it('keeps the order: mark, topic badges, name, stars, wave, tick, bookmark, rated badge', () => {
+  it('keeps the order: swatch, topic badges, name, stars, wave, tick, bookmark, rated badge', () => {
     starred = true;
     draw({
       rating: 3, tideTier: 'match', topicMarks: [{ type: 'MIST' }], myRating: 3,
@@ -106,7 +102,7 @@ describe('combined states', () => {
     expect(label()).toHaveAttribute('data-tide', 'match');
   });
 
-  it('a tide miss keeps the style and carries data-tide, so the two read together', () => {
+  it('a tide miss keeps the style and carries data-tide, which only the glyph reads', () => {
     draw({ rating: 1, tideTier: 'miss' });
 
     expect(label()).toHaveAttribute('data-mark', 'poor');
@@ -133,7 +129,7 @@ describe('hover and keyboard focus, on the real rules', () => {
   });
   afterAll(() => style.remove());
 
-  it('a hovered Standout keeps its green plate and page ink, and gets the ring', () => {
+  it('a hovered Standout keeps its gold plate and page ink, and gets the ring', () => {
     draw({ rating: 5 });
     const plate = getComputedStyle(label()).backgroundColor;
     label().setAttribute('data-hover', '');
@@ -144,12 +140,12 @@ describe('hover and keyboard focus, on the real rules', () => {
     expect(getComputedStyle(label()).boxShadow).toBe(`${rgb('bg')} 0px 0px 0px 1px, ${rgb('home')} 0px 0px 0px 2.5px`);
   });
 
-  it.each(['data-hover', 'data-focus'])('a Standout under a tide miss returns to the full green on %s', (state) => {
-    draw({ rating: 5, tideTier: 'miss' });
+  it.each(['data-hover', 'data-focus'])('a Worth it keeps its tint and edge on %s', (state) => {
+    draw({ rating: 4 });
     label().setAttribute(state, '');
 
-    expect(getComputedStyle(label()).backgroundColor).toBe(rgb('rate-flip-fill'));
-    expect(getComputedStyle(label()).color).toBe(rgb('bg'));
+    expect(getComputedStyle(label()).backgroundColor).toBe(rgb('rate-tint-worth'));
+    expect(getComputedStyle(label()).borderColor).toBe(rgb('rate-mark-worth'));
   });
 
   it('the focus outline sits 2px outside the label', () => {
@@ -192,87 +188,71 @@ describe('the cascade, on the real rules', () => {
     draw(spot, props, { container: layer });
   };
 
-  it('a selected label with a suitable tide shows both the teal edge and the ring', () => {
-    draw({ rating: 4, tideTier: 'match' }, { selectedName: 'Bamburgh' });
+  const LOOK = ['backgroundColor', 'borderTopColor', 'borderTopWidth', 'boxShadow', 'color', 'opacity'];
+  const look = () => Object.fromEntries(LOOK.map((key) => [key, computed()[key]]));
+  const RATINGS = [1, 3, 4, 5, null];
 
-    expect(computed().borderColor).toBe(rgb('rate-tide-edge'));
-    // jsdom writes the colours as rgb() and the em spreads in px (0.1em and 0.25em of the 10px name).
-    expect(computed().boxShadow).toBe(`${rgb('bg')} 0px 0px 0px 1px, ${rgb('home')} 0px 0px 0px 2.5px`);
+  describe.each([['match'], ['miss']])('a tide %s changes the glyph alone', (tideTier) => {
+    it.each(RATINGS)('%s★: plate, edge, ink and strength are those of the label with no tide', (rating) => {
+      drawInLayer({ rating });
+      const plain = look();
+      document.body.innerHTML = '';
+      drawInLayer({ rating, tideTier });
+
+      expect(label()).toHaveAttribute('data-tide', tideTier);
+      expect(look()).toEqual(plain);
+    });
   });
 
-  it('unselected, a suitable tide adds its outer line to the teal edge', () => {
-    draw({ rating: 4, tideTier: 'match' });
-
-    expect(computed().boxShadow).toBe(`${rgb('rate-tide-edge')} 0px 0px 0px 0.5px`);
-  });
-
-  it('a tide miss dims to .72 and gives a Poor name the stronger colour; selected it returns to full strength', () => {
-    draw({ rating: 1, tideTier: 'miss' });
-    expect(computed().opacity).toBe('0.72');
-    expect(computed().color).toBe(rgb('rate-name-maybe'));
-  });
-
-  it('full strength again when selected', () => {
-    draw({ rating: 1, tideTier: 'miss' }, { selectedName: 'Bamburgh' });
-
-    expect(computed().opacity).toBe('1');
-  });
-
-  /** The pale plate, resolved by jsdom as the rule's own `color-mix()` is. */
-  const PALE = () => {
-    const probe = document.createElement('i');
-    probe.style.color = `color-mix(in srgb, ${hexToken('rate-flip-fill')} 35%, ${hexToken('bg')})`;
-    document.body.appendChild(probe);
-    const value = getComputedStyle(probe).color;
-    probe.remove();
-    return value;
-  };
-  const plate = () => computed().backgroundColor;
-
-  it('a Standout is evenly padded, on the full green, with the page colour round it', () => {
-    draw({ rating: 5 });
-
-    expect(plate()).toBe(rgb('rate-flip-fill'));
-    expect(computed().borderColor).toBe(rgb('bg'));
-    // 0.5em of the 10px name, each side.
-    expect([computed().paddingLeft, computed().paddingRight]).toEqual(['5px', '5px']);
-  });
-
-  it('a Standout whose tide suits keeps the page border, the teal line outside it', () => {
-    draw({ rating: 5, tideTier: 'match' });
-
-    expect(computed().borderColor).toBe(rgb('bg'));
-    expect(computed().boxShadow).toBe(`${rgb('rate-tide-edge')} 0px 0px 0px 1.5px`);
-  });
-
-  it('selected, a suitably tided Standout still takes the ring', () => {
-    draw({ rating: 5, tideTier: 'match' }, { selectedName: 'Bamburgh' });
+  it.each(RATINGS)('%s★ selected, a suitable tide adds nothing to the ring', (rating) => {
+    drawInLayer({ rating, tideTier: 'match' }, { selectedName: 'Bamburgh' });
 
     expect(computed().boxShadow).toBe(`${rgb('bg')} 0px 0px 0px 1px, ${rgb('home')} 0px 0px 0px 2.5px`);
   });
 
-  it('a Standout under a tide miss is a pale opaque plate with its name in the ink, not a see-through one', () => {
-    drawInLayer({ rating: 5, tideTier: 'miss' });
+  const glyph = () => getComputedStyle(label().querySelector('.wf-maplab-chip-tw')).color;
 
-    expect(plate()).toBe(PALE());
-    expect(computed().color).toBe(rgb('ink'));
-    expect(computed().opacity).toBe('1');
-    expect(getComputedStyle(label().querySelector('.wf-maplab-chip-tw')).color).toBe(rgb('ink-2'));
+  it.each([
+    [4, 'match', 'rate-tide-wave'],
+    [4, 'miss', 'rate-tide-off'],
+    [5, 'match', 'rate-tide-wave-flip'],
+    [5, 'miss', 'rate-tide-off-flip'],
+  ])('%i★ with a tide %s draws its glyph in %s', (rating, tideTier, token) => {
+    drawInLayer({ rating, tideTier });
+
+    expect(glyph()).toBe(rgb(token));
   });
 
-  it('selected, it returns to the full green and the flip wave', () => {
-    drawInLayer({ rating: 5, tideTier: 'miss' }, { selectedName: 'Bamburgh' });
-
-    expect(plate()).toBe(rgb('rate-flip-fill'));
-    expect(computed().color).toBe(rgb('bg'));
-    expect(getComputedStyle(label().querySelector('.wf-maplab-chip-tw')).color).toBe(rgb('rate-tide-off-flip'));
-  });
-
-  it('under Ask\'s fade it keeps the full green and reads .25, not .72 and not 1', () => {
+  it('under Ask\'s fade a Standout keeps the gold and reads .25', () => {
     drawInLayer({ rating: 5, tideTier: 'miss' }, { askActive: true });
 
-    expect(plate()).toBe(rgb('rate-flip-fill'));
+    expect(computed().backgroundColor).toBe(rgb('rate-flip-fill'));
     expect(computed().opacity).toBe('0.25');
+  });
+
+  it.each([
+    [1, 'edge', 'bg'],
+    [3, 'rate-mark-maybe', 'bg'],
+    [4, 'rate-mark-worth', 'rate-tint-worth'],
+    [5, 'bg', 'rate-flip-fill'],
+  ])('%i★ has a %s edge', (rating, edge) => {
+    draw({ rating });
+
+    expect(computed().borderTopColor).toBe(rgb(edge));
+  });
+
+  it.each([1, 3, 4, 5])('%i★ is evenly padded, having no mark element', (rating) => {
+    draw({ rating });
+
+    // 0.6em of the 10px name, each side.
+    expect([computed().paddingLeft, computed().paddingRight]).toEqual(['6px', '6px']);
+  });
+
+  it('the Worth it tint is opaque: a literal in every theme block, mixed with nothing see-through', () => {
+    draw({ rating: 4 });
+
+    expect(computed().backgroundColor).toBe(rgb('rate-tint-worth'));
+    for (const theme of ['dark', 'light']) expect(hexToken('rate-tint-worth', theme)).toMatch(/^#[0-9A-F]{6}$/);
   });
 
   it.each([
@@ -288,6 +268,28 @@ describe('the cascade, on the real rules', () => {
   });
 });
 
+describe('forced colours: the four differ without colour', () => {
+  const forced = () => rulesInMedia(readCssNoComments(), 'forced-colors');
+  const body = (mark) => forced().filter((r) => r.selector.includes(`.wf-plabel[data-mark='${mark}']`)).map((r) => r.body).join(' ');
+
+  it('Poor is dashed, Maybe thin, Worth it thick and Standout a solid plate', () => {
+    expect(body('poor')).toContain('border-style: dashed');
+    expect(body('maybe')).toContain('border-width: 0.1em');
+    expect(body('worth-it')).toContain('border-width: 0.25em');
+    expect(body('standout')).toContain('background: CanvasText !important');
+    expect(body('standout')).toContain('color: Canvas !important');
+  });
+
+  it('the small mark differs too: a solid pill, a thick edge, a thin edge and the dash', () => {
+    const mark = (name) => forced().filter((r) => r.selector.includes(`.wf-rmark[data-mark='${name}']`)).map((r) => r.body).join(' ');
+
+    expect(mark('standout')).toContain('background: CanvasText');
+    expect(mark('poor')).toContain('background: CanvasText');
+    expect(mark('worth-it')).toContain('border: 3px solid CanvasText');
+    expect(mark('maybe')).toContain('border: 1px solid CanvasText');
+  });
+});
+
 /** The `--pc-*` values the design's stylesheet writes for one theme, by the app's token name. */
 function designValues(theme) {
   const css = readFileSync(resolve(process.cwd(), '../docs/design/lit-end-labels/place-label.css'), 'utf8')
@@ -299,14 +301,15 @@ function designValues(theme) {
 }
 
 describe('the rating tokens', () => {
-  const DESIGNED = ['quiet', 'name-poor', 'name-maybe', 'name-worth', 'tide-edge', 'tide-wave', 'tide-off'];
-  /** The values verdict-green-plan.md replaces the design's with, [dark, light]. */
+  const DESIGNED = ['quiet', 'name-poor', 'name-maybe', 'name-worth', 'tide-wave', 'tide-off'];
+  /** The values golden-labels-plan.md replaces the design's with, [dark, light]. */
   const PLANNED = {
-    'mark-maybe': ['#D9A03F', '#A46D0E'],
-    'mark-worth': ['#8CCB5E', '#377019'],
-    'flip-fill': ['#8CCB5E', '#377019'],
+    'mark-maybe': ['#C4883A', '#A06C12'],
+    'mark-worth': ['#FF9F40', '#C24E0E'],
+    'tint-worth': ['#654628', '#E6CABB'],
+    'flip-fill': ['#FFD27A', '#C43E10'],
     'tide-wave-flip': ['#07505F', '#B5E4F3'],
-    'tide-off-flip': ['#566676', '#AEB9C4'],
+    'tide-off-flip': ['#566676', '#C5CFD8'],
   };
   const NAMES = [...DESIGNED, ...Object.keys(PLANNED)];
 
@@ -315,12 +318,12 @@ describe('the rating tokens', () => {
     for (const name of DESIGNED) expect(hexToken(`rate-${name}`, theme), name).toBe(design.get(name));
   });
 
-  it.each([['dark', 0], ['light', 1]])('carry the green plan\'s %s values', (theme, at) => {
+  it.each([['dark', 0], ['light', 1]])('carry the golden plan\'s %s values', (theme, at) => {
     for (const [name, values] of Object.entries(PLANNED)) expect(hexToken(`rate-${name}`, theme), name).toBe(values[at]);
   });
 
-  it.each(['dark', 'light'])('give Standout\'s plate the Worth it mark\'s own value (%s)', (theme) => {
-    expect(hexToken('rate-flip-fill', theme)).toBe(hexToken('rate-mark-worth', theme));
+  it('drop the tide edge, which nothing draws any more', () => {
+    expect(readCssNoComments()).not.toContain('rate-tide-edge');
   });
 
   it('are the dark values again inside the night island', () => {
@@ -341,43 +344,56 @@ describe('the rating tokens', () => {
 describe.each(['dark', 'light'])('every name reads at 4.5:1 on its plate (%s)', (theme) => {
   const token = (name) => hexToken(name, theme);
   const page = token('bg');
-  /**
-   * Name ink token, its plate (null for the see-through plate: the page at .84 over the heat field) and the strengths it
-   * is drawn at. A tide miss draws the whole label at .72, and gives every quiet name the stronger ink; a ruled-out
-   * place reads as a rated Poor.
-   */
+  /** The see-through plate over one of the heat field's stops: the page at .84. */
+  const seeThrough = (score) => composite(page, rampFor(theme).hex(score), 0.84);
+  /** Name ink token and its plate (null for the see-through plate). A ruled-out place reads as a rated Poor. */
   const PLATES = {
-    poor: ['rate-name-poor', null, [1]],
-    'poor, tide miss': ['rate-name-maybe', null, [0.72]],
-    maybe: ['rate-name-maybe', null, [1, 0.72]],
-    'worth it': ['rate-name-worth', 'bg', [1, 0.72]],
-    // Never dimmed by opacity: under a tide miss it takes the pale plate tested below.
-    standout: ['bg', 'rate-flip-fill', [1]],
-    'night rated': ['rate-name-maybe', null, [1, 0.72]],
-    'not rated': ['rate-name-poor', null, [1]],
-    'not rated or outside, tide miss': ['rate-name-maybe', null, [0.72]],
-    outside: ['rate-name-poor', null, [1]],
+    poor: ['rate-name-poor', null],
+    maybe: ['rate-name-maybe', null],
+    'worth it': ['rate-name-worth', 'rate-tint-worth'],
+    standout: ['bg', 'rate-flip-fill'],
+    'night rated': ['rate-name-maybe', null],
+    'not rated': ['rate-name-poor', null],
+    outside: ['rate-name-poor', null],
+    'worth it, dimmed by a topic': ['rate-name-worth', 'bg'],
   };
 
-  it.each(Object.entries(PLATES))('%s, over every ramp stop', (_, [ink, plate, strengths]) => {
+  it.each(Object.entries(PLATES))('%s, over every ramp stop', (_, [ink, plate]) => {
     for (const score of [1, 2, 3, 4, 5]) {
-      const stop = rampFor(theme).hex(score);
-      const ground = plate ? token(plate) : composite(page, stop, 0.84);
-      for (const alpha of strengths) {
-        const ratio = contrast(composite(token(ink), stop, alpha), composite(ground, stop, alpha));
-        expect(ratio, `${ink} over ${score}★ at ${alpha}`).toBeGreaterThanOrEqual(4.5);
-      }
+      const ground = plate ? token(plate) : seeThrough(score);
+      expect(contrast(token(ink), ground), `${ink} over ${score}★`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it('a faded Standout (35% of the green on the page) reads its name at 4.5:1 and its wave at 3:1', () => {
+  it('a Maybe edge holds 3:1 on its see-through plate, over every ramp stop', () => {
+    for (const score of [1, 2, 3, 4, 5]) {
+      expect(contrast(token('rate-mark-maybe'), seeThrough(score)), `${score}★`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('a Worth it edge holds 3:1 on its tint', () => {
+    expect(contrast(token('rate-mark-worth'), token('rate-tint-worth'))).toBeGreaterThanOrEqual(3);
+  });
+
+  it('a faded Standout (35% of the gold on the page) reads its name at 4.5:1 and its wave at 3:1', () => {
     const pale = composite(token('rate-flip-fill'), page, 0.35);
 
     expect(contrast(token('ink'), pale)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token('ink-2'), pale)).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(['rate-tide-wave-flip', 'rate-tide-off-flip'])('%s holds 3:1 on the full green', (wave) => {
+  it('a faded Worth it (15% of its edge colour on the page) reads its name at 4.5:1', () => {
+    expect(contrast(token('ink-2'), composite(token('rate-mark-worth'), page, 0.15))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['rate-tide-wave', 'rate-tide-off'])('%s holds 3:1 on the see-through plate and the Worth it tint', (wave) => {
+    for (const score of [1, 2, 3, 4, 5]) {
+      expect(contrast(token(wave), seeThrough(score)), `${score}★`).toBeGreaterThanOrEqual(3);
+    }
+    expect(contrast(token(wave), token('rate-tint-worth'))).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(['rate-tide-wave-flip', 'rate-tide-off-flip'])('%s holds 3:1 on the full gold', (wave) => {
     expect(contrast(token(wave), token('rate-flip-fill'))).toBeGreaterThanOrEqual(3);
   });
 });

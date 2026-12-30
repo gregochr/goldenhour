@@ -284,7 +284,7 @@ describe('footerModel — exact copy, all four count cases (plan §7, T6 #8)', (
       dominantWantCount: 9,
     });
     const { countText, restText } = footerModel(model);
-    expect(`${countText}${restText}`).toBe('9 of 16 coastal spots are dimmed — they want high water');
+    expect(`${countText}${restText}`).toBe('9 of 16 coastal spots want high water');
   });
 
   it('some miss, only some of the dimmed spots wanting the dominant water', () => {
@@ -296,7 +296,7 @@ describe('footerModel — exact copy, all four count cases (plan §7, T6 #8)', (
     });
     const { countText, restText } = footerModel(model);
     expect(`${countText}${restText}`)
-      .toBe('13 of 16 coastal spots are dimmed — 9 of them want high water');
+      .toBe('13 of 16 coastal spots need different water: 9 of them want high water');
   });
 
   it('none miss', () => {
@@ -449,7 +449,7 @@ describe('MapTideStrip — footer wiring', () => {
       />,
     );
     expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent(
-      '13 of 16 coastal spots are dimmed — 9 of them want high water',
+      '13 of 16 coastal spots need different water: 9 of them want high water',
     );
   });
 });

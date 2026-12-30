@@ -1,5 +1,8 @@
 # Grey, amber, green: the rating colours (2026-12-29)
 
+*Superseded 2026-12-30 by `golden-labels-plan.md`: the colours follow the map's golden heat again, the filled lit end is gone and
+the tide speaks through its glyph only.*
+
 Owner's decision, 2026-12-29: **Poor grey, Maybe amber, Worth it green, Standout green all over.** It replaces the amber and orange pair of
 `lit-end-labels-plan.md`, which were too close to tell apart at a glance, and the flipped Standout, which read as a different kind of label
 and weaker than Worth it. Display only: no rating, band, prompt or word changes. One PR, frontend and docs, no flag. The owner asked for it

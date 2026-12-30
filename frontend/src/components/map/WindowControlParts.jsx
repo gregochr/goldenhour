@@ -38,7 +38,7 @@ export const PICK_TEXT = { best: { glyph: '\u25CE', words: 'Best bet' }, also: {
  * chip renders as an empty bordered box.
  *
  * <p><b>The colours are this arm's own pick channel, not the bundle's.</b> BEST BET and ALSO GOOD are both
- * {@code --color-verdict-5} (verdict-green-plan.md), as on the Plan matrix's notch label. It is also the Worth it word,
+ * {@code --color-verdict-5} (golden-labels-plan.md), as on the Plan matrix's notch label. It is also the Worth it word,
  * so the two picks are told apart by the medallion's outline strength, glyph, words and weight (700 vs 600), never by
  * colour (map-landing-plan.md §4 #12).
  */
