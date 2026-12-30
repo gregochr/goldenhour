@@ -114,8 +114,9 @@ public class FrostMistHotTopicStrategy implements HotTopicStrategy {
         List<HotTopicFact> facts = new ArrayList<>();
         facts.add(FrostAir.fact(coldest));
         facts.add(HotTopicFact.metric("valley mist", "likely at " + siteCount));
-        GlanceLine glance = new GlanceLine("dawn · " + FrostAir.shownCelsius(coldest) + " °C, " + siteCount, null,
-                HotTopicGlanceDecorator.WEATHER_TYPES.contains(TYPE));
+        String coldestShown = FrostAir.shownCelsius(coldest) + " °C, " + siteCount;
+        GlanceLine glance = new GlanceLine("dawn · " + coldestShown, null,
+                HotTopicGlanceDecorator.WEATHER_TYPES.contains(TYPE), "frost at dawn, " + coldestShown);
         // The clock time is left to HotTopicEventEnricher (EVENT_STAMPED_BY_DETECTOR).
         return topic.withEvent(TargetType.SUNRISE.name(), null)
                 .withScience(facts, SnowFreshHotTopicStrategy.FROST_NOTE)

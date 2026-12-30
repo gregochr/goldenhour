@@ -19,7 +19,7 @@ class TopicRarityTest {
      * and is styled by the frontend, so it needs a rank even though the production pipeline never
      * produces it.
      */
-    private static final List<String> EMITTED_TYPES = List.of(
+    static final List<String> EMITTED_TYPES = List.of(
             "AURORA", "BLUEBELL", "CLEARANCE", "DUST", "ECLIPSE", "EQUINOX", "INVERSION",
             "KING_TIDE", "LUNAR_ECLIPSE", "METEOR", "NLC", "SNOW_FRESH", "SNOW_POSSIBLE", "SNOW_MIST", "SNOW_TOPS",
             "SPRING_TIDE", "STORM_SURGE", "SUPERMOON", "MIST", "SEA_MIST", "FROST_MIST");
