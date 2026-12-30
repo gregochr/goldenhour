@@ -5,6 +5,113 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.47.4] - 2026-12-30
+
+### Changed — Stargazing scores are refreshed again in the evening
+
+The evening forecast run (about 21:00 UK) now re-scores tonight's and tomorrow night's stargazing from the
+weather it has just fetched, before Ask PhotoCast prepares its answers. In winter those scores were left on
+weather from early afternoon.
+
+A night is only replaced when every place in it can be scored again from a complete forecast; otherwise the
+afternoon's scores stay. The afternoon scoring and the backup job are unchanged, and the overnight run does not
+score. No extra Claude call. A little extra weather data is fetched when the run takes more than half an hour.
+
+### Changed — air quality is no longer refetched when nothing new can be there
+
+Each forecast cycle asked Open-Meteo for air quality at every grid cell, although the models behind it
+publish only a few times a day. A cycle now keeps what an earlier one fetched and reuses it only when
+neither of those two models has published a newer run since (with half an hour's grace), and never after
+12 hours. If Open-Meteo cannot say when they last ran, everything is fetched as before. Weather forecasts
+are fetched as before.
+
+### Fixed — places keep their rating when the air-quality fetch fails
+
+If Open-Meteo's air-quality service failed while the weather forecast arrived, the affected places were
+left without a rating. They are now rated on the forecast alone, with the haze and dust readings recorded as
+missing rather than as zero.
+
+### Changed — Map labels follow the golden heat and fill up as the rating improves
+
+Poor is a plain grey-edged label, Maybe an amber edge, Worth it an orange edge and tint, and Standout solid gold. The
+filled end on the left of a label is gone, and the words Worth it and Maybe take the same colours. A coastal place whose
+tide does not suit the light no longer fades or gains an outline: its wave says it, grey with an arrow. The tide wording
+that spoke of dimmed spots now says they need different water. The guide follows.
+
+### Added — Weather calls tab in Operations → Runs
+
+A fourth tab beside Day, Cost trends and Timing shows Open-Meteo's weighted calls against the free daily
+allowance: today's use and expected total, the busiest and typical days, when the limit was reached, a daily
+chart in five groups with its figures in a table, and every job's calls a day and share. On a phone the Cost
+trends and Weather calls tabs read "Cost" and "Weather".
+
+### Changed — snow heights survive a restart
+
+The snow job now stores each surface height it looks up, with the coordinates it was read for, so a restart no
+longer buys them all from Open-Meteo again (about 200 weighted calls). A place that has moved is looked up again,
+and a recorded elevation still wins. The job's description in Operations no longer says how many times a day it
+runs.
+
+### Docs — Skipped-slot drift, first run: inconclusive
+
+`skipped-slot-drift-plan.md` §11: 258 of 1,656 skipped slots had drifted, and they were downgraded 5.2 points more often than
+matched steady slots, 5-day interval [−8.5, +11.9]. Nothing changes; the one rerun is on 2027-01-27. `far-cloud-p1-plan.md`
+§22 adds ERA5 for the 17, 18, 21 and 22 December sunsets.
+
+### Changed — release.sh waits 40 minutes for the changelog PR
+
+v2.47.1's required checks took 19 minutes, past the old 15-minute limit, so the script stopped before tagging.
+On timeout it now says that auto-merge stays on and to re-run `./release.sh <version>` once the PR has merged.
+
+### Added — the Open-Meteo day count is kept, by job
+
+The weighted Open-Meteo calls of each UTC day are now stored by the job that made them (migration V249), so
+a restart no longer returns the count to zero, and the first daily-limit refusal of a day is recorded. A new
+admin endpoint, `GET /api/admin/runs/weather-calls`, serves today's use, the expected total, the typical and
+busiest days and a per-job table, ready for the Operations tab that follows.
+
+### Changed — the briefing no longer refetches weather for aurora and meteor places
+
+Aurora (tonight and tomorrow) and the meteor shower clear-sky count now read the forecasts the briefing
+build already holds. Only grid cells it lacks are requested from Open-Meteo, once per cell. Places that
+share a grid cell now share one reading, and it can be up to 30 minutes older than a fresh request.
+
+### Changed — The briefing reuses the cycle's horizon cloud instead of fetching it again
+
+A forecast cycle samples cloud at the same distance and bearings as the briefing's horizon points, minutes before the
+briefing that follows it. Those cloud cells are now kept in memory for 30 minutes, and the briefing fetches only the
+points they do not cover. A briefing with nothing to fetch makes no Open-Meteo request for horizon cloud and logs no
+API call. A horizon fetch that comes back short is now logged as not succeeded, with the number of cells missing. The
+saving has not been measured.
+
+**Input change:** a reused horizon reading comes from the cycle's finer 0.1° cell rather than the briefing's 0.25°
+cell, so a briefing verdict can move slightly.
+
+The horizon readings are now matched to the location's forecast by hour rather than by position. Before, a forecast
+reused from before midnight UTC beside a horizon fetch made after it read the horizon cloud 24 hours out, which in
+summer the overnight cycle's timing could cause.
+
+### Changed — Stargazing scores now come from the afternoon refresh's weather
+
+Astro conditions are now scored at the end of the afternoon forecast cycle, from the weather it has just
+fetched, before Ask PhotoCast writes its ready answers. A normal day makes no extra Open-Meteo forecast
+request for them (up to about 640 weighted calls saved) and pays for the night-sky answer once. Places in one
+grid cell now share one forecast for these scores.
+
+**When they refresh:** the scores used to refresh at 15:30 UTC. They now refresh when the afternoon cycle
+does, which in midsummer is the early evening rather than 16:30 UK. The stargazing job stays as a fallback,
+moved to 60 minutes before sunset (V251, only if it still held the seeded 15:30), and runs only when the
+cycle has not scored every place. "Run now" still fetches fresh and always runs.
+The Scheduler panel now offers "Switch back to a fixed time" for this job, and no longer shows it the
+forecast cycles' preview or restart notes.
+
+### Fixed — dust and haze readings are taken at the right hour
+
+Weather and air quality are fetched separately, and each list of hours starts at midnight UTC on the day it was
+asked for. A run that crossed midnight between the two could read PM2.5, dust and haze from 24 hours away, and those
+readings feed the ratings. They are now matched by the hour itself. If the air quality data does not have that hour,
+the reading is left empty.
+
 ## [v2.47.3] - 2026-12-29
 
 ### Changed — ratings are grey, amber and green
