@@ -114,27 +114,30 @@ class OpenMeteoServiceStepOrderTest {
     }
 
     @Test
-    @DisplayName("getAtmosphericDataWithResponse: an air-quality failure logs both rows failed with the status")
-    void getAtmosphericDataWithResponse_failureSequence() {
+    @DisplayName("getAtmosphericDataWithResponse: an air-quality failure logs the forecast row ok and its own "
+            + "row failed")
+    void getAtmosphericDataWithResponse_airQualityFailureSequence() {
         RestClientResponseException failure = new RestClientResponseException(
                 "air quality down", 503, "Service Unavailable", null, null, null);
-        when(client.fetchForecast(55.0, -1.5)).thenReturn(fullForecast());
+        OpenMeteoForecastResponse forecast = fullForecast();
+        when(client.fetchForecast(55.0, -1.5)).thenReturn(forecast);
         when(client.fetchAirQuality(55.0, -1.5)).thenThrow(failure);
 
-        assertThatThrownBy(() -> service.getAtmosphericDataWithResponse(request, EVENT, jobRun))
-                .isSameAs(failure);
+        WeatherExtractionResult result = service.getAtmosphericDataWithResponse(request, EVENT, jobRun);
 
+        assertThat(result.forecastResponse()).isSameAs(forecast);
+        assertThat(result.atmosphericData().aerosol().aerosolOpticalDepth()).isNull();
         InOrder order = inOrder(client, jobRunService);
         order.verify(client).fetchForecast(55.0, -1.5);
         order.verify(client).fetchAirQuality(55.0, -1.5);
         ArgumentCaptor<HttpExchange> forecastCall = ArgumentCaptor.forClass(HttpExchange.class);
         order.verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
-                forecastCall.capture(), eq(CallOutcome.failed("air quality down")));
+                forecastCall.capture(), eq(CallOutcome.ok()));
         ArgumentCaptor<HttpExchange> airCall = ArgumentCaptor.forClass(HttpExchange.class);
         order.verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
                 airCall.capture(), eq(CallOutcome.failed("air quality down")));
         verifyNoMoreInteractions(client, jobRunService);
-        assertExchange(forecastCall.getValue(), FORECAST_URL, 503);
+        assertExchange(forecastCall.getValue(), FORECAST_URL, 200);
         assertExchange(airCall.getValue(), AIR_QUALITY_URL, 503);
     }
 
