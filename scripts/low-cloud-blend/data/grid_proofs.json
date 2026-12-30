@@ -1,0 +1,85 @@
+{
+ "correlation_with_ukmo": {
+  "arpege": {
+   "correct": {
+    "n": 1104,
+    "r": 0.554
+   },
+   "east_west_flipped": {
+    "n": 1104,
+    "r": 0.075
+   },
+   "north_south_flipped": {
+    "n": 1104,
+    "r": 0.152
+   }
+  },
+  "ecmwf": {
+   "correct": {
+    "n": 1380,
+    "r": 0.52
+   },
+   "east_west_flipped": {
+    "n": 1380,
+    "r": 0.238
+   },
+   "lon_origin_0": {
+    "n": 1380,
+    "r": -0.114
+   },
+   "north_south_flipped": {
+    "n": 1380,
+    "r": 0.0
+   }
+  },
+  "gfs": {
+   "correct": {
+    "n": 1380,
+    "r": 0.593
+   },
+   "east_west_flipped": {
+    "n": 1380,
+    "r": 0.344
+   },
+   "lon_origin_0": {
+    "n": 1380,
+    "r": -0.149
+   },
+   "north_south_flipped": {
+    "n": 1380,
+    "r": -0.046
+   }
+  },
+  "icon": {
+   "correct": {
+    "n": 1380,
+    "r": 0.627
+   },
+   "index_reversed": {
+    "n": 1380,
+    "r": 0.181
+   }
+  }
+ },
+ "sphere_vs_wgs84_station_shift": {
+  "max_m": 1094,
+  "median_m": 473
+ },
+ "ukmo_vs_metoffice": {
+  "flipped_ew": {
+   "mean_abs_diff": 36.603,
+   "n": 14145,
+   "r": 0.19
+  },
+  "flipped_ns": {
+   "mean_abs_diff": 34.841,
+   "n": 14145,
+   "r": 0.25
+  },
+  "same_index": {
+   "mean_abs_diff": 0.167,
+   "n": 14145,
+   "r": 1.0
+  }
+ }
+}

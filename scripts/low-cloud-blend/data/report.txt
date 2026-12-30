@@ -1,0 +1,66 @@
+Low-cloud blend: extraction and observation report (no forecast is compared with any observation)
+
+Days 2026-10-06 to 2026-12-27; tuning through 2026-11-14.
+Stations: 55 with over 1500 airport-report hours since 2026-10-01 (of 69 with any airport report, all extracted).
+Excluded airport stations (hours): EGBJ 995, EGEC 630, EGHC 669, EGHE 659, EGKA 1032, EGNH 1158, EGNO 547, EGNR 1052, EGOW 404, EGPI 697, EGPN 1007, EGSC 632, EGTE 1306, EGTK 1438
+
+Units (station, event, look) at included stations
+  tuning: 37 days; a model missing 212, kept 9543, observation no_report 956, observation unusable 289, units 11000
+  test: 43 days; kept 11590, observation no_report 80, observation unusable 155, units 11825
+  forecast values missing (rows): icon: no usable run 220
+
+Observed low-cloud base rate over kept units
+  tuning all: 44.4% of 9543
+  tuning event sunrise: 46.6% of 3736
+  tuning event sunset: 43.0% of 5807
+  tuning look afternoon: 42.9% of 1971
+  tuning look evening: 44.8% of 3786
+  tuning look overnight: 44.8% of 3786
+  tuning no fog: 43.4% of 9446
+  tuning region north: 45.0% of 2501
+  tuning region scotland_ni: 44.9% of 2052
+  tuning region south_east: 44.3% of 4080
+  tuning region south_west: 42.4% of 910
+  test all: 55.0% of 11590
+  test event sunrise: 57.0% of 4648
+  test event sunset: 53.6% of 6942
+  test look afternoon: 53.6% of 2314
+  test look evening: 55.3% of 4638
+  test look overnight: 55.3% of 4638
+  test no fog: 54.6% of 11558
+  test region north: 53.7% of 2997
+  test region scotland_ni: 48.0% of 2519
+  test region south_east: 57.5% of 4926
+  test region south_west: 62.9% of 1148
+
+Observations (station-events at included stations)
+  status: no_report 424, ok 8530, unusable 176
+  reports since 1 October: 215790, no usable cloud group 4978 (dropped), fog 5012
+  events in fog: 227; fog only (no cloud layer, blank no-fog): 66
+  minutes from event hour (bucket start: count): 0: 464, 10: 8018, 20: 29, 30: 1, 40: 18
+  BKN/OVC with unknown base in the chosen report: read as low 0, read as not low 0
+  '//////' beside other groups: low 88, not low 27
+  days losing over 10% of station-events (gaps in the source): 2026-11-04 48/110, 2026-11-10 110/110, 2026-11-11 110/110, 2026-11-12 110/110
+  most events lost, by station: EGWC 128, EGQK 46, EGPU 33, EGVA 12, 5046 12, EGUL 11, EGXT 11, EGGP 9
+
+Runs (hours from start to available; files landing over 15 minutes after created_at)
+  arpege: 346 runs, median lag 4.32 h, max 8.0 h, late files 3; days short of 4 runs: {'20261029': 1, '20261121': 1}; days with none: none
+  ecmwf: 348 runs, median lag 7.71 h, max 11.4 h, late files 10; days short of 4 runs: none; days with none: none
+  gfs: 344 runs, median lag 5.42 h, max 7.3 h, late files 0; days short of 4 runs: {'20261021': 1, '20261123': 1, '20261208': 1, '20261211': 1}; days with none: none
+  icon: 662 runs, median lag 3.21 h, max 10.5 h, late files 29; days short of 8 runs: {'20261006': 2}; days with none: ['2026-10-05']
+  ukmo: 695 runs, median lag 4.41 h, max 6.6 h, late files 66; days short of 8 runs: {'20261122': 1}; days with none: none
+
+Afternoon Met Office source (rows, included stations): bucket 2728, om 1837
+Met Office bucket against Open-Meteo, same run and time (points of cloud):
+  mean10: 14145 pairs, mean abs 0.026, within 1 point 100.00%, max 0.34
+  point: 14145 pairs, mean abs 0.167, within 1 point 100.00%, max 0.50
+
+Grid proofs
+  UKMO against the Met Office file, flipped_ew: r 0.19, mean abs 36.603, n 14145
+  UKMO against the Met Office file, flipped_ns: r 0.25, mean abs 34.841, n 14145
+  UKMO against the Met Office file, same_index: r 1.0, mean abs 0.167, n 14145
+  arpege against UKMO: correct r 0.554, east_west_flipped r 0.075, north_south_flipped r 0.152
+  ecmwf against UKMO: correct r 0.52, east_west_flipped r 0.238, lon_origin_0 r -0.114, north_south_flipped r 0.0
+  gfs against UKMO: correct r 0.593, east_west_flipped r 0.344, lon_origin_0 r -0.149, north_south_flipped r -0.046
+  icon against UKMO: correct r 0.627, index_reversed r 0.181
+  station position, sphere against the WGS84 ellipsoid named in the Met Office file: median 473 m, max 1094 m (sphere used, as planned)
