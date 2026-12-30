@@ -24,7 +24,8 @@ retaking; none was retaken with the change. Keep file names, sizes and pins, and
 (`map.html#shot-warn-region-label` still says "solid orange end", as its picture does).
 
 - [ ] `map-phone.webp` (home page)
-- [ ] `guide/shots/map-phone.webp`, `map-book.webp` (also on the home page), `map-split.webp`, `map-sunset.webp`,
+- [x] `guide/shots/map-book.webp` (also on the home page) — local seeded build, 2026-12-30
+- [ ] `guide/shots/map-phone.webp`, `map-split.webp`, `map-sunset.webp`,
   `ask-on-map.webp`, `map-window.webp`, `map-hot-topics.webp`, `open-map.webp`
 - [ ] `guide/shots/map-place-panel.webp`, `bookmark-undo.webp`, `warn-callout.webp`, `warn-map-chips.webp`,
   `warn-map-open.webp`, `warn-places.webp`, `warn-region-label.webp`
@@ -71,6 +72,15 @@ These need a production capture:
 - [ ] `field-*.webp` (home page) — genuine historical captures and never replaced by this list; see the notes below
 
 `further-ahead-*`, `map-tide`, `tide-match`, `warn-where` and `shot-ahead` show no ratings.
+
+## Production captures of 2026-12-30
+
+`shot-ahead.webp` was retaken from production on 2026-12-30 (app v2.47.5); only the Further ahead filter buttons were
+hidden, and no date or figure was changed. `map-book.webp` was retaken the same day from the local seeded build
+(illustrative ratings).
+
+The hero pair (`this-week-phone.webp` and `map-phone.webp`) was captured on 2026-12-30 but held back because the week's
+best was only Maybe; retake both together when a Worth it or Standout sunrise or sunset is forecast.
 
 ## Production captures of 2026-12-23
 
