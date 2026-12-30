@@ -254,6 +254,7 @@ describe('buildSpot', () => {
       gated: false,
       ruledOut: false,
       oneLight: null,
+      doorNamed: false,
       bortleClass: 3,
       driveMinutes: 35,
       onTheLight: true,
@@ -272,7 +273,7 @@ describe('buildSpot', () => {
 
   it('lists the spot fields in the order the label layers have always read them', () => {
     expect(Object.keys(buildSpot(spotArgs()))).toEqual([
-      'id', 'name', 'lat', 'lng', 'rid', 'rating', 'gated', 'ruledOut', 'oneLight', 'bortleClass', 'driveMinutes', 'onTheLight',
+      'id', 'name', 'lat', 'lng', 'rid', 'rating', 'gated', 'ruledOut', 'oneLight', 'doorNamed', 'bortleClass', 'driveMinutes', 'onTheLight',
       'nearestSolarOffsetPhrase', 'tideTypes', 'coastal', 'tideTier', 'tideShortfall', 'tideState', 'tideTimed', 'tideAssessed',
       'tideFitPhrase', 'myRating',
     ]);
@@ -330,6 +331,7 @@ describe('buildSpot', () => {
       gated: false,
       ruledOut: false,
       oneLight: null,
+      doorNamed: false,
       bortleClass: 3,
       driveMinutes: 35,
       onTheLight: true,

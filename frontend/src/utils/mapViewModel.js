@@ -173,6 +173,7 @@ function spotTideFields(loc, tide, rating, tideCuesOn) {
  * a display name would conflate. Null rather than omitted, matching {@code lookupForWindow}'s own contract.
  *
  * @param {object} args {@code loc}, {@code tide}, {@code rating}, {@code driveMinutes}, {@code tideCuesOn},
+ *     {@code focusLensNames} (the door's named set, or null),
  *     {@code activeStates} (the shaped body's place states), and for the reader's own rating of a past window
  *     {@code activeWindowPast}, {@code outcomeRatings}, {@code date} and {@code eventType}
  * @returns {object} the spot
@@ -193,6 +194,8 @@ export function buildSpot(args) {
     ruledOut: args.ruledOut === true,
     // "Sunrise only" / "Sunset only" where this place is never forecast for the light and holds nothing for it.
     oneLight: rating == null && args.ruledOut !== true ? oneLightWord(loc, args.eventType) : null,
+    // In a door's exact set (`focusLensNames`): a one-light place keeps its label at every zoom.
+    doorNamed: args.focusLensNames?.has(loc.name) === true,
     bortleClass: loc.bortleClass ?? null,
     driveMinutes: args.driveMinutes,
     ...spotTideFields(loc, tide, rating, args.tideCuesOn),

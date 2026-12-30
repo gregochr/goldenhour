@@ -57,6 +57,12 @@ export const RING_LABEL_MAX_ZOOM = 10.6;
 export const REGION_LABEL_MAX_ZOOM = 11.2;
 
 /**
+ * A place never forecast for the window's light is labelled from this zoom up (one-light-places-plan.md section 9).
+ * A selected place, an Ask pick and a place a door names are labelled at every zoom.
+ */
+export const ONE_LIGHT_LABEL_MIN_ZOOM = 10.5;
+
+/**
  * Below this frame width a region uses its short/tiny form (README §6: "Short names below 430px
  * width"). Curated short names are decision D-11 (`docs/engineering/map-tab-v2-plan.md` §5) — this
  * phase only decides WHEN to shorten, via CSS truncation of the served name, not what to shorten
@@ -241,7 +247,8 @@ export function ringLabelItems({
  * selected hot topic marks) come after the region guarantee and before that cap, all of them, outside
  * the budget; the order overall is Ask picks, the selected location, region bests, marked spots, then
  * the budgeted rest. A spot carrying {@code oneLight} (never forecast for this light) is in none of those passes: the
- * in-view ones follow everything else, within what the budgeted slice left. Identity is the location NAME (this catalogue's
+ * in-view ones follow everything else, within what the budgeted slice left, from {@link ONE_LIGHT_LABEL_MIN_ZOOM} up
+ * (below it, only one a door names, {@code doorNamed}; the selection and Ask's picks keep their guarantee). Identity is the location NAME (this catalogue's
  * stable join key — {@code utils/heatSpots.js}'s own convention), so a duplicate spot object can
  * never appear twice.
  *
@@ -304,8 +311,10 @@ export function chipCandidates({
   for (const spot of contending) if (spot.warnIn) addUnique(spot);
   const budgeted = contending.filter((s) => !s.topicMarks && !s.warnIn).slice(0, budget);
   for (const spot of budgeted) addUnique(spot);
-  // Never forecast for this light: last in line for space, within what is left of the budget.
-  for (const spot of inView.filter((s) => s.oneLight).slice(0, budget - budgeted.length)) addUnique(spot);
+  // Never forecast for this light: last in line for space, within what is left of the budget, and only once zoomed in
+  // unless a door named the place.
+  const oneLight = inView.filter((s) => s.oneLight && (s.doorNamed || zoom >= ONE_LIGHT_LABEL_MIN_ZOOM));
+  for (const spot of oneLight.slice(0, budget - budgeted.length)) addUnique(spot);
 
   if (selectedName != null) moveSelectedFirst(shown, sorted, selectedName);
   return withPicksFirst(sorted, shown);
