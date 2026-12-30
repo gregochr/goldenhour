@@ -253,6 +253,27 @@ describe('the page', () => {
     localStorage.removeItem(MAPS_APP_KEY);
   });
 
+  it('opens the Maps app from every directions link on an iPhone, with no target', async () => {
+    vi.setSystemTime(new Date('2026-05-10T03:00:00Z'));
+    fetchTripPlanUpdate.mockResolvedValue(OPENED);
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)');
+    setMapsApp('apple');
+    mount();
+    const page = await openPage();
+    const links = [within(page).getByTestId('trip-plan-go'), within(page).getByTestId('trip-plan-directions')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'maps://?daddr=1,2&dirflg=d',
+      'maps://?daddr=3,4&dirflg=d',
+    ]);
+    links.forEach((link) => {
+      expect(link).not.toHaveAttribute('target');
+      expect(link).not.toHaveAttribute('rel');
+      expect(link).toHaveAccessibleName(/Opens the Maps app\.$/);
+    });
+    localStorage.removeItem(MAPS_APP_KEY);
+    vi.restoreAllMocks();
+  });
+
   it('closes by its ✕ and shows the places on the map', async () => {
     mount();
     let page = await openPage();

@@ -134,8 +134,19 @@ describe('a walk of an hour or more', () => {
 
 describe('the maps app setting', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
     resetMapsAppForTests();
+  });
+
+  it('opens the Maps app from a spot on an iPhone, with no target', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)');
+    setMapsApp('apple');
+    render(<PlaceParking spots={SPOTS} />);
+    const link = screen.getByRole('link', { name: 'Directions to Example Castle lay-by. Opens the Maps app.' });
+    expect(link).toHaveAttribute('href', 'maps://?daddr=54.571,-3.171&dirflg=d');
+    expect(link).not.toHaveAttribute('target');
+    expect(link).not.toHaveAttribute('rel');
   });
 
   it('changes a spot\'s link already on screen, without a remount', () => {

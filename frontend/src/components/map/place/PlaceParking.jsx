@@ -2,10 +2,11 @@ import { useId } from 'react';
 import PropTypes from 'prop-types';
 import { formatDriveDuration } from '../../../utils/briefingDisplay.js';
 import { useMapsApp } from '../../../hooks/useMapsApp.js';
-import { directionsUrl } from '../../../utils/mapPlaceGo.js';
+import { directionsLink } from '../../../utils/mapPlaceGo.js';
 
 /** One other place to park: what it is called, when to use it, the walk, and the way there. */
 function Spot({ spot }) {
+  const { href, target, rel, opens } = directionsLink(spot.lat, spot.lon);
   return (
     <li className="wf-place-park-row" data-testid="map-callout-parking-row">
       <div className="wf-place-park-words">
@@ -15,10 +16,10 @@ function Spot({ spot }) {
       </div>
       <a
         className="wf-btn wf-btn--quiet wf-place-park-link"
-        href={directionsUrl(spot.lat, spot.lon)}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`Directions to ${spot.name}. Opens maps in a new tab.`}
+        href={href}
+        target={target}
+        rel={rel}
+        aria-label={`Directions to ${spot.name}. ${opens}`}
       >
         Directions
       </a>

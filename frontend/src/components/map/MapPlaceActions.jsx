@@ -7,15 +7,18 @@ import { placeGo } from '../../utils/mapPlaceGo.js';
 import ViewlineUpsellChip from './ViewlineUpsellChip.jsx';
 import PlanButton from './PlanButton.jsx';
 
-/** The go action: a link to an external maps page (a new tab), its label over its sub-line, ↗ at the label's level. */
+/**
+ * The go action: a link to the Maps app or to an external maps page (a new tab), its label over its sub-line, ↗ at the
+ * label's level.
+ */
 export function GoLink({ go, testId = 'map-callout-go' }) {
   return (
     <a
       className="wf-btn wf-btn--go wf-place-go"
       data-testid={testId}
       href={go.href}
-      target="_blank"
-      rel="noopener noreferrer"
+      target={go.target}
+      rel={go.rel}
       aria-label={go.name}
     >
       <span className="wf-place-go-text">
@@ -37,6 +40,8 @@ GoLink.propTypes = {
     sub: PropTypes.string.isRequired,
     name: PropTypes.string.isRequired,
     href: PropTypes.string.isRequired,
+    target: PropTypes.string,
+    rel: PropTypes.string,
   }).isRequired,
   testId: PropTypes.string,
 };
@@ -126,8 +131,8 @@ ViewlineOffer.propTypes = {
  * The place card's one action, shared by the docked panel and the phone card (Fell F5g, `screen-spec.md` C4).
  *
  * <p>A LIVE window has the primary {@code go} action, "Leave by 06:13" with the arrival, drive and destination under it, or
- * "Directions" when there is no leave-by to give (no measured drive, a night, a Lite reader). It is a link to a maps
- * page carrying only coordinates ({@link placeGo}), opening a new tab. A PAST window has no trip to make, so
+ * "Directions" when there is no leave-by to give (no measured drive, a night, a Lite reader). It is a link carrying
+ * only coordinates ({@link placeGo}): to the Maps app, or to a maps page in a new tab. A PAST window has no trip to make, so
  * "Zoom to it" stands in its place (and a live window has no "Zoom to it": the go action takes the map to the place).
  *
  * <p>On the panel the Lite viewline offer sits above the action ({@code viewlineUpsell}; the phone keeps it in its

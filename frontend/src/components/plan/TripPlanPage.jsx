@@ -130,9 +130,9 @@ function Directions({ places, answer, bestId }) {
             className="wf-btn wf-btn--secondary wf-plan-directions"
             data-testid="trip-plan-directions"
             href={place.go.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Directions to ${name}. Opens maps in a new tab.`}
+            target={place.go.target}
+            rel={place.go.rel}
+            aria-label={`Directions to ${name}. ${place.go.opens}`}
           >
             <span>{`Directions to ${name}`}</span>
             <span aria-hidden="true">↗</span>

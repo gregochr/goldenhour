@@ -21,7 +21,8 @@ export default function AppearanceSetting() {
   return (
     <section className="mb-5" data-testid="settings-appearance">
       <h3 className="text-xs font-semibold text-ink-3 mb-2">Appearance</h3>
-      <div className="wf-seg" role="group" aria-label="Appearance" data-testid="settings-appearance-choice">
+      {/* Equal shares of the row, wrapping where the names do not fit one, as Directions below does. */}
+      <div className="wf-seg flex-wrap" role="group" aria-label="Appearance" data-testid="settings-appearance-choice">
         {OPTIONS.map((option) => (
           <button
             key={option.value}
@@ -29,7 +30,7 @@ export default function AppearanceSetting() {
             data-testid={`settings-appearance-choice-${option.value}`}
             aria-pressed={option.value === preference}
             onClick={() => setAppearance(option.value)}
-            className={`wf-seg-btn${option.value === preference ? ' on' : ''}`}
+            className={`wf-seg-btn flex-1${option.value === preference ? ' on' : ''}`}
           >
             {option.label}
           </button>
