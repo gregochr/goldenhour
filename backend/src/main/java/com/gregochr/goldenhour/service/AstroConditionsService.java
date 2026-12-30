@@ -40,7 +40,10 @@ import java.util.stream.Collectors;
  * </ol>
  *
  * <p>Base score is 3★. Each factor applies a modifier. Persistent fog
- * (&lt;1 km visibility for every night hour) hard-caps to 1★.
+ * (&lt;1 km visibility for every usable night hour) hard-caps to 1★.
+ *
+ * <p>A night hour is usable only if it has low, mid and high cloud and visibility. A missing value is
+ * neither clear nor fog: the hour is left out, and a night with too few usable hours is not scored.
  */
 @Service
 public class AstroConditionsService {
@@ -97,6 +100,8 @@ public class AstroConditionsService {
 
     /**
      * Scores all dark-sky locations for the given dates from a fresh forecast fetch and persists results.
+     * A place with too few hours holding cloud and visibility for a night gets no row for it, so any earlier
+     * row stays.
      *
      * @param dates the nights to score
      * @return total number of location-dates scored
@@ -339,18 +344,32 @@ public class AstroConditionsService {
         if (!coversWholeNight(forecast, dawn)) {
             return false;
         }
-        LocalDateTime hour = dusk.truncatedTo(ChronoUnit.HOURS);
-        if (hour.isBefore(dusk)) {
-            hour = hour.plusHours(1);
-        }
-        for (; hour.isBefore(dawn); hour = hour.plusHours(1)) {
+        for (LocalDateTime hour : wholeHours(dusk, dawn)) {
             Integer i = index.get(hour);
-            if (i == null || !hasValue(hourly.getCloudCoverLow(), i) || !hasValue(hourly.getCloudCoverMid(), i)
-                    || !hasValue(hourly.getCloudCoverHigh(), i) || !hasValue(hourly.getVisibility(), i)) {
+            if (i == null || !hasAllValues(hourly, i)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /** The whole hours from dusk (inclusive) to dawn (exclusive). */
+    private static List<LocalDateTime> wholeHours(LocalDateTime dusk, LocalDateTime dawn) {
+        LocalDateTime hour = dusk.truncatedTo(ChronoUnit.HOURS);
+        if (hour.isBefore(dusk)) {
+            hour = hour.plusHours(1);
+        }
+        List<LocalDateTime> hours = new ArrayList<>();
+        for (; hour.isBefore(dawn); hour = hour.plusHours(1)) {
+            hours.add(hour);
+        }
+        return hours;
+    }
+
+    /** Whether the hour has every value the scoring reads. */
+    private static boolean hasAllValues(OpenMeteoForecastResponse.Hourly hourly, int index) {
+        return hasValue(hourly.getCloudCoverLow(), index) && hasValue(hourly.getCloudCoverMid(), index)
+                && hasValue(hourly.getCloudCoverHigh(), index) && hasValue(hourly.getVisibility(), index);
     }
 
     private static boolean hasValue(List<?> values, int index) {
@@ -379,8 +398,7 @@ public class AstroConditionsService {
             }
 
             List<NightHour> nightHours = extractNightHours(forecast, dusk, dawn);
-            if (nightHours.isEmpty()) {
-                LOG.warn("No night hours for {} on {}", location.getName(), date);
+            if (!canScore(nightHours, location, date, dusk, dawn)) {
                 return null;
             }
 
@@ -481,7 +499,8 @@ public class AstroConditionsService {
      * <p>Deliberately a <em>day</em> test rather than an instant one. The failure mode is a whole
      * missing day, and the post-midnight half of the night with it; an instant test would also
      * reject an array that simply stops an hour short of a dawn it otherwise covers, which is a
-     * different and much less consequential thing.
+     * different and much less consequential thing. How many of the night's hours the array must
+     * hold is judged separately, on the usable hours.
      *
      * <p>This has to exist separately from {@link #extractNightHours}, which filters over whatever
      * hours are present and so returns a <em>truncated</em> night rather than an empty one — the
@@ -503,8 +522,26 @@ public class AstroConditionsService {
         return !lastHour.toLocalDate().isBefore(dawn.toLocalDate());
     }
 
+    /** Whether there are any usable hours, and enough of the night's to score it; warns if not. */
+    private static boolean canScore(List<NightHour> usable, LocationEntity location, LocalDate date,
+            LocalDateTime dusk, LocalDateTime dawn) {
+        if (usable.isEmpty()) {
+            LOG.warn("No night hours for {} on {}", location.getName(), date);
+            return false;
+        }
+        int expected = wholeHours(dusk, dawn).size();
+        boolean enough = expected - usable.size() <= MAX_MISSING_HOURS
+                && usable.size() * USABLE_SHARE_DENOMINATOR >= expected * USABLE_SHARE_NUMERATOR;
+        if (!enough) {
+            LOG.warn("Too few hours with cloud and visibility for {} on {}: {} of {}, not scored",
+                    location.getName(), date, usable.size(), expected);
+        }
+        return enough;
+    }
+
     /**
-     * Extracts hourly weather data falling within the night window.
+     * Extracts hourly weather data falling within the night window. An hour lacking any of low, mid or high
+     * cloud or visibility is left out: a missing value is neither clear sky nor fog.
      */
     List<NightHour> extractNightHours(OpenMeteoForecastResponse forecast, LocalDateTime dusk,
                                       LocalDateTime dawn) {
@@ -514,15 +551,11 @@ public class AstroConditionsService {
 
         for (int i = 0; i < times.size(); i++) {
             LocalDateTime time = LocalDateTime.parse(times.get(i));
-            if (!time.isBefore(dusk) && time.isBefore(dawn)) {
-                int cloudLow = safeInt(hourly.getCloudCoverLow(), i);
-                int cloudMid = safeInt(hourly.getCloudCoverMid(), i);
-                int cloudHigh = safeInt(hourly.getCloudCoverHigh(), i);
-                int effectiveCloud = Math.max(cloudLow, Math.max(cloudMid, cloudHigh));
+            if (!time.isBefore(dusk) && time.isBefore(dawn) && hasAllValues(hourly, i)) {
+                int effectiveCloud = Math.max(hourly.getCloudCoverLow().get(i),
+                        Math.max(hourly.getCloudCoverMid().get(i), hourly.getCloudCoverHigh().get(i)));
 
-                double visM = safeDouble(hourly.getVisibility(), i);
-
-                result.add(new NightHour(effectiveCloud, visM));
+                result.add(new NightHour(effectiveCloud, hourly.getVisibility().get(i)));
             }
         }
         return result;
@@ -647,20 +680,6 @@ public class AstroConditionsService {
         return Math.max(min, Math.min(max, value));
     }
 
-    private static int safeInt(List<Integer> list, int idx) {
-        if (list == null || idx >= list.size() || list.get(idx) == null) {
-            return 0;
-        }
-        return list.get(idx);
-    }
-
-    private static double safeDouble(List<Double> list, int idx) {
-        if (list == null || idx >= list.size() || list.get(idx) == null) {
-            return 0.0;
-        }
-        return list.get(idx);
-    }
-
     // -------------------------------------------------------------------------
     // Constants
     // -------------------------------------------------------------------------
@@ -670,6 +689,14 @@ public class AstroConditionsService {
 
     /** Visibility below this value (in metres) is considered fog. */
     static final double FOG_THRESHOLD_M = 1000.0;
+
+    /** The most night hours that may lack a reading for the night still to be scored. */
+    private static final int MAX_MISSING_HOURS = 2;
+
+    /** At least this many in every {@link #USABLE_SHARE_DENOMINATOR} night hours must be usable. */
+    private static final int USABLE_SHARE_NUMERATOR = 3;
+
+    private static final int USABLE_SHARE_DENOMINATOR = 4;
 
     /** Reference latitude for twilight calculations (Durham, UK). */
     private static final double REFERENCE_LAT = 54.776;
