@@ -8,9 +8,11 @@ import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
+import com.gregochr.goldenhour.service.AirQualityModelRuns;
 import com.gregochr.goldenhour.service.DirectionalSamplingGeometry;
 import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
+import com.gregochr.goldenhour.service.RecentAirQualityCache;
 import com.gregochr.goldenhour.service.RecentCloudCache;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
@@ -65,7 +67,8 @@ class BatchWeatherPrefetcherTest {
 
     @BeforeEach
     void setUp() {
-        prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock, cache, cloudCache);
+        prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock, cache, cloudCache,
+                new RecentAirQualityCache(clock, org.mockito.Mockito.mock(AirQualityModelRuns.class)));
     }
 
     @Test
@@ -235,7 +238,8 @@ class BatchWeatherPrefetcherTest {
         fetched.put(OpenMeteoService.coordKey(53.0, -3.0), own);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<double[]>> coordsCaptor = ArgumentCaptor.forClass(List.class);
-        when(openMeteoService.prefetchWeatherBatchResilient(coordsCaptor.capture(), any())).thenReturn(fetched);
+        when(openMeteoService.prefetchWeatherBatchResilient(coordsCaptor.capture(),
+                eq(Map.of()), any())).thenReturn(fetched);
 
         Map<String, WeatherExtractionResult> result = prefetcher.prefetchBatchWeather(candidates, call -> { });
 
@@ -245,7 +249,7 @@ class BatchWeatherPrefetcherTest {
         assertThat(coordsCaptor.getValue().get(1)).containsExactly(54.0, -2.0);
         assertThat(coordsCaptor.getValue().get(2)).containsExactly(53.0, -3.0);
         assertThat(coordsCaptor.getValue().get(3)).containsExactly(53.5, -3.5);
-        verify(openMeteoService).prefetchWeatherBatchResilient(eq(coordsCaptor.getValue()), any());
+        verify(openMeteoService).prefetchWeatherBatchResilient(eq(coordsCaptor.getValue()), eq(Map.of()), any());
         // every coordinate is served: the cell fans out, the cell-less ones keep their own result
         assertThat(result.get(OpenMeteoService.coordKey(55.0, -1.5))).isSameAs(cellA);
         assertThat(result.get(OpenMeteoService.coordKey(55.004, -1.502))).isSameAs(cellA);
@@ -275,7 +279,7 @@ class BatchWeatherPrefetcherTest {
         // location e's fetch came back null: it is absent from the map
         Consumer<PrefetchCall> sink = call -> { };
         when(openMeteoService.prefetchWeatherBatchResilient(
-                argThat(coords -> coords.size() == 3), eq(sink))).thenReturn(fetched);
+                argThat(coords -> coords.size() == 3), eq(Map.of()), eq(sink))).thenReturn(fetched);
 
         prefetcher.prefetchBatchWeather(candidates, sink);
 
@@ -293,7 +297,7 @@ class BatchWeatherPrefetcherTest {
         LocationEntity a = located(1L, 55.0, -1.5, 55.01, -1.51);
         Consumer<PrefetchCall> sink = call -> { };
         when(openMeteoService.prefetchWeatherBatchResilient(
-                argThat(BatchWeatherPrefetcherTest::isSingleCoord), eq(sink))).thenReturn(Map.of());
+                argThat(BatchWeatherPrefetcherTest::isSingleCoord), eq(Map.of()), eq(sink))).thenReturn(Map.of());
 
         prefetcher.prefetchBatchWeather(List.of(
                 new ForecastCandidate(a, LocalDate.of(2026, 6, 21), TargetType.SUNSET)), sink);
@@ -306,7 +310,7 @@ class BatchWeatherPrefetcherTest {
     void prefetchBatchWeather_emptyFetch_returnsEmpty() {
         LocationEntity a = located(1L, 55.0, -1.5, 55.01, -1.51);
         when(openMeteoService.prefetchWeatherBatchResilient(
-                argThat(BatchWeatherPrefetcherTest::isSingleCoord), any())).thenReturn(Map.of());
+                argThat(BatchWeatherPrefetcherTest::isSingleCoord), eq(Map.of()), any())).thenReturn(Map.of());
 
         assertThat(prefetcher.prefetchBatchWeather(List.of(
                 new ForecastCandidate(a, LocalDate.of(2026, 6, 21), TargetType.SUNSET)),
@@ -323,7 +327,7 @@ class BatchWeatherPrefetcherTest {
                 new ForecastCandidate(a, date, TargetType.SUNSET),
                 new ForecastCandidate(b, date, TargetType.SUNSET));
         when(openMeteoService.prefetchWeatherBatchResilient(
-                argThat(BatchWeatherPrefetcherTest::isSingleCoord), any())).thenReturn(
+                argThat(BatchWeatherPrefetcherTest::isSingleCoord), eq(Map.of()), any())).thenReturn(
                 Map.of(OpenMeteoService.coordKey(55.0, -1.5), windyResult()));
         Map<String, WeatherExtractionResult> weather =
                 prefetcher.prefetchBatchWeather(candidates, call -> { });
@@ -359,8 +363,8 @@ class BatchWeatherPrefetcherTest {
         PrefetchCall call = new PrefetchCall(ServiceName.OPEN_METEO_FORECAST,
                 "batch-prefetch forecast chunk 1/1", 1, 1, NOW, 120L, 200, true, null, 1);
         when(openMeteoService.prefetchWeatherBatchResilient(
-                argThat(BatchWeatherPrefetcherTest::isSingleCoord), any())).thenAnswer(invocation -> {
-                    Consumer<PrefetchCall> sink = invocation.getArgument(1);
+                argThat(BatchWeatherPrefetcherTest::isSingleCoord), eq(Map.of()), any())).thenAnswer(invocation -> {
+                    Consumer<PrefetchCall> sink = invocation.getArgument(2);
                     sink.accept(call);
                     return Map.of();
                 });
