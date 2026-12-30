@@ -377,7 +377,7 @@ public class PipelineOrchestrator {
     }
 
     /**
-     * The end of a run, where {@link CycleAstro} registers the step the afternoon cycle runs after its briefing.
+     * The end of a run, where {@link CycleAstro} registers the step the afternoon and evening cycles run after theirs.
      *
      * @return the finisher
      */

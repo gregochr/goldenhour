@@ -65,6 +65,16 @@ public enum CycleType {
     }
 
     /**
+     * Whether a cycle scores the astro conditions after its briefing, ahead of its Ask precompute.
+     *
+     * @param cycleType the cycle, or null for a run recorded without one
+     * @return {@code true} for the intraday and evening cycles
+     */
+    public static boolean scoresAstro(CycleType cycleType) {
+        return cycleType == INTRADAY || cycleType == EVENING;
+    }
+
+    /**
      * Whether the cycle's outcomes count as evidence for per-place failure counting.
      *
      * @return the evidence this cycle type gives

@@ -309,7 +309,8 @@ public final class SchedulerJobCatalogue {
         add(draft("evening_sunrise_refresh", "Tomorrow, at bedtime", Purpose.FORECAST, true,
                 List.of("Open-Meteo", "Anthropic Batch API"),
                 "Re-rates tomorrow's sunrise and sunset at bedtime, so tonight's decisions (an early "
-                        + "alarm, tomorrow evening's plan) rest on a fresh forecast.",
+                        + "alarm, tomorrow evening's plan) rest on a fresh forecast. Then re-scores stargazing "
+                        + "from the same weather.",
                 "At a set bedtime hour in UK time all year (it follows the clocks, unlike most jobs, which "
                         + "run on GMT).")
                 .resultsCollectedBy("batch_result_polling"));
@@ -415,8 +416,9 @@ public final class SchedulerJobCatalogue {
         add(draft("astro_conditions_refresh", "Stargazing scores", Purpose.NIGHT_SKY, false,
                 List.of("Open-Meteo"),
                 "The safety net for tonight's and tomorrow night's stargazing scores (cloud, visibility, moonlight)"
-                        + " for every place with a Bortle rating. The afternoon refresh normally works them out; this"
-                        + " does only if it did not. Open-Meteo only, no Claude.",
+                        + " for every place with a Bortle rating. The afternoon refresh normally works them out, and"
+                        + " the bedtime one updates them. This does only if the afternoon did not. Open-Meteo only,"
+                        + " no Claude.",
                 "A little before sunset, after the afternoon refresh and before dusk at every time of year."));
     }
 

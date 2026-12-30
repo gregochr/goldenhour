@@ -23,13 +23,14 @@ import java.util.Optional;
  * meteor steps.
  *
  * <p>One direction only: {@code BatchWeatherPrefetcher} writes; {@code BriefingWeatherLoader} and, at the end of
- * the afternoon cycle, {@code AstroConditionsService} read. Neither writes its own fetches back, and the cycle's
- * ratings never read.
+ * the afternoon and evening cycles, {@code AstroConditionsService} read. Neither writes its own fetches back,
+ * and the cycle's ratings never read.
  *
  * <p><strong>Why 30 minutes:</strong> the cycle's batch wait is at most 15 minutes and the evening
  * refresh's was 13, so the briefing the cycle chains always lands inside the window. A briefing built
  * outside a cycle within 30 minutes of one also reuses, which is the same freshness the cycle itself
- * scores with.
+ * scores with. When a cycle outlasts the window (a long evening batch wait), the astro scoring after it finds
+ * nothing held and fetches each dark-sky cell again: an extra Open-Meteo cost, not a different result.
  *
  * <p><strong>Declared input change:</strong> within a {@code cell:} group the cycle fetched at its first
  * candidate's coordinates and the briefing would have fetched at its first location's. With no

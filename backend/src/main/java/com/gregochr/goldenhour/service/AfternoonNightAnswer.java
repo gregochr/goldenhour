@@ -3,7 +3,8 @@ package com.gregochr.goldenhour.service;
 import org.springframework.stereotype.Component;
 
 /**
- * Who answers Ask PhotoCast's night question while the afternoon cycle is ending (open-meteo-savings-plan S2).
+ * Who answers Ask PhotoCast's night question while the afternoon or evening cycle is ending
+ * (open-meteo-savings-plan S2).
  *
  * <p>The cycle's run is marked finished before its astro step and Ask precompute run, so "no run is RUNNING" does
  * not mean the precompute is over. This holds the follow-ups still in flight, and whether an answer is owed: the
@@ -20,7 +21,7 @@ public class AfternoonNightAnswer {
     /**
      * Creates the holder.
      *
-     * @param coverage reads whether an afternoon cycle is still running
+     * @param coverage reads whether an afternoon or evening cycle is still running
      */
     public AfternoonNightAnswer(AstroCycleCoverage coverage) {
         this.coverage = coverage;
@@ -79,7 +80,7 @@ public class AfternoonNightAnswer {
     }
 
     /**
-     * Leaves the answer to the afternoon cycle when one is still to answer.
+     * Leaves the answer to the afternoon or evening cycle when one is still to answer.
      *
      * @return true when it was left to the cycle
      */

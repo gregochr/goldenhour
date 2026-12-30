@@ -253,7 +253,7 @@ class RunsLoader {
         if (parent != null) {
             String cycle = RunClassifier.cycleName(parent.getCycleType());
             boolean withinCycle = run.getRunType() == RunType.BRIEFING
-                    || run.getRunType() == RunType.WEATHER && parent.getCycleType() == CycleType.INTRADAY;
+                    || run.getRunType() == RunType.WEATHER && CycleType.scoresAstro(parent.getCycleType());
             return (withinCycle ? "Runs at the end of " : "Runs after ") + cycle;
         }
         if (Boolean.TRUE.equals(run.getTriggeredManually())) {

@@ -29,7 +29,7 @@ final class CycleFinisher {
     private final AlmanacService almanacService;
     private final AskReadyPrecompute askReadyPrecompute;
     private final Executor backgroundExecutor;
-    private AfternoonStep afternoonStep;
+    private CycleStep cycleStep;
 
     /**
      * @param pipelineRunService run status writes and lookups
@@ -48,24 +48,25 @@ final class CycleFinisher {
     }
 
     /**
-     * @param step what the afternoon cycle runs ahead of its Ready precompute, which it is handed
+     * @param step what a cycle that {@link CycleType#scoresAstro scores astro} runs ahead of its Ready
+     *             precompute, which it is handed
      */
-    void setAfternoonStep(AfternoonStep step) {
-        this.afternoonStep = step;
+    void setCycleStep(CycleStep step) {
+        this.cycleStep = step;
     }
 
     /**
      * Records the end of a run whose briefing was built, then hands over the Coming up refresh and the Ready
-     * precompute, in that order. The afternoon cycle scores the astro conditions before the precompute, in the
-     * same background task. The step is told before the run is marked finished, and told again when its follow-up
-     * is over, however that ends.
+     * precompute, in that order. The afternoon and evening cycles score the astro conditions before the
+     * precompute, in the same background task. The step is told before the run is marked finished, and told again
+     * when its follow-up is over, however that ends.
      *
      * @param runId     pipeline run id
      * @param cycleType the run's cycle
      */
     void finish(Long runId, CycleType cycleType) {
-        if (cycleType == CycleType.INTRADAY && afternoonStep != null) {
-            finishAfternoon(runId);
+        if (CycleType.scoresAstro(cycleType) && cycleStep != null) {
+            finishWithStep(runId, cycleType);
         } else {
             finishRun(runId);
             dispatchAlmanacRefresh(runId);
@@ -73,8 +74,8 @@ final class CycleFinisher {
         }
     }
 
-    private void finishAfternoon(Long runId) {
-        AfternoonStep step = afternoonStep;
+    private void finishWithStep(Long runId, CycleType cycleType) {
+        CycleStep step = cycleStep;
         step.begin();
         boolean handedOver = false;
         try {
@@ -82,7 +83,7 @@ final class CycleFinisher {
             dispatchAlmanacRefresh(runId);
             handedOver = dispatchAfterRun(runId, "the astro conditions and Ask Ready precompute", () -> {
                 try {
-                    step.run(runId, () -> precomputeAsk(runId));
+                    step.run(runId, cycleType, () -> precomputeAsk(runId));
                 } finally {
                     step.end();
                 }

@@ -20,13 +20,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * The astro conditions step at the end of the afternoon cycle: score the night from the cycle's forecasts, then
- * hand over to the Ask precompute (open-meteo-savings-plan S2). The precompute always runs, however the scoring
- * ends, and waits for it no longer than the limit. Scoring that outlasts the limit is left to finish, and the
- * night answer is then asked again, because the precompute read the older scores.
+ * The astro conditions step at the end of the afternoon and evening cycles ({@link CycleType#scoresAstro}): score
+ * the night from the cycle's forecasts, then hand over to the Ask precompute (open-meteo-savings-plan S2). The
+ * precompute always runs, however the scoring ends, and waits for it no longer than the limit. Scoring that
+ * outlasts the limit is left to finish, and the night answer is then asked again, because the precompute read the
+ * older scores.
  */
 @Component
-final class CycleAstro implements AfternoonStep {
+final class CycleAstro implements CycleStep {
 
     private static final Logger LOG = LoggerFactory.getLogger(PipelineOrchestrator.class);
 
@@ -46,7 +47,7 @@ final class CycleAstro implements AfternoonStep {
      * The step Spring wires into the orchestrator.
      *
      * @param job          the astro conditions job
-     * @param orchestrator runs the step at the end of the afternoon cycle
+     * @param orchestrator runs the step at the end of a cycle
      * @param runs         says when a run ends FAILED or DEGRADED
      * @param nightAnswer  whether the night answer is owed
      */
@@ -61,7 +62,7 @@ final class CycleAstro implements AfternoonStep {
     /** Registers this step with the orchestrator, as jobs register with the scheduler. */
     @PostConstruct
     void register() {
-        orchestrator.finisher().setAfternoonStep(this);
+        orchestrator.finisher().setCycleStep(this);
         runs.setEndedEarlyListener(this::cycleEndedEarly);
     }
 
@@ -71,8 +72,8 @@ final class CycleAstro implements AfternoonStep {
     }
 
     @Override
-    public void run(Long runId, Runnable precompute) {
-        scoreThen(runId, () -> nightAnswer.answerWith(precompute));
+    public void run(Long runId, CycleType cycleType, Runnable precompute) {
+        scoreThen(runId, cycleType, () -> nightAnswer.answerWith(precompute));
     }
 
     @Override
@@ -83,13 +84,13 @@ final class CycleAstro implements AfternoonStep {
     }
 
     /**
-     * Pays an owed night answer when an afternoon run ends without reaching its precompute. A run the finisher marks
-     * DEGRADED still has its follow-up pending, so claims nothing here.
+     * Pays an owed night answer when an afternoon or evening run ends without reaching its precompute. A run the
+     * finisher marks DEGRADED still has its follow-up pending, so claims nothing here.
      *
      * @param cycleType the ended run's cycle
      */
     void cycleEndedEarly(CycleType cycleType) {
-        if (cycleType == CycleType.INTRADAY && nightAnswer.claim()) {
+        if (CycleType.scoresAstro(cycleType) && nightAnswer.claim()) {
             job.refreshNightAnswer();
         }
     }
@@ -110,11 +111,12 @@ final class CycleAstro implements AfternoonStep {
     /**
      * Scores, then runs what follows. Never throws because of the scoring.
      *
-     * @param runId    the finished cycle
-     * @param followUp the Ask precompute
+     * @param runId     the finished cycle
+     * @param cycleType which cycle it is
+     * @param followUp  the Ask precompute
      */
-    void scoreThen(Long runId, Runnable followUp) {
-        CompletableFuture<Integer> scoring = start(runId);
+    void scoreThen(Long runId, CycleType cycleType, Runnable followUp) {
+        CompletableFuture<Integer> scoring = start(runId, cycleType);
         boolean late = false;
         try {
             scoring.get(limit.toMillis(), TimeUnit.MILLISECONDS);
@@ -141,12 +143,12 @@ final class CycleAstro implements AfternoonStep {
         }
     }
 
-    private CompletableFuture<Integer> start(Long runId) {
+    private CompletableFuture<Integer> start(Long runId, CycleType cycleType) {
         CompletableFuture<Integer> scoring = new CompletableFuture<>();
         try {
-            executor.execute(() -> OpenMeteoSource.AFTERNOON.run(() -> {
+            executor.execute(() -> OpenMeteoSource.ofCycle(cycleType).run(() -> {
                 try {
-                    scoring.complete(job.runForCycle(runId));
+                    scoring.complete(job.runForCycle(runId, cycleType));
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     scoring.completeExceptionally(e);
