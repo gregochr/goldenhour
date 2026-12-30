@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * What the afternoon forecast cycle has done for today's astro scores, so the astro conditions job can
+ * What the forecast cycles have done for today's astro scores, so the astro conditions job can
  * stay a fallback (open-meteo-savings-plan S2). Read from the database, so a restart changes nothing.
  */
 @Component
@@ -66,14 +66,15 @@ public class AstroCycleCoverage {
     }
 
     /**
-     * Whether an afternoon cycle started today is still running. Its own Ask precompute is still to come.
+     * Whether a cycle that scores astro (afternoon or evening), started today, is still running. Its own Ask
+     * precompute is still to come.
      *
      * @return true while such a run is {@code RUNNING}
      */
     public boolean cycleStillRunning() {
         Instant start = todayStart();
         return pipelineRuns.findByStatusOrderByTriggerTimeDesc(PipelineRunStatus.RUNNING).stream()
-                .anyMatch(run -> run.getCycleType() == CycleType.INTRADAY && !run.getTriggerTime().isBefore(start));
+                .anyMatch(run -> CycleType.scoresAstro(run.getCycleType()) && !run.getTriggerTime().isBefore(start));
     }
 
     private Instant todayStart() {

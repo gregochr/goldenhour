@@ -16,14 +16,15 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
-/** The afternoon step is pending from before the run is finished until its follow-up is over. */
+/** The astro step is pending from before the run is finished until its follow-up is over. */
 @ExtendWith(MockitoExtension.class)
 class CycleFinisherFollowUpTest {
 
@@ -32,11 +33,11 @@ class CycleFinisherFollowUpTest {
     @Mock
     private AskReadyPrecompute askReadyPrecompute;
     @Mock
-    private AfternoonStep step;
+    private CycleStep step;
 
     private CycleFinisher finisher(Executor executor) {
         CycleFinisher finisher = new CycleFinisher(runs, null, null, askReadyPrecompute, executor);
-        finisher.setAfternoonStep(step);
+        finisher.setCycleStep(step);
         return finisher;
     }
 
@@ -55,16 +56,40 @@ class CycleFinisherFollowUpTest {
         queued.getFirst().run();
 
         ArgumentCaptor<Runnable> precompute = ArgumentCaptor.captor();
-        order.verify(step).run(eq(5L), precompute.capture());
+        order.verify(step).run(eq(5L), eq(CycleType.INTRADAY), precompute.capture());
         order.verify(step).end();
         precompute.getValue().run();
         verify(askReadyPrecompute).precompute(5L);
     }
 
     @Test
+    @DisplayName("the evening run goes through the step too, and precomputes only through it")
+    void eveningGoesThroughTheStep() {
+        finisher(Runnable::run).finish(6L, CycleType.EVENING);
+
+        ArgumentCaptor<Runnable> precompute = ArgumentCaptor.captor();
+        verify(step).begin();
+        verify(step).run(eq(6L), eq(CycleType.EVENING), precompute.capture());
+        verify(step).end();
+        verifyNoInteractions(askReadyPrecompute);
+        precompute.getValue().run();
+        verify(askReadyPrecompute).precompute(6L);
+    }
+
+    @Test
+    @DisplayName("the overnight run precomputes directly, with no step")
+    void overnightSkipsTheStep() {
+        finisher(Runnable::run).finish(7L, CycleType.NIGHTLY);
+
+        verifyNoInteractions(step);
+        verify(askReadyPrecompute).precompute(7L);
+    }
+
+    @Test
     @DisplayName("a follow-up that throws still ends")
     void throwingFollowUpEnds() {
-        doThrow(new IllegalStateException("boom")).when(step).run(eq(5L), any());
+        doThrow(new IllegalStateException("boom")).when(step)
+                .run(eq(5L), eq(CycleType.INTRADAY), isA(Runnable.class));
 
         finisher(Runnable::run).finish(5L, CycleType.INTRADAY);
 

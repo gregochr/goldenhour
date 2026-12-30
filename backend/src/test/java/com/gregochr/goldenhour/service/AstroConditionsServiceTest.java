@@ -1056,7 +1056,7 @@ class AstroConditionsServiceTest {
     // -------------------------------------------------------------------------
 
     @Nested
-    @DisplayName("Reusing the afternoon cycle's forecasts")
+    @DisplayName("Reusing a cycle's forecasts")
     class ReusingCycleForecasts {
 
         private final double[] firstAt = {54.70, -2.10};
@@ -1205,6 +1205,125 @@ class AstroConditionsServiceTest {
             reusing.evaluateAndPersist(nights);
 
             assertThat(requested()).hasSize(3);
+        }
+
+        private final Instant afternoon = Instant.parse("2025-12-29T13:30:00Z");
+
+        private AstroConditionsEntity storedRow(long id, LocationEntity loc, LocalDate date, Instant ran) {
+            return AstroConditionsEntity.builder().id(id).location(loc).forecastDate(date).runTimestamp(ran)
+                    .stars(5).build();
+        }
+
+        private void storedAfternoon(List<LocalDate> dates) {
+            when(astroConditionsRepository.findByForecastDateIn(dates)).thenReturn(List.of(
+                    storedRow(101L, first, night, afternoon), storedRow(102L, sameCell, night, afternoon),
+                    storedRow(103L, otherCell, night, afternoon)));
+        }
+
+        /** The other cell was not held, and its fetch fails. */
+        private void otherCellFetchFails() {
+            cache.put(RecentForecastCache.cellKey(first), night(90));
+            when(openMeteoClient.fetchForecastBatch(at(otherAt))).thenThrow(new IllegalStateException("429"));
+        }
+
+        @Test
+        @DisplayName("evening: a whole rescore overwrites the afternoon's rows in place")
+        void eveningWholeRescoreOverwrites() {
+            stubMoonFor(first, sameCell, otherCell);
+            storedAfternoon(nights);
+            cache.put(RecentForecastCache.cellKey(first), night(90));
+            cache.put(RecentForecastCache.cellKey(otherCell), night(90));
+
+            assertThat(reusing.evaluateAndPersistEvening(nights)).isEqualTo(3);
+
+            assertThat(saved()).extracting(AstroConditionsEntity::getId, AstroConditionsEntity::getMeanCloudPct)
+                    .containsExactlyInAnyOrder(tuple(101L, 90), tuple(102L, 90), tuple(103L, 90));
+        }
+
+        @Test
+        @DisplayName("evening after dusk: the hours already past still count towards the night")
+        void eveningCountsPastHours() {
+            stubMoonFor(first, sameCell, otherCell);
+            List<Integer> cloud = new ArrayList<>(Collections.nCopies(48, 0));
+            // 18:00 to 20:00, all past by a 21:00 run: three of the night's fourteen whole hours.
+            cloud.set(18, 100);
+            cloud.set(19, 100);
+            cloud.set(20, 100);
+            OpenMeteoForecastResponse forecast = buildForecast(night.atStartOfDay(),
+                    night.atStartOfDay().plusHours(48), cloud, Collections.nCopies(48, 25000.0));
+            cache.put(RecentForecastCache.cellKey(first), forecast);
+            cache.put(RecentForecastCache.cellKey(otherCell), forecast);
+
+            reusing.evaluateAndPersistEvening(nights);
+
+            assertThat(saved()).extracting(AstroConditionsEntity::getMeanCloudPct).containsOnly(21);
+        }
+
+        @Test
+        @DisplayName("evening: a night it can only partly rescore is left as the afternoon scored it")
+        void eveningPartialLeavesNight() {
+            stubMoonFor(first, sameCell);
+            storedAfternoon(nights);
+            otherCellFetchFails();
+
+            assertThat(reusing.evaluateAndPersistEvening(nights)).isZero();
+
+            verify(astroConditionsRepository, never()).saveAll(argThat(rows -> rows != null));
+        }
+
+        @Test
+        @DisplayName("evening: one night left as it was does not hold back the other")
+        void eveningPartialIsPerNight() {
+            LocalDate next = night.plusDays(1);
+            List<LocalDate> two = List.of(night, next);
+            when(solarService.nauticalDuskUtc(54.776, -1.575, next)).thenReturn(next.atTime(17, 20));
+            when(solarService.nauticalDawnUtc(54.776, -1.575, next.plusDays(1)))
+                    .thenReturn(next.plusDays(1).atTime(7, 10));
+            stubMoonFor(first, sameCell);
+            for (LocationEntity loc : List.of(first, sameCell)) {
+                when(lunarCalculator.calculate(next.plusDays(1).atTime(0, 15).atZone(ZoneOffset.UTC),
+                        loc.getLat(), loc.getLon()))
+                        .thenReturn(lunarPosition(-10, 20, LunarPhase.WAXING_CRESCENT));
+            }
+            storedAfternoon(two);
+            cache.put(RecentForecastCache.cellKey(first), uniform(night.atStartOfDay(), 72, 90));
+            when(openMeteoClient.fetchForecastBatch(at(otherAt))).thenThrow(new IllegalStateException("429"));
+
+            assertThat(reusing.evaluateAndPersistEvening(two)).isEqualTo(2);
+
+            assertThat(saved()).extracting(AstroConditionsEntity::getForecastDate).containsOnly(next);
+        }
+
+        @Test
+        @DisplayName("evening: a place missing from the latest stored run does not hold the night back")
+        void eveningIgnoresStaleAndUnscoredPlaces() {
+            stubMoonFor(first, sameCell);
+            LocationEntity disabled = inCell(9L, "Disabled", 56.0, -3.0, 12, 12);
+            when(astroConditionsRepository.findByForecastDateIn(nights)).thenReturn(List.of(
+                    storedRow(101L, first, night, afternoon),
+                    storedRow(103L, otherCell, night, afternoon.minusSeconds(86_400)),
+                    storedRow(109L, disabled, night, afternoon)));
+            otherCellFetchFails();
+
+            assertThat(reusing.evaluateAndPersistEvening(nights)).isEqualTo(2);
+        }
+
+        @Test
+        @DisplayName("evening: a fetched forecast starting after dusk or lacking a value is not scored")
+        void eveningRefusesIncompleteFetch() {
+            storedAfternoon(nights);
+            OpenMeteoForecastResponse lacking = night(10);
+            List<Double> visibility = new ArrayList<>(lacking.getHourly().getVisibility());
+            visibility.set(20, null);
+            lacking.getHourly().setVisibility(visibility);
+            when(openMeteoClient.fetchForecastBatch(at(firstAt, otherAt)))
+                    .thenReturn(List.of(uniform(night.plusDays(1).atStartOfDay(), 48, 10), lacking));
+
+            assertThat(reusing.evaluateAndPersistEvening(nights)).isZero();
+
+            verify(astroConditionsRepository, never()).saveAll(argThat(rows -> rows != null));
+            // Neither forecast got as far as being scored.
+            verifyNoInteractions(lunarCalculator);
         }
 
         private OpenMeteoForecastResponse uniform(LocalDateTime from, int hours, int cloud) {

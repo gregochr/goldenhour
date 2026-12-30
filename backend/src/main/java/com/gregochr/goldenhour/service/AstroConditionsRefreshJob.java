@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
@@ -35,7 +36,10 @@ import java.util.function.IntSupplier;
  *
  * <p><b>Who runs it (open-meteo-savings-plan S2, design A).</b> On a normal day the afternoon forecast cycle
  * does, through {@link #runForCycle}, after its briefing and before its Ask precompute, reading the forecasts
- * the cycle has just fetched ({@link AstroConditionsService#evaluateAndPersistReusingCycle}). The scheduled job
+ * the cycle has just fetched ({@link AstroConditionsService#evaluateAndPersistReusingCycle}). The evening cycle
+ * does the same again from its own forecasts, so the night ahead gets fresher scores; it never writes a night it
+ * can only partly score ({@link AstroConditionsService#evaluateAndPersistEvening}). The overnight cycle does not
+ * score. The scheduled job
  * is the fallback: it fires a little before sunset (V251) and reports {@code SKIPPED} when the cycle has already
  * refreshed every place for both nights ({@link AstroCycleCoverage}); otherwise it fetches and scores as before,
  * so a cycle that failed, aborted or was skipped does not lose the night. "Run now" always fetches fresh and
@@ -56,8 +60,10 @@ import java.util.function.IntSupplier;
  * running night before dawn would therefore use its post-midnight hours alone and overwrite the
  * complete row the afternoon run wrote with a partial one. So a pre-dawn run (a manual "Run now")
  * rescores today's and tomorrow's nights and leaves the running one as the afternoon run scored it.
- * The cycle and the fallback both run in daylight, where both terms agree, and both take "today" from the same
- * clock, so they key the same nights.
+ * The afternoon cycle and the fallback run in daylight, where both terms agree, and all take "today" from the
+ * same clock, so they key the same nights. The evening cycle can run after dusk (in winter tonight is then the
+ * running night, and the forecast still holds its hours since dusk) or past UK midnight (then the running night
+ * is skipped, as above).
  *
  * <p><b>Rows are upserted, never deleted.</b> {@link AstroConditionsService#evaluateAndPersist}
  * loads the existing row ids for the dates and saves only the (location, date) pairs it rescored, so
@@ -82,7 +88,7 @@ import java.util.function.IntSupplier;
  * cycle's run dispatches nothing: the cycle's own Ready precompute follows it and answers the night question
  * once. A fallback or "Run now" run that scored something dispatches a precompute of {@link #NIGHT_ONLY}, after
  * the job run is complete, on a background executor ({@link #dispatchReady}). The one exception: a fallback run
- * while today's afternoon cycle, or its precompute, is still to finish leaves the answer to that cycle
+ * while today's afternoon or evening cycle, or its precompute, is still to finish leaves the answer to that cycle
  * ({@link AfternoonNightAnswer}),
  * rather than pay twice and risk the two refusing each other. A scheduled run's precompute counts against
  * {@code photocast.ask.ready.max-cycles-per-day}; an administrator's "Run now" is on demand and does not.
@@ -152,8 +158,8 @@ public class AstroConditionsRefreshJob {
      * @param dynamicSchedulerService the DB-backed scheduler this job registers with
      * @param askReadyPrecompute      Ask PhotoCast's Ready precompute, dispatched after a successful run
      * @param clock                   clock resolving "today" on the UK civil calendar
-     * @param coverage                what today's afternoon cycle has already scored
-     * @param nightAnswer             whether the afternoon cycle will answer the night question
+     * @param coverage                what today's forecast cycles have already scored
+     * @param nightAnswer             whether a running cycle will answer the night question
      */
     @Autowired
     public AstroConditionsRefreshJob(AstroConditionsService astroConditionsService,
@@ -175,8 +181,8 @@ public class AstroConditionsRefreshJob {
      * @param askReadyPrecompute      Ask PhotoCast's Ready precompute
      * @param backgroundExecutor      where the precompute runs, off the job's thread
      * @param clock                   clock resolving "today" on the UK civil calendar
-     * @param coverage                what today's afternoon cycle has already scored
-     * @param nightAnswer             whether the afternoon cycle will answer the night question
+     * @param coverage                what today's forecast cycles have already scored
+     * @param nightAnswer             whether a running cycle will answer the night question
      * @param cycleWait               how a scheduled fire waits for the cycle's scoring
      */
     AstroConditionsRefreshJob(AstroConditionsService astroConditionsService,
@@ -206,7 +212,7 @@ public class AstroConditionsRefreshJob {
     }
 
     /**
-     * Runs one refresh unless one is already running. A scheduled fire that finds the afternoon cycle scoring waits
+     * Runs one refresh unless one is already running. A scheduled fire that finds a cycle scoring waits
      * for it, then looks again at whether it is still needed.
      *
      * @param manual true when fired by an administrator rather than by the schedule
@@ -248,20 +254,21 @@ public class AstroConditionsRefreshJob {
             Thread.currentThread().interrupt();
             return false;
         } catch (ExecutionException | TimeoutException e) {
-            LOG.warn("Astro conditions refresh: gave up waiting for the afternoon cycle's scoring: {}", e.toString());
+            LOG.warn("Astro conditions refresh: gave up waiting for the cycle's scoring: {}", e.toString());
             return false;
         }
     }
 
     /**
-     * Scores the nights from the afternoon cycle's own forecasts, waiting first if a run is already in progress.
+     * Scores the nights from a cycle's own forecasts, waiting first if a run is already in progress.
      * Dispatches no Ask precompute: the cycle's own follows. The caller binds the Open-Meteo source.
      *
      * @param pipelineRunId the cycle, stored on the job run
+     * @param cycleType     the cycle: the evening one leaves a night it can only partly score as it was
      * @return the location-nights scored, 0 when nothing was
      * @throws InterruptedException if interrupted while waiting for the other run
      */
-    public int runForCycle(long pipelineRunId) throws InterruptedException {
+    public int runForCycle(long pipelineRunId, CycleType cycleType) throws InterruptedException {
         CompletableFuture<Void> mine = new CompletableFuture<>();
         while (!running.compareAndSet(null, mine)) {
             Thread.sleep(WAIT_STEP_MILLIS);
@@ -269,7 +276,10 @@ public class AstroConditionsRefreshJob {
         try {
             List<LocalDate> dates = nights();
             JobRunEntity jobRun = jobRunService.startRun(RunType.WEATHER, false, null, null, pipelineRunId);
-            return score(dates, jobRun, () -> astroConditionsService.evaluateAndPersistReusingCycle(dates));
+            IntSupplier evaluate = cycleType == CycleType.EVENING
+                    ? () -> astroConditionsService.evaluateAndPersistEvening(dates)
+                    : () -> astroConditionsService.evaluateAndPersistReusingCycle(dates);
+            return score(dates, jobRun, evaluate);
         } finally {
             running.set(null);
             mine.complete(null);
@@ -299,7 +309,7 @@ public class AstroConditionsRefreshJob {
         JobRunEntity jobRun = jobRunService.startRun(RunType.WEATHER, manual, null);
         if (score(dates, jobRun, () -> astroConditionsService.evaluateAndPersist(dates)) > 0) {
             if (!manual && nightAnswer.deferToCycle()) {
-                LOG.info("Astro conditions refresh: the afternoon cycle has not finished; its Ask precompute"
+                LOG.info("Astro conditions refresh: a forecast cycle has not finished; its Ask precompute"
                         + " will answer the night question");
             } else {
                 dispatchReady(manual);
@@ -358,7 +368,7 @@ public class AstroConditionsRefreshJob {
                     scored, dates.get(0), dates.get(1));
             if (scored == 0) {
                 LOG.warn("Astro conditions refresh scored nothing for {} — no dark-sky locations, or the"
-                        + " forecast fetch failed and the previous rows were kept", dates);
+                        + " forecast was missing or incomplete and the previous rows were kept", dates);
                 SchedulerFireOutcome.report(SchedulerFireStatus.FAILED,
                         "Nothing scored: no dark-sky locations, or the forecast fetch failed");
             } else {

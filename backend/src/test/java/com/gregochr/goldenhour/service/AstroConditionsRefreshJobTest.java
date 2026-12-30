@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.config.AuroraProperties;
@@ -525,7 +526,7 @@ class AstroConditionsRefreshJobTest {
         when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
         when(astroConditionsService.evaluateAndPersistReusingCycle(NIGHTS)).thenReturn(6);
 
-        int scored = jobAt(AFTERNOON).runForCycle(CYCLE);
+        int scored = jobAt(AFTERNOON).runForCycle(CYCLE, CycleType.INTRADAY);
 
         assertThat(scored).isEqualTo(6);
         verify(jobRunService).completeRun(jobRun, 6, 0, NIGHTS);
@@ -542,7 +543,7 @@ class AstroConditionsRefreshJobTest {
         when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
         stubRun(false);
 
-        jobAt(summer).runForCycle(CYCLE);
+        jobAt(summer).runForCycle(CYCLE, CycleType.INTRADAY);
         jobAt(summer).run(false);
 
         verify(astroConditionsService).evaluateAndPersistReusingCycle(nights);
@@ -556,9 +557,47 @@ class AstroConditionsRefreshJobTest {
         when(astroConditionsService.evaluateAndPersistReusingCycle(NIGHTS))
                 .thenThrow(new IllegalStateException("database unavailable"));
 
-        assertThat(jobAt(AFTERNOON).runForCycle(CYCLE)).isZero();
+        assertThat(jobAt(AFTERNOON).runForCycle(CYCLE, CycleType.INTRADAY)).isZero();
 
         verify(jobRunService).completeRun(jobRun, 0, 2, NIGHTS);
+    }
+
+    private void assertEveningNights(Instant instant, LocalDate first) throws InterruptedException {
+        List<LocalDate> nights = List.of(first, first.plusDays(1));
+        when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
+        when(astroConditionsService.evaluateAndPersistEvening(nights)).thenReturn(4);
+
+        assertThat(jobAt(instant).runForCycle(CYCLE, CycleType.EVENING)).isEqualTo(4);
+
+        verify(astroConditionsService).evaluateAndPersistEvening(nights);
+        verify(astroConditionsService, never()).evaluateAndPersistReusingCycle(nights);
+        verifyNoInteractions(askReadyPrecompute);
+    }
+
+    @Test
+    @DisplayName("evening, before dusk in midsummer: tonight and tomorrow night")
+    void eveningMidsummer() throws Exception {
+        // 21:00 BST on 15 June.
+        assertEveningNights(Instant.parse("2026-06-15T20:00:00Z"), LocalDate.of(2026, 6, 15));
+    }
+
+    @Test
+    @DisplayName("evening, after dusk in winter: tonight, though it is under way")
+    void eveningWinterAfterDusk() throws Exception {
+        assertEveningNights(Instant.parse("2025-12-29T21:00:00Z"), LocalDate.of(2025, 12, 29));
+    }
+
+    @Test
+    @DisplayName("evening run ending after UK midnight in BST skips the running night")
+    void eveningPastUkMidnightInSummer() throws Exception {
+        // 23:30 UTC on 15 June is 00:30 BST on 16 June.
+        assertEveningNights(Instant.parse("2026-06-15T23:30:00Z"), LocalDate.of(2026, 6, 16));
+    }
+
+    @Test
+    @DisplayName("evening run ending after UTC midnight skips the running night")
+    void eveningPastUtcMidnight() throws Exception {
+        assertEveningNights(Instant.parse("2025-12-30T00:30:00Z"), LocalDate.of(2025, 12, 30));
     }
 
     @Test
@@ -627,7 +666,7 @@ class AstroConditionsRefreshJobTest {
         AtomicInteger cycleScored = new AtomicInteger(-1);
         Thread cycle = new Thread(() -> {
             try {
-                cycleScored.set(job.runForCycle(CYCLE));
+                cycleScored.set(job.runForCycle(CYCLE, CycleType.INTRADAY));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
@@ -686,7 +725,7 @@ class AstroConditionsRefreshJobTest {
         });
         Thread cycle = new Thread(() -> {
             try {
-                job.runForCycle(CYCLE);
+                job.runForCycle(CYCLE, CycleType.INTRADAY);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }

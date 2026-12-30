@@ -118,10 +118,18 @@ class AstroCycleCoverageTest {
     }
 
     @Test
-    @DisplayName("only a running afternoon cycle started today counts as still to answer")
+    @DisplayName("a running evening cycle started today is still to answer")
+    void eveningStillRunning() {
+        cycle(CycleType.EVENING, "2027-06-15T20:00:00Z", PipelineRunStatus.RUNNING);
+
+        assertThat(coverage().cycleStillRunning()).isTrue();
+    }
+
+    @Test
+    @DisplayName("only a running afternoon or evening cycle started today counts as still to answer")
     void stillRunning() {
         cycle(CycleType.INTRADAY, "2027-06-14T18:20:00Z", PipelineRunStatus.RUNNING);
-        cycle(CycleType.EVENING, "2027-06-15T19:00:00Z", PipelineRunStatus.RUNNING);
+        cycle(CycleType.NIGHTLY, "2027-06-15T02:00:00Z", PipelineRunStatus.RUNNING);
         assertThat(coverage().cycleStillRunning()).isFalse();
 
         cycle(CycleType.INTRADAY, "2027-06-15T18:20:00Z", PipelineRunStatus.RUNNING);

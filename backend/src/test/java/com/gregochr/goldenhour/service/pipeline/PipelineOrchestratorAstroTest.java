@@ -7,6 +7,8 @@ import com.gregochr.goldenhour.service.batch.NightlyEligibilityPolicy;
 import com.gregochr.goldenhour.service.batch.IntradayCandidateCollectionStrategy;
 import com.gregochr.goldenhour.service.batch.NightlyCandidateCollectionStrategy;
 import com.gregochr.goldenhour.service.batch.EligibilityPolicy;
+import com.gregochr.goldenhour.service.batch.EveningCandidateCollectionStrategy;
+import com.gregochr.goldenhour.service.batch.EveningEligibilityPolicy;
 import com.gregochr.goldenhour.service.batch.CandidateCollectionStrategy;
 import com.gregochr.goldenhour.entity.AstroConditionsEntity;
 import com.gregochr.goldenhour.entity.CycleType;
@@ -29,6 +31,7 @@ import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.LocationFailureService;
 import com.gregochr.goldenhour.service.OpenMeteoClient;
+import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome;
 import com.gregochr.goldenhour.service.SolarService;
@@ -73,12 +76,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * The afternoon cycle's astro step through the real orchestrator, job, scorer and forecast cache: after the
+ * The afternoon and evening cycles' astro step through the real orchestrator, job, scorer and forecast cache: after the
  * briefing and the run's end, before the Ask precompute, with no Open-Meteo request on a normal day.
  */
 @ExtendWith(MockitoExtension.class)
@@ -209,7 +213,7 @@ class PipelineOrchestratorAstroTest {
                 scheduledBatchEvaluationService, briefingService, forecastBatchRepository, clock, Runnable::run,
                 Duration.ofMillis(1), Duration.ofSeconds(10), null, batchRetryService, adminAlertService,
                 locationFailureService, askReadyPrecompute);
-        orchestrator.finisher().setAfternoonStep(new CycleAstro(job, nightAnswer, Runnable::run, CycleAstro.LIMIT));
+        orchestrator.finisher().setCycleStep(new CycleAstro(job, nightAnswer, Runnable::run, CycleAstro.LIMIT));
         return orchestrator;
     }
 
@@ -261,6 +265,56 @@ class PipelineOrchestratorAstroTest {
         job.run(false);
 
         verifyBothNightsSaved(inOrder(astroRepository));
+    }
+
+    private void stubEveningCycle() {
+        stubCycle(CycleType.EVENING, EveningCandidateCollectionStrategy.class, EveningEligibilityPolicy.INSTANCE);
+    }
+
+    private void stubJobRun() {
+        when(jobRunService.startRun(eq(RunType.WEATHER), eq(false), isNull(), isNull(), eq(RUN_ID)))
+                .thenReturn(JobRunEntity.builder().id(9L).build());
+    }
+
+    @Test
+    @DisplayName("the evening cycle scores after its briefing and run, then precomputes once, counted to evening")
+    void eveningScoresThenPrecomputes() {
+        stubEveningCycle();
+        stubScoring();
+        stubJobRun();
+        List<OpenMeteoSource> seen = new ArrayList<>();
+        when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue()).thenAnswer(call -> {
+            seen.add(OpenMeteoSource.current());
+            return List.of(place);
+        });
+
+        orchestrator().runEveningCycle();
+
+        InOrder order = inOrder(briefingService, pipelineRunService, astroRepository, askReadyPrecompute);
+        order.verify(briefingService).refreshBriefing(RUN_ID);
+        order.verify(pipelineRunService).completeRun(RUN_ID);
+        verifyBothNightsSaved(order);
+        order.verify(askReadyPrecompute).precompute(RUN_ID);
+        verifyNoMoreInteractions(askReadyPrecompute);
+        verifyNoInteractions(openMeteoClient);
+        assertThat(seen).containsExactly(OpenMeteoSource.EVENING);
+    }
+
+    @Test
+    @DisplayName("a failed evening scoring leaves the run complete and the one precompute in place")
+    void failedEveningScoringLeavesTheRest() {
+        stubEveningCycle();
+        stubScoring();
+        stubJobRun();
+        when(astroRepository.saveAll(argThat(rows -> rows != null)))
+                .thenThrow(new IllegalStateException("database unavailable"));
+
+        orchestrator().runEveningCycle();
+
+        verify(pipelineRunService).completeRun(RUN_ID);
+        verify(pipelineRunService, never()).failRun(eq(RUN_ID), argThat(reason -> reason != null));
+        verify(askReadyPrecompute).precompute(RUN_ID);
+        verifyNoMoreInteractions(askReadyPrecompute);
     }
 
     @Test
