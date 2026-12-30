@@ -4,6 +4,7 @@
  * "best here" dot, the tide's cost, the conditions line) are licensed in architecture-decisions.md "Backend-heavy".
  */
 import { lookupForWindow, shortDow, unratedSlotWord } from './locationSheet.js';
+import { oneLightWord } from './locationTypes.js';
 import { isRuledOut, triageReasonOf } from './standDown.js';
 import { formatTemperature, formatWind } from './hourlyComfort.js';
 import { formatInstantUk, isTravelDate } from './conversions.js';
@@ -134,13 +135,15 @@ export function unratedWordFor(row, scoreEntry, slotEntry) {
 
 /**
  * The word a solar window with no rating carries, and whether the
- * weather ruled the place out, which the card draws as it draws a rated Poor.
+ * weather ruled the place out, which the card draws as it draws a rated Poor. A place never forecast for this light
+ * says so ({@code oneLightWord}) rather than promise a score.
  *
  * @returns {{unratedWord: string, ruledOut: boolean}}
  */
 export function unratedFaceOf(row, location, scoreEntry, slotEntry) {
   if (isRuledOutWindow(row, location, scoreEntry)) return { unratedWord: VERDICT_WORDS.STAND_DOWN, ruledOut: true };
-  return { unratedWord: unratedWordFor(row, scoreEntry, slotEntry), ruledOut: false };
+  const oneLight = oneLightWord(location, row.eventType);
+  return { unratedWord: oneLight ?? unratedWordFor(row, scoreEntry, slotEntry), ruledOut: false };
 }
 
 /** This place's rating in a night window's served list, or null. */

@@ -1,4 +1,5 @@
 import { isCoastalTidalLocation, filterCalloutTopics, regionGlossFor } from '../../../utils/mapCallout.js';
+import { oneLightWord } from '../../../utils/locationTypes.js';
 import { lookupForWindow } from '../../../utils/locationSheet.js';
 import {
   buildPlaceCells, hasProWords, scoresClash, tideReason, unratedFaceOf, unratedWordFor, windowState,
@@ -27,10 +28,16 @@ function windowEntries({ event, location, scoreIndex, slotIndex }, away) {
   return { scoreEntry: away ? null : find(scoreIndex), slotEntry: find(slotIndex) };
 }
 
-/** The written why: this place's own summary, else the region's gloss (solar windows only). */
-function reasons({ event, location, regionGlossIndex }, scoreEntry) {
+/** A sunrise or sunset this place is never forecast for, and shows nothing of an earlier forecast. */
+function isOneLight({ event, location }, verdict) {
+  return event?.kind === 'solar' && oneLightWord(location, event.eventType) != null
+    && verdict?.state !== 'rating' && !verdict?.ruledOut;
+}
+
+/** The written why: this place's own summary, else the region's gloss (solar windows only, not a one-light one). */
+function reasons({ event, location, regionGlossIndex }, scoreEntry, oneLight) {
   const ownReason = scoreEntry?.summary ?? null;
-  const regionReason = ownReason != null || event?.kind !== 'solar'
+  const regionReason = ownReason != null || event?.kind !== 'solar' || oneLight
     ? null
     : regionGlossFor(regionGlossIndex, event.date, event.eventType, location.regionName);
   return { ownReason, regionReason, region: regionReason != null ? (location.regionName ?? null) : null };
@@ -46,12 +53,12 @@ function pickHere(pick, location) {
 }
 
 /** Which of the Pro block, the Lite door and the breakdown this window may show. */
-function proGates({ userRole, event, outsidePicks }, { isHide, away }) {
+function proGates({ userRole, event, outsidePicks }, { isHide, away, oneLight }) {
   const solar = event?.kind === 'solar' && !event.past && !isHide;
   const isPro = userRole === 'ADMIN' || userRole === 'PRO_USER';
   return {
     isPro,
-    locked: userRole === 'LITE_USER' && solar && !outsidePicks && !away,
+    locked: userRole === 'LITE_USER' && solar && !outsidePicks && !away && !oneLight,
     scores: isPro && solar && !away,
   };
 }
@@ -79,7 +86,7 @@ function headline(props, { isHide, away, scoreEntry, slotEntry }) {
  * or unanswered window is not the {@code word} state.
  */
 function standDownWhy({ event, location }, verdict, scoreEntry) {
-  if (event?.kind !== 'solar' || event.past || verdict?.state !== 'word') return null;
+  if (event?.kind !== 'solar' || event.past || verdict?.state !== 'word' || isOneLight({ event, location }, verdict)) return null;
   if (scoreEntry?.displayVerdict !== 'STAND_DOWN') return null;
   if ([location.locationType ?? []].flat().some((t) => NO_SENTENCE_TYPES.includes(t))) return null;
   return standDownSentence(scoreEntry.triageReason);
@@ -189,9 +196,10 @@ export function placeView(rawProps) {
   const away = Boolean(props.travelDay) && event?.kind === 'solar';
   const entries = windowEntries(props, away);
   const verdict = event ? headline(props, { isHide, away, ...entries }) : null;
-  const gates = proGates(props, { isHide, away });
+  const oneLight = isOneLight(props, verdict);
+  const gates = proGates(props, { isHide, away, oneLight });
   const coastal = isCoastalTidalLocation(location);
-  const why = isHide ? NO_REASONS : reasons(props, entries.scoreEntry);
+  const why = isHide ? NO_REASONS : reasons(props, entries.scoreEntry, oneLight);
   const figures = proFigures(props, gates, { scoreEntry: entries.scoreEntry, verdict, coastal });
   const now = props.now ?? appNow();
   return {

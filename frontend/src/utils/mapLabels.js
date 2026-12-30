@@ -240,7 +240,8 @@ export function ringLabelItems({
  * subset is then capped at {@link chipBudget}. In-view spots carrying {@code topicMarks} (the places a
  * selected hot topic marks) come after the region guarantee and before that cap, all of them, outside
  * the budget; the order overall is Ask picks, the selected location, region bests, marked spots, then
- * the budgeted rest. Identity is the location NAME (this catalogue's
+ * the budgeted rest. A spot carrying {@code oneLight} (never forecast for this light) is in none of those passes: the
+ * in-view ones follow everything else, within what the budgeted slice left. Identity is the location NAME (this catalogue's
  * stable join key — {@code utils/heatSpots.js}'s own convention), so a duplicate spot object can
  * never appear twice.
  *
@@ -280,8 +281,9 @@ export function chipCandidates({
 
   const bestPerRegion = new Map();
   for (const spot of sorted) {
-    if (!bestPerRegion.has(spot.rid)) bestPerRegion.set(spot.rid, spot);
+    if (!spot.oneLight && !bestPerRegion.has(spot.rid)) bestPerRegion.set(spot.rid, spot);
   }
+  const contending = inView.filter((s) => !s.oneLight);
 
   const seen = new Set();
   const shown = [];
@@ -295,12 +297,15 @@ export function chipCandidates({
   // offered, after the region guarantee above and ahead of the ordinary budget, and does not spend that
   // budget (the ordinary slice below skips them). An out-of-view marked place is not offered; the
   // placer's collision pass still arbitrates, so a crowd names what fits and zooming in names the rest.
-  for (const spot of inView) if (spot.topicMarks) addUnique(spot);
+  for (const spot of contending) if (spot.topicMarks) addUnique(spot);
   // ⚠️ The places inside a picked-out warning (`warnIn`, weather-warnings-plan.md section 16.6) are offered exactly as
   // the marked ones are: every one in view, outside the budget, which the ordinary slice below does not spend on them.
   // Without this a low-rated covered place would have no chip to stand out and the budget would go to faded ones.
-  for (const spot of inView) if (spot.warnIn) addUnique(spot);
-  for (const spot of inView.filter((s) => !s.topicMarks && !s.warnIn).slice(0, budget)) addUnique(spot);
+  for (const spot of contending) if (spot.warnIn) addUnique(spot);
+  const budgeted = contending.filter((s) => !s.topicMarks && !s.warnIn).slice(0, budget);
+  for (const spot of budgeted) addUnique(spot);
+  // Never forecast for this light: last in line for space, within what is left of the budget.
+  for (const spot of inView.filter((s) => s.oneLight).slice(0, budget - budgeted.length)) addUnique(spot);
 
   if (selectedName != null) moveSelectedFirst(shown, sorted, selectedName);
   return withPicksFirst(sorted, shown);

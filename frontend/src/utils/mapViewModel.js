@@ -13,6 +13,7 @@ import { isCoastalTidalLocation } from './mapCallout.js';
 import { tierOf } from './mapTideFit.js';
 import { myRatingOf } from './outcomeRatingJoin.js';
 import { multiRankLabel } from './askPickChip.js';
+import { oneLightWord } from './locationTypes.js';
 
 /** One empty list, shared: a stable identity for "nothing here" (MapView reads it in many places). */
 export const EMPTY_POINTS = [];
@@ -190,6 +191,8 @@ export function buildSpot(args) {
     gated: isGatedIn(args.activeStates, loc),
     // The weather ruled this place out for the window (stood-down-is-poor-plan.md): it reads "Poor", with no rating.
     ruledOut: args.ruledOut === true,
+    // "Sunrise only" / "Sunset only" where this place is never forecast for the light and holds nothing for it.
+    oneLight: rating == null && args.ruledOut !== true ? oneLightWord(loc, args.eventType) : null,
     bortleClass: loc.bortleClass ?? null,
     driveMinutes: args.driveMinutes,
     ...spotTideFields(loc, tide, rating, args.tideCuesOn),

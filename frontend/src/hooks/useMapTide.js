@@ -9,6 +9,7 @@ import { EVENT_KIND } from '../utils/mapEvents.js';
 import { coastalInView, tideViewSignature } from '../utils/mapTideFit.js';
 import { tideVisible } from '../utils/mapPeek.js';
 import { isCoastalTidalLocation } from '../utils/mapCallout.js';
+import { oneLightWord } from '../utils/locationTypes.js';
 
 /** The viewport's refs, its changed-answer counter and the one handler the bounds tracker is handed. */
 export function useMapTideBounds() {
@@ -68,8 +69,13 @@ export function useMapTideCues({
    */
   const tideAvailableForCues = activeMapEvent?.kind === EVENT_KIND.SOLAR && activeMapEvent?.tide != null;
   const tideGatePool = useMemo(
-    () => scopedVisibleLocations.map((loc) => ({ lat: loc.lat, lng: loc.lon, coastal: isCoastalTidalLocation(loc) })),
-    [scopedVisibleLocations],
+    () => scopedVisibleLocations.map((loc) => ({
+      lat: loc.lat,
+      lng: loc.lon,
+      coastal: isCoastalTidalLocation(loc),
+      oneLight: oneLightWord(loc, activeMapEvent?.eventType),
+    })),
+    [scopedVisibleLocations, activeMapEvent?.eventType],
   );
   const hasCoastalInViewForCues = coastalInView(tideGatePool, tideViewBounds).length > 0;
   const activeWindowTier = evVerdicts.get(activeMapEvent?.id)?.tier ?? null;

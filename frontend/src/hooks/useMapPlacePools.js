@@ -4,7 +4,7 @@
 import { useCallback, useMemo } from 'react';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { isDarkSkyLocation } from '../utils/locationPredicates.js';
-import { isWildlifeOnly } from '../utils/locationTypes.js';
+import { isWildlifeOnly, oneLightWord } from '../utils/locationTypes.js';
 import { HIGH_WATER } from '../utils/mapEvents.js';
 import { isGatedIn } from '../utils/pickScope.js';
 import { WORTH_IT_FLOOR } from '../utils/ratingFace.js';
@@ -36,19 +36,36 @@ function useTypeFiltered({
   // kind of absence. Under Worth it such a place is hidden, so the toggle does reveal it.
   // False on the daylight High-water row: every place is unrated there by design, so the admin "unknown"
   // toggle would look actionable and reveal nothing.
+  // A place never forecast for this light is not "unknown" either: the toggle never changes it.
   const hasUnrated = eventType !== HIGH_WATER && typeFiltered.some((loc) => (
-    !isRuledOutLocation(loc) && getRatingForLocation(loc) == null
+    !isRuledOutLocation(loc) && getRatingForLocation(loc) == null && !oneLightWord(loc, eventType)
     && !(minStars < WORTH_IT_FLOOR && getTideOnLightForLocation(loc))
   ));
 
   return { typeFiltered, hasUnrated };
 }
 
+/** Whether a place with no rating, and not ruled out, passes the rating stage. */
+function unratedPasses({
+  loc, eventType, named, showUnrated, minStars, windowHasAnswers, anySolarRowServed, solarWindowOnScreen,
+}) {
+  // Never forecast for this light: shown under Any and Maybe and up (hidden under Worth it, as a served tide fact
+  // is), beside places that have answers, never the only labels on the map, and unchanged by the "unknown" toggle.
+  if (oneLightWord(loc, eventType)) return named || (minStars < WORTH_IT_FLOOR && windowHasAnswers);
+  // Wildlife has no sky rating by design, so the sky-quality threshold must not
+  // hide it, but only on a window that HAS a forecast row. On a window the EV list has
+  // no row for while other solar rows exist (pill "No forecast"), hides drop out like
+  // rated places. Other unrated (not-yet-evaluated) locations stay admin-gated behind
+  // the "unknown" toggle, so the default 3★+ map reads quality-first.
+  const windowHasNoForecast = anySolarRowServed && eventType !== HIGH_WATER && !solarWindowOnScreen();
+  return (isWildlifeOnly(loc.locationType ?? []) && !windowHasNoForecast) || showUnrated || named;
+}
+
 /** The places drawn: the type, rating, drive, dark-sky and named-spot filters, in that order. */
 function useVisibleLocations({
   typeFiltered, focusLensNames, activeStates, isRuledOutLocation, getTideOnLightForLocation,
   getRatingForLocation, anySolarRowServed, eventType, solarWindowOnScreen, showUnrated, minStars,
-  passesDrive, darkSkyFilter, isAstroMode,
+  passesDrive, darkSkyFilter, isAstroMode, windowHasAnswers,
 }) {
   // Full filter pipeline → the locations actually drawn. Memoised so a re-render that touches no
   // filter input (e.g. a zoom change) reuses the same location list.
@@ -93,19 +110,13 @@ function useVisibleLocations({
       // for this window). Reading `.gated` here would leave such a slot behind the "unknown"
       // toggle regardless, which is the exact defect this item exists to fix.
       if (minStars < WORTH_IT_FLOOR && getTideOnLightForLocation(loc)) return true;
-      const types = loc.locationType ?? [];
-      const isPureWildlife = isWildlifeOnly(types);
       const rating = getRatingForLocation(loc);
       // A place the weather ruled out filters as a Poor one: shown under Any, hidden above it.
       const rank = filterRankOf(rating, isRuledOutLocation(loc));
       if (rank == null) {
-        // Wildlife has no sky rating by design, so the sky-quality threshold must not
-        // hide it, but only on a window that HAS a forecast row. On a window the EV list has
-        // no row for while other solar rows exist (pill "No forecast"), hides drop out like
-        // rated places. Other unrated (not-yet-evaluated) locations stay admin-gated behind
-        // the "unknown" toggle, so the default 3★+ map reads quality-first.
-        const windowHasNoForecast = anySolarRowServed && eventType !== HIGH_WATER && !solarWindowOnScreen();
-        return (isPureWildlife && !windowHasNoForecast) || showUnrated || named;
+        return unratedPasses({
+          loc, eventType, named, showUnrated, minStars, windowHasAnswers, anySolarRowServed, solarWindowOnScreen,
+        });
       }
       if (rank >= minStars) return true;
       if (rank <= POOR_RANK_MAX) poorRejected.push(loc);
@@ -134,7 +145,7 @@ function useVisibleLocations({
     typeFiltered, isRuledOutLocation, getRatingForLocation, getTideOnLightForLocation,
     showUnrated, minStars, passesDrive,
     darkSkyFilter, isAstroMode, focusLensNames, activeStates,
-    anySolarRowServed, solarWindowOnScreen, eventType,
+    anySolarRowServed, solarWindowOnScreen, eventType, windowHasAnswers,
   ]);
 
   return pools;
@@ -266,10 +277,15 @@ export function useMapPlacePools({
     activeTypeFilters, locations, eventType, isRuledOutLocation, getRatingForLocation, getTideOnLightForLocation,
     minStars,
   });
+  // Over `locations`, not the filtered pool: whether this window has any place rated or ruled out.
+  const windowHasAnswers = useMemo(
+    () => locations.some((loc) => getRatingForLocation(loc) != null || isRuledOutLocation(loc)),
+    [locations, getRatingForLocation, isRuledOutLocation],
+  );
   const { visibleLocations, poorHidden } = useVisibleLocations({
     typeFiltered, focusLensNames, activeStates, isRuledOutLocation, getTideOnLightForLocation,
     getRatingForLocation, anySolarRowServed, eventType, solarWindowOnScreen, showUnrated, minStars,
-    passesDrive, darkSkyFilter, isAstroMode,
+    passesDrive, darkSkyFilter, isAstroMode, windowHasAnswers,
   });
   const {
     selectedLoc, scopedVisibleLocations, hiddenPoorCount,
