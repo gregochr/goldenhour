@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.gregochr.goldenhour.service.TopicFamilies;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -132,6 +133,41 @@ public record HotTopic(
             return List.of();
         }
         return EVENT_NIGHT.equals(eventType) ? List.of(date, date.plusDays(1)) : List.of(date);
+    }
+
+    /**
+     * The family this kind is said with on This week ({@link com.gregochr.goldenhour.service.TopicFamilies}).
+     * Derived from the type rather than stored, so briefings already cached serve it without a rebuild; a stored
+     * copy is ignored on read.
+     *
+     * @return the family key, or null when the topic stands on its own
+     */
+    @JsonProperty("family")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String family() {
+        return TopicFamilies.familyOf(type);
+    }
+
+    /**
+     * The family's printed name, derived as {@link #family()} is.
+     *
+     * @return the label, or null when the topic stands on its own
+     */
+    @JsonProperty("familyLabel")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String familyLabel() {
+        return TopicFamilies.familyLabelOf(type);
+    }
+
+    /**
+     * Whether this topic belongs to its date's night rather than its day, derived as {@link #family()} is.
+     *
+     * @return true when the topic is listed with the night
+     */
+    @JsonProperty("night")
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public boolean night() {
+        return TopicFamilies.isNight(type, eventType);
     }
 
     /**

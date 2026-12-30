@@ -9,6 +9,9 @@ import com.gregochr.goldenhour.model.HotTopicFact;
  */
 final class FrostAir {
 
+    /** The key of the frost fact, by which a reader of the topic tells the frost case. */
+    static final String FACT_KEY = "air";
+
     /** The shown value is never warmer than this, so a frost claim never prints "0 °C". */
     private static final long WARMEST_SHOWN_C = -1L;
 
@@ -34,6 +37,6 @@ final class FrostAir {
      * @return the fact, keyed "air"
      */
     static HotTopicFact fact(double temperature) {
-        return new HotTopicFact("air", shownCelsius(temperature) + " °C · frost likely", null, false, false);
+        return new HotTopicFact(FACT_KEY, shownCelsius(temperature) + " °C · frost likely", null, false, false);
     }
 }

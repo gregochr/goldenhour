@@ -95,7 +95,8 @@ class FrostMistHotTopicStrategyTest {
                 new HotTopicFact("air", "-1 °C · frost likely", null, false, false),
                 HotTopicFact.metric("valley mist", "likely at 1 site"));
         assertThat(topic.note()).isEqualTo("densest before dawn — frost on every branch");
-        assertThat(topic.glance()).isEqualTo(new GlanceLine("dawn · -1 °C, 1 site", null, true));
+        assertThat(topic.glance()).isEqualTo(new GlanceLine("dawn · -1 °C, 1 site", null, true,
+                "frost at dawn, -1 °C, 1 site"));
     }
 
     @Test

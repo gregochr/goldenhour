@@ -174,7 +174,7 @@ public class MistHotTopicStrategy implements HotTopicStrategy {
         String when = event == TargetType.SUNSET ? "dusk" : "dawn";
         String siteCount = sites + (sites == 1 ? " site" : " sites");
         GlanceLine glance = new GlanceLine(when + " · likely, " + siteCount, null,
-                HotTopicGlanceDecorator.WEATHER_TYPES.contains(TYPE));
+                HotTopicGlanceDecorator.WEATHER_TYPES.contains(TYPE), when + " likely, " + siteCount);
         return topic.withEvent(event.name(), null)
                 .withScience(List.of(HotTopicFact.metric("valley mist", value)), note)
                 .withGlance(glance);

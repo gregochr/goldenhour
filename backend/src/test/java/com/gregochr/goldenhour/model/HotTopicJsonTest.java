@@ -541,4 +541,61 @@ class HotTopicJsonTest {
         return new HotTopic("STORM_SURGE", "Storm surge", "High surge risk",
                 LocalDate.of(2026, 6, 17), 1, null, List.of("Northumberland"), "desc", null);
     }
+
+    // ── Derived family and night fields ─────────────────────────────────────
+
+    private static HotTopic dated(String type) {
+        return new HotTopic(type, type, "d", LocalDate.of(2026, 4, 28), 1, null, List.of(), null, null);
+    }
+
+    private static tools.jackson.databind.ObjectMapper httpMapper() {
+        return tools.jackson.databind.json.JsonMapper.builder().build();
+    }
+
+    @Test
+    @DisplayName("both mappers serve family, familyLabel and night, and omit a null family")
+    void familyFields_servedByBothMappers() throws Exception {
+        for (String json : List.of(mapper.writeValueAsString(dated("SNOW_TOPS")),
+                httpMapper().writeValueAsString(dated("SNOW_TOPS")))) {
+            assertThat(json).contains("\"family\":\"SNOW\"", "\"familyLabel\":\"Snow\"", "\"night\":false");
+        }
+        for (String json : List.of(mapper.writeValueAsString(dated("AURORA")),
+                httpMapper().writeValueAsString(dated("AURORA")))) {
+            assertThat(json).contains("\"night\":true").doesNotContain("family");
+        }
+    }
+
+    @Test
+    @DisplayName("both mappers read JSON with and without the derived fields, deriving them from the type")
+    void familyFields_readByBothMappers() throws Exception {
+        String old = """
+                {"type":"MIST","label":"Valley mist","date":"2026-04-28","priority":2,"regions":[]}
+                """;
+        String stale = """
+                {"type":"MIST","label":"Valley mist","date":"2026-04-28","priority":2,"regions":[],
+                 "family":"WRONG","familyLabel":"Wrong","night":true,
+                 "glance":{"weather":true,"inFamily":"dawn likely, 1 site"}}
+                """;
+        for (HotTopic topic : List.of(mapper.readValue(old, HotTopic.class),
+                httpMapper().readValue(old, HotTopic.class), mapper.readValue(stale, HotTopic.class),
+                httpMapper().readValue(stale, HotTopic.class))) {
+            assertThat(topic.family()).isEqualTo("MIST");
+            assertThat(topic.familyLabel()).isEqualTo("Mist");
+            assertThat(topic.night()).isFalse();
+        }
+        assertThat(mapper.readValue(stale, HotTopic.class).glance().inFamily()).isEqualTo("dawn likely, 1 site");
+        assertThat(httpMapper().readValue(stale, HotTopic.class).glance().inFamily())
+                .isEqualTo("dawn likely, 1 site");
+    }
+
+    @Test
+    @DisplayName("a glance round-trips, with a null inFamily omitted")
+    void glanceInFamily_roundTripsAndOmitsNull() throws Exception {
+        GlanceLine with = new GlanceLine("v", null, true, "lying");
+        assertThat(mapper.readValue(mapper.writeValueAsString(with), GlanceLine.class)).isEqualTo(with);
+        assertThat(httpMapper().writeValueAsString(with)).contains("\"inFamily\":\"lying\"");
+        GlanceLine without = new GlanceLine("v", null, true);
+        assertThat(mapper.writeValueAsString(without)).doesNotContain("inFamily");
+        assertThat(httpMapper().writeValueAsString(without)).doesNotContain("inFamily");
+    }
 }
