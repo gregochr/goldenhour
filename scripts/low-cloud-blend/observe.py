@@ -154,14 +154,12 @@ def build(obs_dir: str, data_dir: str, last_day=None) -> None:
 
 def main(argv=None):
     p = argparse.ArgumentParser()
-    p.add_argument("--obs-dir", required=True)
-    p.add_argument("--data-dir", default=common.DATA)
     p.add_argument("--last-day", type=date.fromisoformat)
     p.add_argument("--download", action="store_true")
     a = p.parse_args(argv)
     if a.download:
-        download(a.obs_dir)
-    build(a.obs_dir, a.data_dir, a.last_day)
+        download(common.OBS)
+    build(common.OBS, common.DATA, a.last_day)
 
 
 if __name__ == "__main__":

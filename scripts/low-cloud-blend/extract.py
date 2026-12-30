@@ -14,6 +14,7 @@ import time
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -430,13 +431,13 @@ def cmd_assemble(a):
 def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("step", choices=["index", "fetch", "bucket", "assemble"])
-    p.add_argument("--cache", required=True)
-    p.add_argument("--data-dir", default=common.DATA)
     p.add_argument("--max-seconds", type=int, default=420)
     p.add_argument("--workers", type=int, default=WORKERS)
-    a = p.parse_args(argv)
+    parsed = p.parse_args(argv)
+    a = SimpleNamespace(cache=common.CACHE, data_dir=common.DATA, max_seconds=parsed.max_seconds,
+                        workers=parsed.workers)
     os.makedirs(a.cache, exist_ok=True)
-    {"index": cmd_index, "fetch": cmd_fetch, "bucket": cmd_bucket, "assemble": cmd_assemble}[a.step](a)
+    {"index": cmd_index, "fetch": cmd_fetch, "bucket": cmd_bucket, "assemble": cmd_assemble}[parsed.step](a)
 
 
 if __name__ == "__main__":

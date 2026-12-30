@@ -10,6 +10,8 @@ from datetime import date, datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
+CACHE = os.path.join(HERE, "cache")  # raw downloads, not in git
+OBS = os.path.join(CACHE, "obs")
 
 FIRST_DAY = date(2026, 10, 6)
 LAST_TUNING_DAY = date(2026, 11, 14)

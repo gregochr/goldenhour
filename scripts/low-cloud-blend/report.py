@@ -129,11 +129,9 @@ def build(data_dir: str) -> str:
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser()
-    p.add_argument("--data-dir", default=common.DATA)
-    a = p.parse_args(argv)
-    text = build(a.data_dir)
-    with open(os.path.join(a.data_dir, "report.txt"), "w") as fh:
+    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+    text = build(common.DATA)
+    with open(os.path.join(common.DATA, "report.txt"), "w") as fh:
         fh.write(text)
     print(text)
 

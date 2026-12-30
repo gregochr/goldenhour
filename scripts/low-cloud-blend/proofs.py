@@ -10,6 +10,7 @@ import json
 import math
 import os
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -124,10 +125,8 @@ def sphere_against_ellipsoid(stations):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser()
-    p.add_argument("--cache", required=True)
-    p.add_argument("--data-dir", default=common.DATA)
-    a = p.parse_args(argv)
+    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+    a = SimpleNamespace(cache=common.CACHE, data_dir=common.DATA)
     stations = extract.stations_of(a.data_dir)
     included = [s for s in stations if s["included"] == "1"]
     result = {"ukmo_vs_metoffice": ukmo_proof(a),

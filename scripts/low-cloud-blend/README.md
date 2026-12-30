@@ -5,14 +5,15 @@ Open-Meteo API calls. Forecasts and observations are never written to the same f
 
 ```bash
 python3 -m venv /tmp/blendvenv && /tmp/blendvenv/bin/pip install -r requirements.txt
-P=/tmp/blendvenv/bin/python; C=<cache dir outside git>; O=<dir of GHCNh UK 2026 psv files>
+P=/tmp/blendvenv/bin/python
+# Paths are fixed: results in data/, raw downloads in cache/ (ignored by git), GHCNh UK 2026 psv files in cache/obs/.
 
-$P observe.py --obs-dir $O --download      # B2: stations.csv, observations.csv.gz
-$P extract.py index    --cache $C          # B1: which runs exist and when each was available
-$P extract.py fetch    --cache $C          # rerun until "remaining: 0"
-$P extract.py bucket   --cache $C          # Met Office hourly runs (afternoon look)
-$P extract.py assemble --cache $C          # forecasts.csv.gz, runs.csv.gz
-$P proofs.py --cache $C                    # grid orientation
+$P observe.py --download                   # B2: stations.csv, observations.csv.gz
+$P extract.py index                        # B1: which runs exist and when each was available
+$P extract.py fetch                        # rerun until "remaining: 0"
+$P extract.py bucket                       # Met Office hourly runs (afternoon look)
+$P extract.py assemble                     # forecasts.csv.gz, runs.csv.gz
+$P proofs.py                               # grid orientation
 $P report.py                               # data/report.txt (counts and base rates only)
 $P -m unittest discover -s tests -t .      # offline
 
@@ -21,7 +22,7 @@ $P blend_score.py test                     # once: data/result.md
 ```
 
 The source archive deletes its oldest day daily, so `index` and `fetch` cannot be repeated later for the same
-days: the committed `data/` tables are the record. `index` keeps what it has already cached in `$C`.
+days: the committed `data/` tables are the record. `index` keeps what it has already cached in `cache/`.
 
 ## Readings of the plan that the code fixes
 

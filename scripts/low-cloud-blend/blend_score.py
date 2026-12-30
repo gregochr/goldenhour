@@ -329,11 +329,8 @@ def run_test(data_dir: str, out_dir: str) -> str:
 def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("step", choices=["tune", "test"])
-    p.add_argument("--data-dir", default=common.DATA)
-    p.add_argument("--out-dir")
     a = p.parse_args(argv)
-    out = a.out_dir or a.data_dir
-    tune(a.data_dir, out) if a.step == "tune" else run_test(a.data_dir, out)
+    tune(common.DATA, common.DATA) if a.step == "tune" else run_test(common.DATA, common.DATA)
 
 
 if __name__ == "__main__":
