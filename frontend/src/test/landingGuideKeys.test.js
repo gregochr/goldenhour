@@ -174,7 +174,7 @@ const GUIDE_PHRASES = {
   ],
   'further-ahead': [`best Crimdon Beach, ${WORTH_IT} · tide on the light →`],
   planning: [
-    `a ${MAYBE} sunrise and a ${MAYBE} sunset marked Best this week`,
+    `a ${WORTH_IT} sunrise marked Best this week and a ${STAND_DOWN} sunset`,
     `only the ones marked ${WORTH_IT} or ${MAYBE}`,
     `A hot topic on a ${WORTH_IT} sunrise`,
     `${ui(FLOOR_WORDS.ANY)}, ${ui(FLOOR_WORDS.MAYBE_UP)} or ${ui(FLOOR_WORDS.WORTH_IT)}. This works on Lite and Pro.`,
