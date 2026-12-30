@@ -516,14 +516,24 @@ describe('the tooltip lines', () => {
     expect(tipRatingLine(spot('A', { gated: true }), '')).toBe('Outside your sub-regions');
   });
 
-  it('reads region, drive time and sky class', () => {
-    expect(tipPlaceLine(spot('A', { driveMinutes: 75, bortleClass: 3 }))).toBe('North East · 1h 15min · sky 3');
+  it.each(['ASTRO', 'AURORA'])('reads region, drive time and Dark sky class on an %s window', (eventType) => {
+    expect(tipPlaceLine(spot('A', { driveMinutes: 75, bortleClass: 3 }), eventType))
+      .toBe('North East · 1h 15min · Dark sky 3');
+  });
+
+  it.each(['SUNRISE', 'SUNSET', 'HIGH_WATER', undefined])('leaves the sky class off a %s window', (eventType) => {
+    expect(tipPlaceLine(spot('A', { driveMinutes: 75, bortleClass: 3 }), eventType)).toBe('North East · 1h 15min');
   });
 
   it('leaves out an unknown drive time and sky class, and keeps a Bortle class of 0', () => {
-    expect(tipPlaceLine(spot('A', { driveMinutes: null, bortleClass: null }))).toBe('North East');
-    expect(tipPlaceLine(spot('A', { driveMinutes: undefined, bortleClass: 0 }))).toBe('North East · sky 0');
-    expect(tipPlaceLine(spot('A', { driveMinutes: 0 }))).toBe('North East · 0 min');
+    expect(tipPlaceLine(spot('A', { driveMinutes: null, bortleClass: null }), 'ASTRO')).toBe('North East');
+    expect(tipPlaceLine(spot('A', { driveMinutes: undefined, bortleClass: 0 }), 'ASTRO'))
+      .toBe('North East · Dark sky 0');
+    expect(tipPlaceLine(spot('A', { driveMinutes: 0 }), 'ASTRO')).toBe('North East · 0 min');
+  });
+
+  it('is empty with no region, no drive time and no sky class to show', () => {
+    expect(tipPlaceLine(spot('A', { rid: null, driveMinutes: null, bortleClass: 3 }), 'SUNSET')).toBe('');
   });
 
   it('heads the tide line with its tier\'s words', () => {

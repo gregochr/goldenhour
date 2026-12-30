@@ -10,6 +10,7 @@
 
 import { RING_MIN_PX, RING_TIERS } from './reachRings.js';
 import { compareText } from './compareText.js';
+import { isNightType } from './askNights.js';
 import { ratingFace } from './ratingFace.js';
 import {
   chipCandidates, fallbackChipSpots, hasRatedBadge, homeLabelItems, regionLabelItems,
@@ -585,16 +586,19 @@ export function tipRatingLine(hover, eventLabel, words, eventType) {
 }
 
 /**
- * The tooltip's third line: region, drive time and sky class.
+ * The tooltip's third line: region, drive time and, on an astro or aurora window only, the place's Bortle
+ * class as "Dark sky N" (the side panel's wording). On any other window, or with no window kind, the class
+ * is left out: a bare sky number beside a sunrise or sunset rating reads as a forecast score.
  *
  * @param {object} hover the hovered spot
- * @returns {string} the line
+ * @param {?string} [eventType] the window's kind
+ * @returns {string} the line, empty when there is nothing to say
  */
-export function tipPlaceLine(hover) {
+export function tipPlaceLine(hover, eventType) {
   return [
     hover.rid,
     Number.isFinite(hover.driveMinutes) ? formatDriveDuration(hover.driveMinutes) : null,
-    hover.bortleClass != null ? `sky ${hover.bortleClass}` : null,
+    isNightType(eventType) && hover.bortleClass != null ? `Dark sky ${hover.bortleClass}` : null,
   ].filter(Boolean).join(' · ');
 }
 

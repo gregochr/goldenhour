@@ -329,7 +329,8 @@ MapLabelLayer.propTypes = {
 };
 
 /**
- * The hover card's lines: the place's name, the event and rating line, region, drive time and sky class, and
+ * The hover card's lines: the place's name, the event and rating line, region, drive time and (astro and aurora
+ * windows only) dark-sky class, left out when all three are absent, and
  * the served tide fit phrase for either tier (tide-window-plan.md §3 T4 item 4), teal-inked only for a match.
  *
  * @param {object} props
@@ -343,13 +344,14 @@ MapLabelLayer.propTypes = {
 export function ChipTipLines({
   hover, eventLabel, words, eventType,
 }) {
+  const placeLine = tipPlaceLine(hover, eventType);
   return (
     <>
       <div className="wf-maplab-tip-n">{hover.name}</div>
       <div className="wf-maplab-tip-s">
         {tipRatingLine(hover, typeof eventLabel === 'function' ? eventLabel(hover) : eventLabel, words, eventType)}
       </div>
-      <div className="wf-maplab-tip-s">{tipPlaceLine(hover)}</div>
+      {placeLine && <div className="wf-maplab-tip-s">{placeLine}</div>}
       {hover.tideTier && hover.tideFitPhrase && (
         <div
           className={`wf-maplab-tip-s${hover.tideTier === 'match' ? ' wf-maplab-tip-t' : ''}`}
