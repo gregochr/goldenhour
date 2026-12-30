@@ -129,7 +129,7 @@ describe('the window row', () => {
     expect(current()).not.toHaveTextContent('★');
     expect(screen.getByTestId('map-callout-score'))
       .toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT} ${STANDOUT_WORD}$`));
-    expect(screen.getByTestId('map-callout-standout-mark')).toBeInTheDocument();
+    expect(screen.getByTestId('map-callout-score').querySelector('.wf-rmark')).toBeNull();
   });
 
   it('says an astro night\'s 5 as plain Worth it, with no Standout anywhere (N10)', async () => {
@@ -143,18 +143,16 @@ describe('the window row', () => {
     expect(current()).toHaveAccessibleName(`Mon astro, ${VERDICT_WORDS.WORTH_IT}`);
     expect(current().querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'worth-it');
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent(new RegExp(`^${VERDICT_WORDS.WORTH_IT}$`));
-    expect(screen.queryByTestId('map-callout-standout-mark')).toBeNull();
     expect(screen.getByTestId('map-callout')).not.toHaveTextContent(STANDOUT_WORD);
   });
 
-  it('says the word in the pill, with the Standout mark beside it only at 5', async () => {
+  it('says the word in the pill, with Standout beside it only at 5 and no mark before it', async () => {
     const { unmount } = await mount({ rating: 5 });
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Worth it Standout$/);
-    expect(screen.getByTestId('map-callout-standout-mark')).toHaveAttribute('data-mark', 'standout');
+    expect(screen.getByTestId('map-callout-score').querySelector('.wf-rmark')).toBeNull();
     unmount();
     await mount({ rating: 4 });
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Worth it$/);
-    expect(screen.queryByTestId('map-callout-standout-mark')).toBeNull();
   });
 
   it('steps with the arrows, keeping the filters and saying the new window', async () => {

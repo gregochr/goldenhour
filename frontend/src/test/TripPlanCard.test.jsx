@@ -130,3 +130,13 @@ describe('a place with no star', () => {
     expect(container.querySelector('.wf-callout-verdict-score')).toBeNull();
   });
 });
+
+describe('a Standout on the plan page', () => {
+  it('keeps its mark before the word beside the pill', () => {
+    card(factOf([], { stars: 5 }));
+
+    const standout = screen.getByTestId('trip-plan-standout');
+    expect(standout).toHaveTextContent(/^Standout$/);
+    expect(standout.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
+  });
+});

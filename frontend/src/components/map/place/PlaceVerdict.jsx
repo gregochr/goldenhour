@@ -14,12 +14,7 @@ function Rating({ rating, words, eventType }) {
   return (
     <span className="wf-place-score" data-testid="map-callout-score">
       {words ? (
-        <WordPill
-          rating={rating}
-          eventType={eventType}
-          standoutClass="wf-place-score-word"
-          markTestId="map-callout-standout-mark"
-        />
+        <WordPill rating={rating} eventType={eventType} standoutClass="wf-place-score-word" />
       ) : (
         <>
           <RatingPill rating={rating} />

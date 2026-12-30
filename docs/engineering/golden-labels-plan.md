@@ -95,7 +95,8 @@ which would miss the night island and the aurora swap.
 6. **The place card pill** (and the List badge): solid means Standout only. Worth it takes the label's look (the tint
    plate, a `rate-mark-worth` edge, `rate-name-worth` ink), Maybe the page colour with an amber edge and `rate-name-maybe`,
    Poor and ruled out the page colour with a `--color-edge` edge and `rate-name-poor`; Standout stays solid `flip-fill`
-   with page ink. The edge is an inset shadow (no size change); forced colours use inside outlines. Stars unchanged.
+   with page ink. On the place card the word
+   `Standout` beside the pill draws no small mark. The edge is an inset shadow (no size change); forced colours use inside outlines. Stars unchanged.
 7. **Copy.** The strip: `N of M coastal spots need different water: K of them want high water` (`needs` for N 1, `wants`
    for K 1); when all want the same, `N of M coastal spots need high water instead` (`needs` for N 1). Low and mid alike. Guide: `reading-the-forecast.html` 39, 43, 140 and `map.html` 131, 138, 139, 184. Alt text of old
    captures (`map.html` 123, 136) changes only with new captures: list them. `landing/photocast.css` 18-20, 31 and `landing/README.md`
