@@ -92,10 +92,12 @@ which would miss the night island and the aurora swap.
 4. **Forced colours.** `.wf-rmark`: Maybe and Worth it get a `Canvas` fill with a thin or thick `CanvasText` border. Rewrite the label block,
    which styles marks that no longer exist.
 5. **The small Maybe mark** has an opaque `--color-bg` fill (it sits on a pressed Filters segment).
-6. **The place card pill** (and the List badge): split Worth it from Standout. Worth it is `rate-mark-worth` mixed 90% with the ink, as grey
-   and amber are; Standout is `rate-flip-fill`.
-7. **Copy.** The strip: `N of M coastal spots need different water: K of them want high water`; when all want the same,
-   `N of M coastal spots want high water`. Guide: `reading-the-forecast.html` 39, 43, 140 and `map.html` 131, 138, 139, 184. Alt text of old
+6. **The place card pill** (and the List badge): solid means Standout only. Worth it takes the label's look (the tint
+   plate, a `rate-mark-worth` edge, `rate-name-worth` ink), Maybe the page colour with an amber edge and `rate-name-maybe`,
+   Poor and ruled out the page colour with a `--color-edge` edge and `rate-name-poor`; Standout stays solid `flip-fill`
+   with page ink. The edge is an inset shadow (no size change); forced colours use inside outlines. Stars unchanged.
+7. **Copy.** The strip: `N of M coastal spots need different water: K of them want high water` (`needs` for N 1, `wants`
+   for K 1); when all want the same, `N of M coastal spots need high water instead` (`needs` for N 1). Low and mid alike. Guide: `reading-the-forecast.html` 39, 43, 140 and `map.html` 131, 138, 139, 184. Alt text of old
    captures (`map.html` 123, 136) changes only with new captures: list them. `landing/photocast.css` 18-20, 31 and `landing/README.md`
    205-207 hard-code the green. Comments that say green: `movement.js`, `VerdictMark.jsx`, `RatingPill.jsx`, `WindowControlParts.jsx`,
    `MapLabelChips.jsx`, `index.css`.

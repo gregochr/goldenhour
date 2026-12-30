@@ -311,7 +311,7 @@ describe('Map tide lock — the desktop Tide button (§5.2; Fell F5f moved the t
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('wf-tide-strip-toggle')).toBeInTheDocument();
     expect(screen.getByTestId('wf-tide-strip-chart')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent(/1 of 2 coastal spots want high water/);
+    expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent(/1 of 2 coastal spots needs high water instead/);
     expect(screen.getByTestId('wf-tide-strip')).toHaveTextContent(HEIGHT);
   });
 

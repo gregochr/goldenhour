@@ -3388,6 +3388,7 @@
   .wf-plabel[data-mark='poor'] { border-style: dashed; }
   .wf-plabel[data-mark='maybe'] { border-width: 0.1em; }
   .wf-plabel[data-mark='worth-it'] { border-width: 0.25em; }
+  .wf-plabel .wf-maplab-chip-tw { color: CanvasText !important; }
   .wf-plabel[data-mark='standout'] {
     forced-color-adjust: none;
     border-color: CanvasText !important;

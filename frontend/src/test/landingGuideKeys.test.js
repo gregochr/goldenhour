@@ -110,6 +110,10 @@ describe('the site tokens that mirror the app', () => {
     expect(declarations(phone[phone.length - 1].body).get('white-space')).toBe('normal');
     expect(readLanding('guide/guide.css')).toMatch(/@media\s*\(max-width:639px\)\{\.ui\{white-space:normal\}\}/);
   });
+  it('edges the light Worth it chip in its own colour, its wash being too faint to make a chip', () => {
+    expect(rule('.v.go', true).get('box-shadow')).toBe('inset 0 0 0 1px var(--verdict-5)');
+  });
+
   it('draws the three example chips as the app does: Worth it verdict-5 on its own wash, Maybe verdict-4 on its own, Poor ink-3 on the hatch', () => {
     expect(rule('.v.go', false).get('color')).toBe('var(--verdict-5)');
     expect(rule('.v.go', false).get('background')).toBe('var(--wash-5)');

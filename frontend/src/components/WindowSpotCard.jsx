@@ -38,7 +38,7 @@ function SpotHead({
           className="wf-spot-rating flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
         >
           {/* The sheet lists a sunrise or sunset window still to come (a past one has no card), so its rating is
-              always a word, filled as the place card's pill is. A place the weather ruled out has no rating: the word
+              always a word, drawn as the place card's pill is. A place the weather ruled out has no rating: the word
               "Poor", in the badge a rated Poor wears. */}
           {spot.ruledOut ? RULED_OUT_FACE.word : <RatingText rating={badge} />}
         </span>

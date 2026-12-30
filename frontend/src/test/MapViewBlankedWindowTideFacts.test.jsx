@@ -183,7 +183,7 @@ describe('MapView — window.tideFacts on a window whose regions carry no slots'
     await renderMap();
     expect(screen.getByTestId('wf-tide-strip')).toBeInTheDocument();
     expect(screen.getByTestId('wf-tide-strip-footer'))
-      .toHaveTextContent('1 of 1 coastal spots want high water');
+      .toHaveTextContent('1 of 1 coastal spots needs high water instead');
   });
 
   it('gives a VISIBLE coastal location with NO fact no tide tier (rated, so the floor is not what hides it)', async () => {

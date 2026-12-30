@@ -275,6 +275,26 @@ describe('MapTideStrip — accessibility (adversarial review)', () => {
   });
 });
 
+describe('footerModel — need and want agree with their counts', () => {
+  const model = (dimmed, dominantWant, dominantWantCount) => {
+    const spots = Array.from({ length: dimmed }, (_, i) => ({ name: `S${i}` }));
+    return {
+      namedCoastal: [...spots, { name: 'M' }], dimmed: spots, matched: [{ name: 'M' }], dominantWant, dominantWantCount,
+    };
+  };
+
+  it.each([
+    [1, 'HIGH', 1, ' coastal spots needs high water instead'],
+    [2, 'LOW', 2, ' coastal spots need low water instead'],
+    [2, 'MID', 2, ' coastal spots need mid tide instead'],
+    [3, 'HIGH', 1, ' coastal spots need different water: 1 of them wants high water'],
+    [3, 'LOW', 2, ' coastal spots need different water: 2 of them want low water'],
+    [3, 'MID', 2, ' coastal spots need different water: 2 of them want mid tide'],
+  ])('%i missing, %s wanted by %i', (dimmed, want, count, text) => {
+    expect(footerModel(model(dimmed, want, count)).restText).toBe(text);
+  });
+});
+
 describe('footerModel — exact copy, all four count cases (plan §7, T6 #8)', () => {
   it('some miss, every dimmed spot sharing one want', () => {
     const model = baseModel({
@@ -284,7 +304,7 @@ describe('footerModel — exact copy, all four count cases (plan §7, T6 #8)', (
       dominantWantCount: 9,
     });
     const { countText, restText } = footerModel(model);
-    expect(`${countText}${restText}`).toBe('9 of 16 coastal spots want high water');
+    expect(`${countText}${restText}`).toBe('9 of 16 coastal spots need high water instead');
   });
 
   it('some miss, only some of the dimmed spots wanting the dominant water', () => {

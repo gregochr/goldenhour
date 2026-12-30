@@ -4050,15 +4050,40 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   border-radius: 999px;
   white-space: nowrap;
 }
-/* The pill in words, and the List card's badge, take the marks' colours (golden-labels-plan.md), with the page colour
-   as ink. Grey, amber and Worth it are mixed 10% towards the ink, which moves them away from the page in both themes
-   (unmixed, light reads under 4.5:1); Standout takes its own solid fill. A pill in stars (a past window) has no
-   `data-mark` and keeps the score ramp, set inline. */
-:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark] { color: var(--color-bg); }
-:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='poor'] { background: color-mix(in srgb, var(--color-rate-quiet) 90%, var(--color-ink)); }
-:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='maybe'] { background: color-mix(in srgb, var(--color-rate-mark-maybe) 90%, var(--color-ink)); }
-:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='worth-it'] { background: color-mix(in srgb, var(--color-rate-mark-worth) 90%, var(--color-ink)); }
-:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='standout'] { background: var(--color-rate-flip-fill); }
+/* The pill in words, and the List card's badge, take the label's look (golden-labels-plan.md §7.6): solid means Standout
+   only, Worth it its tint with an orange edge, Maybe an amber edge, Poor a grey one, both on the page colour. The edge
+   is an inset shadow, so no pill changes size. A pill in stars (a past window) has no `data-mark` and keeps the score
+   ramp, set inline. */
+:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark] { background: var(--color-bg); }
+:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='poor'] {
+  color: var(--color-rate-name-poor);
+  box-shadow: inset 0 0 0 1px var(--color-edge);
+}
+:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='maybe'] {
+  color: var(--color-rate-name-maybe);
+  box-shadow: inset 0 0 0 1px var(--color-rate-mark-maybe);
+}
+:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='worth-it'] {
+  background: var(--color-rate-tint-worth);
+  color: var(--color-rate-name-worth);
+  box-shadow: inset 0 0 0 1.5px var(--color-rate-mark-worth);
+}
+:is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='standout'] {
+  background: var(--color-rate-flip-fill);
+  color: var(--color-bg);
+}
+/* Forced colours drop backgrounds and shadows: outlines drawn inside the pill (no size change) tell the four apart. */
+@media (forced-colors: active) {
+  :is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark] { outline: 1px solid CanvasText; outline-offset: -1px; }
+  :is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='poor'] { outline-style: dashed; }
+  :is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='worth-it'] { outline-width: 2.5px; outline-offset: -2.5px; }
+  :is(.wf-callout-verdict-score, .wf-spot-rating)[data-mark='standout'] {
+    forced-color-adjust: none;
+    outline: 0;
+    background: CanvasText;
+    color: Canvas;
+  }
+}
 /* The three unscored lines may wrap, where the rated pill may not. `nowrap` is for the pill: a
    filled capsule broken over two lines reads as two badges. These have no fill, so wrapping costs
    nothing — and they need it. The card and its verdict row are fixed px; text enlarged on its own

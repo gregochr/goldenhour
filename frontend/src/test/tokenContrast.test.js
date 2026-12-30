@@ -267,10 +267,10 @@ describe('the verdict word tokens (F3b; light F4b)', () => {
     for (const name of ['verdict-5', 'verdict-4']) expect(staticBlock).toContain(`--color-${name}:`);
   });
 
-  it('read at 4.5:1 or better on the dark bg, surface and chip (11-13px type)', () => {
+  it('read at 5.5:1 or better on the dark bg, surface and chip (11-13px type)', () => {
     for (const name of ['verdict-5', 'verdict-4']) {
       for (const surface of SURFACES) {
-        expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(5.5);
       }
     }
   });

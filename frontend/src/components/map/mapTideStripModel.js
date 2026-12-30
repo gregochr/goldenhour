@@ -70,9 +70,10 @@ export function footerModel({
   }
   if (dimmed.length > 0) {
     const want = STATE_WORD[dominantWant] ?? '';
+    const need = dimmed.length === 1 ? 'needs' : 'need';
     const clause = dominantWantCount === dimmed.length
-      ? `want ${want}`
-      : `need different water: ${dominantWantCount} of them want ${want}`;
+      ? `${need} ${want} instead`
+      : `${need} different water: ${dominantWantCount} of them ${dominantWantCount === 1 ? 'wants' : 'want'} ${want}`;
     return {
       countText: `${dimmed.length} of ${namedCoastal.length}`,
       restText: ` coastal spots ${clause}`,

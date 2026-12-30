@@ -237,7 +237,7 @@ describe('MapView — a filler window borrows the briefing\'s served tide', () =
     expect(strip).toHaveTextContent('Bamburgh Castle');
     // Fit is KNOWN: the spot has a served tier, so it is counted dimmed, not "No per-spot tide fit".
     expect(screen.getByTestId('wf-tide-strip-footer'))
-      .toHaveTextContent('1 of 1 coastal spots want high water');
+      .toHaveTextContent('1 of 1 coastal spots needs high water instead');
     expect(screen.queryByText(/No per-spot tide fit/)).toBeNull();
     // The spot is UNRATED for X, so the default 3★ floor would hide it; it is on the map only
     // because a served tide fact for X exempts it (`getTideOnLightForLocation` keys on the

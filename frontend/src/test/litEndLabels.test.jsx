@@ -280,6 +280,16 @@ describe('forced colours: the four differ without colour', () => {
     expect(body('standout')).toContain('color: Canvas !important');
   });
 
+  it('the tide glyph is CanvasText, and Canvas on a Standout, which comes after', () => {
+    const rules = forced();
+    const glyph = rules.findIndex((r) => r.selector === '.wf-plabel .wf-maplab-chip-tw');
+    const standout = rules.findIndex((r) => r.selector.includes(":is(.wf-maplab-chip-n, .wf-maplab-chip-tw)"));
+
+    expect(rules[glyph].body).toContain('color: CanvasText !important');
+    expect(rules[standout].body).toContain('color: Canvas !important');
+    expect(standout).toBeGreaterThan(glyph);
+  });
+
   it('the small mark differs too: a solid pill, a thick edge, a thin edge and the dash', () => {
     const mark = (name) => forced().filter((r) => r.selector.includes(`.wf-rmark[data-mark='${name}']`)).map((r) => r.body).join(' ');
 
