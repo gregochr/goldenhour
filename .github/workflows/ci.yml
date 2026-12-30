@@ -82,9 +82,9 @@ jobs:
           # Documentation is *.md anywhere, or anything under docs/; the landing site is
           # anything under landing/ (root only, so backend/landing/ still counts as code), EXCEPT
           # landing/guide/ (the frontend suite pins its section ids), landing/nginx.conf,
-          # landing/Dockerfile, landing/docker-compose.yml and landing/security-headers.conf (the framing
-          # headers are checked by the frontend suite and the landing nginx -t step) and landing/terms.html
-          # (the backend's TermsConstantsTest reads its date), which count as code.
+          # landing/Dockerfile, landing/docker-compose.yml and landing/security-headers.conf (the framing headers are checked
+          # by the frontend suite and the landing nginx -t step) and landing/terms.html (the backend's
+          # TermsConstantsTest reads its date), which count as code.
           # release-landing.sh sits at the repo root, so it is already code.
           # Deliberately narrow: .github/workflows/** is code, and so is everything else.
           NON_DOC=$(echo "$CHANGED" | grep -vE '(^docs/|\.md$|^landing/)' || true)
