@@ -65,10 +65,12 @@ public final class OpenMeteoResponseParser {
      * <p>The two responses are fetched separately and each starts at 00:00 UTC of the day it was
      * requested, so their positions need not line up. The air-quality readings are taken where the
      * air-quality response's own time list holds the chosen forecast hour; if it does not hold that
-     * hour, or has no time list, all three readings are {@code null}.
+     * hour, or has no time list, all three readings are {@code null}. They are also {@code null}, never
+     * zero, when there is no air-quality response (its fetch failed) or it has no hourly block. The
+     * boundary layer height comes from the forecast, so it is unaffected.
      *
      * @param forecast       the Open-Meteo forecast response
-     * @param airQuality     the Open-Meteo air quality response
+     * @param airQuality     the Open-Meteo air quality response, or {@code null} if it could not be fetched
      * @param locationName   human-readable location name
      * @param solarEventTime UTC time of the solar event
      * @param targetType     SUNRISE or SUNSET
@@ -81,7 +83,10 @@ public final class OpenMeteoResponseParser {
         int idx = TimeSlotUtils.findBestIndex(times, solarEventTime, targetType);
 
         OpenMeteoForecastResponse.Hourly h = forecast.getHourly();
-        OpenMeteoAirQualityResponse.Hourly aq = airQuality.getHourly();
+        // An absent block is an empty one: every list is null, so every reading is absent.
+        OpenMeteoAirQualityResponse.Hourly aq = airQuality == null || airQuality.getHourly() == null
+                ? new OpenMeteoAirQualityResponse.Hourly()
+                : airQuality.getHourly();
 
         List<String> aqTimes = aq.getTime();
 
