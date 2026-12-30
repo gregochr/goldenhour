@@ -5,6 +5,43 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.47.6] - 2026-12-30
+
+### Fixed — the Directions and Appearance choices in Settings fill their row
+
+The buttons bunched at the left and left empty space at the right. They now share the row evenly,
+and still move onto a second line when the names do not fit.
+
+### Changed — places forecast for one light only are labelled when you zoom in
+
+The grey map labels for places forecast only for sunrise, or only for sunset, now appear from zoom 10.5, so a wide map is
+no longer filled with them. A selected place, an Ask PhotoCast pick and a place a door names are still labelled at every
+zoom, and a selected topic still shows its symbol on a marked place.
+
+### Docs — a plan to test blending weather models, and the morning run closed
+
+`docs/engineering/low-cloud-blend-plan.md` sets out a test, on past dates and against airport cloud reports, of whether averaging
+several weather models forecasts low cloud better than the Met Office model alone. The pass mark is fixed before any result is seen,
+and nothing in the app changes. `morning-sunset-refresh-plan.md` §10 records that a later look at the day's sunset did not
+improve the low-cloud forecast in production, so the extra morning run is not being built.
+
+### Changed — Fresh screenshots on the public site
+
+The home page's Further ahead picture is a new production capture, and the folding-phone map picture was retaken, so it
+shows the current rating labels and verdict words. Alt text and image sizes match.
+
+### Fixed — Directions opens the Maps app on iPhone, iPad and Mac
+
+With Apple Maps chosen, "Directions" on an Apple device opened a web page that then asked about
+the app. It now opens the Maps app straight away, from the place card, the other places to park and
+the plan page. Google Maps, and Apple Maps on any other device, still open in a new tab.
+
+### Fixed — the map's hover card no longer shows a sky number on sunrise and sunset
+
+Hovering a place on the map showed "sky 5", its light-pollution class, which read like a forecast score
+beside the rating. It now says "Dark sky 5", as the side panel does, and appears only on astro and aurora
+windows.
+
 ## [v2.47.5] - 2026-12-30
 
 ### Changed — "Standout" stands alone beside the rating pill
