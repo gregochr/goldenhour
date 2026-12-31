@@ -28,7 +28,7 @@ import { filterRankOf } from './standDown.js';
  *       and mist — the opposite of what a sky rating means — so a wood's 4★ beside a coast's 4★
  *       would be two opposite claims in one badge. CLAUDE.md is explicit that anything reducing a
  *       slot to one number must filter on this flag, and a badge is exactly that. The cost is real:
- *       a wood in bluebell season is a genuinely good destination that this list will not name.
+ *       a wood in flower is a genuinely good destination that this list will not name.
  *       The drill-down ({@code WindowSpotSheet}), which can carry a type control and a second vocabulary, is where that
  *       belongs — not a badge whose colour would mean the opposite of its neighbours'.</li>
  * </ul>

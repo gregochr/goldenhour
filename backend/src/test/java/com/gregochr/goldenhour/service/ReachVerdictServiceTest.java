@@ -150,7 +150,7 @@ class ReachVerdictServiceTest {
         List<BriefingDay> enriched = rollup.enrich(days,
                 (regionName, date, targetType) -> results);
         DailyBriefingResponse base = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 1, 0, 0), "headline",
-                enriched, null, null, false, List.of(), List.of(), null, null, null, null, null);
+                enriched, null, null, false, List.of(), null, null, null, null, null);
         DailyBriefingResponse projected = PlanWindowProjector.apply(base, LocalDateTime.of(2026, 10, 1, 0, 0), TODAY,
                 Map.of(), Map.of());
         return projected.withBriefingVersion(VERSION);
@@ -382,7 +382,7 @@ class ReachVerdictServiceTest {
                         TargetType.SUNRISE, List.of(only), List.of())))),
                         (regionName, date, targetType) -> Map.of(
                                 "Mystery", new BriefingEvaluationResult("Mystery", 4, 70, 60, "why"),
-                                "Place 301", rating(301, 4))), null, null, false, List.of(), List.of(), null, null,
+                                "Place 301", rating(301, 4))), null, null, false, List.of(), null, null,
                                 null, null, null);
         DailyBriefingResponse servedOne = PlanWindowProjector.apply(base, LocalDateTime.of(2026, 10, 1, 0, 0), TODAY,
                 Map.of(), Map.of()).withBriefingVersion(VERSION);
@@ -651,7 +651,7 @@ class ReachVerdictServiceTest {
                 new BriefingEventSummary(TargetType.SUNSET, List.of(blankedRegion), List.of())))),
                 (regionName, date, targetType) -> results);
         DailyBriefingResponse base = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 1, 0, 0), "h", enriched,
-                null, null, false, List.of(), List.of(), null, null, null, null, null);
+                null, null, false, List.of(), null, null, null, null, null);
         DailyBriefingResponse servedThin = PlanWindowProjector.apply(base, LocalDateTime.of(2026, 10, 1, 0, 0), TODAY,
                 Map.of(), Map.of()).withBriefingVersion(VERSION);
         List<ReachEntry> entries = new ArrayList<>();
@@ -745,7 +745,7 @@ class ReachVerdictServiceTest {
         List<BriefingDay> enriched = rollup.enrich(days, (regionName, date, targetType) -> results,
                 (regionName, date, targetType) -> triaged);
         DailyBriefingResponse base = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 1, 0, 0), "h", enriched,
-                null, null, false, List.of(), List.of(), null, null, null, null, null);
+                null, null, false, List.of(), null, null, null, null, null);
         return PlanWindowProjector.apply(base, LocalDateTime.of(2026, 10, 1, 0, 0), TODAY, Map.of(), Map.of())
                 .withBriefingVersion(VERSION);
     }
@@ -934,7 +934,7 @@ class ReachVerdictServiceTest {
             stamped.add(day.withEventSummaries(events));
         }
         DailyBriefingResponse base = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 1, 0, 0), "h", stamped,
-                null, null, false, List.of(), List.of(), null, null, null, null, null);
+                null, null, false, List.of(), null, null, null, null, null);
         return PlanWindowProjector.apply(base, LocalDateTime.of(2026, 10, 1, 0, 0), TODAY, Map.of(), Map.of())
                 .withBriefingVersion(VERSION);
     }

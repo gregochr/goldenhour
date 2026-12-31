@@ -86,7 +86,7 @@ class ServedBriefingAssemblerNeighbourGuardTest {
 
     private static DailyBriefingResponse snapshot(BriefingDay... days) {
         return new DailyBriefingResponse(BUILT, "headline", List.of(days), null, null,
-                false, List.of(), List.of());
+                false, List.of());
     }
 
     /**

@@ -81,7 +81,7 @@ class LitePickSentinelTest {
                 List.of(slot(UNPICKED_ID, "Unregioned spot", "U_UNREG")), EVENT, null);
         return new DailyBriefingResponse(LocalDateTime.of(2999, 3, 24, 9, 0), "headline",
                 List.of(new BriefingDay(DAY, List.of(sunrise))), null, null, false,
-                List.of(inversion()), List.of());
+                List.of(inversion()));
     }
 
     /** The briefing as the controller builds it: projected (badges), then role-shaped, then pick-shaped. */

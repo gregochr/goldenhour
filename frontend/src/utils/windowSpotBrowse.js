@@ -96,14 +96,14 @@ export const ANY_TYPE_ID = 'any';
  * load-bearing.</b> This sheet reads the strip's population, which drops canopy slots
  * ({@code windowFirstSpots.js}), and the backend flags those via
  * {@code LocationEntity.isWoodlandOnly()} — WOODLAND <em>and no</em> LANDSCAPE/SEASCAPE/WATERFALL.
- * So a wood with an open aspect (Allen Banks: LANDSCAPE + BLUEBELL + WOODLAND) is in this list and
+ * So a wood with an open aspect (Allen Banks: LANDSCAPE + WOODLAND) is in this list and
  * would otherwise be offered a "Woodland" chip — a complete-sounding word over a set the enclosed
  * woods had already been removed from, with nothing on screen saying so. That is the same
  * over-claim as a count describing a set nothing filtered, which §6 bans. {@code SKY_SUBJECT_TYPES}
  * is exactly the right set and already exists with the reasoning written down: "types whose subject
  * is the sky … WOODLAND is deliberately ABSENT: a location under a canopy has no sky to forecast."
  * Allen Banks then appears under <em>Landscape</em>, which is true of it and is why it is here at
- * all. BLUEBELL is absent from both sets anyway, for the reason {@code locationTypes.js} records.
+ * all.
  *
  * @param {object} spot        a descriptor from {@code buildWindowSpots}
  * @param {?Map<string, string[]>} typesByName location name → its {@code locationType} array

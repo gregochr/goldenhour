@@ -185,7 +185,7 @@ inside it (above its panes) for keyboard use only.
 
 ## The in-context guide doors on the Map (user-guide-plan.md G3, 2026-11-04)
 
-A `GuideLink` `?` sits in each Map panel: the window control menu's footer (`wf-win-guide`, which owns its own arrow keys), the Filters popover footer, the Hot topics header (desktop: in the head row, a `<button>` so the row's click guard skips it; phone sheet: beside, never inside, the header `<button>`), the Tide strip header (Pro only; the locked teaser is one button and carries none), and the legend panel's footer. A press on one is inside the panel's own root, so `useOutsideDismiss` leaves the panel open (tested per panel). Lite locks get `GuideWhy` on the existing terms: the Filters drive-time group (`driveLocked`) and Bluebell chip (`role === 'LITE_USER'`; its tooltip is now "Bluebell filter is part of Pro"), the tide upsell content (popover and phone peek section; the popover passes its opener from `tideUpsellOpenerRef` as the guide's focus-return target), the legend's and phone Layers' "outside your sub-regions" row (`picks` / `legendPicks`), and the aurora door on the viewline chip (`ProUpsellDoor`'s `guide` prop).
+A `GuideLink` `?` sits in each Map panel: the window control menu's footer (`wf-win-guide`, which owns its own arrow keys), the Filters popover footer, the Hot topics header (desktop: in the head row, a `<button>` so the row's click guard skips it; phone sheet: beside, never inside, the header `<button>`), the Tide strip header (Pro only; the locked teaser is one button and carries none), and the legend panel's footer. A press on one is inside the panel's own root, so `useOutsideDismiss` leaves the panel open (tested per panel). Lite locks get `GuideWhy` on the existing terms: the Filters drive-time group (`driveLocked`) and season chips (`role === 'LITE_USER'`; the tooltip says the filter is part of Pro), the tide upsell content (popover and phone peek section; the popover passes its opener from `tideUpsellOpenerRef` as the guide's focus-return target), the legend's and phone Layers' "outside your sub-regions" row (`picks` / `legendPicks`), and the aurora door on the viewline chip (`ProUpsellDoor`'s `guide` prop).
 
 **Drive filter and unroutable places (reach-scoped-card-plan R1, amended 2026-12-29).** The Map's own drive filter
 (`useMapReach.passesDrive`, applied in `useMapPlacePools` and read by Find's relaxation) is the Plan tab's gate,
@@ -210,7 +210,7 @@ on list rows, leave-by times or verdicts. The Map's drive filter is unchanged.
 
 `usePlaceBodyState` holds one read of `GET /api/forecast/history` per place and window while the card stays on that place
 (`hooks/useForecastHistory.js`), asked when the card opens, for Pro and Admin only, on a sunrise or sunset of a sky place
-that is not woodland or bluebell, never on a travel day or under Rewind. An answer whose last point disagrees with the
+that is not woodland, never on a travel day or under Rewind. An answer whose last point disagrees with the
 card's own star is read once more and then drawn nowhere. The first view's `Worth it, slipped slightly since last night` form (`PlaceVerdict`; also `Worth it until last night` and `down from Worth it since last night`) is drawn
 over an unseen copy of the window's name, so the verdict never gets taller. Where the new words would be cut, the name stays instead
 (measured, `PlaceVerdict`). A live window's sentence never compares across a gap (`movedWords.returnAfterGap`). The full view's block is `place/PlaceMoved.jsx`
@@ -605,8 +605,8 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
   (`data-testid="map-callout-standdown-why"`, `standDown.standDownSentence`; `near-term-cloud-line-plan.md` §2), for
   `HIGH_CLOUD`, `PRECIPITATION` and `LOW_VISIBILITY` only. It is read from the SCORE row alone, and only when that row's
   `displayVerdict` is `STAND_DOWN` and the card says so: never on a past window, a travel day, a Lite reader's
-  outside-picks place, or a woodland or bluebell place. The headline alone says "Not rated in this window" for
-  a served `UNRATED` whose ratings are in; a bluebell location never gets the tide reason; a step to a window still
+  outside-picks place, or a woodland place. The headline alone says "Not rated in this window" for
+  a served `UNRATED` whose ratings are in; a step to a window still
   loading announces its answer once when it lands.
 - On the card the rising-tide badge is dropped when the card's Tide line carries the served fit phrase; storm surge
   keeps its badge.
@@ -734,7 +734,7 @@ clustering; Ask's pick chips carry none. A rating saved in "How was it?" tells t
 
 `PlanButton` wraps the card's directions button (`MapPlaceActions`, both the callout and the phone sheet). It draws only
 for a Pro or Admin reader whose plans have been read, outside a Rewind, on a live sunrise or sunset at home (not past,
-night, High water, day mode or a travel day) at an enabled sky place (not wildlife-only, woodland or bluebell); otherwise
+night, High water, day mode or a travel day) at an enabled sky place (not wildlife-only or woodland); otherwise
 the directions button is exactly as it was. Pressing is optimistic, serialised and toasted with Undo through the
 bookmark's toast (`useFavourites().notify`); the fifth place and an ineligible add show the server's sentence.
 

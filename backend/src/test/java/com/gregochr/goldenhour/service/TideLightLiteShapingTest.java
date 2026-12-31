@@ -85,7 +85,7 @@ class TideLightLiteShapingTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(), List.of(),
                 AT, window);
         return new DailyBriefingResponse(AT, "h", List.of(new BriefingDay(DAY, List.of(summary))), null, null, false,
-        topics, List.of()).withBigSeas(bigSeas);
+        topics).withBigSeas(bigSeas);
     }
 
     private static BriefingWindow windowOf(DailyBriefingResponse r) {

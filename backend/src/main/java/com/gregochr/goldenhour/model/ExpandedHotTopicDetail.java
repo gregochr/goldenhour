@@ -13,9 +13,8 @@ import java.util.List;
  *
  * <p>Tide topics are the only ones that carry it: their region groups hold coastal location metadata.
  *
- * <p>⚠️ Briefings saved before the bluebell gloss was removed still carry the bluebell keys
- * ({@code bluebellMetrics}, {@code bluebellLocationMetrics}, {@code badge}, {@code glossHeadline},
- * {@code glossDetail}); every record here ignores unknown properties, so they still load.
+ * <p>⚠️ Briefings saved by an earlier release can carry keys that are no longer here (a removed topic's metrics
+ * and gloss text); every record here ignores unknown properties, so they still load.
  *
  * @param regionGroups     locations grouped by region
  * @param tideMetrics      pill-level tide metrics (non-null for KING_TIDE/SPRING_TIDE only)

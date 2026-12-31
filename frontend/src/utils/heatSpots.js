@@ -201,8 +201,8 @@ function windowFacts(location, skySubject, events, { byId, byName }, allowedIds)
  * that simply has not been evaluated for these windows, and {@link heatPointsFor} withdraws it
  * from each window it is unscored in.
  *
- * <p><b>A rating that does not mean sky colour never reaches the field.</b> Woodland and bluebell
- * sites are scored by their own prompts on inverted polarity — a canopy GO means heavy cloud and
+ * <p><b>A rating that does not mean sky colour never reaches the field.</b> Woodland
+ * sites are scored by their own prompt on inverted polarity — a canopy GO means heavy cloud and
  * mist — so a wood rated 5 on a flat, misty dawn would bloom gold over sky locations rated 1,
  * on precisely the morning the sky is at its worst. Every other surface that reduces ratings to
  * one visual signal already excludes them: the map's cluster ramp

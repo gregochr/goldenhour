@@ -77,10 +77,10 @@ public final class RunClassifier {
             case AURORA_EVALUATION -> RunGroup.AURORA;
             case TIDE -> RunGroup.TIDE;
             case BRIEFING -> RunGroup.BRIEFING;
-            // Never written today: BATCH_NEAR_TERM, BATCH_FAR_TERM, BRIEFING_GLOSS, BRIEFING_BEST_BET,
-            // AURORA_GLOSS is a model_selection key only and BLUEBELL_GLOSS is history only. Both sit in OTHER.
+            // Never written today: BATCH_NEAR_TERM, BATCH_FAR_TERM, BRIEFING_GLOSS, BRIEFING_BEST_BET;
+            // AURORA_GLOSS is a model_selection key only. All sit in OTHER.
             case WEATHER, LIGHT_POLLUTION, ASK, ASK_READY, SNOW_STATE, BATCH_NEAR_TERM, BATCH_FAR_TERM,
-                 BRIEFING_GLOSS, BRIEFING_BEST_BET, AURORA_GLOSS, BLUEBELL_GLOSS -> RunGroup.OTHER;
+                 BRIEFING_GLOSS, BRIEFING_BEST_BET, AURORA_GLOSS -> RunGroup.OTHER;
         };
     }
 
@@ -104,7 +104,6 @@ public final class RunClassifier {
             case BRIEFING -> "Daily briefing";
             case BRIEFING_GLOSS -> "Briefing gloss";
             case BRIEFING_BEST_BET -> "Briefing best bet";
-            case BLUEBELL_GLOSS -> "Bluebell gloss";
             case WEATHER -> "Wildlife comfort";
             case LIGHT_POLLUTION -> "Light pollution";
             case ASK -> "Ask PhotoCast";

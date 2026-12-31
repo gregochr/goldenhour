@@ -217,7 +217,7 @@ class LitePickShaperTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, regions, unregioned, AT,
                 window);
         return new DailyBriefingResponse(AT, "headline", List.of(new BriefingDay(DAY, List.of(summary))), null, null,
-        false, topics, List.of());
+        false, topics);
     }
 
     private static BriefingEventSummary eventOf(DailyBriefingResponse response) {
@@ -873,9 +873,8 @@ class LitePickShaperTest {
     void completeness_briefingTree() {
         assertThat(names(DailyBriefingResponse.class)).containsExactlyInAnyOrderElementsOf(union(
                 Set.of("days", "hotTopics", "allowedLocationIds"),
-                Set.of("generatedAt", "headline", "auroraTonight", "auroraTomorrow", "stale",
-                        "seasonalFeatures", "renderedEvents", "previousGeneratedAt",
-                        "bigSeas", "briefingVersion")));
+                Set.of("generatedAt", "headline", "auroraTonight", "auroraTomorrow", "stale", "renderedEvents",
+                        "previousGeneratedAt", "bigSeas", "briefingVersion")));
         assertThat(names(BriefingDay.class)).containsExactlyInAnyOrderElementsOf(
                 Set.of("eventSummaries", "date", "peak"));
         assertThat(names(BriefingDayPeak.class)).as("the day peak carries a verdict, never a star")

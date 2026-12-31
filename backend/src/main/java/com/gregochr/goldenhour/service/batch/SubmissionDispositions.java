@@ -161,8 +161,8 @@ final class SubmissionDispositions {
      * no request reached Claude for that candidate, rather than the misleading {@code EVALUATED}
      * the 2026-09-29 incident left behind.
      *
-     * <p><b>The pairing rule.</b> Today every candidate produces exactly one task (the bluebell
-     * lane, which paired a second task with an open-fell site's sky task, is retired). The rule
+     * <p><b>The pairing rule.</b> Today every candidate produces exactly one task (no lane pairs a
+     * second one with it). The rule
      * stays because it is keyed on the slot, not on a lane: there is one disposition row per
      * candidate, so a candidate with tasks in two buckets needs a single rule for what that row should
      * say when the two buckets disagree:

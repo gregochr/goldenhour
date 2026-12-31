@@ -59,7 +59,7 @@ import java.time.LocalDate;
  * means every candidate slot whose weather the pipeline fetches through
  * {@code fetchWeatherAndTriage}, not every row in {@code locations}. A place outside the briefing
  * is never a candidate on the scheduled or region-filtered paths, so it is never recorded: a
- * WILDLIFE-only place, a BLUEBELL-only place out of season (both decided by
+ * WILDLIFE-only place (decided by
  * {@code BriefingService.isColourLocation}), an unregioned location, and a disabled one. This is deliberate, not a gap
  * to close — every topic reading these rows is shown per region, so a hide's reading would change
  * nothing a reader sees. The one wrinkle this had is closed (2026-10-02): the hand-started

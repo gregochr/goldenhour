@@ -5,7 +5,6 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.DispositionCategory;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastStability;
@@ -94,9 +93,9 @@ import static org.mockito.Mockito.when;
 @DisplayName("ForecastTaskCollector — mutation gaps")
 class ForecastTaskCollectorMutationGapsTest {
 
-    /** Out of bluebell season. */
+    /** A spring date. */
     private static final LocalDate JAN = LocalDate.of(2026, 1, 15);
-    /** In bluebell season (10 April to 20 May). */
+    /** A date in May. */
     private static final LocalDate APR = LocalDate.of(2026, 4, 20);
 
     private static final String FORCED_DETAIL = "Force-evaluated best-bet headline candidate";
@@ -320,7 +319,7 @@ class ForecastTaskCollectorMutationGapsTest {
     void nearAndWoodland_areBothCounted() {
         today = JAN;
         LocationEntity sky = loc(1, "Sky", 54.0, -1.0, false);
-        LocationEntity wood = woodlandLoc(2, "Wood", 55.0, -1.0, false);
+        LocationEntity wood = woodlandLoc(2, "Wood", 55.0, -1.0);
         slot(sky, JAN, Verdict.GO, false);
         slot(wood, JAN, Verdict.GO, false);
         triagePass(sky, JAN, false);
@@ -382,7 +381,7 @@ class ForecastTaskCollectorMutationGapsTest {
     @DisplayName("a force-evaluated canopy task is counted as forced in the woodland lane")
     void forcedWoodland_isCountedAsForced() {
         today = JAN;
-        LocationEntity wood = woodlandLoc(1, "Canopy", 54.0, -1.0, false);
+        LocationEntity wood = woodlandLoc(1, "Canopy", 54.0, -1.0);
         wood.setGridLat(54.0);
         wood.setGridLng(-1.0);
         LocalDate t3 = JAN.plusDays(3);
@@ -403,10 +402,10 @@ class ForecastTaskCollectorMutationGapsTest {
     }
 
     @Test
-    @DisplayName("a bluebell wood in May takes the woodland lane, even when sky triage stands it down")
-    void bluebellWood_inMay_triagedSlotGoesToWoodlandLane() {
+    @DisplayName("a wood in May takes the woodland lane, even when sky triage stands it down")
+    void wood_inMay_triagedSlotGoesToWoodlandLane() {
         today = APR;
-        LocationEntity wood = woodlandLoc(1, "Wood", 54.0, -1.0, true);
+        LocationEntity wood = woodlandLoc(1, "Wood", 54.0, -1.0);
         slot(wood, APR, Verdict.GO, false);
         stub(CollectorTriageStubs.triageOf(forecastService, wood, APR, TargetType.SUNRISE,
                 EvaluationModel.SONNET), preEval(wood, APR, false, true));
@@ -551,15 +550,15 @@ class ForecastTaskCollectorMutationGapsTest {
         LocationEntity unsettled = loc(6, "Unsettled", 54.5, -1.6, true);
         LocationEntity forced = loc(7, "Forced", 54.6, -1.8, true);
         LocationEntity broken = loc(8, "Broken", 54.7, -1.0, false);
-        LocationEntity canopy = woodlandLoc(9, "Canopy", 54.8, -1.0, false);
-        LocationEntity bluebellWood = woodlandLoc(10, "BluebellWood", 54.9, -1.0, true);
+        LocationEntity canopy = woodlandLoc(9, "Canopy", 54.8, -1.0);
+        LocationEntity openWood = woodlandLoc(10, "OpenWood", 54.9, -1.0);
         LocationEntity openFell = fellLoc(11, "OpenFell", 55.0, -1.0);
 
         slot(inlandNear, APR, Verdict.GO, false);
         slot(triaged, APR, Verdict.MARGINAL, false);
         slot(broken, APR, Verdict.MARGINAL, false);
         slot(canopy, APR, Verdict.MARGINAL, false);
-        slot(bluebellWood, APR, Verdict.MARGINAL, false);
+        slot(openWood, APR, Verdict.MARGINAL, false);
         slot(coastalNear, t1, Verdict.MARGINAL, false);
         slot(openFell, t1, Verdict.MARGINAL, false);
         slot(farSettled, t2, Verdict.MARGINAL, false);
@@ -572,7 +571,7 @@ class ForecastTaskCollectorMutationGapsTest {
         when(CollectorTriageStubs.triageOf(forecastService, broken, APR, TargetType.SUNRISE,
                 EvaluationModel.SONNET)).thenThrow(new IllegalStateException("boom"));
         triagePass(canopy, APR, false);
-        triagePass(bluebellWood, APR, false);
+        triagePass(openWood, APR, false);
         triagePass(coastalNear, t1, true);
         triagePass(openFell, t1, false);
         triagePass(farSettled, t2, false);
@@ -592,7 +591,7 @@ class ForecastTaskCollectorMutationGapsTest {
         assertThat(names(result.nearCoastal())).containsExactly("CoastalNear");
         assertThat(names(result.farInland())).containsExactlyInAnyOrder("FarSettled", "Forced");
         assertThat(names(result.farCoastal())).containsExactly("FarCoastal");
-        assertThat(names(result.woodland())).containsExactlyInAnyOrder("Canopy", "BluebellWood");
+        assertThat(names(result.woodland())).containsExactlyInAnyOrder("Canopy", "OpenWood");
         assertThat(result.totalSize()).isEqualTo(8);
         assertThat(result.farInland()).filteredOn(t -> t.location().getName().equals("Forced"))
                 .singleElement().satisfies(t -> assertThat(t.forced()).isTrue());
@@ -674,7 +673,7 @@ class ForecastTaskCollectorMutationGapsTest {
         today = JAN;
         LocationEntity inland = loc(1, "Inland", 54.0, -1.0, false);
         LocationEntity coastal = loc(2, "Coastal", 55.0, -1.0, false);
-        LocationEntity canopy = woodlandLoc(3, "Canopy", 56.0, -1.0, false);
+        LocationEntity canopy = woodlandLoc(3, "Canopy", 56.0, -1.0);
         LocationEntity beyond = loc(4, "Beyond", 57.0, -1.0, false);
         LocationEntity triaged = loc(5, "Triaged", 58.0, -1.0, false);
         for (LocationEntity l : List.of(inland, coastal, canopy, beyond, triaged)) {
@@ -748,19 +747,15 @@ class ForecastTaskCollectorMutationGapsTest {
         return l;
     }
 
-    private LocationEntity woodlandLoc(long id, String name, double lat, double lon, boolean alsoBluebell) {
+    private LocationEntity woodlandLoc(long id, String name, double lat, double lon) {
         LocationEntity l = loc(id, name, lat, lon, false);
-        l.setLocationType(alsoBluebell
-                ? Set.of(LocationType.WOODLAND, LocationType.BLUEBELL)
-                : Set.of(LocationType.WOODLAND));
-        l.setBluebellExposure(BluebellExposure.WOODLAND);
+        l.setLocationType(Set.of(LocationType.WOODLAND));
         return l;
     }
 
     private LocationEntity fellLoc(long id, String name, double lat, double lon) {
         LocationEntity l = loc(id, name, lat, lon, false);
-        l.setLocationType(Set.of(LocationType.LANDSCAPE, LocationType.BLUEBELL));
-        l.setBluebellExposure(BluebellExposure.OPEN_FELL);
+        l.setLocationType(Set.of(LocationType.LANDSCAPE));
         return l;
     }
 
@@ -810,7 +805,7 @@ class ForecastTaskCollectorMutationGapsTest {
                     new BriefingEventSummary(TargetType.SUNRISE, List.of(region), List.of()))));
         }
         when(briefingService.getCachedBriefing()).thenReturn(new DailyBriefingResponse(
-                null, null, days, null, null, false, List.of(), List.of()));
+                null, null, days, null, null, false, List.of()));
         when(locationService.findAllEnabled()).thenReturn(enabledLocations);
         Map<String, WeatherExtractionResult> weather = new HashMap<>();
         for (LocationEntity l : prefetched) {

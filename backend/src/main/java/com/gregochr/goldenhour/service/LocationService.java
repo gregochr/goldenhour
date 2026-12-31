@@ -536,7 +536,7 @@ public class LocationService {
      * <p>Runs on two conditions, which are different problems with the same fix:
      * <ul>
      *   <li><b>The cell is absent.</b> Every location inserted by raw SQL arrives this way —
-     *       V84's sixteen bluebell sites, V138's ten Heritage Coast entries, V143's Penshaw
+     *       V84's sixteen sites, V138's ten Heritage Coast entries, V143's Penshaw
      *       Monument. {@code gridLat}/{@code gridLng} are written only by {@link #addLocation},
      *       from the enrichment the admin Add-location form runs client-side, so a migration
      *       cannot populate them and nothing else ever did. Such a location is skipped by

@@ -37,7 +37,7 @@ import java.util.Objects;
  * requests for the RETRY_FAILED phase.
  *
  * <p><b>Lanes.</b> Sky ({@code fc-}) and woodland ({@code wd-}) failures are retried, together, in
- * one retry batch and under one cap. A retired bluebell ({@code bb-}) failure is not. A woodland retry is
+ * one retry batch and under one cap. A woodland retry is
  * the same request the first pass sends: the woodland prompt, no pending
  * {@code forecast_evaluation} row, and no sky triage (a wood is exempt from it, because the
  * triage rules stand down the heavy cloud that is good woodland light).

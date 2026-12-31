@@ -120,7 +120,7 @@ class LitePickEnforcementControllerTest extends AbstractControllerTest {
                 List.of(slot(UNPICKED_ID, "Unregioned spot")), EVENT, window);
         return new DailyBriefingResponse(LocalDateTime.of(2999, 3, 25, 9, 0), "headline",
                 List.of(new BriefingDay(DAY, List.of(summary))), null, null, false,
-                List.of(bluebellTopic()), List.of());
+                List.of(bluebellTopic()));
     }
 
     private static ForecastListDto listRow(Long id, String name) {
@@ -355,7 +355,7 @@ class LitePickEnforcementControllerTest extends AbstractControllerTest {
                         Confidence.HIGH, null, List.of(), null));
         return new DailyBriefingResponse(today().atTime(9, 0), "headline",
                 List.of(new BriefingDay(tomorrow, List.of(sunset))), null, null, false,
-                List.of(), List.of());
+                List.of());
     }
 
     @Test

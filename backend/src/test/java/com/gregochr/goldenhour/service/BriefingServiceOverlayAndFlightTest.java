@@ -10,7 +10,6 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.HotTopic;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
@@ -100,7 +99,7 @@ class BriefingServiceOverlayAndFlightTest {
                 auroraSummaryBuilder, mock(BriefingHierarchyBuilder.class),
                 mock(BriefingSlotBuilder.class), mock(ApplicationEventPublisher.class),
                 hotTopicAggregator, mock(EvaluationViewService.class),
-                mock(SeasonalWindow.class), mock(NlcClarityService.class),
+                mock(NlcClarityService.class),
                 mock(MeteorClarityService.class), mock(SurgeCurveService.class), clock,
                 mock(MarineWaveRefreshService.class), mock(BriefingRegionSnapshotService.class),
                 assembler, mock(BriefingRegionEvaluationRollup.class), eclipseSightAssembler,
@@ -123,7 +122,7 @@ class BriefingServiceOverlayAndFlightTest {
 
     private static DailyBriefingResponse briefing(String headline, List<HotTopic> topics, List<BriefingDay> days) {
         return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 28, 9, 0), headline, days, null, null, false,
-        topics, List.of());
+        topics);
     }
 
     private void persisted(DailyBriefingResponse response) throws Exception {

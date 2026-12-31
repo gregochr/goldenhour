@@ -59,7 +59,7 @@ class RunClassifierTest {
         assertThat(RunClassifier.groupOf(RunType.BRIEFING, null)).isEqualTo(RunGroup.BRIEFING);
         List<RunType> others = List.of(RunType.WEATHER, RunType.LIGHT_POLLUTION, RunType.ASK,
                 RunType.ASK_READY, RunType.BATCH_NEAR_TERM, RunType.BATCH_FAR_TERM, RunType.BRIEFING_GLOSS,
-                RunType.BRIEFING_BEST_BET, RunType.AURORA_GLOSS, RunType.BLUEBELL_GLOSS);
+                RunType.BRIEFING_BEST_BET, RunType.AURORA_GLOSS);
         for (RunType other : others) {
             assertThat(RunClassifier.groupOf(other, null)).as(other.name()).isEqualTo(RunGroup.OTHER);
         }

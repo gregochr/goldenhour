@@ -98,7 +98,7 @@ export function bestOfNight(rows) {
  *
  * <p><b>Over the painted points, never the raw rows</b> (Codex, #1185 round 8). The population is
  * {@link heatPointsFor}'s — the spots {@code buildHeatSpots} kept (it drops an unregioned place and
- * one with no usable coordinates, and withholds the scores of a WOODLAND/BLUEBELL/WILDLIFE-only
+ * one with no usable coordinates, and withholds the scores of a WOODLAND/WILDLIFE-only
  * site) that hold a finite rating in this window. A window whose only rated rows are a wood's, or an
  * unregioned place's, therefore reads {@code null} and the key is withheld rather than drawn over an
  * empty field. Like {@code bestOfNight} it is unfiltered by the reader's rating floor, subject chips,

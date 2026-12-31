@@ -30,9 +30,8 @@ import java.time.LocalDate;
  *
  * <p><b>Configuration.</b> {@code photocast.slot-atmosphere.retention-days} (default
  * {@value #DEFAULT_RETENTION_DAYS}). ⚠️ <b>A value shorter than the longest read-back is refused at
- * startup</b> (fail fast with an {@link IllegalStateException}, the way {@code SeasonConfig} refuses
- * a malformed season window) rather than clamped: a silently-clamped retention would hide a
- * misconfiguration that deletes history a reader depends on. The 60-day
+ * startup</b> (fail fast with an {@link IllegalStateException}) rather than clamped: a silently-clamped retention
+ * would hide a misconfiguration that deletes history a reader depends on. The 60-day
  * {@code coming-up.scoring.recurrent.trailing-window-days} is kept deliberately as a retention floor
  * (coming-up-glance plan B2); no reader looks back that far since the conditions builder was
  * deleted. Every live reader looks only forward from today (the hot-topic strategies) or at

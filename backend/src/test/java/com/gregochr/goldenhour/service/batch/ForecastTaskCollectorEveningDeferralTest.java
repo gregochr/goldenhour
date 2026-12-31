@@ -320,8 +320,7 @@ class ForecastTaskCollectorEveningDeferralTest {
                 new com.gregochr.goldenhour.service.RecentAirQualityCache(springClock,
                         org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));
         LocationEntity wood = location();
-        wood.setLocationType(Set.of(com.gregochr.goldenhour.entity.LocationType.WOODLAND,
-                com.gregochr.goldenhour.entity.LocationType.BLUEBELL));
+        wood.setLocationType(Set.of(com.gregochr.goldenhour.entity.LocationType.WOODLAND));
         stub(day, TargetType.SUNSET, false, 1, ForecastStability.UNSETTLED, wood);
 
         ScheduledBatchTasks result = springCollector.collectScheduledBatches(
@@ -422,7 +421,7 @@ class ForecastTaskCollectorEveningDeferralTest {
                 null, null, null, null, null, null);
         BriefingEventSummary eventSummary = new BriefingEventSummary(type, List.of(region), List.of());
         return new DailyBriefingResponse(null, null,
-                List.of(new BriefingDay(date, List.of(eventSummary))), null, null, false, List.of(), List.of());
+                List.of(new BriefingDay(date, List.of(eventSummary))), null, null, false, List.of());
     }
 
     private ForecastPreEvalResult preEval(LocationEntity loc, LocalDate date, TargetType type,

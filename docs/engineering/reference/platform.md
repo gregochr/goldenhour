@@ -127,7 +127,7 @@ A season is a row (`season`), a place has it by a link (`location_season`), and 
 (`invalidate()`, which also bumps `ServedBriefingEpoch`) and at most 60 seconds old, so rows added by SQL, and places
 switched off by another path, appear within a minute. A row that cannot be read is skipped with a WARN (the admin list
 still shows it). Local H2 files never run V255: `LocalH2SeasonSeeder` (`src/local/java`) seeds bluebells and links the
-`BLUEBELL` places when the `season` table is empty.
+places an old file typed as bluebell when the `season` table is empty, then removes what V257 removes.
 Further ahead shows each served window as a row (`SeasonAlmanacSource`; see `api-endpoints.md`, "Season entries").
 
 **Seasons and Known for (`place-highlights-plan.md` S3).** Operations → Places → Seasons (`SeasonsAdminView`, an ordinary pane: no `#manage` dialog) lists, adds, edits, switches off and deletes seasons through `/api/admin/seasons` (a 409 delete is worded as "can't be deleted while N places have it"), with "Out now" / "Over" reporting today and clearing this year's report. The add and edit location forms carry one tick per season, an optional 90-character note for each, and "Known for" (200); a field left alone is not sent, `[]` or blank clears it. Saving a place re-reads the served season list.

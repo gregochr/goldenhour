@@ -242,17 +242,17 @@ class RatingCombinerTest {
                 .containsExactly(ForecastType.SKY);
     }
 
-    // ── The five places of the bluebell retirement ────────────────────────────────────────────
+    // ── Which lane rates each kind of place ────────────────────────────────────────────
 
     @ParameterizedTest(name = "{0} [{1}]: sky {2} wood {3} -> {4} from {5}")
     @CsvSource({
-        "wood,       WOODLAND BLUEBELL,           ,  4, 4, WOODLAND",
-        "mixed wood, WOODLAND LANDSCAPE BLUEBELL, 3, 5, 3, SKY",
-        "hillside,   LANDSCAPE BLUEBELL,          2, 5, 2, SKY",
+        "wood,       WOODLAND,                    ,  4, 4, WOODLAND",
+        "mixed wood, WOODLAND LANDSCAPE,          3, 5, 3, SKY",
+        "hillside,   LANDSCAPE,                   2, 5, 2, SKY",
         "coast,      SEASCAPE,                    3,  , 3, SKY TIDAL",
         "inland,     LANDSCAPE,                   5,  , 5, SKY"
     })
-    @DisplayName("each place is rated by its own lane's result alone; BLUEBELL adds nothing")
+    @DisplayName("each place is rated by its own lane's result alone")
     void combinedRating_perPlace(String name, String types, Integer sky, Integer wood, int expected,
             String components) {
         LocationEntity loc = location(name);

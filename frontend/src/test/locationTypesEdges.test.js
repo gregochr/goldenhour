@@ -15,14 +15,13 @@ describe('locationTypes edges', () => {
       SEASCAPE: { label: 'Seascape', emoji: '🌊' },
       WOODLAND: { label: 'Woodland', emoji: '🌳' },
       WATERFALL: { label: 'Waterfall', emoji: '💦' },
-      BLUEBELL: { label: 'Bluebell', emoji: '🌸' },
     });
     expect(Object.keys(mod.LOCATION_TYPE_META)).toEqual(
-      ['LANDSCAPE', 'WILDLIFE', 'SEASCAPE', 'WOODLAND', 'WATERFALL', 'BLUEBELL'],
+      ['LANDSCAPE', 'WILDLIFE', 'SEASCAPE', 'WOODLAND', 'WATERFALL'],
     );
   });
 
-  it('shows five permanent types, bluebell absent', () => {
+  it('shows five permanent types', () => {
     expect(mod.DISPLAY_TYPES).toEqual(['LANDSCAPE', 'WILDLIFE', 'SEASCAPE', 'WOODLAND', 'WATERFALL']);
   });
 
@@ -35,7 +34,7 @@ describe('locationTypes edges', () => {
   });
 
   it('words subjects in catalogue order from a list, a bare string or nothing', () => {
-    expect(mod.subjectWordsOf(['SEASCAPE', 'LANDSCAPE', 'BLUEBELL'])).toEqual(['Landscape', 'Seascape']);
+    expect(mod.subjectWordsOf(['SEASCAPE', 'LANDSCAPE', 'MYSTERY'])).toEqual(['Landscape', 'Seascape']);
     expect(mod.subjectWordsOf('WILDLIFE')).toEqual(['Wildlife']);
     expect(mod.subjectWordsOf(null)).toEqual([]);
     expect(mod.subjectWordsOf(undefined)).toEqual([]);

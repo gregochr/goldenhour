@@ -1,7 +1,6 @@
 package com.gregochr.goldenhour.service.batch;
 
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.DispositionCategory;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastStability;
@@ -202,7 +201,7 @@ class ForecastTaskCollectorTest {
     @Test
     @DisplayName("Out of season, a canopy site produces a WOODLAND task and never a sky task")
     void outOfSeasonWoodland_producesWoodlandTaskOnly() {
-        LocationEntity loc = buildWoodlandLocation("Houghall Woods", 54.76, -1.56, true);
+        LocationEntity loc = buildWoodlandLocation("Houghall Woods", 54.76, -1.56);
         DailyBriefingResponse briefing = buildBriefingWithSlots(TODAY, Verdict.GO, loc.getName());
         when(briefingService.getCachedBriefing()).thenReturn(briefing);
         when(locationService.findAllEnabled()).thenReturn(List.of(loc));
@@ -233,9 +232,9 @@ class ForecastTaskCollectorTest {
     }
 
     @Test
-    @DisplayName("A wood with no bluebells at all takes the woodland lane, not the sky lane")
-    void woodlandWithoutBluebell_producesWoodlandTask() {
-        LocationEntity loc = buildWoodlandLocation("A Gorge", 54.0, -2.0, false);
+    @DisplayName("A wood takes the woodland lane, not the sky lane")
+    void woodland_producesWoodlandTask() {
+        LocationEntity loc = buildWoodlandLocation("A Gorge", 54.0, -2.0);
         DailyBriefingResponse briefing = buildBriefingWithSlots(TODAY, Verdict.GO, loc.getName());
         when(briefingService.getCachedBriefing()).thenReturn(briefing);
         when(locationService.findAllEnabled()).thenReturn(List.of(loc));
@@ -1689,7 +1688,7 @@ class ForecastTaskCollectorTest {
 
         DailyBriefingResponse briefing = new DailyBriefingResponse(
                 null, null, List.of(pastDay, today), null, null,
-                false, List.of(), List.of());
+                false, List.of());
 
         when(briefingService.getCachedBriefing()).thenReturn(briefing);
         when(locationService.findAllEnabled()).thenReturn(List.of(goLoc));
@@ -1813,7 +1812,7 @@ class ForecastTaskCollectorTest {
                 targetType, List.of(region), List.of());
         BriefingDay day = new BriefingDay(date, List.of(eventSummary));
         return new DailyBriefingResponse(null, null, List.of(day), null, null,
-                false, List.of(), List.of());
+                false, List.of());
     }
 
     /**
@@ -1833,7 +1832,7 @@ class ForecastTaskCollectorTest {
                 TargetType.SUNRISE, List.of(region), List.of());
         BriefingDay day = new BriefingDay(date, List.of(eventSummary));
         return new DailyBriefingResponse(null, null, List.of(day), null, null,
-                false, List.of(), List.of());
+                false, List.of());
     }
 
     private LocationEntity buildInlandLocation(String name, double lat, double lon) {
@@ -1889,16 +1888,12 @@ class ForecastTaskCollectorTest {
     }
 
     /**
-     * Builds a canopy location as V134 types them: WOODLAND, optionally with BLUEBELL alongside.
+     * Builds a canopy location: WOODLAND only.
      * No open-sky type, so {@code isWoodlandOnly()} is true.
      */
-    private LocationEntity buildWoodlandLocation(String name, double lat, double lon,
-            boolean alsoBluebell) {
+    private LocationEntity buildWoodlandLocation(String name, double lat, double lon) {
         LocationEntity location = buildInlandLocation(name, lat, lon);
-        location.setLocationType(alsoBluebell
-                ? Set.of(LocationType.WOODLAND, LocationType.BLUEBELL)
-                : Set.of(LocationType.WOODLAND));
-        location.setBluebellExposure(BluebellExposure.WOODLAND);
+        location.setLocationType(Set.of(LocationType.WOODLAND));
         return location;
     }
 }

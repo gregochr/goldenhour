@@ -118,7 +118,6 @@ public class LocationDtoMapper {
                 entity.isMistProne(),
                 entity.getGridLat(),
                 entity.getGridLng(),
-                entity.getBluebellExposure(),
                 entity.getCoastalStructure(),
                 entity.getStructureFacesDeg(),
                 entity.getStructureLabel(),

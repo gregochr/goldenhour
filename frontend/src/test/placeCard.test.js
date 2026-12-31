@@ -178,7 +178,6 @@ describe('tideReason', () => {
 
   it.each([
     ['inland', { coastal: false }],
-    ['a bluebell place, whose stars the bluebells can move', { locationType: ['SEASCAPE', 'BLUEBELL'] }],
     ['no fact', { fact: null }],
     ['no sky score', { fact: fact({ skyRating: null }) }],
     ['a slot a payload apart from the printed star', { fact: fact({ slotRating: 4 }) }],
