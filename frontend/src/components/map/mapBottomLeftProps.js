@@ -38,13 +38,14 @@ function legendProps({
  */
 export function buildBottomLeftChromeProps(args) {
   const {
-    isMobile, chromeBlRef, mapPaneRef, field, skyChips, night, selectedLoc,
+    isMobile, chromeBlRef, mapPaneRef, field, skyChips, night, selectedLoc, nightFacts,
   } = args;
   return {
     isMobile,
     chromeBlRef,
     mapPaneRef,
-    heatOffered: field.heatOffered,
+    // No heat and no key on a night that is not scored, or with no night at all.
+    heatOffered: field.heatOffered && !nightFacts?.hidden,
     legend: legendProps(args),
     topicSky: isMobile ? skyChips : NO_TOPIC_CHIPS,
     viewlineUpsell: {

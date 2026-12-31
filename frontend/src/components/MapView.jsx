@@ -12,6 +12,7 @@ import {
   useModeRows, useNightChoices, useNightNav, useNightSequence,
 } from '../hooks/useNightNav.js';
 import { isNightType, servedRunningNight } from '../utils/mapSequences.js';
+import { nightFactsFor, nightListCard } from '../utils/nightCard.js';
 import { auroraTabOffered } from '../utils/auroraTab.js';
 import NightChrome from './map/NightChrome.jsx';
 import { formatEventTimeUk } from '../utils/conversions.js';
@@ -377,8 +378,9 @@ function MapView(props) {
   const {
     astroConditionsByDate, auroraResultsByDate, storedAuroraResults, astroScores,
   } = useMapNightPreview({
-    night, eventType, nightDate, astroPreviewDates, auroraPreviewDates,
+    night, eventType, nightDate, astroPreviewDates, auroraPreviewDates, servedNights: sequence.served,
   });
+  const nightFacts = nightFactsFor(sequence.onScreen, eventType, nightDate);
 
   // Index briefing scores once per map so the per-location lookup is O(1), instead of scanning the
   // whole Map for every location.
@@ -426,7 +428,7 @@ function MapView(props) {
     activeTypeFilters, locations, eventType, isRuledOutLocation, ruledOutLocations, getRatingForLocation,
     getTideOnLightForLocation, focusLensNames, activeStates, anySolarRowServed, solarWindowOnScreen, showUnrated, minStars,
     passesDrive, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
-    heatArea, heat, isAuroraMode, heatWindow,
+    heatArea, heat, isAuroraMode, heatWindow, nightUnscored: nightFacts.notScored,
   });
 
   /**
@@ -594,6 +596,7 @@ function MapView(props) {
   // The view's header and address: what the map view's title row and `#map/...` url are told.
   const { headerLight, viewOpen } = useMapHeader({
     mapScreen, activeMapEvent, windowCardsByKey, mapTodayStr, selectedLoc, scoreIndex, selectedLocationName, locations,
+    tierId: driveTier?.id, nightEmpty: nightFacts.empty,
   });
   // The warning lens's lifetime, entry, camera and actions (`hooks/useWarningLens.js`).
   const { pickOutWarning, toggleWarnLens, clearWarnLens } = useWarningLens({
@@ -884,9 +887,13 @@ function MapView(props) {
   const {
     selectMapLocation, clearSelectionKeepingFocus, backToAsk, handlePeekPress,
   } = selectionActions;
+  const listCard = nightListCard({
+    card: selectedCard, row: activeMapEvent, rows: isAuroraMode ? storedAuroraResults : astroScores, locations,
+    reachMap: activeDriveMap, reachMeasured: driveTierMeasured,
+  });
   const { mapListSpotCount, pressMapList } = buildMapList({
     heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter,
-    selectedCard, minStars, ruledOutLocations, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
+    selectedCard: listCard, minStars, ruledOutLocations, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
     isMobile, setOpenMapMenu, setOpenWarningId, setBestBetKey,
   });
 
@@ -899,7 +906,7 @@ function MapView(props) {
     noPicks, unscoredLineShown, unscoredLineText, noForecastLineShown,
   } = buildUnscoredStates({
     shaped, heat, windowUnscored, fillerHasRatings, eventType, isAstroMode, activeMapEvent, ratingRetrying,
-    standGround,
+    standGround, nightFacts,
   });
   const {
     noSolarEvent, hideDayCard, hidesOnlyForecast,
@@ -1091,7 +1098,7 @@ function MapView(props) {
   });
   // Built only where the toolbar is drawn: the phone has none.
   const toolbarProps = isMobile ? null : buildMapToolbarProps({
-    topicChipProps, regionsJumpProps, filtersPopoverProps, onOpenList, activeMapEvent, selectedCard, pressMapList,
+    topicChipProps, regionsJumpProps, filtersPopoverProps, onOpenList, activeMapEvent, selectedCard: listCard, pressMapList,
     tideStrip, tideLocked, tideUpsell, tideUpsellAnchors, selectEvRow,
   });
   const phonePeekProps = isMobile ? buildPhonePeekProps({
@@ -1100,16 +1107,16 @@ function MapView(props) {
     askRowOn, askSeenError, setAskSeenError, handleSelectAskPick, locations, askPlaceName, onOpenSettings,
     setSelectedLocationName, tidePeekShown, tidePulse, clearTidePulse, handleTideButtonFocus, handleTideButtonBlur,
     tideStrip, tideLocked, selectEvRow, mapTideMode, handleTideModePress, peekOtherWindow, peekOtherWindowVerdict,
-    shaped, night, nextTwo, noSolarEvent, mapEvents: modeRows, evVerdicts, openDrilldown, onOpenList, selectedCard,
+    shaped, night, nextTwo, noSolarEvent, mapEvents: modeRows, evVerdicts, openDrilldown, onOpenList, selectedCard: listCard,
     mapListSpotCount, pressMapList, canLoadOlder, olderDayNames, loadOlderFromPeek, ratedCounts, auroraDoor,
     filterActiveCountWithDoor, field, unscoredLineShown, unscoredLineText, bigSeasShown, legendPicks, isAuroraMode,
-    isAstroMode, ratingWords, eventType,
+    isAstroMode, ratingWords, eventType, nightFacts,
   }) : null;
   const bottomLeftProps = buildBottomLeftChromeProps({
     isMobile, chromeBlRef, mapPaneRef, field, skyChips, night, selectedLoc, openMapMenu, setOpenMapMenu,
     ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode, isAstroMode, ratingWords, eventType,
     bigSeasShown,
-    legendPicks, unscoredLineShown, unscoredLineText, legendCountsProps,
+    legendPicks, unscoredLineShown, unscoredLineText, legendCountsProps, nightFacts,
   });
   /* eslint-enable react-hooks/refs */
   return (
@@ -1252,7 +1259,7 @@ function MapView(props) {
         <MapTopLeftChrome
           {...topLeftProps}
           toolbar={isMobile ? null : <MapToolbar {...toolbarProps} />}
-          nightChrome={<NightChrome nightNav={nightNav} todayStr={mapTodayStr} />}
+          nightChrome={<NightChrome nightNav={nightNav} todayStr={mapTodayStr} hotTopics={hotTopics} />}
         />
 
       {/* The drilldown, at whichever of its two levels is in force (map-landing-plan.md §3 L5,

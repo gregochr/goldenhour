@@ -108,11 +108,12 @@ function nightSpot(location, {
 }
 
 /**
- * The spot list's card for a scored night, or null: the served {@code order} is the roster and its order, the rating
+ * The spot list's card: the Plan card the map holds for a solar window, else a scored night's own, else null. A night's: the served {@code order} is the roster and its order, the rating
  * comes from the night's rows, and the drive from the reach map in force. A LITE reader's rows outside their picks
  * stay as gated places after the ranked ones.
  *
  * @param {object} args
+ * @param {?object} [args.card] the window's Plan card, which wins
  * @param {?object} args.row the active map row
  * @param {Object<string, object>} args.rows the night's rows by location name
  * @param {Array<object>} args.locations the roster ({@code id}, {@code name}, {@code regionName})
@@ -121,8 +122,9 @@ function nightSpot(location, {
  * @returns {?object} {@code {isNight, key, eventType, when, kicker, time, reachMeasured, allSpots}}
  */
 export function nightListCard({
-  row, rows, locations, reachMap, reachMeasured,
+  card = null, row, rows, locations, reachMap, reachMeasured,
 }) {
+  if (card) return card;
   if (!row?.night) return null;
   const block = nightBlock(row.night, row.eventType);
   if (!block?.scored) return null;

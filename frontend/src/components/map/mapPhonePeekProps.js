@@ -75,11 +75,11 @@ function peekWindowsProps({
 /** The Layers section. */
 function peekLayersProps({
   filterActiveCountWithDoor, field, unscoredLineShown, unscoredLineText, bigSeasShown, legendPicks, isAuroraMode,
-  isAstroMode, ratingWords, eventType,
+  isAstroMode, ratingWords, eventType, nightFacts,
 }) {
   return {
     filterActiveCount: filterActiveCountWithDoor,
-    heatOffered: field.heatOffered,
+    heatOffered: field.heatOffered && !nightFacts?.hidden,
     unscoredLineShown,
     unscoredLineText,
     windowUnscored: field.windowUnscored,
