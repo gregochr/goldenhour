@@ -119,7 +119,7 @@ class TideLightLiteShapingTest {
     private static final Set<String> TOPIC_NARROWED = Set.of("expandedDetail");
     private static final Set<String> TOPIC_KEPT = Set.of("type", "label", "date", "priority", "filterAction",
             "regions", "description", "locationNames", "eveningWindow", "morningWindow", "facts", "note",
-            "surgeRun", "rarityNote", "safetyNote", "glance", "liteDetail");
+            "surgeRun", "rarityNote", "safetyNote", "glance", "showerName", "liteDetail");
 
     @Test
     @DisplayName("Every HotTopic component is classified stripped, narrowed or kept")

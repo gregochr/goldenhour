@@ -594,6 +594,22 @@ interrupt — the design's own ~10/year, one-or-two-interrupts target.
 ### Astro Conditions (Bearer)
 `GET /api/astro/conditions` | `GET /api/astro/conditions/available-dates`
 
+### Nights (Bearer, every role)
+
+`GET /api/nights[?origin={regionId}]` (`NightsController`, `service/nights/*`; night-nav-plan.md; **personal**: drive times and Lite picks, so `Cache-Control: no-store` and never in `HttpCachingConfig`'s list; no Claude call and no external request; `origin` as `reach-verdicts`: 404 unknown or disabled region, 400 region with no base) -> `{currentNightEndsAt, nights: [{date, nightStart, nightEnd, nightEvent, darkSky, aurora}]}`.
+
+- **Dark sky** ratings come from each night's latest scoring run only; an older row left by a failed place is ignored.
+- **Nights:** the UK civil today and the next three, always all four, plus the running night first while it is before dawn. `nightStart`/`nightEnd` are UTC-naive from the dark-sky rows, else null.
+- **`nightEvent`** is `{kind: AURORA|METEOR|NLC, label: "Aurora"|"Meteors"|"Noctilucent cloud", topicId: "type:date"|null}` or null, one at most, in that priority. AURORA exactly when the date is in `GET /api/aurora/nights`'s list (a served AURORA topic only supplies `topicId`). METEOR/NLC from the served hot topics; detected directly, with `topicId: null`, for a running night dated before UK today and whenever the hot-topic simulation is on (simulations never count).
+- **`darkSky`** `{scored, verdict, best, byTier, order}`, never null; unscored is `false`, `null`, `null`, `{}`, `[]`.
+- **`aurora`** `{scored, cloudAssumed, verdict, best, byTier, order}` or null without a stored night (best at least 3 stars) or live non-simulated alert, and **always null for LITE**. A live alert with no rows is `scored: false`. Stored stars first; the live alert's only where nothing is stored (current night). `cloudAssumed`: the served best comes from a run made before that night became current (the previous night's dawn), so it assumed half cloud.
+- **`order`** is every rated, enabled, Bortle-rated place (LITE: picks only): rating, then `skyBrightnessSqm` descending, `bortleClass` ascending, drive minutes ascending (missing last in each), name, id. **`best`** is `{locationId, name, rating}`, the first of `order`.
+- **`verdict`** (a `DisplayVerdict`, never `AWAITING` once scored): per region, `BriefingRatingStats` bands the mean and `VerdictSampleGate` applies over the region's scorable places (aurora: within the Bortle threshold of the night's alert level, or rated); the night takes the highest-mean region through the gate, else `UNRATED`, else `STAND_DOWN` when every region was at least half examined with nothing rated. Triaged (overcast) aurora rows count as examined, not as ratings, and stay in `order` as 1. Places with no region do not vote. LITE's verdict is over every place.
+- **`byTier`** keys `"45"`, `"90"`, `"150"` (the reach lens's tiers and in-reach rule) -> `{verdict, best}`, both null when no place is in reach; `{}` with no measured drive, unscored, or LITE.
+- **Away:** `verdict`, `best` and every `byTier` entry cover the origin region only; `order` stays roster-wide.
+
+`HotTopic.showerName` (METEOR only, omitted elsewhere; `"Quadrantids"`) is on `GET /api/briefing`'s `hotTopics[]`.
+
 ### User Settings (Bearer)
 `GET /api/user/settings` (also carries the caller's `marketingEmailOptIn`, the last field of `UserSettingsResponse`; read from the user row, so the Settings Emails toggle never seeds from `AuthContext`) | `POST /api/user/settings/home/lookup` | `POST /api/user/settings/home/reverse` ("Use my location": `{latitude, longitude}` → the nearest UK postcode within 2 km, persisting nothing; 400 for a missing, non-finite or out-of-range value or a point with no postcode, 502 "Postcode lookup is unavailable right now" when postcodes.io fails — neither echoes the upstream) | `PUT /api/user/settings/home` (400 for a postcode over 10 characters or a coordinate outside WGS84 range; the body is validated before the service, and the value is never echoed) |
 `POST /api/user/settings/drive-times/refresh` (PRO_USER/ADMIN; LITE 403) |

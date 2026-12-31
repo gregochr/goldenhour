@@ -190,7 +190,8 @@ public class MeteorHotTopicStrategy implements HotTopicStrategy {
                 darkSkyRegions,
                 METEOR_DESCRIPTION,
                 null)
-                .withScience(facts, null);
+                .withScience(facts, null)
+                .withShowerName(shower.name());
     }
 
     /**
