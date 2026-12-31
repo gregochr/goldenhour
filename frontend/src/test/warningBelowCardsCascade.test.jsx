@@ -5,14 +5,14 @@ import { injectStyle, sliceRuleList } from './cssTestKit.js';
 
 /**
  * The layout rules for warning lanes on the desktop strip, asserted against the REAL `index.css`
- * (yellow-warnings-below-cards-plan.md rule 10): a lane beside a warning keeps its own height, and every focusable thing
+ * (yellow-warnings-below-cards-plan.md rule 10): every focusable thing
  * a warning brings is kept clear of the sticky date row. jsdom resolves the cascade but does no layout, so what is
  * pinned is the computed declaration.
  */
 
 let style;
 beforeAll(() => {
-  const rules = sliceRuleList((selector) => /wf-lane-item|wf-wlane|wf-wcredit|wf-warnfoot/.test(selector)).join('\n');
+  const rules = sliceRuleList((selector) => /wf-wlane|wf-wcredit|wf-warnfoot/.test(selector)).join('\n');
   style = injectStyle(`:root { --safe-t: 0px; }\n${rules}`);
 });
 afterAll(() => style.remove());
@@ -23,14 +23,6 @@ function inStrip(html, selector) {
   document.body.innerHTML = `<div class="wf-hstrip wf-hstrip-rows"><ul class="wf-lanes">${html}</ul></div>`;
   return document.querySelector(selector);
 }
-
-describe('a lane sharing a row with a warning', () => {
-  it('keeps its own height, while any other lane stretches with its row', () => {
-    const item = (attr) => inStrip(`<li class="wf-lane-item" ${attr}></li>`, 'li');
-    expect(getComputedStyle(item('data-beside-warning="true"')).alignSelf).toBe('start');
-    expect(getComputedStyle(item('')).alignSelf).not.toBe('start');
-  });
-});
 
 describe('focus under the sticky date row', () => {
   it.each([

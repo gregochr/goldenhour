@@ -12,6 +12,17 @@ import {
 } from './windowGlanceLanesModel.js';
 
 /**
+ * An item's place on the desktop's grid: start track, end line and row, and the rows it spans (two for the warning that
+ * takes the absorber row below it). A phone's items set none and flow in their cell.
+ */
+function placeStyle(lane, phone) {
+  if (phone) return undefined;
+  return {
+    '--ls': lane.startCol, '--le': lane.endCol + 1, '--lr': lane.row, '--lrs': lane.rowSpan > 1 ? lane.rowSpan : undefined,
+  };
+}
+
+/**
  * A watched date's plan clause: {@code sunrise 07:54, best Crimdon Beach, tide on the light ›}. The arrow
  * is decoration. A plan-less (meteor) date reads {@code clear-sky check on the night}.
  */
@@ -57,8 +68,7 @@ export function WatchedLane({ lane, phone, onTap }) {
     <li
       className="wf-lane-item"
       data-testid="wf-watched-lane-item"
-      data-beside-warning={lane.besideWarning ? 'true' : undefined}
-      style={phone ? undefined : { '--ls': lane.startCol, '--le': lane.endCol + 1, '--lr': lane.row }}
+      style={placeStyle(lane, phone)}
     >
       <Tag
         type={tappable ? 'button' : undefined}
@@ -94,7 +104,6 @@ WatchedLane.propTypes = {
     plan: PropTypes.object,
     row: PropTypes.number.isRequired,
     tappable: PropTypes.bool,
-    besideWarning: PropTypes.bool,
   }).isRequired,
   phone: PropTypes.bool.isRequired,
   onTap: PropTypes.func,
@@ -137,7 +146,7 @@ export function WarningLane({ lane, phone, date, onTap, footer = null }) {
     <li
       className="wf-lane-item"
       data-testid="wf-warning-lane-item"
-      style={phone ? undefined : { '--ls': lane.startCol, '--le': lane.endCol + 1, '--lr': lane.row }}
+      style={placeStyle(lane, phone)}
     >
       <div className="wf-wline">
         {tappable ? (
@@ -271,7 +280,7 @@ TopicLaneContent.propTypes = {
  * One topic lane: an {@code <li>} holding a button (or, with no route, plain text: D5) in the lane's colour, on the
  * desktop's columns and row. {@code date} is the phone's day, null on the desktop.
  */
-export function TopicLane({ lane, date, canTap, onTap }) {
+export function TopicLane({ lane, date, canTap, onTap, itemRole = undefined }) {
   const phone = date !== null;
   const { startsBefore, endsAfter } = laneEdges(lane, date);
   // A lane with no route is text, not a control that opens nothing (D5). The same class draws both.
@@ -281,11 +290,7 @@ export function TopicLane({ lane, date, canTap, onTap }) {
   // A topic lane that carries a watched entry wears its mark and plan (never replaced: the two-question rule).
   const decorated = isDecorated(lane, date);
   return (
-    <li
-      className="wf-lane-item"
-      data-beside-warning={lane.besideWarning ? 'true' : undefined}
-      style={phone ? undefined : { '--ls': lane.startCol, '--le': lane.endCol + 1, '--lr': lane.row }}
-    >
+    <li className="wf-lane-item" role={itemRole} style={placeStyle(lane, phone)}>
       <Tag
         type={tappable ? 'button' : undefined}
         className="wf-lane"
@@ -309,4 +314,6 @@ TopicLane.propTypes = {
   date: PropTypes.string,
   canTap: PropTypes.func.isRequired,
   onTap: PropTypes.func.isRequired,
+  /** The night list's items name their role: their `ul` is `role="none"`. */
+  itemRole: PropTypes.oneOf(['listitem']),
 };
