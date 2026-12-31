@@ -218,17 +218,28 @@ describe('useHeatStripModel: the warnings', () => {
 
   it('draws one lane over the columns the warning covers, tappable only where its window opens', () => {
     const { warningLanes } = model();
-    expect(warningLanes.map((lane) => [lane.key, lane.startCol, lane.endCol, lane.dates, lane.tappable])).toEqual([
+    expect(warningLanes.below).toEqual([]);
+    expect(warningLanes.above.map((lane) => [lane.key, lane.startCol, lane.endCol, lane.dates, lane.tappable])).toEqual([
       [`snow@${D4}`, 1, 2, [D4, D5], false],
     ]);
-    const open = model({ openableKeys: new Set([`${D4}:SUNSET`]) }).warningLanes;
+    const open = model({ openableKeys: new Set([`${D4}:SUNSET`]) }).warningLanes.above;
     expect(open.map((lane) => lane.tappable)).toEqual([true]);
   });
 
   it('has no warning and no lane while the feature is off', () => {
     const m = model({ servedWarnings: NO_WARNINGS });
     expect(m.cardWarnings).toEqual(new Map());
-    expect(m.warningLanes).toEqual([]);
+    expect(m.warningLanes).toEqual({ above: [], below: [] });
+  });
+
+  it('puts a Yellow warning below the cards, on its own rows', () => {
+    const yellow = warning({
+      warningId: 'wind', level: 'YELLOW', weatherTypes: ['WIND'], locationIds: [1],
+      validFrom: `${D4}T00:00:00Z`, validTo: `${D5}T23:00:00Z`,
+    });
+    const { warningLanes } = model({ servedWarnings: response([SNOW, yellow]) });
+    expect(warningLanes.above.map((lane) => [lane.warning.warningId, lane.row])).toEqual([['snow', 1]]);
+    expect(warningLanes.below.map((lane) => [lane.warning.warningId, lane.row])).toEqual([['wind', 1]]);
   });
 });
 
