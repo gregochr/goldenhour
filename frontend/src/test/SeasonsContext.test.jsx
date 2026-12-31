@@ -54,6 +54,31 @@ describe('SeasonsProvider', () => {
     expect(codes()).toBe('NEW');
   });
 
+  it.each([
+    ['the window is focused', () => window.dispatchEvent(new Event('focus'))],
+    ['the page is shown again', () => document.dispatchEvent(new Event('visibilitychange'))],
+  ])('reads again after a failed first read when %s', async (_name, come) => {
+    fetchSeasons.mockRejectedValueOnce(new Error('down'));
+    await mount();
+    expect(codes()).toBe('');
+    await act(async () => { come(); });
+
+    expect(codes()).toBe('ONE');
+  });
+
+  it('does not read while the page is hidden, or after it has gone', async () => {
+    const view = render(<SeasonsProvider><Probe onReload={keep} /></SeasonsProvider>);
+    await act(async () => {});
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    state.mockRestore();
+    view.unmount();
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(fetchSeasons).toHaveBeenCalledTimes(1);
+  });
+
   it('has no seasons, and a harmless reload, without a provider', async () => {
     render(<Probe onReload={keep} />);
 

@@ -41,12 +41,15 @@ describe('PlaceHighlights', () => {
     expect(screen.getByTestId('map-callout-known-for')).toHaveTextContent('Known for: Still water at dawn');
   });
 
-  it('says the served report in place of the usual dates', async () => {
-    fetchSeasons.mockResolvedValue([{ ...SEASON, reported: 'Reported out on 12 April' }]);
+  it('says the usual dates, and the served report on a line of its own under them', async () => {
+    fetchSeasons.mockResolvedValue([{ ...SEASON, reported: 'Began on 12 April this year' }]);
     await mount();
 
-    expect(screen.getByTestId('map-callout-highlight')).toHaveTextContent('Reported out on 12 April');
-    expect(screen.getByTestId('map-callout-highlight')).not.toHaveTextContent('Mid-April');
+    const lines = within(screen.getByTestId('map-callout-highlight')).getAllByRole('paragraph')
+      .map((line) => line.textContent);
+    expect(lines).toEqual([
+      'Moss fortnight', 'Mid-April to early May', 'Began on 12 April this year', 'Best by the north gate',
+    ]);
   });
 
   it('leaves out a season that is not on at the window\'s date, keeping Known for', async () => {

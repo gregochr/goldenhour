@@ -6,12 +6,12 @@ import { apiErrorMessage } from '../utils/apiError.js';
 import { deleteRefused, seasonBody } from '../utils/seasonAdmin.js';
 
 /**
- * @param {() => Promise<boolean>} reload re-reads the admin list
+ * @param {{reload: function, put: function, drop: function}} list the admin list, from `useAdminSeasons`
  * @returns {{busy: boolean, failed: ?{key: string, message: string}, clear: function, save: function,
  *   patch: function, remove: function}} `save`, `patch` and `remove` resolve true when the write was made; a refusal
  *   is in `failed`, keyed by the season's code (`new` for an add)
  */
-export default function useSeasonWrites(reload) {
+export default function useSeasonWrites({ reload, put, drop }) {
   const { reload: reloadServed } = useSeasons();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
@@ -43,11 +43,18 @@ export default function useSeasonWrites(reload) {
     clear: () => setFailed(null),
     save: (season, values) => run(
       season?.code ?? 'new',
-      () => (season ? updateSeason(season.code, seasonBody(values)) : addSeason(seasonBody(values))),
+      async () => put(await (season ? updateSeason(season.code, seasonBody(values)) : addSeason(seasonBody(values)))),
       said,
     ),
-    patch: (season, change) => run(season.code, () => updateSeason(season.code, seasonBody({ ...season, ...change })), said),
-    remove: (season) => run(season.code, () => deleteSeason(season.code), (err) => (
+    patch: (season, change) => run(
+      season.code,
+      async () => put(await updateSeason(season.code, seasonBody({ ...season, ...change }))),
+      said,
+    ),
+    remove: (season) => run(season.code, async () => {
+      await deleteSeason(season.code);
+      drop(season.code);
+    }, (err) => (
       err?.response?.status === 409
         ? deleteRefused(season.label, season.placeCount)
         : apiErrorMessage(err, 'Could not delete this season.')

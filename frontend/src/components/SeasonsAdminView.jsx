@@ -63,25 +63,31 @@ DeleteSeason.propTypes = {
  * writes no address and no history entry.
  */
 export default function SeasonsAdminView() {
-  const { seasons, error, reload } = useAdminSeasons();
-  const writes = useSeasonWrites(reload);
+  const list = useAdminSeasons();
+  const { seasons, error, reload } = list;
+  const writes = useSeasonWrites(list);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const today = todayIso();
   const rootRef = useRef(null);
   const setReturnTo = useSeasonFocus(rootRef, editing != null || deleting != null, seasons);
 
+  // Which form is up, counted: a save that lands after it has gone must leave a newer one alone.
+  const formCount = useRef(0);
   const open = (key) => {
+    formCount.current += 1;
     writes.clear();
     setEditing(key);
   };
   const close = () => {
+    formCount.current += 1;
     writes.clear();
     setReturnTo(editing === ADD ? 'season-add' : `season-edit-${editing}`);
     setEditing(null);
   };
   const save = async (season, values) => {
-    if (await writes.save(season, values)) {
+    const mine = formCount.current;
+    if (await writes.save(season, values) && mine === formCount.current) {
       setReturnTo(season ? `season-edit-${season.code}` : 'season-add');
       setEditing(null);
     }

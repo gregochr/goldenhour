@@ -292,3 +292,70 @@ describe('answers that arrive out of turn', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+const OTHER = { ...ROW, code: 'BELLDAYS', label: 'Bell days' };
+
+describe('after a form has gone', () => {
+  it('gives focus back once, not again when another row is changed', async () => {
+    fetchAdminSeasons.mockImplementation(async () => [{ ...ROW }, { ...OTHER }]);
+    await mount();
+    await press('season-edit-MOSSFORTNIGHT');
+    await press('season-cancel');
+    screen.getByTestId('season-out-now-BELLDAYS').focus();
+    await press('season-out-now-BELLDAYS');
+
+    expect(screen.getByTestId('season-out-now-BELLDAYS')).toHaveFocus();
+  });
+
+  it('leaves a newer form and its words open when a slow save lands', async () => {
+    const out = deferred();
+    updateSeason.mockReturnValue(out.promise);
+    await mount();
+    await press('season-edit-MOSSFORTNIGHT');
+    await press('season-save');
+    await press('season-cancel');
+    await press('season-add');
+    fireEvent.change(screen.getByTestId('season-label'), { target: { value: 'Half typed' } });
+    await act(async () => { out.resolve({}); });
+
+    expect(screen.getByTestId('season-label')).toHaveValue('Half typed');
+    expect(screen.getByTestId('season-label')).toHaveFocus();
+  });
+});
+
+describe('when the list cannot be read again after a write', () => {
+  beforeEach(() => {
+    fetchAdminSeasons.mockReset();
+    fetchAdminSeasons.mockResolvedValueOnce([ROW]).mockRejectedValue(new Error('down'));
+  });
+
+  it('keeps the saved row, so the next write does not undo it', async () => {
+    updateSeason.mockResolvedValue({ ...ROW, outOn: '2026-04-12' });
+    await mount();
+    await press('season-out-now-MOSSFORTNIGHT');
+    await press('season-toggle-MOSSFORTNIGHT');
+
+    expect(updateSeason.mock.calls[1][1]).toEqual({ ...BODY, outOn: '2026-04-12', enabled: false });
+  });
+
+  it('lists an added season', async () => {
+    addSeason.mockResolvedValue(OTHER);
+    await mount();
+    await press('season-add');
+    fireEvent.change(screen.getByTestId('season-label'), { target: { value: 'Bell days' } });
+    await press('season-save');
+
+    expect(screen.getByTestId('season-row-BELLDAYS')).toBeInTheDocument();
+    expect(screen.getByTestId('season-row-MOSSFORTNIGHT')).toBeInTheDocument();
+  });
+
+  it('drops a deleted season', async () => {
+    await mount();
+    await press('season-delete-MOSSFORTNIGHT');
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete season' }));
+    });
+
+    expect(screen.queryByTestId('season-row-MOSSFORTNIGHT')).toBeNull();
+  });
+});

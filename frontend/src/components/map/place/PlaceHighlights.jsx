@@ -12,7 +12,8 @@ function Highlight({ season, note }) {
       <SeasonIcon icon={season.icon} className="wf-season-ic" />
       <div className="wf-place-park-words">
         <p className="wf-place-park-name">{season.label}</p>
-        <p className="wf-place-park-note">{season.reported ?? season.when}</p>
+        <p className="wf-place-park-note">{season.when}</p>
+        {season.reported && <p className="wf-place-park-note">{season.reported}</p>}
         {note && <p className="wf-place-park-note">{note}</p>}
       </div>
     </li>

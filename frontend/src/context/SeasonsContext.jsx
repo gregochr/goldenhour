@@ -28,6 +28,18 @@ export function SeasonsProvider({ children }) {
       await reload();
     })();
   }, [reload]);
+  // Read again when the reader comes back: a first read that failed must not hide seasons for the whole visit.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState !== 'hidden') void reload();
+    };
+    window.addEventListener('focus', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.removeEventListener('focus', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [reload]);
   const value = useMemo(() => ({ seasons, reload }), [seasons, reload]);
   return <SeasonsContext.Provider value={value}>{children}</SeasonsContext.Provider>;
 }
