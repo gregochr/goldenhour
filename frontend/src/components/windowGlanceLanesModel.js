@@ -174,13 +174,56 @@ function onPhoneDay(lane) {
 }
 
 /**
- * A day's topic lanes and the reader's watched lanes, as the two blocks This week draws after its cards: split into
- * the day's and the night's, capped, and only then assigned rows. The desktop passes every column; a phone passes its
- * one day.
+ * The Yellow warning lanes as the day block places them. The desktop keeps the rows and columns the lanes were built
+ * with; a phone stacks its day's lanes in one column, most severe first, keeping each run's whole {@code dates}.
+ */
+function warningPlaces(warnings, columns, phone) {
+  if (phone) {
+    return shownWarningLanes(warnings, columns[0])
+      .map((lane, index) => ({ ...onPhoneDay(lane), row: index + 1, warn: true }));
+  }
+  return warnings.map((lane) => ({ ...lane, warn: true }));
+}
+
+/** The cells nothing else may take: every one at or above a warning's row, in the columns that warning covers. */
+function cellsAtOrAbove(warnings) {
+  const rows = Array.from({ length: warnings.reduce((max, lane) => Math.max(max, lane.row), 0) }, () => new Set());
+  for (const lane of warnings) {
+    for (let row = 0; row < lane.row; row += 1) {
+      for (let c = lane.startCol; c <= lane.endCol; c += 1) rows[row].add(c);
+    }
+  }
+  return rows;
+}
+
+/**
+ * One block's lanes on their rows, warnings first, in DOM order (row, then column). A topic or watched lane sharing a
+ * row with a warning is marked, so the credit's taller row does not stretch it.
+ */
+function placeBlock(warnings, rest) {
+  const warnedRows = new Set(warnings.map((lane) => lane.row));
+  const placed = assignRows(rest, cellsAtOrAbove(warnings))
+    .map((lane) => (warnedRows.has(lane.row) ? { ...lane, besideWarning: true } : lane));
+  return [...warnings, ...placed].sort((a, b) => a.row - b.row || a.startCol - b.startCol);
+}
+
+/** Which of these lanes carries the credit: the last one, by row and then column. */
+export function creditLaneKey(lanes) {
+  if (lanes.length === 0) return null;
+  return lanes.reduce((last, lane) => (lane.row > last.row || (lane.row === last.row && lane.startCol > last.startCol)
+    ? lane : last)).key;
+}
+
+/**
+ * A day's Yellow warnings, topic lanes and the reader's watched lanes, as the two blocks This week draws after its
+ * cards: split into the day's and the night's, the topics capped, and only then assigned rows. Warnings belong to the
+ * day's block, take the first rows and are never counted by the cap. The desktop passes every column; a phone passes
+ * its one day.
  *
  * @param {object} inputs
  * @param {Array<object>} inputs.lanes the topic lanes, uncapped, in served order
  * @param {Array<object>} inputs.watched the watched dates' own lanes, which join the day's block
+ * @param {Array<object>} [inputs.warnings] the Yellow warning lanes, which lead the day's block
  * @param {Array<string>} inputs.columns the dates of the columns being drawn
  * @param {Set<string>} inputs.openKeys the `date:block` keys the reader has opened
  * @param {boolean} [inputs.phone] true for a phone day's cell
@@ -188,21 +231,22 @@ function onPhoneDay(lane) {
  *          more: Array<object>}>} the blocks that have something to draw, day first
  */
 export function layoutBlocks({
-  lanes, watched, columns, openKeys, phone = false,
+  lanes, watched, warnings = [], columns, openKeys, phone = false,
 }) {
   const onShow = (lane) => lane.dates.some((date) => columns.includes(date));
   return ['day', 'night'].flatMap((block) => {
     const own = lanes.filter((lane) => onShow(lane) && (lane.night ? 'night' : 'day') === block);
     const mine = block === 'day' ? watched.filter(onShow) : [];
-    if (own.length === 0 && mine.length === 0) return [];
+    const warned = block === 'day' ? warningPlaces(warnings.filter(onShow), columns, phone) : [];
+    if (own.length === 0 && mine.length === 0 && warned.length === 0) return [];
     const openDays = new Set(columns.filter((date) => openKeys.has(blockKey(date, block))));
     const { shown, more } = cappedLanes(own, columns, openDays, TOPIC_CAPS[block]);
-    const placed = assignRows([
+    const placed = placeBlock(warned, [
       // A watched date is one day, so it is its own column.
       ...mine.map((lane) => ({ ...lane, ...columnsOf(lane, columns), mine: true })),
       ...shown.flatMap(({ lane, days }) => (phone ? [onPhoneDay(lane)] : segments(lane, columns, days))),
     ]);
-    const all = [...own, ...mine];
+    const all = [...own, ...mine, ...warned];
     const labels = columns.flatMap((date, index) => (
       all.some((lane) => lane.dates.includes(date)) ? [{ date, col: index + 1 }] : []));
     return [{ block, lanes: placed, labels, more }];
@@ -210,8 +254,8 @@ export function layoutBlocks({
 }
 
 /**
- * The warning lanes' grid: their own rows, then the source line, in the warnings' own columns. A line with no warning
- * above it (a stale feed) keeps the full width.
+ * The grid of the warning lanes above the cards: their own rows, then the source line, in the warnings' own columns.
+ * A line with no warning above it (a stale feed) keeps the full width.
  */
 export function footerLayout(warningLanes) {
   const row = warningLanes.reduce((max, lane) => Math.max(max, lane.row), 0) + 1;

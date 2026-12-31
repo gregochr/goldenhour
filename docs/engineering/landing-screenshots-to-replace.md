@@ -31,6 +31,16 @@ picture than before; `find-open` has `or` typed. A production capture of any of 
 `landing/map-phone.webp` (home page) was left for a live production capture (taken 2026-12-31, above). The script can
 take it from sample data (`map-phone-home`), but a run with no names skips it.
 
+## Yellow warnings moved under the cards (2026-12-31)
+
+`this-week-phone` (also the home page's hero), `this-week-days` and `this-week-warning` were retaken from a local build
+with `capture.mjs`, with sample data, so the pictures match the new order on release day; captions keep "Example
+forecast.". `this-week-phone` stays 860 x 1658 (its first screen no longer reaches a warning lane), `this-week-days` is
+1600 x 2578 and `this-week-warning` 1600 x 1906 (its crop runs from the Amber lane above the cards to the Yellow lane
+below them). A production retake is still welcome.
+
+- [x] `guide/shots/this-week-phone.webp`, `this-week-days.webp`, `this-week-warning.webp`, local sample captures
+
 ## This week leads with the answer (`this-week-answer-first-plan.md`, 2026-12-31)
 
 `this-week-phone` (also the home page's hero), `this-week-days`, `this-week-warning`, `quiet-days` and `your-places-row`

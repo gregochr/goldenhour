@@ -98,7 +98,7 @@ test.describe('Phone, 390', () => {
 
   test('the warning lane is a level chip then plain ink text, no taller than 28px, and a button that opens the map', async ({ page }) => {
     await loginAndWaitForForecast(page, 'pro');
-    const lane = page.getByTestId('wf-warning-lane').filter({ visible: true }).first();
+    const lane = page.locator('[data-testid="wf-warning-lane"][data-level="YELLOW"]').filter({ visible: true });
     await expect(lane).toBeVisible();
     await expect(lane).toHaveJSProperty('tagName', 'BUTTON');
     const chip = lane.getByTestId('wf-warning-lane-chip');
@@ -125,7 +125,7 @@ test.describe('Desktop, 1440', () => {
 
   test('the warning lane is a chip and plain text here too, and still opens the map', async ({ page }) => {
     await loginAndWaitForForecast(page, 'pro');
-    const lane = page.getByTestId('wf-warning-lane').filter({ visible: true }).first();
+    const lane = page.locator('[data-testid="wf-warning-lane"][data-level="AMBER"]').filter({ visible: true });
     await expect(lane.getByTestId('wf-warning-lane-chip')).toBeVisible();
     await lane.click();
     await expect(page.getByTestId('map-screen')).toBeVisible();

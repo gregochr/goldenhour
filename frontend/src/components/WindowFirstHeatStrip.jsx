@@ -229,8 +229,24 @@ export default function WindowFirstHeatStrip(props) {
     tapWatched, tapTopic, tapWarning, laneRoute,
   } = laneActions({ onOpenWatched, onShowOnMap, onOpenLaneOnMap });
   const firstMatrixDate = matrix.days[0]?.date ?? null;
-  /** The source line for the whole lane grid (desktop), or for one day's cell (phone: the stale line on day one only). */
-  const footerFor = (dayDate) => warningFooterFor(servedWarnings, warningLanes, firstMatrixDate, dayDate);
+  /**
+   * The source lines of the two warning groups, for the whole grid (desktop) or for one day's cell (phone: the stale
+   * line on day one only). Only the group above the cards draws the stale line.
+   */
+  const footersFor = (dayDate) => ({
+    above: warningFooterFor(servedWarnings, warningLanes.above, firstMatrixDate, dayDate),
+    below: warningFooterFor(servedWarnings, warningLanes.below, firstMatrixDate, dayDate),
+  });
+  /** The warnings drawn before the cards: Amber, Red and unknown levels, and the stale line. */
+  const warningsAbove = (footers, date = null) => (
+    <WindowWarningLanes
+      date={date}
+      warningLanes={warningLanes.above}
+      onTap={tapWarning}
+      footer={footers.above}
+      creditElsewhere={footers.below?.showAttribution === true}
+    />
+  );
   // Quiet days (screen-spec.md D5): the fold's ids hang off one prefix.
   const foldBase = useId();
   // The thumbnails' painting, their per-card frames and the label placement pass (hooks/useHeatThumbFrames.js).
@@ -336,8 +352,11 @@ export default function WindowFirstHeatStrip(props) {
     canTap: laneRoute,
     watchedLanes: watched.added,
     onWatchedTap: tapWatched,
+    warningLanes: warningLanes.below,
+    onWarningTap: tapWarning,
   };
   const goneAt = goneSunrise(origin, light);
+  const deskFooters = footersFor(null);
   /** One slot of a day: its card, or the hole the matrix explains. */
   const renderSlot = (day, column, slot) => {
     const am = slot === 'am';
@@ -376,6 +395,7 @@ export default function WindowFirstHeatStrip(props) {
     // The body wrapper is drawn for EVERY day, `hidden` only while a quiet day is folded, so its cards never
     // re-parent or remount when the day's quiet state changes. A quiet day's fold replaces the day header.
     const quiet = quietDates.has(day.date);
+    const footers = footersFor(day.date);
     return (
       <React.Fragment key={day.date}>
         {quiet ? (
@@ -395,18 +415,17 @@ export default function WindowFirstHeatStrip(props) {
           data-testid={quiet ? 'wf-quiet-body' : undefined}
           hidden={isFoldedQuiet(day.date, quietDates, quietOpen)}
         >
-          {/* The day reads warnings, cards, then what else is on. The lanes are NEVER inside the day header, which
-              the sticky, measured desktop `.wf-dhrow` shares. */}
-          <WindowWarningLanes
-            key={`${day.date}:warnings`}
-            warningLanes={warningLanes}
-            onTap={tapWarning}
-            footer={footerFor(day.date)}
-            date={day.date}
-          />
+          {/* The day reads any stronger warning, the cards, then what else is on (Yellow warnings first). The lanes are
+              NEVER inside the day header, which the sticky, measured desktop `.wf-dhrow` shares. */}
+          {warningsAbove(footers, day.date)}
           {renderSlot(day, column, 'am')}
           {renderSlot(day, column, 'pm')}
-          <WindowGlanceLanes key={`${day.date}:lanes`} {...laneProps} date={day.date} />
+          <WindowGlanceLanes
+            key={`${day.date}:lanes`}
+            {...laneProps}
+            date={day.date}
+            warningFooter={footers.below}
+          />
         </div>
       </React.Fragment>
     );
@@ -450,16 +469,16 @@ export default function WindowFirstHeatStrip(props) {
           <div ref={setDhrowNode} data-testid="wf-heat-dhrow" className="wf-dhrow">
             {matrix.days.map((day, index) => <HeatDayHeader key={day.date} day={day} column={index + 1} />)}
           </div>
-          {/* NON-sticky grids, warnings above the cards and the rest below: inside `.wf-dhrow` they would pin a taller
-              band over the cards (see `.wf-lanes`). One track per matrix column, away ones included. */}
-          <WindowWarningLanes warningLanes={warningLanes} onTap={tapWarning} footer={footerFor(null)} />
+          {/* NON-sticky grids, stronger warnings above the cards and the rest (Yellow warnings included)
+              below: inside `.wf-dhrow` they would pin a taller band over the cards (see `.wf-lanes`). One track per matrix column, away ones included. */}
+          {warningsAbove(deskFooters)}
           <HeatCardsRow am>
             {matrix.days.map((day, index) => renderDeskCell(day, index, 'am'))}
           </HeatCardsRow>
           <HeatCardsRow am={false}>
             {matrix.days.map((day, index) => renderDeskCell(day, index, 'pm'))}
           </HeatCardsRow>
-          <WindowGlanceLanes {...laneProps} />
+          <WindowGlanceLanes {...laneProps} warningFooter={deskFooters.below} />
         </div>
       )}
 

@@ -2,14 +2,19 @@ import { test, expect, loginAndWaitForForecast } from './fixture.js';
 import { pinnedUkToday } from './pinned-clock.js';
 
 /**
- * This week leads with the answer: a day's warning, its sunrise and sunset cards, then its topics ("Also tomorrow", at
- * most three) and the night sky apart. The seeded briefing carries no hot topic, so they are injected into it, in the
- * served shape (`family`, `familyLabel`, `night`, `glance.inFamily` as `TopicFamilies` and the glance decorator write them);
- * the warning is the seeded one. The Best pick's place is renamed, so it differs from its card's own best place
+ * This week leads with the answer: a day's sunrise and sunset cards, then "Also tomorrow" (its Yellow warning first, then at
+ * most three topics) and the night sky apart. An Amber warning stays above its day's cards. The seeded briefing carries no
+ * hot topic, so they are injected into it, in the served shape (`family`, `familyLabel`, `night`, `glance.inFamily` as
+ * `TopicFamilies` and the glance decorator write them); the warnings are the seeded ones (Yellow tomorrow, Amber the day
+ * after). The Best pick's place is renamed, so it differs from its card's own best place
  * (the pick is the forecast's, the card's is the reader's): the week line must follow the card. Only a browser can say
  * the first card is on screen clear of the Ask bar and nothing scrolls sideways.
  */
-const tomorrow = () => new Date(Date.parse(`${pinnedUkToday()}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+const daysAhead = (n) => new Date(Date.parse(`${pinnedUkToday()}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const tomorrow = () => daysAhead(1);
+
+const top = async (locator) => (await locator.boundingBox()).y;
+const lane = (scope, level) => scope.locator(`[data-testid="wf-warning-lane"][data-level="${level}"]`);
 
 const topic = (type, label, date, extra = {}) => ({
   type, label, detail: '', date, priority: 1, filterAction: type, regions: [], description: '', night: false, ...extra,
@@ -66,7 +71,7 @@ for (const scheme of ['dark', 'light']) {
   test.describe(`phone, ${scheme}`, () => {
     test.use({ viewport: { width: 390, height: 844 }, colorScheme: scheme });
 
-    test('a day reads warning, cards, then its topics, capped, with the night apart', async ({ page }) => {
+    test('a day reads cards, then its label, Yellow warning and topics, capped, with the night apart', async ({ page }) => {
       await serveTopics(page);
       await loginAndWaitForForecast(page, 'pro');
       // The first card's map and verdict word are on screen without scrolling, clear of the Ask bar at the foot.
@@ -79,20 +84,25 @@ for (const scheme of ['dark', 'light']) {
       await expectOneBestPlace(page);
 
       const day = page.getByTestId('wf-glance-lanes-day').filter({ hasText: 'Also tomorrow' });
-      // Tomorrow reads warning, then its cards, then its topics.
-      const top = async (locator) => (await locator.boundingBox()).y;
-      const warning = page.getByTestId('wf-warning-lanes-day').first();
-      await expect(warning).toContainText('Warning:');
-      const [warningAt, topicsAt] = [await top(warning), await top(day)];
-      const between = async (testId) => (await page.getByTestId(testId)
-        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top)))
-        .filter((y) => y > warningAt && y < topicsAt).length;
-      expect(await between('wf-heat-card'), 'tomorrow\'s cards sit between its warning and its topics').toBe(2);
-      expect(await between('wf-heat-day'), 'all in one day').toBe(0);
-      const suns = await page.getByTestId('wf-heat-sun').evaluateAll((els, [from, to]) => els
-        .filter((el) => el.getBoundingClientRect().top > from && el.getBoundingClientRect().top < to)
-        .map((el) => (el.classList.contains('am') ? 'sunrise' : 'sunset')), [warningAt, topicsAt]);
+      // Tomorrow reads its cards, then the label, the Yellow warning and the topics; nothing sits above the cards.
+      const body = page.locator(`.wf-day-body[data-date="${tomorrow()}"]`);
+      await expect(body.getByTestId('wf-warning-lanes-day')).toHaveCount(0);
+      const cards = body.getByTestId('wf-heat-card');
+      await expect(cards).toHaveCount(2);
+      const lastCard = await cards.last().boundingBox();
+      const labelAt = await top(day.getByTestId('wf-lane-label').first());
+      expect(labelAt, 'the label is under the cards').toBeGreaterThan(lastCard.y + lastCard.height - 1);
+      const yellowAt = await top(lane(day, 'YELLOW'));
+      expect(yellowAt, 'the warning is under the label').toBeGreaterThan(labelAt);
+      expect(await top(day.getByTestId('wf-glance-lane').first()), 'topics follow the warning').toBeGreaterThan(yellowAt);
+      const suns = await body.getByTestId('wf-heat-sun').evaluateAll((els) => els
+        .map((el) => (el.classList.contains('am') ? 'sunrise' : 'sunset')));
       expect(suns).toEqual(['sunrise', 'sunset']);
+      // Amber stays above its day's cards.
+      const later = page.locator(`.wf-day-body[data-date="${daysAhead(2)}"]`);
+      const amber = lane(later.getByTestId('wf-warning-lanes-day'), 'AMBER');
+      expect(await top(amber), 'Amber is above its cards').toBeLessThan(await top(later.getByTestId('wf-heat-card').first()));
+      await expect(lane(later.getByTestId('wf-glance-lanes-day'), 'AMBER')).toHaveCount(0);
       await expect(day.getByTestId('wf-lane-label')).toHaveText(['Also tomorrow', 'Tomorrow night']);
       await expect(day.getByTestId('wf-glance-lane')).toHaveCount(4); // three day lanes and the aurora
       await expect(day.getByTestId('wf-glance-lane').first()).toContainText('Snow');
@@ -120,8 +130,9 @@ for (const scheme of ['dark', 'light']) {
       await expect(lanes.getByTestId('wf-glance-lane')).toHaveCount(3);
       const lastCard = await page.getByTestId('wf-heat-card').last().boundingBox();
       expect((await lanes.boundingBox()).y).toBeGreaterThan(lastCard.y + lastCard.height - 1);
-      const warning = await page.getByTestId('wf-warning-lane').first().boundingBox();
-      expect(warning.y, 'the warning is above the cards').toBeLessThan((await page.getByTestId('wf-heat-card').first().boundingBox()).y);
+      const firstCard = await page.getByTestId('wf-heat-card').first().boundingBox();
+      expect(await top(lane(page, 'AMBER')), 'Amber is above the cards').toBeLessThan(firstCard.y);
+      expect(await top(lane(lanes, 'YELLOW')), 'Yellow is under the cards').toBeGreaterThan(lastCard.y + lastCard.height - 1);
       await expectOneBestPlace(page);
       await expect(page.getByTestId('wf-night-lanes').getByTestId('wf-glance-lane')).toHaveCount(1);
       await page.getByTestId('wf-lane-more').click();

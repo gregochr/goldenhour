@@ -1,5 +1,8 @@
 # This week: the answer first, each thing said once (plan)
 
+> **Amended 2026-12-31** (`yellow-warnings-below-cards-plan.md`): only Amber and Red warning lanes stay first in the day;
+> a Yellow warning leads the day block under the cards.
+
 Owner's brief of 2026-12-30 (`this-week-handoff`). A first-time reader could not find tomorrow's forecast: it was the
 eighth thing down, and snow was said six times. **No fact is removed.** Each day is reordered, what repeats is merged,
 what is left is capped, and the warning is said once. No feature flag, no role gating, for every reader.

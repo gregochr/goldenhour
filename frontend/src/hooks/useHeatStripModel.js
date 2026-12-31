@@ -81,7 +81,8 @@ function useCardGrounds({
  * @returns {object} the framing ({@code framed}, {@code scopeNames}, {@code beyond}, {@code fitTo},
  *          {@code frameAspect}), the grid ({@code movers}, {@code matrix}, {@code anySky}), the lanes
  *          ({@code glanceLanes}, {@code watched}, {@code decoratedLanes}, {@code lanesDrawn}),
- *          the warnings ({@code cardWarnings}, {@code warningLanes}), the folds ({@code quietDates}), and the per-card
+ *          the warnings ({@code cardWarnings}, {@code warningLanes}: {@code above} and {@code below} the cards),
+ *          the folds ({@code quietDates}), and the per-card
  *          facts ({@code derived}, {@code unscored}, {@code stoodInFrame}, {@code plateHatched}, {@code unratedFor})
  */
 export function useHeatStripModel({

@@ -7,6 +7,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import WindowGlanceLanes from '../components/WindowGlanceLanes.jsx';
 import WindowWarningLanes from '../components/WindowWarningLanes.jsx';
 import { ATTRIBUTION, METOFFICE_URL, warning } from './warningsFixture.js';
 
@@ -217,5 +218,65 @@ describe('warning lanes on the phone', () => {
   it('shows the stale line in a day cell that has nothing else', () => {
     lanes({ date: '2026-10-27', footer: footer({ showAttribution: false, stale: true }) });
     expect(screen.getByTestId('warning-stale')).toBeInTheDocument();
+  });
+});
+
+describe('warning lanes and the credit under the cards', () => {
+  it('prints only the stale line when a lane under the cards carries the credit', () => {
+    lanes({ footer: footer({ showAttribution: false, stale: true }), creditElsewhere: true });
+    expect(screen.getByTestId('warning-stale')).toBeInTheDocument();
+    expect(screen.queryByTestId('warning-attribution')).toBeNull();
+  });
+
+  it('leads the day block with the Yellow lane, then the watched date, then the topic', () => {
+    const yellow = wLane({ startCol: 1, endCol: 1, dates: ['2026-10-24'], warning: warning({ warningId: 'y', level: 'YELLOW' }) });
+    render(<WindowGlanceLanes
+      lanes={[{
+        key: 'tide', type: 'SPRING_TIDE', name: 'Spring tide', colour: '#000', startCol: 1, endCol: 1,
+        dates: ['2026-10-24'], startsBefore: false, endsAfter: false,
+      }]}
+      watchedLanes={[{
+        key: 'w', name: 'Meteors', kind: 'static', date: '2026-10-24', dates: ['2026-10-24'], startCol: 1, endCol: 1,
+      }]}
+      columns={['2026-10-24', '2026-10-25']}
+      warningLanes={[yellow]}
+      warningFooter={footer()}
+      onTap={() => {}}
+      canTap={() => null}
+    />);
+    const items = [...screen.getByTestId('wf-glance-lanes').children];
+    expect(items.map((li) => li.textContent.match(/Yellow|Meteors|Spring tide/)?.[0]))
+      .toEqual(['Yellow', 'Meteors', 'Spring tide']);
+    expect(items.map((li) => li.dataset.besideWarning)).toEqual([undefined, undefined, undefined]);
+    expect(within(items[0]).getByTestId('wf-warning-lane-credit')).toBeInTheDocument();
+  });
+
+  it('marks a lane sharing the warning\'s row, so it keeps its own height', () => {
+    render(<WindowGlanceLanes
+      lanes={[{
+        key: 'tide', type: 'SPRING_TIDE', name: 'Spring tide', colour: '#000', startCol: 2, endCol: 2,
+        dates: ['2026-10-25'], startsBefore: false, endsAfter: false,
+      }]}
+      columns={['2026-10-24', '2026-10-25']}
+      warningLanes={[wLane({ startCol: 1, endCol: 1, dates: ['2026-10-24'] })]}
+      onTap={() => {}}
+      canTap={() => null}
+    />);
+    const items = [...screen.getByTestId('wf-glance-lanes').children];
+    expect(items.map((li) => li.dataset.besideWarning)).toEqual([undefined, 'true']);
+    expect(screen.queryByTestId('wf-warning-lane-credit')).toBeNull();
+  });
+
+  it('marks a watched lane sharing the warning\'s row too', () => {
+    render(<WindowGlanceLanes
+      lanes={[]}
+      watchedLanes={[{
+        key: 'w', name: 'Meteors', kind: 'static', date: '2026-10-25', dates: ['2026-10-25'], startCol: 2, endCol: 2,
+      }]}
+      columns={['2026-10-24', '2026-10-25']}
+      warningLanes={[wLane({ startCol: 1, endCol: 1, dates: ['2026-10-24'] })]}
+      onTap={() => {}}
+    />);
+    expect(screen.getByTestId('wf-watched-lane-item')).toHaveAttribute('data-beside-warning', 'true');
   });
 });
