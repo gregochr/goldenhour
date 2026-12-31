@@ -4,7 +4,7 @@ import PostcodeCapture from '../auth/PostcodeCapture.jsx';
 import InterestsFields from '../interests/InterestsFields.jsx';
 import useFirstVisitWrites from '../../hooks/useFirstVisitWrites.js';
 import { markPostcodePromptDismissed } from '../../api/settingsApi.js';
-import { DEFAULT_INTERESTS, sameInterests } from '../../utils/interests.js';
+import { DEFAULT_INTERESTS } from '../../utils/interests.js';
 
 /**
  * The home step: the account exists and is signed in, and the postcode is optional. It also asks what the reader
@@ -12,8 +12,12 @@ import { DEFAULT_INTERESTS, sameInterests } from '../../utils/interests.js';
  * with none looked up, the postcode question's dismissal). The handlers must go on returning their promises:
  * {@code PostcodeCapture} holds its buttons until they settle.
  */
-export default function HomeStep({ interests, onInterestsChange, onSaved, onSkip }) {
-  const save = useFirstVisitWrites({ interests, dismissPostcode: markPostcodePromptDismissed });
+export default function HomeStep({
+  interests, onInterestsChange, savedState, onSaved, onSkip,
+}) {
+  const { save, dirty } = useFirstVisitWrites({
+    interests, opened: DEFAULT_INTERESTS, savedState, dismissPostcode: markPostcodePromptDismissed,
+  });
   return (
     <div className="card" data-testid="home-step">
       <PostcodeCapture
@@ -23,7 +27,7 @@ export default function HomeStep({ interests, onInterestsChange, onSaved, onSkip
         secondaryLabel="Skip for now"
         commit={async (result) => { await save(result); await onSaved(); }}
         onSkip={onSkip}
-        extraDirty={!sameInterests(interests, DEFAULT_INTERESTS)}
+        extraDirty={dirty}
         extra={(writing) => (
           <div>
             <InterestsFields value={interests} onChange={onInterestsChange} busy={writing} testIdPrefix="home" />
@@ -46,6 +50,8 @@ HomeStep.propTypes = {
     darkSkyNights: PropTypes.bool.isRequired,
   }).isRequired,
   onInterestsChange: PropTypes.func.isRequired,
+  /** The last saved pair (or null) and its setter, held by the page so it survives Back. */
+  savedState: PropTypes.array,
   onSaved: PropTypes.func.isRequired,
   onSkip: PropTypes.func.isRequired,
 };

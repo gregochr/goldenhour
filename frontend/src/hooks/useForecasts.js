@@ -10,15 +10,26 @@ import { compareText } from '../utils/compareText.js';
 /** Stale-while-revalidate window for the cached forecast payload — matches the briefing cache. */
 const FORECASTS_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
-/** The walk from the drive point and the other places to park (parking-spots-plan), as the roster carries them. */
-function parkingFields(l) {
-  return { drivePointWalkMinutes: l.drivePointWalkMinutes ?? null, parkingSpots: l.parkingSpots ?? [] };
+/** The defaults for where the drive is measured to and the other places to park, as a served row may lack them. */
+function driveFields(l) {
+  return {
+    drivePointName: l.drivePointName ?? null,
+    drivePointLat: l.drivePointLat ?? null,
+    drivePointLon: l.drivePointLon ?? null,
+    drivePointWalkMinutes: l.drivePointWalkMinutes ?? null,
+    parkingSpots: l.parkingSpots ?? [],
+    driveTargetChangedAt: l.driveTargetChangedAt ?? null,
+  };
 }
 
 /**
  * Shapes the two raw API payloads into the per-location view model the map and the Plan tab's
  * location-derived enrichments consume. Pure, so it runs identically on the live fetch and when
  * hydrating synchronously from the instant-paint cache.
+ *
+ * <p>A served row is carried whole, so a field added to {@code LocationDto} reaches its reader without
+ * a change here. Only what the client derives ({@code forecastsByDate}, {@code regionName}) or defaults
+ * is written over it.
  *
  * <p>There is no {@code outcomes} on a location any more (outcome-rating-plan.md §4 #7): the old
  * {@code GET /api/outcome/all} fed no reader since the outcome UI died (2026-02-27), and the
@@ -37,26 +48,16 @@ function buildLocations(forecasts, locationMeta) {
   return locationMeta
     .filter((l) => l.enabled !== false)
     .map((l) => ({
-      id: l.id,
-      name: l.name,
-      lat: l.lat,
-      lon: l.lon,
+      ...l,
       forecastsByDate: forecastByName[l.name]?.forecastsByDate ?? new Map(),
       locationType: l.locationType ?? [],
       tideType: l.tideType ?? [],
       solarEventType: l.solarEventType ?? ['SUNRISE', 'SUNSET'],
       bortleClass: l.bortleClass ?? null,
       regionName: l.region?.name ?? null,
-      // The place's served sub-region (sub-regions-plan S5a): a role-free fact the Map's picks chrome counts.
       subRegionId: l.subRegionId ?? null,
       subRegionName: l.subRegionName ?? null,
-      // Where the drive is measured to when that is not the pin, and when that point last moved: the away reach map
-      // names it and tells an unroutable place from one not measured yet, and "go" navigates to it.
-      drivePointName: l.drivePointName ?? null,
-      drivePointLat: l.drivePointLat ?? null,
-      drivePointLon: l.drivePointLon ?? null,
-      ...parkingFields(l),
-      driveTargetChangedAt: l.driveTargetChangedAt ?? null,
+      ...driveFields(l),
     }));
 }
 

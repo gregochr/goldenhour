@@ -20,8 +20,6 @@ import com.gregochr.goldenhour.model.Confidence;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.BluebellLocationMetrics;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.BluebellMetrics;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.LocationEntry;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.RegionGroup;
 import com.gregochr.goldenhour.model.ForecastEvaluationDto;
@@ -202,16 +200,8 @@ class LitePickShaperTest {
     }
 
     private static HotTopic bluebellTopic() {
-        ExpandedHotTopicDetail detail = new ExpandedHotTopicDetail(List.of(
-                new RegionGroup("North East", null, null, null, List.of(
-                        new LocationEntry(PICKED, "Woodland", "Best",
-                                new BluebellLocationMetrics(5, "WOODLAND", "Carpet in bloom"), null))),
-                new RegionGroup("Elsewhere", null, null, null, List.of(
-                        new LocationEntry(UNPICKED, "Open fell", "Best",
-                                new BluebellLocationMetrics(4, "OPEN_FELL", "Good light"), null)))),
-                new BluebellMetrics(5, "Excellent", 2), null);
         return new HotTopic("BLUEBELL", "Bluebell conditions", "Carpet in bloom today", DAY, 1, "BLUEBELL",
-                List.of("North East"), "description", detail)
+                List.of("North East"), "description", null)
                 .withScience(List.of(HotTopicFact.metric("conditions", "5/5 · excellent"),
                         new HotTopicFact(null, "2 sites scoring 4+/5", null, false, true)), "note")
                 .withGlance(new GlanceLine("5/5 · excellent", null, false, "5/5 · excellent"));
@@ -583,31 +573,11 @@ class LitePickShaperTest {
     // ------------------------------------------------------------------ hot topics
 
     @Test
-    @DisplayName("Hot topics: an unpicked place loses its bluebell metrics and Best badge; a picked one keeps both")
-    void hotTopics_stripBluebellRatingsPerLocation() {
-        DailyBriefingResponse shaped = shaper.shapeBriefing(
-                briefing(List.of(), List.of(), null, List.of(bluebellTopic())), scopeOfPicked());
-
-        List<RegionGroup> groups = shaped.hotTopics().get(0).expandedDetail().regionGroups();
-        LocationEntry picked = groups.get(0).locations().get(0);
-        LocationEntry unpicked = groups.get(1).locations().get(0);
-        assertThat(picked.bluebellLocationMetrics().score()).isEqualTo(5);
-        assertThat(picked.badge()).isEqualTo("Best");
-        assertThat(unpicked.locationName()).isEqualTo(UNPICKED);
-        assertThat(unpicked.locationType()).isEqualTo("Open fell");
-        assertThat(unpicked.bluebellLocationMetrics()).isNull();
-        assertThat(unpicked.badge()).isNull();
-    }
-
-    @Test
     @DisplayName("Hot topics: the bluebell topic's best score, label, facts, glance chip and summary go; labels stay")
     void hotTopics_stripTheBluebellAggregates() {
         HotTopic topic = shaper.shapeBriefing(briefing(List.of(), List.of(), null, List.of(bluebellTopic())),
                 scopeOfPicked()).hotTopics().get(0);
 
-        assertThat(topic.expandedDetail().bluebellMetrics().bestScore()).isNull();
-        assertThat(topic.expandedDetail().bluebellMetrics().qualityLabel()).isNull();
-        assertThat(topic.expandedDetail().bluebellMetrics().scoringLocationCount()).isEqualTo(2);
         assertThat(topic.facts()).isNull();
         assertThat(topic.glance().value()).isNull();
         assertThat(topic.glance().inFamily()).isNull();
@@ -628,34 +598,6 @@ class LitePickShaperTest {
                 PickScope.nothing()).hotTopics().get(0);
 
         assertThat(shaped).isEqualTo(aurora);
-    }
-
-    @Test
-    @DisplayName("Hot topics: a gated entry follows the allowed ones, by name, and 'Best' goes unless all are allowed")
-    void hotTopics_orderGatedEntriesAfterAllowedAndDropBestUnlessAllAllowed() {
-        ExpandedHotTopicDetail detail = new ExpandedHotTopicDetail(List.of(
-                new RegionGroup("Mixed", null, null, null, List.of(
-                        new LocationEntry("Zeta", "Woodland", "Best",
-                                new BluebellLocationMetrics(5, "WOODLAND", "z"), null),
-                        new LocationEntry(PICKED, "Woodland", null,
-                                new BluebellLocationMetrics(4, "WOODLAND", "p"), null),
-                        new LocationEntry("Alpha", "Woodland", null,
-                                new BluebellLocationMetrics(3, "WOODLAND", "a"), null))),
-                new RegionGroup("Allowed", null, null, null, List.of(
-                        new LocationEntry(PICKED, "Woodland", "Best",
-                                new BluebellLocationMetrics(5, "WOODLAND", "p"), null)))),
-                new BluebellMetrics(5, "Excellent", 4), null);
-        HotTopic topic = new HotTopic("BLUEBELL", "Bluebell conditions", "x today", DAY, 1, "BLUEBELL",
-                List.of(), "d", detail);
-
-        List<RegionGroup> groups = shaper.shapeBriefing(briefing(List.of(), List.of(), null, List.of(topic)),
-                scopeOfPicked()).hotTopics().get(0).expandedDetail().regionGroups();
-
-        assertThat(groups.get(0).locations()).extracting(LocationEntry::locationName)
-                .containsExactly(PICKED, "Alpha", "Zeta");
-        assertThat(groups.get(0).locations()).extracting(LocationEntry::badge).containsOnlyNulls();
-        assertThat(groups.get(1).locations().get(0).badge()).as("every entry allowed: Best stays")
-                .isEqualTo("Best");
     }
 
     @Test
@@ -998,36 +940,13 @@ class LitePickShaperTest {
                         "eventType", "eventTime", "locationNames", "eveningWindow", "morningWindow", "note",
                         "tideRun", "surgeRun", "rarityNote", "safetyNote", "showerName", "liteDetail")));
         assertThat(names(ExpandedHotTopicDetail.class)).containsExactlyInAnyOrderElementsOf(
-                Set.of("regionGroups", "bluebellMetrics", "tideMetrics"));
+                Set.of("regionGroups", "tideMetrics"));
         assertThat(names(RegionGroup.class)).containsExactlyInAnyOrderElementsOf(
-                Set.of("regionName", "glossHeadline", "glossDetail", "verdict", "locations"));
+                Set.of("regionName", "verdict", "locations"));
         assertThat(names(LocationEntry.class)).containsExactlyInAnyOrderElementsOf(
-                Set.of("locationName", "locationType", "badge", "bluebellLocationMetrics",
-                        "tideLocationMetrics"));
-        assertThat(names(BluebellMetrics.class)).containsExactlyInAnyOrderElementsOf(
-                Set.of("bestScore", "qualityLabel", "scoringLocationCount"));
-        assertThat(names(BluebellLocationMetrics.class)).containsExactlyInAnyOrderElementsOf(
-                Set.of("score", "exposure", "summary"));
+                Set.of("locationName", "locationType", "tideLocationMetrics"));
         assertThat(names(GlanceLine.class)).containsExactlyInAnyOrderElementsOf(
                 Set.of("value", "badge", "weather", "inFamily"));
-    }
-
-    @Test
-    @DisplayName("Completeness: the bluebell entry and metrics strippers clear exactly the rating components")
-    void completeness_bluebellRecords() {
-        LocationEntry entry = new LocationEntry("Place", "Woodland", "Best",
-                new BluebellLocationMetrics(5, "WOODLAND", "s"), new ExpandedHotTopicDetail.TideLocationMetrics("p"));
-        LocationEntry stripped = entry.withoutBluebellRating();
-        assertThat(stripped.badge()).isNull();
-        assertThat(stripped.bluebellLocationMetrics()).isNull();
-        assertThat(stripped.locationName()).isEqualTo("Place");
-        assertThat(stripped.locationType()).isEqualTo("Woodland");
-        assertThat(stripped.tideLocationMetrics()).isEqualTo(entry.tideLocationMetrics());
-
-        BluebellMetrics metrics = new BluebellMetrics(5, "Excellent", 3).withoutScore();
-        assertThat(metrics.bestScore()).isNull();
-        assertThat(metrics.qualityLabel()).isNull();
-        assertThat(metrics.scoringLocationCount()).isEqualTo(3);
     }
 
     // ------------------------------------------------------------------ reflective fixtures

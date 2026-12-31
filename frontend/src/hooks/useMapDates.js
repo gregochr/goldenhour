@@ -21,7 +21,7 @@ export function useMapDates({ heat, forecastDates, pastSolarWindows, eventType, 
    */
   const mapTodayStr = ukDateStr();
 
-    /**
+  /**
    * "Does the EV list have a row for this window" — the one predicate every per-window rating read
    * in {@code useMapRatings} is gated on (`utils/mapEvents.js`'s `solarRowPredicate`, which is the SAME rule
    * {@code buildMapEvents} applies when it decides whether to emit the row at all, rather than a

@@ -1054,20 +1054,19 @@ describe('MapView heat — the modes it stands down for', () => {
     expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('This event is not scored yet');
   });
 
-  it('paints the live night from the LIVE aurora stars, and leaves an unrated location out', async () => {
+  it('paints the live night from the stored stars, the live ones only where nothing is stored', async () => {
     auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
     getAuroraLocations.mockResolvedValue([
       { location: { name: SPOTS[0].name }, stars: 4 },
       { location: { name: SPOTS[2].name }, stars: 2 },
     ]);
-    // A STORED result for the same night that says something different: on the night in progress
-    // the live-night rule (plan D1) reads the live source, so this must not reach the field.
+    // A STORED result for the same night that says something different wins over the live one.
     getAuroraForecastResults.mockResolvedValue([{ locationName: SPOTS[0].name, stars: 1 }]);
     await renderMap({ heat: heatProp(), autoEventType: 'AURORA' });
     await waitFor(() => expect(heatLayerProps.last.points).toHaveLength(2));
     // Tynemouth has no aurora rating: ABSENT, never a 1-star placeholder.
     expect(heatLayerProps.last.points.map((p) => [p.name, p.r[0]]).sort()).toEqual(
-      [[SPOTS[0].name, 4], [SPOTS[2].name, 2]].sort(),
+      [[SPOTS[0].name, 1], [SPOTS[2].name, 2]].sort(),
     );
   });
 
@@ -3414,13 +3413,11 @@ describe('MapView heat — the key slot while an astro night\'s own request fail
   const slot = () => screen.getByTestId('wf-map-heat-unscored');
 
   it('says the night could not load — never "not scored" — while its own request fails and is asked again', async () => {
-    const unscored = readyNights([night(TODAY, { darkSky: darkSkyBlock({ scored: false }) })]);
-    await renderMap({ heat: heatProp(), autoEventType: 'ASTRO', nights: unscored });
-    // The night's own request, and nothing else: the served night has no scores, so no preview.
-    expect(requests).toHaveLength(1);
-    expect(slot()).not.toHaveTextContent('Couldn’t load');
+    await renderMap({ heat: heatProp(), autoEventType: 'ASTRO', nights: readyNights([night(TODAY)]) });
+    expect(screen.queryByText(/Couldn’t load/)).toBeNull();
 
-    await land(() => requests[0].reject(new Error('astro conditions down')));
+    // The night's own request and the scored night's preview both fail.
+    await land(() => requests.forEach((r) => r.reject(new Error('astro conditions down'))));
     expect(slot()).toHaveTextContent('Couldn’t load — trying again');
     expect(slot()).not.toHaveTextContent('not scored');
   });

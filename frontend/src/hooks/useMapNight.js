@@ -4,6 +4,7 @@ import { useAuroraViewline } from './useAuroraViewline.js';
 import {
   useNightAnswers, useNightPreviewRuns, useNightScores, ALERT_WORTHY_LEVELS,
 } from './useNightAnswers.js';
+import { mergeAuroraRows, rankedAstroPreview } from '../utils/nightCard.js';
 import { isLiteAlertShown } from '../utils/auroraLiteAlert.js';
 import { resolveRunningNight } from '../utils/mapDates.js';
 import { auroraTabOffered } from '../utils/auroraTab.js';
@@ -114,16 +115,20 @@ export function useMapNight({
  *   auroraPreviewDates: string[]}} args
  */
 export function useMapNightPreview({
-  night, eventType, nightDate, astroPreviewDates, auroraPreviewDates,
+  night, eventType, nightDate, astroPreviewDates, auroraPreviewDates, servedNights = null,
 }) {
   const { storedAuroraAnswer, astroAnswer } = night;
   // The window control's multi-night preview (date → that night's served rows), and the rows each night
   // reader draws from it and from its own answer: `hooks/useNightAnswers.js`.
-  const { astroConditionsByDate, auroraResultsByDate } = useNightPreviewRuns({
+  const { astroConditionsByDate: astroPreview, auroraResultsByDate } = useNightPreviewRuns({
     astroPreviewDates, auroraPreviewDates,
   });
+  const astroConditionsByDate = useMemo(
+    () => rankedAstroPreview(astroPreview, servedNights), [astroPreview, servedNights],
+  );
+  const onScreen = servedNights?.find((n) => n.date === nightDate) ?? null;
   const { storedAuroraResults, astroScores } = useNightScores({
-    eventType, nightDate, storedAuroraAnswer, astroAnswer, astroConditionsByDate, auroraResultsByDate,
+    eventType, nightDate, storedAuroraAnswer, astroAnswer, astroConditionsByDate, auroraResultsByDate, night: onScreen,
   });
   return {
     astroConditionsByDate, auroraResultsByDate, storedAuroraResults, astroScores,
@@ -131,9 +136,8 @@ export function useMapNightPreview({
 }
 
 /**
- * The aurora rows each night reader draws: the preview's stored runs, plus the night in progress's own where a real
- * alert stands and the preview holds none for it (a night whose scoring has not stored anything yet, so its field is
- * the live scores).
+ * The aurora rows each night reader draws: the preview's stored runs, and for the night in progress under a real
+ * alert each place's stored rating, else its live one (a place the stored run missed still counts).
  *
  * @param {{night: object, role: string, auroraResultsByDate: Map<string, object[]>}} args
  * @returns {{realAlert: boolean, auroraNightRows: Map<string, object[]>}}
@@ -142,13 +146,19 @@ export function useMapLiveNight({ night, role, auroraResultsByDate }) {
   const { auroraStatus, auroraNight, auroraScores, storedAuroraAnswer } = night;
   const realAlert = auroraTabOffered(auroraStatus, role);
   const auroraNightRows = useMemo(() => {
-    // An answer with no rows is no answer: the live scores still stand in for it.
-    if (!realAlert || auroraResultsByDate.get(auroraNight)?.length > 0) return auroraResultsByDate;
-    const stored = storedAuroraAnswer?.night === auroraNight ? Object.values(storedAuroraAnswer.byName) : [];
-    const extra = stored.length > 0 ? stored : Object.values(auroraScores).map((score) => ({
+    if (!realAlert) return auroraResultsByDate;
+    // One merge per place, stored first then live, as the field and the labels read them. The stored rows are the
+    // preview's, else the selected night's own answer.
+    const preview = auroraResultsByDate.get(auroraNight) ?? [];
+    const answered = storedAuroraAnswer?.night === auroraNight ? Object.values(storedAuroraAnswer.byName) : [];
+    const stored = preview.length > 0 ? preview : answered;
+    const byName = (rows) => Object.fromEntries(rows.map((row) => [row.locationName, row]));
+    const live = byName(Object.values(auroraScores).map((score) => ({
       locationName: score?.location?.name, stars: score?.stars, nightStart: null,
-    }));
-    return extra.length > 0 ? new Map([...auroraResultsByDate, [auroraNight, extra]]) : auroraResultsByDate;
+    })));
+    const merged = Object.values(mergeAuroraRows(byName(stored), live, true));
+    const unchanged = merged.length === preview.length && merged.every((row) => preview.includes(row));
+    return merged.length === 0 || unchanged ? auroraResultsByDate : new Map([...auroraResultsByDate, [auroraNight, merged]]);
   }, [realAlert, auroraNight, auroraScores, storedAuroraAnswer, auroraResultsByDate]);
   return { realAlert, auroraNightRows };
 }

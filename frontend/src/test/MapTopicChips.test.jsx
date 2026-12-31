@@ -8,9 +8,9 @@ const TIDE = {
   type: 'KING_TIDE', name: 'King tide', colour: '#6CC3E0',
   where: '66 coastal', label: 'King tide, 66 coastal places', wholeSky: false, bigSeas: false,
 };
-const AURORA = {
-  type: 'AURORA', name: 'Aurora', colour: '#8E86D6',
-  where: 'sky-wide', label: 'Aurora, sky-wide', wholeSky: true, bigSeas: false,
+const NLC = {
+  type: 'NLC', name: 'NLC', colour: '#8E86D6',
+  where: 'sky-wide', label: 'NLC, sky-wide', wholeSky: true, bigSeas: false,
 };
 const SEAS = {
   type: 'BIG_SEAS', name: 'Big seas', colour: '#92D6EC',
@@ -20,39 +20,39 @@ const SEAS = {
 function renderChips(props = {}) {
   const onToggle = vi.fn();
   const utils = render(
-    <MapTopicChips chips={[SEAS, TIDE, AURORA]} selectedTypes={[]} onToggle={onToggle} {...props} />,
+    <MapTopicChips chips={[SEAS, TIDE, NLC]} selectedTypes={[]} onToggle={onToggle} {...props} />,
   );
   return { onToggle, ...utils };
 }
 
 describe('MapTopicChips: the toggle', () => {
   it('renders one toggle button per chip in a labelled group, with the state in aria-pressed, several on at once', () => {
-    renderChips({ selectedTypes: ['KING_TIDE', 'AURORA'] });
+    renderChips({ selectedTypes: ['KING_TIDE', 'NLC'] });
     const group = screen.getByRole('group', { name: 'Hot topics on this window' });
     expect(group).toBe(screen.getByTestId('wf-topics'));
     expect(screen.getByRole('button', { name: 'King tide, 66 coastal places' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Aurora, sky-wide' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'NLC, sky-wide' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Big seas, 4 structures' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('keeps the accessible name the same whether pressed or not (aria-pressed carries the state)', () => {
     const { rerender, onToggle } = renderChips({ selectedTypes: [] });
     const before = screen.getByTestId('wf-topic-chip-KING_TIDE').getAttribute('aria-label');
-    rerender(<MapTopicChips chips={[SEAS, TIDE, AURORA]} selectedTypes={['KING_TIDE']} onToggle={onToggle} />);
+    rerender(<MapTopicChips chips={[SEAS, TIDE, NLC]} selectedTypes={['KING_TIDE']} onToggle={onToggle} />);
     expect(screen.getByTestId('wf-topic-chip-KING_TIDE').getAttribute('aria-label')).toBe(before);
   });
 
   it('calls onToggle with the chip\'s type on press', () => {
     const { onToggle } = renderChips();
-    fireEvent.click(screen.getByTestId('wf-topic-chip-AURORA'));
-    expect(onToggle).toHaveBeenCalledWith('AURORA');
+    fireEvent.click(screen.getByTestId('wf-topic-chip-NLC'));
+    expect(onToggle).toHaveBeenCalledWith('NLC');
   });
 
   it('draws each chip\'s own line icon, decorative, and Big seas\' breaking wave', () => {
     renderChips();
     expect(screen.getByTestId('wf-topic-chip-BIG_SEAS').querySelector('[data-icon="BIG_SEAS"]')).not.toBeNull();
     expect(screen.getByTestId('wf-topic-chip-KING_TIDE').querySelector('[data-icon="KING_TIDE"]')).not.toBeNull();
-    expect(screen.getByTestId('wf-topic-chip-AURORA').querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByTestId('wf-topic-chip-NLC').querySelector('svg').getAttribute('aria-hidden')).toBe('true');
   });
 
   it('carries no topic colour and no count: the topic is told apart by its icon', () => {
@@ -140,19 +140,19 @@ describe('MapTopicChips: a LITE reader\'s locked tide chip', () => {
 
 describe('MapTopicSkyLines: the whole-sky lines', () => {
   it('prints one line per chip, in order, with the full text; not a live region', () => {
-    const meteor = { ...AURORA, type: 'METEOR', name: 'Meteors', label: 'Meteors, sky-wide' };
-    render(<MapTopicSkyLines chips={[AURORA, meteor]} />);
+    const meteor = { ...NLC, type: 'METEOR', name: 'Meteors', label: 'Meteors, sky-wide' };
+    render(<MapTopicSkyLines chips={[NLC, meteor]} />);
     const lines = screen.getAllByTestId('wf-topic-skywide');
     expect(lines).toHaveLength(2);
-    expect(lines[0].textContent).toContain('Aurora possible · sky-wide — every location in range sees it or none does');
+    expect(lines[0].textContent).toContain('NLC · sky-wide — every location in range sees it or none does');
     expect(lines[1].textContent).toContain('Meteors · sky-wide — every location in range sees it or none does');
     expect(lines[0]).not.toHaveAttribute('role');
     expect(lines[0]).not.toHaveAttribute('aria-live');
   });
 
   it('prints the short form for the phone, and nothing at all for no chips', () => {
-    const { rerender, container } = render(<MapTopicSkyLines chips={[AURORA]} short />);
-    expect(screen.getByTestId('wf-topic-skywide').textContent).toContain('Aurora possible · sky-wide');
+    const { rerender, container } = render(<MapTopicSkyLines chips={[NLC]} short />);
+    expect(screen.getByTestId('wf-topic-skywide').textContent).toContain('NLC · sky-wide');
     expect(screen.getByTestId('wf-topic-skywide').textContent).not.toContain('every location');
     rerender(<MapTopicSkyLines chips={[]} />);
     expect(container).toBeEmptyDOMElement();
@@ -165,7 +165,7 @@ describe('MapTopicChips: focus when the focused chip unmounts', () => {
     const tide = screen.getByTestId('wf-topic-chip-KING_TIDE');
     tide.focus();
     expect(document.activeElement).toBe(tide);
-    rerender(<MapTopicChips chips={[SEAS, AURORA]} selectedTypes={[]} onToggle={onToggle} />);
+    rerender(<MapTopicChips chips={[SEAS, NLC]} selectedTypes={[]} onToggle={onToggle} />);
     expect(screen.queryByTestId('wf-topic-chip-KING_TIDE')).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('wf-topics'));
   });
@@ -173,7 +173,7 @@ describe('MapTopicChips: focus when the focused chip unmounts', () => {
   it('parks in the column too', () => {
     const { rerender, onToggle } = renderChips({ layout: 'column' });
     screen.getByTestId('wf-topic-chip-KING_TIDE').focus();
-    rerender(<MapTopicChips chips={[SEAS, AURORA]} selectedTypes={[]} onToggle={onToggle} layout="column" />);
+    rerender(<MapTopicChips chips={[SEAS, NLC]} selectedTypes={[]} onToggle={onToggle} layout="column" />);
     expect(document.activeElement).toBe(screen.getByTestId('wf-topics-column'));
   });
 
@@ -183,14 +183,14 @@ describe('MapTopicChips: focus when the focused chip unmounts', () => {
     tide.focus();
     // What Chromium does on removing the focused element: blur first, the node still in the document.
     fireEvent.blur(tide);
-    rerender(<MapTopicChips chips={[SEAS, AURORA]} selectedTypes={[]} onToggle={onToggle} />);
+    rerender(<MapTopicChips chips={[SEAS, NLC]} selectedTypes={[]} onToggle={onToggle} />);
     expect(document.activeElement).toBe(screen.getByTestId('wf-topics'));
   });
 
   it('falls back to fallbackFocus when the chips drop to none and the whole row goes away', () => {
     const fallbackFocus = vi.fn();
     const { rerender, onToggle } = renderChips({ fallbackFocus });
-    screen.getByTestId('wf-topic-chip-AURORA').focus();
+    screen.getByTestId('wf-topic-chip-NLC').focus();
     rerender(<MapTopicChips chips={[]} selectedTypes={[]} onToggle={onToggle} fallbackFocus={fallbackFocus} />);
     expect(fallbackFocus).toHaveBeenCalledTimes(1);
   });
@@ -198,10 +198,10 @@ describe('MapTopicChips: focus when the focused chip unmounts', () => {
   it('leaves focus alone when an UNFOCUSED chip unmounts', () => {
     const fallbackFocus = vi.fn();
     const { rerender, onToggle } = renderChips({ fallbackFocus });
-    const aurora = screen.getByTestId('wf-topic-chip-AURORA');
+    const aurora = screen.getByTestId('wf-topic-chip-NLC');
     aurora.focus();
-    rerender(<MapTopicChips chips={[SEAS, AURORA]} selectedTypes={[]} onToggle={onToggle} fallbackFocus={fallbackFocus} />);
-    expect(document.activeElement).toBe(screen.getByTestId('wf-topic-chip-AURORA'));
+    rerender(<MapTopicChips chips={[SEAS, NLC]} selectedTypes={[]} onToggle={onToggle} fallbackFocus={fallbackFocus} />);
+    expect(document.activeElement).toBe(screen.getByTestId('wf-topic-chip-NLC'));
     expect(fallbackFocus).not.toHaveBeenCalled();
   });
 
@@ -212,7 +212,7 @@ describe('MapTopicChips: focus when the focused chip unmounts', () => {
     const elsewhere = document.createElement('button');
     document.body.appendChild(elsewhere);
     elsewhere.focus();
-    rerender(<MapTopicChips chips={[SEAS, AURORA]} selectedTypes={[]} onToggle={onToggle} />);
+    rerender(<MapTopicChips chips={[SEAS, NLC]} selectedTypes={[]} onToggle={onToggle} />);
     expect(document.activeElement).toBe(elsewhere);
     elsewhere.remove();
   });
@@ -243,7 +243,7 @@ describe('MapTopicChips: the visible text satisfies WCAG 2.5.3 (label in name)',
   });
 
   it("passes axe's own label-content-name-mismatch check for every chip shape", async () => {
-    renderChips({ chips: [SPRING, TIDE, AURORA, SEAS] });
+    renderChips({ chips: [SPRING, TIDE, NLC, SEAS] });
     const buttons = screen.getAllByRole('button');
     for (const button of buttons) {
       expect(await labelInNameResult(button)).toEqual({ violations: 0, passes: 1, incomplete: 0 });

@@ -10,7 +10,6 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.Confidence;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
 import com.gregochr.goldenhour.model.GlanceLine;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
@@ -51,7 +50,7 @@ class LitePickSentinelTest {
     private static final long UNPICKED_ID = 8L;
 
     private static final List<String> UNPICKED_MARKERS = List.of("U_FLAG", "U_SUMMARY",
-            "U_HEADLINE", "U_BEST_SUMMARY", "U_FACT", "U_GLANCE", "U_LOC_SUMMARY", "U_QUALITY", "U_UNREG",
+            "U_HEADLINE", "U_BEST_SUMMARY", "U_FACT", "U_GLANCE", "U_UNREG",
             "3.14159", "0.27182");
 
     private final JsonMapper mapper = JsonMapper.builder().build();
@@ -70,17 +69,8 @@ class LitePickSentinelTest {
     }
 
     private static HotTopic bluebell() {
-        ExpandedHotTopicDetail detail = new ExpandedHotTopicDetail(List.of(
-                new ExpandedHotTopicDetail.RegionGroup("North East", null, null, null, List.of(
-                        new ExpandedHotTopicDetail.LocationEntry("Bamburgh Castle", "Woodland", "Best",
-                                new ExpandedHotTopicDetail.BluebellLocationMetrics(5, "WOODLAND", "P_LOC_SUMMARY"),
-                                null),
-                        new ExpandedHotTopicDetail.LocationEntry("Craster", "Open fell", null,
-                                new ExpandedHotTopicDetail.BluebellLocationMetrics(4, "OPEN_FELL",
-                                        "U_LOC_SUMMARY"), null)))),
-                new ExpandedHotTopicDetail.BluebellMetrics(5, "U_QUALITY", 2), null);
         return new HotTopic("BLUEBELL", "Bluebell conditions", "U_BEST_SUMMARY today", DAY, 1, "BLUEBELL",
-                List.of("North East"), "description", detail, "SUNRISE", "06:00", null, null, null,
+                List.of("North East"), "description", null, "SUNRISE", "06:00", null, null, null,
                 List.of(HotTopicFact.metric("conditions", "U_FACT 5/5 · excellent")), "note", null, null, null,
                 null, new GlanceLine("U_GLANCE", null, false));
     }
@@ -141,7 +131,7 @@ class LitePickSentinelTest {
         for (String marker : UNPICKED_MARKERS) {
             assertThat(json).as("leaked: " + marker).doesNotContain(marker);
         }
-        assertThat(json).contains("P_FLAG").contains("P_LOC_SUMMARY");
+        assertThat(json).contains("P_FLAG");
     }
 
     // ------------------------------------------------------------------ picksBestRating and shapedLeadRegion

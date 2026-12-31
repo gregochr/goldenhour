@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.model;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.gregochr.goldenhour.config.AppConfig;
 import com.gregochr.goldenhour.entity.TargetType;
@@ -106,6 +107,33 @@ class PersistedBriefingRemovedKeysTest {
     }
 
     @Test
+    @DisplayName("a payload with a bluebell topic and its gloss loads, the retired bluebell keys dropped")
+    void persistedPayloadWithBluebellGloss_loads() throws Exception {
+        ObjectMapper mapper = new AppConfig().objectMapper();
+        ObjectNode root = (ObjectNode) mapper.readTree(mapper.writeValueAsString(briefing()));
+        ((ArrayNode) root.get("hotTopics")).add(mapper.readTree("""
+                {"type":"BLUEBELL","label":"Bluebell conditions","detail":"Misty today","date":"2026-05-01",
+                 "priority":1,"filterAction":"BLUEBELL","regions":["North East"],"description":"d",
+                 "expandedDetail":{
+                   "regionGroups":[{"regionName":"North East","glossHeadline":"Misty dawn, ideal woodland light",
+                     "glossDetail":"d","verdict":"GO","locations":[{"locationName":"Example Wood",
+                       "locationType":"Woodland","badge":"Best",
+                       "bluebellLocationMetrics":{"score":5,"exposure":"WOODLAND","summary":"Still"}}]}],
+                   "bluebellMetrics":{"bestScore":5,"qualityLabel":"Excellent","scoringLocationCount":1}}}
+                """));
+
+        DailyBriefingResponse loaded = mapper.readValue(root.toString(), DailyBriefingResponse.class);
+
+        HotTopic bluebell = loaded.hotTopics().get(1);
+        assertThat(bluebell.type()).isEqualTo("BLUEBELL");
+        ExpandedHotTopicDetail.RegionGroup group = bluebell.expandedDetail().regionGroups().get(0);
+        assertThat(group.verdict()).isEqualTo("GO");
+        assertThat(group.locations().get(0).locationName()).isEqualTo("Example Wood");
+        assertThat(mapper.writeValueAsString(loaded)).doesNotContain("glossHeadline\":\"Misty")
+                .doesNotContain("bluebellMetrics").doesNotContain("bluebellLocationMetrics");
+    }
+
+    @Test
     @DisplayName("the warning overlay never reaches the stored payload, and a payload carrying it still loads")
     void warningOverlayIsOmittedWhenNullAndTolerated() throws Exception {
         ObjectMapper mapper = new AppConfig().objectMapper();
@@ -147,7 +175,7 @@ class PersistedBriefingRemovedKeysTest {
                 false, null);
         HotTopic king = new HotTopic(
                 "KING_TIDE", "King tide", "tide aligned with sunrise", DAY, 1, null, List.of("North East"), "d",
-                new ExpandedHotTopicDetail(List.of(), null,
+                new ExpandedHotTopicDetail(List.of(),
                         new ExpandedHotTopicDetail.TideMetrics("King tide", "Full Moon", 47, 3)),
                 "SUNRISE", "06:41", null, null, null, null, null, run, null, null, null, null);
         BriefingWindow window = new BriefingWindow(null, DisplayVerdict.WORTH_IT, 4, null, null,

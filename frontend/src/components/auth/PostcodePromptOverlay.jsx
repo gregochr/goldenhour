@@ -6,7 +6,7 @@ import PostcodeCapture from './PostcodeCapture.jsx';
 import InterestsPromptCard from './InterestsPromptCard.jsx';
 import InterestsFields from '../interests/InterestsFields.jsx';
 import useFirstVisitWrites from '../../hooks/useFirstVisitWrites.js';
-import { DEFAULT_INTERESTS, sameInterests } from '../../utils/interests.js';
+import { DEFAULT_INTERESTS } from '../../utils/interests.js';
 import useBackLayer from '../../hooks/useBackLayer.js';
 import useModalPageHandover from '../../hooks/useModalPageHandover.js';
 
@@ -22,13 +22,15 @@ const HOME_COPY = {
 function HomeAndInterests({ initialInterests, onInterestsSaved, onHomeSaved, dismissPostcode, onNotNow, onDone }) {
   const [opened] = useState(initialInterests);
   const [interests, setInterests] = useState(initialInterests);
-  const save = useFirstVisitWrites({ interests, onInterestsSaved, onHomeSaved, dismissPostcode });
+  const { save, dirty } = useFirstVisitWrites({
+    interests, opened, onInterestsSaved, onHomeSaved, dismissPostcode,
+  });
   return (
     <PostcodeCapture
       {...HOME_COPY}
       commit={async (result) => { await save(result); onDone(); }}
       onSkip={onNotNow}
-      extraDirty={!sameInterests(interests, opened)}
+      extraDirty={dirty}
       extra={(writing) => (
         <div>
           <InterestsFields value={interests} onChange={setInterests} busy={writing} testIdPrefix="prompt" />

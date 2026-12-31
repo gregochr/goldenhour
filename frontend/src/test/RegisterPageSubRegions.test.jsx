@@ -179,6 +179,37 @@ describe('RegisterPage SUB_REGIONS step (S4 A2)', () => {
       expect(screen.getByTestId('sub-regions-step-picker-count')).toHaveTextContent('3 of 3 chosen');
     });
 
+    it('unticking what Save stored, after Back, can be saved', async () => {
+      const user = userEvent.setup();
+      getSubRegions.mockResolvedValue(FIRST_CHOICE);
+      SettingsApi.saveInterests.mockResolvedValue({});
+      vi.spyOn(AuthApi, 'verifyEmail').mockResolvedValue({ userId: 7, verified: true, setupToken: 'setup-tok' });
+      vi.spyOn(AuthApi, 'setPasswordForNewUser').mockResolvedValue(SESSION);
+      render(
+        <AuthProvider>
+          <RegisterPage verifyToken="tok" onBackToLogin={vi.fn()} />
+        </AuthProvider>,
+      );
+      await screen.findByTestId('set-password-form');
+      await user.type(screen.getByTestId('sp-password'), 'Abcdef1!');
+      await user.type(screen.getByTestId('sp-confirm'), 'Abcdef1!');
+      await user.click(screen.getByTestId('sp-submit'));
+      await screen.findByTestId('home-step');
+      await user.click(box('Dark-sky nights'));
+      await user.click(screen.getByTestId('home-primary'));
+      await step();
+      await user.click(screen.getByTestId('sub-regions-step-back'));
+
+      // Nothing differs from what was saved, so there is nothing to send yet.
+      expect(await screen.findByTestId('home-primary')).toBeDisabled();
+      await user.click(box('Dark-sky nights'));
+      await user.click(screen.getByTestId('home-primary'));
+      await step();
+
+      expect(SettingsApi.saveInterests).toHaveBeenCalledTimes(2);
+      expect(SettingsApi.saveInterests).toHaveBeenLastCalledWith({ nightSkyEvents: true, darkSkyNights: false });
+    });
+
     it('Back returns to HOME', async () => {
       const user = userEvent.setup();
       getSubRegions.mockResolvedValue(FIRST_CHOICE);
