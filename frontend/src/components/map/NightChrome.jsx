@@ -9,19 +9,30 @@ import { LAYER } from '../../utils/mapSequences.js';
 import { nightLabel } from '../../utils/mapEvents.js';
 import { nightLines } from '../../utils/nightCard.js';
 import { focusPill } from '../../utils/focusPill.js';
+import { MAP_PANE_SELECTOR } from '../../utils/mapForeignModal.js';
 
 const LAYER_OPTIONS = [{ id: LAYER.AURORA, label: 'Aurora' }, { id: LAYER.DARK_SKY, label: 'Dark sky' }];
 
-/** The pill as it is at the moment of the hand-off, not as it was when the control arrived. */
-const toPill = (pillRef) => focusPill(pillRef?.current);
+/**
+ * Once the commit that took the control away is done, so a pill drawn by that same commit counts: focus to the pill,
+ * else (none drawn yet) to the map pane. Focus that has moved on meanwhile is left alone.
+ */
+function handBack(pillRef, pane) {
+  queueMicrotask(() => {
+    if (document.activeElement !== document.body) return;
+    if (pillRef?.current) focusPill(pillRef.current);
+    else pane?.focus({ preventScroll: true });
+  });
+}
 
 /** Controls that can go away under focus (a note once answered, the chips as an alert ends): focus to the pill. */
 function HandsFocusToPill({ pillRef, children }) {
   const rootRef = useRef(null);
   useLayoutEffect(() => {
     const root = rootRef.current;
+    const pane = root.closest(MAP_PANE_SELECTOR);
     return () => {
-      if (root.contains(document.activeElement)) toPill(pillRef);
+      if (root.contains(document.activeElement)) handBack(pillRef, pane);
     };
   }, [pillRef]);
   return <div ref={rootRef} className="contents">{children}</div>;

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { useRef } from 'react';
+import PropTypes from 'prop-types';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import NightChrome from '../components/map/NightChrome.jsx';
 import { MapListContext } from '../context/MapListContext.jsx';
 import { auroraBlock, darkSkyBlock, night } from './nightFixtures.js';
@@ -114,22 +116,45 @@ describe('NightChrome: focus when a control goes away under it', () => {
   it.each([
     ['Show dark-sky forecast is answered', { nightEmpty: true, activeRow: null }, 'Show dark-sky forecast', { nightEmpty: false }],
     ['Try again succeeds', { status: 'failed', activeRow: null }, 'Try again', { status: 'ready' }],
-  ])('goes to the window pill when %s', (_case, before, name, after) => {
+  ])('goes to the window pill when %s', async (_case, before, name, after) => {
     const nightNav = { ...navFor(night(DATE)), ...before };
     const pillRef = pill();
     const { rerender } = render(element(nightNav, pillRef));
     screen.getByRole('button', { name }).focus();
-    rerender(element({ ...nightNav, ...after }, pillRef));
+    await act(async () => { rerender(element({ ...nightNav, ...after }, pillRef)); });
     expect(pillRef.current).toHaveFocus();
     pillRef.current.remove();
   });
 
-  it('goes to the window pill when the chips go as an alert ends', () => {
+  it('goes to the window pill when the chips go as an alert ends', async () => {
     const pillRef = pill();
     const { rerender } = render(element(navFor(night(DATE, { aurora: auroraBlock() })), pillRef));
     screen.getByRole('button', { name: 'Aurora' }).focus();
-    rerender(element(navFor(night(DATE)), pillRef));
+    await act(async () => { rerender(element(navFor(night(DATE)), pillRef)); });
     expect(pillRef.current).toHaveFocus();
     pillRef.current.remove();
+  });
+
+  /** A host like the map's: the pill is drawn only once there is a night to show, by the same commit. */
+  function Host({ empty, withPill }) {
+    const pillRef = useRef(null);
+    const nightNav = { ...navFor(night(DATE)), nightEmpty: empty, activeRow: null };
+    return (
+      <div className="wf-map-tab" tabIndex={-1} data-testid="pane">
+        {withPill && !empty && <button type="button" data-testid="pill" ref={pillRef}>pill</button>}
+        <NightChrome nightNav={nightNav} todayStr={DATE} pillRef={pillRef} />
+      </div>
+    );
+  }
+  Host.propTypes = { empty: PropTypes.bool.isRequired, withPill: PropTypes.bool.isRequired };
+
+  it.each([
+    ['a pill drawn by the same commit', true, 'pill'],
+    ['the map pane where there is no pill yet', false, 'pane'],
+  ])('goes to %s', async (_case, withPill, target) => {
+    const { rerender } = render(<Host empty withPill={withPill} />);
+    screen.getByRole('button', { name: 'Show dark-sky forecast' }).focus();
+    await act(async () => { rerender(<Host empty={false} withPill={withPill} />); });
+    expect(screen.getByTestId(target)).toHaveFocus();
   });
 });
