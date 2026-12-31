@@ -15,6 +15,7 @@ function legendProps({
     hasHome: hasHomeCoords,
     reachMeasured: mapReachMeasured,
     variant: isAuroraMode ? 'aurora' : 'solar',
+    nightSurface: isAstroMode || isAuroraMode,
     viewlineShown: night.viewlineShown,
     groundKey: !isAstroMode && !isAuroraMode && !field.windowUnscored,
     ruledOutPainted: field.stoodPoints.length > 0,

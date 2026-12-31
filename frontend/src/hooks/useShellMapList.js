@@ -2,6 +2,9 @@ import { useCallback, useMemo, useRef } from 'react';
 import useMapListDoorRef from './useMapListDoorRef.js';
 import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
 
+/** The card a request brings with it (a night's, which the briefing serves no window card for), if it is its own. */
+const ownCard = (request) => (request.card?.key === request.key ? { card: request.card } : {});
+
 /**
  * `WindowFirstShell`'s List door for the Map (`shell-app-split-plan.md` F5): the value its `MapListContext` carries.
  *
@@ -35,10 +38,12 @@ export default function useShellMapList({
     if (askSheetShown || stackedOverLayer || searchSeed != null || guideModal || settingsOpen
       || foreignDialogOpen(shellRef.current)) return false;
     if (!request?.key || !(request.spotKeys instanceof Set)) return false;
-    if (!windowCards.some((card) => card.key === request.key)) return false;
+    const own = ownCard(request);
+    if (!own.card && !windowCards.some((c) => c.key === request.key)) return false;
     openSheetLayer({
       sheetKey: request.key,
       sheetScope: {
+        ...own,
         spotKeys: request.spotKeys,
         floorId: request.floorId,
         ratedOnly: Boolean(request.ratedOnly),

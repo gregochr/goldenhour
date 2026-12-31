@@ -1056,11 +1056,11 @@ describe.each(KINDS)('a failed $name night request is asked again', (kind) => {
 
   it('drops a topic sentence when the night starts retrying: it is not read out once the retry lands', async () => {
     const hotTopics = [{
-      type: 'METEOR', label: 'Meteor shower', date: NIGHT_A, eventType: 'NIGHT', regions: [], locationNames: [],
+      type: 'SUPERMOON', label: 'Supermoon', date: NIGHT_A, eventType: 'NIGHT', regions: [], locationNames: [],
     }];
     await renderOn(NIGHT_A, kind.eventType, { hotTopics });
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-chip-METEOR')); });
-    expect(screen.getByTestId('map-status')).toHaveTextContent('Meteors on.');
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-chip-SUPERMOON')); });
+    expect(screen.getByTestId('map-status')).toHaveTextContent('Supermoon on.');
     await land(() => nth(kind.requests, NIGHT_A, 0).reject(new Error('night A timed out')));
     await elapse(2000);
     await land(() => nth(kind.requests, NIGHT_A, 1).resolve([{ locationName: SELECTED, stars: 4 }]));

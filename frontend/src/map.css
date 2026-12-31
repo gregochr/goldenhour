@@ -6176,6 +6176,8 @@
 .wf-night-chrome > * {
   pointer-events: auto;
 }
+/* A served sky line: it wraps rather than truncating, so a narrow screen keeps the whole sentence. */
+.wf-night-line,
 .wf-night-note {
   margin: 0;
   max-width: 320px;
@@ -6185,6 +6187,11 @@
   background: var(--color-surface);
   color: var(--color-ink);
   font-size: var(--fs-row);
+}
+.wf-night-line .wf-tch-ico {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
 }
 .wf-night-link {
   text-decoration: underline;

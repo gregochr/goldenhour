@@ -70,6 +70,15 @@ export function listedSpots(card, ratedOnly, ruledOutKeys = null) {
   return ratedOnly ? spots.filter((spot) => filterRankOf(spot.rating, spot.ruledOut) != null) : spots;
 }
 
+/**
+ * A night's spots carry {@code serverRank}, the served order's index, which replaces the sunset ranking: the client
+ * sorts nothing of its own there. Places the served order does not hold (gated) come after.
+ */
+function compareBrowsed(a, b) {
+  if (a.serverRank == null && b.serverRank == null) return compareSpots(a, b);
+  return (a.serverRank ?? Infinity) - (b.serverRank ?? Infinity);
+}
+
 /** The type option that filters nothing. */
 export const ANY_TYPE_ID = 'any';
 
@@ -179,7 +188,7 @@ export function browseSpots({
     && typeOptionsFor(spots, typesByName).some((option) => option.id === typeId);
   if (typeOffered) kept = kept.filter((spot) => spotTypes(spot, typesByName).includes(typeId));
 
-  return kept.slice().sort(compareSpots);
+  return kept.slice().sort(compareBrowsed);
 }
 
 /**

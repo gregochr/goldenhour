@@ -4,6 +4,7 @@ import { useAuroraViewline } from './useAuroraViewline.js';
 import {
   useNightAnswers, useNightPreviewRuns, useNightScores, ALERT_WORTHY_LEVELS,
 } from './useNightAnswers.js';
+import { rankedAstroPreview } from '../utils/nightCard.js';
 import { isLiteAlertShown } from '../utils/auroraLiteAlert.js';
 import { resolveRunningNight } from '../utils/mapDates.js';
 import { auroraTabOffered } from '../utils/auroraTab.js';
@@ -114,16 +115,20 @@ export function useMapNight({
  *   auroraPreviewDates: string[]}} args
  */
 export function useMapNightPreview({
-  night, eventType, nightDate, astroPreviewDates, auroraPreviewDates,
+  night, eventType, nightDate, astroPreviewDates, auroraPreviewDates, servedNights = null,
 }) {
   const { storedAuroraAnswer, astroAnswer } = night;
   // The window control's multi-night preview (date → that night's served rows), and the rows each night
   // reader draws from it and from its own answer: `hooks/useNightAnswers.js`.
-  const { astroConditionsByDate, auroraResultsByDate } = useNightPreviewRuns({
+  const { astroConditionsByDate: astroPreview, auroraResultsByDate } = useNightPreviewRuns({
     astroPreviewDates, auroraPreviewDates,
   });
+  const astroConditionsByDate = useMemo(
+    () => rankedAstroPreview(astroPreview, servedNights), [astroPreview, servedNights],
+  );
+  const onScreen = servedNights?.find((n) => n.date === nightDate) ?? null;
   const { storedAuroraResults, astroScores } = useNightScores({
-    eventType, nightDate, storedAuroraAnswer, astroAnswer, astroConditionsByDate, auroraResultsByDate,
+    eventType, nightDate, storedAuroraAnswer, astroAnswer, astroConditionsByDate, auroraResultsByDate, night: onScreen,
   });
   return {
     astroConditionsByDate, auroraResultsByDate, storedAuroraResults, astroScores,

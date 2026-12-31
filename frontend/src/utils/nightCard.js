@@ -1,0 +1,170 @@
+/**
+ * What the Night view reads off a served night ({@code GET /api/nights}): which places it ranks, the header's verdict
+ * and best, the List's card and the lines under the chips. Served fields only; nothing here rates, ranks or words.
+ *
+ * <p>Imported only by lazy map code, so it costs the first paint nothing.
+ */
+import { isNightType } from './mapSequences.js';
+import { VERDICT_LABEL } from './windowFirstCards.js';
+import { isFarSpot } from './reachLens.js';
+import { usableRating } from './windowFirstSpots.js';
+
+/** The block of the layer on screen: the night's aurora, else its dark sky. Null with no night. */
+export function nightBlock(night, eventType) {
+  return (eventType === 'AURORA' ? night?.aurora : night?.darkSky) ?? null;
+}
+
+/**
+ * What the map needs to know about the night on screen before it paints: {@code notScored} (a night is on screen
+ * and its layer is served unscored), {@code empty} (Night with no night at all) and {@code hidden} (either: no heat,
+ * no legend and no "not scored" line).
+ *
+ * @param {?object} night the served night on screen
+ * @param {string} eventType
+ * @param {?string} nightDate
+ * @returns {{notScored: boolean, empty: boolean, hidden: boolean}}
+ */
+export function nightFactsFor(night, eventType, nightDate) {
+  const night_ = isNightType(eventType);
+  const block = night_ ? nightBlock(night, eventType) : null;
+  const notScored = Boolean(block) && !block.scored;
+  const empty = night_ && !nightDate;
+  return { notScored, empty, hidden: notScored || empty };
+}
+
+/**
+ * The night's astro rows (name to row) narrowed to the places the served night ranks: an older row of a place the
+ * latest run did not rank is not a rating, and an unscored night has none. A gated row stays (it is the reader's
+ * "outside your sub-regions", not a rating). With no served night the rows are as they arrived.
+ *
+ * @param {Object<string, object>} rows
+ * @param {?object} night
+ * @returns {Object<string, object>}
+ */
+export function rankedAstroRows(rows, night) {
+  const block = night?.darkSky;
+  if (!block) return rows;
+  const ranked = new Set(block.scored ? block.order : []);
+  return Object.fromEntries(Object.entries(rows)
+    .filter(([, row]) => row.gated === true || ranked.has(row.locationId)));
+}
+
+/** {@link rankedAstroRows} over the preview map (date to row list), for every served night it holds. */
+export function rankedAstroPreview(byDate, nights) {
+  if (!nights?.length) return byDate;
+  const next = new Map(byDate);
+  for (const night of nights) {
+    const rows = byDate.get(night.date);
+    if (!Array.isArray(rows) || !night.darkSky) continue;
+    const ranked = new Set(night.darkSky.scored ? night.darkSky.order : []);
+    next.set(night.date, rows.filter((row) => row.gated === true || ranked.has(row.locationId)));
+  }
+  return next;
+}
+
+/**
+ * The header's facts for a night row: the block's verdict and best read together from the reader's drive tier, else
+ * the top level (Any, unmeasured and LITE have no tier entry). A night not scored says so.
+ *
+ * @param {object} row a night row
+ * @param {?string} tierId the active drive tier's id
+ * @returns {{verdictLabel: ?string, best: ?{rating: number, name: string}, unscored: boolean}}
+ */
+export function nightHeadline(row, tierId) {
+  const block = nightBlock(row.night, row.eventType);
+  if (!block?.scored) return { verdictLabel: 'Not scored yet', best: null, unscored: true };
+  const pick = block.byTier?.[tierId] ?? block;
+  return {
+    verdictLabel: pick.verdict ? VERDICT_LABEL[pick.verdict] ?? null : null,
+    best: pick.best ? { rating: pick.best.rating, name: pick.best.name, locationId: pick.best.locationId } : null,
+    unscored: false,
+  };
+}
+
+/** One place of a night's list. */
+function nightSpot(location, {
+  row, rating, reach, rank,
+}) {
+  const driveMinutes = reach?.driveMinutes ?? null;
+  return {
+    key: String(location.id),
+    locationId: location.id,
+    locationName: location.name,
+    regionName: location.regionName ?? null,
+    eventType: row.eventType,
+    rating,
+    driveMinutes,
+    driveStatus: reach?.driveStatus ?? null,
+    walkMinutes: reach?.walkMinutes ?? null,
+    distanceMiles: reach?.distanceMiles ?? null,
+    far: isFarSpot(driveMinutes),
+    solarEventTime: null,
+    ...(rank == null ? { gated: true } : { serverRank: rank }),
+  };
+}
+
+/**
+ * The spot list's card for a scored night, or null: the served {@code order} is the roster and its order, the rating
+ * comes from the night's rows, and the drive from the reach map in force. A LITE reader's rows outside their picks
+ * stay as gated places after the ranked ones.
+ *
+ * @param {object} args
+ * @param {?object} args.row the active map row
+ * @param {Object<string, object>} args.rows the night's rows by location name
+ * @param {Array<object>} args.locations the roster ({@code id}, {@code name}, {@code regionName})
+ * @param {?Map<number, object>} args.reachMap location id to drive, the one the map gates on
+ * @param {boolean} args.reachMeasured
+ * @returns {?object} {@code {isNight, key, eventType, when, kicker, time, reachMeasured, allSpots}}
+ */
+export function nightListCard({
+  row, rows, locations, reachMap, reachMeasured,
+}) {
+  if (!row?.night) return null;
+  const block = nightBlock(row.night, row.eventType);
+  if (!block?.scored) return null;
+  const byId = new Map(locations.map((loc) => [loc.id, loc]));
+  const reachOf = (id) => reachMap?.get(Number(id)) ?? null;
+  const ranked = block.order.map((id, rank) => ({ location: byId.get(id), rank })).filter((e) => e.location)
+    .map(({ location, rank }) => nightSpot(location, {
+      row, rank, reach: reachOf(location.id), rating: usableRating(rows[location.name]?.stars) ? rows[location.name].stars : null,
+    }));
+  const gated = locations.filter((loc) => rows[loc.name]?.gated === true)
+    .map((loc) => nightSpot(loc, { row, rank: null, reach: reachOf(loc.id), rating: null }));
+  return {
+    isNight: true,
+    key: row.id,
+    eventType: row.eventType,
+    when: row.label,
+    kicker: row.eventType === 'AURORA' ? 'Aurora' : 'Dark sky',
+    time: row.time || undefined,
+    reachMeasured,
+    allSpots: [...ranked, ...gated],
+  };
+}
+
+/** A night's served NIGHT topic of a type, or null. */
+function topicOf(hotTopics, type, date) {
+  return (hotTopics ?? []).find((t) => t.type === type && t.date === date) ?? null;
+}
+
+/**
+ * The lines under the chips, from the night's served topics: the shower (its name and served short line) on either
+ * layer, and the aurora's on the Aurora layer only, saying so when the cloud is assumed. No served short line, no line.
+ *
+ * @param {object} args {@code night} (served), {@code eventType} and {@code hotTopics}
+ * @returns {Array<{key: string, type: string, text: string}>}
+ */
+export function nightLines({ night, eventType, hotTopics }) {
+  if (!night) return [];
+  const lines = [];
+  const meteor = topicOf(hotTopics, 'METEOR', night.date);
+  if (meteor?.showerName && meteor.glance?.value) {
+    lines.push({ key: 'meteor', type: 'METEOR', text: `${meteor.showerName} · ${meteor.glance.value}` });
+  }
+  const aurora = eventType === 'AURORA' ? topicOf(hotTopics, 'AURORA', night.date) : null;
+  if (aurora?.glance?.value) {
+    const assumed = night.aurora?.cloudAssumed ? ' · cloud not forecast yet, rated as half cloud' : '';
+    lines.push({ key: 'aurora', type: 'AURORA', text: `Aurora · ${aurora.glance.value}${assumed}` });
+  }
+  return lines;
+}
