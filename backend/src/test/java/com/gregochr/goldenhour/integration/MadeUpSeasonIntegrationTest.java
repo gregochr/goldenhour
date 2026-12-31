@@ -14,6 +14,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -23,8 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * The acceptance test of the season list (place-highlights-plan §8): a season nobody has written code for is created
- * through the admin API, given to a place, and arrives on {@code /api/seasons} and on the place. CI-only
- * (Testcontainers).
+ * through the admin API, given to a place, and arrives on {@code /api/seasons}, on the place and in Further ahead.
+ * CI-only (Testcontainers).
  */
 @AutoConfigureMockMvc
 class MadeUpSeasonIntegrationTest extends IntegrationTestBase {
@@ -81,12 +83,21 @@ class MadeUpSeasonIntegrationTest extends IntegrationTestBase {
         mockMvc.perform(get("/api/seasons"))
                 .andExpect(jsonPath(BLOOM + ".windows[0].start").value(year + "-08-04"));
 
+        // Further ahead: one row, in its own family, with the report's words.
+        String row = "$.entries[?(@.title=='Example Bloom')]";
+        mockMvc.perform(get("/api/almanac?days=365"))
+                .andExpect(jsonPath(row + ".type").value(hasItem("season")))
+                .andExpect(jsonPath(row + ".family").value(hasItem("season")))
+                .andExpect(jsonPath(row + ".meta.icon").value(hasItem("sprig")))
+                .andExpect(jsonPath(row + ".id").value(hasItem(startsWith("season:example-bloom:"))));
+
         mockMvc.perform(delete("/api/admin/seasons/example-bloom")).andExpect(status().isConflict());
 
         mockMvc.perform(put("/api/locations/" + place.getId() + "/enabled").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"enabled\":false}"))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/seasons")).andExpect(jsonPath(BLOOM).isEmpty());
+        mockMvc.perform(get("/api/almanac?days=365")).andExpect(jsonPath(row).isEmpty());
 
         mockMvc.perform(put("/api/locations/" + place.getId()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"seasons\":[]}"))

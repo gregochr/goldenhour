@@ -40,4 +40,15 @@ public interface AlmanacSource {
      * @return entries in any order, never null; empty when nothing falls in the range
      */
     List<AlmanacEvent> events(LocalDate from, LocalDate to);
+
+    /**
+     * What this source's answer depends on besides the dates asked for, compared by {@code equals}. A cached feed
+     * built from a different value is rebuilt on the next read, so a change shows without waiting for the day to
+     * turn. It must be cheap: it is read on every request.
+     *
+     * @return the value, or null when only the dates matter
+     */
+    default Object revision() {
+        return null;
+    }
 }

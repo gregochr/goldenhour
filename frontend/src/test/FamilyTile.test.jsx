@@ -6,7 +6,7 @@ import { WARNING_LEVELS } from '../utils/warnings.js';
 
 describe('FamilyTile (Fell F5h, D12)', () => {
   it('serves exactly the seven families', () => {
-    expect(FAMILIES).toEqual(['coastal', 'aurora', 'air', 'night-sky', 'sun-moon', 'dust', 'eclipse']);
+    expect(FAMILIES).toEqual(['coastal', 'aurora', 'air', 'night-sky', 'sun-moon', 'dust', 'eclipse', 'season']);
   });
 
   it.each(FAMILIES)('draws one icon for %s, decorative and tagged with the family', (family) => {

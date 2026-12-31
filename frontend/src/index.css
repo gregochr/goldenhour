@@ -296,6 +296,7 @@
   --color-topic-sun-moon: var(--color-sun);
   --color-topic-dust: #C08552;
   --color-topic-eclipse: #CC8088;
+  --color-topic-season: #B4C66A;
 
   /* The "this is the marked point" accent on a topic-family sparkline (P3b's tide sparkline) — a
      lead-line-and-dot indicator, not a family hue, so it does not get its own entry in the family
@@ -334,6 +335,7 @@
   --color-topic-sun-moon-ink: #F2A94B;
   --color-topic-dust-ink: #C48E5F;
   --color-topic-eclipse-ink: var(--color-eclipse-ink);
+  --color-topic-season-ink: #B4C66A;
   /* The Further ahead figure for the two families whose ink differs from the raw colour in dark: the figure keeps the raw
      colour in dark and takes the ink in light. Hex, not aliases, so the light block can override them. */
   --color-topic-dust-figure: #C08552;
@@ -567,6 +569,7 @@
   --color-topic-night-sky: #5B47B0;
   --color-topic-dust: #88621E;
   --color-topic-eclipse: #9A4553;
+  --color-topic-season: #566B12;
   --color-topic-marker: #8A5F00;
   --color-home: #3F6592;
   --color-home-ink: #34507A;
@@ -576,6 +579,7 @@
   --color-topic-night-sky-ink: #5B47B0;
   --color-topic-sun-moon-ink: #844D08;
   --color-topic-dust-ink: #735621;
+  --color-topic-season-ink: #4F6310;
   --color-topic-dust-figure: #735621;
   --color-topic-eclipse-figure: #8F3F4C;
   --color-badge-nlc: #5B4FA0;
@@ -739,6 +743,7 @@
   --color-topic-night-sky: #B8A4F0;
   --color-topic-dust: #C08552;
   --color-topic-eclipse: #CC8088;
+  --color-topic-season: #B4C66A;
   --color-topic-marker: #F2A94B;
   --color-home: #A8BCD8;
   --color-home-ink: #A8BCD8;
@@ -749,6 +754,7 @@
   --color-topic-sun-moon-ink: #F2A94B;
   --color-topic-dust-ink: #C48E5F;
   --color-topic-eclipse-ink: var(--color-eclipse-ink);
+  --color-topic-season-ink: #B4C66A;
   --color-topic-dust-figure: #C08552;
   --color-topic-eclipse-figure: #CC8088;
   --color-badge-nlc: #BFB6E8;
@@ -5190,6 +5196,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-cu-ent[data-family="sun-moon"], .wf-cu-detail[data-family="sun-moon"] { --wf-cu-accent: var(--color-topic-sun-moon); --wf-cu-ink: var(--color-topic-sun-moon-ink); }
 .wf-cu-ent[data-family="dust"], .wf-cu-detail[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); --wf-cu-ink: var(--color-topic-dust-figure); }
 .wf-cu-ent[data-family="eclipse"], .wf-cu-detail[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); --wf-cu-ink: var(--color-topic-eclipse-figure); }
+.wf-cu-ent[data-family="season"], .wf-cu-detail[data-family="season"] { --wf-cu-accent: var(--color-topic-season); --wf-cu-ink: var(--color-topic-season-ink); }
 /* The family tile (Fell F5h, D12): 32 px, tinted with the family's hue, one icon each. Decorative. */
 .wf-cu-tile {
   flex: none;

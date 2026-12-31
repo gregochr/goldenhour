@@ -107,16 +107,25 @@ public class AlmanacService {
      * @param response      the assembled response
      * @param failedSources how many sources contributed nothing to it
      * @param events        which events it was built from
+     * @param revisions     each source's {@link AlmanacSource#revision()} before the build; null if one failed
      */
     private record CachedFeed(LocalDate builtFor, int days, Instant builtAt, ComingUpResponse response,
-            int failedSources, List<EventKey> events) {
+            int failedSources, List<EventKey> events, List<Object> revisions) {
 
         /** Whether a reader asking for {@code wanted} days today can be answered from this feed. */
-        boolean answers(LocalDate today, int wanted, Instant now) {
+        boolean answers(LocalDate today, int wanted, Instant now, List<Object> current) {
+            if (!revisedAs(current)) {
+                return false;
+            }
             boolean thin = failedSources > 0 || response.degraded();
             // The age either way round, so a clock stepping back does not hold a thin feed longer.
             return isFor(today, wanted)
                     && !(thin && Duration.between(builtAt, now).abs().compareTo(RETRY_THIN_AFTER) > 0);
+        }
+
+        /** Whether the sources still stand as this feed was built from them; true when that cannot be read. */
+        boolean revisedAs(List<Object> current) {
+            return current == null || current.equals(revisions);
         }
 
         boolean isFor(LocalDate today, int wanted) {
@@ -129,7 +138,8 @@ public class AlmanacService {
          * failed read alone does not hold back new dates.
          */
         boolean isFullerThan(CachedFeed fresh) {
-            if (!fresh.isFor(builtFor, days)) {
+            if (!fresh.isFor(builtFor, days)
+                    || revisions != null && fresh.revisions != null && !revisions.equals(fresh.revisions)) {
                 return false;
             }
             if (failedSources != fresh.failedSources) {
@@ -139,7 +149,7 @@ public class AlmanacService {
         }
 
         CachedFeed keptAt(Instant now) {
-            return new CachedFeed(builtFor, days, now, response, failedSources, events);
+            return new CachedFeed(builtFor, days, now, response, failedSources, events, revisions);
         }
     }
 
@@ -211,14 +221,17 @@ public class AlmanacService {
         AtomicReference<CachedFeed> slot = clamped == DEFAULT_DAYS ? defaultSlot : otherSlot;
         CachedFeed cached = slot.get();
         Instant now = clock.instant();
-        if (cached != null && cached.answers(today, clamped, now)) {
+        List<Object> current = revisions();
+        if (cached != null && cached.answers(today, clamped, now, current)) {
             return cached.response();
         }
 
         // A thin feed that has expired is still standing: one reader claims the retry by restarting its
         // wait, and the rest are answered from it meanwhile. If that build throws, the wait has already
         // restarted, so the next try comes one interval later.
-        if (cached != null && cached.isFor(today, clamped)) {
+        // Only for that: a claimed copy keeps its old revisions, so after a change it would answer nobody and each
+        // reader would take it over from the one still building. There, the first to finish fills the slot.
+        if (cached != null && cached.isFor(today, clamped) && cached.revisedAs(current)) {
             CachedFeed claimed = cached.keptAt(now);
             if (!slot.compareAndSet(cached, claimed)) {
                 return cached.response();
@@ -242,9 +255,26 @@ public class AlmanacService {
 
     /** Assembles today's feed of the given length, ready to cache, stamped when the build ends. */
     private CachedFeed buildFeed(LocalDate today, int days) {
+        // Read before the build, so a change that lands during it is seen by the next reader.
+        List<Object> revisions = revisions();
         Assembled assembled = assemble(today, today.plusDays(days - 1L));
         return new CachedFeed(today, days, clock.instant(), assembled.response(), assembled.failedSources(),
-                assembled.events());
+                assembled.events(), revisions);
+    }
+
+    /** Every source's revision, or null when one cannot be read, which says nothing either way. */
+    private List<Object> revisions() {
+        List<Object> revisions = new ArrayList<>(sources.size());
+        for (AlmanacSource source : sources) {
+            try {
+                revisions.add(source.revision());
+            } catch (RuntimeException e) {
+                LOG.warn("Almanac source {} could not give its revision: {}",
+                        source.getClass().getSimpleName(), e.toString());
+                return null;
+            }
+        }
+        return revisions;
     }
 
     /**

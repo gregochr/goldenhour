@@ -465,13 +465,22 @@ for the Claude rating and stays scored-only by design (cloud inversion's did exi
 `InversionScoreCalculator`, and Phase 2 is the strategy moving onto it) — aurora inspects only
 `fromDate` and `fromDate+1`. It is also travel-day filtered and simulation-overridable.
 
+**Season entries** (`place-highlights-plan.md` S4): one per served season window that overlaps the range, from
+`SeasonCalendar` alone, so a season added in Operations needs no code. `type: "season"`, `family: "season"`,
+`kind: "ALMANAC"`, the true `startDate`/`endDate` (never clipped), `id: "season:<code>:<start>:<end>"`,
+`meta: {icon, season}`, `detail` and `prose` the same sentence, `action: null`, `bits` 6.9 (below the announce edge),
+no facts. Not watchable and left out of Ask's list. A cached feed built from a different served season list is rebuilt
+on the next read (`AlmanacSource.revision()`), which covers admin writes once they commit, a place switched on or off,
+an auto-disable and, within the calendar's 60 s, rows added by SQL.
+
 Snow topic types on the wire (`snow-possible-plan.md`): `SNOW_FRESH` ("Snow lying"), `SNOW_POSSIBLE` ("Snow possible", for snow
 forecast where none is known to be on the ground), `SNOW_MIST` and `SNOW_TOPS`. `SNOW_FRESH` and `SNOW_POSSIBLE` carry `eventType`.
 
 `AlmanacSource` is a separate
-interface whose contract is *answer for the whole range or do not exist*; seven implementations cover
-tide runs, meteor peaks, supermoons, equinox/solstice, the NLC season, `EclipseAlmanacSource` and
-`LunarEclipseAlmanacSource` (the lunar eclipse catalogue, `docs/engineering/lunar-eclipse-plan.md`).
+interface whose contract is *answer for the whole range or do not exist*; its implementations cover
+tide runs, meteor peaks, supermoons, equinox/solstice, the NLC season, `EclipseAlmanacSource`,
+`LunarEclipseAlmanacSource` (the lunar eclipse catalogue, `docs/engineering/lunar-eclipse-plan.md`) and
+`SeasonAlmanacSource` (seasons, below).
 **The tide path measures
 water, not the moon** — `TideSizeIndex` applies the Plan tab's own two tests (a day's biggest high
 water clearing that location's `springTideThreshold`, or its `p95HighMetres`, strictly greater, *any*

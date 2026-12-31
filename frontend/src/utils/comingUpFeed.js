@@ -463,6 +463,15 @@ function singleDoor(action, dayChips, forecastDates) {
 }
 
 /**
+ * What a season's row changes; nothing for any other entry. Every season shares one wire type. Its row carries the
+ * served icon key, and has no New tag and no "In next 4 days" (the four-day tiles carry no season).
+ */
+function seasonView(entry) {
+  if (entry.type !== 'season') return {};
+  return { seasonIcon: entry.meta?.icon ?? null, inNext4Days: false, isNew: false };
+}
+
+/**
  * Turns one wire entry into the view a card renders. Almost entirely a pass-through — P2 already
  * decided every fact, tag and label — plus two client-only additions: the date rail (needs the
  * reader's clock, which the server does not have) and {@code isNew} (plan D3/D12 — whether this
@@ -569,6 +578,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
       isNew: false,
       interactive: false, dayChips: null, rangeScale: null, doorNoun: null, actionWithheld: false, actionNote: null,
     } : {}),
+    ...seasonView(entry),
   };
 }
 

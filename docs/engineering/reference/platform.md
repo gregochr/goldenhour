@@ -112,7 +112,7 @@ rename or base save cannot write a stale value back over a concurrent turn-on; `
 is a no-op, never a 409. No migration (`updatable = false` is a JPA mapping only):
 existing half-off data is left as is. The checks are check-then-write, not atomic against a concurrent toggle.
 
-## Seasons (place-highlights-plan.md S2)
+## Seasons (place-highlights-plan.md S2, S4)
 
 A season is a row (`season`), a place has it by a link (`location_season`), and `SeasonCalendar` is the one answer to
 "is it on?". It holds one in-memory snapshot, reloaded after a season, link, or location-switch write commits
@@ -120,6 +120,7 @@ A season is a row (`season`), a place has it by a link (`location_season`), and 
 switched off by another path, appear within a minute. A row that cannot be read is skipped with a WARN (the admin list
 still shows it). Local H2 files never run V255: `LocalH2SeasonSeeder` (`src/local/java`) seeds bluebells and links the
 `BLUEBELL` places when the `season` table is empty.
+Further ahead shows each served window as a row (`SeasonAlmanacSource`; see `api-endpoints.md`, "Season entries").
 
 ## Operations → Places → Locations → Getting there (access-notes-plan A1)
 
