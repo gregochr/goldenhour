@@ -17,6 +17,7 @@ import { withMeasuredLayout } from './measuredLayoutKit.js';
 import { stubHeightsByClass } from './stubHeightsByClass.js';
 import { readAppCss } from './appCss.js';
 import { VERDICT_WORDS } from '../utils/verdictWords.js';
+import { spokenPlaceLine } from './spokenPlaceLine.js';
 
 /**
  * The Plan pane's heat strip — six solar-window thumbnails, replacing the day rail (plan D1, §1.1).
@@ -420,7 +421,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside, 40 min, leave 20:11',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
     })).toBeInTheDocument();
   });
 
@@ -439,7 +440,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     ];
     await renderStrip({ cards: [ratedCard({ pool })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, Northumberland & Tyneside',
     })).toBeInTheDocument();
   });
 
@@ -457,7 +458,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside, 40 min, leave 20:11',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
     })).toBeInTheDocument();
   });
 
@@ -631,7 +632,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
     await renderStrip({ cards: [ratedCard()] });
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh Beach');
     expect(screen.queryByTestId('wf-heat-best-rating')).toBeNull();
-    expect(screen.getByRole('button', { name: /best Bamburgh Beach, Worth it/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /best place Bamburgh Beach, 4 stars/ })).toBeInTheDocument();
   });
 
   it('carries region, drive and leave-by in the title, and only the parts it has', async () => {
@@ -693,7 +694,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
         'Northumberland & Tyneside, 40 min, leave 20:11, high water — the water it wants',
       );
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11, high water, right here',
       })).toBeInTheDocument();
     });
@@ -710,7 +711,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       expect(glyph).toHaveAttribute('data-wide', 'true');
       expect(glyph.querySelector('path[data-letter]')).toHaveAttribute('data-letter', 'M');
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11, mid tide, right here',
       })).toBeInTheDocument();
     });
@@ -737,7 +738,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       expect(screen.getByTestId('wf-heat-best'))
         .toHaveAttribute('title', 'Northumberland & Tyneside, 40 min, leave 20:11');
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11',
       })).toBeInTheDocument();
     });
@@ -917,7 +918,7 @@ describe('WindowFirstHeatStrip — topics on the card', () => {
         hotTopics: [LUNAR_ECLIPSE_TOPIC],
       });
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside, 40 min, leave 20:11, Lunar eclipse at 05:13',
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11, Lunar eclipse at 05:13',
       })).toBeInTheDocument();
     });
   });
@@ -4026,7 +4027,7 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
     const visible = [count, ...['wf-heat-verdict', 'wf-heat-blanked', 'wf-heat-best'].map((id) => screen.queryByTestId(id))]
       .filter(Boolean)
       // Glyphs and the separator dot are decoration; the words and figures are the label.
-      .map((el) => el.textContent.replace(/^· /, '').trim());
+      .map((el) => spokenPlaceLine(el.textContent.replace(/^· /, '').trim()));
     expect(visible.length).toBeGreaterThanOrEqual(2);
     visible.forEach((text) => expect(sentence.toLowerCase()).toContain(text.toLowerCase()));
   });
@@ -4297,7 +4298,7 @@ describe('WindowFirstHeatStrip — Your places on the best-spot line (find-and-f
     await renderStrip({ cards: [ratedCard()], wrap: (node) => withFavourites(node, { places: [1] }) });
     expect(screen.getByTestId('wf-heat-best-fav')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh Beach');
-    expect(screen.getByTestId('wf-heat-card-button')).toHaveAccessibleName(/best Bamburgh Beach.*bookmarked/);
+    expect(screen.getByTestId('wf-heat-card-button')).toHaveAccessibleName(/best place Bamburgh Beach.*bookmarked/);
   });
 
   it('⚠️ marks nothing for a place inside a bookmarked area, an unbookmarked best, or no provider', async () => {

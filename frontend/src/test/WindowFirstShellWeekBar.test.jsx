@@ -11,7 +11,8 @@ vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }
 
 const BEST = {
   key: '2026-08-10:SUNRISE', date: '2026-08-10', targetType: 'SUNRISE', dow: 'Mon', away: false, bestRating: 3,
-  pickKind: 'best', pickRegion: 'North East', pickLocationId: 12, pickLocationName: 'Crimdon Beach', pickRating: 4,
+  pickKind: 'best', pickRegion: 'North East',
+  bestReach: { locationId: 12, locationName: 'Crimdon Beach', rating: 4 },
 };
 
 const renderBar = async (cards) => {
@@ -47,21 +48,19 @@ describe('the This week bar', () => {
 
   it('draws the best button as a plain button', async () => {
     await renderBar([BEST]);
-    expect(screen.getByRole('button', { name: /the week's best/ })).toHaveAttribute('type', 'button');
+    expect(screen.getByTestId('this-week-best')).toHaveAttribute('type', 'button');
   });
 
   it('hides the best button\'s arrow from assistive tech', async () => {
     await renderBar([BEST]);
-    const [, arrow] = screen.getByRole('button', { name: /the week's best/ }).children;
-    expect(arrow).toHaveAttribute('aria-hidden', 'true');
+    const arrow = screen.getByTestId('this-week-best').querySelector(':scope > [aria-hidden="true"]');
     expect(arrow).toHaveTextContent('›');
   });
 
   it('gives the best button a spoken tail', async () => {
     await renderBar([BEST]);
-    const [, , tail] = screen.getByRole('button', { name: /the week's best/ }).children;
-    expect(tail).toHaveClass('sr-only');
-    expect(tail).toHaveTextContent(', the week\'s best, opens the map');
+    const tail = screen.getByTestId('this-week-best').querySelector(':scope > .sr-only');
+    expect(tail).toHaveTextContent(', opens the map');
   });
 
   it('names the jump "Further ahead", its arrow hidden from the name', async () => {

@@ -155,6 +155,8 @@ ShellThisWeek.propTypes = {
     name: PropTypes.string,
     place: PropTypes.string,
     rating: PropTypes.number,
+    region: PropTypes.string,
+    word: PropTypes.string,
   }),
   openWeekBest: PropTypes.func.isRequired,
   furtherAheadJumpLabel: PropTypes.string,

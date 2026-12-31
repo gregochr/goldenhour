@@ -9,6 +9,7 @@ vi.mock('../utils/areaFind.js', () => ({ areaMapWindow: vi.fn() }));
 
 const WINDOW = { date: '2026-12-24', eventType: 'SUNSET' };
 const BEST = { ...WINDOW, locationId: 2, place: 'Saltburn' };
+// A line naming an area: no place and no id.
 const SPOTS = [{ id: 1, name: 'Whitby' }, { id: 2, name: 'Saltburn' }, { id: 3, name: 'Staithes' }];
 const AREA = { id: 5, locationIds: [1, 2] };
 const base = () => ({
@@ -70,6 +71,7 @@ describe('useShellWeekDoors', () => {
     doors.openWeekBest({ currentTarget: from });
     expect(input.openMap).toHaveBeenCalledWith({
       window: WINDOW, focus: { kind: 'location', id: 2, name: 'Saltburn' }, from, frame: 'home-and-place',
+      noBestBet: false,
     });
   });
 
@@ -80,11 +82,20 @@ describe('useShellWeekDoors', () => {
     expect(input.openMap.mock.calls[0][0].focus).toStrictEqual({ kind: 'location', id: 0, name: 'Saltburn' });
   });
 
-  it('opens a best with no place id on the window alone', () => {
+  it('still focuses a named place that has no id, by its name', () => {
     vi.mocked(weekBestOf).mockReturnValue({ ...BEST, locationId: null });
     const { input, doors } = run();
     doors.openWeekBest({ currentTarget: from });
-    expect(input.openMap.mock.calls[0][0].focus).toBeNull();
+    expect(input.openMap.mock.calls[0][0]).toMatchObject({
+      focus: { kind: 'location', id: null, name: 'Saltburn' }, noBestBet: false,
+    });
+  });
+
+  it('asks for no best bet where the line names an area and no place', () => {
+    vi.mocked(weekBestOf).mockReturnValue({ ...BEST, locationId: null, place: null, region: 'North East' });
+    const { input, doors } = run();
+    doors.openWeekBest({ currentTarget: from });
+    expect(input.openMap.mock.calls[0][0]).toMatchObject({ focus: null, noBestBet: true });
   });
 
   it('opens nothing when there is no best', () => {

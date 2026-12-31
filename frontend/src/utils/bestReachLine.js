@@ -231,13 +231,15 @@ function reachActed(card) {
  * @param {object} [options]
  * @param {boolean} [options.words] {@code speaksWords} of the window the rating is said for: the Map's header also
  *        says this line for a window that has passed, which keeps its stars
+ * @param {boolean} [options.placeStars] This week's card only: the line carries {@code stars} and speaks the place
+ *        with its stars, so a place's rating is never read as an area's verdict word. The map keeps its words
  * @returns {?{rating: ?number, label: ?string, value: string, muted: boolean, title: ?string,
  *          tideGood: boolean, tideState: ?string, spoken: string}} what to draw and what to say; null where
  *          the row is omitted (a shaped reader whose empty pool may not be spoken for)
  */
-export function bestReachLine(card, topics, { words = true } = {}) {
+export function bestReachLine(card, topics, { words = true, placeStars = false } = {}) {
   const best = card?.bestReach ?? null;
-  if (best) return servedBestLine(best, words);
+  if (best) return servedBestLine(best, words, placeStars);
   // ⚠️ Tested BEFORE the fall-throughs below: a withheld pool HAS rated spots (the outlier and
   // maybe more), so `empty` is false and `verdictBeyondReach` could otherwise answer, and the card
   // would print "not scored yet" over a pool the guard deliberately declined to name. The title
@@ -269,10 +271,17 @@ function leaveWords(best) {
  *
  * @param {string} name the place
  * @param {{standout: boolean, word: ?string, spoken: string}} face its rating's {@code ratingFace}
+ * @param {?number} stars the rating to say as stars in place of the word, or null
  * @returns {string}
  */
-function bestSpokenLead(name, face) {
+function bestSpokenLead(name, face, stars) {
+  if (stars != null) return `${face.standout ? 'standout' : 'best'} place ${name}, ${ratingFace(stars, false).spoken}`;
   return face.standout ? `${standoutLead(name)}, ${face.word}` : `best ${name}, ${face.spoken}`;
+}
+
+/** The stars a This week card carries for its place; nothing on the map's line. */
+function starsOf(best, placeStars) {
+  return placeStars ? { stars: best.rating } : {};
 }
 
 /**
@@ -280,9 +289,10 @@ function bestSpokenLead(name, face) {
  *
  * @param {object} best the card's {@code bestReach}
  * @param {boolean} words whether its rating is said in words
+ * @param {boolean} placeStars whether the place's rating is printed and said as stars ({@link bestReachLine})
  * @returns {object} the line
  */
-function servedBestLine(best, words) {
+function servedBestLine(best, words, placeStars) {
   const drive = formatDriveDuration(best.driveMinutes);
   const leave = leaveWords(best);
   // Only the parts that exist: a user with no postcode has no drive and no leave time, and a
@@ -306,12 +316,15 @@ function servedBestLine(best, words) {
     else spokenTide.push(tideStateWord ? `${tideStateWord}, right here` : 'the tide is right here');
   }
   const face = ratingFace(best.rating, words);
+  const cardStars = starsOf(best, placeStars);
   // Kept apart as well, for a reader that words the rating its own way (the map's header).
   const spokenRest = [...parts, ...spokenTide];
   return {
     rating: best.rating,
     // The card prints the Standout ahead of the name; a lower word is said only, the card's own word being above.
     standout: face.standout,
+    // Present only on a This week card: what the row prints after the place's name.
+    ...cardStars,
     label: null,
     // The place's id, read only by the bookmark mark for a bookmarked place; never a ranking input.
     locationId: best.locationId ?? null,
@@ -335,7 +348,7 @@ function servedBestLine(best, words) {
     // the ONLY route the glyph's claim has to a screen reader. It now names the matched water
     // (tide-window-plan.md §4 #21), mirroring `mapTideFit.tideAccessibleClause`'s own match
     // wording, rather than the state-blind "the tide is right here" it used to read.
-    spoken: [bestSpokenLead(best.locationName, face), ...spokenRest].join(', '),
+    spoken: [bestSpokenLead(best.locationName, face, cardStars.stars), ...spokenRest].join(', '),
     spokenRest,
   };
 }

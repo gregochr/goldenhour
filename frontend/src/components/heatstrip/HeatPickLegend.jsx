@@ -10,9 +10,11 @@ import PropTypes from 'prop-types';
  * @param {object} props
  * @param {?('best'|'also')} props.pickKind the served pick kind, or null for the "Early promise" notch (a served
  *   qualifier on a thin "Worth it", never a pick: muted ink, no ring)
- * @param {boolean} [props.bestWeek] true on the week's best window: the notch then reads "Best this week" in the accent
+ * @param {boolean} [props.bestWeek] true on the week's best window: the notch then reads "Best this week"
+ * @param {boolean} [props.ringed] true where that window is Worth it and wears the ring: the notch takes its accent,
+ *   else it stays quiet
  */
-export default function HeatPickLegend({ pickKind, bestWeek = false }) {
+export default function HeatPickLegend({ pickKind, bestWeek = false, ringed = false }) {
   // No pick to name: the notch carries the quiet "Early promise" qualifier (the card body mounts it only then).
   // A pick always wins the notch, and this is not one, so it is not a `data-pick`.
   if (!pickKind) {
@@ -32,7 +34,7 @@ export default function HeatPickLegend({ pickKind, bestWeek = false }) {
     <span
       data-testid="wf-heat-legend"
       data-pick={pickKind}
-      data-best-week={bestWeek ? 'true' : undefined}
+      data-best-week={bestWeek ? (ringed ? 'true' : 'quiet') : undefined}
       className="wf-hc-lg"
       aria-hidden="true"
     >
@@ -44,4 +46,5 @@ export default function HeatPickLegend({ pickKind, bestWeek = false }) {
 HeatPickLegend.propTypes = {
   pickKind: PropTypes.string,
   bestWeek: PropTypes.bool,
+  ringed: PropTypes.bool,
 };
