@@ -630,6 +630,22 @@ describe('WindowComingUpEntry — a map door withheld for want of a forecast (pl
   });
 });
 
+describe('WindowComingUpEntry — a one-day entry that has passed', () => {
+  it('draws no door: no chip row, no button, no note', () => {
+    renderEntry({
+      doorless: true,
+      interactive: false,
+      dayChips: null,
+      action: { label: 'Show dark-sky spots for 3 Jan →', kind: 'dark-sky-spots', date: '2027-01-03' },
+    });
+
+    expect(screen.queryByTestId('coming-up-action')).toBeNull();
+    expect(screen.queryByTestId('coming-up-day-chips')).toBeNull();
+    expect(screen.queryByRole('button', { name: /dark-sky/i })).toBeNull();
+    expect(screen.queryByText(/Show dark-sky spots/)).toBeNull();
+  });
+});
+
 describe('WindowComingUpEntry — a short run is a row of per-day doors (plan §11.25)', () => {
   /** Chips as `buildEntryView` builds them for 9–14 Oct, peaking on the 11th, viewed on the 7th with
    *  only the 9th and 10th held. */
