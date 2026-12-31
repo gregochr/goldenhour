@@ -283,7 +283,7 @@ export function usePlanDoor(args) {
    *       because a scope reset refits the camera and would race the points' fit.</li>
    *   <li><b>focusPoints</b> — fit the camera to those pins through {@code FitBoundsController}
    *       (key {@code door:<nonce>}).</li>
-   *   <li><b>Night</b> — {@code night: {kind, date}} sets NO event here and does not mark the window
+   *   <li><b>Night</b> — {@code night: {date, layer}} sets NO event here and does not mark the window
    *       the reader's own: {@code useNightDoor}'s effect applies it ({@code followWindowRow}) once the
    *       night's row exists, and only then is the choice explicit.</li>
    *   <li><b>Lens</b> — {@code focusNames} (a named spot set, an intersection with the reader's
@@ -348,7 +348,7 @@ export function useNightDoor({
   planHandoff, mapEvents, followWindowRow, appliedPlanNightNonceRef, rowEnv, nightsStatus, openNightUnloaded,
 }) {
   const door = planHandoff?.night ?? null;
-  const layer = door ? (door.layer ?? door.kind ?? 'ASTRO').toUpperCase() : null;
+  const layer = door ? (door.layer ?? 'ASTRO').toUpperCase() : null;
   const eventType = layer === 'AURORA' ? 'AURORA' : 'ASTRO';
   /**
    * Whether the list holds the night the door named. A plain value read at render so the effect below can WAIT for

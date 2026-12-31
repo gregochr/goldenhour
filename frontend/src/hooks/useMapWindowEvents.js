@@ -121,6 +121,7 @@ export function useMapEventRows({
   return { servedMapEvents, noForecastAtAll };
 }
 
+/** The window rows with each solar row's time taken from the reader's base, or from the selected place. */
 export function useScopedMapEvents({
   eventRows, scopePool, locations, baseLight, selectedLoc, slotIndex, scoreIndex,
 }) {
