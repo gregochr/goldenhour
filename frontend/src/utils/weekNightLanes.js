@@ -24,9 +24,11 @@ function tierView(block, tierMinutes) {
   return (tierMinutes != null && block?.byTier?.[String(tierMinutes)]) || block;
 }
 
-/** "Best: Copt Hill, Worth it", or null where the block names no place. */
+/** "Best: Copt Hill, Worth it", or null where the block names no place. The verdict words never break across lines. */
 function bestLine(best, layer) {
-  return best?.name ? `Best: ${best.name}, ${ratingFace(best.rating, true, layer).text}` : null;
+  if (!best?.name) return null;
+  const words = ratingFace(best.rating, true, layer).text.replaceAll(' ', '\u00a0');
+  return `Best: ${best.name}, ${words}`;
 }
 
 /** The second line of a topic card: the best place; "Not scored yet" for meteors only; else nothing. */
