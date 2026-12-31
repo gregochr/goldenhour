@@ -38,10 +38,10 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -102,10 +102,13 @@ class NightsStatementCountTest {
         AuroraNightsService offered = mock(AuroraNightsService.class);
         when(offered.offeredNights())
                 .thenReturn(new AuroraNightsResponse(List.of(TODAY.toString()), current.endsAt()));
+        TestingAuthenticationToken pro = new TestingAuthenticationToken("r", "x", "ROLE_PRO_USER");
+        pro.setAuthenticated(true);
         LitePickShaper shaper = mock(LitePickShaper.class);
-        when(shaper.scopeFor(any())).thenReturn(PickScope.unrestricted());
+        when(shaper.scopeFor(pro)).thenReturn(PickScope.unrestricted());
         NightEventNamer namer = mock(NightEventNamer.class);
-        when(namer.name(anyList(), any(), any())).thenReturn(java.util.Map.of());
+        when(namer.name(List.of(TODAY, TODAY.plusDays(1), TODAY.plusDays(2), TODAY.plusDays(3)), TODAY,
+                Set.of(TODAY))).thenReturn(Map.of());
         Clock clock = Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         NightsService service = new NightsService(locations, astro, mock(AstroConditionsService.class), shaper,
                 new NightHorizon(run, offered, clock),
@@ -113,12 +116,10 @@ class NightsStatementCountTest {
                         mock(RegionDriveDurationService.class)),
                 new NightAuroraReader(aurora, new AuroraStateCache(), new AuroraProperties(),
                         new NightDawn(new SolarCalculator())), namer);
-        TestingAuthenticationToken lite = new TestingAuthenticationToken("r", "x", "ROLE_PRO_USER");
-        lite.setAuthenticated(true);
         Statistics stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         stats.clear();
 
-        NightsResponse response = service.nights(lite, null);
+        NightsResponse response = service.nights(pro, null);
 
         assertThat(response.nights().get(0).darkSky().order()).hasSize(PLACES);
         assertThat(response.nights().get(0).aurora().order()).hasSize(PLACES);

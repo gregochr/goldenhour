@@ -21,7 +21,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
 
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -51,7 +51,7 @@ class NightsControllerTest extends AbstractControllerTest {
                 new CurrentNight(TODAY, Instant.parse("2027-01-01T07:10:10Z")));
         when(forecastRunService.getAvailableDates()).thenReturn(List.of());
         when(auroraProperties.getBortleThreshold()).thenReturn(new AuroraProperties.BortleThreshold());
-        when(reachService.getReach(any())).thenReturn(List.of(
+        when(reachService.getReach(argThat(auth -> auth != null && "user".equals(auth.getName())))).thenReturn(List.of(
                 new ReachEntry(1L, 50, 30, DriveStatus.MEASURED, null, null)));
         DailyBriefingResponse briefing = mock(DailyBriefingResponse.class);
         when(briefing.hotTopics()).thenReturn(List.of(
