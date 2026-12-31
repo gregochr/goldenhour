@@ -240,7 +240,7 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
             ResultContext context) {
         List<AuroraForecastScore> scores = null;
         try {
-            scores = claudeAuroraInterpreter.parseBatchResponse(
+            scores = claudeAuroraInterpreter.parseSentListResponse(
                     outcome.rawText(), task.alertLevel(),
                     task.viableLocations(), task.cloudByLocation());
             return scores;
