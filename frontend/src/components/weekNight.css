@@ -1,0 +1,4 @@
+/* This week's night cards: the best place on its own line. It loads with the heat strip, not the first paint. */
+.wf-lane > .wf-lane-note {
+  flex-basis: 100%;
+}

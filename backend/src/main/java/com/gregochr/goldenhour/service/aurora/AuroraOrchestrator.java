@@ -197,7 +197,8 @@ public class AuroraOrchestrator {
         AuroraStateCache.Evaluation eval = stateCache.evaluate(level);
         LOG.info("Forecast lookahead: maxKp={} level={} action={}", restOfTonight, level,
                 eval.action());
-        actOnForecastEvaluation(level, eval, snapshot, tonight, restOfTonight);
+        actOnForecastEvaluation(level, eval, snapshot,
+                new AuroraNotifyScorer.PollNight(tonight, now.toInstant()), restOfTonight);
         return new AuroraPollOutcome(false, level, eval.action(), TriggerType.FORECAST_LOOKAHEAD);
     }
 
@@ -208,11 +209,11 @@ public class AuroraOrchestrator {
      * @param snapshot the snapshot fetched before the evaluation, or {@code null} if none was
      */
     private void actOnForecastEvaluation(AlertLevel level, AuroraStateCache.Evaluation eval,
-            SpaceWeatherData snapshot, TonightWindow tonight, double restOfTonight) {
+            SpaceWeatherData snapshot, AuroraNotifyScorer.PollNight tonight, double restOfTonight) {
         if (eval.action() == AuroraStateCache.Action.NOTIFY) {
             scoreForecastNotify(level, snapshot, tonight, restOfTonight);
         } else if (eval.action() == AuroraStateCache.Action.SUPPRESS) {
-            snapshotStore.confirm(night(tonight), stateCache::realAlertView);
+            snapshotStore.confirm(night(tonight.window()), stateCache::realAlertView);
         }
     }
 
@@ -238,7 +239,7 @@ public class AuroraOrchestrator {
      * @param snapshot the snapshot fetched before the evaluation, or {@code null} if none was
      */
     private void scoreForecastNotify(AlertLevel level, SpaceWeatherData snapshot,
-            TonightWindow tonight, double restOfTonight) {
+            AuroraNotifyScorer.PollNight tonight, double restOfTonight) {
         SpaceWeatherData data = snapshot;
         if (data == null) {
             // Only a write outside the polling cycle (the admin reset or simulate endpoints)
@@ -250,15 +251,15 @@ public class AuroraOrchestrator {
                 // it escalates or clears, as every daylight NOTIFY whose fetch failed used to.
                 LOG.warn("NOAA fetch failed after a forecast NOTIFY — alert left unscored: {}",
                         e.getMessage());
-                saveStandingAlert(night(tonight));
+                saveStandingAlert(night(tonight.window()));
                 return;
             }
         }
         try {
-            notifyScorer.scoreAndCache(level, data, TriggerType.FORECAST_LOOKAHEAD, tonight,
-                    restOfTonight);
+            notifyScorer.scoreAndCache(level, data, TriggerType.FORECAST_LOOKAHEAD, tonight.window(),
+                    tonight, restOfTonight);
         } finally {
-            saveStandingAlert(night(tonight));
+            saveStandingAlert(night(tonight.window()));
         }
     }
 
@@ -330,6 +331,7 @@ public class AuroraOrchestrator {
         if (eval.action() == AuroraStateCache.Action.NOTIFY) {
             try {
                 notifyScorer.scoreAndCache(level, snapshot, trigger, forecastReachesIt ? tonight : null,
+                        new AuroraNotifyScorer.PollNight(tonight, now.toInstant()),
                         forecastReachesIt ? restOfTonight : kpNow);
             } finally {
                 saveStandingAlert(night(tonight));

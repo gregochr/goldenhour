@@ -144,6 +144,41 @@ for (const scheme of ['dark', 'light']) {
   });
 }
 
+/** Tomorrow's night as `GET /api/nights` serves it, scored for both layers. */
+async function serveNights(page, date) {
+  const block = (name, rating) => ({
+    scored: true, verdict: 'WORTH_IT', best: { locationId: 1, name, rating }, byTier: {}, order: [1],
+  });
+  await page.route('**/api/nights*', (route) => route.fulfill({
+    json: {
+      currentNightEndsAt: null,
+      nights: [{
+        date, nightStart: `${date}T18:00:00`, nightEnd: `${date}T23:00:00`,
+        nightEvent: { kind: 'AURORA', label: 'Aurora', topicId: `AURORA:${date}` },
+        darkSky: block('Blackhall Rocks', 4),
+        aurora: { ...block('Copt Hill', 3), verdict: 'MAYBE', cloudAssumed: false },
+      }],
+    },
+  }));
+}
+
+test.describe('the night cards', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('the aurora card names the best place and opens the map on that night', async ({ page }) => {
+    await serveTopics(page);
+    await serveNights(page, tomorrow());
+    await loginAndWaitForForecast(page, 'pro');
+    const card = page.getByTestId('wf-night-lanes').getByTestId('wf-glance-lane');
+    await expect(card).toContainText('Best: Copt Hill, Maybe');
+    const best = await card.getByTestId('wf-lane-note').boundingBox();
+    const name = await card.locator('.wf-lane-name').boundingBox();
+    expect(best.y, 'the best place is on its own line').toBeGreaterThan(name.y + name.height - 1);
+    await card.click();
+    await expect(page).toHaveURL(new RegExp(`#map/${tomorrow()}/aurora`));
+  });
+});
+
 test.describe('phone at 320 with 200% text', () => {
   test.use({ viewport: { width: 320, height: 700 } });
 

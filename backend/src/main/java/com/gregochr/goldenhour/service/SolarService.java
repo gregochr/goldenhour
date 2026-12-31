@@ -119,8 +119,8 @@ public class SolarService {
      * Approximate UTC nautical dusk — when the sun reaches −12° after sunset.
      *
      * <p>Solar-utils does not provide nautical twilight directly, so this
-     * approximates it as civil dusk + 35 minutes. The same approach is used
-     * by {@code AuroraForecastRunService} for computing dark windows.
+     * approximates it as civil dusk + 35 minutes. The aurora pipeline's
+     * dark windows ({@code AuroraNightWindows}) are built on it.
      *
      * @param lat  latitude in decimal degrees
      * @param lon  longitude in decimal degrees
@@ -134,8 +134,7 @@ public class SolarService {
     /**
      * Approximate UTC nautical dawn — when the sun reaches −12° before sunrise.
      *
-     * <p>Approximated as civil dawn − 35 minutes, consistent with the approach
-     * used by {@code AuroraForecastRunService}.
+     * <p>Approximated as civil dawn − 35 minutes.
      *
      * @param lat  latitude in decimal degrees
      * @param lon  longitude in decimal degrees

@@ -27,12 +27,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * dark window, at every instant: {@link AuroraPollingJob} (which night the alert is about) and
  * {@link AuroraForecastRunService} (which night the map and the admin forecast run serve).
  *
- * <p>They are the same rule written twice, on independently declared constants — Durham's
- * coordinates and the 35-minute nautical buffer — and until the job took its instant from outside,
- * the agreement was by review alone: the job read the wall clock, so it could not be put on the
- * service's pinned instant. Both now answer for an instant they are given, and both use the real
- * solar-utils calculator here, so a drift in either — a constant, the comparison, the zone — goes
- * red. The latitude's further copies in {@code ClaudeAuroraInterpreter} and
+ * <p>Both now take their windows from {@link AuroraNightWindows}; they were once the same rule written
+ * twice. Each still answers for an instant it is given, and both use the real solar-utils calculator
+ * here, so a drift in either path — a constant, the comparison, the zone — goes red. The latitude's
+ * further copies in {@code ClaudeAuroraInterpreter} and
  * {@code BriefingAuroraSummaryBuilder} are outside this test.
  */
 @ExtendWith(MockitoExtension.class)
@@ -66,7 +64,8 @@ class AuroraNightRuleAgreementTest {
     void setUp() {
         // The job's own clock is irrelevant to calculateTonightWindow, which answers for the instant
         // it is handed; pin it somewhere none of the checked instants are.
-        job = new AuroraPollingJob(orchestrator, new AuroraProperties(), sun, dynamicSchedulerService,
+        job = new AuroraPollingJob(orchestrator, new AuroraProperties(), TestNightWindows.over(sun),
+                dynamicSchedulerService,
                 Clock.fixed(Instant.parse("2031-06-01T12:00:00Z"), UTC));
     }
 
@@ -97,7 +96,8 @@ class AuroraNightRuleAgreementTest {
 
     private void assertSameNight(Instant at) {
         AuroraForecastRunService service = new AuroraForecastRunService(noaaClient, weatherTriage,
-                claudeInterpreter, locationRepository, resultRepository, new AuroraProperties(), sun,
+                claudeInterpreter, locationRepository, resultRepository, new AuroraProperties(),
+                TestNightWindows.over(sun),
                 stateCache, resultWriter, Clock.fixed(at, UTC));
         TonightWindow servicesNight = service.computeWindowForDate(service.currentNightDate());
 

@@ -10,6 +10,8 @@ const TOPIC_TYPES = [
   'STORM_SURGE', 'INVERSION', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'DUST', 'CLEARANCE',
   'BLUEBELL', 'NLC', 'SPRING_TIDE', 'MIST', 'SEA_MIST',
   'FROST_MIST', 'BIG_SEAS',
+  // This week's client-side dark-sky card.
+  'DARK_SKY',
 ];
 
 // The two licensed fills: KING_TIDE's full moon and ECLIPSE's dark disc.

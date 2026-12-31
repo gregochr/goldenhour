@@ -72,7 +72,9 @@ export default function AppScreen({ sessionSlotRef, todaysLightPending = false, 
   } = groups;
   const { mapViewOpen } = bridge;
   const { subRegionsVersion, openSubRegionsSettings } = settings;
-  const { homePlace, comingUpLastSeenDate, setComingUpLastSeenDate, homeSettingsVersion, driveTimesVersion } = reader;
+  const {
+    homePlace, comingUpLastSeenDate, setComingUpLastSeenDate, homeSettingsVersion, driveTimesVersion, interests,
+  } = reader;
   const { setServedDates, setServedNight, visibleLocations, mapOffered } = dateDomain;
   const { isAdmin, role, isDown, rewind } = session;
   return (
@@ -87,6 +89,7 @@ export default function AppScreen({ sessionSlotRef, todaysLightPending = false, 
       subRegionsVersion={subRegionsVersion}
       onOpenSubRegions={openSubRegionsSettings}
       homePlace={homePlace}
+      interests={interests}
       comingUpLastSeenDate={comingUpLastSeenDate}
       setComingUpLastSeenAt={setComingUpLastSeenDate}
       locations={visibleLocations}
@@ -132,6 +135,7 @@ AppScreen.propTypes = {
   }).isRequired,
   reader: PropTypes.shape({
     homePlace: PropTypes.string,
+    interests: PropTypes.shape({ darkSkyNights: PropTypes.bool }),
     comingUpLastSeenDate: PropTypes.string,
     setComingUpLastSeenDate: PropTypes.func.isRequired,
     homeSettingsVersion: PropTypes.number.isRequired,

@@ -9,7 +9,7 @@ export function longWeekday(dateStr) {
 
 /**
  * Where the tap goes, in words — the routes of {@code tapTopic} in {@code WindowFirstHeatStrip}, first match wins: the
- * Map door, else the strip's own window, else nowhere (null: the lane is plain text and its name says no destination).
+ * night door, the Map door, else the strip's own window, else nowhere (null: the lane is plain text and its name says no destination).
  * The route and its wording read the same lane fields, so what a reader is told and what a press does cannot disagree.
  * Nothing says "Coming up" any more: a lane's press never goes to Further ahead, though its almanac entry has its row
  * there too.
@@ -21,6 +21,7 @@ export function destination(lane, route = null) {
     const where = plan?.best ? ` at ${plan.best.name}` : '';
     return `opens the map on ${longWeekday(date)} ${plan?.event.split(' ')[0]}${where}`;
   }
+  if (lane.nightDoor) return 'opens the Map that night';
   if (lane.mapDoor) {
     return `opens the Map that ${lane.mapDoor.eventType === 'SUNSET' ? 'evening' : 'morning'}`;
   }
