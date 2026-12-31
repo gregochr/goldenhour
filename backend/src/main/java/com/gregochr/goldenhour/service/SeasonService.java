@@ -13,10 +13,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
+import java.time.LocalDate;
 import java.time.MonthDay;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.OptionalInt;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -150,19 +152,28 @@ public class SeasonService {
             throw new IllegalArgumentException("The first day must not be after the last: a season cannot cross "
                     + "New Year");
         }
-        if (request.outOn() != null && SeasonRules.reportYear(start, request.outOn()).isEmpty()) {
-            throw new IllegalArgumentException(tooFar("out", "first"));
-        }
-        if (request.overOn() != null && SeasonRules.reportYear(end, request.overOn()).isEmpty()) {
-            throw new IllegalArgumentException(tooFar("over", "last"));
-        }
-        if (request.outOn() != null && request.overOn() != null
-                && SeasonRules.reportYear(start, request.outOn())
-                        .equals(SeasonRules.reportYear(end, request.overOn()))
-                && request.overOn().isBefore(request.outOn())) {
+        requireUsableReport(request, start, end);
+        return label;
+    }
+
+    private static void requireUsableReport(SeasonRequest request, MonthDay start, MonthDay end) {
+        OptionalInt outYear = reportYear(request.outOn(), start, "out", "first");
+        OptionalInt overYear = reportYear(request.overOn(), end, "over", "last");
+        if (outYear.isPresent() && outYear.equals(overYear) && request.overOn().isBefore(request.outOn())) {
             throw new IllegalArgumentException("It cannot be over before it was out");
         }
-        return label;
+    }
+
+    /** The season a report belongs to, empty when there is none; a report too far from its usual day is refused. */
+    private static OptionalInt reportYear(LocalDate reported, MonthDay usual, String report, String day) {
+        if (reported == null) {
+            return OptionalInt.empty();
+        }
+        OptionalInt year = SeasonRules.reportYear(usual, reported);
+        if (year.isEmpty()) {
+            throw new IllegalArgumentException(tooFar(report, day));
+        }
+        return year;
     }
 
     private static String tooFar(String report, String day) {
