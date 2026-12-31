@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.model.DriveTimeRefreshResponse;
+import com.gregochr.goldenhour.model.InterestsRequest;
 import com.gregochr.goldenhour.model.MapTideModeRequest;
 import com.gregochr.goldenhour.model.PostcodeLookupRequest;
 import com.gregochr.goldenhour.model.PostcodeLookupResult;
@@ -191,6 +192,33 @@ public class UserSettingsController {
     @PutMapping("/places-hint-dismissed")
     public UserSettingsResponse markPlacesHintDismissed(Authentication auth) {
         return settingsService.markPlacesHintDismissed(auth);
+    }
+
+    /**
+     * Saves the caller's interests (night sky events, dark sky nights) and records that they have been
+     * asked. Both fields are required, else 400. Any authenticated role. Personal state, so under the
+     * prefix {@code HttpCachingConfig} never filters.
+     *
+     * @param request the chosen interests
+     * @param auth    the current authentication context
+     * @return the updated user settings
+     */
+    @PutMapping("/interests")
+    public UserSettingsResponse saveInterests(
+            @Valid @RequestBody InterestsRequest request, Authentication auth) {
+        return settingsService.saveInterests(auth, request);
+    }
+
+    /**
+     * Records that the caller dismissed the interests question, changing neither interest. No request
+     * body; idempotent; any authenticated role.
+     *
+     * @param auth the current authentication context
+     * @return the updated user settings, whose {@code interestsAsked} is true
+     */
+    @PutMapping("/interests-dismissed")
+    public UserSettingsResponse markInterestsDismissed(Authentication auth) {
+        return settingsService.markInterestsDismissed(auth);
     }
 
     /**

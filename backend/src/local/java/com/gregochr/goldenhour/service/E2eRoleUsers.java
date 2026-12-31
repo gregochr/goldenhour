@@ -172,6 +172,7 @@ public class E2eRoleUsers {
                 .enabled(true)
                 .passwordChangeRequired(false)
                 .postcodePromptDismissedAt(now)
+                .interestsAskedAt(now)
                 .createdAt(LocalDateTime.ofInstant(now, ZoneOffset.UTC))
                 .build();
     }
