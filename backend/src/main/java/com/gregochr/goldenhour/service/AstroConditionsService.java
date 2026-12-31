@@ -50,6 +50,12 @@ public class AstroConditionsService {
 
     private static final Logger LOG = LoggerFactory.getLogger(AstroConditionsService.class);
 
+    /**
+     * Tonight and tomorrow night: the first of the nights a run scores, which alone decide whether a held
+     * forecast can be reused.
+     */
+    static final int NEAR_NIGHTS = 2;
+
     private final OpenMeteoClient openMeteoClient;
     private final SolarService solarService;
     private final LunarCalculator lunarCalculator;
@@ -113,8 +119,10 @@ public class AstroConditionsService {
 
     /**
      * As {@link #evaluateAndPersist}, but reading the forecasts a cycle has just fetched: a grid cell that
-     * {@link RecentForecastCache} still holds, with every hour and variable these nights need, is not fetched
-     * again, and each other cell is fetched once and shared by all its places.
+     * {@link RecentForecastCache} still holds, with every hour and variable the first {@value #NEAR_NIGHTS}
+     * nights need, is not fetched again, and each other cell is fetched once and shared by all its places.
+     * Later nights are scored from whatever forecast that gives, under the same per-place rules, and never
+     * cause a fetch of their own.
      *
      * <p><b>Declared input change:</b> places in one grid cell share one forecast, as the cycle's ratings do.
      *
@@ -131,6 +139,7 @@ public class AstroConditionsService {
      * already scored, so it must not make them worse. A place is scored only from a forecast with every night
      * hour and value, and a night is written only when that rescores every place of its latest stored run.
      * Otherwise the night is left as it was: readers that take only the latest run would lose the places missed.
+     * A night with no stored row is written only when every enabled dark-sky place was scored.
      *
      * @param dates the nights to score
      * @return total number of location-dates scored
@@ -165,7 +174,7 @@ public class AstroConditionsService {
         for (LocalDate date : dates) {
             List<AstroConditionsEntity> night = scoreNight(date, locations, forecastCache, now, wholeNightsOnly);
             if (wholeNightsOnly && !rescoresStoredNight(date, stored, locations, night)) {
-                LOG.warn("Astro conditions: {} could only be partly rescored, so the night is left as it was",
+                LOG.warn("Astro conditions: {} could only be partly scored, so the night is left as it was",
                         date);
                 continue;
             }
@@ -210,13 +219,19 @@ public class AstroConditionsService {
         return forecast != null && coversNights(forecast, List.of(date));
     }
 
-    /** Whether the results include every place, still scored, of the date's latest stored run. */
+    /**
+     * Whether the results include every place, still scored, of the date's latest stored run; with no stored
+     * row for such a place, every place.
+     */
     private static boolean rescoresStoredNight(LocalDate date, List<AstroConditionsEntity> stored,
             List<LocationEntity> locations, List<AstroConditionsEntity> results) {
         Set<Long> scoredPlaces = locations.stream().map(LocationEntity::getId).collect(Collectors.toSet());
         List<AstroConditionsEntity> rows = stored.stream()
                 .filter(r -> date.equals(r.getForecastDate()) && scoredPlaces.contains(r.getLocation().getId()))
                 .toList();
+        if (rows.isEmpty()) {
+            return results.size() == locations.size();
+        }
         Instant latest = rows.stream().map(AstroConditionsEntity::getRunTimestamp)
                 .max(Comparator.naturalOrder()).orElse(null);
         Set<Long> rescored = results.stream().map(r -> r.getLocation().getId()).collect(Collectors.toSet());
@@ -273,6 +288,7 @@ public class AstroConditionsService {
      */
     private Map<String, OpenMeteoForecastResponse> heldOrFetched(List<LocationEntity> locations,
             List<LocalDate> dates) {
+        List<LocalDate> deciding = dates.subList(0, Math.min(NEAR_NIGHTS, dates.size()));
         Map<String, List<LocationEntity>> cells = new LinkedHashMap<>();
         for (LocationEntity loc : locations) {
             cells.computeIfAbsent(RecentForecastCache.cellKey(loc), k -> new ArrayList<>()).add(loc);
@@ -282,7 +298,7 @@ public class AstroConditionsService {
         List<double[]> coords = new ArrayList<>();
         for (Map.Entry<String, List<LocationEntity>> cell : cells.entrySet()) {
             OpenMeteoForecastResponse held = recentForecastCache.get(cell.getKey())
-                    .filter(forecast -> coversNights(forecast, dates))
+                    .filter(forecast -> coversNights(forecast, deciding))
                     .orElse(null);
             if (held != null) {
                 byCell.put(cell.getKey(), held);
