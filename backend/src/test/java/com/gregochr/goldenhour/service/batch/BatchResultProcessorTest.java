@@ -63,6 +63,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -1600,9 +1601,12 @@ class BatchResultProcessorTest {
                         EvaluationFailure.TYPE_PARSE_ERROR)),
                 argThat(u -> u.batch()),
                 eq(new TargetEvent(null, null)), eq(null));
+        verify(forecastResultHandler).parseBatchResponse(
+                eq(location), eq(new ForecastIdentity(42L, RESULT_DATE, TargetType.SUNRISE, null)),
+                outcomeOf("fc-42-2026-04-07-SUNRISE"), eq(context));
         verify(forecastResultHandler).mergeCacheKey(
                 "Lake District|2026-04-07|SUNRISE", List.of(hit.result()));
-        verify(forecastResultHandler, never()).mergeWoodlandCacheKey(any(), any());
+        verifyNoMoreInteractions(forecastResultHandler);
         assertThat(batch.getSucceededCount()).isEqualTo(1);
         assertThat(batch.getErroredCount()).isEqualTo(1);
     }
