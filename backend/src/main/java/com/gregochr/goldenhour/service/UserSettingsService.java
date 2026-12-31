@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.client.PostcodesIoClient;
 import com.gregochr.goldenhour.entity.AppUserEntity;
 import com.gregochr.goldenhour.entity.UserDriveTimeEntity;
 import com.gregochr.goldenhour.model.DriveTimeRefreshResponse;
+import com.gregochr.goldenhour.model.InterestsRequest;
 import com.gregochr.goldenhour.model.MapTideModeRequest;
 import com.gregochr.goldenhour.model.PostcodeLookupResult;
 import com.gregochr.goldenhour.model.SaveHomeRequest;
@@ -598,6 +599,37 @@ public class UserSettingsService {
     }
 
     /**
+     * Saves the caller's two interests and records that they have been asked (night-nav plan Contract 3),
+     * answering the settings. Open to every role. Column-scoped update, then a fresh re-read.
+     *
+     * @param auth    the authenticated user
+     * @param request the chosen interests, both present
+     * @return the updated user settings response
+     */
+    @Transactional
+    public UserSettingsResponse saveInterests(Authentication auth, InterestsRequest request) {
+        userRepository.updateInterestsByUsername(auth.getName(), request.nightSkyEvents(),
+                request.darkSkyNights(), clock.instant());
+        AppUserEntity user = getUser(auth);
+        // null place name, matching the other scoped writes: this one does not geocode.
+        return mapToResponse(user, null);
+    }
+
+    /**
+     * Records that the caller dismissed the interests question, leaving both interests as they are, and
+     * answers the settings with {@code interestsAsked} now true. Open to every role; idempotent.
+     *
+     * @param auth the authenticated user
+     * @return the updated user settings response
+     */
+    @Transactional
+    public UserSettingsResponse markInterestsDismissed(Authentication auth) {
+        userRepository.updateInterestsAskedAtByUsername(auth.getName(), clock.instant());
+        AppUserEntity user = getUser(auth);
+        return mapToResponse(user, null);
+    }
+
+    /**
      * Records that the caller dismissed the one-time "Bookmark places and watch dates" hint (V230,
      * screen-spec D8) and answers the settings with {@code placesHintDue} now false.
      *
@@ -696,6 +728,9 @@ public class UserSettingsService {
                 user.getHomePostcode() == null && user.getPostcodePromptDismissedAt() == null,
                 // Decided here too (screen-spec D8): due until a dismissal or a first favourite stamps it.
                 user.getPlacesHintDismissedAt() == null,
-                user.isMarketingEmailOptIn());
+                user.isMarketingEmailOptIn(),
+                user.isNightSkyEvents(),
+                user.isDarkSkyNights(),
+                user.getInterestsAskedAt() != null);
     }
 }
