@@ -34,8 +34,8 @@ the picture.
 - [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): its alt says "Aurora possible" on a sunrise
 
 Retaken from the local sample build with the change: `map-window`, `map-book` and `ask-on-map` (all Sun), plus the
-new `night-cards` (`this-week.html#nights`) and `shoot-question` (`getting-started.html#shoot`) pictures. Still to take
-once the Night view is in: a picture of a Night map.
+new `night-cards` (`this-week.html#nights`), `shoot-question` (`getting-started.html#shoot`), `night-aurora`,
+`night-map` and `night-meteor` (`night-sky.html`) pictures.
 ## The five guide pictures that still showed forecast stars (2026-12-31)
 
 `aurora-strip`, `aurora-banner`, `map-place-panel`, `bookmark-undo` and `find-open` were replaced by illustrative local
