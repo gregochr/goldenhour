@@ -1,4 +1,4 @@
-### Docs — A build plan for place highlights
+### Docs — A build plan for seasons and place highlights
 
-`docs/engineering/place-highlights-plan.md` plans short lines saying what a place is known for and when, matched to mist
-and snow topics on the place card and gathered into season rows in Further ahead. Nothing in the app changes yet.
+`docs/engineering/place-highlights-plan.md` plans one list of seasons, edited in Operations, so that adding snowdrops takes a row
+and no code. Bluebells move onto it first. Nothing in the app changes yet.
