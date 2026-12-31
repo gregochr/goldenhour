@@ -189,7 +189,7 @@ class AuroraPollingJobTest {
         // instant, or ask about a different night, from the one the first read chose.
         TickingClock clock = new TickingClock(Instant.parse("2027-01-14T12:00:00Z"),
                 Duration.ofHours(12));
-        AuroraPollingJob job = new AuroraPollingJob(orchestrator, properties, solarCalculator,
+        AuroraPollingJob job = new AuroraPollingJob(orchestrator, properties, TestNightWindows.over(solarCalculator),
                 dynamicSchedulerService, clock);
         when(orchestrator.runForecastLookahead(NIGHT_OF_14TH, utc("2027-01-14T12:00")))
                 .thenReturn(A_DAYLIGHT_POLL);
@@ -401,7 +401,7 @@ class AuroraPollingJobTest {
     // -------------------------------------------------------------------------
 
     private AuroraPollingJob jobAt(ZonedDateTime instant) {
-        return new AuroraPollingJob(orchestrator, properties, solarCalculator,
+        return new AuroraPollingJob(orchestrator, properties, TestNightWindows.over(solarCalculator),
                 dynamicSchedulerService, Clock.fixed(instant.toInstant(), UTC));
     }
 
@@ -521,6 +521,32 @@ class AuroraPollingJobTest {
 
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
         assertThat(report.summary()).isEqualTo("Alert MINOR · night poll · reading held for confirmation");
+    }
+
+    @Test
+    @DisplayName("a poll that cleared the alert says so")
+    void poll_alertCleared_saysCleared() {
+        sunForAnEveningOn(JAN_14);
+        ZonedDateTime evening = utc("2027-01-14T22:00");
+        when(orchestrator.runNightPoll(NIGHT_OF_14TH, evening)).thenReturn(new AuroraPollOutcome(
+                true, AlertLevel.MINOR, AuroraStateCache.Action.CLEAR, TriggerType.REALTIME));
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(jobAt(evening)::poll);
+
+        assertThat(report.summary()).isEqualTo("Alert MINOR · night poll · alert cleared");
+    }
+
+    @Test
+    @DisplayName("a poll that changed nothing says so")
+    void poll_nothingChanged_saysNoChange() {
+        sunForAnEveningOn(JAN_14);
+        ZonedDateTime noon = utc("2027-01-14T12:00");
+        when(orchestrator.runForecastLookahead(NIGHT_OF_14TH, noon)).thenReturn(new AuroraPollOutcome(
+                false, AlertLevel.QUIET, AuroraStateCache.Action.NONE, TriggerType.FORECAST_LOOKAHEAD));
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(jobAt(noon)::poll);
+
+        assertThat(report.summary()).isEqualTo("Alert QUIET · daytime lookahead · no change");
     }
 
     @Test

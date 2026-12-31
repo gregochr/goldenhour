@@ -71,7 +71,8 @@ class AuroraForecastRunGuardTest {
     @BeforeEach
     void setUp() {
         service = new AuroraForecastRunService(noaaClient, weatherTriage, claudeInterpreter, locationRepository,
-                resultRepository, new AuroraProperties(), solarCalculator, stateCache, resultWriter, CLOCK);
+                resultRepository, new AuroraProperties(), TestNightWindows.over(solarCalculator), stateCache,
+                resultWriter, CLOCK);
     }
 
     @AfterEach

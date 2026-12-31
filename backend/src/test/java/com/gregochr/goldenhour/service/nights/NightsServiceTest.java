@@ -41,6 +41,7 @@ import com.gregochr.goldenhour.service.aurora.AuroraForecastRunService;
 import com.gregochr.goldenhour.service.aurora.AuroraNightsService;
 import com.gregochr.goldenhour.service.aurora.AuroraStateCache;
 import com.gregochr.goldenhour.service.aurora.ClaudeAuroraInterpreter;
+import com.gregochr.goldenhour.service.aurora.TestNightWindows;
 import com.gregochr.goldenhour.service.aurora.WeatherTriageService;
 import com.gregochr.solarutils.SolarCalculator;
 import org.springframework.context.ApplicationEventPublisher;
@@ -139,7 +140,7 @@ class NightsServiceTest {
         AuroraProperties properties = new AuroraProperties();
         AuroraForecastRunService run = new AuroraForecastRunService(mock(NoaaSwpcClient.class),
                 mock(WeatherTriageService.class), mock(ClaudeAuroraInterpreter.class), locations, aurora,
-                properties, solar, state, mock(AuroraForecastResultWriter.class), clock);
+                properties, TestNightWindows.over(solar), state, mock(AuroraForecastResultWriter.class), clock);
         when(locations.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(roster);
         when(aurora.findForecastDatesWithMinStarsExcludingSimulated(3)).thenReturn(auroraRows.entrySet().stream()
                 .filter(e -> e.getValue().stream().anyMatch(r -> r.getStars() >= 3))

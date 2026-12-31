@@ -6,15 +6,12 @@ import com.gregochr.goldenhour.model.TonightWindow;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome;
-import com.gregochr.solarutils.SolarCalculator;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Optional;
@@ -47,24 +44,9 @@ public class AuroraPollingJob {
 
     private static final ZoneId UTC = ZoneId.of("UTC");
 
-    /**
-     * Durham, UK — representative UK reference latitude for twilight checks.
-     */
-    private static final double DURHAM_LAT = 54.776;
-
-    /** Durham longitude. */
-    private static final double DURHAM_LON = -1.575;
-
-    /**
-     * Buffer in minutes added before civil dawn and after civil dusk to approximate
-     * nautical twilight (−12°). Civil twilight is at −6°; the gap to −12° is ~30–40 min
-     * at northern UK latitudes across all seasons.
-     */
-    static final int NAUTICAL_BUFFER_MINUTES = 35;
-
     private final AuroraOrchestrator orchestrator;
     private final AuroraProperties properties;
-    private final SolarCalculator solarCalculator;
+    private final AuroraNightWindows nightWindows;
     private final DynamicSchedulerService dynamicSchedulerService;
     private final Clock clock;
 
@@ -93,18 +75,18 @@ public class AuroraPollingJob {
      *
      * @param orchestrator            aurora orchestrator (NOAA → AlertLevel → score)
      * @param properties              aurora configuration
-     * @param solarCalculator         solar-utils calculator for twilight checks
+     * @param nightWindows            the dark window of the current or next night
      * @param dynamicSchedulerService the dynamic scheduler for job registration
      * @param clock                   the clock each poll reads its one instant from
      */
     public AuroraPollingJob(AuroraOrchestrator orchestrator,
             AuroraProperties properties,
-            SolarCalculator solarCalculator,
+            AuroraNightWindows nightWindows,
             DynamicSchedulerService dynamicSchedulerService,
             Clock clock) {
         this.orchestrator = orchestrator;
         this.properties = properties;
-        this.solarCalculator = solarCalculator;
+        this.nightWindows = nightWindows;
         this.dynamicSchedulerService = dynamicSchedulerService;
         this.clock = clock;
     }
@@ -197,45 +179,14 @@ public class AuroraPollingJob {
     }
 
     /**
-     * Calculates tonight's dark period, as a {@link TonightWindow}, for the instant {@code now}.
-     *
-     * <p>If {@code now} is before that day's nautical dawn (i.e. inside the overnight dark period),
-     * "tonight" is the previous day's dusk to that day's dawn. Otherwise "tonight" is that day's
-     * dusk to the next day's dawn. The date is scaffolding for the solar calculations; the
-     * {@code isBefore} test on the instant makes the choice.
-     *
-     * <p>Nautical twilight (−12°) is approximated by applying a
-     * {@value #NAUTICAL_BUFFER_MINUTES}-minute buffer to the civil twilight (−6°) times
-     * from {@link SolarCalculator}.
+     * Calculates tonight's dark period, as a {@link TonightWindow}, for the instant {@code now}:
+     * the night {@code now} is inside, or the next one if it is daylight
+     * ({@link AuroraNightWindows#currentOrNext}).
      *
      * @param now the instant of the poll
      * @return the dark period {@code now} is inside, or the next one if it is daylight
      */
     TonightWindow calculateTonightWindow(ZonedDateTime now) {
-        LocalDateTime nowUtc = now.withZoneSameInstant(UTC).toLocalDateTime();
-        LocalDate today = nowUtc.toLocalDate();
-        LocalDateTime nauticalDawnToday = nauticalDawn(today);
-
-        if (nowUtc.isBefore(nauticalDawnToday)) {
-            // We are in the current overnight dark period (after yesterday's dusk, before dawn)
-            return new TonightWindow(
-                    nauticalDusk(today.minusDays(1)).atZone(UTC),
-                    nauticalDawnToday.atZone(UTC));
-        }
-
-        // Daytime or evening: tonight starts at today's dusk and ends at tomorrow's dawn
-        return new TonightWindow(
-                nauticalDusk(today).atZone(UTC),
-                nauticalDawn(today.plusDays(1)).atZone(UTC));
-    }
-
-    private LocalDateTime nauticalDawn(LocalDate date) {
-        return solarCalculator.civilDawn(DURHAM_LAT, DURHAM_LON, date, UTC)
-                .minusMinutes(NAUTICAL_BUFFER_MINUTES);
-    }
-
-    private LocalDateTime nauticalDusk(LocalDate date) {
-        return solarCalculator.civilDusk(DURHAM_LAT, DURHAM_LON, date, UTC)
-                .plusMinutes(NAUTICAL_BUFFER_MINUTES);
+        return nightWindows.currentOrNext(now.toInstant());
     }
 }

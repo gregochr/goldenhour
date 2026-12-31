@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service.nights;
 
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.service.aurora.AuroraForecastRunService;
+import com.gregochr.goldenhour.service.aurora.TestNightWindows;
 import com.gregochr.solarutils.SolarCalculator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,7 @@ class NightDawnTest {
     private static Instant currentNightEnd(LocalDate date) {
         Clock noonBefore = Clock.fixed(date.minusDays(1).atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         return new AuroraForecastRunService(null, null, null, null, null, new AuroraProperties(),
-                new SolarCalculator(), null, null, noonBefore).currentNight().endsAt();
+                TestNightWindows.over(new SolarCalculator()), null, null, noonBefore).currentNight().endsAt();
     }
 
     @Test
