@@ -107,6 +107,34 @@ describe('This week night cards', () => {
     expect(lanes().map((l) => l.getAttribute('data-topic'))).toEqual(['AURORA']);
   });
 
+  it('reads the active drive tier\'s best once drives are measured', async () => {
+    const tiered = { ...block(best('Far Point', 5)), byTier: { 45: { best: best('Near Point', 4) } } };
+    mockBriefing.value = {
+      ...mockBriefing.value,
+      reachMeasured: true,
+      reachLens: { tier: { limitMinutes: 45 } },
+      nights: { data: { nights: [{ date: TODAY, darkSky: tiered, aurora: null }] } },
+    };
+    await renderStrip();
+    expect(lanes()[1].textContent).toContain('Best: Near Point, Worth it');
+  });
+
+  it.each([
+    ['measured with no lens', { reachMeasured: true }],
+    ['on Any', { reachMeasured: true, reachLens: { tier: { limitMinutes: null } } }],
+  ])('reads the top level when %s', async (_, lens) => {
+    mockBriefing.value = { ...mockBriefing.value, ...lens };
+    await renderStrip();
+    expect(lanes()[1].textContent).toContain('Best: Blackhall Rocks, Worth it');
+  });
+
+  it('draws the aurora card with no second line while the nights load', async () => {
+    mockBriefing.value = { ...mockBriefing.value, nights: { status: 'loading', data: null } };
+    await renderStrip();
+    expect(lanes()).toHaveLength(1);
+    expect(screen.queryByTestId('wf-lane-note')).toBeNull();
+  });
+
   it('opens nothing where there is no Map', async () => {
     await renderStrip({ forecastDates: [] });
     expect(screen.queryByRole('button', { name: /opens the Map that night/ })).toBeNull();

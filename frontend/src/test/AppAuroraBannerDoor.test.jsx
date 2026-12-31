@@ -136,7 +136,7 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
       source: 'plan',
       eventType: 'AURORA',
       date: TODAY,
-      night: { kind: 'aurora', date: TODAY },
+      night: { date: TODAY, layer: 'AURORA' },
       minRating: 4,
       limitMinutes: 90,
     });
@@ -157,7 +157,7 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
     await pressBanner();
 
     await waitFor(() => expect(MapPaneStub.lastProps.handoff?.night).toBeTruthy());
-    expect(MapPaneStub.lastProps.handoff.night).toEqual({ kind: 'aurora', date: yesterday });
+    expect(MapPaneStub.lastProps.handoff.night).toEqual({ date: yesterday, layer: 'AURORA' });
     // (`App.resolveMapDate` only honours a night that is among the forecast's dates; one that is not
     // is kept local by `MapView`'s night-follow, which `MapViewPlanHandoff.test.jsx` pins.)
   });
@@ -172,7 +172,7 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
 
     await waitFor(() => expect(MapPaneStub.lastProps.handoff?.night).toBeTruthy());
     const { handoff } = MapPaneStub.lastProps;
-    expect(handoff).toMatchObject({ source: 'map', eventType: 'AURORA', night: { kind: 'aurora', date: TODAY } });
+    expect(handoff).toMatchObject({ source: 'map', eventType: 'AURORA', night: { date: TODAY, layer: 'AURORA' } });
     expect(handoff).not.toHaveProperty('minRating');
     expect(handoff).not.toHaveProperty('limitMinutes');
     expect(handoff).not.toHaveProperty('region');
