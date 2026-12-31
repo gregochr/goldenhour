@@ -1,4 +1,5 @@
 """Request batching, costs, cache resume and stop behaviour, with a stubbed opener (no network)."""
+import io
 import json
 import os
 import shutil
@@ -6,12 +7,14 @@ import sys
 import tempfile
 import unittest
 from datetime import date
+from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import fetch  # noqa: E402
+import score  # noqa: E402
 
 
 class Opener:
@@ -126,6 +129,83 @@ class Resume(unittest.TestCase):
     def test_cache_must_be_outside_repo(self):
         self.assertTrue(fetch.inside_repo(os.path.join(fetch.HERE, "cache")))
         self.assertFalse(fetch.inside_repo(self.dir))
+
+
+class Main(unittest.TestCase):
+    """The command lines use the fixed folders, patched here so no real home folder is touched."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.cache = os.path.join(self.tmp, "cache")
+        self.out = os.path.join(self.tmp, "out")
+        for name, value in (("CACHE_DIR", self.cache), ("OUT_DIR", self.out)):
+            patcher = mock.patch.object(fetch, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_fixed_folders_are_under_the_home_folder(self):
+        source = 'os.path.join(os.path.expanduser("~"), "early-look-%s")'
+        with open(fetch.__file__) as f:
+            text = f.read()
+        self.assertIn("CACHE_DIR = " + source % "cache", text)
+        self.assertIn("OUT_DIR = " + source % "out", text)
+
+    def test_fetch_uses_cache_dir(self):
+        with mock.patch.object(fetch, "plan_requests", return_value=[]), \
+                mock.patch.object(fetch, "Fetcher") as fetcher, \
+                mock.patch.object(fetch, "spent_cost", return_value=0.0) as spent, \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            fetcher.return_value.run.return_value = (0, 0)
+            self.assertEqual(fetch.main(["--max-cost", "5"]), 0)
+        fetcher.assert_called_once_with(self.cache, 5.0)
+        spent.assert_called_once_with(self.cache)
+
+    def test_dry_run_uses_cache_dir(self):
+        with mock.patch.object(fetch, "plan_requests", return_value=[]), \
+                mock.patch.object(fetch, "dry_run_text", return_value="") as text, \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(fetch.main(["--dry-run"]), 0)
+        text.assert_called_once_with([], self.cache)
+
+    def test_cache_dir_inside_a_repository_errors(self):
+        os.mkdir(os.path.join(self.tmp, ".git"))
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err, \
+                mock.patch.object(fetch, "Fetcher") as fetcher:
+            with self.assertRaises(SystemExit) as raised:
+                fetch.main([])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("must be outside the repository", err.getvalue())
+        fetcher.assert_not_called()
+
+    def _score(self, argv):
+        with mock.patch.object(fetch, "plan_requests", return_value=[]), \
+                mock.patch.object(score, "load") as load, \
+                mock.patch.object(score, "build_samples", return_value=([], {})), \
+                mock.patch.object(score, "print_completeness", return_value=False), \
+                mock.patch.object(score, "score", return_value={}), \
+                mock.patch.object(score, "completeness", return_value=({}, False)), \
+                mock.patch.object(score, "print_results"):
+            self.assertEqual(score.main(argv), 0)
+        load.assert_called_once_with(self.cache, [])
+
+    def test_score_reads_cache_dir_and_writes_out_dir(self):
+        self._score([])
+        with open(os.path.join(self.out, "results.json")) as f:
+            self.assertEqual(json.load(f), {"completeness": {}, "b_shares": {}})
+
+    def test_completeness_only_writes_nothing(self):
+        self._score(["--completeness-only"])
+        self.assertFalse(os.path.exists(self.out))
+
+    def test_path_arguments_are_rejected(self):
+        for main, argv in ((fetch.main, ["--cache", self.tmp]), (score.main, ["--cache", self.tmp]),
+                           (score.main, ["--out", self.tmp])):
+            with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                with self.assertRaises(SystemExit) as raised:
+                    main(argv)
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("unrecognized arguments: " + argv[0], err.getvalue())
 
 
 if __name__ == "__main__":

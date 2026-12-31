@@ -4,12 +4,13 @@ Measurement tool for `docs/engineering/early-look-check-plan.md` (sections 2 to 
 
     cd scripts/measurements/early-look
     python3 -m unittest discover -s tests                     # no network
-    python3 fetch.py --cache ~/early-look-cache --dry-run     # calls and weighted cost, no network
-    python3 fetch.py --cache ~/early-look-cache               # resumable; exit 75 = stopped, run again
-    python3 score.py --cache ~/early-look-cache --completeness-only
-    python3 score.py --cache ~/early-look-cache --out ~/early-look-out
+    python3 fetch.py --dry-run             # calls and weighted cost, no network
+    python3 fetch.py                       # resumable; exit 75 = stopped, run again
+    python3 score.py --completeness-only
+    python3 score.py                       # writes results.json
 
-The cache must be outside any git repository. `--max-cost` (default 7500) is cumulative over the cache.
+The folders are fixed: the cache is `~/early-look-cache` and results go to `~/early-look-out`. The cache must be
+outside any git repository. `--max-cost` (default 7500) is cumulative over the cache.
 `score.py` stops when over 10% of screen answers are missing at any event and lead.
 
 ## Readings of points the plan leaves open

@@ -3,6 +3,8 @@
 
 Classes are coded 0 = Promising/Good, 1 = Unclear/Middling, 2 = Grim/Bad, so a word's own outcome is its code
 and the bad-way outcome is ``2 - code``. Missing is None.
+
+Usage: score.py [--completeness-only]. Reads ``fetch.CACHE_DIR`` and writes results.json to ``fetch.OUT_DIR``.
 """
 from __future__ import annotations
 
@@ -705,13 +707,9 @@ def print_results(res: dict) -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     """Command line entry point."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cache", required=True)
-    ap.add_argument("--out", help="directory for results.json (not needed with --completeness-only)")
     ap.add_argument("--completeness-only", action="store_true")
     args = ap.parse_args(argv)
-    if not args.completeness_only and not args.out:
-        ap.error("--out is required")
-    samples, b_info = build_samples(load(args.cache, fetch.plan_requests()))
+    samples, b_info = build_samples(load(fetch.CACHE_DIR, fetch.plan_requests()))
     if print_completeness(samples, b_info):
         return 1
     if args.completeness_only:
@@ -720,8 +718,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     res["completeness"] = completeness(samples)[0]
     res["b_shares"] = b_info
     print_results(res)
-    os.makedirs(args.out, exist_ok=True)
-    fetch.atomic_write_json(os.path.join(args.out, "results.json"), res)
+    os.makedirs(fetch.OUT_DIR, exist_ok=True)
+    fetch.atomic_write_json(os.path.join(fetch.OUT_DIR, "results.json"), res)
     return 0
 
 

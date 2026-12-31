@@ -3,6 +3,8 @@
 
 Standard library only. One JSON cache file per request, written atomically and never refetched, so a stopped
 run resumes. The plan of requests (``plan_requests``) is deterministic and score.py reads the cache through it.
+
+Usage: fetch.py [--dry-run] [--max-cost N]. The cache directory is fixed (``CACHE_DIR``).
 """
 from __future__ import annotations
 
@@ -28,6 +30,10 @@ sys.path.append(os.path.join(HERE, "..", "..", "far-cloud-p1"))
 
 import geometry  # noqa: E402
 import sun  # noqa: E402
+
+# Fixed folders outside any repository; no command-line argument chooses a path.
+CACHE_DIR = os.path.join(os.path.expanduser("~"), "early-look-cache")
+OUT_DIR = os.path.join(os.path.expanduser("~"), "early-look-out")
 
 START = date(2026, 4, 2)
 END = date(2026, 12, 24)
@@ -358,23 +364,22 @@ def dry_run_text(requests: List[dict], cache_dir: str) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     """Command line entry point."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cache", required=True, help="cache directory, outside any git repository")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--max-cost", type=float, default=MAX_COST_DEFAULT)
     args = ap.parse_args(argv)
-    if inside_repo(args.cache):
-        ap.error("--cache must be outside the repository")
+    if inside_repo(CACHE_DIR):
+        ap.error("cache directory %s must be outside the repository" % CACHE_DIR)
     requests = plan_requests()
     if args.dry_run:
-        print(dry_run_text(requests, args.cache))
+        print(dry_run_text(requests, CACHE_DIR))
         return 0
     try:
-        fetched, missing = Fetcher(args.cache, args.max_cost).run(requests)
+        fetched, missing = Fetcher(CACHE_DIR, args.max_cost).run(requests)
     except Stop as e:
         print("STOPPED: %s\nRun again to resume from the cache." % e)
         return EXIT_STOPPED
     print("done: %d fetched now, %d early runs not available, total cost %.1f"
-          % (fetched, missing, spent_cost(args.cache)))
+          % (fetched, missing, spent_cost(CACHE_DIR)))
     return 0
 
 
