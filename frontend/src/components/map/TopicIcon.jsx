@@ -78,12 +78,8 @@ const ICONS = {
   dot: <circle cx="8" cy="8" r="2" />,
 };
 
-/** The types that have a drawn icon, in the order the design lists them. */
-export const TOPIC_ICON_TYPES = Object.freeze([
-  'SNOW_FRESH', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_POSSIBLE', 'MIST', 'SEA_MIST', 'FROST_MIST', 'INVERSION',
-  'CLEARANCE', 'DUST', 'BLUEBELL', 'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'BIG_SEAS',
-  'AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE',
-]);
+/** The types that have a drawn icon. */
+export const TOPIC_ICON_TYPES = Object.freeze(Object.keys(ICONS).filter((key) => key !== 'dot'));
 
 /**
  * The identity of the icon drawn for a topic type: the type itself, or 'dot' for an unknown type.

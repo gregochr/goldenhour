@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.SlotSignals;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.SnowRows.PointDay;
 import com.gregochr.goldenhour.util.ForecastHorizon;
@@ -270,7 +271,7 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
         if (freshCm >= FRESH_FELL_CM) {
             detail = later ? FRESH_DETAIL_MORE : FRESH_DETAIL_FELL;
         }
-        return new HotTopic("SNOW_FRESH", FRESH_LABEL, detail,
+        return new HotTopic(TopicType.SNOW_FRESH.name(), FRESH_LABEL, detail,
                 date, PRIORITY_FRESH, null, regionsOf(rows), FRESH_DESCRIPTION, null)
                 .withLocations(namesOf(rows))
                 .withScience(List.of(groundFact(freshCm, later)), event == TargetType.SUNSET ? SUNSET_NOTE : FRESH_NOTE)
@@ -279,7 +280,7 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
 
     /** A day's snow-in-the-forecast topic for one event, for places with no snow on the ground that is known of. */
     private HotTopic buildPossibleTopic(LocalDate date, List<Lying> rows, TargetType event) {
-        return new HotTopic("SNOW_POSSIBLE", POSSIBLE_LABEL, POSSIBLE_DETAIL,
+        return new HotTopic(TopicType.SNOW_POSSIBLE.name(), POSSIBLE_LABEL, POSSIBLE_DETAIL,
                 date, PRIORITY_POSSIBLE, null, regionsOf(rows), POSSIBLE_DESCRIPTION, null)
                 .withLocations(namesOf(rows))
                 .withScience(List.of(forecastFact(maxFreshCm(rows))), null)
@@ -315,7 +316,7 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
         // The (i) "science" tooltip explains the frost only when the air is provably sub-zero;
         // otherwise it keeps the general snow-mist copy (no over-claiming what forms).
         String description = frost ? FROST_DESCRIPTION : MIST_DESCRIPTION;
-        return new HotTopic("SNOW_MIST", label, detail, date, PRIORITY_MIST, null,
+        return new HotTopic(TopicType.SNOW_MIST.name(), label, detail, date, PRIORITY_MIST, null,
                 regionsOf(rows), description, null)
                 .withLocations(namesOf(rows))
                 .withScience(facts, frost ? FROST_NOTE : MIST_NOTE);

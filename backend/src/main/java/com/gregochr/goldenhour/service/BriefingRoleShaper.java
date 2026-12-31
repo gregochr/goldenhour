@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.LocationTideFact;
+import com.gregochr.goldenhour.model.TopicType;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -109,17 +110,13 @@ public class BriefingRoleShaper {
         return shaped;
     }
 
-    private static boolean isTideType(String type) {
-        return "SPRING_TIDE".equals(type) || "KING_TIDE".equals(type);
-    }
-
     /**
      * A spring or king badge's detail is the light-free sentence of its own topic (same type, same
      * date), and its clock, which names the aligned window, goes. Any other badge is unchanged.
      */
     private static BriefingWindow.Badge liteBadge(BriefingWindow.Badge badge, LocalDate date,
             List<HotTopic> liteTopics) {
-        if (!isTideType(badge.type())) {
+        if (!TopicType.isTide(badge.type())) {
             return badge;
         }
         String detail = liteTopics.stream()

@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
+import com.gregochr.goldenhour.model.TopicType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -105,7 +106,7 @@ public class HotTopicSimulationService {
         LocalDate dayAfter = fromDate.plusDays(2);
 
         return ALL_SIMULATIONS.stream()
-                .filter(sim -> activeTypes.contains(sim.type()))
+                .filter(sim -> activeTypes.contains(sim.type().name()))
                 .map(sim -> sim.withDates(fromDate, tomorrow, dayAfter))
                 .toList();
     }
@@ -119,9 +120,9 @@ public class HotTopicSimulationService {
     public List<SimulatableType> getAllTypes() {
         return ALL_SIMULATIONS.stream()
                 .map(sim -> new SimulatableType(
-                        sim.type(),
+                        sim.type().name(),
                         sim.label(),
-                        activeTypes.contains(sim.type())))
+                        activeTypes.contains(sim.type().name())))
                 .toList();
     }
 
@@ -141,7 +142,7 @@ public class HotTopicSimulationService {
      * (0 = today, 1 = tomorrow, 2 = day after) used when generating the live record.
      */
     private record SimulationTemplate(
-            String type,
+            TopicType type,
             String label,
             String detail,
             String description,
@@ -174,7 +175,7 @@ public class HotTopicSimulationService {
         /**
          * A template for the fifteen topics that carry no enrichment of their own.
          *
-         * @param type           topic type identifier
+         * @param type           the topic type
          * @param label          human-readable label
          * @param detail         supporting detail, to which a day word is appended
          * @param description    the (i) tooltip body
@@ -184,7 +185,7 @@ public class HotTopicSimulationService {
          * @param dayOffset      0 = today, 1 = tomorrow, 2 = day after
          * @param expandedDetail structured expandable data, or null
          */
-        SimulationTemplate(String type, String label, String detail, String description,
+        SimulationTemplate(TopicType type, String label, String detail, String description,
                 int priority, String filterAction, List<String> regions, int dayOffset,
                 ExpandedHotTopicDetail expandedDetail) {
             this(type, label, detail, description, priority, filterAction, regions, dayOffset,
@@ -210,7 +211,7 @@ public class HotTopicSimulationService {
                 case 2 -> date.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.UK);
                 default -> "tomorrow";
             };
-            HotTopic topic = new HotTopic(type, label,
+            HotTopic topic = new HotTopic(type.name(), label,
                     detail + " " + dayLabel,
                     date, priority, filterAction, regions, description,
                     expandedDetail);
@@ -318,7 +319,7 @@ public class HotTopicSimulationService {
 
     private static final List<SimulationTemplate> ALL_SIMULATIONS = List.of(
             new SimulationTemplate(
-                    "ECLIPSE", "Deep partial eclipse",
+                    TopicType.ECLIPSE, "Deep partial eclipse",
                     "90% of the sun covered, and it sits only 13° up",
                     "Brightness falls with the uncovered area, not with how dark it feels. At"
                             + " maximum a sliver of photosphere is still throwing roughly 10% of"
@@ -330,7 +331,7 @@ public class HotTopicSimulationService {
                     List.of("Northumberland", "The North Yorkshire Coast"), 0,
                     null, ECLIPSE_SIM_ENRICHMENT),
             new SimulationTemplate(
-                    "LUNAR_ECLIPSE", "Lunar eclipse",
+                    TopicType.LUNAR_ECLIPSE, "Lunar eclipse",
                     "93% of the moon in shadow, low above the west-south-west horizon",
                     "Earth's atmosphere bends a little sunlight into its own shadow and filters out"
                             + " the blue on the way, so the shadowed moon glows the colour of every"
@@ -341,7 +342,7 @@ public class HotTopicSimulationService {
                     List.of("Northumberland", "The North Yorkshire Coast"), 0,
                     null, LUNAR_ECLIPSE_SIM_ENRICHMENT),
             new SimulationTemplate(
-                    "BLUEBELL", "Bluebell conditions",
+                    TopicType.BLUEBELL, "Bluebell conditions",
                     "Misty and still — perfect morning conditions",
                     "Bluebell season runs mid-April to mid-May. We score mist, wind, light and"
                             + " recent rain to find the best mornings for woodland and"
@@ -350,7 +351,7 @@ public class HotTopicSimulationService {
                     List.of("Northumberland", "The Lake District"), 1,
                     null),
             new SimulationTemplate(
-                    "KING_TIDE", "King tide",
+                    TopicType.KING_TIDE, "King tide",
                     "Rare extreme tidal range — exceptional coastal foreground",
                     "King tides occur when a new or full moon coincides with the moon's closest"
                             + " approach to Earth, producing exceptionally large tidal ranges."
@@ -360,7 +361,7 @@ public class HotTopicSimulationService {
                     List.of("Northumberland", "The North Yorkshire Coast"), 2,
                     KING_TIDE_SIM_DETAIL),
             new SimulationTemplate(
-                    "SPRING_TIDE", "Spring tide",
+                    TopicType.SPRING_TIDE, "Spring tide",
                     "Aligned with sunrise",
                     "Spring tides happen around each new and full moon, producing the biggest"
                             + " tidal ranges. Higher water at coastal locations means more"
@@ -369,7 +370,7 @@ public class HotTopicSimulationService {
                     List.of("The North Yorkshire Coast"), 2,
                     SPRING_TIDE_SIM_DETAIL),
             new SimulationTemplate(
-                    "STORM_SURGE", "Storm surge",
+                    TopicType.STORM_SURGE, "Storm surge",
                     "Onshore wind + high tide — dramatic coastal conditions",
                     "Low pressure and onshore winds push water levels above predicted heights."
                             + " Combined with high tide, this creates crashing waves and"
@@ -377,7 +378,7 @@ public class HotTopicSimulationService {
                     2, null,
                     List.of("Northumberland"), 1, null),
             new SimulationTemplate(
-                    "AURORA", "Aurora possible",
+                    TopicType.AURORA, "Aurora possible",
                     "Kp 5 forecast tonight — 12 dark-sky locations",
                     "The aurora borealis is occasionally visible from northern England when"
                             + " solar activity is high. Best seen from dark-sky locations with"
@@ -385,7 +386,7 @@ public class HotTopicSimulationService {
                     1, null,
                     List.of("Northumberland"), 0, null),
             new SimulationTemplate(
-                    "DUST", "Elevated dust",
+                    TopicType.DUST, "Elevated dust",
                     "Saharan dust at sunset",
                     "Saharan dust carried north by upper winds can scatter light into unusually"
                             + " vivid orange and red skies at sunrise and sunset — when the sky is"
@@ -393,7 +394,7 @@ public class HotTopicSimulationService {
                     3, null,
                     List.of("Northumberland", "The North Yorkshire Coast"), 2, null),
             new SimulationTemplate(
-                    "INVERSION", "Cloud inversion",
+                    TopicType.INVERSION, "Cloud inversion",
                     "Strong inversion forecast at elevated locations",
                     "A temperature inversion traps cloud below elevated viewpoints, creating a"
                             + " 'sea of clouds' effect. Best seen from high ground overlooking"
@@ -401,7 +402,7 @@ public class HotTopicSimulationService {
                     2, null,
                     List.of("The North York Moors"), 1, null),
             new SimulationTemplate(
-                    "MIST", "Valley mist",
+                    TopicType.MIST, "Valley mist",
                     "Valley mist likely at mist-prone sites",
                     "On a clear, calm, near-saturated night, mist forms over rivers, lake shores"
                             + " and valley floors. Low sun through it is among the most"
@@ -409,7 +410,7 @@ public class HotTopicSimulationService {
                     2, null,
                     List.of("The Lake District"), 1, null),
             new SimulationTemplate(
-                    "SEA_MIST", "Sea mist",
+                    TopicType.SEA_MIST, "Sea mist",
                     "Light sea mist likely at sunrise",
                     "On a still, near-saturated morning a thin veil of sea mist can drift in off the"
                             + " North Sea. Low sun through it softens the coast. It is patchy, and some"
@@ -417,7 +418,7 @@ public class HotTopicSimulationService {
                     3, null,
                     List.of("Northumberland"), 1, null),
             new SimulationTemplate(
-                    "FROST_MIST", "Frost & mist",
+                    TopicType.FROST_MIST, "Frost & mist",
                     "Hoar frost and valley mist at first light",
                     "On a cold, still, misty night, hoar frost can feather twigs and grass, and mist pools"
                             + " on the valley floor. Where the mist thickens it may freeze as rime. Both go"
@@ -425,7 +426,7 @@ public class HotTopicSimulationService {
                     1, null,
                     List.of("The Lake District"), 1, null),
             new SimulationTemplate(
-                    "SUPERMOON", "Supermoon",
+                    TopicType.SUPERMOON, "Supermoon",
                     "Full moon at perigee — moonrise over the coast",
                     "A supermoon occurs when the full moon coincides with its closest approach"
                             + " to Earth, appearing larger and brighter. Moonrise over the coast"
@@ -433,20 +434,20 @@ public class HotTopicSimulationService {
                     3, null,
                     List.of("Northumberland", "The North Yorkshire Coast"), 0, null),
             new SimulationTemplate(
-                    "SNOW_FRESH", "Snow lying",
+                    TopicType.SNOW_FRESH, "Snow lying",
                     "Snow on the ground, with fresh snow on top",
                     "Snow transforms familiar landscapes. Cold air means it holds — white ground is a"
                             + " rare opportunity.",
                     1, null,
                     List.of("The Lake District", "The North York Moors"), 1, null),
             new SimulationTemplate(
-                    "SNOW_POSSIBLE", "Snow possible",
+                    TopicType.SNOW_POSSIBLE, "Snow possible",
                     "Snow in the forecast, which may still change",
                     "Snow still to fall often changes in the forecast, so check again nearer the time.",
                     2, null,
                     List.of("The Lake District", "The North York Moors"), 1, null),
             new SimulationTemplate(
-                    "SNOW_MIST", "Fresh snow with mist",
+                    TopicType.SNOW_MIST, "Fresh snow with mist",
                     "Overnight snow and morning mist — extraordinary conditions",
                     "Overnight snow combined with morning mist creates ethereal conditions."
                             + " Trees and landmarks emerge from fog against a white landscape"
@@ -454,7 +455,7 @@ public class HotTopicSimulationService {
                     1, null,
                     List.of("The Lake District", "The North York Moors"), 1, null),
             new SimulationTemplate(
-                    "SNOW_TOPS", "Snow on the fells",
+                    TopicType.SNOW_TOPS, "Snow on the fells",
                     "Tops white above green valleys",
                     "Snow has fallen on the high ground: fell tops are capped with snow while"
                             + " valleys stay green. A classic Lake District and"
@@ -462,7 +463,7 @@ public class HotTopicSimulationService {
                     2, null,
                     List.of("The Lake District"), 1, null),
             new SimulationTemplate(
-                    "NLC", "Noctilucent cloud season",
+                    TopicType.NLC, "Noctilucent cloud season",
                     "NLC season active — check north-facing locations after sunset",
                     "Noctilucent clouds are extremely high ice clouds that catch sunlight after"
                             + " sunset, glowing electric blue on the northern horizon."
@@ -470,7 +471,7 @@ public class HotTopicSimulationService {
                     3, null,
                     List.of("Northumberland"), 0, null),
             new SimulationTemplate(
-                    "METEOR", "Meteor shower",
+                    TopicType.METEOR, "Meteor shower",
                     "Perseids peak tonight — 8 Bortle 3 or darker locations",
                     "During a meteor shower, shooting stars are more frequent than usual."
                             + " Best photographed from dark-sky locations with a wide-angle"
@@ -478,7 +479,7 @@ public class HotTopicSimulationService {
                     2, null,
                     List.of("Northumberland"), 0, null),
             new SimulationTemplate(
-                    "EQUINOX", "Equinox alignment",
+                    TopicType.EQUINOX, "Equinox alignment",
                     "Sun rises due east — aligns with river valleys",
                     "At the spring and autumn equinoxes the sun rises almost exactly due east"
                             + " and sets almost exactly due west — a rare solar alignment with"
@@ -486,7 +487,7 @@ public class HotTopicSimulationService {
                     3, null,
                     List.of("Tyne and Wear"), 1, null),
             new SimulationTemplate(
-                    "CLEARANCE", "Dramatic clearance",
+                    TopicType.CLEARANCE, "Dramatic clearance",
                     "Cloud clearing forecast during golden hour",
                     "A clearance occurs when cloud parts rapidly during golden hour, creating"
                             + " shafts of dramatic light and contrast between the bright sky"
