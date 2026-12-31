@@ -30,7 +30,7 @@ on:
       suite:
         description: Which suite to run
         type: choice
-        options: [sky, ask, both]
+        options: [sky, ask, both, bluebell]
         default: both
       sky_runs:
         description: Runs per sky fixture (1 is the quick check, 8 the full pass^k eval)
@@ -87,6 +87,7 @@ jobs:
             case "$INPUT_SUITE" in
               sky) sky=true ;;
               ask) ask=true ;;
+              bluebell) ;;
               *) sky=true; ask=true ;;
             esac
             echo "Manual run, suite=$INPUT_SUITE"
@@ -323,3 +324,64 @@ jobs:
           path: backend/target/prompt-regression-usage-ask.json
           retention-days: 90
           if-no-files-found: ignore
+
+  # ── One-off bluebell-versus-woodland comparison (this branch only, never merged) ─────────────────────────────
+  bluebell:
+    name: Prompt comparison — bluebell
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'bluebell'
+    runs-on: ubuntu-latest
+    environment: prompt-regression
+    timeout-minutes: 30
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.PROMPT_REGRESSION_ANTHROPIC_API_KEY }}
+      PROMPT_REGRESSION_USAGE_DIR: ${{ github.workspace }}/backend/target/prompt-regression-usage
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Prepare Maven wrapper
+        uses: ./.github/actions/maven-wrapper
+
+      - name: Fail fast when the key is missing
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error title=Missing key::The prompt-regression environment has no PROMPT_REGRESSION_ANTHROPIC_API_KEY secret."
+            exit 1
+          fi
+
+      - name: Bluebell against woodland comparison
+        run: |
+          chmod +x mvnw
+          ./mvnw -B --no-transfer-progress test -Pprompt-regression \
+            -Dtest='BluebellWoodlandComparisonTest' \
+            -DforkCount=1 \
+            -DfailIfNoSpecifiedTests=true
+
+      - name: Summarise
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f target/bluebell-comparison/results.md ]; then
+            cat target/bluebell-comparison/results.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload comparison
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: bluebell-comparison-${{ github.run_attempt }}
+          path: |
+            backend/target/bluebell-comparison/
+            backend/target/prompt-regression-usage/
+          retention-days: 90
+          if-no-files-found: warn
