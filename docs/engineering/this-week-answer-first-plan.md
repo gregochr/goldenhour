@@ -173,7 +173,17 @@ ink-2, no ring). Two flags, not one: "is best" and "has the ring".
 
 Each PR updates `screen-spec.md` and the reference docs for what it changes, deletes what it replaces, and has its changelog entry.
 
-## 11. Owner's questions (none blocks)
+The brief's `DECISIONS.md` line ("each day leads with its answer; one lane per kind; at most three; stars for places,
+words for areas; amber only on Worth it") is recorded in `reference/architecture-decisions.md` and `screen-spec.md` §5,
+as `DECISIONS.md` is a design-tool file that is not in this repository.
+
+## 11. Status, and the owner's questions (none blocks)
+
+All five phases are done: P1 (the served fields, PR 2818), P2 (the day's order, families, cap, night and warning, PR 2820),
+P4 (the phone's filters and Your places, PR 2821), P3 (stars, amber and the week's line, PR 2822), then P5 (the whole-screen
+smoke, guide text, pictures and this status). The new guide pictures are local captures with illustrative ratings; the production
+captures still wanted are listed in `landing-screenshots-to-replace.md`.
+
 
 1. The map's topic pills: one per family too? It changes the pressed pill.
 2. Your places in words while the card's place is in stars: as the brief has it, but the two now differ.

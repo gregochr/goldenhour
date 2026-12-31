@@ -172,9 +172,9 @@ const GUIDE_PHRASES = {
     `Bamburgh Castle is also rated ${WORTH_IT}.`,
     `your Mary's is rated ${MAYBE}`,
   ],
-  'further-ahead': [`best Crimdon Beach, ${WORTH_IT} · tide on the light →`],
+  'further-ahead': [`best Crimdon Beach 4★ · tide on the light →`],
   planning: [
-    `a ${WORTH_IT} sunrise marked Best this week and a ${STAND_DOWN} sunset`,
+    `today's sunrise and sunset cards, both ${WORTH_IT}, the sunset ringed in amber as Best this week`,
     `only the ones marked ${WORTH_IT} or ${MAYBE}`,
     `A hot topic on a ${WORTH_IT} sunrise`,
     `${ui(FLOOR_WORDS.ANY)}, ${ui(FLOOR_WORDS.MAYBE_UP)} or ${ui(FLOOR_WORDS.WORTH_IT)}. This works on Lite and Pro.`,
@@ -202,10 +202,10 @@ const GUIDE_PHRASES = {
     `${WORTH_IT}, ${MAYBE} or ${STAND_DOWN}, or a short note`,
     `A ${STAND_DOWN} sunrise can be a clear one, so when a ${STAND_DOWN} card's places`,
     `never appears on a ${MAYBE} or ${WORTH_IT} card`,
-    `best Fri sunrise, Crimdon Beach, ${WORTH_IT} ›`,
+    'Best: Fri sunrise · Crimdon Beach 4★ ›',
     `Wed 25 · ${NOTHING_BETTER} ›`,
     `how many places are worth it in the region that looks best, such as ${ui(worthItCount(23, 38, true, 'Northumberland'))}`,
-    `(marked ${ui(STANDOUT_WORD)} when it is one)`,
+    `(or ${ui(`${STANDOUT_WORD}: Bamburgh 5★`)})`,
   ],
 };
 

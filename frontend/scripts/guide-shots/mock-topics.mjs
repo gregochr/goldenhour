@@ -3,7 +3,7 @@ import { dayIso, dayCaps } from './mock-data.mjs';
 // Illustrative hot topics and tide fields (a king tide run over today and tomorrow, a supermoon today, and mist in two Dales
 // places today; the king tide and the mist each mark their own places on the map; every date is a day
 // offset from the backend's first served day, see mock-data.mjs).
-// Shapes follow the backend's HotTopic and TideRunDay records.
+// Shapes follow the backend's HotTopic and TideRunDay records, with the served `family` and `night` (`TopicFamilies`).
 
 const COAST = ['Bamburgh Beach', 'Craster Rocks', 'Druridge Bay'];
 
@@ -28,7 +28,7 @@ function supermoonDay(date) {
   return {
     type: 'SUPERMOON', label: 'Supermoon', detail: 'The full moon at its closest, rising at 15:29', date, priority: 3,
     filterAction: null, regions: [], description: 'A larger, brighter full moon rising as the sun sets.',
-    eventType: 'SUNSET', eventTime: '15:29', locationNames: null,
+    eventType: 'SUNSET', eventTime: '15:29', locationNames: null, night: true,
     glance: { value: 'rise 15:29', badge: null, weather: false },
   };
 }
@@ -39,9 +39,27 @@ function mistDay(date) {
     type: 'MIST', label: 'Mist', detail: 'Mist lying in the valleys at sunset', date, priority: 3,
     filterAction: null, regions: ['Yorkshire Dales'],
     description: 'Mist lying low in the valleys, with the tops clear above it.',
-    eventType: 'SUNSET', eventTime: '15:42', locationNames: ['Ingleborough', 'Malham Cove'],
-    glance: { value: 'valley mist', badge: null, weather: true },
+    eventType: 'SUNSET', eventTime: '15:42', locationNames: ['Ingleborough', 'Malham Cove'], family: 'MIST', familyLabel: 'Mist',
+    glance: { value: 'valley mist', badge: null, weather: true, inFamily: 'dusk likely, 2 sites' },
   };
+}
+
+/** Extra day topics for the This week picture: sea mist shares the mist lane, and the rest fill the day past three lanes. */
+export function moreTopics(date) {
+  const day = (type, label, value, extra = {}) => ({
+    type, label, detail: value, date, priority: 4, filterAction: null, regions: [], description: label,
+    eventType: 'SUNSET', eventTime: '15:42', locationNames: null, glance: { value, badge: null, weather: true }, ...extra,
+  });
+  return [
+    day('SEA_MIST', 'Sea mist', 'sea mist at dusk', {
+      family: 'MIST', familyLabel: 'Mist', glance: { value: 'sea mist', badge: null, weather: true, inFamily: 'sea mist at dusk, 1 site' },
+    }),
+    day('SNOW_TOPS', 'Snow on the tops', 'on the tops', {
+      family: 'SNOW', familyLabel: 'Snow', glance: { value: 'on the tops', badge: null, weather: true, inFamily: 'tops: Helvellyn' },
+    }),
+    day('DUST', 'Dust', 'Saharan dust'),
+    day('INVERSION', 'Inversion', 'cloud below the tops'),
+  ];
 }
 
 export function hotTopics() {

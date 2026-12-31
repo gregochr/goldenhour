@@ -5,7 +5,9 @@ import { pinnedUkToday } from './pinned-clock.js';
  * This week leads with the answer: a day's warning, its sunrise and sunset cards, then its topics ("Also tomorrow", at
  * most three) and the night sky apart. The seeded briefing carries no hot topic, so they are injected into it, in the
  * served shape (`family`, `familyLabel`, `night`, `glance.inFamily` as `TopicFamilies` and the glance decorator write them);
- * the warning is the seeded one. Only a browser can say the first card is on screen and nothing scrolls sideways.
+ * the warning is the seeded one. The Best pick's place is renamed, so it differs from its card's own best place
+ * (the pick is the forecast's, the card's is the reader's): the week line must follow the card. Only a browser can say
+ * the first card is on screen clear of the Ask bar and nothing scrolls sideways.
  */
 const tomorrow = () => new Date(Date.parse(`${pinnedUkToday()}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
@@ -37,8 +39,24 @@ async function serveTopics(page) {
     delete headers['if-none-match'];
     const response = await route.fetch({ headers });
     const body = await response.json();
+    body.days.forEach((day) => day.eventSummaries.forEach((es) => {
+      if (es.window?.pick?.kind === 'BEST') es.window.pick.locationName = PICK_PLACE;
+    }));
     return route.fulfill({ response, json: { ...body, hotTopics: topics(tomorrow()) } });
   });
+}
+
+const PICK_PLACE = 'Pick Elsewhere Bay';
+
+/** The week line and the best card name the same place and stars, never the pick's own place. */
+async function expectOneBestPlace(page) {
+  const card = page.getByTestId('wf-heat-card').filter({ has: page.getByRole('button', { name: /^Best this week/ }) });
+  const printed = (await card.getByTestId('wf-heat-best').innerText()).replaceAll('\u00a0', ' ');
+  const [, place, stars] = /(?:Best|Standout): (.+?) (\d)★/.exec(printed);
+  const line = page.getByTestId('this-week-best');
+  await expect(line).toContainText(place);
+  await expect(line).toContainText(`${stars}★`);
+  await expect(line).not.toContainText(PICK_PLACE);
 }
 
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -50,8 +68,14 @@ for (const scheme of ['dark', 'light']) {
     test('a day reads warning, cards, then its topics, capped, with the night apart', async ({ page }) => {
       await serveTopics(page);
       await loginAndWaitForForecast(page, 'pro');
-      const first = await page.getByTestId('wf-heat-card').first().boundingBox();
-      expect(first.y, 'the first card is on screen without scrolling').toBeLessThan(844);
+      // The first card's map and verdict word are on screen without scrolling, clear of the Ask bar at the foot.
+      const ask = await page.getByTestId('ask-bar').boundingBox();
+      const card = page.getByTestId('wf-heat-card').first();
+      for (const part of ['wf-heat-well', 'wf-heat-verdict']) {
+        const box = await card.getByTestId(part).boundingBox();
+        expect(box.y + box.height, `${part} is above the Ask bar`).toBeLessThanOrEqual(ask.y);
+      }
+      await expectOneBestPlace(page);
 
       const day = page.getByTestId('wf-glance-lanes-day').filter({ hasText: 'Also tomorrow' });
       // Tomorrow reads warning, then its cards, then its topics.
@@ -64,6 +88,10 @@ for (const scheme of ['dark', 'light']) {
         .filter((y) => y > warningAt && y < topicsAt).length;
       expect(await between('wf-heat-card'), 'tomorrow\'s cards sit between its warning and its topics').toBe(2);
       expect(await between('wf-heat-day'), 'all in one day').toBe(0);
+      const suns = await page.getByTestId('wf-heat-sun').evaluateAll((els, [from, to]) => els
+        .filter((el) => el.getBoundingClientRect().top > from && el.getBoundingClientRect().top < to)
+        .map((el) => (el.classList.contains('am') ? 'sunrise' : 'sunset')), [warningAt, topicsAt]);
+      expect(suns).toEqual(['sunrise', 'sunset']);
       await expect(day.getByTestId('wf-lane-label')).toHaveText(['Also tomorrow', 'Tomorrow night']);
       await expect(day.getByTestId('wf-glance-lane')).toHaveCount(4); // three day lanes and the aurora
       await expect(day.getByTestId('wf-glance-lane').first()).toContainText('Snow');
@@ -74,6 +102,9 @@ for (const scheme of ['dark', 'light']) {
       await more.click();
       await expect(more).toBeFocused();
       await expect(day.getByTestId('wf-glance-lane')).toHaveCount(6);
+      await expect(more).toHaveText(/^Show fewer/);
+      await more.click();
+      await expect(day.getByTestId('wf-glance-lane')).toHaveCount(4);
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     });
   });
@@ -88,9 +119,14 @@ for (const scheme of ['dark', 'light']) {
       await expect(lanes.getByTestId('wf-glance-lane')).toHaveCount(3);
       const lastCard = await page.getByTestId('wf-heat-card').last().boundingBox();
       expect((await lanes.boundingBox()).y).toBeGreaterThan(lastCard.y + lastCard.height - 1);
+      const warning = await page.getByTestId('wf-warning-lane').first().boundingBox();
+      expect(warning.y, 'the warning is above the cards').toBeLessThan((await page.getByTestId('wf-heat-card').first().boundingBox()).y);
+      await expectOneBestPlace(page);
       await expect(page.getByTestId('wf-night-lanes').getByTestId('wf-glance-lane')).toHaveCount(1);
       await page.getByTestId('wf-lane-more').click();
       await expect(lanes.getByTestId('wf-glance-lane')).toHaveCount(5);
+      await page.getByTestId('wf-lane-more').click();
+      await expect(lanes.getByTestId('wf-glance-lane')).toHaveCount(3);
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     });
   });
