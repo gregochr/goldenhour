@@ -12,12 +12,6 @@
     "reason": "It wires the briefing build together."
   },
   {
-    "file": "com/gregochr/goldenhour/service/ForecastDataAugmentor.java",
-    "limit": "ClassFanOutComplexity",
-    "ceiling": 30,
-    "reason": "A line of steps, one collaborator each; a split would hide the coupling, not remove it."
-  },
-  {
     "file": "com/gregochr/goldenhour/service/ForecastService.java",
     "limit": "ClassFanOutComplexity",
     "ceiling": 36,

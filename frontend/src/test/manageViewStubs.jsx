@@ -6,7 +6,7 @@ import useHashSelection from '../hooks/useHashSelection.js';
 /** The Operations tabs as the reader meets them, written out rather than imported from the view. */
 const TABLE = `
   runs Runs         | runs=Runs, models=Model Config, scheduler=Scheduler, traveldays=Travel Days
-  places Places     | locations=Locations, regions=Regions, areas=Areas, tides=Tides
+  places Places     | locations=Locations, regions=Regions, areas=Areas, seasons=Seasons, tides=Tides
   people People     | users=Users, waitlist=Waitlist
   testing Testing   | skyeval=Sky Eval, hottopics=Hot Topics, warnings=Warnings, rewind=Rewind
 `;

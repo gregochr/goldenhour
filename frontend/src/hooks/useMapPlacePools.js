@@ -7,6 +7,7 @@ import { isDarkSkyLocation } from '../utils/locationPredicates.js';
 import { isWildlifeOnly, oneLightWord } from '../utils/locationTypes.js';
 import { HIGH_WATER } from '../utils/mapEvents.js';
 import { isGatedIn } from '../utils/pickScope.js';
+import { matchesSubject } from '../utils/seasons.js';
 import { WORTH_IT_FLOOR } from '../utils/ratingFace.js';
 import { filterRankOf } from '../utils/standDown.js';
 
@@ -23,10 +24,9 @@ function useTypeFiltered({
   const typeFiltered = useMemo(() => (
     activeTypeFilters.size === 0
       ? locations
-      : locations.filter((loc) => {
-          const types = loc.locationType ?? [];
-          return types.length === 0 || types.some((t) => activeTypeFilters.has(t));
-        })
+      : locations.filter((loc) => (
+          (loc.locationType ?? []).length === 0 || matchesSubject(loc, activeTypeFilters)
+        ))
   ), [locations, activeTypeFilters]);
 
   // ⚠️ Excludes a coastal location with a served tide fact (tide-window-plan.md §3 T4 item 1): it

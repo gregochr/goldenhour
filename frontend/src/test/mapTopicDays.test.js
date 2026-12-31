@@ -110,7 +110,7 @@ describe('topicDays', () => {
   });
 
   it('caps the dots at three but names every topic in the tooltip', () => {
-    const many = ['MIST', 'DUST', 'BLUEBELL', 'CLEARANCE'].map((t) => topic(t, t, SAT, 'SUNRISE'));
+    const many = ['MIST', 'DUST', 'SNOW_TOPS', 'CLEARANCE'].map((t) => topic(t, t, SAT, 'SUNRISE'));
     const days = topicDays(gridFor(EVENTS[2], many));
     expect(days[1].dots).toHaveLength(TOPIC_DOT_MAX);
     expect(days[1].topicCount).toBe(4);

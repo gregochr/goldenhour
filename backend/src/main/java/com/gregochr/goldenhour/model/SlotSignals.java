@@ -29,7 +29,7 @@ import java.time.LocalDate;
  * @param location  the candidate's location (region fetched, for grouping)
  * @param date      the forecast date
  * @param eventType SUNRISE or SUNSET
- * @param scores    the score-shaped slot signals (inversion, bluebell), never null
+ * @param scores    the score-shaped slot signals (inversion), never null
  * @param readings  the reading-shaped slot signals (aerosol, surge, snow), never null
  */
 public record SlotSignals(
@@ -152,31 +152,25 @@ public record SlotSignals(
      * @param inversionBand   the inversion row's stored classification (NONE/MODERATE/STRONG), or
      *                        null — rides the INVERSION row's {@code summary} column, so rows
      *                        written before it was plumbed through read as null
-     * @param bluebell        bluebell conditions score 1–5, or null
-     * @param bluebellSummary the bluebell component's prose clause, or null
      * @param mistBand        Claude's valley mist band (a {@link MistPotential} name) from the
      *                        {@code forecast_score} MIST row's {@code summary}, or null. Read only
      *                        through {@link SlotSignals#effectiveMistPotential()}
      */
-    public record Scores(Integer inversion, String inversionBand, Integer bluebell,
-            String bluebellSummary, String mistBand) {
+    public record Scores(Integer inversion, String inversionBand, String mistBand) {
 
         /**
          * Backward-compatible constructor for scores that carry no Claude valley mist echo (every
          * fixture written before valley-mist-plan M2).
          *
-         * @param inversion       cloud inversion score 0-10 (Claude's echo), or null
-         * @param inversionBand   the inversion row's stored classification, or null
-         * @param bluebell        bluebell conditions score 1-5, or null
-         * @param bluebellSummary the bluebell component's prose clause, or null
+         * @param inversion     cloud inversion score 0-10 (Claude's echo), or null
+         * @param inversionBand the inversion row's stored classification, or null
          */
-        public Scores(Integer inversion, String inversionBand, Integer bluebell,
-                String bluebellSummary) {
-            this(inversion, inversionBand, bluebell, bluebellSummary, null);
+        public Scores(Integer inversion, String inversionBand) {
+            this(inversion, inversionBand, null);
         }
 
         /** The all-absent scores, used for a key that has only readings. */
-        public static final Scores EMPTY = new Scores(null, null, null, null, null);
+        public static final Scores EMPTY = new Scores(null, null, null);
     }
 
     /**

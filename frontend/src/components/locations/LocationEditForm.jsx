@@ -4,6 +4,7 @@ import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import DrivePointField from './DrivePointField.jsx';
 import LocationEditMore from './LocationEditMore.jsx';
 import ParkingSpotsField from './ParkingSpotsField.jsx';
+import SeasonTicksField from './SeasonTicksField.jsx';
 import {
   Field, FieldError, RegionSelect, SubRegionSelect, heldButtonClass, heldFieldClass,
 } from './LocationFormParts.jsx';
@@ -222,6 +223,17 @@ export default function LocationEditForm({ location, editor, regions, subRegions
             onTidesChange={(next) => editor.patch({ tideTypes: next })}
             typesError={<FieldError message={errorFor(editor, 'types')} />}
             tidesError={<FieldError message={errorFor(editor, 'tides')} />}
+          />
+        </div>
+
+        <div className={BLOCK}>
+          <SeasonTicksField
+            seasons={v.seasons}
+            knownFor={v.knownFor}
+            onSeasons={(next) => editor.patch({ seasons: next })}
+            onKnownFor={(next) => editor.patch({ knownFor: next })}
+            held={held}
+            testIdPrefix="location-edit"
           />
         </div>
 

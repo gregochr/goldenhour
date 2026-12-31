@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.evaluation.visitor;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.ForecastType;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LunarTideType;
@@ -37,11 +36,10 @@ class TideGoodRatingTest {
                 aligned, null, null, lunar, null, null, null), widened, good);
     }
 
-    private static LocationEntity coastal(BluebellExposure exposure) {
+    private static LocationEntity coastal() {
         LocationEntity location = new LocationEntity();
         location.setName("Shore");
         location.setTideType(Set.of(TideType.HIGH));
-        location.setBluebellExposure(exposure);
         return location;
     }
 
@@ -49,12 +47,12 @@ class TideGoodRatingTest {
         List<Visitor> visitors = new java.util.ArrayList<>(List.of(new SkyVisitor(), new TideVisitor()));
         visitors.addAll(List.of(extra));
         return new RatingCombiner(visitors)
-                .combine(coastal(extra.length == 0 ? null : BluebellExposure.OPEN_FELL),
+                .combine(coastal(),
                         new VisitorContext(new SunsetEvaluation(sky, 60, 60, "sky"), tide))
                 .rating();
     }
 
-    private static Visitor bluebell(int score) {
+    private static Visitor secondPeer(int score) {
         return new Visitor() {
             @Override
             public boolean appliesTo(LocationEntity location) {
@@ -68,7 +66,7 @@ class TideGoodRatingTest {
 
             @Override
             public ForecastType type() {
-                return ForecastType.BLUEBELL;
+                return ForecastType.WOODLAND;
             }
         };
     }
@@ -96,7 +94,7 @@ class TideGoodRatingTest {
     }
 
     @Test
-    @DisplayName("no tide scores lower than under the old timing-only rule, with or without a bluebell peer")
+    @DisplayName("no tide scores lower than under the old timing-only rule, with or without a second peer")
     void neverLowerThanTheTimingRule() {
         for (Water water : Water.values()) {
             for (LunarTideType lunar : LunarTideType.values()) {
@@ -106,10 +104,10 @@ class TideGoodRatingTest {
                 for (int sky = 1; sky <= 5; sky++) {
                     assertThat(star(sky, now)).as("%s %s sky %d", water, lunar, sky)
                             .isGreaterThanOrEqualTo(star(sky, before));
-                    for (int flowers = 1; flowers <= 5; flowers++) {
-                        assertThat(star(sky, now, bluebell(flowers)))
-                                .as("%s %s sky %d flowers %d", water, lunar, sky, flowers)
-                                .isGreaterThanOrEqualTo(star(sky, before, bluebell(flowers)));
+                    for (int peer = 1; peer <= 5; peer++) {
+                        assertThat(star(sky, now, secondPeer(peer)))
+                                .as("%s %s sky %d peer %d", water, lunar, sky, peer)
+                                .isGreaterThanOrEqualTo(star(sky, before, secondPeer(peer)));
                     }
                 }
             }
@@ -128,7 +126,7 @@ class TideGoodRatingTest {
         VisitorContext context = new VisitorContext(new SunsetEvaluation(3, 60, 60, "sky"),
                 tide(Water.GOOD_BY_LEVEL, lunar));
 
-        assertThat(visitor.summary(coastal(null), context)).contains(clause);
-        assertThat(visitor.evaluate(coastal(null), context)).isEqualTo(OptionalInt.of(score));
+        assertThat(visitor.summary(coastal(), context)).contains(clause);
+        assertThat(visitor.evaluate(coastal(), context)).isEqualTo(OptionalInt.of(score));
     }
 }

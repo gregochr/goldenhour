@@ -55,7 +55,6 @@ const inputs = () => ({
     saveTideMode: vi.fn(),
   },
   briefingScores: sentinel('briefingScores'),
-  seasonalFeatures: sentinel('seasonalFeatures'),
   onOpenSettings: vi.fn(),
 });
 
@@ -99,7 +98,6 @@ describe('buildMapPane', () => {
     ['mapTideMode', (g) => g.reader.mapTideMode],
     ['saveTideMode', (g) => g.reader.saveTideMode],
     ['briefingScores', (g) => g.briefingScores],
-    ['seasonalFeatures', (g) => g.seasonalFeatures],
     ['onOpenSettings', (g) => g.onOpenSettings],
   ])('hands the pane its %s from the matching input, by identity', async (prop, source) => {
     const { given, props } = await mountedPane();

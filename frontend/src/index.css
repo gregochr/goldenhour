@@ -176,12 +176,11 @@
   --color-nudge-2: var(--color-ink);
   /* The eclipse chip's lifted text. */
   --color-eclipse-ink: #E3AEB3;
-  /* The condition badges' fact tones (amber, violet, blue, indigo). */
+  /* The condition badges' fact tones (amber, violet, blue). */
   --color-tone-amber: #F59E0B;
   --color-tone-violet: #AB47BC;
   --color-tone-violet-deep: #7B1FA2;
   --color-tone-blue: #1976D2;
-  --color-tone-indigo: #6366F1;
   /* The aurora lane's plate and edge, the aurora thumbnail's pending top, and the aurora bar's first three stops
      (its last two are `aurora` and `aurora-strong`). */
   --color-aurora-plate: #241F33;
@@ -519,7 +518,6 @@
   --color-tone-violet: #9F3BB0;
   --color-tone-violet-deep: #7B1FA2;
   --color-tone-blue: #0068C1;
-  --color-tone-indigo: #5655DF;
   --color-heat-sea-top: #CBD6E1;
   --color-outside-ink: #5C6670;
   --color-rare: #685DAE;
@@ -691,7 +689,6 @@
   --color-tone-violet: #AB47BC;
   --color-tone-violet-deep: #7B1FA2;
   --color-tone-blue: #1976D2;
-  --color-tone-indigo: #6366F1;
   --color-heat-sea-top: #151B1A;
   --color-outside-ink: #BEC6CE;
   --color-rare: #A79FE4;
@@ -2169,7 +2166,7 @@
   flex: none;
   font-size: 10px;
   font-weight: 600;
-  /* Pulled toward the ink so every palette colour (BLUEBELL violet is ~3.95:1 raw) reaches 4.5:1 as text,
+  /* Pulled toward the ink so every palette colour (some violets are under 4.5:1 raw) reaches 4.5:1 as text,
      while still reading as the topic's colour. */
   color: color-mix(in oklch, var(--c) 70%, var(--color-ink));
 }
@@ -3031,8 +3028,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    topic keeps one colour across the arm. `plain` takes chrome ink rather than being forced into the
    nearest channel — a colour names a claim.
 
-   ⚠️ `plain` is NOT "shouldn't happen". `badgeChannel` matches by SUBSTRING, so seven recognised,
-   badge-capable kinds land there — INVERSION, MIST, DUST, BLUEBELL, EQUINOX, METEOR, SUPERMOON — including
+   ⚠️ `plain` is NOT "shouldn't happen". `badgeChannel` matches by SUBSTRING, so six recognised,
+   badge-capable kinds land there — INVERSION, MIST, DUST, EQUINOX, METEOR, SUPERMOON — including
    two of the rarest things this app can show. The deleted `.wf-promo[data-channel='plain']` block
    carried that warning and M5 moved it here rather than letting it go with the strip, because the
    misreading it corrects ("unrecognised, so give supermoon a hue of its own") is the one a future

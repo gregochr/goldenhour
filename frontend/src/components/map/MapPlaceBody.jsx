@@ -5,6 +5,7 @@ import OutcomeRatingBlock from './OutcomeRatingBlock.jsx';
 import EclipseSpotLine from './EclipseSpotLine.jsx';
 import PlaceAccessNote from './place/PlaceAccessNote.jsx';
 import PlaceParking from './place/PlaceParking.jsx';
+import PlaceHighlights from './place/PlaceHighlights.jsx';
 import WarningStrip, { WarningCredit } from '../WarningStrip.jsx';
 import PlaceWindowRow from './place/PlaceWindowRow.jsx';
 import PlaceVerdict from './place/PlaceVerdict.jsx';
@@ -325,8 +326,8 @@ function Moved(props) {
 Moved.propTypes = { compact: PropTypes.bool };
 
 /**
- * The full view: the written why, how the forecast has moved, a Lite reader's Pro door, the light and conditions, a
- * hide's hourly days, the other places to park, and last an ADMIN's access note.
+ * The full view: the written why, how the forecast has moved, a Lite reader's Pro door, the highlights, the light and
+ * conditions, a hide's hourly days, the other places to park, and last an ADMIN's access note.
  */
 function Rest(props) {
   const {
@@ -339,6 +340,7 @@ function Rest(props) {
       <Reason view={view} />
       <MovedSection event={event} state={state} />
       {view.scoresLocked && <PlaceScoresDoor />}
+      <PlaceHighlights location={location} event={event} now={view.now} />
       {view.showLight && <PlaceLight scoreEntry={view.scoreEntry} eventType={event.eventType} />}
       {/* The eclipse spot line. */}
       <EclipseSpotLine sight={eclipseSight} />
@@ -374,8 +376,8 @@ Rest.propTypes = sectionPropTypes;
  * The place card's CONTENT, shared by the phone's `MapCallout` sheet and the docked `MapPlacePanel`
  * (docs/engineering/one-place-card-plan.md §5). Between the header and the actions: the row of windows, the verdict,
  * the Pro words, what must show under them, the tide's cost, the topics, the rating block on a past window, then the
- * written why, how the forecast has moved, a Lite reader's Pro door, the light, the conditions, a hide's hourly days,
- * the other places to park and an ADMIN's access note. It positions nothing and keeps no layout state of its own: that
+ * written why, how the forecast has moved, a Lite reader's Pro door, the highlights, the light, the conditions, a
+ * hide's hourly days, the other places to park and an ADMIN's access note. It positions nothing and keeps no layout state of its own: that
  * lives in `usePlaceBodyState`, called by the parent and passed in as `state`.
  *
  * <p>The phone sheet (`arrange`) splits the blocks between its first view (`lead`), its foot (`rating`) and its full

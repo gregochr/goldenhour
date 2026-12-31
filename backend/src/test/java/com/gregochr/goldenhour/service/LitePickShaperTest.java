@@ -573,23 +573,6 @@ class LitePickShaperTest {
     // ------------------------------------------------------------------ hot topics
 
     @Test
-    @DisplayName("Hot topics: the bluebell topic's best score, label, facts, glance chip and summary go; labels stay")
-    void hotTopics_stripTheBluebellAggregates() {
-        HotTopic topic = shaper.shapeBriefing(briefing(List.of(), List.of(), null, List.of(bluebellTopic())),
-                scopeOfPicked()).hotTopics().get(0);
-
-        assertThat(topic.facts()).isNull();
-        assertThat(topic.glance().value()).isNull();
-        assertThat(topic.glance().inFamily()).isNull();
-        assertThat(topic.glance().weather()).isFalse();
-        assertThat(topic.detail()).as("the best summary goes, the day label stays").isEqualTo("today");
-        assertThat(topic.label()).isEqualTo("Bluebell conditions");
-        assertThat(topic.date()).isEqualTo(DAY);
-        assertThat(topic.regions()).containsExactly("North East");
-        assertThat(topic.note()).isEqualTo("note");
-    }
-
-    @Test
     @DisplayName("Hot topics: a topic that carries no rating is untouched (free, the two-question rule)")
     void hotTopics_otherTopicsAreUntouched() {
         HotTopic aurora = auroraTopic();
@@ -598,40 +581,6 @@ class LitePickShaperTest {
                 PickScope.nothing()).hotTopics().get(0);
 
         assertThat(shaped).isEqualTo(aurora);
-    }
-
-    @Test
-    @DisplayName("Window badges: the bluebell badge loses its chips and best-site summary; other badges are kept")
-    void windowBadges_bluebellBadgeIsStripped() {
-        BriefingWindow.Badge bluebell = new BriefingWindow.Badge("BLUEBELL", "Bluebell conditions",
-                "Carpet in bloom today", List.of(HotTopicFact.metric("conditions", "5/5 · excellent")), "06:00",
-                3, "note", null, null);
-        BriefingWindow.Badge aurora = new BriefingWindow.Badge("AURORA", "Aurora", "Kp 6",
-                List.of(HotTopicFact.metric("kp", "6")), null, 1, null, null, null);
-        BriefingWindow window = new BriefingWindow(AT, DisplayVerdict.WORTH_IT, 5, Confidence.HIGH, null,
-                List.of(bluebell, aurora), null, null);
-
-        List<BriefingWindow.Badge> badges = eventOf(shaper.shapeBriefing(
-                briefing(List.of(), List.of(), window, List.of()), scopeOfPicked())).window().badges();
-
-        assertThat(badges.get(0).facts()).isEmpty();
-        assertThat(badges.get(0).detail()).isEqualTo("today");
-        assertThat(badges.get(0).label()).isEqualTo("Bluebell conditions");
-        assertThat(badges.get(0).note()).isEqualTo("note");
-        assertThat(badges.get(1)).isEqualTo(aurora);
-    }
-
-    @Test
-    @DisplayName("dayLabelOnly keeps a real day label and otherwise yields an empty string, never the original text")
-    void dayLabelOnly_fallsBackToEmpty() {
-        assertThat(LitePickShaper.dayLabelOnly("Carpet in bloom today")).isEqualTo("today");
-        assertThat(LitePickShaper.dayLabelOnly("Great light tomorrow")).isEqualTo("tomorrow");
-        assertThat(LitePickShaper.dayLabelOnly("Good Saturday")).isEqualTo("Saturday");
-        assertThat(LitePickShaper.dayLabelOnly("tomorrow")).isEqualTo("tomorrow");
-        assertThat(LitePickShaper.dayLabelOnly("Carpet in bloom at Craster")).isEmpty();
-        assertThat(LitePickShaper.dayLabelOnly("5/5 excellent")).isEmpty();
-        assertThat(LitePickShaper.dayLabelOnly("")).isEmpty();
-        assertThat(LitePickShaper.dayLabelOnly(null)).isEmpty();
     }
 
     // ------------------------------------------------------------------ the other payloads
@@ -696,7 +645,6 @@ class LitePickShaperTest {
         assertThat(shaped.gated()).isTrue();
         assertThat(shaped.rating()).isNull();
         assertThat(shaped.summary()).isNull();
-        assertThat(shaped.bluebellScore()).isNull();
         assertThat(shaped.lowCloud()).as("weather inputs stay").isNotNull();
         assertThat(shaper.shapeDetail(full, PICKED_ID, scopeOfPicked())).isSameAs(full);
         assertThat(shaper.shapeDetail(full, null, scopeOfPicked()).gated()).isTrue();
@@ -803,7 +751,7 @@ class LitePickShaperTest {
 
         assertGatedCopy(ForecastEvaluationDto.class, full, full.forGated(),
                 Set.of("rating", "fierySkyPotential", "goldenHourPotential", "summary", "headline",
-                        "bluebellScore", "bluebellSummary", "triageReason", "triageMessage", "mistPotential"),
+                        "triageReason", "triageMessage", "mistPotential"),
                 Set.of("id", "locationName", "locationLat", "locationLon", "targetDate", "targetType",
                         "forecastRunAt", "daysAhead", "solarEventTime", "azimuthDeg", "evaluationModel",
                         "lowCloud", "midCloud", "highCloud", "visibility", "windSpeed", "windDirection",
@@ -818,7 +766,7 @@ class LitePickShaperTest {
                         "lunarPhase", "surgeTotalMetres", "surgePressureMetres", "surgeWindMetres",
                         "surgeRiskLevel", "surgeAdjustedRangeMetres", "surgeAstronomicalRangeMetres",
                         "inversionScore", "inversionPotential", "goldenHourStart", "goldenHourEnd",
-                        "blueHourStart", "blueHourEnd", "bluebellExposure", "significantWaveHeightMetres",
+                        "blueHourStart", "blueHourEnd", "significantWaveHeightMetres",
                         "seaState"));
     }
 

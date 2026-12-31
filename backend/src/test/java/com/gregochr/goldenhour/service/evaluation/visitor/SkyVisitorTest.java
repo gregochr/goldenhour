@@ -56,10 +56,9 @@ class SkyVisitorTest {
     }
 
     @Test
-    @DisplayName("evaluate abstains when there is no sky evaluation (Pass 3 woodland bluebell-only)")
+    @DisplayName("evaluate abstains when there is no sky evaluation (a wood scored by the woodland prompt)")
     void evaluate_nullEvaluation_returnsEmpty() {
-        // An in-season WOODLAND bluebell site runs the bluebell prompt alone — the sky slice is
-        // null. SkyVisitor must abstain rather than NPE.
+        // A wood runs the woodland prompt alone, so the sky slice is null. SkyVisitor must abstain rather than NPE.
         assertThat(visitor.evaluate(location("X"), new VisitorContext(null, null)))
                 .isEqualTo(OptionalInt.empty());
     }

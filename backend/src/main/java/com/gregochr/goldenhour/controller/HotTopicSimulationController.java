@@ -63,7 +63,7 @@ public class HotTopicSimulationController {
     /**
      * Toggles an individual topic type active/inactive.
      *
-     * @param type topic type identifier, e.g. "BLUEBELL"
+     * @param type topic type identifier, e.g. "DUST"
      * @return updated {@link SimulationState} after the toggle
      */
     @PostMapping("/type/{type}/toggle")

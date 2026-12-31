@@ -376,7 +376,7 @@ class HotTopicGlanceDecoratorTest {
     @Test
     @DisplayName("calendar types print the first served fact value and are not weather-driven")
     void calendarTypes_firstFact() {
-        for (String type : List.of("METEOR", "EQUINOX", "ECLIPSE", "LUNAR_ECLIPSE", "BLUEBELL")) {
+        for (String type : List.of("METEOR", "EQUINOX", "ECLIPSE", "LUNAR_ECLIPSE")) {
             HotTopic t = topic(type, D1).withScience(List.of(HotTopicFact.metric("k", "first")), null);
 
             assertThat(glanceOf(t)).as(type).isEqualTo(new GlanceLine("first", null, false));

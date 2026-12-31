@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import PropTypes from 'prop-types';
 import UserManagementView from '../UserManagementView.jsx';
 import LocationManagementView from '../LocationManagementView.jsx';
@@ -8,6 +8,8 @@ import RunsView from '../runs/RunsView.jsx';
 import ModelSelectionView from '../ModelSelectionView.jsx';
 import SchedulerView from '../SchedulerView.jsx';
 import TravelDaysView from '../TravelDaysView.jsx';
+import SeasonsAdminView from '../SeasonsAdminView.jsx';
+import { useSeasons } from '../../context/SeasonsContext.jsx';
 import SkyEvalView from '../skyeval/SkyEvalView.jsx';
 import HotTopicSimulation from '../HotTopicSimulation.jsx';
 import WarningsAdminPanel from '../WarningsAdminPanel.jsx';
@@ -39,11 +41,12 @@ function headedCard(heading, view) {
  */
 const PANES = new Map(Object.entries({
   users: () => card(<UserManagementView />),
-  locations: ({ onComplete, onAttentionCountChange }) => card(
-    <LocationManagementView onLocationsChanged={onComplete} onAttentionCountChange={onAttentionCountChange} />,
+  locations: ({ onPlacesChanged, onAttentionCountChange }) => card(
+    <LocationManagementView onLocationsChanged={onPlacesChanged} onAttentionCountChange={onAttentionCountChange} />,
   ),
   regions: () => card(<RegionManagementView />),
   areas: () => card(<AreaManagementView />),
+  seasons: () => card(<SeasonsAdminView />),
   tides: () => <div className={EDGE_CARD_CLASSES}><TideManagementView /></div>,
   waitlist: ({ onWaitlistCountChange }) => (
     <div className={EDGE_CARD_CLASSES}>
@@ -81,11 +84,17 @@ const PANES = new Map(Object.entries({
  * @param {function} props.onLiveCountChange told how many runs are in flight
  */
 export default function ManagePane(props) {
-  const { activeTab } = props;
+  const { activeTab, onComplete } = props;
+  const { reload: reloadSeasons } = useSeasons();
+  // A place's season ticks decide which seasons are served, so a place change re-reads them too.
+  const onPlacesChanged = useCallback(() => {
+    onComplete();
+    void reloadSeasons();
+  }, [onComplete, reloadSeasons]);
   const draw = PANES.get(activeTab);
   return (
     <div key={activeTab} className="min-w-0 flex-1 animate-popup-refresh w-full">
-      {typeof draw === 'function' ? draw(props) : null}
+      {typeof draw === 'function' ? draw({ ...props, onPlacesChanged }) : null}
     </div>
   );
 }

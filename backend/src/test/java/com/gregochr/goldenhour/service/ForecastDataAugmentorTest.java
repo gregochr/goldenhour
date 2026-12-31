@@ -13,7 +13,6 @@ import com.gregochr.goldenhour.model.CloudApproachData;
 import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.model.MistPotential;
 import com.gregochr.goldenhour.model.MistTrend;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.SolarCloudTrend;
 import com.gregochr.goldenhour.model.TideContext;
 import com.gregochr.goldenhour.model.TideData;
@@ -27,7 +26,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.Optional;
 import java.util.Set;
 
@@ -74,8 +72,7 @@ class ForecastDataAugmentorTest {
         // through the extracted single derivation seam.
         augmentor = new ForecastDataAugmentor(openMeteoService, solarService, tideService,
                 new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class)),
-                null, null, null,
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));
+                null, null);
     }
 
     /** Stubs the solar window for coastal augmentWithTideData tests. */

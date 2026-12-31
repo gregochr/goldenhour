@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * Strategy interface for detecting Hot Topics from existing triage data.
  * Each implementation scans triage output for a specific phenomenon
- * (bluebells, tides, aurora, etc.) and emits zero or more HotTopic records.
+ * (tides, dust, aurora, etc.) and emits zero or more HotTopic records.
  *
  * <p>Strategies run AFTER the triage cycle completes — they are read-only
  * consumers of data that has already been fetched. They must NOT make

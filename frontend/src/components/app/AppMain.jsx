@@ -58,7 +58,7 @@ export default function AppMain({
   const { mapTabHandoff, setMapFindOpen, openMapTabFromPlan, openFindOnMap } = handoffs;
   const { operations } = bannerDoors;
   const { isAdmin, isDown, logout, rewind } = session;
-  const { briefingScores, seasonalFeatures, handleEvaluationScoresChange, handleSeasonalFeaturesChange } = lifted;
+  const { briefingScores, handleEvaluationScoresChange } = lifted;
   return (
     <main className="px-4 pt-0 pb-6 not-phone:pt-6">
       {/* isDown is passed DOWN rather than applied here: the shell's masthead carries the cog
@@ -124,7 +124,6 @@ export default function AppMain({
             healthDot={isAdmin ? <HealthStatusDot /> : null}
             healthStatusLine={isAdmin ? <HealthStatusMenuLine /> : null}
             onEvaluationScoresChange={handleEvaluationScoresChange}
-            onSeasonalFeaturesChange={handleSeasonalFeaturesChange}
             locations={visibleLocations}
             mapHandoff={mapTabHandoff}
             // Find's Map picks (a place or a region), and Find's open state for the Map's menus. Withheld
@@ -137,7 +136,7 @@ export default function AppMain({
             // onto no data would be a tab onto a blank. (`allDates` can be empty while this is
             // true — a hides-only forecast — and then the pane draws chips and no window.)
             mapPane={mapOffered ? buildMapPane({
-              dateDomain, handoffs, forecasts, reader, briefingScores, seasonalFeatures, onOpenSettings: openHomeSettings,
+              dateDomain, handoffs, forecasts, reader, briefingScores, onOpenSettings: openHomeSettings,
             }) : null}
             // The admin gate, in full. The shell takes no role, no `isAdmin` boolean and no prop shaped like one: it
             // draws the ☰ menu's Operations row and the view only for a pane it was handed, so withholding the pane
@@ -200,9 +199,7 @@ AppMain.propTypes = {
   }).isRequired,
   lifted: PropTypes.shape({
     briefingScores: PropTypes.instanceOf(Map).isRequired,
-    seasonalFeatures: PropTypes.array.isRequired,
     handleEvaluationScoresChange: PropTypes.func.isRequired,
-    handleSeasonalFeaturesChange: PropTypes.func.isRequired,
   }).isRequired,
   session: PropTypes.shape({
     isAdmin: PropTypes.bool.isRequired,

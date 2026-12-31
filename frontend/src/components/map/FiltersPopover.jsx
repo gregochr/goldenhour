@@ -165,7 +165,7 @@ FiltersPopover.propTypes = {
   activeTypeFilters: PropTypes.instanceOf(Set).isRequired,
   onToggleType: PropTypes.func.isRequired,
   subjectChips: PropTypes.arrayOf(PropTypes.array).isRequired,
-  seasonalFeatures: PropTypes.arrayOf(PropTypes.string),
+  seasons: PropTypes.arrayOf(PropTypes.object),
   role: PropTypes.string,
   driveTimeFilter: PropTypes.number.isRequired,
   driveLocked: PropTypes.bool,

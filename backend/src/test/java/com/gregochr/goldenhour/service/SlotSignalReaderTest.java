@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
  * folded by their shared key into one composite, kept in their own correctly-shaped sub-records
  * (never flattened), that single-surface keys yield the EMPTY sub-record on the absent side, and —
  * the owner's two-question rule (2026-09-29, see the class's own javadoc) — that {@link #read}
- * applies NO retraction of any kind: an INVERSION or BLUEBELL component is returned exactly as
+ * applies NO retraction of any kind: an INVERSION component is returned exactly as
  * stored, however long ago it was evaluated relative to anything else the pipeline has since
  * decided. This reverses part of #940 (commit c6e14cc8), which briefly made this class drop a
  * component older than its slot's latest nightly stability skip; those tests are replaced below
@@ -135,11 +135,6 @@ class SlotSignalReaderTest {
                 ForecastType.INVERSION.getId(), FROM, TO)).thenReturn(rows);
     }
 
-    private void stubBluebell(List<ForecastScoreEntity> rows) {
-        when(forecastScoreRepository.findComponentsByType(
-                ForecastType.BLUEBELL.getId(), FROM, TO)).thenReturn(rows);
-    }
-
     private void stubReadings(List<SlotAtmosphereEntity> rows) {
         when(slotAtmosphereRepository.findInDateRange(FROM, TO)).thenReturn(rows);
     }
@@ -149,7 +144,6 @@ class SlotSignalReaderTest {
     void sameKey_mergesIntoOneComposite() {
         LocationEntity loc = location(1L);
         stubInversion(List.of(score(ForecastType.INVERSION, loc, 9, "STRONG")));
-        stubBluebell(List.of());
         stubReadings(List.of(readings(loc, "60.00")));
 
         List<SlotSignals> result = reader().read(FROM, TO);
@@ -171,7 +165,6 @@ class SlotSignalReaderTest {
         // column; the inversion detector labels its fact line from it rather than assuming STRONG.
         LocationEntity loc = location(4L);
         stubInversion(List.of(score(ForecastType.INVERSION, loc, 10, "STRONG")));
-        stubBluebell(List.of());
         stubReadings(List.of());
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -185,7 +178,6 @@ class SlotSignalReaderTest {
     void inversionRow_nullSummaryYieldsNullBand() {
         LocationEntity loc = location(5L);
         stubInversion(List.of(score(ForecastType.INVERSION, loc, 9, null)));
-        stubBluebell(List.of());
         stubReadings(List.of());
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -198,7 +190,6 @@ class SlotSignalReaderTest {
     @DisplayName("empty surfaces → empty result")
     void emptySurfaces_emptyResult() {
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of());
 
         assertThat(reader().read(FROM, TO)).isEmpty();
@@ -209,7 +200,6 @@ class SlotSignalReaderTest {
     void readingsOnly_emptyScores() {
         LocationEntity loc = location(2L);
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(readings(loc, "55.00")));
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -223,7 +213,6 @@ class SlotSignalReaderTest {
     void readings_surfacesInversionScore() {
         LocationEntity loc = location(9L);
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(readingsWithInversion(loc, 9.0)));
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -241,7 +230,6 @@ class SlotSignalReaderTest {
         a.setMistScore(6.5);
         a.setMistScored(true);
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(a));
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -263,7 +251,6 @@ class SlotSignalReaderTest {
         LocationEntity old = location(22L);
         SlotAtmosphereEntity oldRow = readings(old, "1.00");
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(freshRow, oldRow));
 
         List<SlotSignals> result = reader().read(FROM, TO);
@@ -290,7 +277,6 @@ class SlotSignalReaderTest {
         a.setMistScored(true);
         a.setMistPotential("FOGBOUND");
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(a));
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -309,7 +295,6 @@ class SlotSignalReaderTest {
         a.setCoastalMistBand("LIGHT");
         a.setCoastalMistScored(true);
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(a));
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -332,7 +317,6 @@ class SlotSignalReaderTest {
         old.setEvaluationDate(FROM);
         old.setEventType(SUNSET);
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(a, old));
 
         List<SlotSignals> signals = reader().read(FROM, TO);
@@ -360,7 +344,6 @@ class SlotSignalReaderTest {
         LocationEntity old = location(27L);
         SlotAtmosphereEntity oldRow = readings(old, "1.00");
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(unknownRow, oldRow));
 
         List<SlotSignals> result = reader().read(FROM, TO);
@@ -381,7 +364,6 @@ class SlotSignalReaderTest {
     void reader_foldsTheMistEchoOntoTheSlotKey() {
         LocationEntity loc = location(24L);
         stubInversion(List.of());
-        stubBluebell(List.of());
         when(forecastScoreRepository.findComponentsByType(ForecastType.MIST.getId(), FROM, TO))
                 .thenReturn(List.of(score(ForecastType.MIST, loc, 8, "LIKELY")));
         SlotAtmosphereEntity a = new SlotAtmosphereEntity();
@@ -407,7 +389,6 @@ class SlotSignalReaderTest {
     void reader_mistEchoAloneMakesAComposite() {
         LocationEntity loc = location(25L);
         stubInversion(List.of());
-        stubBluebell(List.of());
         when(forecastScoreRepository.findComponentsByType(ForecastType.MIST.getId(), FROM, TO))
                 .thenReturn(List.of(score(ForecastType.MIST, loc, 8, "LIKELY")));
         stubReadings(List.of());
@@ -442,7 +423,6 @@ class SlotSignalReaderTest {
         a.setMistScored(true);
         a.setMistPotential("GARBAGE");
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(a));
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -471,7 +451,6 @@ class SlotSignalReaderTest {
     void readings_mapsInversionScoredTrue_withReading() {
         LocationEntity loc = location(10L);
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(readingsWithInversion(loc, 9.0)));
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -485,7 +464,6 @@ class SlotSignalReaderTest {
     void readings_mapsInversionScoredTrue_withNullReading() {
         LocationEntity loc = location(11L);
         stubInversion(List.of());
-        stubBluebell(List.of());
         stubReadings(List.of(readingsWithScoredNullInversion(loc)));
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -504,43 +482,11 @@ class SlotSignalReaderTest {
     void scoresOnly_emptyReadings() {
         LocationEntity loc = location(3L);
         stubInversion(List.of(score(ForecastType.INVERSION, loc, 7, "MODERATE")));
-        stubBluebell(List.of());
         stubReadings(List.of());
 
         SlotSignals s = reader().read(FROM, TO).get(0);
         assertThat(s.scores().inversion()).isEqualTo(7);
         assertThat(s.readings()).isSameAs(SlotSignals.Readings.EMPTY);
-    }
-
-    @Test
-    @DisplayName("bluebell score carries score and summary into the composite")
-    void bluebell_carriesScoreAndSummary() {
-        LocationEntity loc = location(4L);
-        stubInversion(List.of());
-        stubBluebell(List.of(score(ForecastType.BLUEBELL, loc, 4, "Bright still light")));
-        stubReadings(List.of());
-
-        SlotSignals s = reader().read(FROM, TO).get(0);
-        assertThat(s.scores().bluebell()).isEqualTo(4);
-        assertThat(s.scores().bluebellSummary()).isEqualTo("Bright still light");
-    }
-
-    // ── Owner decision (2026-09-29): no retraction of any kind on this path ─────────────────
-
-    @Test
-    @DisplayName("a bluebell component evaluated long ago is still returned — hot topics answer "
-            + "'what is happening', not 'is it worth going', so no stability skip or triage "
-            + "decision recorded anywhere against this slot's RATING has any bearing here "
-            + "(replaces the retraction test #940/c6e14cc8 added, which this decision reverses)")
-    void bluebellComponent_returnedRegardlessOfHowStaleItsEvaluationIs() {
-        LocationEntity loc = location(4L);
-        stubInversion(List.of());
-        stubBluebell(List.of(score(ForecastType.BLUEBELL, loc, 4, "Bright still light", ANCIENT)));
-        stubReadings(List.of());
-
-        SlotSignals s = reader().read(FROM, TO).get(0);
-        assertThat(s.scores().bluebell()).isEqualTo(4);
-        assertThat(s.scores().bluebellSummary()).isEqualTo("Bright still light");
     }
 
     @Test
@@ -551,7 +497,6 @@ class SlotSignalReaderTest {
     void inversionComponent_returnedRegardlessOfHowStaleItsEvaluationIs() {
         LocationEntity loc = location(5L);
         stubInversion(List.of(score(ForecastType.INVERSION, loc, 9, "STRONG", ANCIENT)));
-        stubBluebell(List.of());
         stubReadings(List.of());
 
         SlotSignals s = reader().read(FROM, TO).get(0);
@@ -566,7 +511,6 @@ class SlotSignalReaderTest {
     void readings_returnedAlongsideAnciently_evaluatedComponent() {
         LocationEntity loc = location(6L);
         stubInversion(List.of(score(ForecastType.INVERSION, loc, 9, "STRONG", ANCIENT)));
-        stubBluebell(List.of());
         stubReadings(List.of(readings(loc, "60.00")));
 
         SlotSignals s = reader().read(FROM, TO).get(0);

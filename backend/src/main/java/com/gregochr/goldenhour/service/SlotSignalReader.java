@@ -27,9 +27,8 @@ import java.util.Map;
  * a row for every candidate a batch cycle, a hand-started admin run, or the synchronous engine
  * fetched weather for, triaged-out and Gate-4-stood-down candidates included (see
  * {@code SlotAtmosphereWriter}'s own javadoc). {@code forecast_score} (the scores half —
- * inversion, bluebell) is UNCHANGED by that phase and remains genuinely survivor-only: it is written
- * only from a completed Claude evaluation, so a triaged or stability-skipped slot never has one
- * (bluebell stays scored-only by design — no deterministic substitute for the Claude rating exists).
+ * inversion) is UNCHANGED by that phase and remains genuinely survivor-only: it is written
+ * only from a completed Claude evaluation, so a triaged or stability-skipped slot never has one.
  * ⚠️ <b>Cloud inversion's own deterministic substitute shipped as Phase 2 (V158, owner decision
  * 2026-09-30)</b> — {@link SlotSignals.Readings#inversionScore()} carries
  * {@code InversionScoreCalculator}'s own score for every inversion-eligible candidate, on
@@ -57,7 +56,7 @@ import java.util.Map;
  * class's test suite).
  *
  * <p>"Unified" is a single READ surface over correctly-shaped STORAGE, not a single physical table.
- * It joins {@code forecast_score} (scores: inversion, bluebell) and {@code slot_atmosphere}
+ * It joins {@code forecast_score} (scores: inversion) and {@code slot_atmosphere}
  * (readings: dust, surge, snow) by their shared {@code (location, date, event_type)} key into one
  * {@link SlotSignals} composite per key. Scores and readings stay in their own sub-records
  * (never flattened).
@@ -72,28 +71,18 @@ import java.util.Map;
  * nothing to say about the first: knowing there is snow, dust or a likely inversion is interesting on
  * its own terms, independent of whether the pipeline currently judges anywhere worth the drive to
  * photograph it. {@link #read} therefore applies NO retraction of any kind — it returns every
- * {@code forecast_score} component (INVERSION, BLUEBELL) and every {@code slot_atmosphere}
+ * {@code forecast_score} component (INVERSION) and every {@code slot_atmosphere}
  * reading in the window exactly as stored, whatever the pipeline has since decided about the rating
  * for the same slot.
  *
- * <p>This reverses part of a fix (#940, commit c6e14cc8) that briefly made this class drop an
- * INVERSION or BLUEBELL component older than its slot's latest nightly stability skip, on the theory
+ * <p>This reverses part of a fix (#940, commit c6e14cc8) that briefly made this class drop a component older than its
+ * slot's latest nightly stability skip, on the theory
  * that a {@code forecast_score} component is "evidence exactly like a rating". The owner's decision
  * is that this was the wrong analogy for the hot-topic/Coming-up surface: those panels report
  * conditions, not verdicts, so a component being superseded on the rating side is not a reason to
  * silence it here. See {@code changelog.d/20260929-hot-topics-report-conditions.md} and
  * {@code EvaluationViewService}'s own "Where a rating lives" javadoc for the (unchanged) rating-side
  * rule this class deliberately does not apply.
- *
- * <p>⚠️ <b>A consequence, stated so it is not later filed as an inconsistency.</b> The bluebell hot
- * topic ({@code BluebellHotTopicStrategy}) reads the identical BLUEBELL component
- * {@link com.gregochr.goldenhour.model.ForecastDtoMapper} serves as the API DTO's bluebell RATING —
- * but {@code ForecastDtoMapper} answers the second question (is this place worth going to) and keeps
- * its own stability-skip retraction unchanged. So after a stability skip, a slot's bluebell hot-topic
- * chip can keep showing while the same slot's DTO bluebell rating reads null. That is not a bug: the
- * chip says bluebells are (or were) out, the rating says whether the pipeline currently judges that
- * place worth the drive — two different questions, deliberately answered from the same underlying
- * component by two different rules.
  */
 @Service
 public class SlotSignalReader {
@@ -117,9 +106,8 @@ public class SlotSignalReader {
      * Returns the slot-signal composites for every slot key in the window. A composite is
      * present for any key that has at least one score or reading; absent signals are left null in
      * their sub-record. The list is in no guaranteed order — detectors group/sort as they need.
-     *
-     * <p>No retraction of any kind is applied here — see the class javadoc. Every INVERSION and
-     * BLUEBELL {@code forecast_score} row and every {@code slot_atmosphere} reading in the
+     * <p>No retraction of any kind is applied here — see the class javadoc. Every INVERSION
+     * {@code forecast_score} row and every {@code slot_atmosphere} reading in the
      * window is returned exactly as stored, whatever a later nightly stability skip or triage
      * stand-down has since decided about the RATING for the same slot.
      *
@@ -138,13 +126,6 @@ public class SlotSignalReader {
             // The INVERSION row's summary is its NONE/MODERATE/STRONG classification, written by
             // ForecastScoreWriter — so the detector can label the band instead of assuming one.
             acc.inversionBand = s.getSummary();
-        }
-        for (ForecastScoreEntity s : forecastScoreRepository.findComponentsByType(
-                ForecastType.BLUEBELL.getId(), from, to)) {
-            Accumulator acc = accumulatorFor(
-                    byKey, s.getLocation(), s.getEvaluationDate(), s.getEventType());
-            acc.bluebell = s.getScore();
-            acc.bluebellSummary = s.getSummary();
         }
         for (ForecastScoreEntity s : forecastScoreRepository.findComponentsByType(
                 ForecastType.MIST.getId(), from, to)) {
@@ -177,8 +158,6 @@ public class SlotSignalReader {
         private final TargetType eventType;
         private Integer inversion;
         private String inversionBand;
-        private Integer bluebell;
-        private String bluebellSummary;
         private String mistBand;
         private SlotAtmosphereEntity readings;
 
@@ -189,12 +168,10 @@ public class SlotSignalReader {
         }
 
         private SlotSignals build() {
-            boolean noScores = inversion == null && inversionBand == null
-                    && bluebell == null && bluebellSummary == null && mistBand == null;
+            boolean noScores = inversion == null && inversionBand == null && mistBand == null;
             SlotSignals.Scores scores = noScores
                     ? SlotSignals.Scores.EMPTY
-                    : new SlotSignals.Scores(
-                            inversion, inversionBand, bluebell, bluebellSummary, mistBand);
+                    : new SlotSignals.Scores(inversion, inversionBand, mistBand);
             SlotSignals.Readings r = readings == null
                     ? SlotSignals.Readings.EMPTY
                     : new SlotSignals.Readings(

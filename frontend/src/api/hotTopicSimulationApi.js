@@ -26,7 +26,7 @@ export async function toggleSimulation() {
 /**
  * Toggles an individual topic type active/inactive.
  *
- * @param {string} type - topic type identifier, e.g. "BLUEBELL"
+ * @param {string} type - topic type identifier, e.g. "SPRING_TIDE"
  * @returns {Promise<{enabled: boolean, types: Array}>} updated state
  */
 export async function toggleTopicType(type) {

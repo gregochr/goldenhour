@@ -201,10 +201,6 @@ public class EvaluationServiceImpl implements EvaluationService {
         for (EvaluationTask.Forecast task : tasks) {
             Long locationId = task.location().getId();
             switch (task.promptKind()) {
-                case BLUEBELL -> requests.add(batchRequestFactory.buildBluebellRequest(
-                        CustomIdFactory.forBluebell(locationId, task.date(), task.targetType(),
-                                task.forced()),
-                        task.model(), task.data(), task.model().getMaxTokens()));
                 case WOODLAND -> requests.add(batchRequestFactory.buildWoodlandRequest(
                         CustomIdFactory.forWoodland(locationId, task.date(), task.targetType(),
                                 task.forced()),

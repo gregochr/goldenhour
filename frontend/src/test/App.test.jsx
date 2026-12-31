@@ -847,12 +847,18 @@ describe('App — panes handed to WindowFirstShell', () => {
     /**
      * Presses the aurora banner, and waits for the Map pane to be handed the night door it sends
      * (overlay convergence C4: the banner takes the structured door, never the retired overlay).
+     *
+     * <p>{@code atThePress} runs in the same synchronous block as the click, so no render can land
+     * between what it changes and the press.
      */
-    const pressAuroraBanner = async () => {
+    const pressAuroraBanner = async (atThePress = () => {}) => {
       // The banner's whole body is the activation surface (a click handler + `tabIndex`, not a
       // nested button), so the click goes on the banner element itself.
       const banner = await screen.findByTestId('aurora-banner');
-      await act(async () => { fireEvent.click(banner); });
+      await act(async () => {
+        atThePress();
+        fireEvent.click(banner);
+      });
       await waitFor(() => expect(mapPaneProps.last.handoff?.night).toBeTruthy());
     };
 
@@ -901,8 +907,9 @@ describe('App — panes handed to WindowFirstShell', () => {
       await openMapTab();
       await screen.findByTestId('aurora-banner');
 
-      vi.setSystemTime(new Date(`${TODAY}T20:00:00Z`));
-      await pressAuroraBanner();
+      // The clock passes the night's end as the reader presses. Moved any earlier, a late render
+      // from the page loading can land first, and the banner rightly loses its door.
+      await pressAuroraBanner(() => vi.setSystemTime(new Date(`${TODAY}T20:00:00Z`)));
 
       expect(mapPaneProps.last.handoff.night.date).toBe(TODAY);
     });

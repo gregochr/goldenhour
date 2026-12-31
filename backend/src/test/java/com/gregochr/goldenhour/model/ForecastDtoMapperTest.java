@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.model;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.CloudApproachDetails;
 import com.gregochr.goldenhour.entity.DirectionalCloudDetails;
@@ -8,16 +7,12 @@ import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.StormSurgeDetails;
 import com.gregochr.goldenhour.entity.TideDetails;
 import com.gregochr.goldenhour.entity.TriageDetails;
-import com.gregochr.goldenhour.entity.ForecastScoreEntity;
-import com.gregochr.goldenhour.entity.ForecastType;
 import com.gregochr.goldenhour.entity.LocationEntity;
-import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.MarineWaveEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.entity.TideType;
-import com.gregochr.goldenhour.service.EvaluationViewService;
 import com.gregochr.goldenhour.service.LunarPhaseService;
 import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.solarutils.LunarCalculator;
@@ -30,11 +25,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.List;
@@ -61,13 +53,7 @@ class ForecastDtoMapperTest {
     private SolarService solarService;
 
     @Mock
-    private com.gregochr.goldenhour.repository.ForecastScoreRepository forecastScoreRepository;
-
-    @Mock
     private com.gregochr.goldenhour.repository.MarineWaveRepository marineWaveRepository;
-
-    @Mock
-    private EvaluationViewService evaluationViewService;
 
     private ForecastDtoMapper mapper;
 
@@ -75,12 +61,8 @@ class ForecastDtoMapperTest {
     void setUp() {
         lenient().when(solarService.goldenBlueWindow(anyDouble(), anyDouble(), any(), anyBoolean()))
                 .thenReturn(new SolarWindow(null, null, null, null));
-        // No stability skips by default — the retraction behaviour itself is covered by its own
-        // dedicated tests below; every other test here is about an unrelated mapping concern.
-        lenient().when(evaluationViewService.loadStabilitySkips(any(), any())).thenReturn(Map.of());
         mapper = new ForecastDtoMapper(new LunarPhaseService(new LunarCalculator()), solarService,
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"),
-                forecastScoreRepository, marineWaveRepository, evaluationViewService);
+                marineWaveRepository);
     }
 
     private static final LocationEntity LOCATION = LocationEntity.builder()
@@ -129,37 +111,6 @@ class ForecastDtoMapperTest {
     }
 
     @Test
-    @DisplayName("toDto() sources the bluebell rating (1-5) from forecast_score for an in-season "
-            + "bluebell site")
-    void toDto_inSeasonBluebellSite_sourcesRatingFromForecastScore() {
-        // An in-season bluebell site (date inside the configured Apr 18 - May 18 window).
-        LocalDate inSeason = LocalDate.of(2026, 5, 1);
-        LocationEntity bluebellLoc = LocationEntity.builder()
-                .id(9L).name("Bluebell Wood").lat(54.5).lon(-3.0)
-                .locationType(Set.of(LocationType.BLUEBELL))
-                .bluebellExposure(BluebellExposure.WOODLAND)
-                .build();
-        ForecastEvaluationEntity entity = new ForecastEvaluationEntity();
-        entity.setLocation(bluebellLoc);
-        entity.setTargetDate(inSeason);
-        entity.setTargetType(TargetType.SUNRISE);
-
-        ForecastScoreEntity bluebellRow = new ForecastScoreEntity();
-        bluebellRow.setForecastType(ForecastType.BLUEBELL);
-        bluebellRow.setScore(4);
-        bluebellRow.setSummary("Bright still light if they are in flower.");
-        when(forecastScoreRepository.findComponent(
-                eq(ForecastType.BLUEBELL), eq(9L), eq(inSeason), eq(TargetType.SUNRISE)))
-                .thenReturn(Optional.of(bluebellRow));
-
-        ForecastEvaluationDto dto = mapper.toDto(entity, false);
-
-        assertThat(dto.bluebellScore()).isEqualTo(4);
-        assertThat(dto.bluebellSummary()).isEqualTo("Bright still light if they are in flower.");
-        assertThat(dto.bluebellExposure()).isEqualTo("WOODLAND");
-    }
-
-    @Test
     @DisplayName("toDto() resolves the coastal sea-state (Hs + band) from marine_wave")
     void toDto_coastalRow_resolvesSeaState() {
         LocalDate date = LocalDate.of(2026, 6, 17);
@@ -195,101 +146,6 @@ class ForecastDtoMapperTest {
 
         assertThat(dto.seaState()).isNull();
         assertThat(dto.significantWaveHeightMetres()).isNull();
-    }
-
-    @Test
-    @DisplayName("toDto() leaves bluebell fields null when no forecast_score BLUEBELL row exists")
-    void toDto_inSeasonBluebellSiteNoRow_leavesScoreNull() {
-        LocalDate inSeason = LocalDate.of(2026, 5, 1);
-        LocationEntity bluebellLoc = LocationEntity.builder()
-                .id(9L).name("Bluebell Wood").lat(54.5).lon(-3.0)
-                .locationType(Set.of(LocationType.BLUEBELL))
-                .bluebellExposure(BluebellExposure.WOODLAND)
-                .build();
-        ForecastEvaluationEntity entity = new ForecastEvaluationEntity();
-        entity.setLocation(bluebellLoc);
-        entity.setTargetDate(inSeason);
-        entity.setTargetType(TargetType.SUNRISE);
-        when(forecastScoreRepository.findComponent(
-                eq(ForecastType.BLUEBELL), eq(9L), eq(inSeason), eq(TargetType.SUNRISE)))
-                .thenReturn(Optional.empty());
-
-        ForecastEvaluationDto dto = mapper.toDto(entity, false);
-
-        assertThat(dto.bluebellScore()).isNull();
-        assertThat(dto.bluebellSummary()).isNull();
-        // Exposure still surfaces (it is a property of the location, not the score).
-        assertThat(dto.bluebellExposure()).isEqualTo("WOODLAND");
-    }
-
-    private static LocationEntity bluebellWood(long id) {
-        return LocationEntity.builder()
-                .id(id).name("Bluebell Wood").lat(54.5).lon(-3.0)
-                .locationType(Set.of(LocationType.BLUEBELL))
-                .bluebellExposure(BluebellExposure.WOODLAND)
-                .build();
-    }
-
-    @Test
-    @DisplayName("toDto() drops the BLUEBELL rating for a slot a nightly stability skip stands "
-            + "against and postdates — the DTO's Claude BLUEBELL rating, a Codex review of #940")
-    void toDto_bluebellRetractedByStabilitySkip_ratingAbsent() {
-        LocalDate inSeason = LocalDate.of(2026, 5, 1);
-        LocationEntity bluebellLoc = bluebellWood(9L);
-        ForecastEvaluationEntity entity = new ForecastEvaluationEntity();
-        entity.setLocation(bluebellLoc);
-        entity.setTargetDate(inSeason);
-        entity.setTargetType(TargetType.SUNRISE);
-
-        ForecastScoreEntity bluebellRow = new ForecastScoreEntity();
-        bluebellRow.setForecastType(ForecastType.BLUEBELL);
-        bluebellRow.setScore(4);
-        bluebellRow.setSummary("Bright still light if they are in flower.");
-        bluebellRow.setEvaluatedAt(Instant.parse("2026-04-30T18:00:00Z"));
-        when(forecastScoreRepository.findComponent(
-                eq(ForecastType.BLUEBELL), eq(9L), eq(inSeason), eq(TargetType.SUNRISE)))
-                .thenReturn(Optional.of(bluebellRow));
-        String skipKey = EvaluationViewService.stabilitySkipKey(
-                "Bluebell Wood", inSeason, TargetType.SUNRISE);
-        when(evaluationViewService.loadStabilitySkips(inSeason, inSeason))
-                .thenReturn(Map.of(skipKey, Instant.parse("2026-04-30T19:00:00Z")));
-
-        ForecastEvaluationDto dto = mapper.toDto(entity, false);
-
-        assertThat(dto.bluebellScore()).isNull();
-        assertThat(dto.bluebellSummary()).isNull();
-        // Exposure still surfaces — it is a property of the location, not the retracted score.
-        assertThat(dto.bluebellExposure()).isEqualTo("WOODLAND");
-    }
-
-    @Test
-    @DisplayName("toDto() serves the BLUEBELL rating written AFTER the skip that stands against its "
-            + "slot")
-    void toDto_bluebellWrittenAfterSkip_ratingServed() {
-        LocalDate inSeason = LocalDate.of(2026, 5, 1);
-        LocationEntity bluebellLoc = bluebellWood(9L);
-        ForecastEvaluationEntity entity = new ForecastEvaluationEntity();
-        entity.setLocation(bluebellLoc);
-        entity.setTargetDate(inSeason);
-        entity.setTargetType(TargetType.SUNRISE);
-
-        ForecastScoreEntity bluebellRow = new ForecastScoreEntity();
-        bluebellRow.setForecastType(ForecastType.BLUEBELL);
-        bluebellRow.setScore(4);
-        bluebellRow.setSummary("Bright still light if they are in flower.");
-        bluebellRow.setEvaluatedAt(Instant.parse("2026-04-30T20:00:00Z"));
-        when(forecastScoreRepository.findComponent(
-                eq(ForecastType.BLUEBELL), eq(9L), eq(inSeason), eq(TargetType.SUNRISE)))
-                .thenReturn(Optional.of(bluebellRow));
-        String skipKey = EvaluationViewService.stabilitySkipKey(
-                "Bluebell Wood", inSeason, TargetType.SUNRISE);
-        when(evaluationViewService.loadStabilitySkips(inSeason, inSeason))
-                .thenReturn(Map.of(skipKey, Instant.parse("2026-04-30T19:00:00Z")));
-
-        ForecastEvaluationDto dto = mapper.toDto(entity, false);
-
-        assertThat(dto.bluebellScore()).isEqualTo(4);
-        assertThat(dto.bluebellSummary()).isEqualTo("Bright still light if they are in flower.");
     }
 
     @Test
@@ -500,8 +356,7 @@ class ForecastDtoMapperTest {
     void toDtoList_lunarComputedOncePerDistinctDate() {
         LunarPhaseService lunarSpy = spy(new LunarPhaseService(new LunarCalculator()));
         ForecastDtoMapper localMapper = new ForecastDtoMapper(lunarSpy, solarService,
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"),
-                forecastScoreRepository, marineWaveRepository, evaluationViewService);
+                marineWaveRepository);
         LocalDate dateA = LocalDate.of(2026, 3, 8);
         LocalDate dateB = LocalDate.of(2026, 3, 9);
         ForecastEvaluationEntity a1 = lunarEntity(dateA, TargetType.SUNRISE);

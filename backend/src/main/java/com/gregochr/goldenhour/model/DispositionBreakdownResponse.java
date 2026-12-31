@@ -49,7 +49,7 @@ public record DispositionBreakdownResponse(
      *                        {@code SUBMISSION_FAILED}. Null for a plain {@code EVALUATED} row.
      *                        Never null for {@code FORCE_EVALUATED} — it always carries
      *                        {@code "Force-evaluated best-bet headline candidate"}. A paired
-     *                        candidate (OPEN_FELL sky+bluebell) whose OTHER bucket failed to
+     *                        candidate (one with two requests) whose OTHER bucket failed to
      *                        submit gets a partial-loss note APPENDED to whatever detail was
      *                        already there — the category is unchanged (see {@code
      *                        SubmissionDispositions#applySubmissionFailures})

@@ -159,15 +159,11 @@ public class BatchResultProcessor {
      * <p>For a batch belonging to an orchestrated cycle, that is the cycle's own {@code
      * PipelineRunEntity#getTriggerTime()} — set once, at cycle start, and never updated — rather
      * than this batch's own {@link ForecastBatchEntity#getSubmittedAt()}. The two differ in
-     * practice: {@code submitBuckets} submits the near/far, coastal/inland, bluebell and woodland
-     * lanes as up to six SEPARATE Anthropic batch-create calls, each stamping its own {@code
-     * submittedAt} at its own {@code Instant.now()}, seconds or more apart — so an OPEN_FELL
-     * candidate's sky and bluebell batches would almost never carry an equal {@code submittedAt}
-     * even though both belong to the same cycle. Reading the shared pipeline-run instant instead
+     * practice: {@code submitBuckets} submits the near/far, coastal/inland and woodland lanes as
+     * separate Anthropic batch-create calls, each stamping its own {@code submittedAt} at its own
+     * {@code Instant.now()}, seconds or more apart. Reading the shared pipeline-run instant instead
      * makes every batch of one cycle — including a {@code is_retry} batch, which carries the SAME
-     * {@code pipelineRunId} as the precursor it retries — agree on ONE instant by construction, so
-     * {@code BriefingEvaluationService.recombineBluebell}'s same-cycle test can be a plain equality
-     * check rather than a tolerance window.
+     * {@code pipelineRunId} as the precursor it retries — agree on ONE instant by construction.
      *
      * <p>Falls back to the batch's own {@code submittedAt} when {@code pipelineRunId} is null (an
      * ad-hoc submission outside any cycle — a region-filtered admin batch, JFDI, force-submit) or

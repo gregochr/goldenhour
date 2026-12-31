@@ -25,7 +25,7 @@ export function appProps(overrides = {}) {
     activeTypeFilters: new Set(),
     onToggleType: vi.fn(),
     subjectChips: MAP_FILTER_CHIPS,
-    seasonalFeatures: [],
+    seasons: [],
     role: 'PRO_USER',
     driveTimeFilter: 0,
     driveLocked: false,

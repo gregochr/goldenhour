@@ -299,7 +299,7 @@ public class ForecastEvaluationEntity {
      * the batch is submitted. The system prompt rather than the whole user message, because the user
      * message embeds the slot's own weather and would differ on every row. {@code null} for a row
      * with no batch request behind it (the synchronous engine, a triage row, a comfort row), for a
-     * woodland or bluebell request and for every row written before V182.
+     * woodland (or retired bluebell) request and for every row written before V182.
      */
     @Column(name = "prompt_hash", length = 64)
     private String promptHash;

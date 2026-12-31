@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service.evaluation;
 
 import com.gregochr.goldenhour.config.AppBuild;
 import com.gregochr.goldenhour.entity.BatchState;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.ForecastType;
@@ -10,7 +9,6 @@ import com.gregochr.goldenhour.entity.InversionDetails;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideType;
-import com.gregochr.goldenhour.model.BluebellEvaluation;
 import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.TargetEvent;
@@ -36,7 +34,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -65,7 +62,7 @@ import java.util.Set;
  * ({@code BriefingEvaluationService}'s class javadoc names the rule in full), and
  * {@code cached_evaluation} already enforces this at the merge step, after a whole batch's responses
  * have been accumulated by cache key. {@code forecast_score} cannot wait for that same point: it is
- * written inside {@link #buildResult}/{@link #buildWoodlandResult}/{@link #buildBluebellResult},
+ * written inside {@link #buildResult}/{@link #buildWoodlandResult},
  * which run once PER RESPONSE as {@code BatchResultProcessor} consumes the Anthropic Batch API's
  * streaming result reader — and that reader only learns a batch's location set as it streams, so
  * there is no point "before any result of the batch is parsed" at which every location it will
@@ -245,7 +242,7 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
 
         /**
          * Convenience constructor for every lane that never carries the force-evaluation marker
-         * (bluebell, woodland, JFDI, force-submit) — the four-arg shape every pre-existing call
+         * (woodland, JFDI, force-submit) — the four-arg shape every pre-existing call
          * site uses.
          *
          * @param locationId location id from the custom id
@@ -325,66 +322,6 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
     }
 
     /**
-     * Parses one bluebell mini-batch response and writes its {@code api_call_log} row.
-     *
-     * <p>The bluebell sibling of {@link #parseBatchResponse}: the response was produced by the
-     * dedicated bluebell prompt (custom id {@code bb-...}), so it is parsed via
-     * {@link SunsetEvaluationParser#parseBluebellEvaluation} and combined through the
-     * {@link RatingCombiner} with a bluebell-only {@link VisitorContext} (no sky evaluation). For
-     * an in-season WOODLAND site the combiner's exposure rule makes the bluebell score the rating;
-     * the dual-write persists ONLY the BLUEBELL component (no FIERY_SKY / GOLDEN_HOUR rows).
-     *
-     * <p>Returns the parsed {@link BatchSuccess} on success; {@link Optional#empty} on failure
-     * (after logging and writing a failure {@code api_call_log} row). The orchestrator MERGES the
-     * bluebell successes into the region cache entry (never replaces it), so the region's sky
-     * locations are preserved.
-     *
-     * @param location the resolved {@link LocationEntity}
-     * @param parsed   the parsed forecast identity (from the {@code bb-} custom id)
-     * @param outcome  drained-of-SDK-types view of one Anthropic batch response
-     * @param context  per-batch observability context (jobRunId, batchId)
-     * @return the parsed success payload, or empty if the response failed
-     */
-    public Optional<BatchSuccess> parseBluebellBatchResponse(LocationEntity location,
-            ForecastIdentity parsed, ClaudeBatchOutcome outcome, ResultContext context) {
-
-        String regionName = location.getRegion() != null
-                ? location.getRegion().getName() : location.getName();
-        String cacheKey = CacheKeyFactory.build(regionName, parsed.date(), parsed.targetType());
-
-        if (!outcome.succeeded()) {
-            persistBatchLog(context, outcome, parsed.date(), parsed.targetType(), null);
-            return Optional.empty();
-        }
-
-        try {
-            BluebellEvaluation bluebell =
-                    parser.parseBluebellEvaluation(outcome.rawText(), objectMapper);
-            if (bluebell.rating() == null) {
-                throw new IllegalStateException("bluebell response omitted the rating");
-            }
-            String modelName = outcome.model() != null ? outcome.model().name() : "UNKNOWN";
-            ScoredSlot slot = new ScoredSlot(
-                    location, parsed.date(), parsed.targetType(), regionName, modelName,
-                    context != null ? context.pipelineRunId() : null, parsed.forced(),
-                    context != null ? context.submissionInstant() : null);
-            BriefingEvaluationResult result = buildBluebellResult(slot, bluebell);
-            persistBatchLog(context, outcome, parsed.date(), parsed.targetType(),
-                    outcome.model(), null, outcome.rawText());
-            return Optional.of(new BatchSuccess(cacheKey, result));
-        } catch (Exception e) {
-            LOG.warn("Bluebell batch: parse failed for '{}': {}",
-                    outcome.customId(), e.getMessage());
-            LOG.warn("Bluebell batch: raw response for '{}': {}",
-                    outcome.customId(), outcome.rawText());
-            ClaudeBatchOutcome parseFailure = ClaudeBatchOutcome.failure(
-                    outcome.customId(), "PARSE_FAILED", EvaluationFailure.TYPE_PARSE_ERROR, e.getMessage());
-            persistBatchLog(context, parseFailure, parsed.date(), parsed.targetType(), null);
-            return Optional.empty();
-        }
-    }
-
-    /**
      * Writes a group of RETRY_FAILED-phase batch results by <em>merging</em> them into
      * the existing cache entry rather than replacing it.
      *
@@ -402,30 +339,11 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
     }
 
     /**
-     * Merges a group of bluebell mini-batch results into the region cache entry, recombining the
-     * rating with a prior sky result for non-WOODLAND sites (C3b). Delegates to
-     * {@link BriefingEvaluationService#mergeBluebellFromBatch}; the processor selects this path
-     * for {@code bb-} responses.
-     *
-     * @param cacheKey            region cache key
-     * @param results             the bluebell results for that cache key
-     * @param exposureByLocation  each result's location name mapped to that location's actual
-     *                            {@code BluebellExposure}, resolved by the caller from the same
-     *                            {@code LocationEntity} the batch response was parsed against —
-     *                            see {@link BriefingEvaluationService#mergeBluebellFromBatch}
-     */
-    public void mergeBluebellCacheKey(String cacheKey, List<BriefingEvaluationResult> results,
-            Map<String, BluebellExposure> exposureByLocation) {
-        briefingEvaluationService.mergeBluebellFromBatch(cacheKey, results, exposureByLocation);
-    }
-
-    /**
      * Merges a woodland mini-batch's results into the region's cache entry.
      *
-     * <p>Merges rather than flushes for the same reason bluebell does: the woodland batch holds
-     * only a region's canopy sites, so replacing the entry would drop its sky locations. Unlike
-     * bluebell there is no recombination to do — a canopy site has no sky result to fold back
-     * into, by construction.
+     * <p>Merges rather than flushes: the woodland batch holds only a region's canopy sites, so
+     * replacing the entry would drop its sky locations. There is no recombination to do — a canopy
+     * site has no sky result to fold back into, by construction.
      *
      * @param cacheKey region cache key
      * @param results  the canopy locations for that cache key
@@ -437,7 +355,7 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
     /**
      * Parses a woodland-prompt batch response into a cache-keyed result.
      *
-     * <p>Mirrors {@link #parseBluebellBatchResponse}: no sky evaluation exists behind a canopy
+     * <p>No sky evaluation exists behind a canopy
      * slot, so the combiner runs over a woodland-only context, the {@code SkyVisitor} abstains,
      * and {@code WoodlandVisitor} supplies the sole component. The serving payload carries no
      * 0-100 potentials — the woodland summary and headline are the user-facing prose.
@@ -509,7 +427,7 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
         boolean forced = slot.forced();
         Instant submittedAt = slot.submittedAt();
         RatingCombiner.CombinedRating combined = ratingCombiner.combine(
-                location, new VisitorContext(null, null, null, woodland));
+                location, new VisitorContext(null, null, woodland));
         Integer safeRating = RatingValidator.validateRating(
                 combined.rating(), regionName, date, targetType, location.getName(), modelName);
 
@@ -521,8 +439,8 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
             } catch (Exception e) {
                 LOG.error("forecast_score woodland dual-write FAILED for component key "
                         + "(location={}, date={}, event={}); the SERVED evaluation is unaffected, "
-                        + "but this slot's forecast_score row is now stale and the API reads "
-                        + "bluebell ratings from it. Repaired only IF this slot is successfully "
+                        + "but this slot's forecast_score row is now stale, and hot topics read "
+                        + "that table. Repaired only IF this slot is successfully "
                         + "evaluated again — triage and the T+2/T+3 stability gates can skip every "
                         + "later attempt, so a stale row can outlive its event: {}",
                         location.getName(), date, targetType, e.getMessage(), e);
@@ -573,7 +491,7 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
      * @param eval          the parsed Claude evaluation
      * @param evalRowId     primary key of the {@code PENDING} {@code forecast_evaluation} row
      *                      this result scores in place (R5), or {@code null} when there is none
-     *                      (bluebell/woodland results never reach this method; a sky result on
+     *                      (woodland results never reach this method; a sky result on
      *                      the sync path, an unparseable pre-deploy custom id, or a lane out of
      *                      R8 scope)
      * @param resolvedModel the model that actually produced this response, persisted on the row
@@ -734,127 +652,13 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
     }
 
     /**
-     * Builds the {@link BriefingEvaluationResult} for a bluebell-prompt evaluation.
-     *
-     * <p>Runs the combiner over a bluebell-only {@link VisitorContext} (no sky evaluation): the
-     * {@code SkyVisitor} abstains on the null sky slice and the {@code BluebellVisitor} produces
-     * the BLUEBELL component, so the combiner's exposure rule yields the rating (the bluebell
-     * score for WOODLAND). The dual-write persists ONLY the resulting components — no FIERY_SKY /
-     * GOLDEN_HOUR rows, since there is no sky evaluation behind a bluebell-only slot.
-     *
-     * <p>The serving payload carries no 0–100 potentials (both null); the bluebell summary and
-     * headline are the user-facing prose. C3b recombines the OPEN_FELL case with the sky score
-     * at the cache-merge step ({@code BriefingEvaluationService.recombineBluebell}) — see the
-     * tide handling note below for why this method must not pre-average tide into that case.
-     *
-     * <p><b>Tide is re-derived for an OPEN_FELL site only when there is no sky+tide entry yet
-     * to draw it from.</b> {@code ForecastTaskCollector} always pairs an in-season OPEN_FELL
-     * bluebell task with a sky task for the same slot, and {@code RatingCombiner.selectRatingPeers}
-     * treats OPEN_FELL bluebell as a rating peer (unlike WOODLAND, where bluebell alone is the
-     * rating). Sky and bluebell are submitted as two <em>separate</em> Anthropic batches that
-     * complete and flush into the cache independently — so by the time this method runs, the
-     * paired sky task may already be scored and cached (the common case: {@link #buildResult}
-     * already derived this exact tide context and averaged it into the sky rating, and
-     * {@code recombineBluebell} blends that sky+tide rating with this method's bluebell rating at
-     * merge time), or it may not — because it genuinely has not completed yet (the documented
-     * race in {@code mergeBluebellFromBatch}), or because it failed outright and never will this
-     * cycle. Deriving tide here UNCONDITIONALLY would double-count it in the first case —
-     * {@code round(avg(round(avg(sky, tide)), round(avg(tide, bluebell))))} averages tide in
-     * twice against sky and bluebell's one entry each — but NEVER deriving it would drop tide
-     * entirely from the served rating in the second case, silently overrating a misaligned-tide
-     * coastal slot whenever the sky side is missing. So this method checks
-     * {@link BriefingEvaluationService#getCachedScores} for the same sky-scored-entry signal
-     * {@code recombineBluebell} itself keys on: present → suppress tide here (it will arrive via
-     * the sky side); absent → derive tide as the sole fallback signal for this cycle, exactly as
-     * before this rule existed. The check reads the in-memory cache only (not its DB fallback),
-     * so a bluebell batch landing in the brief window between process start and
-     * {@code rehydrateCacheOnStartup} completing could still double-count in this narrow,
-     * self-correcting edge case — not worth a DB read on every bluebell response to close.
-     * WOODLAND is unaffected either way — {@code selectRatingPeers} excludes TIDAL from a
-     * WOODLAND rating regardless of what this method passes — so WOODLAND always derives tide,
-     * both because it is harmless to the rating and because an in-season WOODLAND site has no
-     * sky call to record a TIDAL {@code forecast_score} component otherwise.
-     *
-     * @param slot the shared slot context; its {@code forced} marker (see {@link
-     *             BriefingEvaluationResult#forced}) is stamped here the same way {@link #buildResult}
-     *             stamps it for the sky lane, and its {@code submittedAt} (round 12, see {@link
-     *             BriefingEvaluationResult#submittedAt}) is read by {@code
-     *             BriefingEvaluationService.recombineBluebell} to decide whether this bluebell
-     *             result belongs to the same cycle as a prior sky entry it might combine with
-     * @param bluebell the parsed bluebell evaluation
-     */
-    private BriefingEvaluationResult buildBluebellResult(ScoredSlot slot,
-            BluebellEvaluation bluebell) {
-        LocationEntity location = slot.location();
-        LocalDate date = slot.date();
-        TargetType targetType = slot.targetType();
-        String regionName = slot.regionName();
-        String modelName = slot.modelName();
-        Long pipelineRunId = slot.pipelineRunId();
-        boolean forced = slot.forced();
-        Instant submittedAt = slot.submittedAt();
-        Set<TideType> tideTypes = location.getTideType();
-        boolean coastal = tideTypes != null && !tideTypes.isEmpty();
-        boolean openFell = location.getBluebellExposure() == BluebellExposure.OPEN_FELL;
-        boolean deriveTide = coastal
-                && (!openFell || !hasSkyScoredEntry(location, regionName, date, targetType));
-        TideContext tide = deriveTide
-                ? forecastDataAugmentor.deriveTideContext(location, date, targetType).orElse(null)
-                : null;
-        RatingCombiner.CombinedRating combined =
-                ratingCombiner.combine(location, new VisitorContext(null, tide, bluebell));
-        Integer safeRating = RatingValidator.validateRating(
-                combined.rating(), regionName, date, targetType, location.getName(), modelName);
-
-        if (!supersedingDispositionService.isSuperseded(
-                location.getName(), date, targetType, submittedAt)) {
-            try {
-                forecastScoreWriter.writeComponents(
-                        location, date, targetType, combined.components(), pipelineRunId);
-            } catch (Exception e) {
-                LOG.error("forecast_score bluebell dual-write FAILED for component key "
-                        + "(location={}, date={}, event={}); the SERVED evaluation is unaffected, "
-                        + "but this slot's forecast_score row is now stale and the API reads "
-                        + "bluebell ratings from it. Repaired only IF this slot is successfully "
-                        + "evaluated again — triage and the T+2/T+3 stability gates can skip every "
-                        + "later attempt, so a stale row can outlive its event: {}",
-                        location.getName(), date, targetType, e.getMessage(), e);
-            }
-        }
-
-        BriefingEvaluationResult result = new BriefingEvaluationResult(
-                location.getName(), safeRating, null, null, bluebell.summary(),
-                null, null, bluebell.headline());
-        BriefingEvaluationResult stamped = result.withSubmittedAt(submittedAt);
-        return forced ? stamped.withForced(true) : stamped;
-    }
-
-    /**
-     * Whether the cache already holds a sky-scored entry for this exact location/date/event —
-     * the same signal {@code BriefingEvaluationService.recombineBluebell} keys its OPEN_FELL
-     * recombination on ({@code fierySkyPotential() != null}), checked here in advance so
-     * {@link #buildBluebellResult} knows whether tide will arrive via that recombination or must
-     * be derived here as the sole fallback. In-memory only — see the caller's javadoc for the
-     * narrow post-restart window this leaves unclosed.
-     */
-    private boolean hasSkyScoredEntry(LocationEntity location, String regionName, LocalDate date,
-            TargetType targetType) {
-        BriefingEvaluationResult existing = briefingEvaluationService
-                .getCachedScores(regionName, date, targetType)
-                .get(location.getName());
-        return existing != null && existing.fierySkyPotential() != null;
-    }
-
-    /**
      * Pass 2 dual-write seam: persists the combiner's component scores to {@code forecast_score}
      * alongside the serving payload, never instead of it. Isolated so a write failure logs
      * loudly at ERROR (with the component key) and the evaluation proceeds — the serving path is
      * the live product and must not fail because a secondary write did. The
      * {@code REQUIRES_NEW} boundary inside the writer confines any rollback to the dual-write.
      *
-     * <p>⚠️ This javadoc used to end "{@code forecast_score} is the record being proven", which
-     * has been false since {@code ForecastDtoMapper} started serving the API's bluebell rating
-     * from that table. Swallowing is still correct; treating the consequence as nil is not. See
+     * <p>Swallowing is correct; treating the consequence as nil is not. See
      * {@link ForecastScoreWriter} for what a lost write costs and why it usually self-heals.
      */
     private void dualWriteForecastScore(LocationEntity location, LocalDate date,
@@ -870,8 +674,8 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
         } catch (Exception e) {
             LOG.error("forecast_score dual-write FAILED for component key "
                     + "(location={}, date={}, event={}); the SERVED evaluation is unaffected, but "
-                    + "this slot's forecast_score row is now stale and the API reads bluebell "
-                    + "ratings from it. Repaired only IF this slot is successfully evaluated again — "
+                    + "this slot's forecast_score row is now stale. "
+                    + " Repaired only IF this slot is successfully evaluated again — "
                     + "triage and the T+2/T+3 stability gates can skip every later "
                     + "attempt, so a stale row can outlive its event: {}",
                     location.getName(), date, targetType, e.getMessage(), e);

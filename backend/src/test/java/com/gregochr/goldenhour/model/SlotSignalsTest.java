@@ -42,7 +42,7 @@ class SlotSignalsTest {
                 readingScore, scored);
         SlotSignals.Scores scores = echoScore == null
                 ? SlotSignals.Scores.EMPTY
-                : new SlotSignals.Scores(echoScore, "STRONG", null, null);
+                : new SlotSignals.Scores(echoScore, "STRONG");
         return new SlotSignals(new LocationEntity(), DATE, TargetType.SUNRISE, scores, readings);
     }
 
@@ -91,7 +91,7 @@ class SlotSignalsTest {
         SlotSignals.Readings empty = SlotSignals.Readings.EMPTY;
         assertThat(empty.inversionScored()).isFalse();
         SlotSignals signal = new SlotSignals(new LocationEntity(), DATE, TargetType.SUNRISE,
-                new SlotSignals.Scores(10, "STRONG", null, null), empty);
+                new SlotSignals.Scores(10, "STRONG"), empty);
         assertThat(signal.effectiveInversionScore()).isEqualTo(10.0);
     }
 }

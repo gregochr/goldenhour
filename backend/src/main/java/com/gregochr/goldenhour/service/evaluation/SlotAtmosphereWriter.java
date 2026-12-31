@@ -67,7 +67,7 @@ import java.time.LocalDate;
  * location-type filter, so a place named there was recorded whatever its type. Both now keep only
  * sky subjects ({@code LocationEntity.hasColourTypes()}) before any fetch — the executor's
  * {@code resolveLocations} for the former, {@code ForceSubmitBatchService.enabledSkyLocations} for
- * the latter — so a hide, a wood or a bluebell wood named there never reaches
+ * the latter — so a hide or a wood named there never reaches
  * {@code fetchWeatherAndTriage} and is not recorded.
  *
  * <p><b>Why submission time, not result time.</b> The atmospheric readings (aerosol, surge,

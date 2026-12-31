@@ -29,7 +29,7 @@ import java.time.LocalDate;
  *                        {@code EVALUATED} row. Never null for {@code FORCE_EVALUATED} — it
  *                        always carries {@code "Force-evaluated best-bet headline candidate"}
  *                        ({@code ForecastTaskCollector#includeDisposition}). A paired candidate
- *                        (OPEN_FELL sky+bluebell) whose OTHER bucket failed to submit while this
+ *                        (one with two requests) whose OTHER bucket failed to submit while this
  *                        one succeeded gets a partial-loss note APPENDED to whatever detail was
  *                        already there — never replacing a forced candidate's own reason (see
  *                        {@code SubmissionDispositions#applySubmissionFailures})

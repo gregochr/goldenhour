@@ -107,7 +107,7 @@ export const WHOLE_SKY_TOPIC_TYPES = new Set([
  */
 export const REGION_SCOPED_TOPIC_TYPES = new Set([
   'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'INVERSION', 'MIST', 'SEA_MIST', 'FROST_MIST', 'DUST',
-  'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'CLEARANCE', 'BLUEBELL',
+  'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'CLEARANCE',
 ]);
 
 /** The three event anchors a topic can carry, as the backend spells them. */
@@ -367,7 +367,7 @@ export function windowTopics(key, badges, topicIndex, scopeNames) {
  * </ol>
  *
  * <p>By place, not region: Cheviot shares Low Hauxley's region, and only Cheviot has the snow. The backend narrows
- * inversion (the strongest tier of the day) and bluebell (the top two regions) lists, so a lesser qualifying place
+ * inversion lists to the strongest tier of the day, so a lesser qualifying place
  * loses that topic on its card, as it does in the map's topic marks.
  *
  * <p>Reads {@link DAY_SCOPED_TOPIC_TYPES} rather than authoring a second "which types are tide

@@ -8,6 +8,7 @@ vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks
 vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
 vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
 vi.mock('../api/driveTimesAdminApi', async () => (await import('./locationManagementMocks.js')).driveTimesAdminApiMock());
+vi.mock('../api/seasons', async () => (await import('./locationManagementMocks.js')).seasonsApiMock());
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false) }));
 
 import { fetchLocations, resetLocationFailures } from '../api/forecastApi';

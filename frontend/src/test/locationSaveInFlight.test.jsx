@@ -18,6 +18,7 @@ vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.j
 vi.mock('../api/driveTimesAdminApi', () => ({
   fetchUnroutableLocations: vi.fn(() => Promise.resolve([])), fetchDrivePointPlaces: vi.fn(),
 }));
+vi.mock('../api/seasons', async () => (await import('./locationManagementMocks.js')).seasonsApiMock());
 
 import { fetchLocations, updateLocation, addLocation } from '../api/forecastApi';
 import { fetchRegions } from '../api/regionApi';
