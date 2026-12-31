@@ -3,7 +3,8 @@
 A switch at the top of the map chooses between Sun and Night. Sun steps through sunrises and sunsets, every day,
 and never stops on a night. Night gives one map per night for the next four nights, and the switch names what is on,
 such as aurora or a meteor shower. The arrows, the list and the phone's "Other nights" stay in the mode you are in,
-and each night is listed with its date, what is on and its verdict. On a phone the sunrise or sunset is shown as a
+and each night is listed with its date, what is on and its verdict. A night past tomorrow is titled by its weekday, such
+as "Sunday night", with the date beside it. On a phone the sunrise or sunset is shown as a
 time beside the switch.
 
 A night's map is dark in both light and dark themes. On an aurora night, two buttons choose between the aurora map
