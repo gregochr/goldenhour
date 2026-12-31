@@ -160,7 +160,7 @@ class AskSnapshotBuilderGoldenTest {
 
     private static HotTopic topic(String type, LocalDate date, String safetyNote, String eventType) {
         return new HotTopic(type, type + " label", "detail", date, 1, null, List.of("Coast"), "description", null,
-                eventType, null, null, null, null, null, null, null, null, null, safetyNote, null, null);
+                eventType, null, null, null, null, null, null, null, null, null, safetyNote, null, null, null);
     }
 
     private static ComingUpEntry entry(String type, String title, LocalDate start, String detail) {

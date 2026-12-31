@@ -146,6 +146,9 @@ class HttpCachingConfigTest {
         // Each area's figure for THIS reader (find-and-favourites-plan D3): gated members counted, a Lite
         // reader's picks implied by the counts. Shaped per reader, so it must never be ETag-shared.
         "/api/areas/outlook",
+        // The nights answer (night-nav plan): the reader's drive times and Lite picks shape it, so it is
+        // never ETag-shared. Exact-match allow-list, so the ?origin= form is covered by the same rule.
+        "/api/nights",
     })
     @DisplayName("Personal-data reads are never ETag-filtered")
     void personalDataPathsAreNeverFiltered(String path) {

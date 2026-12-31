@@ -27,8 +27,11 @@ Reviewed once before any code (2026-12-28); this is the corrected version.
   3:1 on its plate and page (`nightMarkContrast.test.jsx`). *(Amended 2026-12-29, `verdict-green-plan.md`, and 2026-12-30, `golden-labels-plan.md`, whose colours now apply: the ordinary marks are amber and green,
   the third swapped token is `rate-flip-fill` and the place card's pill takes the aurora's greens too.)* An Ask pick follows its own kind, not the window the map
   shows. The place card's pill on an aurora night keeps the fill it has today.
-- **N3.** A night has no header best, region count, region panel or List today, and gains none. The Regions menu gives each
-  region's best place as mark and word.
+- **N3.** *(Reversed by the owner, 31 Dec 2026: nights get the same header as sunrise and sunset, verdict, best place and
+  List.)* The best place is served, not composed on the client: `GET /api/nights` (`night-nav-plan.md`). Tie-break among
+  the top rating: the darkest sky first (`skyBrightnessSqm` descending, missing last), then `bortleClass` ascending
+  (missing last), then the reader's drive minutes ascending (missing last; from the away origin when away; not read for
+  LITE), then name, then id. The Regions menu gives each region's best place as mark and word.
 - **N4.** The place card's pill reads the word, exactly as at sunset, without repeating it beside the pill.
 - **N5.** The filter and the legend read the words on a night. Stored values do not change.
 - **N6.** The aurora strip and card name the best place with mark and word. Where the strip is too narrow for a readable place

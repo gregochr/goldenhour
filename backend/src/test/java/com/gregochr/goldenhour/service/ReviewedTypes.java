@@ -136,7 +136,7 @@ final class ReviewedTypes {
         entry("HotTopic", Set.of(
                 "date", "description", "detail", "eveningWindow", "eventTime", "eventType", "expandedDetail",
                 "facts", "filterAction", "glance", "label", "liteDetail", "locationNames", "morningWindow", "note",
-                "priority", "rarityNote", "regions", "safetyNote", "surgeRun", "tideRun", "type")),
+                "priority", "rarityNote", "regions", "safetyNote", "showerName", "surgeRun", "tideRun", "type")),
         entry("ExpandedHotTopicDetail", Set.of(
                 "bluebellMetrics", "regionGroups", "tideMetrics")),
         entry("ExpandedHotTopicDetail$RegionGroup", Set.of(
