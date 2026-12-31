@@ -25,9 +25,9 @@ Personal (drive times, picks), so `no-store`, never in `HttpCachingConfig`'s lis
     "nightEvent": { "kind": "AURORA", "label": "Aurora", "topicId": "AURORA:2026-12-31" },
     "darkSky": { "scored": true, "verdict": "MAYBE",
       "best": { "locationId": 1, "name": "Copt Hill", "rating": 5 },
-      "byTier": { "45": { "verdict": "MAYBE", "best": null } },
+      "byTier": { "45": { "verdict": null, "best": null } },
       "order": [1, 7, 3] },
-    "aurora": { "scored": true, "verdict": "…", "best": {}, "byTier": {}, "order": [] } } ] }
+    "aurora": { "scored": true, "cloudAssumed": false, "verdict": "…", "best": {}, "byTier": {}, "order": [] } } ] }
 ```
 - **Nights:** the UK civil today and the next three, always all four, plus the running night first while it is before dawn
   (`AuroraForecastRunService.currentNight`). `nightStart`/`nightEnd` are UTC-naive like the astro rows', or null.
@@ -159,3 +159,52 @@ Scoring, thresholds, prompts, Ask, and sunrise and sunset maps beyond removing t
   one exception to "opens in Sun".
 - **Reopening** the map with no named window resets to the next Sun window and clears the visit-only choices.
 - Arrow steps already replace history; add a regression test, not new history code.
+
+### Aurora facts on `GET /api/nights` (A2)
+- **`aurora.cloudAssumed`** (boolean): true when the served rating comes from a stored run made before that night became the current one (`runTimestamp`
+  against the previous night's dawn), because such a run assumes half cloud. False for live ratings. The client cannot work this out from the date.
+- **Stored first, live per place only where nothing is stored.** The Night field, labels, place card, List and header all follow it (the field reads live first today).
+
+### Night view (B3)
+- **List.** A new `utils/nightCard.js` builds the card the spot sheet needs (`key`, `eventType`, `when`, `kicker`, `time`, `reachMeasured`, `allSpots`), rating from
+  the night's rows, drive from the active reach map, roster from `order`. The map passes it in the `openList` request, and the shell accepts it instead of
+  requiring a `windowCards` hit. `planCardFor` stays solar. Night spots carry `serverRank` (index in `order`), which replaces `compareSpots`; the order statement
+  gets a night sentence. `LIST_REASON.NIGHT` goes; an unscored reason joins. B3 therefore also owns `useShellMapList`, `shellSheetCard`, `ShellSpotList`,
+  `WindowSpotSheet`, `WindowSpotCard`, `windowSpotBrowse`, `mapListReason`, `mapList` and the `WindowFirstShell` wiring for them.
+- **Standout.** Pass `eventType` through the header, the night card and `WindowSpotCard`: an astro 5 is Worth it (N10), an aurora 5 is Standout. Aurora badges carry `data-night="aurora"`.
+- **Not scored yet** comes from `scored` in `/api/nights`, never from an empty rows answer; a failed rows request on a scored night keeps its retry line. Dark-sky places
+  (`isDarkSkyLocation`) are drawn unrated whatever the rating floor; type, drive and scope still apply. The old "not scored" line and the whole legend are hidden.
+- **Dark base.** One `isNight` drives both switches (the surface theme and the CSS token block). The legend bar, its popover and the phone key use the surface ramp. Extend
+  `nightMarkContrast` to the ordinary, unrated and outside marks and names on the dark base from a light page.
+- **Lines under the chips** are always shown, from the night's served topic: `showerName` and `glance` for meteors; the aurora line on the Aurora layer only, with
+  "cloud not forecast yet, rated as half cloud" when `cloudAssumed`. No served `glance`, no line. AURORA and METEOR leave the night's topic chips.
+- **Header** reads `byTier[active tier]` for verdict and best together; a tier with no best prints its verdict and no place. Any, unmeasured and LITE use the top level.
+  Rating floor, type, dark-sky and scope filters never change it; List applies them. `useNights` sends the active `origin`.
+- **LITE door** shows on a night whose event is AURORA, labelled from that night's date. The door in the window list goes.
+
+### This week cards (B4)
+- B4 also owns `heatStripModel`, `useHeatStripModel`, `windowGlanceLanesModel` and `WindowFirstHeatStrip`.
+- **A lane gains `nightDoor {date, layer}`**, checked after "watched" and before `mapDoor`, for AURORA, METEOR and the dark-sky card, whatever `glance.weather` says (Meteors has
+  no map door today and falls through to the sunset). It speaks "opens the Map that night". NLC, SUPERMOON and LUNAR_ECLIPSE keep today's Sun route.
+- **Night doors** match by date, enter Night, set the layer, and fall back to Dark sky if aurora is not served. While nights load, the door is held; if they fail, the night
+  opens with a retry note. (B0 consumes this.)
+- **Which best:** cards and header both read the active tier. The dark-sky card tests that same best (4 or 5).
+
+| State | Aurora | Meteors | Dark sky |
+|---|---|---|---|
+| Loading, or failed with nothing held | as today, tappable | title only, tappable | none |
+| Failed refetch | keep the last answer | keep | keep |
+| Not scored | as today | "Not scored yet" | none |
+| Scored, no best | as today | title only | none |
+| LITE | opens Night on Dark sky, Pro door in the chip's place | best from their picks | from their picks, if opted in |
+
+- The dark-sky card is a synthetic night lane: last in order, counted in the cap, absent on travel days and past columns, no almanac jump, with its own palette and icon entry.
+
+### Tests, budgets, pictures (every B slice)
+- Each slice fixes the specs its change breaks. B2: `map-basemap-swap`, `map-window-menu-icons`, `ask` (all in `e2e`), `KindChipAurora.test.jsx` goes. B4: `this-week-days`. B5 adds only the new walks.
+- Every slice runs the five frontend commands and `check:entry`. `mapSequences` is imported only from lazy map code, Night CSS goes in `map.css`, card logic in a new util. No ceiling or suppression rises.
+- **Pictures.** Locally made shots are retaken in the PR with the sample backend and `capture.mjs`, captioned "Example forecast.", dark only (the tool has no light mode).
+  Pictures captured from production cannot be retaken truthfully until this is released: they are listed in `landing-screenshots-to-replace.md`, and no production picture is swapped for a sample without the owner.
+  Production: `landing/map-phone`, and in `guide/shots/` `map-phone`, `map-split`, `map-sunset`, `open-map`, `warn-map-chips`, `warn-map-open`, `warn-places`. Local: `map-window`, `map-book`, `ask-on-map`. New: a Night map, a night card.
+- **Guide pages:** `map`, `night-sky` (keep the ids `alerts` and `aurora-map`; the app links to them), `this-week`, `reading-the-forecast`, `index`, `settings`, `getting-started`. `landingGuideKeys.test.js` pins some night sentences.
+- **Docs:** `reference/` `map-tab`, `aurora`, `plan-tab`, `architecture-decisions`, `roles-and-gating`, `api-endpoints`, `ask-photocast`; `screen-spec.md`; `map-tab-v2/README.md`; `night-words-plan.md`; `aurora-pro-door-plan.md`; `landing/README.md`.
