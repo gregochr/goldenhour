@@ -57,6 +57,7 @@ export function WatchedLane({ lane, phone, onTap }) {
     <li
       className="wf-lane-item"
       data-testid="wf-watched-lane-item"
+      data-beside-warning={lane.besideWarning ? 'true' : undefined}
       style={phone ? undefined : { '--ls': lane.startCol, '--le': lane.endCol + 1, '--lr': lane.row }}
     >
       <Tag
@@ -93,6 +94,7 @@ WatchedLane.propTypes = {
     plan: PropTypes.object,
     row: PropTypes.number.isRequired,
     tappable: PropTypes.bool,
+    besideWarning: PropTypes.bool,
   }).isRequired,
   phone: PropTypes.bool.isRequired,
   onTap: PropTypes.func,
@@ -101,8 +103,9 @@ WatchedLane.propTypes = {
 /**
  * One Met Office warning lane (Fell F5d): a filled level chip in the official colour from {@code utils/warnings.js}
  * (the level word, never an icon or a triangle), then the hazard in plain ink ("Warning: rain"), and "Updated" for a
- * re-issued warning. The day's last warning lane also carries the attribution ({@code footer}), on the same line and
- * beside the button, never inside it (a link may not nest in a button). A button that opens the first window on the map when the strip can open it, else plain text. Its
+ * re-issued warning. The last warning lane of its group (above the cards, or below) also carries the attribution
+ * ({@code footer}), on the same line and beside the button, never inside it (a link may not nest in a button). A
+ * button that opens the first window on the map when the strip can open it, else plain text. Its
  * name is built from its content, so the visible words are in it (WCAG 2.5.3).
  */
 export function WarningLane({ lane, phone, date, onTap, footer = null }) {
@@ -274,6 +277,7 @@ export function TopicLane({ lane, date, canTap, onTap }) {
   return (
     <li
       className="wf-lane-item"
+      data-beside-warning={lane.besideWarning ? 'true' : undefined}
       style={phone ? undefined : { '--ls': lane.startCol, '--le': lane.endCol + 1, '--lr': lane.row }}
     >
       <Tag
