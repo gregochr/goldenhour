@@ -12,9 +12,9 @@ describe('listUnavailableReason', () => {
   it.each([
     ['no window at all', null, LIST_REASON.NO_WINDOW],
     ['a past window', { ...solar, past: true }, LIST_REASON.PAST],
-    ['an astro night', { kind: 'astro' }, LIST_REASON.NIGHT],
-    ['an aurora night', { kind: 'aur' }, LIST_REASON.NIGHT],
-    ['High water', { kind: 'hw' }, LIST_REASON.NIGHT],
+    ['an unscored night', { kind: 'astro', night: {}, scored: false }, LIST_REASON.UNSCORED],
+    ['a scored night with nothing to list', { kind: 'aur', night: {}, scored: true }, LIST_REASON.NO_CARD],
+    ['High water', { kind: 'hw' }, LIST_REASON.NO_CARD],
     ['a D-13 filler', { ...solar, served: false }, LIST_REASON.FILLER],
     ['a served window with no card (a travel day)', solar, LIST_REASON.NO_CARD],
   ])('says the exact reason for %s', (_name, event, reason) => {

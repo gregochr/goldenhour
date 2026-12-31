@@ -220,7 +220,9 @@ async function pick(list, id) {
  * id, because the claim these cases make is that the pill NAMES the night on screen.
  */
 function expectPillNaming(pattern) {
-  expect(screen.getByRole('button', { name: pattern })).toHaveAttribute('aria-haspopup', 'listbox');
+  // The window pill is the listbox's button: a Lite reader's Pro door can name the same night.
+  expect(screen.getAllByRole('button', { name: pattern }).map((b) => b.getAttribute('aria-haspopup')))
+    .toContain('listbox');
 }
 
 /** Every row there is at Friday midday, the two sequences merged: nothing dated before Friday. */

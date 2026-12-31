@@ -1143,7 +1143,7 @@ describe('MapView — a door locks the window it NAMES; one that names none hand
 
 describe('MapView — night: select the night\'s row, but not until the row exists', () => {
   const NIGHT_DOOR = {
-    ...DOOR_BASE, eventType: 'ASTRO', night: { kind: 'astro', date: TODAY }, nonce: 1,
+    ...DOOR_BASE, eventType: 'ASTRO', night: { layer: 'ASTRO', date: TODAY }, nonce: 1,
   };
 
   beforeEach(() => {
@@ -1183,7 +1183,7 @@ describe('MapView — night: select the night\'s row, but not until the row exis
 
   it('⚠️ a pending night door is superseded by a window Ask chose: the night arriving later does not yank the map back', async () => {
     const AURORA_DOOR = {
-      ...DOOR_BASE, eventType: 'AURORA', night: { kind: 'aurora', date: TODAY }, nonce: 1,
+      ...DOOR_BASE, eventType: 'AURORA', night: { layer: 'AURORA', date: TODAY }, nonce: 1,
     };
     const { rerender } = await renderTab({ planHandoff: AURORA_DOOR, nights: NIGHTS_PENDING });
     expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunset/i);
@@ -1201,7 +1201,7 @@ describe('MapView — night: select the night\'s row, but not until the row exis
 
   it('⚠️ an AURORA night door lands on the aurora layer of its night', async () => {
     // `doorFromTrigger` sends kind:'aurora'. A layer that was always read as ASTRO would open dark sky.
-    const door = { ...DOOR_BASE, eventType: 'AURORA', night: { kind: 'aurora', date: TODAY }, nonce: 1 };
+    const door = { ...DOOR_BASE, eventType: 'AURORA', night: { layer: 'AURORA', date: TODAY }, nonce: 1 };
     const onSelectDate = vi.fn();
 
     const { rerender } = await renderTab({ onSelectDate, planHandoff: door, nights: NIGHTS_PENDING });
@@ -1223,7 +1223,7 @@ describe('MapView — night: select the night\'s row, but not until the row exis
     return { ...view, props: all };
   }
   const auroraDoor = (nonce = 1) => ({
-    ...DOOR_BASE, eventType: 'AURORA', night: { kind: 'aurora', date: TODAY }, nonce,
+    ...DOOR_BASE, eventType: 'AURORA', night: { layer: 'AURORA', date: TODAY }, nonce,
   });
   const BOTH = readyNights([night(TODAY, { aurora: auroraBlock() }), night(FAR_NIGHT)]);
 
@@ -1420,7 +1420,7 @@ describe('MapView — a windowless place door leaves a window that is over', () 
   });
 
   it('night: leaves the night for the next sunrise or sunset', async () => {
-    const door = { ...DOOR_BASE, eventType: 'ASTRO', night: { kind: 'astro', date: TODAY }, nonce: 1 };
+    const door = { ...DOOR_BASE, eventType: 'ASTRO', night: { layer: 'ASTRO', date: TODAY }, nonce: 1 };
     await land(TODAY, door, KEEP, { nights: TONIGHT });
     expect(pill()).toHaveTextContent(/sunset/i);
     expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');

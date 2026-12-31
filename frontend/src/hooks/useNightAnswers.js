@@ -3,6 +3,7 @@ import {
   getAuroraLocations, getAuroraForecastResults,
 } from '../api/auroraApi.js';
 import { getAstroConditions } from '../api/astroApi.js';
+import { rankedAstroRows } from '../utils/nightCard.js';
 
 /**
  * The map view's night-answer fetch layer: the live aurora scores, the stored-aurora and astro
@@ -393,7 +394,7 @@ export function useNightAnswers({ eventType, nightDate, auroraStatus, revision }
  * @returns {{storedAuroraResults: object, astroScores: object}}
  */
 export function useNightScores({
-  eventType, nightDate, storedAuroraAnswer, astroAnswer, astroConditionsByDate, auroraResultsByDate,
+  eventType, nightDate, storedAuroraAnswer, astroAnswer, astroConditionsByDate, auroraResultsByDate, night = null,
 }) {
   /**
    * What every stored-aurora and astro reader draws for the night on screen — the rating accessor
@@ -424,9 +425,12 @@ export function useNightScores({
     () => nightScoresFor(eventType === 'AURORA' ? nightDate : null, storedAuroraAnswer, auroraResultsByDate),
     [eventType, nightDate, storedAuroraAnswer, auroraResultsByDate],
   );
+  // Narrowed to the places the served night ranks (`rankedAstroRows`).
   const astroScores = useMemo(
-    () => nightScoresFor(eventType === 'ASTRO' ? nightDate : null, astroAnswer, astroConditionsByDate),
-    [eventType, nightDate, astroAnswer, astroConditionsByDate],
+    () => rankedAstroRows(
+      nightScoresFor(eventType === 'ASTRO' ? nightDate : null, astroAnswer, astroConditionsByDate), night,
+    ),
+    [eventType, nightDate, astroAnswer, astroConditionsByDate, night],
   );
   return { storedAuroraResults, astroScores };
 }

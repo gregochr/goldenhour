@@ -9,6 +9,7 @@ import {
   outsideGroundFor, unlensedPointsFor, unratedPointsFor, windowUnscoredFor,
 } from '../utils/mapField.js';
 import { standGroundFor } from '../utils/mapViewModel.js';
+import { nightRamp } from '../utils/scoreRamp.js';
 
 /** The window the field paints and the places it may count. */
 function useFieldWindow({
@@ -152,7 +153,8 @@ export function useMapField({
    * aurora is its twin with a different score source and its own ramp ({@code auroraHeatPoints}).
    */
   const heatOffered = Boolean(heat?.enabled);
-  const colourKey = colourKeyFor(isAuroraMode, ramp);
+  // A night's map is dark in both themes, so its key is the dark ramp's, whatever the page's.
+  const colourKey = colourKeyFor(isAuroraMode, isAstroMode ? nightRamp() : ramp);
   /**
    * The Legend panel's own handover fraction (map-tab-v2-plan.md §3 P10) — `MapHeatLayer.fadeAt`
    * re-exported via `utils/heatHandover.js` so this reads it without eagerly importing
