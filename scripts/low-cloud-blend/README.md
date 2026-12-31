@@ -82,3 +82,36 @@ $P ours_report.py                         # data-ours/report.md and stats.json
 a stored run's look is its UTC hour (before 11 overnight, before 18 afternoon, else evening); a run counts as
 available 15, 45 or 75 minutes before the stored run's time (rounded down to 5 minutes), and the margin with
 the best match to the stored values is used; points come from each place's own coordinates.
+
+## The fresh days (`fresh.py`)
+
+Plan: `docs/engineering/low-cloud-blend-fresh-days-plan.md` (marks fixed before any fresh day existed). No Open-Meteo API calls.
+From a clean clone, in `scripts/low-cloud-blend/`:
+
+```bash
+python3 -m venv /tmp/blendvenv && /tmp/blendvenv/bin/pip install -r requirements.txt
+P=/tmp/blendvenv/bin/python
+$P -m unittest discover -s tests -t .     # offline
+$P fresh.py rehearse                      # the marks on the old test days; writes nothing
+# from 29 January 2027
+$P fresh.py collect                       # rerun until it says "done" (each run stops within about 9 minutes)
+# from 30 January
+$P fresh.py observe                       # writes nothing until 50 airports hold 28 January; try another day
+$P fresh.py counts                        # counts only
+# only if counts says SHORT (from 13 February)
+$P fresh.py collect --extended            # rerun until "done"; 1 January to 11 February
+$P fresh.py observe && $P fresh.py counts
+# once
+$P fresh.py score                         # data-fresh/result.md
+```
+
+Commit `data-fresh/` afterwards. Raw downloads go to `cache/fresh/` (ignored by git).
+
+Readings of the plan that the code fixes:
+
+- A short 28 days writes no result: `score` asks for the extension. Still short at 11 February writes "not enough data".
+- `observe` will not run before two days after the last day, or after 15 March (the answer is then "not enough data").
+- A minimum, a mark's share or a gain exactly at its figure meets it; a lower bound must be above its figure.
+- Another region counts in mark 3 when 30 or more of its slots are let back in.
+- A resample holding no flipped slot counts as a share of zero.
+- No report from 31 December can serve 1 January: every first-day event is hours after midnight (`observe` checks).
