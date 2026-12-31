@@ -1,0 +1,140 @@
+# Would more weather models improve the low-cloud blend?
+
+**Status:** plan, 2026-12-31, revised after one adversarial review (§10). Nothing extracted, nothing scored. **Measurement only:** no production code, no Claude spend, no "How was it?" ratings needed, and no calls on production's
+Open-Meteo allowance. Follows `low-cloud-blend-at-our-places-plan.md` (Part A, passed). It changes nothing in `low-cloud-blend-fresh-days-plan.md` or `low-cloud-blend-rescue-plan.md`: their models, table,
+marks and dates stand.
+
+**One deadline.** The forecast archive deletes its oldest day daily. The first run needed, 5 October, goes about 8 or 9 January, so step M1 comes first and starts now.
+
+## 1. The question
+
+The blend of four models (Met Office 2 km, ICON-EU, ARPEGE, ECMWF) made 17% fewer wrong low-cloud calls than the Met Office alone, at the app's own geometry. It is still wrong about one time in
+five (2,445 of 11,623). Does adding a newer model, or swapping one for a sharper version, cut that further?
+
+**Airport cloud reports are the truth**, as before. They say whether low cloud was there, not whether the sky was beautiful. Stars from readers would take years to answer this; airports give over
+11,000 checks in six weeks.
+
+## 2. The models, checked in the archive on 2026-12-31
+
+| Model | Grid, steps | Published after start | Verdict |
+|---|---|---|---|
+| **DMI HARMONIE** (`dmi_harmonie_arome_europe`) | 2 km, hourly, to 59 h, eight runs a day | about 2 h 45, sometimes over 4 h | **in** |
+| **ECMWF AIFS** (`ecmwf_aifs025_single`), ECMWF's AI model | 0.25°, **six-hourly**, four runs a day | usually 5 h 40; one in ten later than 6 h 25 | **in** |
+| **ECMWF 9 km** (`ecmwf_ifs`), the model we use now, at full detail | about 9 km, hourly, four runs a day | usually 6 h 33; one in ten later than 7 h 30 | **in**, instead of our 0.25° three-hourly copy, which usually takes 7 h 43 |
+| NOAA AIGFS (`ncep_aigfs025`), an AI model from the GFS centre | 0.25°, six-hourly | usually about 4 h 20 | shown only: GFS was the member the first test left out |
+| KNMI HARMONIE | 5 km | 2 h 35 | **out: the same model as DMI's.** Six UK and Irish points, two runs: low cloud correlates 0.96 and 0.99. Adding both would count one model twice |
+| AROME France HD | 1.3 km, stops at 55.4°N | 2 h 50 to 5 h 15 | out: 18% of our units have a point north of it |
+| ICON-D2 | central Europe | 1 h 10 to 2 h 40 | out: it stops at 3.94°W, and about 27% of units have a point west of that (far point included) |
+| Google WeatherNext | not in the archive | | out |
+
+AIFS may disappoint: one step every six hours means its value at a sunrise is a line drawn between 06:00 and 12:00, and published work reports larger errors for low cloud than for high. That is what
+the test is for.
+
+## 3. The candidates, fixed now
+
+Each is an equal mean, whole percents rounded half up, `(2 × sum + n) // (2 × n)`, tested equal to
+`cone_common.blend_point` at four models (that function is fixed at four).
+
+| | Models | Count | Rough call weight a point |
+|---|---|---|---|
+| **Now** | Met Office, ICON-EU, ARPEGE, ECMWF 0.25° | 4 | 1.2 |
+| A | Now, with ECMWF 9 km in place of 0.25° | 4 | 1.2 |
+| B | Now + DMI | 5 | 1.5 |
+| C | Now + AIFS | 5 | 1.5 |
+| D | A + DMI | 5 | 1.5 |
+| E | A + DMI + AIFS | 6 | 1.8 |
+
+No fitted weights and no other mixtures. A model trained on so few days would fit the weather of one autumn. Every model scored alone, and "Now + AIGFS", are shown beside these and can decide nothing.
+
+A tests freshness as well as detail: the 9 km files usually arrive over an hour before the copy we use.
+
+**Only A fits the free service.** At 3,500 to 4,000 horizon points a day, each extra model adds about 1,100 calls. Four models are already estimated at about 8,600 on a winter day and 9,500 to 10,200 in
+summer. Five would be near 9,700 in winter, over the 9,500 mark set in `low-cloud-blend-rescue-plan.md` §6, and over the free 10,000 in summer. Six is over in both. So B to E mean paying Open-Meteo. These are estimates from published code (`low-cloud-blend-at-our-places-plan.md` §5), not measured.
+
+## 4. Method
+
+Exactly Part A: the 55 airports in `data/stations.csv`, made-up viewpoints, production's hour, three cone points at 113 km, integer mean, the three looks, each model's newest run really available 15 minutes
+before the look, blocked above 60, the same reading of airport reports. **When choosing,** a unit counts only if every model in A to E that survives M2 is present, for "Now" too. **In the proof,** only the models
+of "Now" and of the chosen candidate must be present. AIGFS never drops a unit.
+
+| Days | Used for |
+|---|---|
+| 6 October to 14 November (tuning) | each candidate's own translation table onto today's scale, from forecasts alone |
+| 15 November to 27 December (choosing) | pick one candidate, or none |
+| **1 January to 11 February 2027 (proof)** | score that one candidate against "Now", once |
+
+"Now" keeps its frozen table from `data-cone/choice.json`. The choosing days have been looked at before, for the four-model blend, so nothing they show counts as proof.
+
+**Choosing.**
+
+1. Drop every candidate that makes less than **3% fewer** wrong calls than "Now" on the choosing days, or that makes no fewer in rescue form (below).
+2. Hold the best one left at the smallest number of models. Go up one size at a time: the best of that size replaces the holder only if its wrong calls are at most 98% of the **holder's**.
+3. A tie goes to the earlier letter. If none is left, **stop: no gain worth its cost was shown.** That is recorded and the 2027 days are not used.
+
+**Judge the use that ships.** The build planned now only lets slots back in. If January allows that use alone, both sides of the proof are scored in **rescue form**: stood down only if the Met Office cone
+**and** the blend are over 60. If January allows the blend to decide everything, that form is scored. The other form is shown beside it. Rescue form changes fewer calls, so it is a harder test to pass.
+
+**Proof. Passes only if all hold, for the chosen candidate against "Now":**
+
+1. at least **3% fewer** wrong calls;
+2. the one-sided 95% lower bound of that cut is above zero (paired, days resampled in blocks of 5, 2,000 draws, seed 20261230);
+3. no harm shown in Part A's seven checks (wasted trips, missed chances, sunrise, sunset, each look), nor in the north of England: no one-sided 95% bound wholly on the worse side.
+
+Fewer than 34 scored days, 50 airports or 500 blocked units is "not enough data": the app keeps what it has. There is no second attempt on these days.
+
+**What it can detect** (rough: scaled from Part A's spread, assuming about 500 calls change; M3 replaces this with a count from the forecasts): a true 5% cut passes the proof about nine times in ten, a true 3%
+cut about half the time. Both stages together: about 85% and 25%, before the no-harm checks. A 5% cut is ambitious: on 500 changed calls about 62% must be right. A probably changes fewer than 500, and
+rescue form fewer still. So "not shown" will not mean "no better".
+
+## 5. Keeping January honest
+
+- January's marks for the four-model blend are scored **first**, on their own dates, and written down. Nothing here is compared with a 2027 airport report before that.
+- If those days are extended to 11 February, this waits for that verdict too.
+- The candidate, its table and the scorer are merged **before any 2027 airport report is opened for any purpose**, so by 29 January. January's scoring opens 28 of these 42 days. If the merge is late, the proof days become
+  the 42 days that start the day after it.
+- If January rejects the four-model blend, or ends as "not enough data", stop and decide afresh.
+- Airport reports for the proof are downloaded once, on the first day from 13 February that 50 airports hold 11 February (or the same rule for later days). Not there within a month: "not enough data".
+
+## 6. Shown beside it, deciding nothing
+
+- **Ireland.** The archive also holds reports for Dublin and other Irish airports, which the first tests missed because they read UK files only. Those meeting the same rule on hours of airport reports are scored
+  separately, by the same method. They add western skies, where the UK list is thin (Belfast City and Aldergrove are already in it). They do not stand in for a Lakes sunset: Dublin is about 240 km from the
+  northern Lakes, near the app's 226 km far point, not the 113 km points scored here.
+- By look, event and region; without fog; with the thin-strip exemption.
+- How often the models disagree, and how often the call is then wrong: a possible confidence signal, for its own plan.
+- No airport in the list stands in the Lakes or the Pennines. Nothing here says how any model does with cloud on the fells.
+
+## 7. Steps
+
+| Step | What | When | Needs the owner |
+|---|---|---|---|
+| M1 | Extract the new models at Part A's points, 5 October to 27 December, and the Irish airports' points for all models. Prove each new grid against a second source. No scoring | **start now, by 6 January** | no |
+| M2 | One live request from outside production: do the public API's names for these models return low cloud, together, for T+0 and T+1? Does it use the same cell, and the same values **between** AIFS's six-hour steps, as our replay? Copy its method if not. A model it does not serve leaves §3 | before M3 | no |
+| M3 | Scorer and tests, reviewed and merged; then choose on the choosing days. Record the result here | **merged by 29 January** | no |
+| M4 | Collect 1 January to 11 February; report counts only | from 13 February | no |
+| M5 | Score once; write the result here and in `claude-cost-ledger.md` | after January's verdict | no |
+
+Sonnet writes the code, in new files under `scripts/low-cloud-blend/` with results in `data-more/`. Existing scripts and their data are not edited. Tests run offline.
+
+**Traps already seen.** ECMWF 9 km files are about 600 MB each: read only the ranges needed, with few workers, and prove it on one run first (`cone_extract.py` downloads whole files). Fetch the oldest days first, for
+every model. It sits on a reduced Gaussian grid (one row of 6,599,680 points), so its cell positions must be worked out and proved. DMI is on a Lambert grid; its corners reproduce to a metre.
+Take times from each file, and availability from `created_at` or the file's own stamp if later. Some runs are missing. On 31 December the API refused M2's question ("daily limit exceeded" on this shared
+address): its earlier reply for one AIFS name was all nulls, so do not assume it is served.
+
+## 8. If it passes
+
+A separate plan puts the candidate into the build in `low-cloud-blend-rescue-plan.md`, hidden first. It needs its own table, a real count of calls and, for five or six models, probably a paid Open-Meteo plan.
+Until then the four-model blend goes ahead as planned.
+
+## 9. Limits
+
+- October to mid-February only. Summer low cloud and sea fret are not tested.
+- One airport stands for a view 58 km wide, equally for every candidate.
+- DMI, ECMWF and the rest share many of the same observations, so their errors overlap. That limits what any blend can gain.
+- Today and tomorrow only.
+
+## 10. Review record (2026-12-31)
+
+One read-only reviewer, barred from comparing any forecast with a report. Changed: judged in the form that ships; the merge moved before anyone opens a 2027 report; which models can drop a unit; the choosing rule made
+step by step; chances of passing given for both stages; five models shown to break the free allowance; publishing times measured, not sampled; whole-file downloads of the 9 km model ruled out; the API's in-between values
+checked for AIFS; Dublin's distance corrected. Confirmed: the quoted Part A figures, the dates, and that no needed run of the new models is missing since 2 October. Not checked by the reviewer: the KNMI and DMI match.
