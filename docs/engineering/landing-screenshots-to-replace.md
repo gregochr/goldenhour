@@ -20,6 +20,22 @@ without seams.
 - [ ] The This week pictures: they wait until Yellow warnings have moved under the cards and that is released
   (decided 2026-12-31)
 
+## Sun | Night (`night-nav-plan.md`, 2026-12-31): production captures to retake after release
+
+These show the old window control, the kind chip, or the Aurora chip on a Sun map, and cannot be retaken truthfully
+until the change is released. No sample picture replaces a production one without the owner. Rewrite each alt text with
+the picture.
+
+- [ ] `landing/map-phone.webp` (home page)
+- [ ] `guide/shots/map-phone.webp` (`map.html#shot-map-phone`): switch in the picker row, time-only pill, no Aurora button
+- [ ] `guide/shots/map-split.webp` (`map.html#shot-map-split`): its alt says "Aurora possible" on a sunrise
+- [ ] `guide/shots/map-sunset.webp` (`map.html#shot-map`), `open-map.webp` (`this-week.html#shot-open`)
+- [ ] `guide/shots/warn-map-chips.webp`, `warn-map-open.webp`, `warn-places.webp`
+- [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): its alt says "Aurora possible" on a sunrise
+
+Retaken with the change from the local sample build (stage 2 of the build): `map-window`, `map-book`, `ask-on-map`, and the
+new pictures of a Night map and a night card.
+
 ## The five guide pictures that still showed forecast stars (2026-12-31)
 
 `aurora-strip`, `aurora-banner`, `map-place-panel`, `bookmark-undo` and `find-open` were replaced by illustrative local

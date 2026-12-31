@@ -12,6 +12,11 @@ LITE with a "Pro" pill and opens a worded upsell). The owner picked option 2 of 
 The forecast itself (per-location ratings, the field, the viewline, the stored run's summaries) stays
 Pro and stays server-enforced. Nothing in this plan changes what PRO or ADMIN see.
 
+> **Where the door stands now (2026-12-31, `night-nav-plan.md`).** The map's window list no longer holds aurora rows:
+> aurora is the night's other map. The Lite door is one `ProUpsellDoor` in the Night view's chip row, where the
+> `Aurora | Dark sky` chips would be, on a night whose `nightEvent` is AURORA. The window-list and phone-list placement
+> in §2 below is how it first shipped.
+
 **Reviewed 2026-10-25** by two read-only lenses (server: security, rule parity, caching; client: the
 window control's menu, the house door, phone). Folded in: the simulation read order and the
 tautological "not ended" test (§2.1), `currentNightEndsAt` and the 5-minute refetch, the true writer of

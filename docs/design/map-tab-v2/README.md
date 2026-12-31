@@ -86,28 +86,20 @@ Rationale: on a map, panning *is* the search. A text field in the masthead invit
 
 Replaces the date strip, the event pills, and the in-map window select.
 
-`EV` is a single chronological array. For each forecast day: the solar window(s), then that night's **Astro**, then **Aurora** *only if* the night's topics include an aurora flag. Night events sort after that day's sunset because that is when they happen.
-
-> An always-present Aurora tab that is empty six nights in seven teaches users to ignore it. Aurora appears only when the forecast flags it.
+> **Superseded 2026-12-31** (`docs/engineering/night-nav-plan.md`; handoff `docs/design/night-nav/`): one array no longer
+> mixes day and night. The control has a `Sun | Night` switch and two sequences: sunrises and sunsets, and one row per
+> night for tonight and the next three. Night is one dark map with `Aurora | Dark sky` chips on aurora nights. The kind chip
+> is gone. The rest of this section describes the control's shape as first designed.
 
 Current pill (`#wnow`, min-height 36px, 40px on mobile):
 
-- Kind chip — 8.5px mono, 700, `letter-spacing:.11em`, uppercase, `padding:3px 5px`, `radius:4px`, tinted per kind (below)
 - Label — 12.5px sans, 600, `--ink`, `letter-spacing:-.01em` (`Tonight`, `Tomorrow`, `Tuesday night`)
 - Time — 11.5px mono, `--ink-2`, tabular-nums
 - `▾` — 9px, `--ink-3`
 
-Kind colours:
-
-| Kind | Text | Background | Ring |
-|---|---|---|---|
-| Sunrise (`am`) | `--dawn` `#8FA8C4` | `dawn @ 16%` | `dawn @ 30%` |
-| Sunset (`pm`) | `#EE8064` | `--coral #E8593F @ 16%` | `coral @ 30%` |
-| Astro / Aurora | `#A79FE4` | `--astro #8E86D6 @ 18%` | `astro @ 34%` |
-
 Steppers `‹ ›` (`.step`, 32×32, 36×40 mobile) flank it and are disabled at the ends. `ArrowLeft` / `ArrowRight` do the same.
 
-**Dropdown** (`#wmenu`, 334px, max-height `calc(100% - 88px)`, scrolls): grouped under day headings (`.wday`, 8.5px mono, 600, `.13em`, uppercase, `--ink-3`, top border). Each row is a 4-column grid — kind chip · label + time · `N★ best` with a ramp-coloured 8px swatch · topic icons. Active row: `background:rgba(201,162,75,.13)`, `border-left:2px solid --home`.
+**Dropdown** (`#wmenu`, 334px, max-height `calc(100% - 88px)`, scrolls): grouped under day headings (`.wday`, 8.5px mono, 600, `.13em`, uppercase, `--ink-3`, top border). Each row is a grid — label + time · `N★ best` with a ramp-coloured 8px swatch · topic icons. Active row: `background:rgba(201,162,75,.13)`, `border-left:2px solid --home`.
 
 Stating each event's best achievable score in the menu is the point: choosing a window is then an informed act rather than a guess.
 

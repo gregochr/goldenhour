@@ -7,6 +7,10 @@ graph keep their stars** (R13 stands), because there a forecast is compared with
 Display only: the 1 to 5 night ratings, the aurora and astro scoring, their prompts and every threshold are unchanged.
 Reviewed once before any code (2026-12-28); this is the corrected version.
 
+**Nights since (2026-12-31, `night-nav-plan.md`).** The map has a Sun and a Night sequence; a night is one map per night with the
+same header, verdict, best place and List as a sunset (N3 below is reversed accordingly). Words, marks and scales are
+unchanged.
+
 ## What the night scales mean
 - **Aurora:** the bands agree with the words. On the owner's scale 3 stars is "only if close to home", the lowest rating worth
   a trip (`AuroraForecastRunService.MIN_OFFERED_NIGHT_STARS`), which is Maybe. A stored night whose best is 1 or 2 gets no row,
