@@ -220,22 +220,19 @@ function useUpsellDismiss({
  * focusable ancestor before the nodes go, so it does not fall to <body>. A layout cleanup runs while the nodes
  * are still attached.
  *
- * <p>A host may name where focus goes instead ({@code unmountFocusRef}: the aurora door's window pill) or opt out
- * so focus falls to <body> and the host's own focus rescue runs ({@code skipUnmountHandoff}: the phone peek
- * sheet's fallback only acts on <body>). Read through a ref so the cleanup sees the latest values.
+ * <p>A host may name where focus goes instead ({@code unmountFocusRef}). Read through a ref so the cleanup sees the
+ * latest value.
  *
  * @param {{current: ?Element}} rootRef - the door's wrapper
  * @param {?{current: ?Element}} unmountFocusRef - where focus goes instead
- * @param {boolean} skipUnmountHandoff - leave focus to fall to <body>
  */
-function useUnmountHandoff(rootRef, unmountFocusRef, skipUnmountHandoff) {
-  const handoffRef = useRef({ unmountFocusRef, skipUnmountHandoff });
-  useEffect(() => { handoffRef.current = { unmountFocusRef, skipUnmountHandoff }; });
+function useUnmountHandoff(rootRef, unmountFocusRef) {
+  const handoffRef = useRef(unmountFocusRef);
+  useEffect(() => { handoffRef.current = unmountFocusRef; });
   useLayoutEffect(() => () => {
     const root = rootRef.current;
     if (!root?.contains(document.activeElement)) return;
-    const { unmountFocusRef: target, skipUnmountHandoff: skip } = handoffRef.current;
-    if (skip) return;
+    const target = handoffRef.current;
     (target?.current ?? root.parentElement?.closest(FOCUSABLE_ANCESTOR))?.focus({ preventScroll: true });
   }, [rootRef]);
 }
@@ -342,7 +339,7 @@ UpsellPopover.propTypes = {
  * two-dialog count.
  */
 export default function ProUpsellDoor({
-  label, heading, body, testIdPrefix, className = '', unmountFocusRef = null, skipUnmountHandoff = false,
+  label, heading, body, testIdPrefix, className = '', unmountFocusRef = null,
   note = null, guide = null,
 }) {
   const [open, setOpen] = useState(false);
@@ -359,7 +356,7 @@ export default function ProUpsellDoor({
   useUpsellDismiss({
     open, setOpen, rootRef, headingRef, popRef,
   });
-  useUnmountHandoff(rootRef, unmountFocusRef, skipUnmountHandoff);
+  useUnmountHandoff(rootRef, unmountFocusRef);
 
   function close(returnFocus) {
     setOpen(false);
@@ -423,7 +420,6 @@ ProUpsellDoor.propTypes = {
   /** Where focus goes if the door unmounts while focused, instead of the nearest focusable ancestor. */
   unmountFocusRef: PropTypes.shape({ current: PropTypes.any }),
   /** Leave focus to fall to {@code <body>} on such an unmount, for a host whose own rescue acts on that. */
-  skipUnmountHandoff: PropTypes.bool,
   /** One extra line under the body, described with it (`aria-describedby` names both). */
   note: PropTypes.string,
   /**

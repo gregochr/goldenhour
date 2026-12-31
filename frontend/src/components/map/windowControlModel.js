@@ -65,7 +65,9 @@ export function kindClass(row) {
 export function nightRowWords(row, showerName, todayStr = null) {
   const today = todayStr ?? ukDateStr();
   const day = row.date === today ? 'Tonight' : dayName(row.date, today).date;
-  if (!row.scored) return `${day} · Not scored yet`;
+  if (!row.scored) {
+    return row.eventType === 'AURORA' ? `${day} · ${KIND_TEXT.AURORA} · Not rated yet` : `${day} · Not scored yet`;
+  }
   let layer = KIND_TEXT.ASTRO;
   if (row.eventType === 'AURORA') layer = KIND_TEXT.AURORA;
   else if (row.nightEvent?.kind === 'METEOR') layer = showerName || 'Meteors';
@@ -116,11 +118,12 @@ export function flashPhaseOf(flashKey, flashDoneKey, fadeDoneKey) {
   return undefined;
 }
 
-function bestClause(bestRating, shaped, eventType) {
-  if (Number.isFinite(bestRating)) return `best ${ratingFace(bestRating, true, eventType).spoken}`;
-  // A shaped body (sub-regions S5a-2): a night with no best rating may be one whose places lie outside the
-  // reader's sub-regions, which is not "not scored yet", so the phrase is simply left out.
-  return shaped ? null : 'not scored yet';
+function bestClause(row, shaped) {
+  if (Number.isFinite(row.bestRating)) return `best ${ratingFace(row.bestRating, true, row.eventType).spoken}`;
+  // A scored night with no best place is still scored. On a shaped body (sub-regions S5a-2) a night with no best
+  // may be one whose places lie outside the reader's sub-regions, so the phrase is simply left out.
+  if (row.scored || shaped) return null;
+  return row.eventType === 'AURORA' ? 'not rated yet' : 'not scored yet';
 }
 
 /**
@@ -134,7 +137,7 @@ export function nightPillName(row, shaped) {
   // The daylight High-water row has its own words in its content (kind, day, time, "Big seas"): it
   // is neither a night row ("not scored yet" would be a false claim) nor a solar one.
   if (!row || row.kind === 'solar' || row.kind === 'hw' || row.past === true) return undefined;
-  return [kindText(row), row.dayLabel ?? row.label, row.time || null, bestClause(row.bestRating, shaped, row.eventType)]
+  return [kindText(row), row.dayLabel ?? row.label, row.time || null, bestClause(row, shaped)]
     .filter(Boolean).join(', ');
 }
 

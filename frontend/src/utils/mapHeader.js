@@ -99,21 +99,29 @@ function bestFacts(headerCard, words) {
 /** A night without a scored layer: what the header says in place of a best. */
 const UNSCORED_BEST = 'dark-sky places shown unrated';
 
+/** A tier's limit in the header's words, or null. */
+const withinWords = (minutes) => (minutes == null ? null : formatDriveDuration(minutes));
+
 /**
  * A night row's verdict and best (served; night-nav-plan.md "Night view (B3)"), in the header's own shape. No night
  * has a served confidence, and none has light.
  */
 function nightHeaderFacts(row, tierId) {
-  const { verdictLabel, best, unscored } = nightHeadline(row, tierId);
+  const {
+    verdictLabel, best, unscored, withinMinutes,
+  } = nightHeadline(row, tierId);
   let head = { bestText: null, bestSpoken: null };
-  if (unscored) head = { bestText: UNSCORED_BEST, bestSpoken: UNSCORED_BEST };
+  // An aurora layer not rated yet has live ratings arriving on the map, so it claims nothing about them.
+  const unrated = unscored && row.eventType === 'AURORA';
+  if (unscored && !unrated) head = { bestText: UNSCORED_BEST, bestSpoken: UNSCORED_BEST };
   else if (best) {
     head = bestHead({
       rating: best.rating, value: best.name, spoken: `best: ${best.name}`, spokenRest: [],
     }, true, verdictLabel, row.eventType);
   }
   return {
-    headerVerdict: verdictLabel, headerConfidence: null, bestWithheld: unscored, bestWithin: null, ...head,
+    headerVerdict: verdictLabel, headerConfidence: null, bestWithheld: unscored && !unrated,
+    bestWithin: best ? withinWords(withinMinutes) : null, ...head,
   };
 }
 

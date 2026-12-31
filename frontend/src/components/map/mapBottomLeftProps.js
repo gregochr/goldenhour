@@ -51,7 +51,7 @@ export function buildBottomLeftChromeProps(args) {
     viewlineUpsell: {
       // The corner on the phone, and on any width with no place open; an open place panel carries it above its
       // actions instead (Fell F5g), so it is never drawn twice.
-      show: night.showViewlineUpsell && (isMobile || selectedLoc == null),
+      show: night.showViewlineUpsell && !nightFacts?.auroraEventOnScreen && (isMobile || selectedLoc == null),
       onDismiss: () => night.setViewlineUpsellDismissed(true),
     },
   };

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import TopicIcon from './TopicIcon.jsx';
 import SegmentButtons from '../shared/SegmentButtons.jsx';
@@ -10,6 +10,21 @@ import { nightLabel } from '../../utils/mapEvents.js';
 import { nightLines } from '../../utils/nightCard.js';
 
 const LAYER_OPTIONS = [{ id: LAYER.AURORA, label: 'Aurora' }, { id: LAYER.DARK_SKY, label: 'Dark sky' }];
+
+/** A night whose layer is not scored: the aurora's own words, since its places are still being rated. */
+function UnscoredNote({ row }) {
+  const aurora = row.eventType === LAYER.AURORA;
+  return (
+    <p className="wf-night-note" data-testid="night-note-unscored">
+      <strong>{aurora ? `${row.label}’s aurora isn’t rated yet` : `${row.label} isn’t scored yet`}</strong>
+      {' '}
+      {aurora
+        ? 'The alert has just come in and places are still being rated.'
+        : 'Scores arrive each afternoon for the next four nights. This night isn’t in yet.'}
+      {aurora && row.night?.darkSky?.scored && ' Dark sky has tonight’s stargazing scores.'}
+    </p>
+  );
+}
 
 /**
  * The night on screen: the layer chips (or, for a Lite reader on an aurora night, the Pro door in the Aurora chip's
@@ -43,13 +58,7 @@ function NightOnScreen({ nightNav, row, todayStr, hotTopics }) {
           {line.text}
         </p>
       ))}
-      {row.scored === false && (
-        <p className="wf-night-note" data-testid="night-note-unscored">
-          <strong>{`${row.label} isn’t scored yet`}</strong>
-          {' '}
-          Scores arrive each afternoon for the next four nights. This night isn’t in yet.
-        </p>
-      )}
+      {row.scored === false && <UnscoredNote row={row} />}
     </>
   );
 }
@@ -59,9 +68,11 @@ const ROW_SHAPE = PropTypes.shape({
   label: PropTypes.string,
   eventType: PropTypes.string,
   scored: PropTypes.bool,
-  night: PropTypes.shape({ aurora: PropTypes.object }),
+  night: PropTypes.shape({ aurora: PropTypes.object, darkSky: PropTypes.shape({ scored: PropTypes.bool }) }),
   nightEvent: PropTypes.shape({ kind: PropTypes.string }),
 });
+
+UnscoredNote.propTypes = { row: ROW_SHAPE.isRequired };
 
 NightOnScreen.propTypes = {
   nightNav: PropTypes.shape({ layer: PropTypes.string, setLayer: PropTypes.func.isRequired }).isRequired,
@@ -71,7 +82,19 @@ NightOnScreen.propTypes = {
 };
 
 /** The Night view's chrome (night-nav-plan.md "Night view (B3)"): what the night on screen says. */
-export default function NightChrome({ nightNav, todayStr, hotTopics, listCard }) {
+export default function NightChrome({
+  nightNav, todayStr, hotTopics, listCard, auroraScores, liveAuroraOnScreen,
+}) {
+  // Live aurora ratings have landed for a night served as not rated: ask the nights again, once for that night.
+  const askedRef = useRef(null);
+  const { activeRow, retry } = nightNav;
+  const landed = liveAuroraOnScreen && Object.keys(auroraScores ?? {}).length > 0;
+  useEffect(() => {
+    if (!landed || activeRow?.eventType !== LAYER.AURORA || activeRow.scored !== false) return;
+    if (askedRef.current === activeRow.date) return;
+    askedRef.current = activeRow.date;
+    retry?.();
+  }, [landed, activeRow, retry]);
   // A night's open List follows the served night as it refreshes.
   const mapList = useMapList();
   useEffect(() => {
@@ -114,5 +137,7 @@ NightChrome.propTypes = {
   }).isRequired,
   todayStr: PropTypes.string.isRequired,
   hotTopics: PropTypes.arrayOf(PropTypes.object),
+  auroraScores: PropTypes.object,
+  liveAuroraOnScreen: PropTypes.bool,
   listCard: PropTypes.shape({ key: PropTypes.string.isRequired, isNight: PropTypes.bool }),
 };

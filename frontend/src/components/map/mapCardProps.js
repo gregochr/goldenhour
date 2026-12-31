@@ -33,13 +33,13 @@ function placeFactProps({
 
 /** What the card shows of the night and aurora windows, and the offer beside them. */
 function nightFactProps({
-  night, storedAuroraResults, isAuroraMode, mapPaneRef,
+  night, storedAuroraResults, isAuroraMode, mapPaneRef, nightFacts,
 }) {
   return {
     auroraAlertNight: night.auroraAlertNight,
     auroraAlertLevel: night.auroraAlertLevel,
     viewlineUpsell: {
-      show: night.showViewlineUpsell,
+      show: night.showViewlineUpsell && !nightFacts?.auroraEventOnScreen,
       onDismiss: () => night.setViewlineUpsellDismissed(true),
       mapPaneRef,
     },
