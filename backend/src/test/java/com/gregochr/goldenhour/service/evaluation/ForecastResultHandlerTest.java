@@ -27,7 +27,6 @@ import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.entity.BatchState;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
-import com.gregochr.goldenhour.entity.InversionDetails;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.service.BriefingEvaluationService;
 import com.gregochr.goldenhour.service.ForecastDataAugmentor;
@@ -198,6 +197,8 @@ class ForecastResultHandlerTest {
             + "agreeing with the cached_evaluation write")
     void parseBatchResponse_withEvalRowId_scoresRowInPlaceMatchingCacheWrite() {
         LocationEntity location = locationWithRegion(42L, "Castlerigg", "Lake District");
+        location.setElevationMetres(200);
+        location.setOverlooksWater(true);
         ForecastIdentity identity = new ForecastIdentity(42L, DATE, SUNRISE, 777L);
         ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
                 "fc-42-2026-04-16-SUNRISE-r777",
@@ -219,10 +220,8 @@ class ForecastResultHandlerTest {
                 .id(777L)
                 .forecastRunAt(submittedAt)
                 .batchState(BatchState.PENDING)
-                // Mimics PENDING-insert-time state for an inversion-eligible location: the
-                // embeddable already exists (InversionDetails.from gated on the real
-                // AtmosphericData at insert time), with placeholder null score/potential.
-                .inversion(InversionDetails.builder().score(null).potential(null).build())
+                // As production reloads it: the PENDING row's all-null embeddable is null.
+                .inversion(null)
                 .build();
         when(forecastEvaluationRepository.findById(777L)).thenReturn(Optional.of(pendingRow));
 
@@ -344,19 +343,18 @@ class ForecastResultHandlerTest {
     }
 
     @Test
-    @DisplayName("R5: an inversion-ineligible row's null embeddable stays null — never fabricated "
-            + "from Claude's inversion fields alone")
+    @DisplayName("R5: an inversion-ineligible location's stray inversion echo is not stored")
     void parseBatchResponse_withEvalRowId_inversionIneligible_embeddableStaysNull() {
         LocationEntity location = locationWithRegion(44L, "Grasmere", "Lake District");
+        location.setElevationMetres(199);
+        location.setOverlooksWater(true);
         ForecastIdentity identity = new ForecastIdentity(44L, DATE, SUNRISE, 779L);
         ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
                 "fc-44-2026-04-16-SUNRISE-r779",
                 "{\"rating\":3,\"fiery_sky\":50,\"golden_hour\":45,\"summary\":\"X\"}",
                 new TokenUsage(500, 200, 0, 1000), EvaluationModel.HAIKU);
-        // Claude's response happens to carry inversion fields (a malformed/unexpected reply, or a
-        // location misclassified upstream), but the PENDING row's own eligibility — fixed at
-        // insert time from the real AtmosphericData, which this test never gave an inversion
-        // score — says otherwise: the embeddable is null. It must stay null.
+        // Claude's output schema offers the inversion fields for every location, so an ineligible
+        // one can echo them. The location's own eligibility decides: nothing is stored.
         when(parser.parseEvaluationWithMetadata(outcome.rawText(), objectMapper))
                 .thenReturn(new SunsetEvaluationParser.ParseResult(
                         new SunsetEvaluation(3, 50, 45, "X",
