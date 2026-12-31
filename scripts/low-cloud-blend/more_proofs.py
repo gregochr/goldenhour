@@ -16,6 +16,7 @@ from omfiles import OmFileReader
 
 import common
 import cone_common as cc
+import cone_extract
 import extract
 import grids
 import more_common as mc
@@ -41,7 +42,10 @@ def series(fs, model, name, run, variable, cells):
             local = me.cache("tmp", f"proof_{model}_{run}_{variable}.om")
             s3.download("openmeteo", key, local)
             reader = omio.open_local(local)
-        return omio.times_of(reader), me.read_cells(reader, model, cells)
+        values = me.read_cells(reader, model, cells)
+        if variable == "pressure_msl" and np.nanmedian(values) > 20000:  # ECMWF 9 km stores pascals
+            values = values / 100.0
+        return omio.times_of(reader), values
     finally:
         if local and os.path.exists(local):
             os.remove(local)
@@ -207,6 +211,35 @@ def spot_values(fs, group):
     return out
 
 
+# ---------------------------------------------------------------- Part A's own values, by this code's read path
+
+
+def part_a_reproduced(fs, units=40):
+    """Random units of data-cone/forecasts.csv.gz read again through this module's cells and reads."""
+    views = me.views_of("uk")
+    rows = common.read_csv_gz(os.path.join(cc.DATA_CONE, "forecasts.csv.gz"))
+    table = {(r["station"], r["date"], r["event"], r["look"]): r for r in rows}
+    selector = me.Selector(mc.CACHE_MORE)
+    picked = random.Random(20261231).sample(list(cone_extract.units(views)), units)
+    cells = {m: me.view_cells(m, [views[u[0]] for u in picked]) for m in cc.MODELS}
+    out, read = {m: [0, 0] for m in cc.MODELS}, {}
+    for k, (_n, v, hour, look, _at) in enumerate(picked):
+        row = table[(v["station"], v["date"], v["event"], look)]
+        for model in cc.MODELS:
+            if row[f"{model}_c1"] == "" or (model == "ukmo" and row["ukmo_source"] == "bucket"):
+                continue
+            run = extract.stamp(common.parse_iso(row[f"{model}_run"]))
+            wanted = [int(c) for c in cells[model][k]]
+            got = np.unique(wanted)
+            times, values = series(fs, model, mc.ALL_MODELS[model], run, "cloud_cover_low", got)
+            read[(model, run)] = selector.index[model][run]["key"]
+            fresh = mc.point_values(times, values, got, wanted, hour)
+            out[model][0] += sum(int(row[f"{model}_{p}"]) == x for p, x in zip(cc.POINTS, fresh))
+            out[model][1] += len(cc.POINTS)
+    print("part A reproduced", out, flush=True)
+    return {m: f"{a}/{b}" for m, (a, b) in out.items()}
+
+
 def run():
     fs = omio.filesystem()
     os.makedirs(me.cache("tmp"), exist_ok=True)
@@ -216,5 +249,6 @@ def run():
               "aifs_vs_ecmwf025": against(fs, "aifs", "ecmwf"),
               "aigfs_vs_ecmwf025": against(fs, "aigfs", "ecmwf"),
               "nearest_cell_search": brute_force(me.views_of("uk")),
+              "part_a_values_reproduced": part_a_reproduced(fs),
               "table_values_reread": {g: spot_values(fs, g) for g in me.GROUPS}}
     me.write_json("grid_proofs.json", result)
