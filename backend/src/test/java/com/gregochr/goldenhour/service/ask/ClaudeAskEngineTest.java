@@ -2035,16 +2035,28 @@ class ClaudeAskEngineTest {
 
     // -- "tonight" (ask-tonight plan) --------------------------------------------------------
 
+    private boolean isTheCallTimeout(RequestOptions options) {
+        return options != null && options.timeout().isPresent()
+                && Duration.ofSeconds(properties.getCallTimeoutSeconds())
+                        .equals(options.timeout().get().request());
+    }
+
     private String promptSentAt(String instant) {
         clock.set(Instant.parse(instant));
         AskSnapshot base = snapshot(null);
         AskSnapshot withNight = AskNightFixtures.withNights(base, null,
                 AskNightFixtures.astroNight(AskNightFixtures.TONIGHT,
                         AskNightFixtures.astro(1L, "Bamburgh", "Northumberland", 5, 3)));
-        whenAsked().thenReturn(submit(answer(pick(1, WINDOW))));
-        engine.run(new AskQuestion("Best spot tonight?", "best spot tonight", null, AskScope.ALL, "plan"),
-                withNight, USER, AskRunOptions.none());
-        return systemText(sentParams().getLast());
+        String text = "Best spot tonight?";
+        when(client.createAskMessage(argThat(p -> isAskTo(p, text, EvaluationModel.HAIKU)),
+                argThat(o -> isTheCallTimeout(o)), argThat(g -> g != null && g.mayCall())))
+                .thenReturn(submit(answer(pick(1, WINDOW))));
+        engine.run(new AskQuestion(text, "best spot tonight", null, AskScope.ALL, "plan"), withNight, USER,
+                AskRunOptions.none());
+        ArgumentCaptor<MessageCreateParams> sent = ArgumentCaptor.forClass(MessageCreateParams.class);
+        verify(client).createAskMessage(sent.capture(), argThat(o -> isTheCallTimeout(o)),
+                argThat(g -> g != null));
+        return systemText(sent.getValue());
     }
 
     @Test
