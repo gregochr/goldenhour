@@ -51,6 +51,13 @@ describe('useForecasts — defaults and fallbacks', () => {
     expect(loc.regionName).toBeNull();
     expect(loc.subRegionId).toBeNull();
     expect(loc.subRegionName).toBeNull();
+    expect(loc.drivePointName).toBeNull();
+    expect(loc.drivePointLat).toBeNull();
+    expect(loc.drivePointLon).toBeNull();
+    expect(loc.drivePointWalkMinutes).toBeNull();
+    expect(loc.parkingSpots).toEqual([]);
+    expect(loc.driveTargetChangedAt).toBeNull();
+    expect(loc.forecastsByDate).toEqual(new Map());
   });
 
   it('keys the instant-paint cache under "anon" when there is no role', async () => {
