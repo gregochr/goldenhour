@@ -14,6 +14,9 @@ import com.gregochr.solarutils.MoonriseMoonsetCalculator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -204,12 +207,45 @@ class ComingUpAssemblerEdgeCasesTest {
     }
 
     @Test
-    @DisplayName("meteor: washedOut=true adds the moon row naming the illumination; anything else adds none")
+    @DisplayName("meteor: washedOut=true adds the moon row naming the illumination, in the accent tone")
     void meteorWashedOutRow() {
-        assertThat(factTexts(only(event("meteor", Map.of("washedOut", "true", "moonIllumination", "85%")))))
-                .containsExactly("moon 85% lit — washes out all but the brightest");
-        assertThat(only(event("meteor", Map.of("washedOut", "false", "moonIllumination", "85%"))).facts())
-                .isEmpty();
+        ComingUpEntry entry = only(event("meteor", Map.of("washedOut", "true", "moonIllumination", "85%")));
+
+        assertThat(factTexts(entry)).containsExactly("moon 85% lit — washes out all but the brightest");
+        assertThat(entry.facts().getFirst().segments()).extracting(ComingUpFact.Segment::tone)
+                .containsExactly("accent");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "0%,  moon 0% lit — dark enough",
+            "14%, moon 14% lit — dark enough",
+            "24%, moon 24% lit — dark enough",
+            "25%, moon 25% lit",
+            "49%, moon 49% lit"
+    })
+    @DisplayName("meteor: the moon figure is always a fact, 'dark enough' only under the gate's threshold")
+    void meteorMoonFigure(String illumination, String expected) {
+        ComingUpEntry entry = only(event("meteor", Map.of("moonIllumination", illumination)));
+
+        assertThat(factTexts(entry)).containsExactly(expected);
+        assertThat(entry.facts().getFirst().segments()).extracting(ComingUpFact.Segment::tone)
+                .containsExactly("base");
+    }
+
+    @Test
+    @DisplayName("meteor: a minor shower shows the moon figure too, after its hours")
+    void meteorMoonFigureOnAMinorShower() {
+        assertThat(factTexts(only(event("meteor",
+                Map.of("minor", "true", "bestHours", "00:00–dawn", "moonIllumination", "40%")))))
+                .containsExactly("best 00:00–dawn", "moon 40% lit");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"  ", "about half", "40"})
+    @DisplayName("meteor: with no readable figure and no washout there is no moon fact, never an invented one")
+    void meteorNoReadableFigure(String illumination) {
+        assertThat(only(event("meteor", Map.of("moonIllumination", illumination))).facts()).isEmpty();
     }
 
     @Test

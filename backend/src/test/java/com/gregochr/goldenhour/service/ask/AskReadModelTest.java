@@ -279,6 +279,18 @@ class AskReadModelTest {
     }
 
     @Test
+    @DisplayName("timeline leaves out a Coming up entry dated yesterday, which the feed still lists until the "
+            + "shower's best hours end: Ask never calls it tonight's")
+    void timeline_leavesOutAShowerDatedYesterday() {
+        AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(), List.of()),
+                List.of(AskSnapshotBuilderTest.almanacEntry("meteor", "Quadrantids",
+                        TODAY.minusDays(1), TODAY.minusDays(1), "d")));
+
+        assertThat(snapshot.timeline(TestScopes.of(), 90)).isEmpty();
+        assertThat(snapshot.hasLiveEvent("meteor"::equals, TestScopes.of())).isFalse();
+    }
+
+    @Test
     @DisplayName("timeline keeps a NIGHT topic dated yesterday — the aurora alert for the night still "
             + "running before dawn, whose morning half is today's sunrise — on its own date, the one "
             + "get_hot_topics and the freshness check know it by")

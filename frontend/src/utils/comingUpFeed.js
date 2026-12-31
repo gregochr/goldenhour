@@ -89,12 +89,11 @@ function daysBetween(todayStr, dateStr) {
 
 /**
  * The rail's countdown line — exactly the three forms the design specifies (README §4): `now`,
- * `tomorrow`, `in N days`. There is no fourth "already passed" form to build: the server's
- * eligibility rule (coming-up-near-term-plan.md) admits only entries whose `endDate` is today or
- * later — so nothing reaching this feed has ended, and a `startDate` in the past means a span under
- * way, not history this file has to explain away. A span already under way (a straddling run) reads
- * `now`, the same word a span starting today reads; the two are not distinguished, matching the
- * design's own vocabulary of exactly three words.
+ * `tomorrow`, `in N days`. There is no fourth "already passed" form to build: the server lists an
+ * entry only while it is under way or still to come (`endDate` today or later, or a meteor shower
+ * dated yesterday whose best hours have not ended, meteor-morning-after-plan.md), so a `startDate`
+ * in the past means something under way. It reads `now`, the same word a span starting today reads;
+ * the two are not distinguished, matching the design's own vocabulary of exactly three words.
  *
  * @param {string} startDate the entry's first day, `YYYY-MM-DD`
  * @param {string} todayStr  the reader's today, `YYYY-MM-DD`, or `''` before it is known
@@ -463,6 +462,25 @@ function singleDoor(action, dayChips, forecastDates) {
 }
 
 /**
+ * Whether an entry is one day that has passed: a meteor shower still listed after midnight. It draws no door at all
+ * (not a disabled chip, not a live button): the map refuses a past date.
+ */
+function isPastSingleDay(entry, todayStr) {
+  return Boolean(todayStr) && Boolean(entry.startDate) && entry.startDate === entry.endDate
+    && entry.startDate < todayStr;
+}
+
+/** The door fields of an entry that has none. */
+const NO_DOOR = { interactive: false, doorNoun: null, actionWithheld: false, actionNote: null };
+
+/** A card's doors: the per-day chips, or else the single door, or none for a one-day entry that has passed. */
+function doorsOf(entry, action, todayStr, forecastDates) {
+  if (isPastSingleDay(entry, todayStr)) return { doorless: true, dayChips: null, door: NO_DOOR };
+  const dayChips = buildDayChips(entry, action, todayStr, forecastDates);
+  return { doorless: false, dayChips, door: singleDoor(action, dayChips, forecastDates) };
+}
+
+/**
  * Turns one wire entry into the view a card renders. Almost entirely a pass-through — P2 already
  * decided every fact, tag and label — plus two client-only additions: the date rail (needs the
  * reader's clock, which the server does not have) and {@code isNew} (plan D3/D12 — whether this
@@ -518,9 +536,8 @@ function singleDoor(action, dayChips, forecastDates) {
  */
 export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
   const action = entry.action ?? { label: '', kind: null, date: entry.startDate };
-  const dayChips = buildDayChips(entry, action, todayStr, forecastDates);
+  const { doorless, dayChips, door } = doorsOf(entry, action, todayStr, forecastDates);
   const rangeAverage = typeof entry.rangeAverageMetres === 'number' ? entry.rangeAverageMetres : null;
-  const door = singleDoor(action, dayChips, forecastDates);
   return {
     id: entry.id,
     type: entry.type,
@@ -542,6 +559,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
     facts: entry.facts ?? [],
     threshold: entry.threshold ?? null,
     action,
+    doorless,
     interactive: door.interactive,
     dayChips,
     rangeAverage,

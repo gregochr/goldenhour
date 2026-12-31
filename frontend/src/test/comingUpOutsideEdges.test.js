@@ -16,6 +16,10 @@ describe('entrySubject — an entry that cannot say what its door is', () => {
     expect(entrySubject({ action: { kind: DARK_SKY_KIND } })).toBe('darkSky');
   });
 
+  it('has no line for an entry with no door (a one-day entry that has passed)', () => {
+    expect(entrySubject({ doorless: true, action: { kind: DARK_SKY_KIND } })).toBeNull();
+  });
+
   it('has no line for a withheld door unless day chips carry the entry', () => {
     expect(entrySubject({ actionWithheld: true, action: { kind: COASTAL_KIND } })).toBeNull();
     expect(entrySubject({ actionWithheld: true, dayChips: [{ date: '2026-11-02' }], action: { kind: COASTAL_KIND } }))
