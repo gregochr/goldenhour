@@ -67,7 +67,7 @@ import com.gregochr.goldenhour.model.WeatherData;
  * the available data supports without a terrain model.
  *
  * <p>Only meaningful for locations with {@code elevation >= 200m} and
- * {@code overlooksWater = true}. The caller gates on those conditions.
+ * {@code overlooksWater = true}. The caller gates on those conditions ({@link #isEligible}).
  */
 public final class InversionScoreCalculator {
 
@@ -112,6 +112,21 @@ public final class InversionScoreCalculator {
     static final double STRONG_REVERSAL_CELSIUS = 2.0;
 
     private InversionScoreCalculator() {
+    }
+
+    /**
+     * The one test for whether a location is inversion-eligible: a known elevation of at least
+     * {@link #MIN_ELEVATION_METRES} metres and a view over water. Shared by the calculator's caller,
+     * the valley profile fetch and the gate on storing Claude's inversion reading.
+     *
+     * @param elevationMetres location elevation in metres, or {@code null} if unknown
+     * @param overlooksWater  whether the location overlooks water
+     * @return true when an inversion is of photographic interest at the location
+     */
+    public static boolean isEligible(Integer elevationMetres, boolean overlooksWater) {
+        return elevationMetres != null
+                && elevationMetres >= MIN_ELEVATION_METRES
+                && overlooksWater;
     }
 
     /**

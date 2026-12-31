@@ -22,6 +22,7 @@ import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.service.BriefingEvaluationService;
 import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.service.ForecastDataAugmentor;
+import com.gregochr.goldenhour.service.InversionScoreCalculator;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.evaluation.visitor.ComponentScore;
 import com.gregochr.goldenhour.service.evaluation.visitor.RatingCombiner;
@@ -659,20 +660,19 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
      * Claude response), not {@code result} ({@link BriefingEvaluationResult} carries neither) —
      * matching {@code ForecastService.buildEntity}'s sync-path parity: those fields are never
      * touched by the sky-not-forecast substitution, only rating/summary/headline are. The
-     * inversion embeddable's own eligibility (null vs. present) was already fixed correctly at
-     * PENDING-insert time from the real {@code AtmosphericData} (a fact this method has no
-     * access to) — {@link com.gregochr.goldenhour.entity.InversionDetails#from} gates on
-     * {@code data.inversionScore() != null}, not on anything Claude returns — so this only
-     * refills an already-eligible embeddable's score/potential; an ineligible (null) embeddable
-     * stays null.
+     * inversion gate is the location's own eligibility ({@link InversionScoreCalculator#isEligible}),
+     * never the row's embeddable: the {@code PENDING} row holds no score or potential yet, and
+     * Hibernate reloads an all-null embeddable as {@code null}. Claude's output schema offers the
+     * inversion fields for every location, so an ineligible location's echo is dropped.
      *
      * <p>A missing row (deleted, or an id from a different environment) is logged and swallowed
      * — the served rating (cache/forecast_score) is unaffected either way, this is only the
      * secondary durable-history write.
      *
      * @param evalRowId     primary key of the pending row
-     * @param location      the evaluated location; its {@code mist_prone} flag is the gate on
-     *                      Claude's valley mist reading (valley-mist-plan M2)
+     * @param location      the evaluated location; its elevation and water view gate Claude's
+     *                      inversion reading, its {@code mist_prone} flag Claude's valley mist
+     *                      reading (valley-mist-plan M2)
      * @param eval          the parsed Claude evaluation — source of the inversion
      *                      fields {@link BriefingEvaluationResult} does not carry
      * @param result        the validated result also being written to {@code cached_evaluation}
@@ -693,12 +693,10 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
         entity.setGoldenHourPotential(result.goldenHourPotential());
         entity.setSummary(result.summary());
         entity.setHeadline(result.headline());
-        if (entity.getInversion() != null) {
-            entity.setInversion(InversionDetails.builder()
-                    .score(eval.inversionScore())
-                    .potential(eval.inversionPotential())
-                    .build());
-        }
+        boolean inversionEligible = location != null && InversionScoreCalculator.isEligible(
+                location.getElevationMetres(), location.isOverlooksWater());
+        entity.setInversion(InversionDetails.from(
+                inversionEligible, eval.inversionScore(), eval.inversionPotential()));
         // Claude's valley mist reading, kept only for a mist-prone site (the only kind whose
         // message asked for it); the PENDING row has no AtmosphericData to consult, so the
         // location flag is the same gate ForecastScoreWriter applies (valley-mist-plan M2).

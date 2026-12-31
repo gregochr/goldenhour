@@ -9,9 +9,10 @@ import lombok.NoArgsConstructor;
 
 /**
  * Cloud inversion columns of a forecast evaluation — Claude's inversion likelihood for
- * valley/lake locations. Both fields are null for ineligible locations, in which case
- * Hibernate materialises the whole embeddable as {@code null} on read (use
- * {@link #orEmpty(InversionDetails)}).
+ * valley/lake locations. Both fields are null for ineligible locations, and for any row not
+ * yet scored (a {@code PENDING} row), in which case Hibernate materialises the whole embeddable
+ * as {@code null} on read (use {@link #orEmpty(InversionDetails)}). A null embeddable therefore
+ * says nothing about eligibility.
  */
 @Embeddable
 @Getter
@@ -33,9 +34,9 @@ public class InversionDetails {
 
     /**
      * Builds the embeddable from Claude's inversion outputs, gated on the location being
-     * inversion-eligible (a non-null pipeline inversion score).
+     * inversion-eligible.
      *
-     * @param eligible  whether the location carried an inversion score into the evaluation
+     * @param eligible  whether the reading may be stored for this location
      * @param score     Claude's inversion score (0–10), or {@code null}
      * @param potential Claude's classification (NONE, MODERATE, STRONG), or {@code null}
      * @return the embeddable, or {@code null} when the location is ineligible
