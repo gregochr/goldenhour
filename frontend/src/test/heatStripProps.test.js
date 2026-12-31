@@ -20,6 +20,7 @@ describe('withStripDefaults', () => {
       openableKeys: null,
       forecastDates: null,
       quietOpen: NO_QUIET_OPEN,
+      lanesOpen: NO_QUIET_OPEN,
       light: null,
     });
     expect(resolved.quietOpen).toBe(NO_QUIET_OPEN);

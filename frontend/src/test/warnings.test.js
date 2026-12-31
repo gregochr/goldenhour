@@ -43,8 +43,8 @@ describe('warnings utils', () => {
     expect(warningLabel(warning({ level: null }))).toBeNull();
     expect(warningLabel(null)).toBeNull();
     // The lane's words after the level chip (Fell F5d): the level word is the chip's.
-    expect(warningHazardPhrase(warning())).toBe('Warning of wind');
-    expect(warningHazardPhrase(warning({ weatherTypes: ['RAIN', 'WIND'] }))).toBe('Warning of rain and wind');
+    expect(warningHazardPhrase(warning())).toBe('Warning: wind');
+    expect(warningHazardPhrase(warning({ weatherTypes: ['RAIN', 'WIND'] }))).toBe('Warning: rain and wind');
     expect(warningHazardPhrase(warning({ weatherTypes: [] }))).toBe('Warning');
     expect(warningHazardPhrase(warning({ level: null }))).toBeNull();
     expect(warningHazardPhrase(null)).toBeNull();

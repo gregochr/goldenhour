@@ -1,5 +1,10 @@
 # The days ahead as lanes — plan
 
+> **Amended 2026-12-30 (This week leads with the answer).** The lanes now follow the sunrise and sunset cards: warning lanes
+> first, then the cards, then "Also tomorrow" (watched dates and topics) and "Tomorrow night". Topics of one served `family` share
+> one lane per day; at most three day lanes and two night lanes show before "+N more" (warnings and watched dates never
+> count). The old "non-weather first" ordering is gone: lanes keep the served order. Current rules: `reference/plan-tab.md`.
+
 Design handoff: "At a Glance — The days ahead as lanes" (2026-11-07, `design_handoff_days_ahead_lanes`). One PR,
 frontend and guide copy only. No backend change (see §4).
 

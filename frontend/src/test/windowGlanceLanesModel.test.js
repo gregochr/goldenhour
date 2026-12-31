@@ -6,8 +6,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  activeFooter, destination, isDecorated, laneEdges, laneLayout, longWeekday, shownTopicLanes, shownWarningLanes,
-  shownWatchedLanes, showsPeak, spokenTail, warningSpan,
+  activeFooter, blockKey, cappedLanes, destination, footerLayout, isDecorated, laneEdges, layoutBlocks, longWeekday,
+  shownWarningLanes, showsPeak, spokenTail, warningSpan, TOPIC_CAPS,
 } from '../components/windowGlanceLanesModel.js';
 
 const lane = (over = {}) => ({
@@ -81,7 +81,11 @@ describe('spokenTail on the desktop (date null)', () => {
   it('names the detail day only when the lane spans more than one day', () => {
     const multi = lane({ dates: ['2026-12-06', '2026-12-07'], detail: 'dawn', detailDate: '2026-12-07' });
     expect(spokenTail(multi, null)).toBe(', on Monday, Sunday to Monday');
-    expect(spokenTail(lane({ detail: 'dawn', detailDate: '2026-12-07' }), null)).toBe(', Sunday');
+    expect(spokenTail(lane({ detail: 'dawn', detailDate: '2026-12-06' }), null)).toBe(', Sunday');
+  });
+
+  it('names the detail day on a lane that is not drawn on it (a run broken by a full day)', () => {
+    expect(spokenTail(lane({ detail: 'dawn', detailDate: '2026-12-07' }), null)).toBe(', on Monday, Sunday');
   });
 
   it('does not name a detail day when there is no detail', () => {
@@ -140,25 +144,6 @@ describe('spokenTail on the phone (a date)', () => {
   });
 });
 
-describe('shownTopicLanes', () => {
-  const a = lane({ key: 'a', dates: ['2026-12-06'] });
-  const b = lane({ key: 'b', dates: ['2026-12-06', '2026-12-07'] });
-
-  it('returns the very array it was given on the desktop', () => {
-    const all = [a, b];
-    expect(shownTopicLanes(all, null)).toBe(all);
-  });
-
-  it('keeps the lanes covering the phone day, in order', () => {
-    expect(shownTopicLanes([a, b], '2026-12-07')).toStrictEqual([b]);
-    expect(shownTopicLanes([a, b], '2026-12-06')).toStrictEqual([a, b]);
-  });
-
-  it('returns an empty array for a day no lane covers', () => {
-    expect(shownTopicLanes([a, b], '2026-12-09')).toStrictEqual([]);
-  });
-});
-
 describe('shownWarningLanes', () => {
   const w = (key, level, dates = ['2026-12-06']) => ({ key, dates, warning: { level, warningId: key } });
   const yellow = w('y', 'YELLOW');
@@ -192,20 +177,6 @@ describe('shownWarningLanes', () => {
   });
 });
 
-describe('shownWatchedLanes', () => {
-  const x = { key: 'x', date: '2026-12-06' };
-  const y = { key: 'y', date: '2026-12-07' };
-
-  it('returns the very array it was given on the desktop', () => {
-    const all = [x, y];
-    expect(shownWatchedLanes(all, null)).toBe(all);
-  });
-
-  it('keeps the watched lanes whose date is the phone day', () => {
-    expect(shownWatchedLanes([x, y], '2026-12-07')).toStrictEqual([y]);
-  });
-});
-
 describe('activeFooter', () => {
   const base = { attribution: 'a', href: 'h' };
 
@@ -226,35 +197,6 @@ describe('activeFooter', () => {
   it('returns the footer itself when it is stale', () => {
     const f = { ...base, showAttribution: false, stale: true };
     expect(activeFooter(f)).toBe(f);
-  });
-});
-
-describe('laneLayout', () => {
-  const warn = (row, startCol, endCol) => ({ row, startCol, endCol });
-  const wat = (row) => ({ row });
-
-  it('puts nothing above the topic lanes when there is nothing else', () => {
-    expect(laneLayout([], [], null)).toStrictEqual({
-      warningRows: 0, watchedOffset: 0, rowOffset: 0, footerStart: 1, footerEnd: -1,
-    });
-  });
-
-  it('gives a stale-only footer one row and the full width', () => {
-    expect(laneLayout([], [], { stale: true })).toStrictEqual({
-      warningRows: 0, watchedOffset: 1, rowOffset: 1, footerStart: 1, footerEnd: -1,
-    });
-  });
-
-  it('stacks warning rows, then the footer row, then the watched rows', () => {
-    expect(laneLayout([warn(1, 2, 3), warn(2, 4, 6)], [wat(1), wat(2)], { stale: true })).toStrictEqual({
-      warningRows: 2, watchedOffset: 3, rowOffset: 5, footerStart: 2, footerEnd: 7,
-    });
-  });
-
-  it('adds no footer row without a footer', () => {
-    expect(laneLayout([warn(3, 1, 1)], [wat(1)], null)).toStrictEqual({
-      warningRows: 3, watchedOffset: 3, rowOffset: 4, footerStart: 1, footerEnd: 2,
-    });
   });
 });
 
@@ -311,8 +253,9 @@ describe('showsPeak', () => {
     expect(showsPeak(lane({ peak: '' }), '2026-12-06')).toBe(false);
   });
 
-  it('is true on the desktop for any peak', () => {
-    expect(showsPeak(lane({ peak: '2026-12-07' }), null)).toBe(true);
+  it('is true on the desktop only for a lane drawn on the peak\'s day', () => {
+    expect(showsPeak(lane({ dates: ['2026-12-06', '2026-12-07'], peak: '2026-12-07' }), null)).toBe(true);
+    expect(showsPeak(lane({ dates: ['2026-12-06'], peak: '2026-12-07' }), null)).toBe(false);
   });
 
   it('is true on a phone only on the peak day', () => {
@@ -332,5 +275,156 @@ describe('warningSpan', () => {
 
   it('speaks a multi-day desktop warning as first to last', () => {
     expect(warningSpan(lane({ dates: ['2026-12-06', '2026-12-07', '2026-12-08'] }), null)).toBe('Sunday to Tuesday');
+  });
+});
+
+describe('footerLayout', () => {
+  const warn = (row, startCol, endCol) => ({ row, startCol, endCol });
+
+  it('keeps the full width and the first row with no warning', () => {
+    expect(footerLayout([])).toStrictEqual({ row: 1, start: 1, end: -1 });
+  });
+
+  it('sits under the warnings, from the first start to the last end', () => {
+    expect(footerLayout([warn(1, 2, 3), warn(2, 4, 6)])).toStrictEqual({ row: 3, start: 2, end: 7 });
+  });
+});
+
+const COLS = ['d1', 'd2', 'd3'];
+const run = (key, dates, over = {}) => ({ key, dates, order: Number(key.slice(1)), ...over });
+const one = (n, date = 'd1', over = {}) => run(`t${n}`, [date], over);
+
+/** What each shown lane is, and on which days. */
+const drawn = ({ shown }) => shown.map(({ lane, days }) => [lane.key, [...days]]);
+
+describe('cappedLanes', () => {
+  it('shows the first three in served order and counts the rest', () => {
+    const lanes = [1, 2, 3, 4, 5].map((n) => one(n));
+    const result = cappedLanes(lanes, ['d1'], new Set());
+    expect(result.shown.map(({ lane }) => lane.key)).toEqual(['t1', 't2', 't3']);
+    expect(result.more).toEqual([{ date: 'd1', col: 1, hidden: 2, open: false }]);
+  });
+
+  it('shows everything and says it is open once the day is opened', () => {
+    const lanes = [1, 2, 3, 4, 5].map((n) => one(n));
+    const { shown, more } = cappedLanes(lanes, ['d1'], new Set(['d1']));
+    expect(shown).toHaveLength(5);
+    expect(more).toEqual([{ date: 'd1', col: 1, hidden: 0, open: true }]);
+  });
+
+  it('draws no button for a day at or under the cap', () => {
+    expect(cappedLanes([one(1), one(2), one(3)], ['d1'], new Set()).more).toEqual([]);
+  });
+
+  it('caps each day alone: a run hidden on a full day is still shown on the next', () => {
+    const lanes = [one(1), one(2), one(3), run('t4', ['d1', 'd2']), one(5, 'd2')];
+    const result = cappedLanes(lanes, ['d1', 'd2'], new Set());
+    expect(drawn(result)).toEqual([
+      ['t1', ['d1']], ['t2', ['d1']], ['t3', ['d1']], ['t4', ['d2']], ['t5', ['d2']],
+    ]);
+    expect(result.more.map((m) => [m.date, m.hidden])).toEqual([['d1', 1]]);
+  });
+
+  it('opening a day shows every lane that covers it, and changes no other day', () => {
+    const lanes = [one(1), one(2), one(3), run('t4', ['d1', 'd2']), one(5, 'd2'), one(6, 'd2'), one(7, 'd2')];
+    const closed = cappedLanes(lanes, ['d1', 'd2'], new Set());
+    const opened = cappedLanes(lanes, ['d1', 'd2'], new Set(['d1']));
+    expect(drawn(opened).find(([key]) => key === 't4')).toEqual(['t4', ['d1', 'd2']]);
+    expect(opened.more.find((m) => m.date === 'd2')).toEqual(closed.more.find((m) => m.date === 'd2'));
+    expect(opened.more.find((m) => m.date === 'd1')).toEqual({ date: 'd1', col: 1, hidden: 0, open: true });
+  });
+
+  it('never counts or hides a lane that wears the reader\'s watched mark', () => {
+    const lanes = [one(1), one(2), one(3), one(4, 'd1', { watched: { date: 'd1' } })];
+    const { shown, more } = cappedLanes(lanes, ['d1'], new Set());
+    expect(shown.map(({ lane }) => lane.key)).toEqual(['t1', 't2', 't3', 't4']);
+    expect(more).toEqual([]);
+  });
+
+  it('takes the cap it is given (two for a night)', () => {
+    const lanes = [one(1), one(2), one(3)];
+    expect(cappedLanes(lanes, ['d1'], new Set(), TOPIC_CAPS.night).shown).toHaveLength(2);
+  });
+});
+
+describe('layoutBlocks', () => {
+  const lanes = [
+    one(1, 'd1', { night: true }), one(2, 'd1'), one(3, 'd2'),
+  ];
+
+  it('gives the day block before the night block, each with its own rows from one', () => {
+    const blocks = layoutBlocks({ lanes, watched: [], columns: COLS, openKeys: new Set() });
+    expect(blocks.map((b) => b.block)).toEqual(['day', 'night']);
+    expect(blocks[0].lanes.map((l) => [l.key, l.row, l.startCol])).toEqual([['t2/d1', 1, 1], ['t3/d2', 1, 2]]);
+    expect(blocks[1].lanes.map((l) => [l.key, l.row])).toEqual([['t1/d1', 1]]);
+  });
+
+  it('labels only the days with a lane under them', () => {
+    const [day, night] = layoutBlocks({ lanes, watched: [], columns: COLS, openKeys: new Set() });
+    expect(day.labels.map((l) => l.date)).toEqual(['d1', 'd2']);
+    expect(night.labels.map((l) => l.date)).toEqual(['d1']);
+  });
+
+  it('labels a column a multi-day lane covers', () => {
+    const [day] = layoutBlocks({
+      lanes: [run('t1', ['d1', 'd2'])], watched: [], columns: COLS, openKeys: new Set(),
+    });
+    expect(day.labels.map((l) => l.date)).toEqual(['d1', 'd2']);
+    expect(day.lanes[0]).toMatchObject({ startCol: 1, endCol: 2 });
+  });
+
+  it('draws nothing at all with no lanes', () => {
+    expect(layoutBlocks({ lanes: [], watched: [], columns: COLS, openKeys: new Set() })).toEqual([]);
+  });
+
+  it('gives a watched lane the first row of the day block, and keeps it out of the cap', () => {
+    const watched = [{ key: 'w', date: 'd1', dates: ['d1'] }];
+    const many = [1, 2, 3, 4].map((n) => one(n));
+    const [day] = layoutBlocks({ lanes: many, watched, columns: ['d1'], openKeys: new Set() });
+    expect(day.lanes.map((l) => [l.key, l.row])).toEqual([['w', 1], ['t1/d1', 2], ['t2/d1', 3], ['t3/d1', 4]]);
+    expect(day.more).toEqual([{ date: 'd1', col: 1, hidden: 1, open: false }]);
+  });
+
+  it('opens a block by its own key', () => {
+    const many = [1, 2, 3, 4].map((n) => one(n));
+    const openKeys = new Set([blockKey('d1', 'night')]);
+    expect(layoutBlocks({ lanes: many, watched: [], columns: ['d1'], openKeys })[0].lanes).toHaveLength(3);
+    const dayKeys = new Set([blockKey('d1', 'day')]);
+    expect(layoutBlocks({ lanes: many, watched: [], columns: ['d1'], openKeys: dayKeys })[0].lanes).toHaveLength(4);
+  });
+
+  it('clips a run to the one column a phone draws', () => {
+    const [day] = layoutBlocks({
+      lanes: [run('t1', ['d1', 'd2'])], watched: [], columns: ['d2'], openKeys: new Set(), phone: true,
+    });
+    expect(day.lanes[0]).toMatchObject({ startCol: 1, endCol: 1, dates: ['d1', 'd2'] });
+  });
+
+  it('draws a run broken by a full day as two lanes, each keeping the edge where the run goes on', () => {
+    const cols = ['d1', 'd2', 'd3'];
+    const lanes = [one(1, 'd2'), one(2, 'd2'), one(3, 'd2'), run('t4', cols, { peak: 'd2' })];
+    const [day] = layoutBlocks({ lanes, watched: [], columns: cols, openKeys: new Set() });
+    const parts = day.lanes.filter((l) => l.key.startsWith('t4'));
+    expect(parts.map((l) => [l.key, l.startCol, l.endCol, l.dates, l.startsBefore, l.endsAfter])).toEqual([
+      ['t4/d1', 1, 1, ['d1'], false, true], ['t4/d3', 3, 3, ['d3'], true, false],
+    ]);
+    expect(parts.every((l) => !showsPeak(l, null))).toBe(true);
+    expect(day.more).toEqual([{ date: 'd2', col: 2, hidden: 1, open: false }]);
+    const open = layoutBlocks({
+      lanes, watched: [], columns: cols, openKeys: new Set([blockKey('d2', 'day')]),
+    })[0].lanes.filter((l) => l.key.startsWith('t4'));
+    expect(open.map((l) => l.dates)).toEqual([cols]);
+  });
+
+  it('puts a run above a watched date, so no labelled day has an empty first row', () => {
+    const cols = ['d1', 'd2', 'd3'];
+    const watched = [{ key: 'w', date: 'd3', dates: ['d3'] }];
+    const [day] = layoutBlocks({
+      lanes: [run('t1', cols)], watched, columns: cols, openKeys: new Set(),
+    });
+    expect(day.lanes.map((l) => [l.key, l.row])).toEqual([['t1/d1', 1], ['w', 2]]);
+    for (const { col } of day.labels) {
+      expect(day.lanes.some((l) => l.row === 1 && l.startCol <= col && l.endCol >= col), `column ${col}`).toBe(true);
+    }
   });
 });

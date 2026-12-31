@@ -237,7 +237,7 @@ The owner chose to proceed on sensible defaults rather than wait for the Met Off
 
 ### 13.1 W3 note (2026-11-18)
 
-The Plan card marker is text ("Amber snow +1": level word, first type, count of the others). It cannot also carry "Updated" or the
+The Plan card marker is text ("Warning: snow +1": first type, count of the others). *Amended 2026-12-30 (`days-ahead-lanes-plan.md`):* the card no longer prints the level word (the fill shows the level and the spoken name says it); the day's warning lane, directly above the cards, prints it. This narrows principle 4 for the card only; the Map chip keeps "Yellow rain". It cannot also carry "Updated" or the
 full phrase without growing the card, so the lane above the cards is the first-access place for "Updated" and the full phrase; the
 popup row has everything. Its prominence relative to the verdict word is not measured or guaranteed.
 

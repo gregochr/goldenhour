@@ -4,6 +4,20 @@ import {
 } from '../utils/screenSections.js';
 import { NO_QUIET_OPEN } from '../utils/quietDays.js';
 
+/** A set of keys the reader has opened, and a stable toggle for one of them. */
+function useToggledSet(initial) {
+  const [keys, setKeys] = useState(initial);
+  const toggle = useCallback((key) => {
+    setKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+  return [keys, toggle];
+}
+
 /**
  * The screen's own state around Further ahead (`shell-app-split-plan.md` W4a): the pending "focus the heading"
  * request, the way back to This week, and the quiet days the reader has opened. State, refs and plain handlers only,
@@ -15,8 +29,9 @@ import { NO_QUIET_OPEN } from '../utils/quietDays.js';
  * empty deps.
  *
  * @returns {{comingUpFocus: ?{seq: number}, requestFurtherAheadFocus: function, handleComingUpFocusHandled: function,
- *   scrollToThisWeek: function, openQuietDays: Set<string>, toggleQuietDay: function}} the request, its two doors and
- *   the opened quiet days
+ *   scrollToThisWeek: function, openQuietDays: Set<string>, toggleQuietDay: function,
+ *   laneBlocks: {open: Set<string>, toggle: function}}} the request, its two doors, the opened quiet days and the
+ *   opened lane blocks
  */
 export default function useFurtherAheadShellState() {
   // A pending "focus Further ahead's heading" request (see `openFurtherAhead`).
@@ -27,15 +42,9 @@ export default function useFurtherAheadShellState() {
    * strip's: the strip is a lazy pane that remounts on a viewport flip, and an opened day stays opened for the session.
    * A fold is a presentation choice, never persisted.
    */
-  const [openQuietDays, setOpenQuietDays] = useState(NO_QUIET_OPEN);
-  const toggleQuietDay = useCallback((date) => {
-    setOpenQuietDays((prev) => {
-      const next = new Set(prev);
-      if (next.has(date)) next.delete(date);
-      else next.add(date);
-      return next;
-    });
-  }, []);
+  const [openQuietDays, toggleQuietDay] = useToggledSet(NO_QUIET_OPEN);
+  // The lane blocks (`date:block`) opened past their cap on This week: kept here for the same reason as the quiet days.
+  const [openLanes, toggleLanes] = useToggledSet(NO_QUIET_OPEN);
   /**
    * Scrolls to and focuses This week's heading: what keeps focus from falling to {@code <body>} when the pressed
    * Further ahead card is no longer where the reader was (the failure {@code FurtherAhead}'s own retry-focus effect
@@ -78,5 +87,6 @@ export default function useFurtherAheadShellState() {
     scrollToThisWeek,
     openQuietDays,
     toggleQuietDay,
+    laneBlocks: { open: openLanes, toggle: toggleLanes },
   };
 }

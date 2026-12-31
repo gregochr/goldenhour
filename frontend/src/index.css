@@ -1815,7 +1815,9 @@
    lane sits under its day) but NOT the `grid-column: var(--c)` rule above: on a lane `--c` is the topic's colour, and
    each lane places itself inline from its own `startCol` / `endCol` / `row`. */
 .wf-hstrip.wf-hstrip-rows .wf-dhrow,
+.wf-hstrip.wf-hstrip-rows .wf-lanelabels,
 .wf-hstrip.wf-hstrip-rows .wf-lanes,
+.wf-hstrip.wf-hstrip-rows .wf-lanemore,
 .wf-hstrip.wf-hstrip-rows .wf-hcards {
   display: grid;
   /* ⚠️ `minmax(0, 1fr)`, load-bearing here for the same reason as the base grid above (D6) — a bare
@@ -1985,17 +1987,17 @@
 }
 /* The day lanes (days-ahead-lanes-plan.md; design handoff "This week as lanes"): one
    compact row per RUN of a topic, under its day and spanning the columns it covers. Desktop and tablet draw them in
-   `.wf-lanes`, a NON-sticky grid between `.wf-dhrow` and the first card row, with the same `--dc` tracks and column gap as
-   both (see the shared rule above), so a day stays one column. ⚠️ It must stay outside `.wf-dhrow`: that row is sticky
+   `.wf-lanes`, NON-sticky grids after the last card row, with the same `--dc` tracks and column gap as `.wf-dhrow` and the
+   cards (see the shared rule above), so a day stays one column. ⚠️ It must stay outside `.wf-dhrow`: that row is sticky
    and its height is measured into `--wf-dh-h` for the rails' pin, so taller lanes inside it would pin a much taller band
-   over the cards. The lanes scroll away under the pinned date chips, which is intended. The phone flows each day's own
-   lanes in a full-width `.wf-lanecell` after its header instead (phone rules below).
-   Rows are assigned by `buildGlanceLanes` (first fit) and placed inline with `grid-row`, NOT left to
+   over the cards. The phone flows each day's own
+   lanes in a full-width `.wf-lanecell` after its cards instead (phone rules below).
+   Rows are assigned by `assignRows` (first fit) and placed inline with `grid-row`, NOT left to
    `grid-auto-flow: row dense`: dense packing would draw a later DOM lane to the left of an earlier one, and Tab would
    run right-then-left (WCAG 2.4.3). `--c` on a LANE is the topic's colour, set from `utils/topicPalette.js` — never a
    literal here. Ink steps are the app's own tokens (`--color-ink-2` is the handoff's `--ink-2`; its
    `--ink-3`, `--color-ink-3`, fails AA as text and is used only for the hover border). `.wf-hstrip-rows` is a
-   flex column with a 7px gap, so the 3px top margin lands the lanes 10px under the date chips. */
+   flex column with a 7px gap, so the 3px top margin lands the lanes 10px under what is above them. */
 .wf-lanes {
   margin: 0;
   padding: 0;
@@ -2007,6 +2009,27 @@
 }
 .wf-lane-item {
   min-width: 0;
+}
+/* The small label over a day's lanes: "Also tomorrow", "Tonight". */
+.wf-lanelabel {
+  margin: 0;
+  padding: 0 2px;
+  font-size: var(--fs-row);
+  font-weight: 700;
+  color: var(--color-ink-2);
+}
+/* "+2 more ⌄": a quiet button under its own day's lanes. */
+.wf-btn.wf-lanemore-btn {
+  align-self: flex-start;
+  justify-self: start;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--color-ink-2);
+}
+.wf-hstrip.wf-hstrip-rows .wf-lanelabel,
+.wf-hstrip.wf-hstrip-rows .wf-lanemore-btn {
+  grid-column: var(--ls);
+  grid-row: 1;
 }
 /* Desktop / tablet placement from the item's own custom properties (`--ls` start track, `--le` end line, `--lr` row),
    set inline by `WindowGlanceLanes`; the phone's items set none and flow in their cell. */
@@ -2114,7 +2137,8 @@
   overflow-wrap: anywhere;
   color: var(--color-ink-2);
 }
-/* A focused lane is never left under the sticky date row (the cards' own reservation, `.wf-hc`). */
+/* A focused lane or "+N more" is never left under the sticky date row (the cards' own reservation, `.wf-hc`). */
+.wf-hstrip.wf-hstrip-rows .wf-lanemore-btn,
 .wf-hstrip.wf-hstrip-rows .wf-lane {
   scroll-margin-top: calc(var(--wf-lens-reserve, 98px) + var(--wf-dh-h, 45px) + 17px + var(--safe-t));
 }
@@ -2128,12 +2152,13 @@
   .wf-lane:focus-visible { outline: 2px solid Highlight; }
   .wf-lane:where(button):hover { outline: 1px solid Highlight; }
 }
-/* Phone only: each day's lanes are a full-width cell of the flowing grid directly under its day's header, one lane per
+/* Phone only: each day's lanes are a full-width cell of the flowing grid after that day's cards, one lane per
    row (no spanning). Desktop and tablet are untouched. */
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-hstrip > .wf-lanecell { grid-column: 1 / -1; }
   .wf-hstrip > .wf-day-body > .wf-lanecell { grid-column: 1 / -1; }
   .wf-lanecell { min-width: 0; }
+  .wf-lanecell,
   .wf-lanecell .wf-lanes {
     display: flex;
     flex-direction: column;
@@ -2495,9 +2520,9 @@ div.wf-hc:where([data-control]):hover {
   > .wf-day-cell:not([data-quiet]) > .wf-day-body > .wf-hc-away { align-self: stretch; }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hc-away .wf-hc-top { display: none; }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hc-away .wf-hc-pls { column-gap: 8px; }
-/* Met Office warning lanes (weather-warnings-plan.md W3; Fell F5d), first in the stack: a filled level chip (the official
+/* Met Office warning lanes (weather-warnings-plan.md W3; Fell F5d), above the day's sunrise and sunset cards: a filled level chip (the official
    colour and ink from `utils/warnings.js`, Tailwind classes on the chip, the level word always printed, no icon or triangle:
-   style guide v1.4) followed by the hazard in plain ink ("Warning of rain"). The lane itself carries no fill. Not a
+   style guide v1.4) followed by the hazard in plain ink ("Warning: rain"). The lane itself carries no fill. Not a
    `.wf-lane`: that class paints its fill on a `::before` layer. */
 .wf-wlane {
   display: flex;
@@ -2547,15 +2572,26 @@ button.wf-wlane:focus-visible {
   font-size: var(--fs-kicker);
   font-weight: 700;
 }
-/* The source line is a quiet caption under the warning lanes, in the warnings' own columns (`--ls` / `--le` set by
-   `WindowGlanceLanes`; a stale-only line spans the grid). 1px tighter to the warning above, 7px before the next lane. */
+/* The lane and, on the day's last one, the licence's credit beside it (never inside the button: a link does not nest in
+   one). The line wraps where it must; the lane stays the whole row when it carries no credit. */
+.wf-wline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  column-gap: 8px;
+  height: 100%;
+}
+.wf-wline > .wf-wlane { height: auto; }
+.wf-wline > .wf-wlane:not(:only-child) { width: auto; }
+/* The stale line is a quiet caption under the warning lanes, in the warnings' own columns (`--ls` / `--le` set by
+   `WindowWarningLanes`; a stale-only line spans the grid). 1px tighter to the warning above, 7px before the cards. */
 .wf-warnfoot {
   min-width: 0;
   margin: -1px 0 7px;
 }
-/* The text marker on a Plan window card (never a glyph). One line in the top row, clipped with an ellipsis rather than
-   wrapping, so the card's rows keep their baselines; the title carries the full phrase and the sentence names every
-   warning. */
+/* The text marker on a Plan window card (never a glyph), in the top row, wrapping where the card is narrow; the title
+   carries the full phrase and the sentence names every warning. */
 .wf-hc-wm {
   display: inline-flex;
   align-items: baseline;
@@ -2569,12 +2605,11 @@ button.wf-wlane:focus-visible {
   font-size: 10px;
   font-weight: 700;
   line-height: 1.3;
-  white-space: nowrap;
 }
+/* The hazard wraps and is never cut: a 320px card, or 200% text, is narrower than "Warning: thunderstorm". */
 .wf-hc-wm-t {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .wf-hc-wm-n {
   flex: none;

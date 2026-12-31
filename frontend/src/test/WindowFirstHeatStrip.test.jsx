@@ -3644,13 +3644,17 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     useIsMobile.mockReturnValue(false);
   });
 
-  it('desktop: the lanes grid sits between the sticky day row and the first card row, outside .wf-dhrow', async () => {
+  it('desktop: the lanes grid follows the last card row, under its label row, outside .wf-dhrow', async () => {
     await renderStrip({ cards: COLUMNS, hotTopics: [tide(D4)] });
     const kids = Array.from(screen.getByTestId('wf-heat-grid').children);
     const dhrow = screen.getByTestId('wf-heat-dhrow');
     const lanes = screen.getByTestId('wf-glance-lanes');
-    expect(kids.indexOf(lanes)).toBe(kids.indexOf(dhrow) + 1);
-    expect(kids[kids.indexOf(lanes) + 1]).toHaveClass('wf-hrow');
+    const rows = kids.filter((el) => el.classList.contains('wf-hrow'));
+    expect(rows).toHaveLength(2);
+    const labels = kids[kids.indexOf(rows[1]) + 1];
+    expect(labels).toHaveClass('wf-lanelabels');
+    expect(kids[kids.indexOf(labels) + 1]).toBe(lanes);
+    expect(kids.indexOf(lanes)).toBeGreaterThan(kids.indexOf(dhrow));
     expect(dhrow).not.toContainElement(lanes);
     expect(lanes).toHaveClass('wf-lanes');
     expect(lanes).not.toHaveClass('wf-dhrow');
@@ -3893,7 +3897,7 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     expect(screen.queryByRole('button', { name: /Spring tide/ })).toBeNull();
   });
 
-  it('phone: each day\'s lanes are a cell directly under ITS OWN day header; lane-free days add nothing', async () => {
+  it('phone: each day\'s lanes are a cell after ITS OWN cards; lane-free days add nothing', async () => {
     useIsMobile.mockReturnValue(true);
     await renderStrip({ cards: COLUMNS, hotTopics: [tide(D5, 1, 2), tide(D6, 2, 2)] });
     expect(screen.queryByTestId('wf-glance-lanes')).toBeNull();
@@ -3902,12 +3906,55 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
       .map((el) => el.getAttribute('data-testid'));
     expect(kids).toEqual([
       'wf-heat-day', 'wf-heat-gone', 'wf-heat-card',
-      'wf-heat-day', 'wf-glance-lanes-day', 'wf-heat-card', 'wf-heat-card',
-      'wf-heat-day', 'wf-glance-lanes-day', 'wf-heat-card', 'wf-heat-empty',
+      'wf-heat-day', 'wf-heat-card', 'wf-heat-card', 'wf-glance-lanes-day',
+      'wf-heat-day', 'wf-heat-card', 'wf-heat-empty', 'wf-glance-lanes-day',
       'wf-heat-day', 'wf-heat-card', 'wf-heat-empty',
     ]);
     // The run is ONE lane drawn on each day it covers.
     expect(screen.getAllByTestId('wf-glance-lane')).toHaveLength(2);
+  });
+
+  // A family lane is keyed by its first member but taps through the first whose window can still be opened.
+  const snow = (type, eventType) => ({
+    type, label: type, date: D5, eventType, regions: [], family: 'SNOW', familyLabel: 'Snow',
+    glance: { weather: true, value: 'v', inFamily: type },
+  });
+  const merged = [snow('SNOW_FRESH', 'SUNRISE'), snow('SNOW_TOPS', 'SUNSET')];
+
+  it('routes a merged lane to the Map door with the tapping member\'s type and event', async () => {
+    const onShowOnMap = vi.fn();
+    await renderStrip({
+      cards: COLUMNS, hotTopics: merged, onShowOnMap, onOpenLaneOnMap: vi.fn(), forecastDates: [D5],
+      openableKeys: new Set([`${D5}:SUNSET`]),
+    });
+    fireEvent.click(screen.getByTestId('wf-glance-lane'));
+    expect(onShowOnMap).toHaveBeenCalledWith({
+      kind: 'event', date: D5, eventType: 'SUNSET', topicType: 'SNOW_TOPS',
+    });
+  });
+
+  it('routes a merged lane to the window with the tapping member\'s type and event', async () => {
+    const onOpenLaneOnMap = vi.fn();
+    await renderStrip({
+      cards: COLUMNS, hotTopics: merged, onOpenLaneOnMap, forecastDates: [], onShowOnMap: vi.fn(),
+      openableKeys: new Set([`${D5}:SUNSET`]),
+    });
+    fireEvent.click(screen.getByTestId('wf-glance-lane'));
+    expect(onOpenLaneOnMap).toHaveBeenCalledWith(`${D5}:SUNSET`, 'SNOW_TOPS');
+  });
+
+  it('opens the blocks the shell holds, and reports a press with the day and block', async () => {
+    const onLanesToggle = vi.fn();
+    const four = ['DUST', 'INVERSION', 'EQUINOX', 'BLUEBELL'].map((type) => ({
+      type, label: type, date: D5, eventType: 'SUNSET', regions: [],
+    }));
+    await renderStrip({ cards: COLUMNS, hotTopics: four, onLanesToggle });
+    expect(screen.getAllByTestId('wf-glance-lane')).toHaveLength(3);
+    fireEvent.click(screen.getByTestId('wf-lane-more'));
+    expect(onLanesToggle).toHaveBeenCalledWith(`${D5}:day`);
+    cleanup();
+    await renderStrip({ cards: COLUMNS, hotTopics: four, lanesOpen: new Set([`${D5}:day`]) });
+    expect(screen.getAllByTestId('wf-glance-lane')).toHaveLength(4);
   });
 });
 
@@ -4310,8 +4357,8 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(lane).toHaveTextContent('Spring tide, 4.6 m');
     expect(within(lane).getByTestId('wf-watched-plan').textContent.replace(/\s+/g, ' '))
-      .toBe('sunrise 05:20, best Crimdon Beach, Worth it, tide on the light ›');
-    expect(lane).toHaveAccessibleName(/^Spring tide, 4.6 m sunrise 05:20, best Crimdon Beach, Worth it, tide on the light, watching, Wednesday, opens that window on the map$/);
+      .toBe('sunrise 05:20, best Crimdon Beach 4★4 stars, tide on the light ›');
+    expect(lane).toHaveAccessibleName(/^Spring tide, 4.6 m sunrise 05:20, best Crimdon Beach 4 stars, tide on the light, watching, Wednesday, opens that window on the map$/);
     // The entry is reported, so Further ahead and Watching do not list it a second time.
     expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
@@ -4358,7 +4405,7 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane).toHaveAttribute('data-watched', 'true');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(within(lane).getByTestId('wf-watched-plan').textContent.replace(/\s+/g, ' '))
-      .toBe('Wed sunrise 05:20, best Crimdon Beach, Worth it, tide on the light ›');
+      .toBe('Wed sunrise 05:20, best Crimdon Beach 4★4 stars, tide on the light ›');
     expect(lane).toHaveAccessibleName(/, watching/);
     expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     // Its own route is unchanged: it still opens its own window.

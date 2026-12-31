@@ -439,9 +439,14 @@ describe('buildGlanceLanes — row assignment and output order', () => {
   /** One day per date; {@code perDay[i]} are the event ids that day holds, in chip order. */
   const lanes = async (perDay) => {
     const { buildGlanceLanes } = await load();
-    const days = perDay.map((ids, i) => ({ date: DATES[i], chips: ids.map(chip) }));
+    // A chip's place in the served list: the order it was first listed in.
+    const served = [...new Set(perDay.flat())];
+    const days = perDay.map((ids, i) => ({
+      date: DATES[i], chips: ids.map((id) => ({ ...chip(id), order: served.indexOf(id) })),
+    }));
     const columns = perDay.map((_, i) => ({ date: DATES[i], live: true }));
-    return buildGlanceLanes(days, columns, []);
+    const { assignRows } = await load();
+    return assignRows(buildGlanceLanes(days, columns, []));
   };
   const summary = (out) => out.map((l) => `${l.type}:${l.row}:${l.startCol}-${l.endCol}`);
 

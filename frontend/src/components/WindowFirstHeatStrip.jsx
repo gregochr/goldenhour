@@ -18,6 +18,7 @@ import {
 } from '../utils/heatStripModel.js';
 import { withStripDefaults } from '../utils/heatStripProps.js';
 import WindowGlanceLanes from './WindowGlanceLanes.jsx';
+import WindowWarningLanes from './WindowWarningLanes.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { heatCardView } from '../utils/heatCardView.js';
 import HeatCardBody from './heatstrip/HeatCardBody.jsx';
@@ -184,6 +185,9 @@ export { THUMB_ASPECT_MIN, THUMB_ASPECT_MAX, thumbAspect } from '../utils/heatSt
  * @param {Set<string>} [props.quietOpen] the quiet days (ISO dates) the reader has opened this session; a quiet day not in
  *                                    it is folded to one line (screen-spec.md D5). The shell owns it, so it survives a remount
  * @param {Function} [props.onQuietToggle] `(date)` — a quiet day's fold button was pressed
+ * @param {Set<string>} [props.lanesOpen] the `date:block` keys of the lane blocks opened past their cap ("+N more");
+ *                                    the shell owns it, so it survives a remount
+ * @param {Function} [props.onLanesToggle] `(date:block)` — a "+N more" / "Show fewer" button was pressed
  * @param {Function} [props.onOpenWatched] `({window, focus, from})` — a watched date's lane was pressed: opens the map
  *                                    view on its window and best place. Absent: a watched lane is plain text
  * @param {boolean}  [props.picksLocked] true for a reader without best bets (LITE): the key row carries one
@@ -201,7 +205,7 @@ export default function WindowFirstHeatStrip(props) {
     picksLocked, groundSets, picks,
     comingUpEntries, renderedEntryIds, openableKeys, forecastDates,
     onLaneEntryIds, onShowOnMap, onOpenLaneOnMap, onOpenWatched,
-    quietOpen, onQuietToggle, light,
+    quietOpen, onQuietToggle, lanesOpen, onLanesToggle, light,
   } = withStripDefaults(props);
   // Your places (F4): the Glance best-spot line marks a place the reader bookmarked itself, and says so. A mark only.
   const favourites = useFavourites();
@@ -329,10 +333,12 @@ export default function WindowFirstHeatStrip(props) {
   // The goings of a lane's presses and the lanes' shared props: one list, spread into both lane grids.
   const laneProps = {
     lanes: decoratedLanes,
+    columns: matrix.days.map((day) => day.date),
+    today: todayStr,
+    openKeys: lanesOpen,
+    onToggle: onLanesToggle,
     onTap: tapTopic,
     canTap: laneRoute,
-    warningLanes,
-    onWarningTap: tapWarning,
     watchedLanes: watched.added,
     onWatchedTap: tapWatched,
   };
@@ -394,17 +400,18 @@ export default function WindowFirstHeatStrip(props) {
           data-testid={quiet ? 'wf-quiet-body' : undefined}
           hidden={isFoldedQuiet(day.date, quietDates, quietOpen)}
         >
-          {/* That day's lanes flow straight after its own day's header, spanning the row (the phone grid
-              has no sticky header to protect, so this is the cleanest place; they are NEVER inside
-              the day header, which the sticky, measured desktop `.wf-dhrow` shares). */}
-          <WindowGlanceLanes
-            key={`${day.date}:lanes`}
-            {...laneProps}
+          {/* The day reads warnings, cards, then what else is on. The lanes are NEVER inside the day header, which
+              the sticky, measured desktop `.wf-dhrow` shares. */}
+          <WindowWarningLanes
+            key={`${day.date}:warnings`}
+            warningLanes={warningLanes}
+            onTap={tapWarning}
+            footer={footerFor(day.date)}
             date={day.date}
-            warningFooter={footerFor(day.date)}
           />
           {renderSlot(day, column, 'am')}
           {renderSlot(day, column, 'pm')}
+          <WindowGlanceLanes key={`${day.date}:lanes`} {...laneProps} date={day.date} />
         </div>
       </React.Fragment>
     );
@@ -448,15 +455,16 @@ export default function WindowFirstHeatStrip(props) {
           <div ref={setDhrowNode} data-testid="wf-heat-dhrow" className="wf-dhrow">
             {matrix.days.map((day, index) => <HeatDayHeader key={day.date} day={day} column={index + 1} />)}
           </div>
-          {/* A NON-sticky grid between the pinned date chips and the cards: inside `.wf-dhrow` the lanes would
-              pin a taller band over the cards (see `.wf-lanes`). One track per matrix column, away ones included. */}
-          <WindowGlanceLanes {...laneProps} warningFooter={footerFor(null)} />
+          {/* NON-sticky grids, warnings above the cards and the rest below: inside `.wf-dhrow` they would pin a taller
+              band over the cards (see `.wf-lanes`). One track per matrix column, away ones included. */}
+          <WindowWarningLanes warningLanes={warningLanes} onTap={tapWarning} footer={footerFor(null)} />
           <HeatCardsRow am>
             {matrix.days.map((day, index) => renderDeskCell(day, index, 'am'))}
           </HeatCardsRow>
           <HeatCardsRow am={false}>
             {matrix.days.map((day, index) => renderDeskCell(day, index, 'pm'))}
           </HeatCardsRow>
+          <WindowGlanceLanes {...laneProps} />
         </div>
       )}
 
@@ -486,6 +494,10 @@ WindowFirstHeatStrip.propTypes = {
   quietOpen: PropTypes.instanceOf(Set),
   /** `(date)` — a quiet day's fold button was pressed. */
   onQuietToggle: PropTypes.func,
+  /** The `date:block` keys of the lane blocks the reader has opened past their cap. */
+  lanesOpen: PropTypes.instanceOf(Set),
+  /** `(date:block)` — a "+N more" / "Show fewer" button was pressed. */
+  onLanesToggle: PropTypes.func,
   /** `({kind:'event', date, eventType, topicType})` — the Map door of a weather pill. Absent: no Map door. */
   onShowOnMap: PropTypes.func,
   /** `(windowKey, topicType)` — opens the Map on that window, with the topic selected when one is named. */

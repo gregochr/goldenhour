@@ -16,11 +16,13 @@ import { formatDate } from './intlFormat.js';
  * almanac entries to name a jump target. It prints no fact the server did not state — the chip's
  * value, short value and badge are the served {@code HotTopic.glance} (B1), never derived here.
  *
- * <p><b>One chip per type per day.</b> The chip is the first topic of that type in served order;
- * its {@code glance} is the first non-null one among that type's topics that day, and its
- * {@code events} list every SUNRISE/SUNSET window those topics land on (chronological order). Within
- * a tile the non-weather chips come first, then the weather chips, each group in served order
- * (§1.9: the order is the server's, never re-ranked here).
+ * <p><b>One chip per family per day.</b> A topic's group is its served {@code family} (snow, mist), or its
+ * {@code type} when it has none. A plain chip is the first topic of that type in served order; its {@code glance} is
+ * the first non-null one among that type's topics that day. A family chip is named by the served
+ * {@code familyLabel}, says its members' served {@code glance.inFamily} parts joined " · " (the client composes
+ * none of it), takes its icon and colour from the first member and its tap from one member. Every chip's
+ * {@code events} list the SUNRISE/SUNSET windows its topics land on (chronological order), and the chips keep the
+ * served list's order (§1.9: the order is the server's, never re-ranked here).
  *
  * <p><b>The jump rule (§2.3).</b> A chip jumps only to a RENDERED almanac entry whose OWN span covers
  * the chip's date. For a tide that span is the tide's own days (see {@link tideSpan}): an unmerged
@@ -95,7 +97,7 @@ function eventIdOf(topic) {
   if (TIDE_TOPICS.has(topic.type) && run?.dayNumber >= 1 && run?.dayCount >= 1) {
     return `TIDE:${run.runLabel ?? ''}:${run.dayCount}:${shiftDateStr(topic.date, 1 - run.dayNumber)}`;
   }
-  return `${topic.type}:${topic.date}`;
+  return `${topic.family ?? topic.type}:${topic.date}`;
 }
 
 const RELATIVE = ['today', 'tomorrow', 'in 2 days', 'in 3 days'];
@@ -200,41 +202,86 @@ function mapDoorOf(date, records, glanceRecord, ctx) {
   return { date, eventType };
 }
 
+/** The distinct non-empty values, in the order given. */
+function distinct(values) {
+  return [...new Set(values.filter(Boolean))];
+}
+
 /**
- * Builds the chip for one type on one date.
- *
- * @param {string} type the topic type
- * @param {string} date the tile's date
- * @param {Array<{topic: object, item: object}>} allRecords the type's topics landing on {@code date},
- *        each with the lane item (date, window, key) that put it there, in served order
+ * The member a family chip's press goes to: the first whose window can still be opened, else the first. Type, event and
+ * door all come from this one record, so this afternoon's "Snow" never opens this morning's sunrise.
  */
-function buildChip(type, date, allRecords, ctx) {
+function tapRecordOf(records, openable) {
+  return records.find(({ item }) => item.key && openable.has(item.key)) ?? records[0];
+}
+
+/** A plain chip's parts: its type's own name, its served {@code glance.value}, its routes from all its records. */
+function typeParts(date, records, ctx, style, glanceRecord) {
+  const glance = glanceRecord?.topic.glance ?? null;
+  return {
+    name: style.name,
+    value: glance?.value ?? null,
+    memberNames: [],
+    tapType: records[0].topic.type,
+    mapDoor: glance?.weather === true ? mapDoorOf(date, records, glanceRecord, ctx) : null,
+    target: targetOf(records, ctx.openable),
+  };
+}
+
+/** A family chip's parts: the served family line, the tap from one member, the members' names. */
+function familyParts(date, records, ctx, style) {
+  const tap = tapRecordOf(records, ctx.openable);
+  const names = records.map(({ topic }) => topicStyle(topic.type, topic.label, ctx.palette).name);
+  return {
+    name: records[0].topic.familyLabel ?? style.name,
+    value: distinct(records.map(({ topic }) => topic.glance?.inFamily)).join(' · ') || null,
+    memberNames: distinct(names),
+    tapType: tap.topic.type,
+    mapDoor: tap.topic.glance?.weather === true ? mapDoorOf(date, [tap], tap, ctx) : null,
+    target: targetOf([tap], ctx.openable),
+  };
+}
+
+/**
+ * Builds the chip for one group (a topic type, or a family) on one date.
+ *
+ * @param {string} date the tile's date
+ * @param {Array<{topic: object, item: object, index: number}>} allRecords the group's topics landing on {@code date},
+ *        each with the lane item (date, window, key) that put it there and its place in the served list, in served order
+ */
+function buildChip(date, allRecords, ctx) {
   const { records, coversDay } = recordsFor(date, allRecords);
   const first = records[0].topic;
-  const style = topicStyle(type, first.label, ctx.palette);
+  const style = topicStyle(first.type, first.label, ctx.palette);
   const glanceRecord = records.find((r) => r.topic?.glance) ?? null;
-  const glance = glanceRecord ? glanceRecord.topic.glance : null;
-  const weather = glance?.weather === true;
+  const glance = glanceRecord?.topic.glance ?? null;
 
   const windows = new Set(records.map((r) => r.item.window).filter(Boolean));
   const events = [SUNRISE, SUNSET].filter((w) => windows.has(w));
+  const parts = first.family
+    ? familyParts(date, records, ctx, style)
+    : typeParts(date, records, ctx, style, glanceRecord);
+  const tide = TIDE_TOPICS.has(first.type);
 
   return {
-    key: `${date}:${type}`,
-    type,
-    name: style.name,
+    key: `${date}:${first.type}`,
+    type: first.type,
+    name: parts.name,
     colour: style.colour,
-    value: glance?.value ?? null,
+    value: parts.value,
     badge: glance?.badge ?? null,
-    weather,
+    night: first.night === true,
+    order: Math.min(...records.map((r) => r.index)),
+    memberNames: parts.memberNames,
+    tapType: parts.tapType,
     eventId: eventIdOf(first),
-    runStart: TIDE_TOPICS.has(first.type) ? (first.tideRun?.runStart ?? null) : null,
-    runEnd: TIDE_TOPICS.has(first.type) ? (first.tideRun?.runEnd ?? null) : null,
+    runStart: tide ? (first.tideRun?.runStart ?? null) : null,
+    runEnd: tide ? (first.tideRun?.runEnd ?? null) : null,
     coversDay,
     events,
-    jump: jumpFor(type, date, ctx.entries, ctx.rendered),
-    mapDoor: weather ? mapDoorOf(date, records, glanceRecord, ctx) : null,
-    target: targetOf(records, ctx.openable),
+    jump: jumpFor(first.type, date, ctx.entries, ctx.rendered),
+    mapDoor: parts.mapDoor,
+    target: parts.target,
   };
 }
 
@@ -243,19 +290,21 @@ function asSet(value) {
   return value instanceof Set ? value : new Set(value ?? []);
 }
 
-/** date → type → [{topic, item}] over the Plan days, both levels in first-seen (served) order. */
+/** date → group (family, else type) → [{topic, item, index}] over the Plan days, both levels in served order. */
 function bucketByDate(hotTopics, dayDates, todayStr) {
   const lastPlan = lastPlanDateStr(todayStr);
   const byDate = new Map(dayDates.map((date) => [date, new Map()]));
-  for (const topic of hotTopics) {
-    if (!topic?.type || !topic.date) continue;
+  hotTopics.forEach((topic, index) => {
+    if (!topic?.type || !topic.date) return;
+    // Prefixed so a family can never share a key with a type of the same name.
+    const group = topic.family ? `family:${topic.family}` : topic.type;
     for (const item of laneDates(topic)) {
       if (item.date < todayStr || item.date > lastPlan) continue;
-      const types = byDate.get(item.date);
-      if (!types.has(topic.type)) types.set(topic.type, []);
-      types.get(topic.type).push({ topic, item });
+      const groups = byDate.get(item.date);
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push({ topic, item, index });
     }
-  }
+  });
   return byDate;
 }
 
@@ -308,23 +357,29 @@ export function buildFourDayTiles({
 
   const seenTypes = new Set();
   for (const day of days) {
-    const chips = [...byDate.get(day.date).entries()]
-      .map(([type, records]) => buildChip(type, day.date, records, ctx));
-    day.chips = [...chips.filter((c) => !c.weather), ...chips.filter((c) => c.weather)];
+    day.chips = [...byDate.get(day.date).values()].map((records) => buildChip(day.date, records, ctx));
     for (const chip of day.chips) seenTypes.add(chip.type);
   }
 
   return { days, topicCount: seenTypes.size };
 }
 
+/** The order lanes claim rows in: runs across days, then the reader's watched dates, then single-day lanes. */
+function rowClass(lane) {
+  if (lane.endCol > lane.startCol) return 0;
+  return lane.mine === true ? 1 : 2;
+}
+
 /**
- * First-fit rows, the longest spans taking the top rows: sets each lane's {@code row} and sorts the list into DOM
- * order, both in place.
+ * First-fit rows, in {@link rowClass} order and then longest span first, so a watched date never pushes a run down and
+ * leaves a hole under another day's label: sets each lane's {@code row} and sorts the list into DOM order (row, then
+ * column), both in place.
  */
-function assignRows(lanes) {
+export function assignRows(lanes) {
   const rows = [];
-  const byPriority = [...lanes].sort((a, b) => (b.endCol - b.startCol) - (a.endCol - a.startCol)
-    || a.startCol - b.startCol || a.order - b.order);
+  const byPriority = [...lanes].sort((a, b) => rowClass(a) - rowClass(b)
+    || (b.endCol - b.startCol) - (a.endCol - a.startCol)
+    || a.startCol - b.startCol || (a.order ?? 0) - (b.order ?? 0));
   for (const lane of byPriority) {
     let row = rows.findIndex((taken) => {
       for (let c = lane.startCol; c <= lane.endCol; c += 1) if (taken.has(c)) return false;
@@ -359,14 +414,15 @@ function assignRows(lanes) {
  * extent can show that a tide run began yesterday or runs past the last day; an old cached briefing and Lite
  * (no {@code tideRun}) fall back to the served-dates rule.
  *
- * <p><b>Rows are assigned here</b>, first-fit, longest span first then earliest column then chip order, and the
- * output is sorted by (row, startCol) — the DOM order — so Tab follows the visual order (WCAG 2.4.3).
+ * <p><b>No rows yet, and served order.</b> The lanes come back in the served list's order (a family or run at its
+ * first member's place), which is the order the cap reads; rows are assigned last, per block and after the cap
+ * ({@code layoutBlocks}, {@link assignRows}), so Tab still follows the visual order (WCAG 2.4.3).
  *
  * @param {Array<object>} days the {@code days} of {@link buildFourDayTiles}
  * @param {Array<{date: string, live: boolean}>} columns the matrix's columns in order; {@code live} is false for
  *        an all-away column
  * @param {?Array<object>} hotTopics the served {@code briefing.hotTopics} (for the edge dates)
- * @returns {Array<object>} the lanes in DOM order, each with a 1-based {@code row}
+ * @returns {Array<object>} the lanes in served order, not yet placed on rows
  */
 export function buildGlanceLanes(days, columns, hotTopics) {
   const chipsByDate = new Map(days.map((day) => [day.date, day.chips]));
@@ -398,7 +454,7 @@ export function buildGlanceLanes(days, columns, hotTopics) {
         next.set(chip.eventId, run);
       } else {
         const created = {
-          id: chip.eventId, items: [item], startCol: index + 1, endCol: index + 1, order: runs.length,
+          id: chip.eventId, items: [item], startCol: index + 1, endCol: index + 1,
         };
         runs.push(created);
         next.set(chip.eventId, created);
@@ -418,6 +474,11 @@ export function buildGlanceLanes(days, columns, hotTopics) {
     return {
       key: `${run.id}@${first.date}`,
       type: first.chip.type,
+      tapType: first.chip.tapType,
+      memberNames: first.chip.memberNames,
+      // The night's block only when the topic is the night's AND it covers that day: an aurora that began last night
+      // (or before an away day) and lives on only as this morning's tail is not "Tonight".
+      night: items.some(({ chip }) => chip.night && chip.coversDay),
       name: first.chip.name,
       colour: first.chip.colour,
       startCol: run.startCol,
@@ -435,10 +496,10 @@ export function buildGlanceLanes(days, columns, hotTopics) {
       jump: firstWith('jump'),
       mapDoor: firstWith('mapDoor'),
       target: firstWith('target'),
-      order: run.order,
+      order: Math.min(...items.map(({ chip }) => chip.order)),
       row: 0,
     };
   });
 
-  return assignRows(lanes);
+  return lanes.sort((a, b) => a.order - b.order || a.startCol - b.startCol);
 }

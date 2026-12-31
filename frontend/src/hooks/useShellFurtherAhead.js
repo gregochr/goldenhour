@@ -45,7 +45,7 @@ export default function useShellFurtherAhead({
   } = useFurtherAheadFeed({ todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, favouritesState });
   const {
     comingUpFocus, requestFurtherAheadFocus, handleComingUpFocusHandled, scrollToThisWeek, openQuietDays,
-    toggleQuietDay,
+    toggleQuietDay, laneBlocks,
   } = useFurtherAheadShellState();
   /**
    * A Further ahead entry's "plan" action: closes the shell's layers, then scrolls back up to This week
@@ -67,7 +67,7 @@ export default function useShellFurtherAhead({
   return {
     favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel, graduatedIds,
     setGraduatedIds, markSeen, handleFurtherAheadSeen, handleComingUpFocusHandled, openQuietDays,
-    toggleQuietDay, goToPlan, openFurtherAhead, holding, phase, onStripDrawn,
+    toggleQuietDay, laneBlocks, goToPlan, openFurtherAhead, holding, phase, onStripDrawn,
     furtherAheadHidden,
     // A request made while the section is hidden is answered when it is shown again.
     comingUpFocus: furtherAheadHidden ? null : comingUpFocus,

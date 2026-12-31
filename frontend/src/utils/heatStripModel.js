@@ -124,7 +124,6 @@ export function watchedPlacement({
   const added = [];
   if (favourites.status !== 'ready') return { decorations, added, entryIds: [] };
   const columnOf = new Map(matrix.days.map((day, index) => [day.date, index + 1]));
-  const rowsInColumn = new Map();
   const entryIds = [];
   const args = {
     dates: favourites.dates, entries: comingUpEntries, windows: cards, hotTopics, todayStr,
@@ -146,10 +145,8 @@ export function watchedPlacement({
       });
       return;
     }
-    const row = (rowsInColumn.get(column) ?? 0) + 1;
-    rowsInColumn.set(column, row);
     added.push({
-      ...lane, startCol: column, endCol: column, row, dates: [lane.date],
+      ...lane, startCol: column, endCol: column, dates: [lane.date],
       tappable: lane.kind === 'window' && typeof onOpenWatched === 'function',
     });
   });
@@ -436,9 +433,9 @@ export function laneActions({ onOpenWatched, onShowOnMap, onOpenLaneOnMap }) {
       tapWatched(lane.watched, from);
     } else if (route === 'map') {
       onShowOnMap({
-        kind: 'event', date: lane.mapDoor.date, eventType: lane.mapDoor.eventType, topicType: lane.type,
+        kind: 'event', date: lane.mapDoor.date, eventType: lane.mapDoor.eventType, topicType: lane.tapType ?? lane.type,
       });
-    } else onOpenLaneOnMap(lane.target, lane.type);
+    } else onOpenLaneOnMap(lane.target, lane.tapType ?? lane.type);
   };
   return {
     tapWatched, tapTopic, tapWarning, laneRoute,

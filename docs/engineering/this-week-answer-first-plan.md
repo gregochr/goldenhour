@@ -87,10 +87,15 @@ lying" would become "Snow"), which the brief reserves for the owner. A Snow lane
 - **The pipeline:** build runs (no rows) → place watched → decorate → split day and night → cap → assign rows. Today rows are assigned
   first, longest span first, which is not the served order. Quiet days, `topicLaneCount` and `laneEntryKey` keep reading the
   **uncapped** list, or a capped topic would reappear in Further ahead.
-- A pure function, `cappedLanes(lanes, columns, openDays)`: takes lanes in served order and shows one only while **every** day it covers
-  has room, so no day exceeds its cap; a hidden run counts in "+N more" on each day it covers. Opening a day shows every
-  lane that covers it. Rows are packed after the cap, watched
-  and topic lanes in one first-fit pass (watched first), so no gap is left under a label. A phone day caps itself alone, with the same function over one column.
+- **Each day caps itself, desktop and phone alike** (amended 2026-12-31 after review: the first rule showed a run only while
+  *every* day it covered had room, so a full Monday also took it off an empty Tuesday, under a bare label). A pure function,
+  `cappedLanes(lanes, columns, openDays)`, takes each day's lanes in served order and shows the first three (two at night);
+  "+N more" counts what that day hides, and opening a day shows all of that day's lanes and changes no other day, so its button
+  never leaves. A run is drawn on the days that show it, one lane per stretch of consecutive days (two where a full day breaks
+  it), each keeping the dotted or faded edge where the run goes on; the PEAK tag only on a stretch holding the peak day, and the
+  spoken name says the detail's day when the stretch does not hold it.
+- **Row order:** multi-day lanes first, then watched, then single-day lanes, first fit, after the cap, so a watched date never
+  pushes a run down leaving a hole under another day's label.
 - State: a `Set` of `date:block` keys in the shell beside `quietOpen`: per day, per session, survives a remount.
 - A folded quiet day's "N topics" chip still counts every lane.
 

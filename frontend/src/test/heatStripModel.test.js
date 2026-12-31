@@ -203,12 +203,12 @@ describe('watchedPlacement', () => {
     const result = watchedPlacement(inputs({ glanceLanes: [elsewhere, topic('other', 'x', ['d2'])] }));
     expect(result.decorations).toEqual(new Map());
     expect(result.added).toEqual([{
-      ...watchedLane({ date: 'd2' }), startCol: 2, endCol: 2, row: 1, dates: ['d2'], tappable: true,
+      ...watchedLane({ date: 'd2' }), startCol: 2, endCol: 2, dates: ['d2'], tappable: true,
     }]);
     expect(result.entryIds).toEqual(['run']);
   });
 
-  it('stacks the lanes of one column in rows, and numbers a second column from one', () => {
+  it('places each lane in its own day\'s column, leaving the row to the layout', () => {
     buildWatchedLanes.mockReturnValue([
       watchedLane({ entryId: 'a', date: 'd1' }),
       watchedLane({ entryId: 'b', date: 'd1' }),
@@ -216,7 +216,7 @@ describe('watchedPlacement', () => {
     ]);
     const result = watchedPlacement(inputs());
     expect(result.added.map((lane) => [lane.entryId, lane.startCol, lane.row])).toEqual([
-      ['a', 1, 1], ['b', 1, 2], ['c', 2, 1],
+      ['a', 1, undefined], ['b', 1, undefined], ['c', 2, undefined],
     ]);
     expect(result.entryIds).toEqual(['a', 'b', 'c']);
   });
@@ -279,7 +279,7 @@ describe('watchedPlacement', () => {
     const result = watchedPlacement(inputs({ glanceLanes: [topic('t1', 'run', ['d2'])] }));
     expect(result.decorations).toEqual(new Map());
     expect(result.added).toEqual([{
-      ...watchedLane({ date: 'd1' }), startCol: 1, endCol: 1, row: 1, dates: ['d1'], tappable: true,
+      ...watchedLane({ date: 'd1' }), startCol: 1, endCol: 1, dates: ['d1'], tappable: true,
     }]);
   });
 });
@@ -637,6 +637,22 @@ describe('laneActions', () => {
   });
 
   describe('tapTopic', () => {
+    const family = { type: 'SNOW_FRESH', tapType: 'SNOW_TOPS', mapDoor: { date: 'd1', eventType: 'SUNSET' }, target: 'w' };
+
+    it('names the tapping member, not the lane\'s first, on the map route', () => {
+      const h = handlers();
+      laneActions(h).tapTopic(family, 'el');
+      expect(h.onShowOnMap).toHaveBeenCalledWith({
+        kind: 'event', date: 'd1', eventType: 'SUNSET', topicType: 'SNOW_TOPS',
+      });
+    });
+
+    it('names the tapping member on the window route too', () => {
+      const h = handlers();
+      laneActions(h).tapTopic({ ...family, mapDoor: null }, 'el');
+      expect(h.onOpenLaneOnMap).toHaveBeenCalledWith('w', 'SNOW_TOPS');
+    });
+
     it('presses a decorated lane through the watched route, with the plan', () => {
       const h = handlers();
       laneActions(h).tapTopic({ watched: { window: { date: 'd1' }, bestSpot: null, date: 'd1' } }, 'el');
