@@ -95,6 +95,8 @@ function Probe() {
 
 function resetMocks() {
   localStorage.clear();
+  // A 45 minute choice made today: the scoped headline exists only under a finite tier.
+  localStorage.setItem('photocast.planReach', JSON.stringify({ reach: '45', reachDay: TODAY }));
   latest.current = null;
   history.length = 0;
   getDailyBriefing.mockReset();

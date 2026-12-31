@@ -13,7 +13,6 @@ import useServedBriefing from '../hooks/useServedBriefing.js';
 import useServedScores, { EMPTY_SCORES } from '../hooks/useServedScores.js';
 import useUpcomingEvents from '../hooks/useUpcomingEvents.js';
 import useWindowCards from '../hooks/useWindowCards.js';
-import { AWAY_TIER_ID } from '../utils/planOrigin.js';
 import { ukDateStr, ukDateStrOffset } from '../utils/mapDates.js';
 import { appNow } from '../utils/rewind.js';
 import { SubRegionStatusProvider } from './SubRegionStatusContext.jsx';
@@ -176,12 +175,7 @@ export function WindowFirstBriefingProvider({
   // run inside the same memo that derives them, or the shell would filter a list the provider had
   // already counted. The role is not handed to it, so P7's rule that no `role` reaches the card
   // subtree is untouched: what the cards receive is a threshold.
-  // The origin supplies the DEFAULT tier rather than selecting one — see `useReachLens` for the two
-  // review findings that rules out (a localStorage write that outlives the in-memory origin, and a
-  // far mark measuring against a number the bar's own reset button contradicts).
-  const reachLens = useReachLens(
-    todayStr, driveLocked, origin ? AWAY_TIER_ID : null,
-  );
+  const reachLens = useReachLens(todayStr, driveLocked);
   // The bar's second axis, and it lives beside the first for the same reason: the cards are built
   // here, so both gates have to run inside the memo that derives them or the shell would filter a
   // list the provider had already counted. It takes no role — the floor is not a PRO control (see
@@ -212,7 +206,7 @@ export function WindowFirstBriefingProvider({
 
   const { windowCards, heatStripCards, paneItems } = useWindowCards({
     briefing, upcomingEvents, travelDayDates, todayStr, tomorrowStr,
-    reach: { map: effectiveReachById, measured: reachMeasured, tier: reachLens.tier, defaultTier: reachLens.defaultTier },
+    reach: { map: effectiveReachById, measured: reachMeasured, tier: reachLens.tier },
     frame: { origin, allowedIds: allowedIdSet, locations, baseLight },
     minRating: ratingLens.minRating,
     reachVerdicts,

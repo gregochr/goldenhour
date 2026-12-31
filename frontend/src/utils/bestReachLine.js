@@ -241,7 +241,7 @@ export function bestReachLine(card, topics, { words = true } = {}) {
   // ⚠️ Tested BEFORE the fall-throughs below: a withheld pool HAS rated spots (the outlier and
   // maybe more), so `empty` is false and `verdictBeyondReach` could otherwise answer, and the card
   // would print "not scored yet" over a pool the guard deliberately declined to name. The title
-  // takes the same reach rule as everywhere: "within reach" only where a drive time exists.
+  // takes the same reach rule as everywhere: "within reach" only where a drive tier acted.
   if (card?.bestReachWithheld === true) return withheldLine(card);
   // A body shaped by the reader's sub-regions (S5b-1): the pool holds only the places inside them, so an empty
   // one is the picks' doing, never "nothing in reach" or "nothing to show", and "not scored yet" is true only of
@@ -347,7 +347,8 @@ function servedBestLine(best, words) {
  * @returns {object} the line
  */
 function withheldLine(card) {
-  const where = card.reachMeasured ? 'within reach is well above every place around it'
+  const acted = Boolean(card.reachMeasured) && card.reachLimitMinutes != null;
+  const where = acted ? 'within reach is well above every place around it'
     : 'here is well above every place around it';
   return {
     rating: null,
@@ -360,7 +361,7 @@ function withheldLine(card) {
     // Begins with the visible label's own word (WCAG 2.5.3). The reason rides here too: the
     // `title` above reaches a pointer only, and "no clear pick" with no why is a dead end for
     // everyone else.
-    spoken: `Best, no clear pick: ${card.reachMeasured
+    spoken: `Best, no clear pick: ${acted
       ? 'the top rating within reach is well above the places around it'
       : 'the top rating here is well above the places around it'}`,
   };

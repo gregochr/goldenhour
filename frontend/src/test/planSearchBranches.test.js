@@ -50,7 +50,7 @@ describe('window rows', () => {
   });
 
   it('shows the reach figure with the caption only when a drive time exists', () => {
-    const windows = [win({ bestReach: { rating: 4 } })];
+    const windows = [win({ bestReach: { rating: 4 }, reachLimitMinutes: 45 })];
     const measured = new Map([[1, { driveMinutes: 30 }]]);
     const unmeasured = new Map([[1, { driveMinutes: null }], [2, null]]);
     expect(rowsOf(buildSearchGroups('', { windows, reachById: measured }), 'windows')[0].figure)
@@ -58,6 +58,9 @@ describe('window rows', () => {
     expect(rowsOf(buildSearchGroups('', { windows, reachById: unmeasured }), 'windows')[0].figure)
       .toEqual({ rating: 4, caption: 'best place' });
     expect(rowsOf(buildSearchGroups('', { windows }), 'windows')[0].figure)
+      .toEqual({ rating: 4, caption: 'best place' });
+    const atAny = [win({ bestReach: { rating: 4 }, reachLimitMinutes: null })];
+    expect(rowsOf(buildSearchGroups('', { windows: atAny, reachById: measured }), 'windows')[0].figure)
       .toEqual({ rating: 4, caption: 'best place' });
   });
 
@@ -67,13 +70,18 @@ describe('window rows', () => {
   });
 
   it('shows "no clear pick" for a withheld pick, worded by whether reach is measured', () => {
-    const windows = [win({ bestReachWithheld: true })];
+    const windows = [win({ bestReachWithheld: true, reachLimitMinutes: 45 })];
     const measured = new Map([[1, { driveMinutes: 30 }]]);
     expect(rowsOf(buildSearchGroups('', { windows, reachById: measured }), 'windows')[0].figure).toEqual({
       value: 'no clear pick', caption: 'in reach',
       reason: ': the top rating within reach is well above the places around it',
     });
     expect(rowsOf(buildSearchGroups('', { windows }), 'windows')[0].figure).toEqual({
+      value: 'no clear pick', caption: null,
+      reason: ': the top rating here is well above the places around it',
+    });
+    const atAny = [win({ bestReachWithheld: true })];
+    expect(rowsOf(buildSearchGroups('', { windows: atAny, reachById: measured }), 'windows')[0].figure).toEqual({
       value: 'no clear pick', caption: null,
       reason: ': the top rating here is well above the places around it',
     });

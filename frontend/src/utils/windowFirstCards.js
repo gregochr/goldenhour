@@ -633,7 +633,7 @@ function cardPick(pick, es) {
 }
 
 /** The lens of a caller that has none: gates nothing and marks nothing. */
-const NO_LENS = Object.freeze({ limitMinutes: null, defaultLimitMinutes: null });
+const NO_LENS = Object.freeze({ limitMinutes: null });
 
 /**
  * Builds the window cards for the rendered event set.
@@ -666,14 +666,12 @@ const NO_LENS = Object.freeze({ limitMinutes: null, defaultLimitMinutes: null })
  *                                a gate (plan §2.5).
  * @param {object} [lens]         the page-wide lens, both axes. {@code limitMinutes} is the active
  *                                reach tier's threshold and {@code minRating} the active floor's,
- *                                each null when that control gates nothing;
- *                                {@code defaultLimitMinutes} is today's derived default and is what
- *                                marks a spot {@code far}. (The tier and floor IDS used to ride
+ *                                each null when that control gates nothing. (The tier and floor IDS used to ride
  *                                along too, because the per-card empty state had to name the
  *                                control it would move and a threshold cannot name a chip. That
  *                                state is page-level since M2 — {@code planConflicts.js} reads the
  *                                ids off the lenses directly — so the thresholds are all this
- *                                needs.) The default gates nothing and marks nothing,
+ *                                needs.) The default gates nothing,
  *                                which is what a caller with no lens should get — never a silent
  *                                gate at some assumed distance. {@code origin} is the frame of
  *                                reference (plan §4.8) — null is home and scopes nothing; a region
@@ -716,7 +714,7 @@ export function buildWindowCards(
  *
  * @param {?object} lens      the page-wide lens (see {@link buildWindowCards})
  * @param {?Map}    reachById per-user drive minutes and distance, keyed by location id
- * @returns {{limitMinutes: ?number, minRating: ?number, origin: ?object, defaultLimitMinutes: ?number,
+ * @returns {{limitMinutes: ?number, minRating: ?number, origin: ?object,
  *            measured: boolean, scopedWindows: ?Map<string, object>, allowedIds: ?Set, picksInScope: boolean}}
  * @internal Exported for tests; callers use buildWindowCards.
  */
@@ -731,7 +729,6 @@ export function readLensContext(lens, reachById) {
     limitMinutes,
     minRating: lens?.minRating ?? null,
     origin: lens?.origin ?? null,
-    defaultLimitMinutes: lens?.defaultLimitMinutes ?? null,
     measured,
     // The server's headline at the active tier, when one is held (reach-scoped-card-plan R2): swaps the verdict
     // word, its mean, the haze confidence, the blanked note, the thin count and the pick for the in-reach ones.
@@ -774,7 +771,7 @@ function hasRatedOwnWood(es, ctx) {
     ...es,
     regions: (es?.regions ?? []).map((region) => ({ ...region, slots: (region.slots ?? []).filter((s) => s.canopy) })),
   };
-  const spots = buildWindowSpots(woods, new Map(), null, ctx.allowedIds);
+  const spots = buildWindowSpots(woods, new Map(), ctx.allowedIds);
   return placesOf(gateSpotsByOrigin(spots, ctx.origin)).some((spot) => spot.rating != null);
 }
 
@@ -886,7 +883,7 @@ function finiteMeanOf(region) {
  * @internal Exported for tests; callers use buildWindowCards.
  */
 export function spotPopulationsOf(es, reachById, ctx) {
-  const windowSpots = buildWindowSpots(es, reachById, ctx.defaultLimitMinutes, ctx.allowedIds);
+  const windowSpots = buildWindowSpots(es, reachById, ctx.allowedIds);
   const allSpots = gateSpotsByOrigin(windowSpots, ctx.origin);
   const reached = gateSpotsByReach(allSpots, ctx.limitMinutes, { measured: ctx.measured });
   return {

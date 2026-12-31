@@ -10,7 +10,9 @@ import { installViewport, resetViewport } from './askViewport.js';
 import {
   briefing, NOW, readyResponse, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
-import { shellContext, stripDescriptor, tonightCard } from './shellContextFixtures.js';
+import {
+  FORTY_FIVE_TIER, reachLensFixture, shellContext, stripDescriptor, tonightCard,
+} from './shellContextFixtures.js';
 
 /**
  * The Plan shell with Ask mounted around it, the way `App.jsx` mounts it (F1b).
@@ -50,6 +52,7 @@ const card = () => ({ ...tonightCard(TODAY), time: '17:41' });
 
 /** What the shell reads from the briefing provider, with the Ask fixtures' briefing in it. */
 export const shellCtx = (overrides = {}) => shellContext({
+  reachLens: reachLensFixture(FORTY_FIVE_TIER),
   briefing: { ...briefing(), hotTopics: [] },
   reachById: new Map([
     [WHITBY, { locationId: WHITBY, driveMinutes: 95, distanceMiles: 60 }],

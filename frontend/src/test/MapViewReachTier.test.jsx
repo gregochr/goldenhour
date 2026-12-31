@@ -3,8 +3,8 @@
  *
  * <p><b>What breaks if these fail:</b> the Map keeps its own tier and shows a word for everywhere beside a filter for
  * 45 minutes (the defect this series exists to end); or the scope segment stops narrowing the tier's regions (the pill
- * names a region the reader has scoped away, or a region with nothing in reach); or an unmeasured reader, who opens on
- * the weekday's 45-minute default, has the whole map emptied by a filter with no drive time to gate on.
+ * names a region the reader has scoped away, or a region with nothing in reach); or an unmeasured reader, with a tier
+ * chosen on This week, has the whole map emptied by a filter with no drive time to gate on.
  */
 import React from 'react';
 import {

@@ -76,14 +76,9 @@ describe('WindowFirstLensBar — the control', () => {
     expect(tiers().map((b) => b.textContent)).toEqual(['45 min', '1h 30min', '2h 30min', 'Any']);
   });
 
-  it('starts on the weekday default with exactly one tier pressed', () => {
-    render(<Lens todayStr={TUESDAY} />);
-    expect(pressed()).toEqual(['45 min']);
-  });
-
-  it('starts on the weekend default at the weekend', () => {
-    render(<Lens todayStr={SATURDAY} />);
-    expect(pressed()).toEqual(['2h 30min']);
+  it.each([['a weekday', TUESDAY], ['a weekend', SATURDAY]])('starts on Any on %s, with exactly one tier pressed', (_, day) => {
+    render(<Lens todayStr={day} />);
+    expect(pressed()).toEqual(['Any']);
   });
 
   it('moves the pressed state when a tier is chosen', () => {
@@ -146,28 +141,20 @@ describe('WindowFirstLensBar — marking a temporary override', () => {
     expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
   });
 
-  it('marks a chosen tier as today only and offers a named way back', () => {
+  it('marks a chosen tier as today only and offers "Back to Any"', () => {
     render(<Lens todayStr={TUESDAY} />);
-    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
+    fireEvent.click(screen.getByRole('button', { name: '45 min' }));
 
     expect(screen.getByTestId('window-first-lens-temporary')).toHaveTextContent('today only');
-    // Named for the tier it returns to, not "Reset": the user has to know what they are going back
-    // to before pressing it.
-    expect(screen.getByRole('button', { name: 'Back to 45 min' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back to Any' })).toBeInTheDocument();
   });
 
-  it('names the weekend default on the reset when the weekend derived it', () => {
-    render(<Lens todayStr={SATURDAY} />);
-    fireEvent.click(screen.getByRole('button', { name: '45 min' }));
-    expect(screen.getByRole('button', { name: 'Back to 2h 30min' })).toBeInTheDocument();
-  });
-
-  it('returns to the default and clears both marks', () => {
+  it('returns to Any and clears both marks', () => {
     render(<Lens todayStr={TUESDAY} />);
     fireEvent.click(screen.getByRole('button', { name: '2h 30min' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back to 45 min' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Any' }));
 
-    expect(pressed()).toEqual(['45 min']);
+    expect(pressed()).toEqual(['Any']);
     expect(screen.queryByTestId('window-first-lens-temporary')).toBeNull();
     expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
   });
@@ -225,15 +212,16 @@ describe('WindowFirstLensBar — the LITE treatment', () => {
   });
 
   it('pins to Any, so the greyed control withholds a tool and never a spot', () => {
-    // "Breadcrumbs not paywalls". A tier a LITE user cannot widen would hide forecast content —
-    // on a weekday, every spot past 45 minutes, with no route to it.
+    // "Breadcrumbs not paywalls". A stored narrower choice would hide forecast content with no route to it.
+    localStorage.setItem(PLAN_REACH_KEY, JSON.stringify({ reach: '45', reachDay: TUESDAY }));
     render(<Lens locked todayStr={TUESDAY} />);
     expect(pressed()).toEqual(['Any']);
   });
 
-  it('claims no override, however far Any sits from today\'s default', () => {
+  it('claims no override, even with a narrower choice stored', () => {
     // "today only" and the reset both mark a choice the user made. A locked user has made none,
     // so a bar that showed them would offer a way back from something they never did.
+    localStorage.setItem(PLAN_REACH_KEY, JSON.stringify({ reach: '45', reachDay: TUESDAY }));
     render(<Lens locked todayStr={TUESDAY} />);
     expect(screen.queryByTestId('window-first-lens-temporary')).toBeNull();
     expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
@@ -518,7 +506,7 @@ describe('WindowFirstLensBar — the phone branch', () => {
     asPhone();
     const { unmount } = render(<Lens />);
     fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
-    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
+    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: '45 min' }));
     const floorsGroup = screen.getByTestId('window-first-lens-rating');
     const pill = screen.getByTestId('window-first-lens-temporary');
     expect(floorsGroup.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -526,7 +514,7 @@ describe('WindowFirstLensBar — the phone branch', () => {
     resetViewport();
 
     render(<Lens />);
-    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
+    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: '45 min' }));
     const desktopFloors = screen.getByTestId('window-first-lens-rating');
     const desktopPill = screen.getByTestId('window-first-lens-temporary');
     expect(desktopFloors.compareDocumentPosition(desktopPill) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();

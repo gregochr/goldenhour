@@ -372,7 +372,7 @@ describe('the hold ends when focus is no longer in the lens', () => {
     render(<Host />);
     // A non-default tier makes the "Back to" reset button appear.
     fireEvent.click(chips()[0]);
-    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getAllByRole('button').at(-1));
+    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getAllByRole('button').at(0));
     const reset = screen.getByTestId('window-first-lens-reset');
     act(() => reset.focus());
     passWeek();

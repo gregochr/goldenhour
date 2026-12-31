@@ -42,7 +42,6 @@ describe('readLensContext', () => {
       limitMinutes: null,
       minRating: null,
       origin: null,
-      defaultLimitMinutes: null,
       measured: false,
       scopedWindows: null,
       allowedIds: null,
@@ -54,12 +53,11 @@ describe('readLensContext', () => {
     const origin = { name: 'Cumbria', baseName: 'Keswick' };
     const allowedIds = new Set([1, 2]);
     const ctx = readLensContext({
-      limitMinutes: 45, minRating: 3, origin, defaultLimitMinutes: 60, reachMeasured: true, allowedIds,
+      limitMinutes: 45, minRating: 3, origin, reachMeasured: true, allowedIds,
     }, null);
     expect(ctx.limitMinutes).toBe(45);
     expect(ctx.minRating).toBe(3);
     expect(ctx.origin).toBe(origin);
-    expect(ctx.defaultLimitMinutes).toBe(60);
     expect(ctx.measured).toBe(true);
     expect(ctx.allowedIds).toBe(allowedIds);
   });
@@ -72,7 +70,6 @@ describe('readLensContext', () => {
       limitMinutes: 45,
       minRating: 3,
       origin,
-      defaultLimitMinutes: 60,
       reachMeasured: true,
       allowedIds,
       reachVerdicts: { 45: [entry] },
@@ -80,7 +77,6 @@ describe('readLensContext', () => {
       limitMinutes: 45,
       minRating: 3,
       origin,
-      defaultLimitMinutes: 60,
       measured: true,
       scopedWindows: new Map([['2026-08-04:SUNSET', entry]]),
       allowedIds,
@@ -224,7 +220,7 @@ describe('spotPopulationsOf', () => {
     [4, { driveMinutes: 30, distanceMiles: 12, driveStatus: 'MEASURED' }],
   ]);
   const ctxOf = (overrides) => ({
-    limitMinutes: null, minRating: null, origin: null, defaultLimitMinutes: null, measured: true, allowedIds: null,
+    limitMinutes: null, minRating: null, origin: null, measured: true, allowedIds: null,
     ...overrides,
   });
   const ids = (spots) => spots.map((s) => s.locationId);
@@ -625,7 +621,7 @@ describe('whole cards through buildWindowCards', () => {
   }
 
   it('builds an unscoped card with no region fields, outsideCount or picksScoped keys at all', () => {
-    const [card] = build({ limitMinutes: null, defaultLimitMinutes: null });
+    const [card] = build({ limitMinutes: null });
     expect(card).toStrictEqual({
       key: '2026-08-04:SUNSET',
       date: '2026-08-04',
@@ -687,7 +683,6 @@ describe('whole cards through buildWindowCards', () => {
     };
     const [card] = build({
       limitMinutes: 45,
-      defaultLimitMinutes: 60,
       reachMeasured: true,
       allowedIds: new Set([1]),
       reachVerdicts: { 45: [entry] },

@@ -21,7 +21,7 @@ const FULL_SLOT = {
 };
 
 const REACH = new Map([[1, {
-  driveMinutes: 90, distanceMiles: 41, driveStatus: 'MEASURED', driveTo: 'Glenridding',
+  driveMinutes: 91, distanceMiles: 41, driveStatus: 'MEASURED', driveTo: 'Glenridding',
 }]]);
 
 const FACTS = [{
@@ -47,7 +47,7 @@ function expectExactly(actual, expected) {
 
 describe('buildWindowSpots — the whole spot', () => {
   it('copies every slot, reach and tide field', () => {
-    const [spot] = buildWindowSpots(summary([FULL_SLOT], FACTS), REACH, 60);
+    const [spot] = buildWindowSpots(summary([FULL_SLOT], FACTS), REACH);
 
     expectExactly(spot, {
       key: '1',
@@ -58,7 +58,7 @@ describe('buildWindowSpots — the whole spot', () => {
       rating: 4,
       neighbourOutlier: true,
       sky: 'CLEAR',
-      driveMinutes: 90,
+      driveMinutes: 91,
       distanceMiles: 41,
       driveStatus: 'MEASURED',
       driveTo: 'Glenridding',
@@ -86,7 +86,7 @@ describe('buildWindowSpots — the whole spot', () => {
   });
 
   it('gives a gated place no star and no outlier mark', () => {
-    const [spot] = buildWindowSpots(summary([FULL_SLOT]), null, null, new Set([2]));
+    const [spot] = buildWindowSpots(summary([FULL_SLOT]), null, new Set([2]));
 
     expectExactly(spot, {
       key: '1',

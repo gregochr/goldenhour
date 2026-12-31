@@ -55,6 +55,9 @@ const descriptorOf = (card) => buildHeatStripCards(
 
 const lineOf = (card) => bestReachLine(descriptorOf(card));
 
+/** A tier that acts but drops nothing here: every drive in REACH is inside it. */
+const WIDE = { limitMinutes: 150 };
+
 const CAW_GAP = slot(1, 'Caw Gap', 4, { neighbourOutlier: true });
 const CAWFIELDS = slot(2, 'Cawfields', 1);
 const STEEL_RIGG = slot(3, 'Steel Rigg', 2);
@@ -156,7 +159,7 @@ describe('bestReach under the guard', () => {
     // Reading `spots` would skip the outlier and find nothing (withheld); the pool names the 3★.
     const card = cardOf(
       [CAW_GAP, slot(2, 'Hotbank', 3)], REACH,
-      { limitMinutes: null, defaultLimitMinutes: 45, floorId: '4', minRating: 4 },
+      { limitMinutes: null, floorId: '4', minRating: 4 },
     );
     expect(card.spots.map((s) => s.locationName)).toEqual(['Caw Gap']);
     expect(card.bestReach.locationName).toBe('Hotbank');
@@ -167,7 +170,7 @@ describe('bestReach under the guard', () => {
     const far = new Map([[1, { driveMinutes: 90, distanceMiles: 60 }], ...[...REACH].slice(1)]);
     const card = cardOf(
       [CAW_GAP, slot(2, 'Hotbank', 3)], far,
-      { limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45' },
+      { limitMinutes: 45, tierId: '45' },
     );
     expect(card.pool.map((s) => s.locationName)).toEqual(['Hotbank']);
     expect(card.bestReach.locationName).toBe('Hotbank');
@@ -183,7 +186,7 @@ describe('bestReachOf, direct', () => {
 });
 
 describe('the "no clear pick" line', () => {
-  const withheld = (reachById) => cardOf([CAW_GAP, CAWFIELDS, STEEL_RIGG], reachById);
+  const withheld = (reachById, lens = null) => cardOf([CAW_GAP, CAWFIELDS, STEEL_RIGG], reachById, lens);
 
   it('prints "no clear pick", muted, never "not scored yet"', () => {
     const line = lineOf(withheld());
@@ -199,8 +202,10 @@ describe('the "no clear pick" line', () => {
   });
 
   it('speaks the reason too, with the reach rule', () => {
-    expect(lineOf(withheld()).spoken)
+    expect(lineOf(withheld(REACH, WIDE)).spoken)
       .toBe('Best, no clear pick: the top rating within reach is well above the places around it');
+    expect(lineOf(withheld(REACH)).spoken)
+      .toBe('Best, no clear pick: the top rating here is well above the places around it');
     const unmeasured = lineOf(withheld(new Map())).spoken;
     expect(unmeasured)
       .toBe('Best, no clear pick: the top rating here is well above the places around it');
@@ -208,8 +213,10 @@ describe('the "no clear pick" line', () => {
   });
 
   it('says "within reach" in the title only with a measured drive', () => {
-    expect(lineOf(withheld()).title)
+    expect(lineOf(withheld(REACH, WIDE)).title)
       .toBe('The highest rating within reach is well above every place around it, so none is named.');
+    expect(lineOf(withheld(REACH)).title)
+      .toBe('The highest rating here is well above every place around it, so none is named.');
     const unmeasured = lineOf(withheld(new Map()));
     expect(unmeasured.title)
       .toBe('The highest rating here is well above every place around it, so none is named.');
@@ -263,13 +270,15 @@ describe('the search figure', () => {
   })[0].rows[0].figure;
 
   it('prints "no clear pick" for a withheld window, captioned only with a measured drive', () => {
-    const desc = descriptorOf(cardOf([CAW_GAP, CAWFIELDS, STEEL_RIGG]));
+    const desc = descriptorOf(cardOf([CAW_GAP, CAWFIELDS, STEEL_RIGG], REACH, WIDE));
     expect(figureOf(desc, REACH)).toMatchObject({ value: 'no clear pick', caption: 'in reach' });
+    const atAny = descriptorOf(cardOf([CAW_GAP, CAWFIELDS, STEEL_RIGG]));
+    expect(figureOf(atAny, REACH)).toMatchObject({ value: 'no clear pick', caption: null });
     expect(figureOf(desc, new Map())).toMatchObject({ value: 'no clear pick', caption: null });
   });
 
   it('carries the reason as spoken text, with the reach rule', () => {
-    const desc = descriptorOf(cardOf([CAW_GAP, CAWFIELDS, STEEL_RIGG]));
+    const desc = descriptorOf(cardOf([CAW_GAP, CAWFIELDS, STEEL_RIGG], REACH, WIDE));
     expect(figureOf(desc, REACH).reason)
       .toBe(': the top rating within reach is well above the places around it');
     const unmeasured = figureOf(desc, new Map()).reason;

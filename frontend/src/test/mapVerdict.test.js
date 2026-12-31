@@ -794,7 +794,7 @@ describe('agreement with the Plan tab at every drive tier, both origins (reach-s
   function card(limitMinutes, reachVerdicts, origin = null) {
     const [built] = buildWindowCards(
       [{ date: DATE, targetType: SUNSET }], served, DATE, '2026-09-07', new Set(), REACH,
-      { limitMinutes, defaultLimitMinutes: 45, reachMeasured: true, reachVerdicts, origin },
+      { limitMinutes, reachMeasured: true, reachVerdicts, origin },
     );
     return built;
   }

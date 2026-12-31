@@ -5,16 +5,18 @@ import { vi } from 'vitest';
  * and fresh functions only: no {@code vi.mock} here, so a suite's own mocks are the only ones in force.
  */
 
-const WEEKDAY_TIER = { id: '45', label: '45 min', limitMinutes: 45 };
+const ANY_TIER = { id: 'any', label: 'Any', limitMinutes: null };
 
-/** The reach lens as {@code useReachLens} shapes it, on the 45-minute weekday default unless given another tier. */
-export const reachLensFixture = (tier = WEEKDAY_TIER) => ({
+/** A narrowed choice, for the suites whose behaviour under test needs a finite drive tier. */
+export const FORTY_FIVE_TIER = { id: '45', label: '45 min', limitMinutes: 45 };
+
+/** The reach lens as {@code useReachLens} shapes it, at Any unless given another tier. */
+export const reachLensFixture = (tier = ANY_TIER) => ({
   tier: { ...tier },
   tierId: tier.id,
-  defaultTier: { ...tier },
-  defaultTierId: tier.id,
-  weekend: false,
-  overridden: false,
+  defaultTier: { ...ANY_TIER },
+  defaultTierId: ANY_TIER.id,
+  overridden: tier.limitMinutes != null,
   locked: false,
   selectTier: vi.fn(),
   resetToDefault: vi.fn(),

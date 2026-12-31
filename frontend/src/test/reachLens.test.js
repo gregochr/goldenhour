@@ -3,12 +3,8 @@ import {
   ANY_TIER_ID,
   PLAN_REACH_KEY,
   REACH_TIERS,
-  WEEKDAY_TIER_ID,
-  WEEKEND_TIER_ID,
-  defaultTierIdFor,
   gateSpotsByReach,
   isFarSpot,
-  isWeekend,
   readStoredTierId,
   spotPassesReach,
   tierById,
@@ -16,11 +12,7 @@ import {
 } from '../utils/reachLens.js';
 import { formatDriveDurationCompact } from '../utils/briefingDisplay.js';
 
-/** 2026-08-04 is a Tuesday; 2026-08-08 a Saturday; 2026-08-09 a Sunday; 2026-08-07 a Friday. */
 const TUESDAY = '2026-08-04';
-const FRIDAY = '2026-08-07';
-const SATURDAY = '2026-08-08';
-const SUNDAY = '2026-08-09';
 
 const spot = (driveMinutes, name = 'Bamburgh') => ({ locationName: name, driveMinutes });
 
@@ -60,41 +52,6 @@ describe('reachLens — the tiers', () => {
     // The read path leans on this to reject a value stored by a future build the user rolled back.
     expect(tierById('999')).toBeNull();
     expect(tierById(undefined)).toBeNull();
-  });
-});
-
-describe('reachLens — the day-derived default', () => {
-  it('reads Saturday and Sunday as the weekend', () => {
-    expect(isWeekend(SATURDAY)).toBe(true);
-    expect(isWeekend(SUNDAY)).toBe(true);
-  });
-
-  it('reads Friday and Tuesday as weekdays', () => {
-    // Friday is deliberately not the weekend: the bar is one control over windows spanning four
-    // days, so a Friday-evening judgement could not be expressed by a single default.
-    expect(isWeekend(FRIDAY)).toBe(false);
-    expect(isWeekend(TUESDAY)).toBe(false);
-  });
-
-  it('treats an unparseable date as a weekday, never as a weekend', () => {
-    // An unparseable string is not evidence of a weekend, and the weekday tier is the tighter of
-    // the two — the direction that cannot over-claim how far someone said they would drive.
-    expect(isWeekend('not-a-date')).toBe(false);
-    expect(defaultTierIdFor('not-a-date')).toBe(WEEKDAY_TIER_ID);
-  });
-
-  it('defaults a weekday to 45 min and a weekend to 2h 30min', () => {
-    expect(defaultTierIdFor(TUESDAY)).toBe(WEEKDAY_TIER_ID);
-    expect(tierById(defaultTierIdFor(TUESDAY)).label).toBe('45 min');
-    expect(defaultTierIdFor(SATURDAY)).toBe(WEEKEND_TIER_ID);
-    expect(tierById(defaultTierIdFor(SATURDAY)).label).toBe('2h 30min');
-  });
-
-  it('reads the day at noon UTC, so no timezone can move it', () => {
-    // A midnight read would put a UTC-negative host on the previous day and hand a Saturday user
-    // the weekday default. Noon has twelve hours of slack in both directions.
-    expect(isWeekend(SATURDAY)).toBe(true);
-    expect(isWeekend('2026-08-10')).toBe(false); // the Monday immediately after
   });
 });
 
@@ -190,23 +147,16 @@ describe('reachLens — persistence', () => {
 });
 
 describe('reachLens — the far mark', () => {
-  it('marks a drive beyond the default and not one exactly on it', () => {
-    // The boundary is the same one `gateSpotsByReach` uses, and inclusively: a 45-minute drive is
-    // within "45 min", so it is not far either.
-    expect(isFarSpot(44, 45)).toBe(false);
-    expect(isFarSpot(45, 45)).toBe(false);
-    expect(isFarSpot(46, 45)).toBe(true);
+  it('marks a drive over 90 minutes and not one exactly on it', () => {
+    expect(isFarSpot(89)).toBe(false);
+    expect(isFarSpot(90)).toBe(false);
+    expect(isFarSpot(91)).toBe(true);
   });
 
   it('marks nothing when the drive time is unknown', () => {
-    // Plan §2.5 rule 1: an absent drive time is unknown, never out of reach. This is the normal
-    // first-run state, and marking it far would assert a distance nobody measured.
-    expect(isFarSpot(null, 45)).toBe(false);
-    expect(isFarSpot(undefined, 45)).toBe(false);
-  });
-
-  it('marks nothing when there is no default to measure against', () => {
-    expect(isFarSpot(500, null)).toBe(false);
+    // Plan §2.5 rule 1: an absent drive time is unknown, never out of reach.
+    expect(isFarSpot(null)).toBe(false);
+    expect(isFarSpot(undefined)).toBe(false);
   });
 });
 

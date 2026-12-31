@@ -585,32 +585,32 @@ describe('buildWindowCards', () => {
     );
 
     it('drops a spot beyond the tier and keeps the one exactly on it', () => {
-      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: 41, defaultLimitMinutes: 45 });
+      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: 41 });
       expect(card.spots.map((s) => s.locationName)).toEqual(['Blyth Beach', 'Simonside']);
     });
 
     it('states how many the lens chose from, so the strip can say "N of M"', () => {
-      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: 45, defaultLimitMinutes: 45 });
+      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: 45 });
       expect(card.spots).toHaveLength(2);
       expect(card.reachTotal).toBe(3);
     });
 
     it('gates nothing under Any, and the two counts are then equal', () => {
-      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: null, defaultLimitMinutes: 45 });
+      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: null });
       expect(card.spots).toHaveLength(3);
       expect(card.reachTotal).toBe(3);
     });
 
     it('carries the ungated set for the drill-down, which owns a reach control of its own', () => {
       // Handing the sheet the gated list would give it a widening control with nothing to reveal.
-      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: 41, defaultLimitMinutes: 45 });
+      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: 41 });
       expect(card.spots.map((s) => s.locationName)).toEqual(['Blyth Beach', 'Simonside']);
       expect(card.allSpots.map((s) => s.locationName))
         .toEqual(['Sycamore Gap', 'Blyth Beach', 'Simonside']);
     });
 
     it('counts the same array it carries, so the two can never describe different populations', () => {
-      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: 41, defaultLimitMinutes: 45 });
+      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: 41 });
       expect(card.reachTotal).toBe(card.allSpots.length);
     });
 
@@ -623,12 +623,17 @@ describe('buildWindowCards', () => {
     it('passes a spot with no drive time through every tier', () => {
       // Plan §2.5 rule 1, at the level the card is built: this is the first-run user's whole
       // experience of the control, and a gate here would empty their page.
-      const [card] = buildWithLens(THREE_SPOTS, new Map(), { limitMinutes: 45, defaultLimitMinutes: 45 });
+      const [card] = buildWithLens(THREE_SPOTS, new Map(), { limitMinutes: 45 });
       expect(card.spots).toHaveLength(3);
     });
 
-    it('marks the spots beyond today\'s default, and only those', () => {
-      const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: null, defaultLimitMinutes: 45 });
+    it('marks the spots over 90 minutes under Any, and only those', () => {
+      const reach = new Map([
+        [1, { driveMinutes: 89, distanceMiles: 10 }],
+        [2, { driveMinutes: 90, distanceMiles: 19 }],
+        [3, { driveMinutes: 91, distanceMiles: 47 }],
+      ]);
+      const [card] = buildWithLens(THREE_SPOTS, reach, { limitMinutes: null });
       expect(card.spots.filter((s) => s.far).map((s) => s.locationName)).toEqual(['Sycamore Gap']);
     });
 
@@ -646,7 +651,7 @@ describe('buildWindowCards', () => {
         // 4★ floor, 45-minute tier. `spots` keeps one; the pool keeps both the tier allowed,
         // including the 3★ the floor removed.
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: '4', minRating: 4,
+          limitMinutes: 45, tierId: '45', floorId: '4', minRating: 4,
         });
         expect(card.spots.map((s) => s.locationName)).toEqual(['Blyth Beach']);
         expect(card.pool.map((s) => s.locationName)).toEqual(['Blyth Beach', 'Simonside']);
@@ -656,7 +661,7 @@ describe('buildWindowCards', () => {
         // The other half of the same rule: the histogram counts places to go, and a spot outside
         // the tier is not one. Sycamore Gap at 66 minutes is beyond a 45-minute tier.
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: 'any', minRating: null,
+          limitMinutes: 45, tierId: '45', floorId: 'any', minRating: null,
         });
         expect(card.pool.map((s) => s.locationName)).toEqual(['Blyth Beach', 'Simonside']);
       });
@@ -669,7 +674,7 @@ describe('buildWindowCards', () => {
           { locationId: 4, locationName: 'Allen Banks', claudeRating: 5, canopy: true },
         ]);
         const [card] = buildWithLens(withWood, REACH, {
-          limitMinutes: null, defaultLimitMinutes: 45,
+          limitMinutes: null, 
         });
         expect(card.pool.map((s) => s.locationName)).not.toContain('Allen Banks');
       });
@@ -679,7 +684,7 @@ describe('buildWindowCards', () => {
         // descending, then drive. Nothing here re-ranks, so the head is `pool[0]` by construction
         // and the assertion is that identity.
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: null, defaultLimitMinutes: 45,
+          limitMinutes: null, 
         });
         expect(card.bestReach).toBe(card.pool[0]);
         expect(card.bestReach.locationName).toBe('Sycamore Gap');
@@ -690,7 +695,7 @@ describe('buildWindowCards', () => {
           { locationId: 3, locationName: 'Sycamore Gap', claudeRating: 5, canopy: false },
           { locationId: 1, locationName: 'Simonside', claudeRating: 5, canopy: false },
         ];
-        const [card] = buildWithLens(tie, REACH, { limitMinutes: null, defaultLimitMinutes: 45 });
+        const [card] = buildWithLens(tie, REACH, { limitMinutes: null });
         expect(card.bestReach.locationName).toBe('Simonside');
       });
 
@@ -698,7 +703,7 @@ describe('buildWindowCards', () => {
         // What makes the line "the best you could actually reach" rather than "the best there is":
         // the window's own `bestRating` is untouched, and this follows the lens.
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45',
+          limitMinutes: 45, tierId: '45',
         });
         expect(card.bestReach.locationName).toBe('Blyth Beach');
       });
@@ -712,14 +717,14 @@ describe('buildWindowCards', () => {
           { locationId: 1, locationName: 'Simonside', claudeRating: null, canopy: false },
           { locationId: 2, locationName: 'Blyth Beach', claudeRating: null, canopy: false },
         ];
-        const [card] = buildWithLens(unrated, REACH, { limitMinutes: null, defaultLimitMinutes: 45 });
+        const [card] = buildWithLens(unrated, REACH, { limitMinutes: null });
         expect(card.pool).toHaveLength(2);
         expect(card.bestReach).toBeNull();
       });
 
       it('has no head when the pool is empty', () => {
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 5, defaultLimitMinutes: 45, tierId: '45',
+          limitMinutes: 5, tierId: '45',
         });
         expect(card.pool).toEqual([]);
         expect(card.bestReach).toBeNull();
@@ -730,7 +735,7 @@ describe('buildWindowCards', () => {
           { locationId: 1, locationName: 'Simonside', claudeRating: null, canopy: false },
           { locationId: 2, locationName: 'Blyth Beach', claudeRating: 4, canopy: false },
         ];
-        const [card] = buildWithLens(mixed, REACH, { limitMinutes: null, defaultLimitMinutes: 45 });
+        const [card] = buildWithLens(mixed, REACH, { limitMinutes: null });
         expect(card.bestReach.locationName).toBe('Blyth Beach');
       });
 
@@ -749,7 +754,6 @@ describe('buildWindowCards', () => {
           TODAY, TOMORROW, new Set(), REACH,
           {
             limitMinutes: null,
-            defaultLimitMinutes: 45,
             origin: { name: 'The Lake District', baseName: 'Keswick' },
           },
         );
@@ -761,7 +765,7 @@ describe('buildWindowCards', () => {
     describe('the rating floor beside it', () => {
       it('drops a spot below the floor and keeps the one exactly on it', () => {
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: null, defaultLimitMinutes: 45, tierId: 'any', floorId: '4', minRating: 4,
+          limitMinutes: null, tierId: 'any', floorId: '4', minRating: 4,
         });
         expect(card.spots.map((s) => s.locationName)).toEqual(['Sycamore Gap', 'Blyth Beach']);
       });
@@ -769,7 +773,7 @@ describe('buildWindowCards', () => {
       it('runs AFTER reach, and keeps the pool it chose from', () => {
         // `pool` is what reach left, and `spots` is what the floor kept of it: the floor runs second.
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: '4', minRating: 4,
+          limitMinutes: 45, tierId: '45', floorId: '4', minRating: 4,
         });
 
         expect(card.reachTotal).toBe(3);
@@ -781,7 +785,7 @@ describe('buildWindowCards', () => {
         // The same defensive default reach takes: a caller that supplies no floor must get an
         // ungated page, never a silent one at some assumed rating.
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: null, defaultLimitMinutes: 45,
+          limitMinutes: null, 
         });
         expect(card.spots).toHaveLength(3);
         expect(card.pool).toHaveLength(3);
@@ -790,7 +794,7 @@ describe('buildWindowCards', () => {
       it('drops an unrated spot, which the reach gate would have passed', () => {
         const unrated = [{ locationId: 1, locationName: 'Simonside', claudeRating: null, canopy: false }];
         const [card] = buildWithLens(unrated, REACH, {
-          limitMinutes: null, defaultLimitMinutes: 45, tierId: 'any', floorId: '3', minRating: 3,
+          limitMinutes: null, tierId: 'any', floorId: '3', minRating: 3,
         });
         expect(card.spots).toHaveLength(0);
       });
@@ -812,7 +816,7 @@ describe('buildWindowCards', () => {
             window: { verdict: 'WORTH_IT', badges: [], bestRating: 3 },
           }])],
           TODAY, TOMORROW, new Set(), REACH,
-          { limitMinutes: null, defaultLimitMinutes: 45, tierId: 'any', floorId: '4', minRating: 4 },
+          { limitMinutes: null, tierId: 'any', floorId: '4', minRating: 4 },
         );
 
         expect(card.spots).toHaveLength(0);
@@ -828,7 +832,7 @@ describe('buildWindowCards', () => {
         const empty = buildWithLens(
           [{ locationId: 1, locationName: 'Simonside', claudeRating: 2, canopy: false }],
           REACH,
-          { limitMinutes: null, defaultLimitMinutes: 45, tierId: 'any', floorId: '4', minRating: 4 },
+          { limitMinutes: null, tierId: 'any', floorId: '4', minRating: 4 },
         )[0];
 
         expect(empty.spots).toEqual([]);
@@ -1053,7 +1057,7 @@ describe('buildWindowCards — the window\'s leading region', () => {
           window: { verdict: 'WORTH_IT', badges: [] },
         }])],
         TODAY, TOMORROW, new Set(), undefined,
-        { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 3, name: 'Elsewhere' } },
+        { limitMinutes: null, origin: { id: 3, name: 'Elsewhere' } },
       );
       expect(cards[0].hotRegionName).toBe('Elsewhere');
     });
@@ -1104,7 +1108,7 @@ describe('buildWindowCards — the window\'s leading region', () => {
           window: { verdict: 'WORTH_IT', badges: [] },
         }])],
         TODAY, TOMORROW, new Set(), undefined,
-        { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 3, name: 'Elsewhere' } },
+        { limitMinutes: null, origin: { id: 3, name: 'Elsewhere' } },
       )[0];
 
       expect(away({ sampleSufficient: false }).verdictMean).toBeNull();
@@ -1185,7 +1189,7 @@ describe('buildWindowCards — the window\'s leading region', () => {
           window: { verdict: 'AWAITING', badges: [], coverageReason: 'NOT_ATTEMPTED' },
         }])],
         TODAY, TOMORROW, new Set(), undefined,
-        { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 3, name: 'Rated' } },
+        { limitMinutes: null, origin: { id: 3, name: 'Rated' } },
       );
       expect(card.blankedReason).toBeNull();
     });
@@ -1203,7 +1207,7 @@ describe('buildWindowCards — the window\'s leading region', () => {
           window: { verdict: 'AWAITING', badges: [], coverageReason: 'NOT_ATTEMPTED' },
         }])],
         TODAY, TOMORROW, new Set(), undefined,
-        { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 3, name: 'Blank' } },
+        { limitMinutes: null, origin: { id: 3, name: 'Blank' } },
       );
       expect(card.blankedReason).toBe('FAILED');
     });
@@ -1291,7 +1295,7 @@ describe('buildWindowCards — the window\'s leading region', () => {
           window: { verdict: 'STAND_DOWN', badges: [] },
         }])],
         TODAY, TOMORROW, new Set(), undefined,
-        { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 3, name: originName } },
+        { limitMinutes: null, origin: { id: 3, name: originName } },
       )[0];
 
       expect(away('Blank').blankedReason).toBe('STOOD_DOWN');
@@ -1354,7 +1358,7 @@ describe('buildWindowCards — the window\'s leading region', () => {
           window: { verdict: 'WORTH_IT', badges: [] },
         }])],
         TODAY, TOMORROW, new Set(), undefined,
-        { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 3, name: 'Elsewhere' } },
+        { limitMinutes: null, origin: { id: 3, name: 'Elsewhere' } },
       )[0];
 
       // The word is the SCOPED region's, never the roster's "Worth it".
@@ -1578,18 +1582,18 @@ describe('buildWindowCards — the origin\'s scope', () => {
   );
 
   it('keeps both regions at home', () => {
-    const [card] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 150 });
+    const [card] = buildScoped({ limitMinutes: null });
     expect(card.spots.map((s) => s.locationName).sort())
       .toEqual(['Bamburgh Beach', 'Derwentwater']);
   });
 
   it('narrows every window to the origin\'s own region', () => {
-    const [card] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 90, origin: ORIGIN });
+    const [card] = buildScoped({ limitMinutes: null, origin: ORIGIN });
     expect(card.spots.map((s) => s.locationName)).toEqual(['Derwentwater']);
   });
 
   it('⚠️ makes the card\'s own counts counts of the SCOPE, not of the roster', () => {
-    const [card] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 90, origin: ORIGIN });
+    const [card] = buildScoped({ limitMinutes: null, origin: ORIGIN });
     expect(card.reachTotal).toBe(1);
     expect(card.pool).toHaveLength(1);
     expect(card.allSpots.map((s) => s.locationName)).toEqual(['Derwentwater']);
@@ -1600,7 +1604,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
     // Derwentwater alone survives; the point of this test is the other order — with the scope on
     // the LAKES and a reach that admits both, the roster's other region is gone because of the
     // scope, and the empty-state machinery must not blame the lens for it.
-    const [card] = buildScoped({ limitMinutes: 45, defaultLimitMinutes: 45, origin: ORIGIN });
+    const [card] = buildScoped({ limitMinutes: 45, origin: ORIGIN });
     expect(card.spots.map((s) => s.locationName)).toEqual(['Derwentwater']);
     // The scope removed the other region BEFORE either gate, so what is left is the lens's own
     // choice within the Lakes rather than a window the lens emptied.
@@ -1613,7 +1617,6 @@ describe('buildWindowCards — the origin\'s scope', () => {
     // whose region holds nothing in this window scopes every gate to nothing.
     const [card] = buildScoped({
       limitMinutes: null,
-      defaultLimitMinutes: 90,
       origin: { id: 9, name: 'Peak District', baseName: 'Bakewell' },
     });
     expect(card.spots).toEqual([]);
@@ -1645,7 +1648,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
     }])];
     const [card] = buildWindowCards(
       events([TODAY, 'SUNSET']), days, TODAY, TOMORROW, new Set(), REACH,
-      { limitMinutes: null, defaultLimitMinutes: 90, origin: ORIGIN },
+      { limitMinutes: null, origin: ORIGIN },
     );
 
     expect(card.hotRegionName).toBeNull();
@@ -1656,8 +1659,8 @@ describe('buildWindowCards — the origin\'s scope', () => {
     // region the reader has scoped out — `best spot 5★` over a strip whose best card is 4★, and a
     // `Worth it` badge for somewhere else — so every one of these switches to the served
     // `BriefingRegion` record for the origin's own region.
-    const [home] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 150 });
-    const [away] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 90, origin: ORIGIN });
+    const [home] = buildScoped({ limitMinutes: null });
+    const [away] = buildScoped({ limitMinutes: null, origin: ORIGIN });
 
     expect(home.verdict).toBe('WORTH_IT');
     expect(home.bestRating).toBe(5);
@@ -1684,7 +1687,6 @@ describe('buildWindowCards — the origin\'s scope', () => {
     // region (the class comment's "honest" fallback). `hotRegionName` follows the same rule.
     const [card] = buildScoped({
       limitMinutes: null,
-      defaultLimitMinutes: 90,
       origin: { id: 9, name: 'Peak District', baseName: 'Bakewell' },
     });
     expect(card.movement).toEqual({ regionName: 'Northumberland', delta: 0.6 });
@@ -1696,7 +1698,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
     // asserts against a record whose served mean (3.2) NO client-side aggregation over one 4★ spot
     // could produce. A max or a mean over `card.spots` would answer 4, which is the aggregation
     // class Phase 3 of the verdict consolidation moved server-side.
-    const [away] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 90, origin: ORIGIN });
+    const [away] = buildScoped({ limitMinutes: null, origin: ORIGIN });
     expect(away.spots.map((s) => s.rating)).toEqual([4]);
     expect(away.verdictMean).toBe(3.2);
   });
@@ -1705,8 +1707,8 @@ describe('buildWindowCards — the origin\'s scope', () => {
     // The badge opens a dialog naming that region, and the strip folds `pick.kind === 'best'`
     // straight into its BEST BET flag — so an out-of-scope pick recommends somewhere the reader
     // has just said they are not.
-    const [home] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 150 });
-    const [away] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 90, origin: ORIGIN });
+    const [home] = buildScoped({ limitMinutes: null });
+    const [away] = buildScoped({ limitMinutes: null, origin: ORIGIN });
     expect(home.pick).toMatchObject({ kind: 'best', regionName: 'Northumberland' });
     expect(away.pick).toBeNull();
   });
@@ -1714,7 +1716,6 @@ describe('buildWindowCards — the origin\'s scope', () => {
   it('keeps a pick that names the origin\'s own region', () => {
     const [away] = buildScoped({
       limitMinutes: null,
-      defaultLimitMinutes: 90,
       origin: { id: 8, name: 'Northumberland', baseName: 'Alnwick' },
     });
     expect(away.pick).toMatchObject({ kind: 'best', regionName: 'Northumberland' });
@@ -1723,7 +1724,6 @@ describe('buildWindowCards — the origin\'s scope', () => {
   it('falls back to the window\'s own figures for a scoped region the payload never named', () => {
     const [away] = buildScoped({
       limitMinutes: null,
-      defaultLimitMinutes: 90,
       origin: { id: 9, name: 'Peak District', baseName: 'Bakewell' },
     });
     // No served record for that region at all → the card falls back to the window's own figures,
@@ -1790,15 +1790,15 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
   );
 
   it('carries the active tier\'s minutes, and null under Any', () => {
-    expect(buildWith(REACH, { limitMinutes: 45, defaultLimitMinutes: 45 }).reachLimitMinutes).toBe(45);
-    expect(buildWith(REACH, { limitMinutes: null, defaultLimitMinutes: 45 }).reachLimitMinutes).toBeNull();
+    expect(buildWith(REACH, { limitMinutes: 45 }).reachLimitMinutes).toBe(45);
+    expect(buildWith(REACH, { limitMinutes: null }).reachLimitMinutes).toBeNull();
     // No lens at all is "Any" too.
     expect(buildWindowCards(events([TODAY, 'SUNSET']), days, TODAY, TOMORROW, new Set(), REACH)[0]
       .reachLimitMinutes).toBeNull();
   });
 
   it('names the verdict\'s region and the tier when the tier gated out every rated spot', () => {
-    const card = buildWith(REACH, { limitMinutes: 45, defaultLimitMinutes: 45 });
+    const card = buildWith(REACH, { limitMinutes: 45 });
 
     // The state exactly: a non-empty pool, nothing rated in it, a rated verdict behind the word.
     expect(card.pool.map((s) => s.locationName)).toEqual(['Nearby Wood']);
@@ -1819,9 +1819,9 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
       [2, { driveMinutes: rated, distanceMiles: 50 }],
       [3, { driveMinutes: rated + 10, distanceMiles: 55 }],
     ]);
-    expect(lineOf(buildWith(reachPast(100), { limitMinutes: 90, defaultLimitMinutes: 90 })).value)
+    expect(lineOf(buildWith(reachPast(100), { limitMinutes: 90 })).value)
       .toBe(`Nearest: ${REGION}, beyond 1h 30min`);
-    expect(lineOf(buildWith(reachPast(170), { limitMinutes: 150, defaultLimitMinutes: 150 })).value)
+    expect(lineOf(buildWith(reachPast(170), { limitMinutes: 150 })).value)
       .toBe(`Nearest: ${REGION}, beyond 2h 30min`);
   });
 
@@ -1829,7 +1829,7 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
     // An unknown drive passes every tier (plan §2.5), so with no drive time anywhere the pool IS
     // allSpots, a window with a rated verdict has rated spots in it, and the line must not render
     // even though a tier is nominally active.
-    const card = buildWith(new Map(), { limitMinutes: 45, defaultLimitMinutes: 45 });
+    const card = buildWith(new Map(), { limitMinutes: 45 });
 
     expect(card.reachMeasured).toBe(false);
     expect(card.reachLimitMinutes).toBe(45);
@@ -1841,7 +1841,7 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
   });
 
   it('cannot arise under Any: the pool is allSpots, so the rated spots are in it', () => {
-    const card = buildWith(REACH, { limitMinutes: null, defaultLimitMinutes: 45 });
+    const card = buildWith(REACH, { limitMinutes: null });
 
     expect(card.reachMeasured).toBe(true);
     expect(card.pool).toBe(card.allSpots);
@@ -1864,7 +1864,7 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
     }])];
     const card = buildWindowCards(
       events([TODAY, 'SUNSET']), unrated, TODAY, TOMORROW, new Set(), REACH,
-      { limitMinutes: 45, defaultLimitMinutes: 45 },
+      { limitMinutes: 45 },
     )[0];
 
     expect(card.verdictMean).toBeNull();
@@ -1872,7 +1872,7 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
   });
 
   it('keeps "nothing in reach" when the tier emptied the pool (a different, already-true sentence)', () => {
-    const card = buildWith(REACH, { limitMinutes: 5, defaultLimitMinutes: 45 });
+    const card = buildWith(REACH, { limitMinutes: 5 });
 
     expect(card.pool).toHaveLength(0);
     expect(lineOf(card)).toMatchObject({ label: 'Best', value: 'nothing in reach' });
@@ -1882,7 +1882,7 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
     // Away, the page is about the ORIGIN's region; its mean is the word and the pool is that
     // region's spots gated by reach from the region base — "beyond 45 min" is still true.
     const card = buildWith(
-      REACH, { limitMinutes: 45, defaultLimitMinutes: 45 }, { id: 3, name: REGION },
+      REACH, { limitMinutes: 45 }, { id: 3, name: REGION },
     );
 
     expect(card.away).toBeUndefined();
@@ -1919,7 +1919,7 @@ describe('buildWindowCards — the served worth-it count (R3)', () => {
 
   it('reads the reach tier\'s figures when the tier supplies the verdict', () => {
     expect(counts(build({
-      limitMinutes: 45, defaultLimitMinutes: 90, reachMeasured: true, reachVerdicts: { 45: [tier] },
+      limitMinutes: 45, reachMeasured: true, reachVerdicts: { 45: [tier] },
     }))).toEqual([8, 20, 'Northumberland']);
   });
 

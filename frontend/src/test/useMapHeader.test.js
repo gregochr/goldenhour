@@ -43,6 +43,14 @@ describe('useMapHeader', () => {
     expect([best.within, best.spoken.endsWith(', within 45 min')]).toEqual(['45 min', true]);
   });
 
+  it('publishes no reach clause under Any, shown or spoken', () => {
+    const cards = new Map([[windowKey(DATE, 'SUNSET'), { ...CARDS.values().next().value, reachLimitMinutes: null }]]);
+    const { props } = mount({ windowCardsByKey: cards });
+    const { best } = props.mapScreen.publishHeader.mock.calls.at(-1)[0];
+    expect(best.within).toBeNull();
+    expect(best.spoken).not.toContain('within');
+  });
+
   it('publishes no best fact without one', () => {
     const { props } = mount({ windowCardsByKey: new Map() });
     expect(props.mapScreen.publishHeader.mock.calls.at(-1)[0].best).toBeNull();

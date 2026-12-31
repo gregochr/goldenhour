@@ -39,16 +39,6 @@ import { DRIVE_UNROUTABLE } from './reachLens.js';
  */
 
 /**
- * The reach tier an origin move selects — the design's "reach auto-drops to 1h 30".
- *
- * <p>An away base is somewhere you are staying, so the drives are short and the honest default is
- * tighter than the one derived for a day trip from home. It is a tier <em>id</em> rather than a
- * threshold because that is what {@code useReachLens.selectTier} takes, and the label is derived
- * from the threshold there — the one place it is allowed to be written down.
- */
-export const AWAY_TIER_ID = '90';
-
-/**
  * How far before a base's last full measurement a place may have moved and still read PENDING.
  *
  * <p>The client twin of the server's {@code DriveTimeRefreshJob.ROSTER_VISIBILITY_MARGIN} (one hour), which

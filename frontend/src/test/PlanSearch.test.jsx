@@ -276,7 +276,7 @@ describe('PlanSearch', () => {
     // prop and joined on the window key to reach the identical object; one field in hand cannot
     // miss the join.
     const RATED = WINDOWS.map((w, i) => (i === 0
-      ? { ...w, bestReach: { name: 'Bamburgh', rating: 4 } }
+      ? { ...w, bestReach: { name: 'Bamburgh', rating: 4 }, reachLimitMinutes: 45 }
       : { ...w, bestReach: null }));
     const SCORE_INDEX = {
       byId: new Map([

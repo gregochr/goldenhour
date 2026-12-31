@@ -330,20 +330,10 @@ VerdictReadout.propTypes = {
  * ({@code PlanRenderLimits.MAX_VISIBLE_EVENTS}), so sunrise and sunset across up to four whole days —
  * and the readout on this same row used to say so out loud, in an "N spots across M windows" clause.
  * Tomorrow's sunrise card is gated by these chips exactly as tonight's sunset is.
- * {@code reachLens.defaultTierIdFor} had already written the mismatch down while explaining why
- * Friday counts as a weekday: "the bar is one control over up to eight windows spanning four days".
  *
- * <p><b>What "tonight" was reaching for is the setting's lifetime, not the gate's scope.</b> Two
- * things here really are day-bound — the default tier is a pure function of today's date, and a
- * manual choice is discarded at the day roll — and for an unlocked reader the bar states both
- * already: the amber {@code today only} pill (the readout's default clause, {@code weekday default}, went
- * with the count-only readout, screen-spec.md D7). A LITE reader sees neither,
- * because {@code useReachLens} pins them to "Any" so nothing is in force to expire — which is why
- * the caption is the wrong place to carry the lifetime even for them. So it was spending its words
- * restating what the readout says, and getting the filter's reach wrong in exchange. Plan §6's
- * sweep polices the second half one element over — "no count describes a set that was never
- * filtered" — and §2.7 states the first half for the confidence channel; neither clause is written
- * about captions, so read this as their family rather than as either rule quoted.
+ * <p><b>The setting's lifetime is not the gate's scope.</b> Only a chosen tier is day-bound, and for an unlocked
+ * reader the amber {@code today only} pill says so. A LITE reader is pinned to "Any" and has nothing to expire.
+ * Plan §6's sweep polices the scope one element over — "no count describes a set that was never filtered".
  *
  * <p><b>The away caption never made the claim</b> ({@code Drive from Keswick}), so one control was
  * carrying two captions that disagreed about what it did, and the time claim vanished the moment a

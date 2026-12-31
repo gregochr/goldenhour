@@ -38,7 +38,7 @@ const MEASURED = new Map([
 const EMPTY = new Map();
 
 const cardsFor = (reachById) => buildWindowCards(
-  EVENTS, DAYS, TODAY, TOMORROW, new Set(), reachById, { limitMinutes: null, defaultLimitMinutes: null },
+  EVENTS, DAYS, TODAY, TOMORROW, new Set(), reachById, { limitMinutes: null },
 );
 
 describe('an empty reach map draws no drive or leave line', () => {

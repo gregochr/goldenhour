@@ -5,6 +5,15 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
+## Shots that show the old drive filter default (2026-12-30)
+
+The drive filter now starts at Any every day. Retake from production, with its pair `map-phone.webp` (both are captured
+together), keep the file name and size, and rewrite the alt text if needed:
+
+- [ ] `guide/shots/this-week-phone.webp` (also on the home page): its reset button reads "Back to 45 min", which the app
+  no longer offers
+- [ ] `map-phone.webp` (home page): retake with it, as a pair
+
 ## Screenshots that show the old map labels (`golden-labels-plan.md`, 2026-12-30)
 
 Rating colours are now grey (Poor), amber (Maybe), orange (Worth it) and gold (Standout), a label fills up as the rating
