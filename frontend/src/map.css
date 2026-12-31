@@ -6196,15 +6196,22 @@
 .wf-sun-night-ico { width: 14px; height: 14px; flex: none; }
 .wf-sun-night-words { display: flex; min-width: 0; white-space: pre; }
 .wf-sun-night-event { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.wf-win-control:has(.wf-sun-night) { width: 708px; }
-.wf-map-screen-window:has(.wf-sun-night) { flex-basis: 708px; }
+/* With the switch the control takes what its slot gives, up to 708px (504 and the switch). The slot keeps its
+   504px basis, so the header wraps where it did without the switch; the title block takes the free space of a
+   shared row, and a slot with a row to itself (or a screen with room to spare) grows to the full width. */
+.wf-win-control:has(.wf-sun-night) { width: 100%; max-width: 708px; }
+.wf-map-screen-window:has(.wf-sun-night) { flex-grow: 1; max-width: 708px; }
+.wf-map-screen-head:has(.wf-sun-night) .wf-map-screen-titleblock { flex-grow: 1000; }
+@media (min-width: 1600px) {
+  .wf-map-screen-window:has(.wf-sun-night) { flex-basis: 708px; }
+}
 /* The phone: the switch leads the picker row and the pill shrinks to the time. The rest of the pill's words
    stay in the accessibility tree; the past tag stays on screen. */
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-sun-night { width: 172px; }
-  .wf-map-screen-window:has(.wf-sun-night) { flex-basis: 100%; }
-  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-control:has(.wf-sun-night) { width: 100%; flex-wrap: wrap; }
-  .wf-win-control:has(.wf-sun-night) .wf-win-pill { flex: 1 1 64px; }
+  .wf-map-screen-window:has(.wf-sun-night) { flex-basis: 100%; max-width: none; }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-control:has(.wf-sun-night) { width: 100%; max-width: none; flex-wrap: wrap; }
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill { flex: 1 1 4.5em; padding-inline: 5px; }
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time] :is(.wf-win-label, .wf-win-pick, .wf-win-verdict) {
     position: absolute;
     width: 1px;
@@ -6223,3 +6230,28 @@
 /* A night row in the window menu and the phone's list says its words and nothing else. */
 .wf-win-row.wf-win-row-night { display: block; min-height: 34px; }
 .wf-map-peek-wr-night { min-width: 0; text-align: left; }
+/* A 504px control shares its width with the switch: the pill keeps day, time, pick glyph and verdict word. The
+   other words stay in the accessibility tree. */
+/* Not under 640px: beside an open place on a short phone the slot is content-sized, and containment would
+   collapse it. */
+@media (min-width: 640px) {
+  .wf-map-screen-window:has(.wf-sun-night) { container: wf-window-slot / inline-size; }
+}
+@container wf-window-slot (max-width: 639px) {
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill :is(.wf-win-verdict-region, .wf-win-verdict-scope, .wf-win-verdict-scope-sep, .wf-win-verdict-count, .wf-win-verdict-count-sep, .wf-win-pick-words) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill { padding-inline: 8px; }
+}
+/* A 320px screen keeps the picker on one row. */
+@media (max-width: 359px) {
+  .wf-sun-night > .wf-seg-btn { padding: 0 5px; }
+  .wf-win-control:has(.wf-sun-night) { gap: 2px; }
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill { padding-inline: 4px; gap: 3px; }
+}

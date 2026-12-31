@@ -169,7 +169,8 @@ for (const viewport of [{ width: 768, height: 900 }, { width: 1280, height: 900 
         await expect(row).toHaveCount(1);
         expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), selector).toBeLessThanOrEqual(0);
       }
-      expect(Math.round(settled.menu.width), 'the menu is no wider than the control').toBe(504);
+      const control = await page.getByTestId('wf-win-control').evaluate((el) => el.getBoundingClientRect().width);
+      expect(Math.round(settled.menu.width), 'the menu is no wider than the control').toBe(Math.round(control));
     });
   });
 }
