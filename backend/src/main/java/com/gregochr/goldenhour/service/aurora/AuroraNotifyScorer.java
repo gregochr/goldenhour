@@ -138,7 +138,7 @@ class AuroraNotifyScorer {
         for (LocationEntity rejected : triage.rejected()) {
             int cloud = triage.cloudByLocation().getOrDefault(rejected, 100);
             allScores.add(new AuroraForecastScore(rejected, 1, level, cloud,
-                    "Completely overcast: aurora obscured by cloud",
+                    AuroraForecastScore.OVERCAST_SUMMARY,
                     "✗ Cloud cover: Overcast every hour of the aurora window\n"
                             + "– Geomagnetic activity: " + level.description()));
         }

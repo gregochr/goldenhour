@@ -4,12 +4,10 @@ import com.gregochr.goldenhour.model.AuroraForecastScore;
 
 /**
  * Reads what a live (cached, not stored) aurora score carries. A live score has no triaged flag; the scorer's
- * overcast template is recognised by its summary, pinned against {@code AuroraNotifyScorer} by a test.
+ * overcast template is recognised by {@link AuroraForecastScore#OVERCAST_SUMMARY}, which
+ * {@code AuroraNotifyScorer} writes.
  */
 final class LiveAuroraScores {
-
-    /** The start of the summary {@code AuroraNotifyScorer} gives an overcast-rejected place. */
-    private static final String OVERCAST_SUMMARY = "Completely overcast";
 
     private LiveAuroraScores() {
     }
@@ -21,6 +19,6 @@ final class LiveAuroraScores {
      * @return true for a triaged place
      */
     static boolean isOvercast(AuroraForecastScore score) {
-        return score.summary() != null && score.summary().startsWith(OVERCAST_SUMMARY);
+        return AuroraForecastScore.OVERCAST_SUMMARY.equals(score.summary());
     }
 }

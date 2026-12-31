@@ -14,14 +14,14 @@ import java.util.Map;
  * The reader's drive to each place, read once per request, and the drive tiers measured over it.
  *
  * <p>The tiers and the in-reach rule are {@code ReachVerdictService}'s: a stored drive is compared with the
- * tier; with none, only a confirmed {@code UNROUTABLE} place is out. {@code NightReachAgreementTest} pins the tiers.
+ * tier; with none, only a confirmed {@code UNROUTABLE} place is out. {@code NightReachTest} pins the tiers.
  */
 final class NightReach {
 
     /** The drive tiers in minutes, the same as {@code ReachVerdictService.TIERS}. */
     static final List<Integer> TIERS = List.of(45, 90, 150);
 
-    /** {@code DriveTimeRefreshJob.ROSTER_VISIBILITY_MARGIN}; {@code NightReachAgreementTest} pins them. */
+    /** {@code DriveTimeRefreshJob.ROSTER_VISIBILITY_MARGIN}; {@code NightReachTest} pins them. */
     static final Duration ROSTER_VISIBILITY_MARGIN = Duration.ofHours(1);
 
     private static final NightReach NONE = new NightReach(Map.of());

@@ -11,7 +11,7 @@ import java.time.ZoneOffset;
 /**
  * The instant the night named {@code date} became the current one: the nautical dawn of {@code date} that ended
  * the night before. The same rule as {@code AuroraForecastRunService}'s window, which keeps it package-private;
- * {@code NightDawnAgreementTest} pins the two together.
+ * {@code NightDawnTest} pins the two together.
  */
 @Component
 class NightDawn {

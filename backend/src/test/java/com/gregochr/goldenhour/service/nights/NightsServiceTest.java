@@ -322,7 +322,7 @@ class NightsServiceTest {
         LocationEntity c = add(3, "C", dales, 20.0, 3);
         auroraRow(TODAY, a, 3, false, now);
         liveAlert(live(a, 5, "live"), live(b, 4, "live"),
-                live(c, 1, "Completely overcast: aurora obscured by cloud"));
+                live(c, 1, AuroraForecastScore.OVERCAST_SUMMARY));
 
         NightAurora aurora = night(service().nights(PRO, null), TODAY).aurora();
 

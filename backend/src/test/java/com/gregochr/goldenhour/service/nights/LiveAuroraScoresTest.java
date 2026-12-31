@@ -20,7 +20,7 @@ class LiveAuroraScoresTest {
     @Test
     @DisplayName("the scorer's overcast summary is triaged; a 1-star rating is not")
     void isOvercast() {
-        assertThat(LiveAuroraScores.isOvercast(score(1, "Completely overcast: aurora obscured by cloud"))).isTrue();
+        assertThat(LiveAuroraScores.isOvercast(score(1, AuroraForecastScore.OVERCAST_SUMMARY))).isTrue();
         assertThat(LiveAuroraScores.isOvercast(score(1, "Faint and low"))).isFalse();
         assertThat(LiveAuroraScores.isOvercast(score(1, null))).isFalse();
     }
