@@ -15,7 +15,6 @@ vi.mock('../hooks/useAuroraStatus.js', () => ({
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: aurora.viewline }) }));
 vi.mock('../api/auroraApi.js', () => ({
   getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraForecastResults: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/astroApi.js', () => ({

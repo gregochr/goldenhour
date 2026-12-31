@@ -49,7 +49,7 @@ import { preloadMapChunk } from '../utils/mapChunk.js';
 import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
 import { getSettings, getReach } from '../api/settingsApi.js';
 import { getTodaysLight } from '../api/lightApi.js';
-import { getAuroraNights, getAuroraStatus, getAuroraAlert } from '../api/auroraApi.js';
+import { getAuroraStatus, getAuroraAlert } from '../api/auroraApi.js';
 import { getNlcSighting } from '../api/nlcApi.js';
 import { getSubRegions } from '../api/subRegionApi.js';
 import * as appPanes from '../components/app/appPanes.jsx';
@@ -154,7 +154,6 @@ describe('App — the Map date domain', () => {
     getSettings.mockResolvedValue({ role: 'PRO_USER' });
     getReach.mockResolvedValue({});
     getTodaysLight.mockResolvedValue(null);
-    getAuroraNights.mockResolvedValue({ nights: [], currentNightEndsAt: null });
     getAuroraAlert.mockResolvedValue(null);
     getNlcSighting.mockResolvedValue(null);
     getSubRegions.mockResolvedValue(null);

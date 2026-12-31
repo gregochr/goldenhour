@@ -129,7 +129,6 @@ function props(over = {}) {
       olderDayLoadingLabel: 'Sat 31',
       onLoadOlder: vi.fn(),
       ratedCounts: { x: 1 },
-      auroraDoor: { door: true },
     },
     layers: {
       filterActiveCount: 4,

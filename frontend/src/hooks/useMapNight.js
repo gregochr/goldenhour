@@ -103,7 +103,7 @@ export function useMapNight({
   // The night answers (live aurora scores, the stored-aurora and astro answers and retry records, the Lite reader's
   // served nights): `hooks/useNightAnswers.js`. The preview maps and the rows derived from them come from
   // `useMapNightPreview`, which MapView calls where the dates they ask about are computed.
-  const answers = useNightAnswers({ role, eventType, nightDate, auroraStatus, revision });
+  const answers = useNightAnswers({ eventType, nightDate, auroraStatus, revision });
   return { ...aurora, ...answers };
 }
 
