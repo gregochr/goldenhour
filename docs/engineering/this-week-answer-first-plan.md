@@ -148,8 +148,11 @@ the brief's own wording for this section.
   the pick's place is not built: with ratings read from the slots themselves, a card with no `bestReach` shows no place, and the
   brief's own rule 3 then forbids naming one.
 - Mid-line, only "Today", "Tomorrow" and "Tonight" are lowered ("Best: tomorrow sunset"), never "Thu 31". `screen-spec.md` is amended.
-- Its accessible name starts with its visible words, the star read as "stars". On a narrow phone the place gives way last and the
-  stars never do.
+- Its accessible name starts with its visible words, the star read as "stars".
+- On the phone the subject comes first and "Best: " is not drawn: "Craster Rocks 5★ · tonight sunset ›", or
+  "Northumb., Worth it · tomorrow sunset ›" (the area's short name); the name then adds ", the week's best". Only the window
+  shrinks ("sunset" whole, ellipsised to at least three letters, or gone); where its day no longer fits it goes, separator and all, and only then the place. The stars and word are never
+  cut; a subject that does not fit beside the heading takes its own line. Desktop and tablet are as above.
 - A tap focuses the place named; with a region, it opens the window with none.
 
 ## 9. Amber means worth going

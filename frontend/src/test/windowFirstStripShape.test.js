@@ -85,9 +85,9 @@ const FULL = {
   pickKind: 'BEST',
   earlyPromise: true,
   pickRegion: 'Lakes',
-  pickLocationId: 7,
-  pickLocationName: 'Buttermere',
-  pickRating: 4,
+
+
+
   away: false,
   verdictScope: 'REACH',
   regionVerdict: 'MAYBE',
@@ -127,9 +127,9 @@ const EMPTY_FIELDS = {
   pickKind: null,
   earlyPromise: false,
   pickRegion: null,
-  pickLocationId: null,
-  pickLocationName: null,
-  pickRating: null,
+
+
+
 };
 
 const EMPTY_TAIL = {

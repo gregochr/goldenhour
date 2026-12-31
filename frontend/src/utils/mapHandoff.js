@@ -31,7 +31,7 @@ export function inPlaceMapHandoff(door) {
 }
 
 /**
- * The fields a plan door adds only when it asked for them: a window door's camera (`frame`), the overlay-convergence
+ * The fields a plan door adds only when it asked for them: a window door's camera (`frame`) and `noBestBet`, the overlay-convergence
  * fields (`night`, `focusNames`, `focusPoints`, `filterAction`, `darkSky`), a warning's places (`warnFilter`) and
  * a Coming up weather chip's `topicType`. Empty focus arrays count as not asked, and a truthy `darkSky` is
  * normalised to the literal `true`; every other value is passed through by reference.
@@ -43,6 +43,8 @@ export function optionalHandoffFields(door) {
   return {
     // A window door's camera: home and the best place together. ABSENT unless the door asked.
     ...(door.frame ? { frame: door.frame } : {}),
+    // This week's line naming an area: no best bet opens on arrival. ABSENT unless the door asked.
+    ...(door.noBestBet ? { noBestBet: true } : {}),
     // A place door with no window of its own: the map keeps the window it is on. ABSENT unless the door asked.
     ...(door.keepWindow ? { keepWindow: true } : {}),
     // The overlay-convergence fields (C1, C4). ABSENT, not null, when the door carries none, so a

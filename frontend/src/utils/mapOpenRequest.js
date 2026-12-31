@@ -14,9 +14,10 @@ import { NIGHT_KIND_TYPE } from './shellTables.js';
 export function withDefaults(request) {
   const {
     window: win = null, focus = null, from = null, trigger = null, loadTime = false, note = null, frame = null,
+    noBestBet = false,
   } = request;
   return {
-    win, focus, from, trigger, loadTime, note, frame,
+    win, focus, from, trigger, loadTime, note, frame, noBestBet,
   };
 }
 
@@ -87,10 +88,13 @@ export function doorFromRequest({ win, focus, trigger }, locations) {
  * @param {*} door the door, or a falsy value for none
  * @param {Set<string>} outlierKeys the served briefing's outlier slots
  * @param {?string} frame the request's frame
+ * @param {boolean} [noBestBet] the press named no place, so the map opens none on arrival
  * @returns {*} the decorated door, or the falsy value it was given
  */
-export function decorateDoor(door, outlierKeys, frame) {
-  return door ? { ...door, outlierKeys, ...(frame ? { frame } : {}) } : door;
+export function decorateDoor(door, outlierKeys, frame, noBestBet = false) {
+  return door
+    ? { ...door, outlierKeys, ...(frame ? { frame } : {}), ...(noBestBet ? { noBestBet } : {}) }
+    : door;
 }
 
 /** The name of the place the view's address points at: the focus's own, else the door's, else none. */
