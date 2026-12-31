@@ -150,8 +150,8 @@ A new `SeasonAlmanacSource`, as `NlcSeasonAlmanacSource`: fixed dates, no networ
 
 | Season | Dates (config, `photocast.season.*`) | Row |
 |---|---|---|
-| `DAFFODILS` | 20 March to 25 April | Daffodils |
-| `WILDFLOWERS` | 1 June to 15 July | Coastal wildflowers |
+| `DAFFODILS` | 1 to 30 April | Daffodils |
+| `WILDFLOWERS` | 1 to 30 June | Coastal wildflowers |
 | `HEATHER` | 10 August to 15 September | Heather in bloom |
 | `AUTUMN_COLOUR` | 10 October to 10 November | Autumn colour |
 | (bluebells) | the existing bluebell window | Bluebells, from the places already typed `BLUEBELL` |
