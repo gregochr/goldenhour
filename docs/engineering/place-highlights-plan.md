@@ -75,6 +75,22 @@ ALTER TABLE locations ADD COLUMN known_for VARCHAR(200);  -- words only: "An old
 - **Icons** are a small shipped set (flower, bell, sprig, leaf, berry). An unknown key draws the flower. Only new artwork needs a release.
 - **The client holds no season names.** It draws the served label, dates in words, and icon key.
 
+### The contract between the parts
+
+Fixed here so the phases can be built side by side.
+
+- **`GET /api/seasons`** (any signed-in reader; shared, no personal data): enabled seasons that have at least one enabled place, ordered by start day.
+  `{ code, label, icon, when, reported, windows: [{ start, end }] }`. `when` is worded by the server ("Mid-August to mid-September"). `windows` holds ISO dates for this
+  year and next with this year's report applied. `reported` is null, or "Reported out on 4 August".
+- **`LocationDto`** gains `seasons: [{ code, note }]` (never null) and `knownFor` (nullable). The add and update requests take the same two: absent leaves
+  them alone, `[]` or blank clears them, an unknown code is a 400 naming it.
+- **Admin** (`ADMIN` only): `GET`, `POST /api/admin/seasons`, `PUT`, `DELETE /api/admin/seasons/{code}`. The admin row adds `startDay`, `endDay`, `outOn`, `overOn`,
+  `enabled`, `placeCount`. Delete is a 409 while it has places.
+- **Is it on?** On the server, `SeasonCalendar`. On the client, one helper, `utils/seasons.js` (`seasonsOn(seasons, codes, date)`): a date inside a served window. That is a
+  licensed derivation, and the card, the chip and the filter all use it.
+- **Icon keys**: `flower`, `bell`, `sprig`, `leaf`, `berry`.
+- **Season chips stay a Pro filter**, as the bluebell chip is; the card's block is for everyone. With `windows` served live, `seasonalFeatures` is no longer read by the client.
+
 ## 5. Phases
 
 One PR each, from the updated `main`. **The bluebell lane goes first**, because moving it onto the list and then deleting it would be wasted work.
@@ -91,8 +107,8 @@ location type, the config dates and the map chip stay until S2.
 `bluebell_exposure`, `SeasonProperties` and `SeasonConfig`.
 - **The chip and its filter.** Both must work by season. ⚠️ Filtering and "find a place" compare location types only (`useMapPlacePools.js`, `mapDoorPlans.js`), so a chip
   that only draws would hide every place. `buildLocations` in `useForecasts.js` must copy the season fields.
-- **Served live.** ⚠️ `seasonalFeatures` is a `List<String>` fixed when the briefing is built and held in saved briefings. Leave its type alone and add a separate
-  field filled when served, or a new season's chip waits for the next build.
+- **Served live**, from `/api/seasons`. ⚠️ Not from `seasonalFeatures`, which is fixed when the briefing is built and held in saved briefings, so a new season's chip
+  would wait for the next build. Leave that field readable and stop using it.
 - **Loading.** `SeasonCalendar` holds one snapshot, refreshed after commit (with `ServedBriefingEpoch`) and on a short expiry, so rows added by SQL appear too.
 - **Dates** get a format check in the table. An unreadable row is skipped and logged.
 - ⚠️ The migration stops, changing nothing, if a place would be left with no type. The owner runs a read-only query first.
