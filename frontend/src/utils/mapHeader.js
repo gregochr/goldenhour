@@ -1,7 +1,7 @@
 /** What the map view's header says about the window on screen (mapview-split-plan.md M4). Served figures only. */
 import { ratingFace, saysBest, speaksWords } from './ratingFace.js';
 import { EVENT_KIND } from './mapEvents.js';
-import { titleDateOf } from './dayNames.js';
+import { dayName, titleDateOf } from './dayNames.js';
 import { lightWindows, lookupForWindow } from './locationSheet.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { bestReachLine } from './bestReachLine.js';
@@ -125,6 +125,11 @@ function nightHeaderFacts(row, tierId) {
   };
 }
 
+/** A night's title never carries its date ("Sunday night"), so the header always shows it beside. */
+function headerDate(event, todayStr) {
+  return isNightKind(event?.kind) ? dayName(event.date, todayStr).date || null : titleDateOf(event, todayStr);
+}
+
 /**
  * Every value the header hook memoises or publishes, read off this render.
  *
@@ -135,7 +140,7 @@ export function buildHeaderFacts({
 }) {
   // A Night with nothing to show has no row, so it names itself.
   const headerTitle = activeMapEvent?.label ?? (nightEmpty ? 'Night' : null);
-  const headerTitleDate = titleDateOf(activeMapEvent, mapTodayStr);
+  const headerTitleDate = headerDate(activeMapEvent, mapTodayStr);
   const headerVerdict = headerCard?.verdictLabel ?? null;
   const headerConfidence = headerCard?.confidence ?? null;
   return {

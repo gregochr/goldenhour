@@ -402,12 +402,12 @@ describe('buildMapEvents — D-13 filler clips to the UK civil today (browser-pa
 describe('night rows beside the Sun list', () => {
   const YESTERDAY = '2026-09-01';
 
-  it('F5a: at 02:00 the night in progress is "<Yesterday\'s date> night", with no Yesterday word and no title date', () => {
+  it('F5a: at 02:00 the night in progress is "<Yesterday\'s weekday> night", with no Yesterday word and no title date', () => {
     setRewind('2026-09-02T01:00:00Z'); // 02:00 BST on the 2nd
     try {
       const [row] = rowsOfNights({ ...baseArgs(), todayStr: ukDateStr() }, [night(YESTERDAY)]);
       expect(row.date).toBe(YESTERDAY);
-      expect(row.label).toBe('Tue 1 night');
+      expect(row.label).toBe('Tuesday night');
       expect(row.label).not.toMatch(/Yesterday/);
       expect(titleDateOf(row, ukDateStr())).toBeNull();
     } finally {
@@ -559,9 +559,9 @@ describe('buildMapEvents — night labels', () => {
     expect(nightLabel(TOMORROW, TODAY)).toBe('Tomorrow night');
   });
 
-  it('names a further day "<Day> night" (Sat 5 night)', () => {
+  it('names a further day "<Weekday> night" (Saturday night)', () => {
     // 2026-09-05 is a Saturday.
-    expect(nightLabel('2026-09-05', TODAY)).toBe('Sat 5 night');
+    expect(nightLabel('2026-09-05', TODAY)).toBe('Saturday night');
   });
 });
 

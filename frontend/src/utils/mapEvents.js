@@ -1,5 +1,5 @@
 import { eventWord } from './windowFirstCards.js';
-import { dayName, eventName } from './dayNames.js';
+import { dayName, eventName, fullWeekday } from './dayNames.js';
 import { resolveConfidence, daysOut } from './confidenceUtils.js';
 import { isNightOver, nextUkMidnightMs } from './mapDates.js';
 import { windowKey } from './windowKeys.js';
@@ -120,16 +120,14 @@ export function pastWindowBest(spots, windowIndex) {
 
 
 /**
- * A night row's pill/dropdown label — "Tonight", "Tomorrow night", "Thu 17 night" — mirroring
- * the design bundle's {@code evLabel} night branch, built from {@code dayNames.js} (never a fresh
- * spelling of "Today"/"Tomorrow"; the night still running before dawn is dated yesterday and keeps its date) rather than the bundle's own day-of-month compare.
+ * A night row's title and pill label: "Tonight", "Tomorrow night", else the weekday in full ("Sunday night"), with
+ * the short date drawn beside it by the header. The night still running before dawn is dated yesterday and is not a
+ * PAST window (the word is for those), so it takes its weekday too.
  */
 export function nightLabel(date, todayStr) {
   if (date === todayStr) return 'Tonight';
-  const day = dayName(date, todayStr);
-  // The night in progress before dawn is dated yesterday and is not a PAST window (the word is for those), so it
-  // keeps the date: "Wed 14 night", never "Yesterday night".
-  return `${day.word === 'Yesterday' ? day.date : day.label} night`;
+  if (dayName(date, todayStr).word === 'Tomorrow') return 'Tomorrow night';
+  return `${fullWeekday(date)} night`;
 }
 
 /**
