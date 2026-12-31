@@ -38,7 +38,7 @@ import static org.mockito.Mockito.when;
  * <p>The owner's approval of these assertions is pending; until given, a failure here is a signal, not a gate.
  *
  * <p>Excluded from {@code mvn verify} (tagged "prompt-regression") and from PIT, and skips without an API key.
- * Run on demand, spending real money (some pence: eighteen questions, several calls each), with:
+ * Run on demand, spending real money (some pence: twenty-three questions, several calls each), with:
  * <pre>
  *   cd backend &amp;&amp; ANTHROPIC_API_KEY=sk-ant-... ./mvnw test -Pprompt-regression \
  *       -Dtest=AskTonightRegressionTest
@@ -123,6 +123,7 @@ class AskTonightRegressionTest {
                 answer -> {
                     assertThat(answer.picks()).as("picks").isNotEmpty();
                     assertThat(answer.picks()).extracting(AskPick::windowId).containsOnly(TONIGHT_SUNSET);
+                    assertThat(answer.summary()).containsOnlyOnce(AskNightSkyLine.LINE);
                 });
     }
 
@@ -136,6 +137,15 @@ class AskTonightRegressionTest {
         isTonightsAstro(answer);
     }
 
+    @Test
+    void theInvitedNightSkyQuestionAfterASunsetExchangeIsTheNightSky() {
+        ThreadExchange sunset = exchange("best near home tonight?",
+                "Bamburgh is worth it at tonight's sunset. " + AskNightSkyLine.LINE, TONIGHT_SUNSET);
+
+        everyTime(() -> ask("what about tonight's night sky?", null, BEFORE_SUNSET, List.of(sunset)),
+                AskTonightRegressionTest::isTonightsAstro);
+    }
+
     private static ThreadExchange exchange(String question, String summary, String windowId) {
         return new ThreadExchange(question, summary, List.of(new ThreadExchange.PickRef(1L, windowId)), List.of(),
                 AskFixtures.GENERATED_AT, false);
@@ -145,6 +155,7 @@ class AskTonightRegressionTest {
         assertThat(answer.picks()).as("picks").isNotEmpty();
         assertThat(answer.picks()).extracting(AskPick::windowId).containsOnly(TONIGHT_SUNSET);
         assertThat(answer.summary().toLowerCase(Locale.ROOT)).contains("sunset");
+        assertThat(answer.summary()).containsOnlyOnce(AskNightSkyLine.LINE);
     }
 
     private static void isTonightsAstro(AskAnswer answer) {
