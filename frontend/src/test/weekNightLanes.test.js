@@ -61,8 +61,13 @@ describe('meteors', () => {
     const [out] = build([meteors], { nights: [night(SUNDAY)] });
     expect(out.name).toBe('Quadrantids');
     expect(out.detail).toBe('~80 at peak');
-    expect(out.note).toBe('Best: Copt Hill, Worth it');
+    expect(out.note).toBe('Best: Copt Hill, Worth\u00a0it');
     expect(out.nightDoor).toStrictEqual({ date: SUNDAY, layer: 'ASTRO' });
+  });
+
+  it('keeps the verdict words on one line with a no-break space, and leaves the place name free to wrap', () => {
+    const [out] = build([meteors], { nights: [night(SUNDAY, { darkSky: scored(best('Simonside Ridge', 4)) })] });
+    expect(out.note.split(', ')).toStrictEqual(['Best: Simonside Ridge', 'Worth\u00a0it']);
   });
 
   it('keeps the topic name with no served shower name', () => {
@@ -92,7 +97,7 @@ describe('the drive tier', () => {
     darkSky: scored(best('Far', 5), { 45: { best: best('Near', 4) }, 90: { best: null, verdict: null } }),
   });
 
-  it.each([[45, 'Best: Near, Worth it'], [null, 'Best: Far, Worth it'], [150, 'Best: Far, Worth it']])(
+  it.each([[45, 'Best: Near, Worth\u00a0it'], [null, 'Best: Far, Worth\u00a0it'], [150, 'Best: Far, Worth\u00a0it']])(
     'tier %s reads %s', (tierMinutes, note) => {
       const [out] = build([lane('METEOR', TODAY)], { nights: [tiered], tierMinutes });
       expect(out.note).toBe(note);
@@ -123,11 +128,11 @@ describe('the dark-sky card', () => {
     });
     expect(out.map((c) => c.topicDate)).toEqual(['2027-01-01', '2027-01-02']);
     expect(out[0]).toMatchObject({
-      name: 'Dark sky', detail: 'Worth it', note: 'Best: Blackhall Rocks, Worth it', night: true, startCol: 2,
+      name: 'Dark sky', detail: 'Worth it', note: 'Best: Blackhall Rocks, Worth\u00a0it', night: true, startCol: 2,
       endCol: 2, dates: ['2027-01-01'], nightDoor: { date: '2027-01-01', layer: 'ASTRO' },
     });
     // An astro 5 is Worth it, never Standout.
-    expect(out[1].note).toBe('Best: C, Worth it');
+    expect(out[1].note).toBe('Best: C, Worth\u00a0it');
   });
 
   it('comes after the served lanes', () => {
