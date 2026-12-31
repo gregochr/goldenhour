@@ -89,13 +89,22 @@ export function glanceLanesFor({
     forecastDates,
     hasMapDoor,
   });
-  // A column whose every card is a travel day is not live (the cards drop their topics when `away`, and the
-  // lanes must agree): it breaks a run but keeps its grid track, so a lane's columns are the matrix index + 1.
-  const columns = matrix.days.map((day) => ({
+  return buildGlanceLanes(days, laneColumns(matrix), hotTopics);
+}
+
+/**
+ * The matrix's columns for the lanes. A column whose every card is a travel day is not live (the cards drop their
+ * topics when {@code away}, and the lanes must agree): it breaks a run but keeps its grid track, so a lane's columns
+ * are the matrix index + 1.
+ *
+ * @param {{days: Array<object>}} matrix the window matrix
+ * @returns {Array<{date: string, live: boolean}>}
+ */
+export function laneColumns(matrix) {
+  return matrix.days.map((day) => ({
     date: day.date,
     live: [day.am, day.pm].some((card) => card && !card.away),
   }));
-  return buildGlanceLanes(days, columns, hotTopics);
 }
 
 /**
@@ -412,6 +421,7 @@ export function laneActions({ onOpenWatched, onShowOnMap, onOpenLaneOnMap }) {
     // their own route.
     if (lane.watched?.window && typeof onOpenWatched === 'function'
       && (cellDate == null || lane.watched.date === cellDate)) return 'watched';
+    if (lane.nightDoor) return 'night';
     if (lane.mapDoor) return 'map';
     return lane.target && onOpenLaneOnMap ? 'window' : null;
   };
@@ -419,6 +429,9 @@ export function laneActions({ onOpenWatched, onShowOnMap, onOpenLaneOnMap }) {
     const route = laneRoute(lane, cellDate);
     if (route === 'watched') {
       tapWatched(lane.watched, from);
+    } else if (route === 'night') {
+      const { date, layer } = lane.nightDoor;
+      onShowOnMap({ kind: layer === 'AURORA' ? 'aurora' : 'astro', date });
     } else if (route === 'map') {
       onShowOnMap({
         kind: 'event', date: lane.mapDoor.date, eventType: lane.mapDoor.eventType, topicType: lane.tapType ?? lane.type,

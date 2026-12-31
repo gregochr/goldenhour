@@ -75,6 +75,8 @@ const ICONS = {
     </>
   ),
   LUNAR_ECLIPSE: <path d="M10 2.2a6 6 0 1 0 0 11.6 7 7 0 0 1 0-11.6Z" />,
+  // This week's dark-sky card: a crescent moon.
+  DARK_SKY: <path d="M12.5 10.5A5.5 5.5 0 0 1 5.5 3.5a5.5 5.5 0 1 0 7 7Z" />,
   dot: <circle cx="8" cy="8" r="2" />,
 };
 
@@ -82,7 +84,7 @@ const ICONS = {
 export const TOPIC_ICON_TYPES = Object.freeze([
   'SNOW_FRESH', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_POSSIBLE', 'MIST', 'SEA_MIST', 'FROST_MIST', 'INVERSION',
   'CLEARANCE', 'DUST', 'BLUEBELL', 'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'BIG_SEAS',
-  'AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE',
+  'AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE', 'DARK_SKY',
 ]);
 
 /**

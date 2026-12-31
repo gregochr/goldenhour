@@ -716,8 +716,8 @@ export function doorBase(trigger, h) {
  * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function doorKindFields(trigger) {
-  if (trigger.kind === 'aurora') return { night: { kind: 'aurora', date: trigger.date } };
-  if (trigger.kind === 'astro') return { night: { kind: 'astro', date: trigger.date } };
+  if (trigger.kind === 'aurora') return { night: { date: trigger.date, layer: 'AURORA' } };
+  if (trigger.kind === 'astro') return { night: { date: trigger.date, layer: 'ASTRO' } };
   if (trigger.kind === 'warning') {
     return { warnFilter: { warningId: trigger.warningId, regionId: trigger.regionId ?? null } };
   }
