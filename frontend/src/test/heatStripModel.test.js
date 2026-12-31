@@ -31,7 +31,7 @@ import { chipClock, windowTopics } from '../utils/windowFirstTopics.js';
 import { aspect, bbox } from '../utils/heatField.js';
 import {
   THUMB_ASPECT_MAX, THUMB_ASPECT_MIN, anySkyIn, cardWarningsFor, decorateLanes, derivedFor, glanceLanesFor, goneSunrise,
-  laneActions, laneEntryKeyOf, plateHatchedFor, quietBodyId, quietDatesOf, stoodInFrameOf, thumbAspect, unratedPlacesFor,
+  laneActions, plateHatchedFor, quietBodyId, quietDatesOf, stoodInFrameOf, thumbAspect, unratedPlacesFor,
   unscoredKeys, warningFooterFor, warningLanesFor, watchedPlacement,
 } from '../utils/heatStripModel.js';
 
@@ -171,7 +171,7 @@ describe('watchedPlacement', () => {
 
   it('answers nothing, and asks nothing, until the reader\'s list is ready', () => {
     const result = watchedPlacement(inputs({ favourites: { status: 'loading', dates: [] } }));
-    expect(result).toEqual({ decorations: new Map(), added: [], entryIds: [] });
+    expect(result).toEqual({ decorations: new Map(), added: [] });
     expect(buildWatchedLanes).not.toHaveBeenCalled();
     expect(watchedWithoutPlan).not.toHaveBeenCalled();
   });
@@ -186,7 +186,7 @@ describe('watchedPlacement', () => {
     expect(watchedWithoutPlan).toHaveBeenCalledWith(args);
   });
 
-  it('decorates the topic lane that carries the entry that day, and reports the entry', () => {
+  it('decorates the topic lane that carries the entry that day', () => {
     buildWatchedLanes.mockReturnValue([watchedLane()]);
     const host = topic('tide@d1', 'run', ['d1', 'd2']);
     const result = watchedPlacement(inputs({ glanceLanes: [host] }));
@@ -194,7 +194,6 @@ describe('watchedPlacement', () => {
       date: 'd1', plan: { dow: 'Wed' }, window: { date: 'd1', eventType: 'SUNRISE' }, bestSpot: { id: 7, name: 'Crimdon' },
     }]]));
     expect(result.added).toEqual([]);
-    expect(result.entryIds).toEqual(['run']);
   });
 
   it('adds a lane of its own when no topic lane carries the entry that day', () => {
@@ -205,7 +204,6 @@ describe('watchedPlacement', () => {
     expect(result.added).toEqual([{
       ...watchedLane({ date: 'd2' }), startCol: 2, endCol: 2, dates: ['d2'], tappable: true,
     }]);
-    expect(result.entryIds).toEqual(['run']);
   });
 
   it('places each lane in its own day\'s column, leaving the row to the layout', () => {
@@ -218,7 +216,6 @@ describe('watchedPlacement', () => {
     expect(result.added.map((lane) => [lane.entryId, lane.startCol, lane.row])).toEqual([
       ['a', 1, undefined], ['b', 1, undefined], ['c', 2, undefined],
     ]);
-    expect(result.entryIds).toEqual(['a', 'b', 'c']);
   });
 
   it('makes only a window lane tappable, and only with a handler to tap through', () => {
@@ -231,14 +228,13 @@ describe('watchedPlacement', () => {
       .toEqual([false, false]);
   });
 
-  it('marks, without a plan, the lane that graduates an entry whose day has no column, and reports nothing', () => {
+  it('marks, without a plan, the lane that carries an entry whose day has no column', () => {
     buildWatchedLanes.mockReturnValue([watchedLane({ date: 'gone' })]);
     const result = watchedPlacement(inputs({
       glanceLanes: [topic('t1', 'run', ['gone']), topic('t2', 'other', ['gone'])],
     }));
     expect(result.decorations).toEqual(new Map([['t1', NONE]]));
     expect(result.added).toEqual([]);
-    expect(result.entryIds).toEqual([]);
   });
 
   it('marks every lane that carries a plan-less watched entry, once', () => {
@@ -263,7 +259,6 @@ describe('watchedPlacement', () => {
     ]);
     const result = watchedPlacement(inputs({ glanceLanes: [topic('t1', 'run', ['d1', 'gone'])] }));
     expect(result.decorations.get('t1').plan).toEqual({ dow: 'Wed' });
-    expect(result.entryIds).toEqual(['run']);
   });
 
   it('passes over a topic lane that carries no entry when marking an unplaced day or a plan-less entry', () => {
@@ -379,27 +374,6 @@ describe('quietDatesOf', () => {
 
   it('keeps a day open that carries a watched topic lane, and ignores a plain one', () => {
     expect(quiet([], [], [{ dates: ['d1'], watched: { date: 'd1' } }, { dates: ['d3'] }])).toEqual(['d3']);
-  });
-});
-
-describe('laneEntryKeyOf', () => {
-  const lanes = [{ jump: { entryId: 'b' } }, { jump: null }, { jump: { entryId: 'a' } }, { jump: { entryId: 'b' } }];
-
-  it('is empty when the strip draws nothing', () => {
-    expect(laneEntryKeyOf(false, lanes, { entryIds: ['z'] })).toBe('');
-  });
-
-  it('joins the lanes\' and the watched entries, once each, sorted', () => {
-    expect(laneEntryKeyOf(true, lanes, { entryIds: ['c', 'a'] })).toBe('a\nb\nc');
-  });
-
-  it('is empty when nothing carries an entry', () => {
-    expect(laneEntryKeyOf(true, [{ jump: null }], { entryIds: [] })).toBe('');
-  });
-
-  it('sorts by locale order, not by character code', () => {
-    expect(laneEntryKeyOf(true, [{ jump: { entryId: 'B' } }, { jump: { entryId: 'a' } }], { entryIds: [] }))
-      .toBe(['B', 'a'].sort((x, y) => x.localeCompare(y)).join('\n'));
   });
 });
 

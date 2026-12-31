@@ -145,7 +145,7 @@ Block.propTypes = {
  * <p><b>What a tap does</b>, first match wins: a lane with a {@code mapDoor} (a weather topic, for a date the reader
  * holds a forecast for) calls {@code onShowOnMap({kind:'event', date, eventType, topicType})}; otherwise
  * {@code onOpenLaneOnMap(target, type)} when a window card exists for it; else nothing. A lane's {@code jump} no
- * longer goes anywhere: the entry it names is drawn as this lane and not listed in Further ahead (D5), so
+ * longer goes anywhere (its entry also has its own row in Further ahead, but a lane does not open it), so
  * {@code canTap} (the strip's route test) is what tells a lane with a route, drawn as a button, from one without,
  * drawn as text. The destination in the lane's name says which.
  *

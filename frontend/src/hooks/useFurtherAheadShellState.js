@@ -65,8 +65,7 @@ export default function useFurtherAheadShellState() {
    * Stores a request {@code {seq}} for Further ahead's heading to take focus; {@code seq} makes a second press a new
    * request. The request lives in the shell's state, so it survives the commit that closes the dialogs;
    * {@code FurtherAhead} answers it through {@link handleComingUpFocusHandled}. (It once named an entry to open;
-   * nothing does any more, since a lane's entry is not listed (a run apart) and Your places lost its date chips,
-   * screen-spec.md D2.)
+   * nothing does any more: a lane does not open its entry, and Your places lost its date chips, screen-spec.md D2.)
    */
   const requestFurtherAheadFocus = () => {
     comingUpSeq.current += 1;
