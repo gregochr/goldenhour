@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { nightPillName, nightRowWords } from '../components/map/windowControlModel.js';
 import { buildHeaderFacts } from '../utils/mapHeader.js';
+import { nightLabel } from '../utils/mapEvents.js';
 import { auroraBlock, darkSkyBlock, night } from './nightFixtures.js';
 
 const DATE = '2026-12-31';
@@ -39,5 +40,22 @@ describe('the header of a night', () => {
       night: night(DATE, { aurora: { ...auroraBlock(), scored: false } }),
     };
     expect(facts(served, 'any')).toMatchObject({ headerVerdict: 'Not rated yet', bestText: null, bestWithheld: false });
+  });
+});
+
+describe('the title of a night past tomorrow', () => {
+  it.each([
+    ['2027-01-03', 'Sunday night', 'Sun 3'],
+    ['2027-01-01', 'Tomorrow night', 'Fri 1'],
+    ['2026-12-31', 'Tonight', 'Thu 31'],
+    ['2026-12-30', 'Wednesday night', 'Wed 30'],
+  ])('names %s "%s" with its date beside it', (date, title, beside) => {
+    const label = nightLabel(date, DATE);
+    expect(label).toBe(title);
+    const facts = buildHeaderFacts({
+      activeMapEvent: row({ date, label }), headerCard: null, mapTodayStr: DATE, selectedLoc: null, scoreIndex: null,
+    });
+    expect(facts.headerTitle).toBe(title);
+    expect(facts.headerTitleDate).toBe(beside);
   });
 });

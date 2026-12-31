@@ -206,7 +206,7 @@ describe('MapView aurora night layer selection', () => {
     });
 
     expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent('Aurora');
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Thu 13 night');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Thursday night');
     expect(onSelectDate).not.toHaveBeenCalled();
   });
 
@@ -367,10 +367,10 @@ describe('MapView aurora night — the KEPT-LOCAL branch via the real window con
     await pickKeptLocal(onSelectDate);
 
     await rendered.withProps({ date: '2026-08-15', dateChoice: 1, nights: NIGHTS, interests: DARK_SKY_READER });
-    expect(screen.getByRole('button', { name: /Mon 17 night/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Monday night/ })).toBeInTheDocument();
 
     await rendered.withProps({ date: '2026-08-16', dateChoice: 2, nights: NIGHTS, interests: DARK_SKY_READER });
-    expect(screen.queryByRole('button', { name: /Mon 17 night/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Monday night/ })).not.toBeInTheDocument();
   });
 });
 
@@ -439,7 +439,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
       date: PAST_NIGHT, forecastDates: FORECAST, locations: makeLocations(FORECAST), onSelectDate, nights: RUNNING,
     });
     await enterAuroraMode(rendered);
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Thu 13 night');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Thursday night');
 
     aurora.status = { ...ACTIVE_STATUS, currentNightDate: TODAY_DATE };
     vi.setSystemTime(new Date(`${TODAY_DATE}T06:00:00Z`)); // 07:00 BST — past dawn
@@ -620,7 +620,7 @@ describe('the count of date choices, from App’s date domain through the map pa
     const row = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id').includes(id));
     await act(async () => { fireEvent.click(row); });
   };
-  const keptShown = () => screen.queryByRole('button', { name: /Thu 20 night/ });
+  const keptShown = () => screen.queryByRole('button', { name: /Thursday night/ });
 
   it('keeps a kept night through the clock moving the date, and drops it at each later choice', async () => {
     let view;

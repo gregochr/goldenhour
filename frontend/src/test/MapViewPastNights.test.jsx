@@ -333,7 +333,7 @@ describe('MapView — D-14: how a night ends while the reader is on it', () => {
 
   it.each([
     ['at 23:30 on Thursday, as "Tonight"', THURSDAY_LATE, /Tonight/],
-    ['at 02:00 on Friday, as "Thu 13 night"', FRIDAY_SMALL_HOURS, /Thu 13 night/],
+    ['at 02:00 on Friday, as "Thursday night"', FRIDAY_SMALL_HOURS, /Thursday night/],
   ])('a night picked %s is handed to App, and App moves the map on at dawn', async (_, pickedAt, pillBefore) => {
     auroraStatusRef.current = { level: 'QUIET', currentNightDate: THURSDAY };
     vi.setSystemTime(new Date(pickedAt));
@@ -354,7 +354,7 @@ describe('MapView — D-14: how a night ends while the reader is on it', () => {
     auroraStatusRef.current = { level: 'QUIET', currentNightDate: THURSDAY, currentNightEndsAt: FRIDAY_DAWN };
     vi.setSystemTime(new Date(FRIDAY_SMALL_HOURS));
     const { props, result } = await onThursdayNight();
-    expectPillNaming(/Thu 13 night/);
+    expectPillNaming(/Thursday night/);
 
     vi.setSystemTime(new Date(FRIDAY_AFTER_DAWN));
     await rerenderMap(result, props, 1, MapUnderAppClamp);
@@ -371,7 +371,7 @@ describe('MapView — D-14: how a night ends while the reader is on it', () => {
 
     vi.setSystemTime(new Date(FRIDAY_JUST_AFTER_MIDNIGHT));
     await rerenderMap(result, props, 1, MapUnderAppClamp);
-    expectPillNaming(/Thu 13 night/);
+    expectPillNaming(/Thursday night/);
 
     vi.setSystemTime(new Date(FRIDAY_AFTER_DAWN));
     await rerenderMap(result, props, 2, MapUnderAppClamp);
