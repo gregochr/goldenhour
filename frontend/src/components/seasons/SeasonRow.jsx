@@ -52,7 +52,7 @@ export default function SeasonRow({ season, busy, error = '', onChange, onEdit, 
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <p className="text-sm font-semibold text-ink">
             {season.label}
-            {!season.enabled && <span className="ml-2 font-normal text-ink-3">Switched off</span>}
+            {!season.enabled && <span className="ml-2 inline-block font-normal text-ink-3">Switched off</span>}
           </p>
           <p className="text-xs text-ink-2">{`${season.when} · ${count}`}</p>
           {out && <p className="text-xs text-ink-2" data-testid={`season-out-${season.code}`}>{`Reported out on ${dateInWords(out)}`}</p>}

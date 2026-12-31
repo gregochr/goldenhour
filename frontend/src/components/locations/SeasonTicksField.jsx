@@ -68,7 +68,7 @@ export default function SeasonTicksField({ seasons, knownFor, onSeasons, onKnown
   };
   return (
     <div className="flex flex-col gap-4" data-testid={`${testIdPrefix}-seasons`}>
-      <fieldset className="m-0 border-0 p-0">
+      <fieldset className="m-0 min-w-0 border-0 p-0 [overflow-wrap:anywhere]">
         <legend className={`${sectionLabelClass} mb-1 p-0`}>Seasons here</legend>
         {list.error && (
           <p className="text-xs text-ink-3" data-testid={`${testIdPrefix}-seasons-error`}>
