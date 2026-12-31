@@ -40,6 +40,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   const [loading, setLoading] = useState(false);
   // What the reader shoots, held here so it survives Back from the sub-region step.
   const [interests, setInterests] = useState(DEFAULT_INTERESTS);
+  const savedInterests = useState(null);
   const waitlist = useWaitlistForm({
     error, loading, setStep, setError, setLoading,
   });
@@ -98,6 +99,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
           <HomeStep
             interests={interests}
             onInterestsChange={setInterests}
+            savedState={savedInterests}
             onSaved={subRegions.continueAfterHome}
             onSkip={subRegions.skipHome}
           />

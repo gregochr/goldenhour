@@ -263,6 +263,34 @@ describe('the first-visit prompt: both questions', () => {
     expect(saveInterests).toHaveBeenCalledTimes(2);
   });
 
+  it('unticking what an earlier Save stored can be saved, the postcode dismissal having failed', async () => {
+    const user = userEvent.setup();
+    markPostcodePromptDismissed.mockRejectedValueOnce(new Error('503'));
+    await mount(due);
+    await user.click(darkSky());
+    await user.click(screen.getByTestId('prompt-primary'));
+    await user.click(darkSky());
+
+    expect(screen.getByTestId('prompt-primary')).toBeEnabled();
+    await user.click(screen.getByTestId('prompt-primary'));
+
+    expect(saveInterests).toHaveBeenLastCalledWith({ nightSkyEvents: true, darkSkyNights: false });
+    expect(prompt()).toBeNull();
+  });
+
+  it('a failed dismissal can be retried with the boxes as they were saved', async () => {
+    const user = userEvent.setup();
+    markPostcodePromptDismissed.mockRejectedValueOnce(new Error('503'));
+    await mount(due);
+    await user.click(darkSky());
+    await user.click(screen.getByTestId('prompt-primary'));
+    await user.click(screen.getByTestId('prompt-primary'));
+
+    expect(saveInterests).toHaveBeenCalledTimes(1);
+    expect(markPostcodePromptDismissed).toHaveBeenCalledTimes(2);
+    expect(prompt()).toBeNull();
+  });
+
   it('a failed postcode dismissal is named too', async () => {
     const user = userEvent.setup();
     markPostcodePromptDismissed.mockRejectedValueOnce(new Error('503'));
