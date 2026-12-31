@@ -3413,13 +3413,11 @@ describe('MapView heat — the key slot while an astro night\'s own request fail
   const slot = () => screen.getByTestId('wf-map-heat-unscored');
 
   it('says the night could not load — never "not scored" — while its own request fails and is asked again', async () => {
-    const unscored = readyNights([night(TODAY, { darkSky: darkSkyBlock({ scored: false }) })]);
-    await renderMap({ heat: heatProp(), autoEventType: 'ASTRO', nights: unscored });
-    // The night's own request, and nothing else: the served night has no scores, so no preview.
-    expect(requests).toHaveLength(1);
-    expect(slot()).not.toHaveTextContent('Couldn’t load');
+    await renderMap({ heat: heatProp(), autoEventType: 'ASTRO', nights: readyNights([night(TODAY)]) });
+    expect(screen.queryByText(/Couldn’t load/)).toBeNull();
 
-    await land(() => requests[0].reject(new Error('astro conditions down')));
+    // The night's own request and the scored night's preview both fail.
+    await land(() => requests.forEach((r) => r.reject(new Error('astro conditions down'))));
     expect(slot()).toHaveTextContent('Couldn’t load — trying again');
     expect(slot()).not.toHaveTextContent('not scored');
   });

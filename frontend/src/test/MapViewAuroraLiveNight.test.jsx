@@ -52,7 +52,7 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
 import { labelSpotsSeen } from './labelSpotsMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import { getAuroraLocations, getAuroraForecastResults } from '../api/auroraApi.js';
-import { night, readyNights, switchSequence } from './nightFixtures.js';
+import { night, readyNights, switchSequence, auroraBlock } from './nightFixtures.js';
 
 /** The night in progress: 01:00 UK on the 14th, so the night that began on the 13th. */
 const SMALL_HOURS = '2026-08-14T00:00:00Z';
@@ -186,11 +186,8 @@ describe('the night on screen is `nightDate`, not `date`', () => {
     // must answer for it; keyed on `date`, it would still be looking at the ordinary day and
     // withhold it — the same failure the viewline gate's own comment records.
     const ORDINARY_DAY = '2026-08-16';
-    // The server's shape for a live alert with nothing stored yet: an aurora block that is not scored.
-    const unscored = {
-      scored: false, cloudAssumed: false, verdict: null, best: null, byTier: {}, order: [],
-    };
-    const nights = readyNights([night(THE_NIGHT, { aurora: unscored }), night(ORDINARY_DAY)]);
+    // A live alert with nothing stored yet: the served block is scored from the live ratings.
+    const nights = readyNights([night(THE_NIGHT, { aurora: auroraBlock() }), night(ORDINARY_DAY)]);
     await act(async () => {
       render(
         <MapView

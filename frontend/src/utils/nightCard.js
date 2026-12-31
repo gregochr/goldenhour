@@ -25,11 +25,17 @@ export function nightBlock(night, eventType) {
  * @returns {{notScored: boolean, empty: boolean, hidden: boolean}}
  */
 export function nightFactsFor(night, eventType, nightDate) {
-  const night_ = isNightType(eventType);
-  const block = night_ ? nightBlock(night, eventType) : null;
+  const isNight = isNightType(eventType);
+  const block = isNight ? nightBlock(night, eventType) : null;
   const notScored = Boolean(block) && !block.scored;
-  const empty = night_ && !nightDate;
+  const empty = isNight && !nightDate;
   return { notScored, empty, hidden: notScored || empty };
+}
+
+/** Whether a dark-sky block lets a row through: a gated row, one with no id, or a place the latest run ranked. */
+function rankedBy(block) {
+  const ranked = new Set(block.scored ? block.order : []);
+  return (row) => row?.gated === true || row?.locationId == null || ranked.has(row.locationId);
 }
 
 /**
@@ -44,9 +50,8 @@ export function nightFactsFor(night, eventType, nightDate) {
 export function rankedAstroRows(rows, night) {
   const block = night?.darkSky;
   if (!block) return rows;
-  const ranked = new Set(block.scored ? block.order : []);
-  return Object.fromEntries(Object.entries(rows)
-    .filter(([, row]) => row.gated === true || ranked.has(row.locationId)));
+  const keep = rankedBy(block);
+  return Object.fromEntries(Object.entries(rows).filter(([, row]) => keep(row)));
 }
 
 /** {@link rankedAstroRows} over the preview map (date to row list), for every served night it holds. */
@@ -56,8 +61,7 @@ export function rankedAstroPreview(byDate, nights) {
   for (const night of nights) {
     const rows = byDate.get(night.date);
     if (!Array.isArray(rows) || !night.darkSky) continue;
-    const ranked = new Set(night.darkSky.scored ? night.darkSky.order : []);
-    next.set(night.date, rows.filter((row) => row.gated === true || ranked.has(row.locationId)));
+    next.set(night.date, rows.filter(rankedBy(night.darkSky)));
   }
   return next;
 }
