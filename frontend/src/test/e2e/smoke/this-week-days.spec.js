@@ -38,7 +38,7 @@ function topics(date) {
   ];
 }
 
-async function serveTopics(page) {
+async function serveTopics(page, served = topics(tomorrow())) {
   await page.route('**/api/briefing', async (route) => {
     const headers = { ...route.request().headers() };
     delete headers['if-none-match'];
@@ -47,7 +47,7 @@ async function serveTopics(page) {
     body.days.forEach((day) => day.eventSummaries.forEach((es) => {
       if (es.window?.pick?.kind === 'BEST') es.window.pick.locationName = PICK_PLACE;
     }));
-    return route.fulfill({ response, json: { ...body, hotTopics: topics(tomorrow()) } });
+    return route.fulfill({ response, json: { ...body, hotTopics: served } });
   });
 }
 
@@ -126,10 +126,11 @@ for (const scheme of ['dark', 'light']) {
     test('the lanes follow the card rows, in their own day column', async ({ page }) => {
       await serveTopics(page);
       await loginAndWaitForForecast(page, 'pro');
+      // The day list is `display: contents` (no box of its own), so positions are read from the grid and the lanes.
       const lanes = page.getByTestId('wf-glance-lanes');
       await expect(lanes.getByTestId('wf-glance-lane')).toHaveCount(3);
       const lastCard = await page.getByTestId('wf-heat-card').last().boundingBox();
-      expect((await lanes.boundingBox()).y).toBeGreaterThan(lastCard.y + lastCard.height - 1);
+      expect((await page.getByTestId('wf-lane-grid').boundingBox()).y).toBeGreaterThan(lastCard.y + lastCard.height - 1);
       const firstCard = await page.getByTestId('wf-heat-card').first().boundingBox();
       expect(await top(lane(page, 'AMBER')), 'Amber is above the cards').toBeLessThan(firstCard.y);
       expect(await top(lane(lanes, 'YELLOW')), 'Yellow is under the cards').toBeGreaterThan(lastCard.y + lastCard.height - 1);
@@ -194,3 +195,105 @@ test.describe('phone at 320 with 200% text', () => {
     await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   });
 });
+
+/** The owner's case: tomorrow full (warning, night, four day topics and more), the two days after with a Snow each, and
+ * meteors on the last night. With {@code run}, a spring tide across those two days takes the two Snows' place. */
+function ownersTopics(run) {
+  const snowOn = (date) => topic('SNOW_FRESH', 'Snow', date, {
+    family: 'SNOW', familyLabel: 'Snow', eventType: 'SUNRISE',
+    glance: { weather: true, value: 'on the tops', inFamily: 'lying, fresh ~5 cm' },
+  });
+  const nightOf = (type, label, date, value) => topic(type, label, date, {
+    night: true, eventType: 'NIGHT', glance: { weather: false, value },
+  });
+  const tide = (date, day) => topic('SPRING_TIDE', 'Spring tide', date, {
+    tideRun: { runLabel: 'SPRING RUN', runStart: daysAhead(2), runEnd: daysAhead(3), dayNumber: day, dayCount: 2 },
+    glance: { weather: false, value: '4.6 m' },
+  });
+  return [
+    ...topics(tomorrow()),
+    nightOf('NLC', 'Noctilucent cloud', tomorrow(), 'possible'),
+    nightOf('METEOR', 'Meteors', tomorrow(), 'a few an hour'),
+    ...(run ? [tide(daysAhead(2), 1), tide(daysAhead(3), 2)] : [snowOn(daysAhead(2)), snowOn(daysAhead(3))]),
+    nightOf('METEOR', 'Meteors', daysAhead(3), 'up to 100 an hour'),
+  ];
+}
+
+const weekday = (n) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' })
+  .format(new Date(`${daysAhead(n)}T12:00:00Z`));
+
+const bottom = async (locator) => {
+  const box = await locator.boundingBox();
+  return box.y + box.height;
+};
+
+/** The lanes whose spoken name says this day, and no run over two days. */
+const dayLane = (page, type, n) => page.locator(`[data-testid="wf-glance-lane"][data-topic="${type}"]`)
+  .filter({ hasText: weekday(n) });
+const label = (page, text) => page.getByTestId('wf-lane-label').filter({ hasText: text });
+
+for (const scheme of ['dark', 'light']) {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 768, height: 1024 }]) {
+    test.describe(`nights under their own day, ${viewport.width}, ${scheme}`, () => {
+      test.use({ viewport, colorScheme: scheme });
+
+      test('a night starts 7px under its own day, not under the longest one', async ({ page }) => {
+        await serveTopics(page, ownersTopics(false));
+        await loginAndWaitForForecast(page, 'pro');
+        const meteorNight = label(page, `${weekday(3)} night`);
+        const snow = dayLane(page, 'SNOW_FRESH', 3);
+        await expect(snow).toHaveCount(1);
+        const gap = async () => (await top(meteorNight)) - (await bottom(snow));
+        expect(Math.abs((await gap()) - 7), 'the meteor night is one block gap under its Snow').toBeLessThanOrEqual(1.5);
+        const tomorrowLanes = page.getByTestId('wf-glance-lanes').getByTestId('wf-glance-lane').filter({ hasText: weekday(1) });
+        const lastOfTomorrow = await bottom(tomorrowLanes.last());
+        expect(await top(meteorNight), 'it does not wait for tomorrow\'s lanes').toBeLessThan(lastOfTomorrow - 10);
+
+        // A label is over its own lanes.
+        const meteor = dayLane(page, 'METEOR', 3);
+        expect(await top(meteor)).toBeGreaterThan(await bottom(meteorNight) - 1);
+
+        // Opening tomorrow's "+N more" moves nothing under the later days (measured from the grid: the click scrolls).
+        const grid = page.getByTestId('wf-lane-grid');
+        const inGrid = async () => (await top(meteorNight)) - (await top(grid));
+        const before = await inGrid();
+        const more = page.locator(`[data-testid="wf-lane-more"][data-block="day"][data-date="${tomorrow()}"]`);
+        await more.click();
+        await expect(more).toHaveText(/^Show fewer/);
+        expect(Math.abs((await inGrid()) - before)).toBeLessThanOrEqual(0.5);
+        // Tomorrow's own night follows its button.
+        const night = label(page, 'Tomorrow night');
+        expect(Math.abs((await top(night)) - (await bottom(more)) - 7)).toBeLessThanOrEqual(1.5);
+
+        // The night's own "+N more" opens in place.
+        const nightMore = page.locator('[data-testid="wf-lane-more"][data-block="night"]');
+        const atNight = page.getByRole('list', { name: 'At night' }).getByTestId('wf-glance-lane');
+        await expect(atNight).toHaveCount(3);
+        await nightMore.click();
+        await expect(atNight).toHaveCount(4);
+        await expect(nightMore).toBeFocused();
+
+        // The grid is as tall as its tallest column, and Further ahead follows it.
+        const gridBottom = await bottom(page.getByTestId('wf-lane-grid'));
+        for (const el of await page.getByTestId('wf-lane-grid').locator('.wf-lane, .wf-wlane, .wf-lanemore-btn').all()) {
+          expect(await bottom(el)).toBeLessThanOrEqual(gridBottom + 0.5);
+        }
+        expect(await top(page.getByTestId('further-ahead'))).toBeGreaterThanOrEqual(gridBottom - 0.5);
+        expect(await sideways(page)).toBeLessThanOrEqual(0);
+      });
+
+      test('a run still spans its two days, and their nights sit under it', async ({ page }) => {
+        await serveTopics(page, ownersTopics(true));
+        await loginAndWaitForForecast(page, 'pro');
+        const tide = page.locator('[data-testid="wf-glance-lane"][data-topic="SPRING_TIDE"]');
+        const span = await tide.boundingBox();
+        // Tomorrow's topic lanes are one column wide.
+        const own = await dayLane(page, 'SNOW_FRESH', 1).boundingBox();
+        expect(Math.abs(span.width - (own.width * 2 + 8)), 'the run spans both columns').toBeLessThanOrEqual(2);
+        const meteorNight = label(page, `${weekday(3)} night`);
+        expect(Math.abs((await top(meteorNight)) - (span.y + span.height) - 7)).toBeLessThanOrEqual(1.5);
+        expect(await sideways(page)).toBeLessThanOrEqual(0);
+      });
+    });
+  }
+}

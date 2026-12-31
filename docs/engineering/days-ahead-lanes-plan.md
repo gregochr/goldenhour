@@ -100,6 +100,8 @@ entry's wording. It re-buckets served chips, derives no fact.
 
 ## 3. The component (`components/WindowGlanceLanes.jsx`)
 
+The desktop's separate grids described here are superseded by one `.wf-lanegrid`; see "Nights under their own day" at the end.
+
 - Desktop/tablet (`.wf-hstrip-rows`): one `.wf-lanes` grid between `.wf-dhrow` and the first `.wf-hrow`,
   replacing `.wf-dtrow`; **the same `--dc` columns and the same column gap as `.wf-dhrow` and `.wf-hcards`**
   so lanes line up with the date chips (the handoff's 12px is its mock's gap; this grid's is the app's own),

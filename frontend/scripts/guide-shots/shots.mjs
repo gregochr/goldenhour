@@ -154,7 +154,7 @@ export const SHOTS = {
     const t = await box(page, 'your-places');
     const top = t.y - 14;
     // Down to the lanes under the cards (and their "+N more"), so one picture shows a day's whole order.
-    const lanes = await page.locator('[data-testid="wf-night-lanes"], [data-testid="wf-lane-more"], [data-testid="wf-glance-lanes"]')
+    const lanes = await page.locator('[data-testid="wf-lane-grid"]')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom + window.scrollY));
     if (!lanes.length) throw new Error('no lanes under the cards');
     await ctx.save(page, 'this-week-days', { x: 0, y: top, width: 800, height: Math.ceil(Math.max(...lanes) + 14 - top) });
@@ -248,13 +248,14 @@ export const SHOTS = {
       },
     });
     // The lanes under the day cards only: the night cards are what this picture shows.
-    const lanes = await page.locator('[data-testid="wf-night-lanes"], [data-testid="wf-lane-more"], [data-testid="wf-glance-lanes"]')
+    const lanes = await page.locator('[data-testid="wf-lane-grid"]')
       .evaluateAll((els) => els.map((el) => {
         const r = el.getBoundingClientRect();
         return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
       }));
     if (!lanes.length) throw new Error('no lanes under the cards');
-    const top = Math.floor(Math.min(...lanes.map((l) => l.top)) - 10);
+    // The grid starts 7px under the cards, so 4px above it shows none of them.
+    const top = Math.floor(Math.min(...lanes.map((l) => l.top)) - 4);
     await ctx.save(page, 'night-cards', { x: 0, y: top, width: 800, height: Math.ceil(Math.max(...lanes.map((l) => l.bottom)) + 14 - top) });
   },
   /** The Night map: a dark-sky night, an aurora night and a meteor shower night (all made up). */

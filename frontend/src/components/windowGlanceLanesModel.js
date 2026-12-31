@@ -197,14 +197,9 @@ function cellsAtOrAbove(warnings) {
   return rows;
 }
 
-/**
- * One block's lanes on their rows, warnings first, in DOM order (row, then column). A topic or watched lane sharing a
- * row with a warning is marked, so the credit's taller row does not stretch it.
- */
+/** One block's lanes on their rows, warnings first, in DOM order (row, then column). */
 function placeBlock(warnings, rest) {
-  const warnedRows = new Set(warnings.map((lane) => lane.row));
-  const placed = assignRows(rest, cellsAtOrAbove(warnings))
-    .map((lane) => (warnedRows.has(lane.row) ? { ...lane, besideWarning: true } : lane));
+  const placed = assignRows(rest, cellsAtOrAbove(warnings));
   return [...warnings, ...placed].sort((a, b) => a.row - b.row || a.startCol - b.startCol);
 }
 
@@ -252,6 +247,97 @@ export function layoutBlocks({
       all.some((lane) => lane.dates.includes(date)) ? [{ date, col: index + 1 }] : []));
     return [{ block, lanes: placed, labels, more }];
   });
+}
+
+/** Whether a lane (or night run) covers this column. */
+const covers = (lane, col) => lane.startCol <= col && col <= lane.endCol;
+
+/** The last of these rows, else 0. */
+const lastOf = (rows) => rows.reduce((max, row) => Math.max(max, row), 0);
+
+/**
+ * The day block on the desktop's physical rows: the labels are row 1 and block row r is row 1 + r plus one for each warned
+ * row above it, because an absorber row follows every warned row. One warning on each warned row spans both (the credited
+ * one if it is there, else the first), so a tall warning grows the absorber and not its neighbours. A "+N more" takes the
+ * row after its own column's last occupied row.
+ */
+function dayRows(block, creditKey) {
+  const warned = [...new Set(block.lanes.filter((lane) => lane.warn).map((lane) => lane.row))];
+  const spanning = new Set(warned.map((row) => {
+    const onRow = block.lanes.filter((lane) => lane.warn && lane.row === row);
+    return (onRow.find((lane) => lane.key === creditKey) ?? onRow[0]).key;
+  }));
+  const lanes = block.lanes.map((lane) => ({
+    ...lane,
+    row: 1 + lane.row + warned.filter((row) => row < lane.row).length,
+    rowSpan: spanning.has(lane.key) ? 2 : 1,
+  }));
+  const lastRow = (col) => lastOf(lanes.filter((lane) => covers(lane, col)).map((lane) => lane.row + lane.rowSpan - 1));
+  const more = block.more.map((item) => ({ ...item, row: lastRow(item.col) + 1 }));
+  return { labels: block.labels, lanes, more };
+}
+
+/** The labelled columns grouped into stacks: neighbours a night run spans share one. */
+function joinedColumns(block) {
+  return block.labels.map((label) => label.col).reduce((groups, col) => {
+    const group = groups[groups.length - 1];
+    const prev = group?.[group.length - 1];
+    if (group && block.lanes.some((lane) => covers(lane, prev) && covers(lane, col))) group.push(col);
+    else groups.push([col]);
+    return groups;
+  }, []);
+}
+
+/**
+ * One night stack: its own small grid of its columns. Its labels are row 1, its lanes follow on the block's rows, and
+ * each "+N more" takes the row after its own column's last lane. Columns are relative to the stack.
+ */
+function nightStack(block, cols, dayEnd) {
+  const start = cols[0];
+  const lanes = block.lanes.filter((lane) => cols.some((col) => covers(lane, col))).map((lane) => ({
+    ...lane, row: lane.row + 1, rowSpan: 1, startCol: lane.startCol - start + 1, endCol: lane.endCol - start + 1,
+  }));
+  const relative = (item) => ({ ...item, col: item.col - start + 1 });
+  return {
+    start,
+    span: cols.length,
+    row: dayEnd > 0 ? dayEnd + 1 : 1,
+    labels: block.labels.filter((label) => cols.includes(label.col)).map(relative),
+    lanes,
+    more: block.more.filter((item) => cols.includes(item.col)).map(relative).map((item) => ({
+      ...item, row: lastOf(lanes.filter((lane) => covers(lane, item.col)).map((lane) => lane.row)) + 1,
+    })),
+  };
+}
+
+/**
+ * The desktop's physical placement of {@link layoutBlocks}' result ("Nights under their own day" in
+ * days-ahead-lanes-plan.md). The day block keeps its assigned rows ({@link dayRows}); each night is a stack that starts
+ * on the row after the last one its own columns use, or on row 1 when they use none, so a night sits under its own day
+ * however long the other columns are.
+ *
+ * @param {Array<object>} blocks what {@code layoutBlocks} returned for every column
+ * @param {?string} [creditKey] the warning lane that carries the source credit
+ * @returns {{rows: number, day: ?{labels: Array<object>, lanes: Array<object>, more: Array<object>},
+ *          stacks: Array<object>}} {@code rows} is the number of rows the day content uses (at least one)
+ */
+export function desktopPlacement(blocks, creditKey = null) {
+  const dayBlock = blocks.find((block) => block.block === 'day');
+  const night = blocks.find((block) => block.block === 'night');
+  const day = dayBlock ? dayRows(dayBlock, creditKey) : null;
+  // The rows a column's day content reaches: its label (row 1), its lanes and its button.
+  const dayEnd = (col) => (day ? lastOf([
+    ...day.labels.filter((label) => label.col === col).map(() => 1),
+    ...day.lanes.filter((lane) => covers(lane, col)).map((lane) => lane.row + lane.rowSpan - 1),
+    ...day.more.filter((item) => item.col === col).map((item) => item.row),
+  ]) : 0);
+  const stacks = night
+    ? joinedColumns(night).map((cols) => nightStack(night, cols, lastOf(cols.map(dayEnd))))
+    : [];
+  const rows = day
+    ? Math.max(1, ...day.lanes.map((lane) => lane.row + lane.rowSpan - 1), ...day.more.map((item) => item.row))
+    : 1;
+  return { rows, day, stacks };
 }
 
 /**

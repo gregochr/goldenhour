@@ -3651,17 +3651,18 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     useIsMobile.mockReturnValue(false);
   });
 
-  it('desktop: the lanes grid follows the last card row, under its label row, outside .wf-dhrow', async () => {
+  it('desktop: one lane grid follows the last card row, holding the label and the list, outside .wf-dhrow', async () => {
     await renderStrip({ cards: COLUMNS, hotTopics: [tide(D4)] });
     const kids = Array.from(screen.getByTestId('wf-heat-grid').children);
     const dhrow = screen.getByTestId('wf-heat-dhrow');
     const lanes = screen.getByTestId('wf-glance-lanes');
     const rows = kids.filter((el) => el.classList.contains('wf-hrow'));
     expect(rows).toHaveLength(2);
-    const labels = kids[kids.indexOf(rows[1]) + 1];
-    expect(labels).toHaveClass('wf-lanelabels');
-    expect(kids[kids.indexOf(labels) + 1]).toBe(lanes);
-    expect(kids.indexOf(lanes)).toBeGreaterThan(kids.indexOf(dhrow));
+    const grid = kids[kids.indexOf(rows[1]) + 1];
+    expect(grid).toHaveClass('wf-lanegrid');
+    expect(grid).toContainElement(lanes);
+    expect(lanes.previousElementSibling).toBe(screen.getByTestId('wf-lane-label'));
+    expect(kids.indexOf(grid)).toBeGreaterThan(kids.indexOf(dhrow));
     expect(dhrow).not.toContainElement(lanes);
     expect(lanes).toHaveClass('wf-lanes');
     expect(lanes).not.toHaveClass('wf-dhrow');
@@ -3676,8 +3677,8 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     });
     const items = within(screen.getByTestId('wf-glance-lanes')).getAllByRole('listitem');
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveStyle({ '--ls': '1', '--le': '4', '--lr': '1' });
-    expect(items[1]).toHaveStyle({ '--ls': '2', '--le': '3', '--lr': '2' });
+    expect(items[0]).toHaveStyle({ '--ls': '1', '--le': '4', '--lr': '2' });
+    expect(items[1]).toHaveStyle({ '--ls': '2', '--le': '3', '--lr': '3' });
     const lane = within(items[0]).getByTestId('wf-glance-lane');
     expect(lane.style.getPropertyValue('--c')).toBe('#6CC3E0');
     expect(items[0].style.getPropertyValue('--c')).toBe('');
@@ -4329,10 +4330,10 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     await watching(['spring-tide:2026-08-04'], { hotTopics: [inversion(D5)], onOpenWatched: vi.fn() });
     const items = [...screen.getByTestId('wf-glance-lanes').children];
     expect(items.map((li) => li.getAttribute('data-testid') ?? 'topic')).toEqual(['wf-watched-lane-item', 'topic']);
-    // Wednesday is the second column; the watched lane takes row 1 and the topic lane (model row 1) row 2.
+    // Wednesday is the second column; the watched lane takes the first lane row (2, under the labels), the topic lane the next.
     expect(items[0].style.getPropertyValue('--ls')).toBe('2');
     expect(items[0].style.getPropertyValue('--le')).toBe('3');
-    expect(items.map((li) => li.style.getPropertyValue('--lr'))).toEqual(['1', '2']);
+    expect(items.map((li) => li.style.getPropertyValue('--lr'))).toEqual(['2', '3']);
   });
 
   it('presses through onOpenWatched with the window, the best place to focus and the pressed element', async () => {

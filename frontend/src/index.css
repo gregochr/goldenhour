@@ -1817,13 +1817,11 @@
 .wf-hstrip.wf-hstrip-rows .wf-hcards > * {
   grid-column: var(--c);
 }
-/* `.wf-lanes` shares the grid below (same `--dc` tracks and the same column gap as the date chips and the cards, so a
-   lane sits under its day) but NOT the `grid-column: var(--c)` rule above: on a lane `--c` is the topic's colour, and
+/* `.wf-lanes` (the warnings above the cards) shares the grid below (same `--dc` tracks and the same column gap as the date
+   chips and the cards, so a lane sits under its day) but NOT the `grid-column: var(--c)` rule above: on a lane `--c` is the topic's colour, and
    each lane places itself inline from its own `startCol` / `endCol` / `row`. */
 .wf-hstrip.wf-hstrip-rows .wf-dhrow,
-.wf-hstrip.wf-hstrip-rows .wf-lanelabels,
 .wf-hstrip.wf-hstrip-rows .wf-lanes,
-.wf-hstrip.wf-hstrip-rows .wf-lanemore,
 .wf-hstrip.wf-hstrip-rows .wf-hcards {
   display: grid;
   /* ⚠️ `minmax(0, 1fr)`, load-bearing here for the same reason as the base grid above (D6) — a bare
@@ -1992,18 +1990,19 @@
   color: var(--color-close-to-home);
 }
 /* The day lanes (days-ahead-lanes-plan.md; design handoff "This week as lanes"): one
-   compact row per RUN of a topic, under its day and spanning the columns it covers. Desktop and tablet draw them in
-   `.wf-lanes`, NON-sticky grids after the last card row, with the same `--dc` tracks and column gap as `.wf-dhrow` and the
-   cards (see the shared rule above), so a day stays one column. ⚠️ It must stay outside `.wf-dhrow`: that row is sticky
+   compact row per RUN of a topic, under its day and spanning the columns it covers. Desktop and tablet draw them in one
+   `.wf-lanegrid` after the last card row, NOT sticky, with the same `--dc` tracks and column gap as `.wf-dhrow` and the
+   cards, so a day stays one column. ⚠️ It must stay outside `.wf-dhrow`: that row is sticky
    and its height is measured into `--wf-dh-h` for the rails' pin, so taller lanes inside it would pin a much taller band
-   over the cards. The phone flows each day's own
+   over the cards. The warnings above the cards use their own `.wf-lanes` grid. The phone flows each day's own
    lanes in a full-width `.wf-lanecell` after its cards instead (phone rules below).
-   Rows are assigned by `assignRows` (first fit) and placed inline with `grid-row`, NOT left to
-   `grid-auto-flow: row dense`: dense packing would draw a later DOM lane to the left of an earlier one, and Tab would
-   run right-then-left (WCAG 2.4.3). `--c` on a LANE is the topic's colour, set from `utils/topicPalette.js` — never a
+   Rows are assigned by `assignRows` (first fit) in `layoutBlocks` and placed inline with `grid-row`. Never add
+   `grid-auto-flow: dense`: it would draw a later DOM lane left of an earlier one, so Tab would run right-then-left
+   (WCAG 2.4.3), and it cannot keep a night under its own day, since grid rows share one height across columns. `--c` on a
+   LANE is the topic's colour, set from `utils/topicPalette.js` — never a
    literal here. Ink steps are the app's own tokens (`--color-ink-2` is the handoff's `--ink-2`; its
    `--ink-3`, `--color-ink-3`, fails AA as text and is used only for the hover border). `.wf-hstrip-rows` is a
-   flex column with a 7px gap, so the 3px top margin lands the lanes 10px under what is above them. */
+   flex column with a 7px gap. */
 .wf-lanes {
   margin: 0;
   padding: 0;
@@ -2015,12 +2014,6 @@
 }
 .wf-lane-item {
   min-width: 0;
-}
-/* A Yellow warning leads the day block (yellow-warnings-below-cards-plan.md) and its credit can wrap, making its row
-   taller. A topic or watched lane on that row keeps its own height instead of stretching to it. Columns only: a phone's
-   lanes never share a row. */
-.wf-hstrip.wf-hstrip-rows .wf-lanes > .wf-lane-item[data-beside-warning] {
-  align-self: start;
 }
 /* The small label over a day's lanes: "Also tomorrow", "Tonight". */
 .wf-lanelabel {
@@ -2038,16 +2031,56 @@
   min-height: 44px;
   color: var(--color-ink-2);
 }
-.wf-hstrip.wf-hstrip-rows .wf-lanelabel,
-.wf-hstrip.wf-hstrip-rows .wf-lanemore-btn {
-  grid-column: var(--ls);
-  grid-row: 1;
-}
-/* Desktop / tablet placement from the item's own custom properties (`--ls` start track, `--le` end line, `--lr` row),
-   set inline by `WindowGlanceLanes`; the phone's items set none and flow in their cell. */
+/* Desktop / tablet placement from the item's own custom properties (`--ls` start track, `--le` end line, `--lr` row,
+   `--lrs` rows spanned), set inline by `WindowGlanceLanes`; the phone's items set none and flow in their cell. */
 .wf-hstrip.wf-hstrip-rows .wf-lanes > .wf-lane-item {
   grid-column: var(--ls) / var(--le);
+  grid-row: var(--lr) / span var(--lrs, 1);
+}
+/* "Nights under their own day" (days-ahead-lanes-plan.md). No row gap: spacing is margins, so an empty row costs nothing.
+   The day rows are `auto`; the last, flexible row takes what a night stack needs beyond them, so a night never moves a
+   day lane, and the grid is as tall as its tallest column. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid {
+  display: grid;
+  grid-template-columns: repeat(var(--dc, 4), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--lrows, 1), auto) minmax(auto, 1fr);
+  column-gap: 8px;
+  row-gap: 0;
+}
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanes,
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid > [role='list'] {
+  display: contents;
+}
+/* Label to first lane 10px (5px + 5px), lane to lane 5px, lane to "+N more" 7px, and 7px over a night. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanelabel {
+  grid-column: var(--ls);
+  grid-row: 1;
+  margin-bottom: 5px;
+}
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lane-item {
+  margin-top: 5px;
+}
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid > .wf-lanemore-btn,
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanemore-item {
+  grid-column: var(--ls);
   grid-row: var(--lr);
+  margin-top: 7px;
+}
+/* A night: its own grid of its columns, from the row after their day content to the end of the grid. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack {
+  display: grid;
+  grid-template-columns: repeat(var(--sc), minmax(0, 1fr));
+  column-gap: 8px;
+  align-content: start;
+  align-self: start;
+  grid-column: var(--ls) / span var(--sc);
+  grid-row: var(--lr) / -1;
+  min-width: 0;
+  margin-top: 7px;
+}
+/* With no day content over it, a night starts on row 1 with nothing to stand clear of. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack[data-top] {
+  margin-top: 0;
 }
 .wf-lane {
   /* ⚠️ The fill, the border and the ends-after fade live on `::before` (below), never on the button: a `mask-image`

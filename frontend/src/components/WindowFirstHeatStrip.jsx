@@ -471,7 +471,7 @@ export default function WindowFirstHeatStrip(props) {
             {matrix.days.map((day, index) => <HeatDayHeader key={day.date} day={day} column={index + 1} />)}
           </div>
           {/* NON-sticky grids, stronger warnings above the cards and the rest (Yellow warnings included)
-              below: inside `.wf-dhrow` they would pin a taller band over the cards (see `.wf-lanes`). One track per matrix column, away ones included. */}
+              below: inside `.wf-dhrow` they would pin a taller band over the cards (see the day lanes comment in index.css). One track per matrix column, away ones included. */}
           {warningsAbove(deskFooters)}
           <HeatCardsRow am>
             {matrix.days.map((day, index) => renderDeskCell(day, index, 'am'))}
