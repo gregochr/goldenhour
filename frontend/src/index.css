@@ -5149,8 +5149,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 /* ── Further ahead: one-line rows (strip-back-plan.md, SB3; Fell F5h) ──
    Every entry is ONE LINE (`tile, name + date, metric, chevron`), and the whole line is the button. The box (border, tint)
    belongs to `.wf-cu-ent`, so a row and the panel it opens read as one thing. There is no left-edge rule any more (Fell
-   F5h): the family is carried by the tile. `--wf-cu-accent` is still the family's hue, for the tile, the metric and the
-   accent fact tone. The grid's tracks are `minmax(0, 1fr)`, never a bare `1fr`, so an unwrappable name cannot widen the
+   F5h): the family is carried by the tile. `--wf-cu-accent` is still the family's hue, for the tile and the accent fact
+   tone; the figure is type on a twice-tinted hovered row, so it takes the family's text ink (`--wf-cu-ink`). The grid's tracks are `minmax(0, 1fr)`, never a bare `1fr`, so an unwrappable name cannot widen the
    row (a bare `1fr` is `minmax(auto, 1fr)`). */
 .wf-cu-ent {
   --wf-cu-accent: var(--color-edge);
@@ -5163,13 +5163,13 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   /* The scroll-to-entry target (the lanes' jump button): a bare gap, nothing is pinned above this list. */
   scroll-margin-top: 6px;
 }
-.wf-cu-ent[data-family="coastal"], .wf-cu-detail[data-family="coastal"] { --wf-cu-accent: var(--color-topic-coastal); }
-.wf-cu-ent[data-family="aurora"], .wf-cu-detail[data-family="aurora"] { --wf-cu-accent: var(--color-topic-aurora); }
-.wf-cu-ent[data-family="air"], .wf-cu-detail[data-family="air"] { --wf-cu-accent: var(--color-topic-air); }
-.wf-cu-ent[data-family="night-sky"], .wf-cu-detail[data-family="night-sky"] { --wf-cu-accent: var(--color-topic-night-sky); }
-.wf-cu-ent[data-family="sun-moon"], .wf-cu-detail[data-family="sun-moon"] { --wf-cu-accent: var(--color-topic-sun-moon); }
-.wf-cu-ent[data-family="dust"], .wf-cu-detail[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); }
-.wf-cu-ent[data-family="eclipse"], .wf-cu-detail[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); }
+.wf-cu-ent[data-family="coastal"], .wf-cu-detail[data-family="coastal"] { --wf-cu-accent: var(--color-topic-coastal); --wf-cu-ink: var(--color-topic-coastal-ink); }
+.wf-cu-ent[data-family="aurora"], .wf-cu-detail[data-family="aurora"] { --wf-cu-accent: var(--color-topic-aurora); --wf-cu-ink: var(--color-topic-aurora-ink); }
+.wf-cu-ent[data-family="air"], .wf-cu-detail[data-family="air"] { --wf-cu-accent: var(--color-topic-air); --wf-cu-ink: var(--color-topic-air-ink); }
+.wf-cu-ent[data-family="night-sky"], .wf-cu-detail[data-family="night-sky"] { --wf-cu-accent: var(--color-topic-night-sky); --wf-cu-ink: var(--color-topic-night-sky-ink); }
+.wf-cu-ent[data-family="sun-moon"], .wf-cu-detail[data-family="sun-moon"] { --wf-cu-accent: var(--color-topic-sun-moon); --wf-cu-ink: var(--color-topic-sun-moon-ink); }
+.wf-cu-ent[data-family="dust"], .wf-cu-detail[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); --wf-cu-ink: var(--color-topic-dust-ink); }
+.wf-cu-ent[data-family="eclipse"], .wf-cu-detail[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); --wf-cu-ink: var(--color-topic-eclipse-ink); }
 /* The family tile (Fell F5h, D12): 32 px, tinted with the family's hue, one icon each. Decorative. */
 .wf-cu-tile {
   flex: none;
@@ -5258,7 +5258,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
   font-weight: 600;
-  color: var(--wf-cu-accent, var(--color-ink));
+  color: var(--wf-cu-ink, var(--color-ink));
   white-space: nowrap;
 }
 .wf-cu-chev { grid-column: 4; grid-row: 1 / 3; align-self: center; color: var(--color-ink-2); }
@@ -5372,7 +5372,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
     font-size: var(--fs-title);
     font-weight: 800;
     font-variant-numeric: tabular-nums;
-    color: var(--wf-cu-accent, var(--color-ink));
+    color: var(--wf-cu-ink, var(--color-ink));
   }
   .wf-cu-dtitle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   .wf-cu-detail .wf-cu-panel { padding: 0; }
