@@ -5,12 +5,14 @@ Owner's handoff, 31 Dec 2026: `docs/design/night-nav/` (`PROMPT-A-server.md`, `P
 they are silent, and who builds what. Where a mock and a prompt differ, the prompt wins.
 
 ## Findings that change the brief
-- **No bug behind the missing astro window.** The job runs in the afternoon and writes that night and the next, so each
-  morning only tonight is stored until that day's run. The recording was made before that day's afternoon run; once it had run, production
-  served 264 rows for 1 Jan. A1 confirms this in code and pins it with a test; there is no separate fix to make.
+- **The missing astro window has two causes.** Timing: the job runs in the afternoon and writes that night and the next, so each
+  morning only tonight is stored until that day's run (production served 264 rows for 1 Jan once the 31 Dec run had finished).
+  And a client bug: `useAvailableNightDates` asks for the dates once per page load, so a map opened before the run never learns of the new
+  night. A1 pins the first with a test; B0 fixes the second. The recording cannot show which one it caught.
 - **Same effect at four nights.** Each morning the fourth night is "Not scored yet" until the afternoon run. The owner's
   number (four) and that state's copy both stand. Reported to the owner, not changed.
-- **No extra Open-Meteo cost expected.** `fetchForecastBatch` sends no `forecast_days`, so it returns 7 days. A1 proves it.
+- **Open-Meteo.** `fetchForecastBatch` sends no `forecast_days`, so it returns 7 days, enough for the fourth dawn. The cost risk is a null
+  hour on a later night forcing refetches; see A1's amendments.
 - **`DECISIONS.md` does not exist.** Decisions go in `docs/engineering/reference/architecture-decisions.md`.
 
 ## Contract 1: `GET /api/nights` (A2 serves, B reads)
@@ -66,15 +68,17 @@ Internal event types stay `ASTRO` and `AURORA`, so ratings, Ask, routes and door
 ## Slices
 | Slice | Owns | Lands |
 |---|---|---|
-| **A1** four nights | `AstroConditionsRefreshJob`, `AstroConditionsService`, `AstroCycleCoverage`; Ask must see the same nights as now (Ask is out of scope) | PR to `main` |
+| **A1** four nights | `AstroConditionsRefreshJob`, `AstroConditionsService`, `AstroCycleCoverage`, `ask/AskNightsBuilder` (to keep Ask unchanged) | PR to `main` |
 | **A2** nights endpoint, `showerName` | new `NightsController`, `service/nights/*`, DTOs, `MeteorHotTopicStrategy`, `HotTopic` | PR to `main` |
-| **A3** interests | `UserSettings*`, `AppUser*`, V253 | PR to `main` |
-| **B0** client foundation | the three new modules above and their tests, nothing wired | integration branch |
-| **B1** "What do you shoot?" | postcode prompt, `UserSettingsModal`, `settingsApi` | integration branch |
-| **B2** switch and arrows | `WindowControl*`, `mapEvents`, `useMapWindow*`, phone picker row and bottom bar, history | after B0 |
-| **B3** Night view | surface theme, heat ramp, layer chips, meteor line, notes, header, List, Sun-map removals | after B0 |
-| **B4** This week cards | `fourDayTiles`, `WindowGlanceLanes*`, `mapDoor` routing | after B0 |
+| **A3** interests | `UserSettings*`, `AppUser*`, V253, `E2eRoleUsers` | PR to `main` |
+| **B0** client foundation and all wiring | `MapView.jsx`, `WindowFirstMapPane`, `useMapDateDomain`, `mapEvents`, `useMapWindow*`, `useMapNight`, `useNightAnswers`, `useMapAsk`, `usePlanDoor`, `mapWindowRows`, `api/nightsApi`, `useNights`, `mapSequences`. Exposes one `nightNav` object (mode, `modeRows`, `allRows`, active night, layer, setters) to stub `SunNightSwitch` and `NightChrome` | integration branch, first |
+| **B1** "What do you shoot?" | see the interests amendments | integration branch |
+| **B2** switch and arrows | `WindowControl*`, `useWindowControl`, `windowControlModel`, `mapBarProps`, `MapPhonePeek`, `MapPeekSheet*`, `mapPhonePeekProps`, `mapPeek`, `SunNightSwitch` | after B0 |
+| **B3** Night view | `NightChrome`, `mapHeader`, `useMapHeader`, `useMapField`, ramps, legend, List, topic chips | after B0 |
+| **B4** This week cards | `fourDayTiles`, `WindowGlanceLanes*`, `mapDoor`, `mapOpenRequest`, `useMapDoors`, `useMapHandoffs`, `useShellWeekDoors`, `shellTables` | after B0 |
 | **B5** guide, landing, screenshots, e2e, docs | `landing/`, `e2e/`, reference docs | after B1 to B4 |
+
+After B0, only the planning session (through a Sonnet agent) changes `MapView.jsx`. B4 emits `{night: {date, layer}}`, which B0 consumes.
 
 Part A is three independent PRs. Part B is **one** PR from the integration branch, because a half-built switch would leave `main`
 unreleasable. It opens when A1 to A3 are merged. Sonnet writes the code; the planning session reviews every slice.
@@ -112,3 +116,46 @@ Scoring, thresholds, prompts, Ask, and sunrise and sunset maps beyond removing t
 - Registration: the boxes join `HomeStep`, state held in `RegisterPage`. Save writes interests and home; "Skip for now" writes both dismissals. A finished
   registration opens the app with no prompt.
 - Settings: the pair goes through one `settingSaveQueue` line and reverts to the last confirmed pair; the opening read never overwrites a pending choice.
+
+### Four nights (A1)
+- **Ask must not change.** It reads "tomorrow" straight from the table, so every morning it would see a night it does not see today. In
+  `AskNightsBuilder.astroNight`, before taking the latest generation, drop rows whose date is after the UK date of `runTimestamp` plus one. Test: a next-day
+  morning snapshot holds tonight only, and after the afternoon run holds both; the version string follows.
+- **Reusing a held forecast** is decided on the first two nights, as now. Nights 3 and 4 are scored from it under the existing rules and never cause a
+  refetch. Test: a null on night 4 makes no fetch and tonight is still scored.
+- **SKIPPED** needs all four. When nights 1 and 2 are fresh, the fallback scores only the missing nights and dispatches no Ask precompute.
+- **Evening path:** a night with no stored rows is written only when every enabled dark-sky place was scored.
+
+### `GET /api/nights` (A2): these replace Contract 1 where they differ
+- **AURORA event** exactly when the date is in `AuroraNightsService.offeredNights()`. A served AURORA topic (which can fire on forecast Kp alone) never
+  creates the event; it only supplies `topicId`.
+- **Before dawn** the briefing no longer holds the running night's topics. For a running night dated before UK today, detect METEOR and NLC for that date
+  directly, gates unchanged; `topicId` null if not served. Do not widen the briefing's range. Test 02:00 on 4 Jan 2027.
+- **Verdict:** a scored night never serves AWAITING. No region through the sample gate: UNRATED. Regions rank by gate passed, mean, name. Places with no
+  region are in `order` but do not vote. A tier with no place in reach has null `verdict` and null `best`.
+- **Triaged (overcast) aurora rows** count as examined and are left out of the rated count and the mean, as triaged sunset slots are; a region at least
+  half examined with nothing rated is STAND_DOWN. They stay in `order` as 1.
+- **LITE:** `darkSky.verdict` is over the full roster for every role (verdicts are free); picks filter only `best` and `order`.
+- **Away (`origin`):** `verdict`, `best` and every `byTier` entry cover the origin region only, as the Sun header does. `order` stays roster-wide, so `best`
+  is its first entry in that region.
+- **Current night's aurora:** stored stars per place, else live, read once through `AuroraStateCache.realAlertView()` with an alert-worthy level. A live
+  alert with no rows yet is `{scored: false}`, not null.
+- **Reads:** the location-fetching queries (or one date-`IN` form), enabled Bortle-rated places only, reach read once; a test caps the statement count.
+
+### Navigation (B0, B2)
+- **Two lists.** `allRows` (Sun and every night) serves place cards, topic grid, empty states, verdicts, tide next-fit, High-water expiry, doors and Ask.
+  `modeRows`, with its own active index, serves the pill, arrows, dropdown, the peek's windows and "Other windows/nights". "Is better" uses `allRows`, in Sun only.
+- **Night rows match by date only.** Doors and Ask resolve against every served night, whatever the interests, and set layer and row together.
+  `eventType` is the only store of the layer on screen; `layerByDate` only remembers choices. An AURORA request falls back to dark sky when `aurora` is null.
+- **Row shape:** `nightRows` also takes `todayStr`, `forecastDates` and the formatter, and emits every field the old `nightRow` did (`bestRating` a number,
+  `best` separate). `switchTarget` reads `nightDate`, never `App.date`.
+- **Mode is explicit:** `sun` or `night`, plus `nightEmpty` (event-only reader, nothing on), which paints no heat or rating and has its own title. The switch is
+  drawn outside `WindowControl`'s "no events" return.
+- **Running night for every role** from `currentNightEndsAt` and the first served night, fed to `useMapDateDomain`, `useMapWindow` and `isForwardableRow`, and
+  to the clock ticks. LITE keeps the running night until dawn; this closes O-21.
+- **Freshness:** `useNights` refetches with the briefing, on focus, and every 5 minutes while visible (`useVisiblePoll`), because astro scoring finishes after the
+  briefing is published. It replaces both availability lists on the map, and a per-night revision joins the answer and preview fetch keys.
+- **Staying put:** when an alert ends, Night moves to Dark sky on the same night and says so. The aurora auto-jump goes. A map with no solar rows at all is the
+  one exception to "opens in Sun".
+- **Reopening** the map with no named window resets to the next Sun window and clears the visit-only choices.
+- Arrow steps already replace history; add a regression test, not new history code.
