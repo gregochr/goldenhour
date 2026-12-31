@@ -141,6 +141,7 @@ export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {},
           for (const s of r.slots) {
             s.sky = plan[n % plan.length];
             Object.assign(s, SKY_FIGURES[s.sky]);
+            s.apparentTemperatureCelsius = Math.round((s.temperatureCelsius - 3) * 10) / 10;
             n += 1;
           }
         }
@@ -238,9 +239,9 @@ export const SUMMARIES = {
 // ---- an aurora alert (Moderate, Kp 5) with Cheviot Edge the best rated dark-sky site ----
 export function auroraStatus() {
   return {
-    level: 'MODERATE', hexColour: '#ffcc00', description: 'Moderate activity', active: true, eligibleLocations: 6,
+    level: 'MODERATE', hexColour: '#ff9900', description: 'Moderate storm — aurora possible from northern England', active: true, eligibleLocations: 6,
     darkSkyLocationCount: 6, clearLocationCount: 4, kp: null, forecastKp: 5, triggerType: 'forecast', ovationProbability: null,
-    bzNanoTesla: null, updatedAt: `${TODAY}T10:55:00Z`, simulated: false, detectedAt: `${TODAY}T10:40:00Z`, gScale: null,
+    bzNanoTesla: null, updatedAt: `${TODAY}T10:55:00Z`, simulated: false, detectedAt: `${TODAY}T10:40:00Z`, gScale: 'G1',
     currentNightDate: TODAY, currentNightEndsAt: `${dayIso(1)}T06:45:00Z`,
   };
 }
@@ -248,6 +249,24 @@ export function auroraStatus() {
 export function auroraLocations() {
   const at = (id, name, lat, lon, stars) => ({ location: { id, name, lat, lon }, stars });
   return [at(4, 'Cheviot Edge', 55.478, -2.145, 4), at(5, 'Simonside Ridge', 55.33, -2.15, 3), at(6, 'Housesteads Crags', 55.01, -2.33, 3)];
+}
+
+/** One stored aurora night's rows, for the same three places (`GET /api/aurora/forecast/results`). */
+export function auroraResults() {
+  return auroraLocations().map(({ location, stars }) => ({
+    locationId: location.id, locationName: location.name, lat: location.lat, lon: location.lon, bortleClass: 3, stars,
+    summary: 'Clear northern horizon in a dark sky.', detail: null, triaged: false, triageReason: null,
+    alertLevel: 'MODERATE', maxKp: 5, nightStart: `${TODAY}T17:30:00`, nightEnd: `${dayIso(1)}T06:45:00`,
+  }));
+}
+
+/** The forecast viewline behind the banner's small map (`GET /api/aurora/viewline/forecast`). */
+export function auroraViewline() {
+  const points = [-11, -8, -5, -2, 1, 3].map((longitude, i) => ({ longitude, latitude: [54.6, 54.3, 54.0, 54.1, 54.4, 54.7][i] }));
+  return {
+    points, summary: 'Visible as far south as northern England', southernmostLatitude: 54, forecastTime: `${TODAY}T22:00:00Z`,
+    active: true, isForecast: true, kp: 5, asOf: `${TODAY}T10:55:00Z`,
+  };
 }
 
 // ---- the seeded ratings move with the date (E2eLocalFixtureSeeder rotates them), so a shot that must show a given
@@ -279,7 +298,7 @@ export function patchRows(rows, force) {
     const stars = star ?? r.rating;
     return {
       ...r,
-      ...(star != null && { rating: star, displayVerdict: displayOf(star) }),
+      ...(star != null && { rating: star, displayVerdict: displayOf(star), fierySkyPotential: star * 15, goldenHourPotential: star * 16 }),
       summary: say(WRITE_UP, r.summary, stars),
       headline: say(HEADLINE, r.headline, stars),
     };

@@ -137,7 +137,10 @@ const LEGEND_ENDS = `<span class="ui">${STAND_DOWN}</span> to <span class="ui">$
 
 /** Every place a guide page types a verdict word, visible text and image alt text alike. */
 const GUIDE_PHRASES = {
-  'finding-places': [`${WORTH_IT} with 5 stars in reach`, `tomorrow's sunset, ${STAND_DOWN} with 2 stars`],
+  'finding-places': [
+    `tomorrow's sunrise, ${WORTH_IT}, and tomorrow's sunset, ${MAYBE}`,
+    `Hardraw Force, ${WORTH_IT}, and Ingleborough, ${STANDOUT_WORD}`,
+  ],
   'getting-started': [
     ...CHIPS,
     `limit "${WORTH_IT}" to locations`,
@@ -152,7 +155,7 @@ const GUIDE_PHRASES = {
     `running from ${STAND_DOWN} to ${WORTH_IT}.`,
     `${LEGEND_ENDS} on the legend bar`,
     `never marked ${poor} for it`,
-    `5 star ${WORTH_IT} rating`,
+    `${WORTH_IT} marked ${STANDOUT_WORD} with medium confidence`,
     `shows the colour scale from ${LEGEND_ENDS}`,
     `a ${MAYBE} rating beside the sunset and its time`,
     `Carrying ${WORTH_IT} · within 1h 30`,
