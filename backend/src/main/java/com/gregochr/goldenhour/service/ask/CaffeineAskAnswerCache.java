@@ -74,6 +74,11 @@ import java.util.concurrent.TimeUnit;
  * hold it to, so it is not cached: serving it later could contradict the forecast. Nothing is stored
  * while a simulation is active (plan §1 #21): the data was not real.
  *
+ * <h2>"Tonight"</h2>
+ * A question with the word "tonight" is neither looked up nor stored unless today's sunset is still ahead at that
+ * moment: once it has passed, "tonight" reads as the night sky, so an answer made before must not be served, and
+ * one finished after must not be kept.
+ *
  * <p>Bounded: {@code photocast.ask.cache.max-entries} entries and
  * {@code photocast.ask.cache.ttl-minutes} minutes from the write. In memory, per process (D-8): a
  * restart empties it. Maintenance runs on the calling thread, so the bound holds the moment an
@@ -138,6 +143,9 @@ public class CaffeineAskAnswerCache implements AskAnswerCache {
 
     @Override
     public Optional<AskAnswer> lookup(AskQuestion question, AskSnapshot snapshot, AskUserContext user) {
+        if (tonightHasPassed(question, snapshot)) {
+            return Optional.empty();
+        }
         List<Key> keys = new ArrayList<>(2);
         if (!favouritesTouchScope(question, snapshot, user)) {
             keys.add(key(question, snapshot, null, null));
@@ -165,7 +173,7 @@ public class CaffeineAskAnswerCache implements AskAnswerCache {
     @Override
     public void store(AskQuestion question, AskSnapshot snapshot, AskUserContext user,
             AskOutcome outcome) {
-        if (!isStorable(outcome)) {
+        if (!isStorable(outcome) || tonightHasPassed(question, snapshot)) {
             return;
         }
         AskAnswer answer = outcome.answer();
@@ -190,6 +198,12 @@ public class CaffeineAskAnswerCache implements AskAnswerCache {
             // is skipped for them): keep it under their own key too, so their repeat question still hits.
             entries.put(key(question, snapshot, user.userId(), user.favouritesFingerprint()), stored);
         }
+    }
+
+    /** Whether the question says "tonight" and today's sunset is no longer ahead in its scope. */
+    private boolean tonightHasPassed(AskQuestion question, AskSnapshot snapshot) {
+        return QuestionWindows.saysTonight(question)
+                && QuestionWindows.sunsetAhead(snapshot, question.scope(), clock).isEmpty();
     }
 
     /** Whether the outcome is an answer the cache may keep at all, whoever asked. */
