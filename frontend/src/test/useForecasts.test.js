@@ -755,10 +755,10 @@ describe('useForecasts: seasons and Known for', () => {
       { ...LANDSCAPE_LOCATION, seasons: [{ code: 'MOSSFORTNIGHT', note: 'North gate' }], knownFor: 'Still water' },
     ]);
     const { result } = renderHook(() => useForecasts());
-    await waitFor(() => expect(result.current.locations).toHaveLength(1));
 
-    expect(result.current.locations[0]).toMatchObject({
+    // Waits on the fetched row itself: an earlier test's cached roster paints first.
+    await waitFor(() => expect(result.current.locations[0]).toMatchObject({
       seasons: [{ code: 'MOSSFORTNIGHT', note: 'North gate' }], knownFor: 'Still water',
-    });
+    }));
   });
 });
