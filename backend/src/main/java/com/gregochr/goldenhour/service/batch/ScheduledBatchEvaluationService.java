@@ -18,6 +18,7 @@ import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome;
 import com.gregochr.goldenhour.service.aurora.AuroraOrchestrator;
 import com.gregochr.goldenhour.service.aurora.TriggerType;
+import com.gregochr.goldenhour.service.aurora.AuroraNightWindows;
 import com.gregochr.goldenhour.service.aurora.WeatherTriageService;
 import com.gregochr.goldenhour.service.evaluation.EvaluationHandle;
 import com.gregochr.goldenhour.service.evaluation.EvaluationService;
@@ -71,6 +72,7 @@ public class ScheduledBatchEvaluationService {
     private final ScheduledBuckets buckets;
     private final java.time.Clock clock;
     private final BatchCachePrimer batchCachePrimer;
+    private final AuroraNightWindows nightWindows;
 
     /**
      * No-op between-steps hook for paths that do not split the submit into
@@ -104,6 +106,7 @@ public class ScheduledBatchEvaluationService {
      * @param batchCachePrimer            warms the sky prompt cache before the buckets submit;
      *                                    fail-open, never throws
      * @param pipelineRunRepository       links a report-only anchor run to its pipeline cycle
+     * @param nightWindows                the dark hours the aurora batch judges cloud over
      */
     public ScheduledBatchEvaluationService(
             ModelSelectionService modelSelectionService,
@@ -119,8 +122,10 @@ public class ScheduledBatchEvaluationService {
             JobRunService jobRunService,
             java.time.Clock clock,
             BatchCachePrimer batchCachePrimer,
-            PipelineRunRepository pipelineRunRepository) {
+            PipelineRunRepository pipelineRunRepository,
+            AuroraNightWindows nightWindows) {
         this.batchCachePrimer = batchCachePrimer;
+        this.nightWindows = nightWindows;
         this.modelSelectionService = modelSelectionService;
         this.noaaSwpcClient = noaaSwpcClient;
         this.weatherTriageService = weatherTriageService;
@@ -692,8 +697,8 @@ public class ScheduledBatchEvaluationService {
             return;
         }
 
-        WeatherTriageService.TriageResult triage =
-                OpenMeteoSource.AURORA.call(() -> weatherTriageService.triage(candidates));
+        WeatherTriageService.TriageResult triage = OpenMeteoSource.AURORA.call(
+                () -> weatherTriageService.triage(candidates, nightWindows.restOfNight(clock.instant())));
         if (triage.viable().isEmpty()) {
             LOG.info("Aurora batch skipped: no locations passed weather triage");
             SchedulerFireOutcome.report(SchedulerFireStatus.SUCCEEDED,

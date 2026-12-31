@@ -12,10 +12,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,6 +33,10 @@ class WeatherTriageServiceTest {
     private OpenMeteoClient openMeteoClient;
 
     private WeatherTriageService service;
+
+    /** Seven hours, 18:00 to 00:00, of a night that opened at dusk. */
+    private static final Instant BASE = Instant.parse("2027-01-14T18:00:00Z");
+    private static final TriagePeriod PERIOD = TriagePeriod.fromDusk(BASE, BASE.plusSeconds(7 * 3600));
 
     @BeforeEach
     void setUp() {
@@ -54,7 +58,7 @@ class WeatherTriageServiceTest {
         when(openMeteoClient.fetchCloudOnlyBatch(any()))
                 .thenReturn(java.util.Arrays.asList(null, null, null));
 
-        WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+        WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
         assertThat(result.unsampled()).containsExactly(loc);
         assertThat(result.rejected()).isEmpty();
@@ -74,7 +78,7 @@ class WeatherTriageServiceTest {
                 .thenReturn(java.util.Arrays.asList(null, null, null))
                 .thenReturn(List.of(clear, clear, clear));
 
-        WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+        WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
         assertThat(result.viable()).containsExactly(loc);
         assertThat(result.unsampled()).isEmpty();
@@ -88,7 +92,7 @@ class WeatherTriageServiceTest {
 
         LocationEntity loc = buildLocation(1L, "Northumberland", 55.2, -2.0, 2);
 
-        WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+        WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
         assertThat(result.viable()).isEmpty();
         assertThat(result.rejected()).isEmpty();
@@ -103,7 +107,7 @@ class WeatherTriageServiceTest {
 
         LocationEntity loc = buildLocation(3L, "Cairngorms", 57.1, -3.8, 1);
 
-        WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+        WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
         assertThat(result.viable()).containsExactly(loc);
         assertThat(result.rejected()).isEmpty();
@@ -117,7 +121,7 @@ class WeatherTriageServiceTest {
 
         LocationEntity loc = buildLocation(4L, "Skye", 57.5, -6.2, 2);
 
-        WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+        WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
         assertThat(result.viable()).isEmpty();
         assertThat(result.rejected()).containsExactly(loc);
@@ -131,7 +135,7 @@ class WeatherTriageServiceTest {
 
         LocationEntity loc = buildLocation(5L, "Kielder", 55.2, -2.6, 2);
 
-        WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+        WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
         assertThat(result.cloudByLocation()).containsKey(loc);
         // low 20 + mid 20 + high 20 = 60 per hour; 3 transect points all identical → avg 60;
@@ -155,7 +159,7 @@ class WeatherTriageServiceTest {
         LocationEntity locA = buildLocation(6L, "A", 55.0, -2.0, 2);
         LocationEntity locB = buildLocation(7L, "B", 57.0, -4.0, 2);
 
-        WeatherTriageService.TriageResult result = service.triage(List.of(locA, locB));
+        WeatherTriageService.TriageResult result = service.triage(List.of(locA, locB), PERIOD);
 
         assertThat(result.viable()).isEmpty();
         assertThat(result.rejected()).containsExactlyInAnyOrder(locA, locB);
@@ -170,7 +174,7 @@ class WeatherTriageServiceTest {
         LocationEntity locA = buildLocation(8L, "A", 55.0, -2.0, 2);
         LocationEntity locB = buildLocation(9L, "B", 57.0, -4.0, 2);
 
-        WeatherTriageService.TriageResult result = service.triage(List.of(locA, locB));
+        WeatherTriageService.TriageResult result = service.triage(List.of(locA, locB), PERIOD);
 
         assertThat(result.viable()).containsExactlyInAnyOrder(locA, locB);
         assertThat(result.rejected()).isEmpty();
@@ -191,7 +195,7 @@ class WeatherTriageServiceTest {
             stubBatchReturnsCloudData(allAt75);
 
             LocationEntity loc = buildLocation(20L, "Boundary", 55.0, -2.0, 2);
-            WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+            WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
             assertThat(result.rejected()).containsExactly(loc);
             assertThat(result.viable()).isEmpty();
@@ -206,7 +210,7 @@ class WeatherTriageServiceTest {
             stubBatchReturnsCloudData(oneBelow);
 
             LocationEntity loc = buildLocation(21L, "JustViable", 55.0, -2.0, 2);
-            WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+            WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
             assertThat(result.viable()).containsExactly(loc);
             assertThat(result.rejected()).isEmpty();
@@ -220,7 +224,7 @@ class WeatherTriageServiceTest {
             stubBatchReturnsCloudData(allAt24);
 
             LocationEntity loc = buildLocation(22L, "AllJustBelow", 55.0, -2.0, 2);
-            WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+            WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
             assertThat(result.viable()).containsExactly(loc);
         }
@@ -233,7 +237,7 @@ class WeatherTriageServiceTest {
             stubBatchReturnsCloudData(allAt100);
 
             LocationEntity loc = buildLocation(23L, "TotalOvercast", 55.0, -2.0, 2);
-            WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+            WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
             assertThat(result.rejected()).containsExactly(loc);
         }
@@ -245,7 +249,7 @@ class WeatherTriageServiceTest {
             stubBatchReturnsCloudData(allClear);
 
             LocationEntity loc = buildLocation(24L, "PerfectlyClear", 55.0, -2.0, 2);
-            WeatherTriageService.TriageResult result = service.triage(List.of(loc));
+            WeatherTriageService.TriageResult result = service.triage(List.of(loc), PERIOD);
 
             assertThat(result.viable()).containsExactly(loc);
             assertThat(result.cloudByLocation().get(loc)).isEqualTo(0);
@@ -301,9 +305,9 @@ class WeatherTriageServiceTest {
     }
 
     @Test
-    @DisplayName("triage() with empty candidate list returns empty result without calling API")
+    @DisplayName("triage with empty candidate list returns empty result without calling API")
     void triage_emptyList_returnsEmptyResult() {
-        WeatherTriageService.TriageResult result = service.triage(List.of());
+        WeatherTriageService.TriageResult result = service.triage(List.of(), PERIOD);
 
         assertThat(result.viable()).isEmpty();
         assertThat(result.rejected()).isEmpty();
@@ -313,19 +317,19 @@ class WeatherTriageServiceTest {
     }
 
     @Test
-    @DisplayName("triage() calls fetchCloudOnlyBatch exactly once, not individual fetchCloudOnly")
+    @DisplayName("triage calls fetchCloudOnlyBatch exactly once, not individual fetchCloudOnly")
     void triage_usesBatchNotIndividual() {
         stubBatchReturnsCloudData(new int[]{20, 20, 20, 20, 20, 20, 20});
         LocationEntity loc = buildLocation(10L, "TestLoc", 55.0, -2.0, 2);
 
-        service.triage(List.of(loc));
+        service.triage(List.of(loc), PERIOD);
 
         org.mockito.Mockito.verify(openMeteoClient).fetchCloudOnlyBatch(any());
     }
 
     private List<String> buildHourlyTimeStrings(int count) {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
-        ZonedDateTime base = ZonedDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.HOURS);
+        ZonedDateTime base = BASE.atZone(ZoneOffset.UTC);
         List<String> times = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             times.add(base.plusHours(i).format(fmt));

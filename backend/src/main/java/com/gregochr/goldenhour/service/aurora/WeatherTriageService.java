@@ -7,10 +7,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,21 +22,21 @@ import java.util.Map;
  * <p>Cloud is sampled along a northward transect (50/100/150 km due north) via the shared
  * {@link NorthwardTransectSampler} — aurora appears low on the poleward horizon, so cloud between
  * the observer and the north matters more than cloud overhead. The triage rule is intentionally
- * lenient: <strong>reject only when every hour in the next {@value #TRIAGE_LOOKAHEAD_HOURS} hours
+ * lenient: <strong>reject only when every hour of the judged {@link TriagePeriod}
  * reaches the shared overcast boundary.</strong> If any single hour counts as clear (see
  * {@link CloudScoringRules#isClear}), the location passes — a gap in the clouds is all you need for
  * aurora photography.
+ *
+ * <p>The caller says which hours to judge — the dark hours of the night being scored — and this class
+ * reads no clock.
  */
 @Service
 public class WeatherTriageService {
 
     private static final Logger LOG = LoggerFactory.getLogger(WeatherTriageService.class);
 
-    /** Hours ahead to check for any viable aurora window. */
-    static final int TRIAGE_LOOKAHEAD_HOURS = 6;
-
     private static final DateTimeFormatter HOUR_FORMAT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm").withZone(ZoneOffset.UTC);
 
     private final NorthwardTransectSampler transectSampler;
 
@@ -53,16 +52,18 @@ public class WeatherTriageService {
     /**
      * Runs weather triage for a list of aurora candidate locations.
      *
-     * <p>Samples the northward transect's total (low+mid+high, capped) cloud for the current hour
-     * and the next {@value #TRIAGE_LOOKAHEAD_HOURS} hours. Separates the list into viable locations
-     * (any hour below {@value CloudScoringRules#OVERCAST_PERCENT}%) and rejected locations
-     * (completely overcast across the window).
+     * <p>Samples the northward transect's total (low+mid+high, capped) cloud for each hour of
+     * {@code period}. Separates the list into viable locations (any hour below
+     * {@value CloudScoringRules#OVERCAST_PERCENT}%) and rejected locations (completely overcast
+     * across the period).
      *
      * @param candidates locations that have already passed the Bortle filter
+     * @param period     the hours to judge: the dark hours of the night being scored
      * @return triage result with viable/rejected lists and cloud data per location
      */
-    public TriageResult triage(List<LocationEntity> candidates) {
-        List<String> hourKeys = buildWindowHourKeys();
+    public TriageResult triage(List<LocationEntity> candidates, TriagePeriod period) {
+        List<Instant> hours = period.hours();
+        List<String> hourKeys = hours.stream().map(HOUR_FORMAT::format).toList();
         Map<LocationEntity, int[]> cloudByLocationHours = transectSampler.sampleMeasured(
                 candidates, hourKeys, NorthwardTransectSampler.LayerCombiner.SUM_CAPPED);
 
@@ -92,23 +93,11 @@ public class WeatherTriageService {
             }
         }
 
-        LOG.info("Aurora weather triage: {}/{} locations viable, {} rejected, {} unsampled "
-                        + "(cloud forecast unavailable)",
+        LOG.info("Aurora weather triage over {} hour(s) from {}Z to {}Z inclusive: {}/{} locations viable, "
+                        + "{} rejected, {} unsampled (cloud forecast unavailable)",
+                hourKeys.size(), hourKeys.get(0), hourKeys.get(hourKeys.size() - 1),
                 viable.size(), candidates.size(), rejected.size(), unsampled.size());
         return new TriageResult(viable, rejected, cloudByLocation, unsampled);
-    }
-
-    /**
-     * Builds the UTC hour keys for the triage window: the current hour plus the next
-     * {@value #TRIAGE_LOOKAHEAD_HOURS} hours.
-     */
-    private List<String> buildWindowHourKeys() {
-        ZonedDateTime base = ZonedDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.HOURS);
-        List<String> keys = new ArrayList<>(TRIAGE_LOOKAHEAD_HOURS + 1);
-        for (int i = 0; i <= TRIAGE_LOOKAHEAD_HOURS; i++) {
-            keys.add(base.plusHours(i).format(HOUR_FORMAT));
-        }
-        return keys;
     }
 
     /**
