@@ -6,10 +6,9 @@
  *
  * <p>A solar pick's {@code targetType} is {@code SUNRISE} or {@code SUNSET}; a night pick's is
  * {@code ASTRO} or {@code AURORA} — Ask's own window kinds, NOT a persisted {@code TargetType}. The same
- * two words are the Map's own night rows' {@code eventType}, which is why every door already resolves a
- * night by (date, kind) ({@code MapView.findEvIndex}); the Map's row <em>id</em> ({@code astro:DATE:ASTRO})
- * and Ask's window id ({@code DATE_astro}) are different strings and neither is ever parsed into the
- * other.
+ * two words are the Map's own night rows' {@code eventType}. A night is resolved by its date alone
+ * ({@code mapSequences.findWindowRow}); the Map's row <em>id</em> ({@code night:DATE}) and Ask's window id
+ * ({@code DATE_astro}) are different strings and neither is ever parsed into the other.
  *
  * <h2>Filter / map / select over served facts</h2>
  *

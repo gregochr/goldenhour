@@ -346,6 +346,7 @@ export function usePlanDoor(args) {
  */
 export function useNightDoor({
   planHandoff, mapEvents, followWindowRow, appliedPlanNightNonceRef, rowEnv, nightsStatus, openNightUnloaded,
+  isLite = false,
 }) {
   const door = planHandoff?.night ?? null;
   const layer = door ? (door.layer ?? 'ASTRO').toUpperCase() : null;
@@ -360,16 +361,21 @@ export function useNightDoor({
    * ⚠️ Not spent until the row exists: the served nights come from a fetch of their own, so on a Map that has only
    * just mounted the row is not there when the handoff fires, and marking the nonce applied first consumed the door
    * with nothing to apply it to. While the nights load the door is held; if they failed, the night opens anyway with
-   * the retry note, and the door stays unspent so the retry's row is followed. A night the list never carries stays
-   * pending until the next handoff supersedes it (the nonce moves) or the reader chooses a window of their own
-   * ({@code selectEvRow} spends it). The door moves no date of its own: {@code followWindowRow} does, as a night,
+   * the retry note, and the door stays unspent so the retry's row is followed. Once they are ready, a date they do
+   * not carry is spent. The door moves no date of its own: {@code followWindowRow} does, as a night,
    * once the row is here.
    */
   useEffect(() => {
     // A map-sourced handoff may name a night too: the aurora banner pressed on the Map tab itself (C4).
     if (!door || appliedPlanNightNonceRef.current === planHandoff.nonce) return;
     if (!planNightRowFound) {
-      if (nightsStatus === 'failed') void (async () => openNightUnloaded(door.date, eventType))();
+      // LITE has no aurora answer to ask for: the unloaded night opens on dark sky.
+      if (nightsStatus === 'failed') {
+        void (async () => openNightUnloaded(door.date, isLite ? 'ASTRO' : eventType))();
+      } else if (nightsStatus === 'ready') {
+        // The nights have answered and none is that date: spent, so it cannot pull the reader out of Sun later.
+        appliedPlanNightNonceRef.current = planHandoff.nonce;
+      }
       return;
     }
     appliedPlanNightNonceRef.current = planHandoff.nonce;

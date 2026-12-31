@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { useNights, NIGHTS_POLL_MS } from '../hooks/useNights.js';
+import { useBriefingNights, useNights, NIGHTS_POLL_MS } from '../hooks/useNights.js';
 import { getNights } from '../api/nightsApi.js';
 import apiClient from '../api/axiosClient.js';
 
 vi.mock('../api/axiosClient.js', () => ({ default: { get: vi.fn() } }));
+let mockStatus = null;
+vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: mockStatus }) }));
 
 const reply = (date) => ({ data: { currentNightEndsAt: null, nights: [{ date }] } });
 
@@ -59,13 +61,74 @@ describe('useNights', () => {
 });
 
 describe('useNights and the origin', () => {
-  it('never shows one origin\'s nights as another\'s', async () => {
-    apiClient.get.mockResolvedValue(reply('2026-12-31'));
+  it('keeps the held nights through an origin change, without another journey\'s figures', async () => {
+    apiClient.get.mockResolvedValue({
+      data: {
+        currentNightEndsAt: null,
+        nights: [{
+          date: '2026-12-31',
+          darkSky: { scored: true, verdict: 'WORTH_IT', best: { rating: 4 }, byTier: { 45: 1 }, order: [1] },
+          aurora: null,
+        }],
+      },
+    });
     const { result, rerender } = renderHook((props) => useNights(props), { initialProps: { originId: null } });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     apiClient.get.mockRejectedValue(new Error('down'));
     await act(async () => { rerender({ originId: 4 }); });
-    expect(result.current.data).toBeNull();
     expect(result.current.status).toBe('failed');
+    expect(result.current.data.nights[0].darkSky).toEqual({
+      scored: true, verdict: null, best: null, byTier: {}, order: [1],
+    });
+  });
+});
+
+const scored = (rating, extra = {}) => ({
+  data: {
+    currentNightEndsAt: null,
+    nights: [{
+      date: '2026-12-31',
+      darkSky: { scored: true, verdict: 'MAYBE', best: { rating }, byTier: {}, order: [1], ...extra },
+      aurora: null,
+    }],
+  },
+});
+
+describe('when useNights asks, and what counts as a new run', () => {
+  it('waits to be enabled, and asks again when the home or the drive times move', async () => {
+    apiClient.get.mockResolvedValue(scored(3));
+    const { rerender } = renderHook((props) => useNights(props), { initialProps: { enabled: false } });
+    expect(apiClient.get).not.toHaveBeenCalled();
+    await act(async () => { rerender({ enabled: true }); });
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+    await act(async () => { rerender({ enabled: true, homeSettingsVersion: 1 }); });
+    await act(async () => { rerender({ enabled: true, homeSettingsVersion: 1, driveTimesVersion: 1 }); });
+    expect(apiClient.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('moves the stamp for a changed rating, never for another origin\'s figures', async () => {
+    apiClient.get.mockResolvedValue(scored(3));
+    const { result, rerender } = renderHook((props) => useNights(props), { initialProps: {} });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    apiClient.get.mockResolvedValue(scored(5));
+    await act(async () => { rerender({ originId: 4 }); });
+    expect(result.current.stamp).toBe('');
+    apiClient.get.mockResolvedValue(scored(2));
+    await act(async () => { result.current.retry(); });
+    expect(result.current.stamp).toBe('#1');
+  });
+});
+
+describe('useBriefingNights', () => {
+  it('treats the first alert status as the baseline and a later change as news', async () => {
+    apiClient.get.mockResolvedValue(scored(3));
+    const { rerender } = renderHook(() => useBriefingNights(null, null));
+    await act(async () => {});
+    mockStatus = { level: 'QUIET', active: false };
+    await act(async () => { rerender(); });
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+    mockStatus = { level: 'MODERATE', active: true };
+    await act(async () => { rerender(); });
+    expect(apiClient.get).toHaveBeenCalledTimes(2);
   });
 });
