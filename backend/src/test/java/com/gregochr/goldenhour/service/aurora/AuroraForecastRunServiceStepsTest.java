@@ -227,7 +227,7 @@ class AuroraForecastRunServiceStepsTest {
         AuroraForecastRunResponse response = service.runForecast(request(FEB_10));
 
         assertThat(response.nights()).containsExactly(new AuroraForecastRunResponse.NightResult(
-                FEB_10, "scored", 1, 1, 5.0, "Good ★★★★☆"));
+                FEB_10, "scored", 1, 1, 5.0, "Good, Worth it"));
         assertThat(response.totalClaudeCalls()).isEqualTo(1);
         assertThat(response.estimatedCost()).isEqualTo("~$0.01");
 
@@ -345,7 +345,7 @@ class AuroraForecastRunServiceStepsTest {
         AuroraForecastRunResponse response = service.runForecast(request(FEB_10));
 
         assertThat(response.nights()).containsExactly(new AuroraForecastRunResponse.NightResult(
-                FEB_10, "scored", 1, 1, 5.0, "Loc ★★★☆☆"));
+                FEB_10, "scored", 1, 1, 5.0, "Loc, Maybe"));
         verifyNoInteractions(noaaClient);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<AuroraForecastResultEntity>> rows = ArgumentCaptor.forClass(List.class);
@@ -380,7 +380,7 @@ class AuroraForecastRunServiceStepsTest {
         assertThat(response.nights()).containsExactly(
                 new AuroraForecastRunResponse.NightResult(FEB_9, "window_closed", 0, 0, 0.0,
                         "That night has already ended — its stored results were left untouched"),
-                new AuroraForecastRunResponse.NightResult(FEB_10, "scored", 1, 0, 5.0, "Loc ★★☆☆☆"),
+                new AuroraForecastRunResponse.NightResult(FEB_10, "scored", 1, 0, 5.0, "Loc, Poor"),
                 new AuroraForecastRunResponse.NightResult(FEB_11, "scored", 0, 0, 5.0,
                         "0 location(s) overcast — no clear skies"));
         assertThat(response.totalClaudeCalls()).isEqualTo(2);
