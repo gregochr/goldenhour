@@ -164,9 +164,9 @@ function placedPick(card, locations) {
     && (pick.locationId != null ? l.id === pick.locationId : pick.locationName != null && l.name === pick.locationName));
 }
 
-/** A door with a subject of its own, or a map that already has a selection, gets no best bet. */
+/** A door with a subject of its own or told to name no place, or a map with a selection, gets no best bet. */
 function arrivalBarred(door, selectedName) {
-  return doorNamesSubject(door) || selectedName != null;
+  return door.noBestBet === true || doorNamesSubject(door) || selectedName != null;
 }
 
 /**

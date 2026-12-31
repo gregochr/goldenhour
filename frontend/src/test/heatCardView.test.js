@@ -515,12 +515,24 @@ describe('heatCardView — the week\'s best window', () => {
   const best = { date: '2026-10-05', eventType: 'SUNSET' };
 
   it('rings the card whose date and event are the served best window, and says so first in its name', () => {
-    const c = card({ date: '2026-10-05', targetType: 'SUNSET' });
+    const c = card({ date: '2026-10-05', targetType: 'SUNSET', verdict: 'WORTH_IT', verdictLabel: 'Worth it' });
     const view = heatCardView(c, ctxOf({ bestWindow: best }), false);
     expect(view.bestWeek).toBe(true);
+    expect(view.ringed).toBe(true);
     expect(view.className.split(' ')).toContain('wf-hc-bestweek');
     expect(view.accessibleName.startsWith('Best this week, ')).toBe(true);
   });
+
+  it.each(['MAYBE', 'STAND_DOWN', 'UNRATED'])(
+    'a week\'s best that is %s keeps "Best this week" in its name but wears no amber ring', (verdict) => {
+      const c = card({ date: '2026-10-05', targetType: 'SUNSET', verdict, pickKind: 'best' });
+      const view = heatCardView(c, ctxOf({ bestWindow: best }), false);
+      expect(view.bestWeek).toBe(true);
+      expect(view.ringed).toBe(false);
+      expect(view.className.split(' ')).not.toContain('wf-hc-bestweek');
+      expect(view.accessibleName.startsWith('Best this week, ')).toBe(true);
+    },
+  );
 
   it('says it once: a week-best card that is also the Best bet does not say "best bet" again', () => {
     const c = card({ date: '2026-10-05', targetType: 'SUNSET', pickKind: 'best' });

@@ -689,6 +689,7 @@ describe('bestBetArrival', () => {
     ['a filter', { filterAction: 'SEASCAPE' }],
     ['dark sky', { darkSky: true }],
     ['a spot set', { focusNames: ['Bamburgh'] }],
+    ['no place, on purpose (This week\'s area line)', { noBestBet: true }],
   ])('is spent at once for a door that names %s', (_name, extra) => {
     expect(arrive({ door: { ...door, ...extra } })).toMatchObject({ wait: false, name: null });
   });

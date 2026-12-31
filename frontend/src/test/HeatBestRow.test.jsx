@@ -76,3 +76,24 @@ describe('HeatBestRow — a Standout pick', () => {
     expect(container.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
   });
 });
+
+describe('HeatBestRow — a place with its stars (This week)', () => {
+  const text = () => screen.getByTestId('wf-heat-best').textContent.replace(/\s+/g, ' ').trim();
+
+  it('leads with "Best:" and prints the stars, never a verdict word', () => {
+    render(<HeatBestRow best={best({ value: 'Hasty Bank', stars: 4, rating: 4 })} />);
+    expect(text()).toBe('Best: Hasty Bank 4★');
+    expect(text()).not.toMatch(/Worth it|Maybe|Poor/);
+  });
+
+  it('keeps a Standout behind its mark, with its stars', () => {
+    const { container } = render(<HeatBestRow best={best({ value: 'Bamburgh', standout: true, stars: 5, rating: 5 })} />);
+    expect(text()).toBe('Standout: Bamburgh 5★');
+    expect(container.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
+  });
+
+  it('never splits the stars from the name', () => {
+    render(<HeatBestRow best={best({ value: 'Hasty Bank', stars: 4, rating: 4 })} />);
+    expect(screen.getByTestId('wf-heat-best').textContent).toContain('Hasty Bank\u00a04★');
+  });
+});

@@ -261,7 +261,7 @@ export function derivedFor(cards, topicIndex, scopeNames) {
     // The window's scope-filtered topics, every one: the rest line (rest-line-plan.md) yields to any topic but a tide.
     const windowRows = windowTopics(card.key, card.badges, topicIndex, scopeNames);
     byKey.set(card.key, {
-      best: bestReachLine(card, windowRows),
+      best: bestReachLine(card, windowRows, { placeStars: true }),
       // The most common sky across the pool, and whether the card closes with the friendly clear-morning line
       // (sky-symbols-plan.md, SK2). Null when no place has a sky.
       sky,
