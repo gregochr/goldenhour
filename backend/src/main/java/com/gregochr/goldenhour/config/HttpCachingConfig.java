@@ -84,6 +84,8 @@ public class HttpCachingConfig {
             // HttpCachingConfigTest.personalDataPathsAreNeverFiltered. "/api/areas/outlook" is the reader's
             // own shaped view and is deliberately absent (the set is matched exactly, never by prefix).
             "/api/areas/directory",
+            // The season list: admin-managed names and dates, identical for every reader and role.
+            "/api/seasons",
             "/api/astro/conditions",
             "/api/astro/conditions/available-dates",
             "/api/aurora/status",

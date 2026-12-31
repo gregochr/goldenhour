@@ -60,6 +60,10 @@ class LocationServiceFieldRulesTest {
 
     @Mock
     private ParkingSpotService parkingSpots;
+    @Mock
+    private PlaceSeasonService placeSeasons;
+    @Mock
+    private SeasonCalendar seasonCalendar;
 
     @Mock
     private LocationRepository locationRepository;
@@ -84,7 +88,8 @@ class LocationServiceFieldRulesTest {
     @BeforeEach
     void setUp() {
         service = new LocationService(locationRepository, regionRepository, tideService, enrichment, nameGuard,
-                membership, epoch, userDriveTimes, regionDriveTimes, parkingSpots);
+                membership, epoch, userDriveTimes, regionDriveTimes, parkingSpots,
+                placeSeasons, seasonCalendar);
     }
 
     private static AddLocationRequest add(String name, double lat, double lon, Double gridLat, Double gridLng,

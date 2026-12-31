@@ -232,6 +232,18 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
             @Param("lon") Double lon, @Param("walk") Integer walk);
 
     /**
+     * Writes what a location is known for and nothing else.
+     *
+     * @param id       the location's primary key
+     * @param knownFor the words, or null to clear
+     * @return rows updated (0 or 1)
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE LocationEntity l SET l.knownFor = :knownFor WHERE l.id = :id")
+    int updateKnownFor(@Param("id") Long id, @Param("knownFor") String knownFor);
+
+    /**
      * Records one counted failed scheduled cycle against an enabled location: sets the consecutive
      * failure count and the time of the failure and touches no other column.
      *

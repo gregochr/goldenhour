@@ -89,6 +89,10 @@
   Night. Readers choose night-sky events and dark-sky nights separately ("What do you shoot?"), which decides which
   nights Night offers, never what a door may open. Night replaces the old separate astro and aurora windows: aurora is the
   night's other map (`Aurora` | `Dark sky`), and a meteor night is the dark-sky map with the shower named.
+- **A season is data, not code** (`place-highlights-plan.md`, 2026-12-31). Adding one is a row and a tick; no code
+  branches on which season it is, and it touches no rating, verdict or pick. The server words the dates and serves the
+  windows; "is it on at this date?" is the client's one licensed test against them. It is served live from
+  `/api/seasons`, never from the briefing's `seasonalFeatures`, which is fixed at build.
 - **A night's answer is served, not composed** (`night-nav-plan.md`, 2026-12-31). `GET /api/nights` answers, per night, the
   verdict, best place, per-tier answer, place order and the one event that names it (aurora, then meteors, then
   noctilucent cloud), and a night's best is the darkest of its top-rated places; the client sorts and picks nothing. It is

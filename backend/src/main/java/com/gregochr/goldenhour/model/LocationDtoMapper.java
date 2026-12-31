@@ -47,9 +47,25 @@ public class LocationDtoMapper {
      */
     public List<LocationDto> toDtoList(List<LocationEntity> entities,
             Map<Long, LocationSubRegionRow> subRegions, Map<Long, List<ParkingSpot>> parkingSpots) {
+        return toDtoList(entities, subRegions, parkingSpots, Map.of());
+    }
+
+    /**
+     * Maps a list of location entities to DTOs, with everything the roster carries.
+     *
+     * @param entities     the location entities
+     * @param subRegions   each member location's sub-region, keyed by location id (one batched read)
+     * @param parkingSpots each location's other parking spots, keyed by location id (one batched read)
+     * @param seasons      each location's seasons, keyed by location id (one batched read)
+     * @return the mapped DTOs in the same order
+     */
+    public List<LocationDto> toDtoList(List<LocationEntity> entities,
+            Map<Long, LocationSubRegionRow> subRegions, Map<Long, List<ParkingSpot>> parkingSpots,
+            Map<Long, List<PlaceSeason>> seasons) {
         return entities.stream()
                 .map(entity -> toDto(entity, subRegions.get(entity.getId()),
-                        parkingSpots.getOrDefault(entity.getId(), List.of())))
+                        parkingSpots.getOrDefault(entity.getId(), List.of()),
+                        seasons.getOrDefault(entity.getId(), List.of())))
                 .toList();
     }
 
@@ -71,11 +87,11 @@ public class LocationDtoMapper {
      * @return the mapped DTO
      */
     public LocationDto toDto(LocationEntity entity, LocationSubRegionRow subRegion) {
-        return toDto(entity, subRegion, List.of());
+        return toDto(entity, subRegion, List.of(), List.of());
     }
 
     private LocationDto toDto(LocationEntity entity, LocationSubRegionRow subRegion,
-            List<ParkingSpot> parkingSpots) {
+            List<ParkingSpot> parkingSpots, List<PlaceSeason> seasons) {
         return new LocationDto(
                 entity.getId(),
                 entity.getName(),
@@ -118,7 +134,9 @@ public class LocationDtoMapper {
                 entity.getDrivePointLat(),
                 entity.getDrivePointLon(),
                 entity.getDrivePointWalkMinutes(),
-                parkingSpots);
+                parkingSpots,
+                seasons,
+                entity.getKnownFor());
     }
 
     private LocationRegionDto toRegionDto(RegionEntity region) {
