@@ -191,7 +191,7 @@ const WRAP_MAX_WIDTH = '1080px';
 export default function WindowFirstShell(props) {
   const {
     onOpenSettings, onSignOut, contentDisabled, onEvaluationScoresChange,
-    onSeasonalFeaturesChange, locations, mapPane, operationsPane, operationsOpen, onOpenOperations,
+    locations, mapPane, operationsPane, operationsOpen, onOpenOperations,
     onCloseOperations, healthPill,
     healthDot, healthStatusLine, light, onSetPostcode, homeCoords, onScreenChange,
     mapHandoff, onOpenMapTab, settingsOpen,
@@ -285,7 +285,7 @@ export default function WindowFirstShell(props) {
   });
 
   useLiftToApp({
-    evaluationScores, onEvaluationScoresChange, seasonalFeatures: briefing?.seasonalFeatures, onSeasonalFeaturesChange,
+    evaluationScores, onEvaluationScoresChange,
   });
 
   // Which modal layers are up (`utils/shellLayers.js`, where the Escape order is documented).

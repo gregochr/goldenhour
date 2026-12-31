@@ -4,6 +4,7 @@
  * frames the camera. Each returns a plain value; MapView applies the writes (state setters, refs, the camera) in the
  * same order the effects always did, so nothing here sets state or touches a ref.
  */
+import { matchesSubject } from './seasons.js';
 import { floorLabel } from './ratingFace.js';
 import { clampPadding } from './askCamera.js';
 import { isDarkSkyLocation } from './locationPredicates.js';
@@ -198,7 +199,7 @@ export function findPickRelaxation(loc, ctx) {
   if (floorTo != null) relaxed.push(ctx.words ? `the ${floorLabel(minStars, true)} filter` : `the ${minStars}★ floor`);
   const types = loc.locationType ?? [];
   const typeHidden = ctx.activeTypeFilters.size > 0 && types.length > 0
-    && !types.some((t) => ctx.activeTypeFilters.has(t));
+    && !matchesSubject(loc, ctx.activeTypeFilters);
   if (typeHidden) relaxed.push('the place-type filter');
   const toggleDark = Boolean(ctx.darkSkyFilter) && !isDarkSkyLocation(loc);
   if (toggleDark) relaxed.push('dark sky');

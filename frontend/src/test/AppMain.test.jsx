@@ -59,9 +59,7 @@ const inputs = () => ({
   bannerDoors: { operations: { isOpen: false, open: vi.fn(), close: vi.fn() } },
   lifted: {
     briefingScores: new Map(),
-    seasonalFeatures: [],
     handleEvaluationScoresChange: vi.fn(),
-    handleSeasonalFeaturesChange: vi.fn(),
   },
   session: { isAdmin: true, isDown: false, logout: vi.fn(), rewind: null },
   todaysLight: { sunrise: '05:30' },
@@ -125,7 +123,6 @@ describe('AppMain', () => {
     ['locations', (p) => p.dateDomain.visibleLocations],
     ['forecastDates', (p) => p.dateDomain.allDates],
     ['onEvaluationScoresChange', (p) => p.lifted.handleEvaluationScoresChange],
-    ['onSeasonalFeaturesChange', (p) => p.lifted.handleSeasonalFeaturesChange],
     ['onCloseOperations', (p) => p.bannerDoors.operations.close],
     ['operationsOpen', (p) => p.bannerDoors.operations.isOpen],
   ])('hands the shell its %s', (name, source) => {
@@ -211,7 +208,6 @@ describe('AppMain', () => {
       forecasts: props.forecasts,
       reader: props.reader,
       briefingScores: props.lifted.briefingScores,
-      seasonalFeatures: props.lifted.seasonalFeatures,
       onOpenSettings: props.settings.openHomeSettings,
     });
   });

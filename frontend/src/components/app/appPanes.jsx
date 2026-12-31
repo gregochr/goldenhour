@@ -31,12 +31,11 @@ function ViewFallback() {
  * @param {object} inputs.forecasts what {@code useForecasts} returned
  * @param {object} inputs.reader what {@code useReaderSettings} returned
  * @param {Map<string, object>} inputs.briefingScores the briefing's evaluation scores, lifted from the Plan shell
- * @param {Array<object>} inputs.seasonalFeatures the seasonal features, lifted from the Plan shell
  * @param {function} inputs.onOpenSettings opens the settings dialog on the home field
  * @returns {React.ReactElement} the Suspense boundary around the lazy map pane
  */
 export function buildMapPane({
-  dateDomain, handoffs, forecasts, reader, briefingScores, seasonalFeatures, onOpenSettings,
+  dateDomain, handoffs, forecasts, reader, briefingScores, onOpenSettings,
 }) {
   return (
     <Suspense fallback={<ViewFallback />}>
@@ -60,7 +59,6 @@ export function buildMapPane({
         olderDayLoading={forecasts.olderDayLoading}
         loadedPastDays={forecasts.loadedPastDays}
         emptyPastDays={forecasts.emptyPastDays}
-        seasonalFeatures={seasonalFeatures}
         homeCoords={reader.homeCoords}
         // Threaded to the Map pane (map-mobile-sheet-plan.md M4) — unread by any UI until M5, which is
         // why nothing in `App` calls `saveTideMode` itself.

@@ -15,7 +15,7 @@ const HEADED = 'card flex flex-col gap-4';
 
 /** The pane's markup around each tab's view: a card, a headed card or none. */
 const PANE_MARKUP = {
-  users: [CARD], locations: [CARD], regions: [CARD], areas: [CARD], tides: [BARE_CARD], waitlist: [BARE_CARD],
+  users: [CARD], locations: [CARD], regions: [CARD], areas: [CARD], seasons: [CARD], tides: [BARE_CARD], waitlist: [BARE_CARD],
   runs: [CARD], scheduler: [CARD], traveldays: [CARD], models: [null], skyeval: [null],
   hottopics: [HEADED, 'Hot topic simulation'], warnings: [HEADED, 'Met Office weather warnings'],
   rewind: [HEADED, 'Rewind'],
@@ -455,7 +455,9 @@ describe('ManageView shell: what the views are given', () => {
     act(() => seen.runs.props.onActiveRunChange(9));
     await settle();
 
-    expect(seen.locations.props.onLocationsChanged).toBe(onComplete);
+    expect(seen.locations.values.onLocationsChanged.size).toBe(1);
+    act(() => seen.locations.props.onLocationsChanged());
+    expect(onComplete).toHaveBeenCalledTimes(1);
     expect(seen.locations.values.onAttentionCountChange.size).toBe(1);
     expect(seen.waitlist.values.onCountChange.size).toBe(1);
     expect(seen.runs.values.onLiveCountChange.size).toBe(1);

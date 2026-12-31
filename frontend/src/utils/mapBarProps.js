@@ -33,7 +33,7 @@ export function buildRegionsJumpProps({
 
 /** The popover's reader filters: rating, subject, drive and dark sky. */
 function filterChoiceProps({
-  minStars, handleMinStarsClick, activeTypeFilters, toggleTypeFilter, seasonalFeatures, role, driveLocked,
+  minStars, handleMinStarsClick, activeTypeFilters, toggleTypeFilter, seasons, role, driveLocked,
   driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, ratingWords, eventType,
 }) {
   return {
@@ -44,7 +44,7 @@ function filterChoiceProps({
     activeTypeFilters,
     onToggleType: toggleTypeFilter,
     subjectChips: MAP_FILTER_CHIPS,
-    seasonalFeatures,
+    seasons,
     role,
     // The shared tier, shown as Any when it cannot act: for a locked reader, and for one whose drives are
     // unmeasured (see `driveTierMeasured`), no tier filters anything, so none is shown pressed.

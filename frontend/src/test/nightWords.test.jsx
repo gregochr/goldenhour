@@ -158,7 +158,6 @@ describe('the key and the filter on a night', () => {
         activeTypeFilters={new Set()}
         onToggleType={vi.fn()}
         subjectChips={[]}
-        seasonalFeatures={[]}
         {...PRO}
         driveTimeFilter={0}
         onSelectDriveTime={vi.fn()}

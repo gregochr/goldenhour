@@ -15,6 +15,11 @@ function parkingFields(l) {
   return { drivePointWalkMinutes: l.drivePointWalkMinutes ?? null, parkingSpots: l.parkingSpots ?? [] };
 }
 
+/** The place's season ticks and what it is known for (place-highlights-plan.md), as the roster carries them. */
+function seasonFields(l) {
+  return { seasons: l.seasons ?? [], knownFor: l.knownFor ?? null };
+}
+
 /**
  * Shapes the two raw API payloads into the per-location view model the map and the Plan tab's
  * location-derived enrichments consume. Pure, so it runs identically on the live fetch and when
@@ -56,6 +61,7 @@ function buildLocations(forecasts, locationMeta) {
       drivePointLat: l.drivePointLat ?? null,
       drivePointLon: l.drivePointLon ?? null,
       ...parkingFields(l),
+      ...seasonFields(l),
       driveTargetChangedAt: l.driveTargetChangedAt ?? null,
     }));
 }

@@ -15,6 +15,7 @@ vi.mock('../components/TravelDaysView.jsx', async () => (await import('./manageV
 vi.mock('../components/LocationManagementView.jsx', async () => (await import('./manageViewStubs.jsx')).probe('locations'));
 vi.mock('../components/RegionManagementView.jsx', async () => (await import('./manageViewStubs.jsx')).probe('regions'));
 vi.mock('../components/AreaManagementView.jsx', async () => (await import('./manageViewStubs.jsx')).probe('areas'));
+vi.mock('../components/SeasonsAdminView.jsx', async () => (await import('./manageViewStubs.jsx')).probe('seasons'));
 vi.mock('../components/TideManagementView.jsx', async () => (await import('./manageViewStubs.jsx')).probe('tides'));
 vi.mock('../components/UserManagementView.jsx', async () => (await import('./manageViewStubs.jsx')).probe('users'));
 vi.mock('../components/WaitlistManagementView.jsx', async () => (await import('./manageViewStubs.jsx')).probe('waitlist'));

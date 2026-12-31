@@ -748,3 +748,21 @@ describe('useForecasts — older days', () => {
     expect(bamburgh(result).forecastsByDate.get('2026-03-03').sunset.rating).toBe(5);
   });
 });
+
+describe('useForecasts: seasons and Known for', () => {
+  it('carries them from the location list, with an empty list and null when the server sends neither', async () => {
+    fetchForecasts.mockResolvedValue([]);
+    fetchLocations.mockResolvedValue([
+      { ...LANDSCAPE_LOCATION, seasons: [{ code: 'MOSSFORTNIGHT', note: 'North gate' }], knownFor: 'Still water' },
+      WILDLIFE_LOCATION,
+    ]);
+    const { result } = renderHook(() => useForecasts());
+    await waitFor(() => expect(result.current.locations).toHaveLength(2));
+    const byName = Object.fromEntries(result.current.locations.map((l) => [l.name, l]));
+
+    expect(byName['Bamburgh Castle']).toMatchObject({
+      seasons: [{ code: 'MOSSFORTNIGHT', note: 'North gate' }], knownFor: 'Still water',
+    });
+    expect(byName['Low Barns']).toMatchObject({ seasons: [], knownFor: null });
+  });
+});

@@ -70,7 +70,6 @@ describe('the DOM ramp users repaint on a theme change', () => {
       activeTypeFilters: new Set(),
       onToggleType: vi.fn(),
       subjectChips: [],
-      seasonalFeatures: [],
       role: 'PRO_USER',
       driveTimeFilter: 0,
       onSelectDriveTime: vi.fn(),

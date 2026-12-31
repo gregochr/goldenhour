@@ -5582,6 +5582,26 @@
   justify-content: space-between;
   gap: 4px 8px;
 }
+/* Highlights (place-highlights-plan): the parking block's shape, an icon beside each season. */
+.wf-place-highlight {
+  display: flex;
+  gap: 8px;
+}
+.wf-season-ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.wf-place-highlight .wf-season-ic {
+  margin-top: 3px;
+}
+.wf-place-known {
+  margin: 0;
+  font-size: var(--fs-row);
+  line-height: 1.5;
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
 /* Holds focus after a retry. */
 .wf-place-access-slot:focus-visible {
   outline: 2px solid var(--color-focus);

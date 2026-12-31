@@ -61,7 +61,6 @@ export const mapViewPropTypes = {
   })),
   autoEventType: PropTypes.string,
   briefingScores: PropTypes.instanceOf(Map),
-  seasonalFeatures: PropTypes.arrayOf(PropTypes.string),
   /**
    * Bumped by a caller whose map lives in a container that can change size while the map is not
    * looking — currently the Map pane, whose panel is `display: none` between visits.

@@ -47,3 +47,12 @@ export const locationNotesApiMock = () => ({
   saveLocationNote: vi.fn(),
   removeLocationNote: vi.fn(),
 });
+
+/** The season list the location forms read. It answers with no seasons, and survives `clearAllMocks`. */
+export const seasonsApiMock = () => ({
+  fetchSeasons: vi.fn().mockResolvedValue([]),
+  fetchAdminSeasons: vi.fn().mockResolvedValue([]),
+  addSeason: vi.fn(),
+  updateSeason: vi.fn(),
+  deleteSeason: vi.fn(),
+});

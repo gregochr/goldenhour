@@ -73,7 +73,6 @@ const DEFAULTS = {
   forecastDates: [],
   pastSolarWindows: [],
   briefingScores: new Map(),
-  seasonalFeatures: [],
   origin: null,
   onOpenSettings: null,
   resizeNonce: null,
@@ -183,8 +182,6 @@ const DIFFERS = {
     ...DIFFERS_ON_EVERY_WIDTH,
     'canLoadOlder = null': 'topLeft.olderDay.canLoad',
     'driveLocked = null': 'toolbar.filtersPopoverProps.driveLocked',
-    // The desktop's Filters panel reads it only once open; the phone mounts its copy, which throws.
-    'seasonalFeatures = null': 'toolbar.filtersPopoverProps.seasonalFeatures',
     'tideLocked = null': 'toolbar.tide.locked',
   },
   'a phone': {
@@ -193,7 +190,6 @@ const DIFFERS = {
     'canLoadOlder = null': 'phonePeek.windows.canLoadOlder topLeft.olderDay.canLoad',
     'driveLocked = null': 'phonePeek.hosts.filtersPopoverProps.driveLocked',
     'mapTideMode = null': 'phonePeek.tide.mode',
-    'seasonalFeatures = null': 'throws TypeError',
     'tideLocked = null': 'phonePeek.tide.locked',
   },
 };

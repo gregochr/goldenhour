@@ -1,0 +1,149 @@
+/** Operations → Seasons (place-highlights-plan.md S3). Seasons are invented. */
+import {
+  describe, it, expect, vi, beforeEach, afterEach,
+} from 'vitest';
+import {
+  act, fireEvent, render, screen, within,
+} from '@testing-library/react';
+import SeasonsAdminView from '../components/SeasonsAdminView.jsx';
+import {
+  addSeason, deleteSeason, fetchAdminSeasons, updateSeason,
+} from '../api/seasons.js';
+
+vi.mock('../api/seasons.js', () => ({
+  fetchSeasons: vi.fn(), fetchAdminSeasons: vi.fn(), addSeason: vi.fn(), updateSeason: vi.fn(), deleteSeason: vi.fn(),
+}));
+
+const ROW = {
+  code: 'MOSSFORTNIGHT', label: 'Moss fortnight', icon: 'leaf', when: 'mid April to early May', startDay: '04-10',
+  endDay: '05-05', outOn: null, overOn: null, enabled: true, placeCount: 3,
+};
+const BODY = {
+  label: 'Moss fortnight', icon: 'leaf', startDay: '04-10', endDay: '05-05', outOn: null, overOn: null, enabled: true,
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-04-12T12:00:00Z'));
+  vi.clearAllMocks();
+  fetchAdminSeasons.mockResolvedValue([ROW]);
+  addSeason.mockResolvedValue({});
+  updateSeason.mockResolvedValue({});
+  deleteSeason.mockResolvedValue();
+});
+afterEach(() => vi.useRealTimers());
+
+async function mount() {
+  await act(async () => { render(<SeasonsAdminView />); });
+}
+const press = async (testId) => { await act(async () => { fireEvent.click(screen.getByTestId(testId)); }); };
+
+describe('the Seasons panel', () => {
+  it('lists each season with its usual dates and how many places have it', async () => {
+    await mount();
+
+    expect(screen.getByTestId('season-row-MOSSFORTNIGHT'))
+      .toHaveTextContent('Moss fortnightmid April to early May · 3 places');
+  });
+
+  it('says so when there is none', async () => {
+    fetchAdminSeasons.mockResolvedValue([]);
+    await mount();
+
+    expect(screen.getByTestId('seasons-empty')).toHaveTextContent('No seasons yet.');
+  });
+
+  it('offers a retry when the list cannot be read', async () => {
+    fetchAdminSeasons.mockRejectedValueOnce(new Error('down'));
+    await mount();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry' })); });
+
+    expect(screen.getByTestId('season-row-MOSSFORTNIGHT')).toBeInTheDocument();
+  });
+
+  it('adds a season with the icon chosen, and reads the list again', async () => {
+    await mount();
+    await press('season-add');
+    fireEvent.change(screen.getByTestId('season-label'), { target: { value: ' Bell days ' } });
+    await press('season-icon-bell');
+    fireEvent.change(screen.getByTestId('season-start-month'), { target: { value: '6' } });
+    fireEvent.change(screen.getByTestId('season-end-month'), { target: { value: '7' } });
+    await press('season-save');
+
+    expect(addSeason).toHaveBeenCalledWith({
+      label: 'Bell days', icon: 'bell', startDay: '06-01', endDay: '07-30', outOn: null, overOn: null, enabled: true,
+    });
+    expect(fetchAdminSeasons).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('season-form')).toBeNull();
+  });
+
+  it('refuses a form with no name without calling the server', async () => {
+    await mount();
+    await press('season-add');
+    await press('season-save');
+
+    expect(screen.getByTestId('season-form-error')).toHaveTextContent('Give the season a name.');
+    expect(addSeason).not.toHaveBeenCalled();
+  });
+
+  it('edits a row, keeping what was not changed', async () => {
+    await mount();
+    await press('season-edit-MOSSFORTNIGHT');
+    fireEvent.change(screen.getByTestId('season-end-day'), { target: { value: '8' } });
+    await press('season-save');
+
+    expect(updateSeason).toHaveBeenCalledWith('MOSSFORTNIGHT', { ...BODY, endDay: '05-08' });
+  });
+
+  it('shows the server\'s refusal of an edit and keeps the form open', async () => {
+    updateSeason.mockRejectedValue({ response: { data: { message: 'That name is taken.' } } });
+    await mount();
+    await press('season-edit-MOSSFORTNIGHT');
+    await press('season-save');
+
+    expect(screen.getByTestId('season-form-error')).toHaveTextContent('That name is taken.');
+  });
+
+  it.each([
+    ['season-out-now-MOSSFORTNIGHT', { outOn: '2026-04-12' }],
+    ['season-over-now-MOSSFORTNIGHT', { overOn: '2026-04-12' }],
+    ['season-toggle-MOSSFORTNIGHT', { enabled: false }],
+  ])('%s saves the row with today\'s report or the switch', async (testId, change) => {
+    await mount();
+    await press(testId);
+
+    expect(updateSeason).toHaveBeenCalledWith('MOSSFORTNIGHT', { ...BODY, ...change });
+  });
+
+  it('clears a report made this year', async () => {
+    fetchAdminSeasons.mockResolvedValue([{ ...ROW, outOn: '2026-04-02' }]);
+    await mount();
+    expect(screen.getByTestId('season-out-MOSSFORTNIGHT')).toHaveTextContent('Reported out on 2 April');
+    await press('season-out-now-MOSSFORTNIGHT');
+
+    expect(updateSeason).toHaveBeenCalledWith('MOSSFORTNIGHT', { ...BODY, outOn: null });
+  });
+
+  it('deletes after a confirmation', async () => {
+    await mount();
+    await press('season-delete-MOSSFORTNIGHT');
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete season' }));
+    });
+
+    expect(deleteSeason).toHaveBeenCalledWith('MOSSFORTNIGHT');
+  });
+
+  it('explains a refused delete in plain words', async () => {
+    deleteSeason.mockRejectedValue({ response: { status: 409 } });
+    await mount();
+    await press('season-delete-MOSSFORTNIGHT');
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete season' }));
+    });
+
+    expect(screen.getByTestId('season-error-MOSSFORTNIGHT')).toHaveTextContent(
+      "Moss fortnight can't be deleted while 3 places have it. Untick it on those places first, or switch it off",
+    );
+  });
+});

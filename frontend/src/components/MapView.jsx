@@ -104,6 +104,7 @@ import { useTideUpsell, useTideUpsellAnchors } from '../hooks/useTideUpsell.js';
 import { useMapDates } from '../hooks/useMapDates.js';
 import { useMapField } from '../hooks/useMapField.js';
 import { useMapPlacePools } from '../hooks/useMapPlacePools.js';
+import { useMapSeasons } from '../hooks/useMapSeasons.js';
 import { useMapRatings } from '../hooks/useMapRatings.js';
 import { useMapHeader } from '../hooks/useMapHeader.js';
 import { speaksWords } from '../utils/ratingFace.js';
@@ -153,7 +154,7 @@ function MapView(props) {
     canLoadOlder, olderDayDate, emptyOlderDayDate, olderDayLoading, onLoadOlderDay,
     heat, briefingScores, scoreIndex, slotIndex, scoresKnown, regionGlossIndex, regionBestIndex, regionVerdictIndex,
     shapedLeadIndex, tideAlignmentIndex, eclipseIndex, windowCardsByKey, baseLight,
-    seasonalFeatures, bigSeas, hotTopics,
+    bigSeas, hotTopics,
     origin, reachById, reachLens, reachMeasured, reachScope, driveLocked, mapTideMode, saveTideMode, tideLocked,
     outcomeRatings, ratedCounts,
     planHandoff, findPick, findOpen, onOpenList, onOpenSettings,
@@ -406,12 +407,18 @@ function MapView(props) {
     ratingRetrying, getTideOnLightForLocation,
   } = ratings;
 
+  // The seasons on for the window's date, and the subject choices that filter anything then.
+  const { seasonsInDate, subjectFilters } = useMapSeasons({
+    date: isAuroraMode || isAstroMode ? nightDate : date, activeTypeFilters,
+  });
+
   // The place pools: typed, drawn and scoped, with their counts.
   const {
     typeFiltered, hasUnrated, visibleLocations, selectedLoc, scopedVisibleLocations, scopedRatedCount,
     scopedOwnCount, fillerHasRatings, hiddenPoorCount, ruledOutPool,
   } = useMapPlacePools({
-    activeTypeFilters, locations, eventType, isRuledOutLocation, ruledOutLocations, getRatingForLocation,
+    activeTypeFilters: subjectFilters, locations, eventType, isRuledOutLocation, ruledOutLocations,
+    getRatingForLocation,
     getTideOnLightForLocation, focusLensNames, activeStates, anySolarRowServed, solarWindowOnScreen, showUnrated, minStars,
     passesDrive, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
     heatArea, heat, isAuroraMode, heatWindow,
@@ -607,7 +614,7 @@ function MapView(props) {
     applyAreaLens, findNoteShown, findAreaShown, setFindNote, setFindAreaLens,
   } = useMapFind({
     findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
-    focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
+    focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters, subjectFilters,
     setActiveTypeFilters, darkSkyFilter, passesDrive, setDriveRelaxedFor,
     getRatingForLocation, isRuledOutLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
     ratingWords,
@@ -888,7 +895,7 @@ function MapView(props) {
   });
   // The Filters count and the popover's "Clear all" (`utils/mapFilterSummary.js`).
   const { filterActiveCountWithDoor, clearAllMapFilters } = buildFilterSummary({
-    minStars, activeTypeFilters, effectiveDriveTimeFilter, darkSkyFilter, doorLens, doorLensStanding,
+    minStars, activeTypeFilters: subjectFilters, effectiveDriveTimeFilter, darkSkyFilter, doorLens, doorLensStanding,
     setActiveTypeFilters, resetMinStars: filters.resetMinStars, setDriveTimeFilter, setDarkSkyFilter,
     endDoorFilterLens, liftDoorLens,
   });
@@ -990,8 +997,8 @@ function MapView(props) {
     clearRegionJump, ratingWords, eventType,
   });
   const filtersPopoverProps = buildFiltersPopoverProps({
-    openMapMenu, setOpenMapMenu, minStars, handleMinStarsClick: filters.setMinStarsPersisted, activeTypeFilters,
-    toggleTypeFilter, seasonalFeatures,
+    openMapMenu, setOpenMapMenu, minStars, handleMinStarsClick: filters.setMinStarsPersisted,
+    activeTypeFilters: subjectFilters, toggleTypeFilter, seasons: seasonsInDate,
     role, driveLocked, driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, heat, heatArea,
     resetToMyArea, setJumpFitOverride, dropRegionJump, setPicksView, setHeatArea, bumpHeatFit, picksSegment, picksView,
     isAuroraMode, isAstroMode,

@@ -22,8 +22,7 @@ describe('AppMain', () => {
         handoffs={{ setMapFindOpen: noop, openMapTabFromPlan: noop, openFindOnMap: noop }}
         bannerDoors={{ operations: { isOpen: false, open: noop, close: noop } }}
         lifted={{
-          briefingScores: new Map(), seasonalFeatures: [], handleEvaluationScoresChange: noop,
-          handleSeasonalFeaturesChange: noop,
+          briefingScores: new Map(), handleEvaluationScoresChange: noop,
         }}
         session={{ isAdmin: false, isDown: false, logout: noop, rewind: null }}
       />,
