@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 266" width="660" height="266" role="img" aria-labelledby="t d" font-family="Figtree, system-ui, sans-serif">
+<title id="t">Why PhotoCast's forecast stops at three days</title><desc id="d">Average gap in low cloud between the forecast and a reconstruction of the weather, in percentage points: today 26, tomorrow 26, 2 days 24, 3 days 25. These four are rated by PhotoCast. Not rated: 4 days 29, 5 days 31, 6 days 34. Guessing from another day in the same month gives 42.</desc>
+<rect width="660" height="266" rx="16" fill="#121A22"/>
+<defs><pattern id="hdark1path" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#121A22"/><line x1="0" y1="0" x2="0" y2="6" stroke="#33414F" stroke-width="2"/></pattern></defs>
+<text x="40" y="22" font-size="12" fill="#93A1B2">Average gap in low cloud, forecast against a reconstruction of the weather (percentage points)</text>
+<line x1="40" y1="214.0" x2="646" y2="214.0" stroke="#64768B" stroke-width="1"/>
+<text x="34" y="218.0" font-size="11" text-anchor="end" fill="#93A1B2">0</text>
+<line x1="40" y1="178.3" x2="646" y2="178.3" stroke="#26323F" stroke-width="1"/>
+<text x="34" y="182.3" font-size="11" text-anchor="end" fill="#93A1B2">10</text>
+<line x1="40" y1="142.6" x2="646" y2="142.6" stroke="#26323F" stroke-width="1"/>
+<text x="34" y="146.6" font-size="11" text-anchor="end" fill="#93A1B2">20</text>
+<line x1="40" y1="106.9" x2="646" y2="106.9" stroke="#26323F" stroke-width="1"/>
+<text x="34" y="110.9" font-size="11" text-anchor="end" fill="#93A1B2">30</text>
+<line x1="40" y1="71.1" x2="646" y2="71.1" stroke="#26323F" stroke-width="1"/>
+<text x="34" y="75.1" font-size="11" text-anchor="end" fill="#93A1B2">40</text>
+<rect x="40" y="38" width="606" height="26.0" fill="#172029"/>
+<line x1="40" y1="64.0" x2="646" y2="64.0" stroke="#64768B" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="50" y="56.0" font-size="12" fill="#A9B6C5">Guessing from another day that month: 42</text>
+<path d="M83.3 122.9 C112.1 122.7 141.0 122.2 169.9 122.2 C198.7 122.2 227.6 126.9 256.4 126.9 C285.3 126.9 314.1 126.9 343.0 125.1 L343.0 214 L83.3 214 Z" fill="#26323F"/>
+<path d="M343.0 125.1 C371.9 123.3 400.7 112.9 429.6 109.4 C458.4 105.8 487.3 106.6 516.1 104.0 C545.0 101.4 573.9 97.3 602.7 94.0 L602.7 214 L343.0 214 Z" fill="url(#hdark1path)"/>
+<path d="M83.3 122.9 C112.1 122.7 141.0 122.2 169.9 122.2 C198.7 122.2 227.6 126.9 256.4 126.9 C285.3 126.9 314.1 126.9 343.0 125.1" fill="none" stroke="#EDF2F7" stroke-width="3" stroke-linecap="round"/>
+<path d="M343.0 125.1 C371.9 123.3 400.7 112.9 429.6 109.4 C458.4 105.8 487.3 106.6 516.1 104.0 C545.0 101.4 573.9 97.3 602.7 94.0" fill="none" stroke="#A9B6C5" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 6"/>
+<g transform="translate(384.8 116.9) scale(0.9)" fill="none" stroke="#93A1B2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="-10" cy="-27" r="3"/><path d="M-10 -24 L-10 -13 M-10 -13 L-14 0 M-10 -13 L-6 0 M-10 -20 L-3 -18"/><rect x="-3" y="-21" width="7" height="5" rx="1"/><path d="M1 -16 L1 -9 M1 -9 L-3 0 M1 -9 L1 0 M1 -9 L5 0"/></g>
+<text x="83.3" y="110.9" font-size="14" font-weight="700" text-anchor="middle" fill="#EDF2F7">26</text>
+<text x="169.9" y="110.2" font-size="14" font-weight="700" text-anchor="middle" fill="#EDF2F7">26</text>
+<text x="256.4" y="114.9" font-size="14" font-weight="700" text-anchor="middle" fill="#EDF2F7">24</text>
+<text x="343.0" y="113.1" font-size="14" font-weight="700" text-anchor="middle" fill="#EDF2F7">25</text>
+<text x="429.6" y="97.4" font-size="14" font-weight="600" text-anchor="middle" fill="#A9B6C5">29</text>
+<text x="516.1" y="92.0" font-size="14" font-weight="600" text-anchor="middle" fill="#A9B6C5">31</text>
+<text x="602.7" y="82.0" font-size="14" font-weight="600" text-anchor="middle" fill="#A9B6C5">34</text>
+<text x="213.1" y="204" font-size="12" font-weight="600" text-anchor="middle" fill="#EDF2F7">What PhotoCast rates</text>
+<rect x="441.4" y="192" width="62.9" height="17" rx="3" fill="#121A22"/>
+<text x="472.9" y="204" font-size="12" font-weight="600" text-anchor="middle" fill="#A9B6C5">Not rated</text>
+<text x="83.3" y="234" font-size="12" font-weight="600" text-anchor="middle" fill="#EDF2F7">Today</text>
+<text x="169.9" y="234" font-size="12" font-weight="600" text-anchor="middle" fill="#EDF2F7">Tomorrow</text>
+<text x="256.4" y="234" font-size="12" font-weight="600" text-anchor="middle" fill="#EDF2F7">2 days</text>
+<text x="343.0" y="234" font-size="12" font-weight="600" text-anchor="middle" fill="#EDF2F7">3 days</text>
+<text x="429.6" y="234" font-size="12" font-weight="400" text-anchor="middle" fill="#A9B6C5">4 days</text>
+<text x="516.1" y="234" font-size="12" font-weight="400" text-anchor="middle" fill="#A9B6C5">5 days</text>
+<text x="602.7" y="234" font-size="12" font-weight="400" text-anchor="middle" fill="#A9B6C5">6 days</text>
+</svg>

@@ -5,6 +5,57 @@ where it came from, when, and what it does and doesn't show. Add an entry before
 (see `website-editorial-guide.md`, "Forecast verification is part of the identity"). When a result is updated,
 replace the entry rather than adding a second one.
 
+## Behind the forecast: "Could PhotoCast look further ahead?" (`landing/how-its-built.html#how-far-ahead`)
+
+**What it shows.**
+- The average absolute difference in low cloud at sunrise and sunset, past forecast against ERA5, by days ahead. In
+  percentage points for days 0 to 6: 25.5, 25.7, 24.4, 24.9, 29.3, 30.8, 33.6. A forecast for another day in the same
+  month (same viewpoint and event) differs by 42.0.
+- The step from day 3 to day 4 is +4.4 (95% +1.8 to +6.7). The steps within days 0 to 3 all straddle zero.
+- "The hint said 'promising' in 308 forecasts ... only 89 of them still counted as promising": the early-look check's
+  screen-level "Promising" answers for days 4 to 6, sunrise and sunset added (130 and 178), and how many were "Good" on
+  outcome A, the page's "final forecast on the day" (37 and 52). "The standard I'd set beforehand" is the pass mark in
+  `early-look-check-plan.md` section 5.
+- The 308 and 89 count forecast answers, not events: one sunrise or sunset can count at more than one lead. They cover
+  254 and 73 distinct sunrises or sunsets.
+- "Earlier low-cloud forecasts differed more the further ahead they were": `vs_same_day` in `by-day.json`. In
+  percentage points for days 0 to 6: 18.9, 21.5, 27.0, 29.1, 32.7, 35.4, 37.0 (day 0 is the 00 UTC run against the
+  same-day forecast).
+- "An average gap of 42 percentage points": `reference_vs_era5` in `by-day.json`.
+
+**Source.** `scripts/measurements/early-look/leads.py` over the archived Open-Meteo runs of the check in
+`early-look-check-plan.md`: 127 runs (every second day from 2026-04-02), 20 viewpoints in four northern England
+regions, both events, target dates 2026-04-02 to 2026-12-24. 131 runs were planned; 4 were not in the archive
+(11 June, 21 September, 1 October and 6 December). Its output is `evidence/forecast-by-day-2026-12-31/by-day.json`.
+The 308 and 89 come from `check-results.json` in the same folder (`score.py`'s results, run 2026-12-31). The plan for this
+page is `forecast-horizon-story-plan.md`.
+
+**"The recorded weather" on the page** is ERA5, a reconstruction built afterwards from observations and a weather model. The
+graph is headed "How far the low-cloud forecast was from the recorded weather, on average". The caption's "60% low cloud
+was forecast, but the recorded weather shows 35%" is a worked example of a gap of 25, not a measured case.
+
+**The graph.** Two drawings of the same data (a wide one and a phone one; `docs/design/forecast-horizon/`): a path whose
+height is the `vs_era5` gap on a zero-based axis, through each of the seven values (26, 26, 24, 25, 29, 31, 34 printed),
+solid for days 0 to 3 and dotted and hatched beyond, with a dashed line at 41.97 (printed 42) labelled "A different
+day's forecast, same month". The curve between the points is smoothing only. The photographer is illustration, not a
+measurement. `landingForecastHorizon.test.js` pins the numbers and heights to `by-day.json`.
+
+**What it does not show.**
+- How accurate PhotoCast's ratings are. Ratings themselves were not tested, only the weather forecast they start from.
+- January to March, which the archive does not contain.
+- Anything about settled days only: PhotoCast rates days two and three only when the weather is settled, and these
+  figures cover every day.
+- A pre-registered result. The by-day comparison is exploratory, worked out after the pre-set check.
+- Ground truth. ERA5 is a coarse reconstruction of the weather, so part of the difference on every day is between two
+  estimates.
+- An independent test of the 308 and 89: they compare against the same-day forecast, which comes from the same model
+  family as the early one.
+- A steady forecast bias. The forecast's average low cloud falls between one and two days ahead (48.9 to 41.4) while
+  ERA5 stays at 43 to 44, so its offset changes from +5.5 to -2.3 points. The cause is not confirmed (possibly a change
+  of weather model within `best_match`). Correlation with ERA5 is also flat to three days ahead and then falls (.584,
+  .565, .568, .558, .422, .380, .306 for days 0 to 6), so the finding does not rest on the average gap alone. These
+  offset and correlation figures come from the review's independent recalculation, not from `leads.py`.
+
 ## Behind the forecast: "From the field to the forecast" (`landing/how-its-built.html#field-to-forecast`)
 
 **What it shows.**

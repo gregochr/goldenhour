@@ -8,10 +8,14 @@ Measurement tool for `docs/engineering/early-look-check-plan.md` (sections 2 to 
     python3 fetch.py                       # resumable; exit 75 = stopped, run again
     python3 score.py --completeness-only
     python3 score.py                       # writes results.json
+    python3 leads.py                       # low-cloud gap by lead day, writes by-day.json
 
 The folders are fixed: the cache is `~/early-look-cache` and results go to `~/early-look-out`. The cache must be
 outside any git repository. `--max-cost` (default 7500) is cumulative over the cache.
 `score.py` stops when over 10% of screen answers are missing at any event and lead.
+
+`leads.py` is exploratory, done after the check, and is not part of its pass mark
+(`docs/engineering/forecast-horizon-story-plan.md`).
 
 ## Readings of points the plan leaves open
 

@@ -39,7 +39,8 @@ the sky") and in full on Behind the forecast.
 - Ratings from photographers are self-selected and not necessarily representative of all forecasts. Present
   them as useful evidence about real conditions, not as a measure of overall accuracy.
 - A reconstruction of past weather (ERA5) is built from observations and a weather model; call it a
-  reconstruction, not "the observations".
+  reconstruction, not "the observations". "Recorded weather" is fine where the page, or the
+  page it links to, says how it was put together.
 - A case study of a real investigation is welcome, but only from a documented investigation, with
   what remained uncertain stated, and with images we own or have cleared.
   The first candidate, and the paired "right and wrong" home page design that waits on it, is
