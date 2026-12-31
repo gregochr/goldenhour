@@ -113,7 +113,7 @@ class SeasonAlmanacSourceTest {
 
         assertThat(year).extracting(AlmanacEvent::startDate, AlmanacEvent::detail).containsExactly(
                 org.assertj.core.groups.Tuple.tuple(LocalDate.of(2026, 8, 18),
-                        SeasonRules.reportedOut(LocalDate.of(2026, 8, 18))
+                        SeasonRules.beganOn(LocalDate.of(2026, 8, 18))
                                 + ". Usually at its best from mid-September to late September."),
                 org.assertj.core.groups.Tuple.tuple(LocalDate.of(2027, 9, 10),
                         "Usually at its best from mid-September to late September."));
