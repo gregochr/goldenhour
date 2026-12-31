@@ -1,0 +1,79 @@
+{
+ "direct_reads": {
+  "by_model": {
+   "arpege": 30,
+   "ecmwf": 30,
+   "glob": 30,
+   "icon": 27,
+   "ukmo": 15
+  },
+  "units": [
+   "UKI0000EGKB 2026-11-15 sunrise lead 2",
+   "UKI0000EGPU 2026-11-03 sunrise lead 1",
+   "UKI0000EGQA 2026-11-20 sunset lead 2",
+   "UKI0000EGQK 2026-10-25 sunrise lead 1",
+   "UKI0000EGQM 2026-10-24 sunrise lead 2",
+   "UKI0000EGVA 2026-10-07 sunset lead 1",
+   "UKI0000EGXS 2026-12-11 sunrise lead 2",
+   "UKI0000EGYE 2026-10-14 sunrise lead 1",
+   "UKMU0032410 2026-11-13 sunrise lead 2",
+   "UKW00035046 2026-11-14 sunrise lead 1"
+  ],
+  "values_checked": 132,
+  "values_equal_to_0.01": 132
+ },
+ "glob_against_ecmwf_low_cloud": [
+  {
+   "as_stated": 0.672,
+   "east_west_flipped": -0.241,
+   "north_south_flipped": 0.125,
+   "run": "2026102106"
+  },
+  {
+   "as_stated": 0.603,
+   "east_west_flipped": 0.124,
+   "north_south_flipped": 0.1,
+   "run": "2026111218"
+  },
+  {
+   "as_stated": 0.679,
+   "east_west_flipped": 0.259,
+   "north_south_flipped": 0.147,
+   "run": "2026122300"
+  }
+ ],
+ "glob_elevation": {
+  "airports": 55,
+  "as_stated": {
+   "airports_on_land": 46,
+   "correlation": 0.654,
+   "median_abs_difference_m": 16.9
+  },
+  "both_flipped": {
+   "airports_on_land": 0,
+   "correlation": null,
+   "median_abs_difference_m": null
+  },
+  "east_west_flipped": {
+   "airports_on_land": 22,
+   "correlation": 0.259,
+   "median_abs_difference_m": 48.6
+  },
+  "north_south_flipped": {
+   "airports_on_land": 0,
+   "correlation": null,
+   "median_abs_difference_m": null
+  },
+  "shape": [
+   1920,
+   2560
+  ]
+ },
+ "nearest_cell_brute_force": {
+  "arpege": "120/120",
+  "ecmwf": "120/120",
+  "glob": "120/120",
+  "icon": "120/120",
+  "ukmo": "120/120"
+ }
+}

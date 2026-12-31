@@ -143,3 +143,69 @@ Readings of the plan that the code fixes:
 - ECMWF 9 km stores `pressure_msl` in pascals (only the proofs read it).
 - Irish airports are scored apart and take no part in choosing (plan §6).
 
+
+## Two and three days ahead (`twoday_*.py`)
+
+Plan: `docs/engineering/two-day-low-cloud-plan.md`. Measurement only; public buckets only, no Open-Meteo API calls.
+Small results in `data-twoday/`, raw downloads in `cache/twoday/`. The source archive deletes its oldest day daily,
+so the committed tables are the record.
+
+```bash
+$P twoday_observe.py download             # airport files; fixes the last day (data-twoday/window.json)
+$P twoday_extract.py index                # viewpoints, cells, run lists and each run's own times
+$P twoday_extract.py fetch                # rerun until "remaining: 0"
+$P twoday_extract.py assemble             # forecasts.csv.gz, runs.csv.gz, extract_stats.json
+$P twoday_observe.py build                # observations.csv.gz
+$P twoday_extract.py proofs               # proofs.json: the 10 km grid, nearest cells, direct reads
+$P twoday_score.py stats                  # unit and missing counts only
+# after review, in this order
+$P twoday_score.py tune                   # tuning days only: data-twoday/choice.json
+$P twoday_score.py cause                  # once: cause.md (plan section 4)
+$P twoday_score.py test                   # once: result.md (plan section 5)
+# only after a pass, on or after 30 January (writes data-twoday/january/)
+$P twoday_observe.py download --january && $P twoday_extract.py index --january
+$P twoday_extract.py fetch --january      # rerun until "remaining: 0"
+$P twoday_extract.py assemble --january && $P twoday_observe.py build --january
+$P twoday_score.py test --january         # if it asks to extend: repeat from download with --extended on download
+```
+
+**Not done here, and owed before any scoring (plan section 3):** the one live `best_match` check against both Met Office
+models, and the check that Open-Meteo fills the 10 km model's three-hour gaps linearly. Both need the Open-Meteo API.
+
+Readings of the plan that the code fixes (where it left something open, the closest to `cone_score.py`):
+
+*Data*
+
+- Last day, by `observe.py`'s rule: the newest day with a later report at 50 airports (27 December when extracted,
+  with reports to the evening of 28 December). Rerunning `download` later may move it; extraction must then be redone.
+- A look for lead L is on the UTC day L days before the event: Durham sunrise (the ported solar-utils) minus 255 minutes.
+- A run's times come from its own file; it is available at the later of `created_at` and the file's timestamp.
+- The 10 km model's cell is the nearest point of its regular grid (Open-Meteo's land-cell preference is not emulated,
+  as in the earlier studies).
+- The 2 km model is chosen at leads 2 and 3 only so that the scorer can assert there is none (also checked against
+  the whole run list).
+
+*Question 1*
+
+- Every airport and event from 9 October with G2, G1 and U1, with or without a report; the shown figures that need
+  truth use the units with a usable report.
+- "Same start time": the newest start both the 2 km and 10 km models have usable at the T+1 look. "Thinned": the 10 km
+  values at UTC multiples of three, linear between, then rounded. "On a three-hourly step": event hour divisible by 3.
+- Intervals are the 2.5 and 97.5 percentiles. Seed 20261231 (both questions).
+- "Jump under 3" is the estimate. Cancelling parts are said whenever, in the "no average jump" row, either part is 3 or
+  more in size with its interval clear of 0. "Model above freshness by interval" is the interval of model minus freshness.
+- The share over 60 uses the same thresholds in percentage points.
+
+*Questions 2 and 3*
+
+- Tables: tuning units with all four models at that lead and U1, reports not needed. Own lines: tuning units with all
+  four models and a report (a call is value at or over the line). Test units do not need U1; the "still open on the 2 km
+  model" column uses those that have it.
+- "Fewer, with the lower bound above zero": the percent fall in wrong calls is above 0 and so is its 5th percentile.
+  Harm: the 5th percentile of the extra errors is above 0. Sunrise and sunset checks count all wrong calls of that event.
+- "Blocked units" are units observed low; "test days" are days holding a unit.
+- "Weak" is a gain at 60 with its lower bound above zero that misses any rule asked of that fix, rule 1's 10% included.
+- Without fog: the same tables, the own line re-fitted without fog on tuning days.
+- 02:50: shown for both questions, with the same tables and lines (no refit).
+- January: nothing is fitted. It needs an autumn pass and an unchanged `choice.json`. If 1 to 28 January meets the
+  minimums (counted at T+2) only those days are scored, even if more were collected.
