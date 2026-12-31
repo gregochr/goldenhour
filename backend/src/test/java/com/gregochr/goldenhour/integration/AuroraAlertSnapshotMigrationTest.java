@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Proves V203 and V255 against a real Postgres (Flyway runs every migration in {@link IntegrationTestBase}):
+ * Proves V203 and V256 against a real Postgres (Flyway runs every migration in {@link IntegrationTestBase}):
  * the one-row {@code aurora_alert_snapshot} table, its columns, types and nullability, the
  * {@code id = 1} CHECK, and that the entity round-trips under {@code ddl-auto: validate}.
  *

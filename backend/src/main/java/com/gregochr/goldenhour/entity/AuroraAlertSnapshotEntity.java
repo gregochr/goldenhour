@@ -75,7 +75,7 @@ public class AuroraAlertSnapshotEntity {
 
     /**
      * The night (UTC date of its dusk) whose refresh before dark has been paid for, or attempted, or
-     * null (V255). Written before the Claude call, so a restart cannot pay twice.
+     * null (V256). Written before the Claude call, so a restart cannot pay twice.
      */
     @Column(name = "refresh_night")
     private LocalDate refreshNight;
