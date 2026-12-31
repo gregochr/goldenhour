@@ -17,7 +17,8 @@ import {
  *
  * <p>Every date is asked for its sunrise, its daylight High-water row and its sunset, and only the ones with
  * something to say produce a row. Night rows are not built here: they are the served nights
- * ({@code utils/mapSequences.js}), and this list only holds the rules both share.
+ * ({@code utils/mapSequences.js}: tonight and the next three, plus last night until its dawn), and this list only holds
+ * the rules both share.
  *
  * <h2>Served figures win</h2>
  *

@@ -10,6 +10,7 @@ import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import MapView from '../components/MapView.jsx';
 import { MapScreenContext } from '../context/MapScreenContext.jsx';
 import * as astroApi from '../api/astroApi.js';
+import * as auroraApi from '../api/auroraApi.js';
 import { auroraBlock, night, readyNights } from './nightFixtures.js';
 
 const TODAY = '2026-09-02';
@@ -293,5 +294,93 @@ describe('the older-day arrow', () => {
     render(view({ canLoadOlder: true, olderDayDate: '2026-09-01', onLoadOlderDay: vi.fn() }));
     await press(radio('night'));
     expect(screen.getByTestId('wf-win-prev')).toBeDisabled();
+  });
+});
+
+const DAY3 = '2026-09-04';
+const LOADING = { status: 'loading', data: null, stamp: '', retry: () => {} };
+
+describe('the combined client review', () => {
+  it('reopens after sunset on tomorrow\'s sunrise, not tomorrow\'s sunset', async () => {
+    const onSelectDate = vi.fn();
+    const stub = screenStub();
+    const { rerender } = render(view({ onSelectDate }, stub));
+    await press(radio('night'));
+    vi.setSystemTime(new Date(`${TODAY}T20:00:00Z`));
+    await act(async () => { rerender(view({ onSelectDate }, { ...stub, open: false })); });
+    await act(async () => { rerender(view({ onSelectDate, date: TOMORROW }, { ...stub, open: true })); });
+    expect(checked()).toBe('sun');
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('opens Night on an aurora that arrived after a visit to a night that had none', async () => {
+    const before = readyNights([night(TODAY, { nightEvent: null }), night(TOMORROW)]);
+    const { rerender } = render(view({ nights: before }));
+    await press(radio('night'));
+    await press(radio('sun'));
+    await act(async () => { rerender(view({ nights: NIGHTS })); });
+    await press(radio('night'));
+    expect(pill()).toHaveTextContent(/aurora/i);
+  });
+
+  it('forgets a press on Night once a door lands on a Sun window', async () => {
+    const { rerender } = render(view({ nights: LOADING }));
+    await press(radio('night'));
+    const planHandoff = { source: 'plan', nonce: 1, eventType: 'SUNSET' };
+    await act(async () => { rerender(view({ nights: LOADING, planHandoff })); });
+    await act(async () => { rerender(view({ planHandoff })); });
+    expect(checked()).toBe('sun');
+  });
+
+  it('lets the night door win over a press on Night made while it was loading', async () => {
+    const planHandoff = { source: 'plan', nonce: 1, night: { date: TOMORROW, layer: 'ASTRO' } };
+    const onSelectDate = vi.fn();
+    const { rerender } = render(view({ nights: LOADING, planHandoff, onSelectDate }));
+    await press(radio('night'));
+    await act(async () => { rerender(view({ planHandoff, onSelectDate })); });
+    await waitFor(() => expect(onSelectDate).toHaveBeenLastCalledWith(TOMORROW, { isNight: true }));
+  });
+
+  const EVENTS_ONLY = { nightSkyEvents: true, darkSkyNights: false };
+  const meteors = { kind: 'METEOR', label: 'Meteors', topicId: null };
+  const ENDS = { currentNightEndsAt: `${TOMORROW}T06:00:00Z` };
+
+  async function throughDawn(nights) {
+    const { rerender } = render(view({ nights, interests: EVENTS_ONLY }));
+    await press(radio('night'));
+    vi.setSystemTime(new Date(`${TOMORROW}T09:00:00Z`));
+    await act(async () => { rerender(view({ nights, interests: EVENTS_ONLY, date: TOMORROW })); });
+  }
+
+  it('moves an events reader on to their next night at dawn', async () => {
+    await throughDawn(readyNights(
+      [night(TODAY, { nightEvent: meteors }), night(TOMORROW), night(DAY3, { nightEvent: meteors })], ENDS,
+    ));
+    expect(checked()).toBe('night');
+    // The fourth, which on the third is "Tomorrow night".
+    await waitFor(() => expect(pill()).toHaveTextContent(/tomorrow night/i));
+  });
+
+  it('says there is nothing at dawn when no later night has an event', async () => {
+    await throughDawn(readyNights([night(TODAY, { nightEvent: meteors }), night(TOMORROW)], ENDS));
+    await waitFor(() => expect(screen.getByTestId('night-note-empty')).toBeInTheDocument());
+  });
+
+  it('shows tonight from "Show dark-sky forecast", whatever date was on screen', async () => {
+    const onSelectDate = vi.fn();
+    render(view({
+      nights: readyNights([night(TODAY), night(TOMORROW)]), interests: EVENTS_ONLY, date: TOMORROW, onSelectDate,
+    }));
+    await press(radio('night'));
+    await press(screen.getByRole('button', { name: 'Show dark-sky forecast' }));
+    expect(onSelectDate).toHaveBeenLastCalledWith(TODAY, { isNight: true });
+  });
+
+  it('opens an aurora door on dark sky for LITE when the nights failed, asking no Pro endpoint', async () => {
+    mapViewState.role = 'LITE_USER';
+    const planHandoff = { source: 'plan', nonce: 1, night: { date: TODAY, layer: 'AURORA' } };
+    render(view({ nights: { status: 'failed', data: null, stamp: '', retry: () => {} }, planHandoff }));
+    await waitFor(() => expect(checked()).toBe('night'));
+    expect(auroraApi.getAuroraForecastResults).not.toHaveBeenCalled();
   });
 });

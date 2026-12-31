@@ -147,7 +147,7 @@ export function WindowFirstBriefingProvider({
   // In this order: the order of these hooks is the order of the page's requests
   // (`WindowFirstBriefingRequestOrder.test.jsx`).
   const {
-    rawBriefing, loading, travelRanges, rawScoreRows, scoresLoaded, scoresSettled,
+    rawBriefing, loading, travelRanges, rawScoreRows, scoresLoaded, scoresSettled, briefingSettled,
   } = useBriefingFeeds(briefingCacheKey, subRegionsVersion);
   const [reachById, reachSettled] = useHomeReach(driveLocked, homeSettingsVersion, driveTimesVersion);
   const {
@@ -223,7 +223,9 @@ export function WindowFirstBriefingProvider({
   } = useHeatJoin(locations, scoreRows, upcomingEvents, allowedIdSet, scoresLoaded);
 
   // The served nights, shared with This week and the map. Last, so it is the last request on a mount.
-  const nights = useBriefingNights(origin, briefing);
+  const nights = useBriefingNights(origin, briefing, {
+    enabled: briefingSettled, homeSettingsVersion, driveTimesVersion,
+  });
 
   const value = useMemo(
     () => ({

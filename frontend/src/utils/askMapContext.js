@@ -37,10 +37,9 @@ import { EVENT_KIND } from './mapEvents.js';
  * `docs/engineering/ask-night-plan.md` §2.1). {@code toLowerCase}, not a locale form: a Turkish locale
  * would lower-case {@code I} to a dotless one and stop the id matching.
  *
- * <p>⚠️ <b>This is Ask's id, never the Map's.</b> The Map names its own night rows
- * {@code astro:2026-10-11:ASTRO} / {@code aur:2026-10-11:AURORA} ({@code mapEvents.nightRow}'s
- * {@code id}); that string is a React key and a row identity, and never goes on the wire. The doors
- * resolve a night by (date, kind) — {@code findEvIndex} — so the two spellings never need converting.
+ * <p>⚠️ <b>This is Ask's id, never the Map's.</b> The Map names a night's row {@code night:2026-10-11}
+ * ({@code mapSequences.nightRow}); that string is a React key and a row identity, and never goes on the wire. The
+ * doors resolve a night by its date ({@code findWindowRow}), so the two spellings never need converting.
  *
  * @param {string} date the event's UK civil date (a night: the date its dusk falls on)
  * @param {string} eventType {@code SUNRISE}, {@code SUNSET}, {@code ASTRO} or {@code AURORA}

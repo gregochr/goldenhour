@@ -829,8 +829,8 @@ class AskPromptBuilderTest {
             + "summary's first sentence says \"tonight's sunset\". Call rank_spots on that windowId; every pick is "
             + "on it. If it is poor, say so and do not switch.";
 
-    private static final String NIGHT_MENTION = " End with a clause under 8 words saying they can ask about the "
-            + "night sky; do not call rank_night_spots for it.";
+    private static final String NIGHT_MENTION = " Leave the night sky out: a line about it is added for you. Do "
+            + "not call rank_night_spots for it.";
 
     private static QuestionWindows.TonightReading sunset(boolean mentionNight) {
         return new QuestionWindows.TonightReading(QuestionWindows.Tonight.SUNSET, "2026-10-05_sunset", mentionNight);
@@ -889,6 +889,7 @@ class AskPromptBuilderTest {
         assertThat(flat(AskPromptBuilder.RULES))
                 .contains("In a night question, \"tonight\" is the night list_windows names as tonight, which "
                         + "before dawn is the night still running.")
+                .contains("dark skies, Bortle, the night sky, astro, \"clear skies tonight\") call rank_night_spots")
                 .doesNotContain("\"Tonight\" is the night");
     }
 }
