@@ -14,6 +14,7 @@ vi.mock('../api/driveTimesAdminApi', async () => (await import('./locationManage
 vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
 vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
 vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
+vi.mock('../api/seasons', async () => (await import('./locationManagementMocks.js')).seasonsApiMock());
 
 import * as areaApi from '../api/areaApi';
 import * as forecastApi from '../api/forecastApi';

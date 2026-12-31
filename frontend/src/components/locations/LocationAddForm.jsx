@@ -9,6 +9,7 @@ import {
 } from './LocationFormParts.jsx';
 import LocationShootingFields from './LocationShootingFields.jsx';
 import ParkingSpotsField from './ParkingSpotsField.jsx';
+import SeasonTicksField from './SeasonTicksField.jsx';
 import PanelFormFooter from '../data/PanelFormFooter.jsx';
 import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 import { bortleBlurb } from '../../utils/locationAdmin.js';
@@ -397,6 +398,17 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
             tidesError={<FieldError message={errorFor('tides')} testId="location-add-error" />}
           />
           <AddToggles add={add} held={held} />
+        </div>
+
+        <div className={BLOCK}>
+          <SeasonTicksField
+            seasons={form.seasons}
+            knownFor={form.knownFor}
+            onSeasons={(next) => add.set('seasons', next)}
+            onKnownFor={(next) => add.set('knownFor', next)}
+            held={held}
+            testIdPrefix="location-add"
+          />
         </div>
 
         <AddRegionFields add={add} regions={regions} subRegions={subRegions} held={held} unplaced={unplaced} />

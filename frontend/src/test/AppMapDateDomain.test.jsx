@@ -477,20 +477,6 @@ describe('App — the Map date domain', () => {
         expect(seen.pane.briefingScores).toBe(scores);
       });
 
-      it('hands the pane no seasonal features before the shell lifts any', async () => {
-        await mount();
-
-        expect(seen.pane.seasonalFeatures).toEqual([]);
-      });
-
-      it('hands the pane the very seasonal features the shell lifted', async () => {
-        await mount();
-        const features = [{ id: 'bluebells', label: 'Bluebells' }];
-        await press(() => seen.shell.onSeasonalFeaturesChange(features));
-
-        expect(seen.pane.seasonalFeatures).toBe(features);
-      });
-
       it('hands the pane no find pick before one is made', async () => {
         await mount();
 

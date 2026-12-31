@@ -33,6 +33,9 @@ const SUBJECT_CHIPS = [
   ['SEASCAPE', { label: 'Seascape', emoji: '🌊' }],
 ];
 
+/** An invented season, so the chips are proven from the served list alone. */
+const BELL_DAYS = { code: 'BELLDAYS', label: 'Bell days', icon: 'bell' };
+
 function baseProps(overrides = {}) {
   return {
     open: false,
@@ -223,18 +226,20 @@ describe('FiltersPopover — rows', () => {
     expect(screen.queryByTestId('dark-sky-filter-toggle')).not.toBeInTheDocument();
   });
 
-  it('the BLUEBELL chip only appears when the season is active, and is disabled (not toggled) for LITE', () => {
+  it('draws a chip for each season handed to it, locked (and not toggled) for LITE', () => {
     const onToggleType = vi.fn();
     const { rerender } = render(<FiltersPopover {...baseProps({ open: true, onToggleType })} />);
-    expect(screen.queryByTestId('location-type-filter-BLUEBELL')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('season-filter-BELLDAYS')).not.toBeInTheDocument();
 
-    rerender(<FiltersPopover {...baseProps({
-      open: true, onToggleType, seasonalFeatures: ['BLUEBELL'], role: 'LITE_USER',
-    })} />);
-    const chip = screen.getByTestId('location-type-filter-BLUEBELL');
+    rerender(<FiltersPopover {...baseProps({ open: true, onToggleType, seasons: [BELL_DAYS], role: 'LITE_USER' })} />);
+    const chip = screen.getByTestId('season-filter-BELLDAYS');
     expect(chip).toBeDisabled();
     fireEvent.click(chip);
     expect(onToggleType).not.toHaveBeenCalled();
+
+    rerender(<FiltersPopover {...baseProps({ open: true, onToggleType, seasons: [BELL_DAYS] })} />);
+    fireEvent.click(screen.getByTestId('season-filter-BELLDAYS'));
+    expect(onToggleType.mock.calls).toEqual([['season:BELLDAYS']]);
   });
 
   it('the drive-time row offers the three named tiers plus Any, and calls onSelectDriveTime with the minute value', () => {
@@ -637,18 +642,14 @@ describe('FiltersPopover — guide doors (G3)', () => {
     expect(screen.queryByTestId('guide-why-drive')).toBeNull();
   });
 
-  it('shows "What does this do?" beside the Bluebell chip for LITE, and retitles it without the word upgrade', () => {
-    const { rerender } = render(<FiltersPopover {...baseProps({
-      open: true, seasonalFeatures: ['BLUEBELL'], role: 'LITE_USER',
-    })} />);
-    expect(screen.getByTestId('location-type-filter-BLUEBELL')).toHaveAttribute('title', 'Bluebell filter is part of Pro');
-    fireEvent.click(screen.getByTestId('guide-why-bluebell'));
+  it('shows "What does this do?" beside the season chips for LITE, and retitles them without the word upgrade', () => {
+    const { rerender } = render(<FiltersPopover {...baseProps({ open: true, seasons: [BELL_DAYS], role: 'LITE_USER' })} />);
+    expect(screen.getByTestId('season-filter-BELLDAYS')).toHaveAttribute('title', 'The Bell days filter is part of Pro');
+    fireEvent.click(screen.getByTestId('guide-why-season'));
     expect(mockOpenGuide).toHaveBeenCalledWith('map', 'filters', expect.any(Object));
-    rerender(<FiltersPopover {...baseProps({
-      open: true, seasonalFeatures: ['BLUEBELL'], role: 'PRO_USER',
-    })} />);
-    expect(screen.queryByTestId('guide-why-bluebell')).toBeNull();
-    expect(screen.getByTestId('location-type-filter-BLUEBELL')).not.toHaveAttribute('title');
+    rerender(<FiltersPopover {...baseProps({ open: true, seasons: [BELL_DAYS], role: 'PRO_USER' })} />);
+    expect(screen.queryByTestId('guide-why-season')).toBeNull();
+    expect(screen.getByTestId('season-filter-BELLDAYS')).not.toHaveAttribute('title');
   });
 });
 

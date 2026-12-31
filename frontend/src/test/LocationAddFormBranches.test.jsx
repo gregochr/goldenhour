@@ -3,6 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import LocationAddForm from '../components/locations/LocationAddForm.jsx';
 
+vi.mock('../api/seasons', async () => (await import('./locationManagementMocks.js')).seasonsApiMock());
+
 const makeAdd = (formOverrides = {}) => ({
   form: {
     manualEntry: false,
@@ -25,6 +27,8 @@ const makeAdd = (formOverrides = {}) => ({
     drivePointWalk: '',
     paste: { name: '', coords: '' },
     parkingSpots: [],
+    seasons: [],
+    knownFor: '',
     ...formOverrides,
   },
   error: '',
