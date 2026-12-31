@@ -4,10 +4,11 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  buildMapEvents, bestOfNight, pastWindowBest, buildPastSolarWindows, solarHorizonDates,
-  nightPreviewDates, isPastSolarWindow, solarRowPredicate, isNightOffered, isForwardableRow,
-  nextClockBoundary,
+  buildMapEvents, bestOfNight, pastWindowBest, buildPastSolarWindows, isPastSolarWindow, solarRowPredicate,
+  isForwardableRow, nextClockBoundary,
 } from '../utils/mapEvents.js';
+import { nightRows } from '../utils/mapSequences.js';
+import { night } from './nightFixtures.js';
 
 const TODAY = '2026-09-02';
 const TOMORROW = '2026-09-03';
@@ -89,24 +90,6 @@ describe('buildPastSolarWindows', () => {
   });
 });
 
-describe('solarHorizonDates and nightPreviewDates', () => {
-  it('sorts the union and tolerates a null window', () => {
-    expect(solarHorizonDates({
-      solarWindows: [null, { date: '2026-09-05' }, { date: YESTERDAY }, {}],
-      forecastDates: ['2026-09-04', YESTERDAY, TODAY],
-      todayStr: TODAY,
-    })).toEqual([TODAY, '2026-09-04', '2026-09-05']);
-  });
-
-  it('adds only past-dated offered nights, never today itself when it is off the horizon', () => {
-    // Today is not on the horizon here; a night dated today is not over, but it is not "past-dated" either.
-    expect(nightPreviewDates('ASTRO', [TODAY], { horizonDates: [], todayStr: TODAY })).toEqual([]);
-    expect(nightPreviewDates('ASTRO', [YESTERDAY], {
-      horizonDates: [], todayStr: TODAY, currentNightDate: YESTERDAY,
-    })).toEqual([YESTERDAY]);
-  });
-});
-
 describe('isPastSolarWindow default clock', () => {
   const base = { pastWindow: { earliestEventTime: '2026-09-02T05:00:00' }, inForecastDomain: true, todayStr: TODAY };
 
@@ -146,12 +129,6 @@ describe('solarRowPredicate with malformed windows', () => {
   });
 });
 
-describe('isNightOffered', () => {
-  it('survives an undefined event type with no night on screen', () => {
-    expect(isNightOffered(undefined, YESTERDAY, { todayStr: TODAY })).toBe(false);
-  });
-});
-
 describe('isForwardableRow edges', () => {
   it('forwards solar rows by the calendar, or by the past flag', () => {
     const solar = (date, extra = {}) => ({ kind: 'solar', inForecastDomain: true, date, ...extra });
@@ -173,15 +150,6 @@ describe('isForwardableRow edges', () => {
 describe('buildMapEvents defaults and malformed input', () => {
   it('produces nothing when it is told nothing', () => {
     expect(build()).toEqual([]);
-  });
-
-  it('offers aurora rows by default (not LITE)', () => {
-    const rows = build({ auroraAvailableDates: [TODAY] });
-    expect(rows.map((r) => r.kind)).toEqual(['aur']);
-  });
-
-  it('omits aurora for LITE', () => {
-    expect(build({ auroraAvailableDates: [TODAY], isLite: true })).toEqual([]);
   });
 
   it('ignores null entries in the served and past window lists', () => {
@@ -220,11 +188,14 @@ describe('buildMapEvents defaults and malformed input', () => {
 
   it('never stamps a non-solar row as big-seas aligned', () => {
     const rows = build({
-      astroAvailableDates: [TODAY],
-      bigSeas: [{ date: TODAY, alignedEvent: 'ASTRO', windowEnd: '2026-09-02T18:00:00Z' }],
+      forecastDates: [TODAY],
+      bigSeas: [{
+        date: TODAY, alignedEvent: 'HIGH_WATER', daylightHighWater: true, windowEnd: '2026-09-02T18:00:00Z',
+      }],
     });
-    expect(rows).toHaveLength(1);
-    expect('bigSeasAligned' in rows[0]).toBe(false);
+    const hw = rows.find((r) => r.eventType === 'HIGH_WATER');
+    expect(hw).toBeDefined();
+    expect('bigSeasAligned' in hw).toBe(false);
   });
 });
 
@@ -290,46 +261,20 @@ describe('solar row shape', () => {
 });
 
 describe('night rows', () => {
-  const nights = (extra = {}) => build({
-    astroAvailableDates: [TODAY],
-    astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 3, nightStart: '2026-09-02T21:45:00' }]]]),
-    ...extra,
-  });
+  const rowOf = (served, formatTimeUk) => nightRows({
+    nights: [served], todayStr: TODAY, forecastDates: [TODAY], formatTimeUk,
+  })[0];
+  const clock = (v) => (v ? v.slice(11, 16) : null);
+  const timed = { ...night(TODAY), nightStart: '2026-09-02T21:45:00' };
 
   it('has no badges, and a time only when a formatter and a night start exist', () => {
-    const [row] = nights();
-    expect(row).toMatchObject({ badges: [], time: '21:45', scored: true, bestRating: 3 });
-    expect(nights({ formatTimeUk: null })[0].time).toBe('');
-    expect(nights({ formatTimeUk: () => 'ZZ' })[0].time).toBe('ZZ');
+    expect(rowOf(timed, clock)).toMatchObject({ badges: [], time: '21:45', scored: true, bestRating: 3 });
+    expect(rowOf(timed, null).time).toBe('');
+    expect(rowOf(timed, () => 'ZZ').time).toBe('ZZ');
   });
 
-  it('says nothing for a night with no rows or no night start, whatever the formatter', () => {
-    const noStart = build({
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 3 }]]]),
-      formatTimeUk: () => 'ZZ',
-    })[0];
-    expect(noStart).toMatchObject({ time: '', nightStart: null, scored: true });
-    const empty = build({
-      astroAvailableDates: [TODAY], auroraAvailableDates: [TODAY], formatTimeUk: () => 'ZZ',
-    });
-    expect(empty).toHaveLength(2);
-    empty.forEach((r) => expect(r).toMatchObject({ time: '', nightStart: null, scored: false, bestRating: null }));
-  });
-
-  it('takes the night start from the first row that has one', () => {
-    const [row] = nights({
-      astroConditionsByDate: new Map([[TODAY, [
-        { stars: 1 }, null, { stars: 2, nightStart: '2026-09-02T22:00:00' }, { stars: 3, nightStart: '2026-09-02T23:00:00' },
-      ]]]),
-    });
-    expect(row.nightStart).toBe('2026-09-02T22:00:00');
-    expect(row.bestRating).toBe(3);
-  });
-
-  it('survives a non-array result list', () => {
-    const [row] = nights({ astroConditionsByDate: new Map([[TODAY, { not: 'rows' }]]) });
-    expect(row).toMatchObject({ scored: false, bestRating: null, nightStart: null });
+  it('says nothing about the time of a night with no night start, whatever the formatter', () => {
+    expect(rowOf({ ...timed, nightStart: null }, () => 'ZZ')).toMatchObject({ time: '', nightStart: null, scored: true });
   });
 });
 
@@ -381,9 +326,9 @@ describe('daylight High-water row placement', () => {
     expect(rows[0].inForecastDomain).toBe(true);
   });
 
-  it('is not offered on a date only a night contributed', () => {
-    const rows = build({ astroAvailableDates: [TODAY], bigSeas: [hwDay(TODAY)] });
-    expect(rows.map((r) => r.kind)).toEqual(['astro']);
+  it('is not offered on a date that is neither in the forecast domain nor served', () => {
+    const rows = build({ forecastDates: [TOMORROW], bigSeas: [hwDay(TODAY)] });
+    expect(rows.map((r) => r.date)).toEqual([TOMORROW, TOMORROW]);
   });
 
   it('sits between that date\'s sunrise and sunset, once per date', () => {

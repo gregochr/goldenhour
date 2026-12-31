@@ -28,6 +28,7 @@ const handlers = () => ({
   onDriveTimesRefreshed: vi.fn(),
   onSignOut: vi.fn(),
   onSubRegionsSaved: vi.fn(),
+  onChooseInterests: vi.fn(),
 });
 
 afterEach(() => {
@@ -69,19 +70,26 @@ describe('SettingsDialogHost once the chunk has arrived', () => {
 
   it.each([
     'onClose', 'startSettingsRead', 'onHomeSaved', 'onDriveTimesRecalculated', 'onDriveTimesRefreshed',
-    'onSignOut', 'onSubRegionsSaved',
+    'onSignOut', 'onSubRegionsSaved', 'onChooseInterests',
   ])('hands the dialog %s unchanged', async (name) => {
     const props = await mount();
 
     expect(g.props[name]).toBe(props[name]);
   });
 
+  it('hands the dialog what the reader shoots', async () => {
+    const interests = { nightSkyEvents: false, darkSkyNights: true };
+    await mount({ interests });
+
+    expect(g.props.interests).toBe(interests);
+  });
+
   it('hands the dialog nothing else', async () => {
     await mount();
 
     expect(Object.keys(g.props).sort()).toEqual([
-      'focusField', 'onClose', 'onDriveTimesRecalculated', 'onDriveTimesRefreshed', 'onHomeSaved', 'onSignOut',
-      'onSubRegionsSaved', 'restoreFocusFallback', 'startSettingsRead',
+      'focusField', 'interests', 'onChooseInterests', 'onClose', 'onDriveTimesRecalculated', 'onDriveTimesRefreshed',
+      'onHomeSaved', 'onSignOut', 'onSubRegionsSaved', 'restoreFocusFallback', 'startSettingsRead',
     ]);
   });
 });

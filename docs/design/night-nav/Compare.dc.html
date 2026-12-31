@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night navigation: options against the six scenarios</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>body{margin:0} p,h2,h3{margin:0}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border-radius:16px;background:#FFFFFF}
+.t th,.t td{border-bottom:1px solid #D6DDE6;padding:12px 14px;vertical-align:top;text-align:left;font-size:13px;line-height:1.45}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:none}
+.g,.w,.f{display:inline-block;font-weight:800;font-size:12px;padding:1px 8px;border-radius:999px;margin-bottom:4px}
+.g{background:#DDEFE3;color:#1D5A33}.w{background:#FBE7C6;color:#6B4206}.f{background:#F6D5CC;color:#7A2410}</style>
+</helmet>
+<div style="width: 1280px; min-height: 1360px; box-sizing: border-box; padding: 56px 64px; background: #F2F5F8; color: #132030; font-family: Figtree, system-ui, sans-serif; display: flex; flex-direction: column; gap: 22px">
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <h1 style="margin: 0; font-size: 36px; font-weight: 800">Three options, six scenarios</h1>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+      <div style="background: #FFFFFF; border-radius: 14px; padding: 14px 16px; border: 2px solid #132030"><p style="font-size: 15px; font-weight: 800">1 · Sun | Night (recommended)</p><p style="font-size: 13px; line-height: 1.45; color: #2B3A4C; margin-top: 4px">The brief's model, refined: a two-way switch replaces the kind chip; each mode has its own arrows; Night is one map with Aurora | Dark sky chips when aurora is on.</p></div>
+      <div style="background: #FFFFFF; border-radius: 14px; padding: 14px 16px"><p style="font-size: 15px; font-weight: 800">2 · Every night in the arrows</p><p style="font-size: 13px; line-height: 1.45; color: #2B3A4C; margin-top: 4px">Sunrise, sunset, night, every day, in one sequence. A fixed rhythm, no new control.</p></div>
+      <div style="background: #FFFFFF; border-radius: 14px; padding: 14px 16px"><p style="font-size: 15px; font-weight: 800">3 · Night door (my alternative)</p><p style="font-size: 13px; line-height: 1.45; color: #2B3A4C; margin-top: 4px">No switch. Arrows are sunrise and sunset; a sunset map carries a "Tonight ›" line into that night. Inside Night, arrows step nights and "‹ Sunset" leads back.</p></div>
+    </div>
+  </div>
+
+  <table class="t" style="width: 100%">
+    <thead>
+      <tr>
+        <th scope="col" style="width: 22%; font-size: 13px; color: #445366">Scenario</th>
+        <th scope="col" style="width: 26%; font-size: 13px">1 · Sun | Night</th>
+        <th scope="col" style="width: 26%; font-size: 13px">2 · Every night in arrows</th>
+        <th scope="col" style="width: 26%; font-size: 13px">3 · Night door</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row" style="font-weight: 700">1 · Before bed: is tomorrow's sunrise worth it?</th>
+        <td><span class="g">Good</span><br>Sun opens on the next window, tomorrow's sunrise. Night is never in the way.</td>
+        <td><span class="w">Weak</span><br>From tonight's sunset, › lands on tonight's night first. One extra step every evening.</td>
+        <td><span class="g">Good</span><br>Same as 1: the arrows are sunrise and sunset only.</td>
+      </tr>
+      <tr>
+        <th scope="row" style="font-weight: 700">2 · Meteor shower Sunday: where?</th>
+        <td><span class="g">Good</span><br>Card opens Night, Sunday, Dark sky, with the shower line. Best place in the header.</td>
+        <td><span class="g">Good</span><br>Card opens Sunday's night step; same map.</td>
+        <td><span class="g">Good</span><br>Card opens Sunday's night through the door.</td>
+      </tr>
+      <tr>
+        <th scope="row" style="font-weight: 700">3 · Aurora tonight; user doesn't know</th>
+        <td><span class="g">Good</span><br>The switch reads "Night · Aurora" on every Sun map today, and the This week card stays.</td>
+        <td><span class="w">Weak</span><br>Only found by stepping past sunset, or from the card. Nothing on the sunrise map says so.</td>
+        <td><span class="w">Weak</span><br>The door line sits on tonight's sunset only; from tomorrow's sunrise there is nothing.</td>
+      </tr>
+      <tr>
+        <th scope="row" style="font-weight: 700">4 · Astro photographer compares four nights</th>
+        <td><span class="g">Good</span><br>In Night, ‹ › step night to night; the dropdown lists four nights with words.</td>
+        <td><span class="f">Fails</span><br>Twelve steps through days they don't care about to see four nights.</td>
+        <td><span class="w">Weak</span><br>Works once inside, but every visit starts with a sunset and a door.</td>
+      </tr>
+      <tr>
+        <th scope="row" style="font-weight: 700">5 · Nothing is happening on any night</th>
+        <td><span class="g">Good</span><br>The switch says "Night", nothing more. Dark sky still one tap away.</td>
+        <td><span class="f">Fails</span><br>A quiet or empty night step every day, which is the irregularity, made regular.</td>
+        <td><span class="g">Good</span><br>The door line reads "Tonight: dark sky, Maybe", quietly.</td>
+      </tr>
+      <tr>
+        <th scope="row" style="font-weight: 700">6 · Shower known, no astro score yet</th>
+        <td><span class="g">Good</span><br>Sunday night opens and says "Scored on Saturday afternoon", with the shower's facts and the dark-sky places unrated.</td>
+        <td><span class="w">Weak</span><br>Same empty state, but now on every day past tomorrow, not only when a card sends you.</td>
+        <td><span class="g">Good</span><br>Same empty state as 1.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="background: #132030; color: #EDF2F7; border-radius: 16px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px">
+    <p style="font-size: 18px; font-weight: 800">Recommendation: 1 · Sun | Night</p>
+    <p style="font-size: 14px; line-height: 1.55; color: #C9D3DE">It's the only option that serves both people without making either step through the other's events. The sunrise reader never meets a night; the astro reader gets a sequence of nights. The switch costs nothing in the header because it replaces the kind chip. Option 3 is lighter but fails scenario 3 from the morning side, and gives astro readers no way straight in.</p>
+    <p style="font-size: 14px; line-height: 1.55; color: #C9D3DE">Paired with one new question, "What do you shoot?", asked in the first-visit prompt beside the home postcode: readers who want night-sky events but not dark-sky nights get a Night whose arrows step only nights with an event, and no plain dark-sky cards on This week.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1360}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

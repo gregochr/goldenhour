@@ -43,6 +43,8 @@ const TOPIC_META = {
   AURORA: { name: 'Aurora' },
   NLC: { name: 'NLC' },
   METEOR: { name: 'Meteors' },
+  // Client-only: This week's card for a night whose best place is Worth it.
+  DARK_SKY: { name: 'Dark sky' },
   SUPERMOON: { name: 'Supermoon' },
   EQUINOX: { name: 'Equinox' },
   ECLIPSE: { name: 'Eclipse' },

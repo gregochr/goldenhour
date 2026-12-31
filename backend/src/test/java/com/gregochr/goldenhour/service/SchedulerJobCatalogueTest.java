@@ -196,6 +196,8 @@ class SchedulerJobCatalogueTest {
         Entry astro = SchedulerJobCatalogue.find("astro_conditions_refresh").orElseThrow();
         assertThat(astro.usesClaude()).isFalse();
         assertThat(astro.services()).containsExactly("Open-Meteo");
+        assertThat(astro.what()).contains("of tonight and the next three nights")
+                .doesNotContain("tomorrow night");
     }
 
     @Test

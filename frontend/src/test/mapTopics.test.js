@@ -53,6 +53,20 @@ const astro = (date) => ({
   id: `astro:${date}:ASTRO`, kind: 'astro', date, eventType: 'ASTRO', badges: [],
 });
 
+describe('topicsOnRow: the Night view\'s own events', () => {
+  it('draws no chip for an aurora or a meteor topic, on a solar or a night row', () => {
+    const hot = [
+      topic({ type: 'AURORA', label: 'Aurora', eventType: 'NIGHT', regions: [] }),
+      topic({ type: 'METEOR', label: 'Meteors', eventType: 'NIGHT', regions: [] }),
+      topic({ type: 'NLC', label: 'NLC', eventType: 'NIGHT', regions: [] }),
+    ];
+    for (const row of [solar(FRI, 'SUNSET'), { id: 'n', kind: 'aur', date: FRI, eventType: 'AURORA' }]) {
+      const chips = topicsOnRow({ row, topicIndex: buildTopicIndex(hot), hotTopics: hot, scopeNames: [] });
+      expect(chips.map((c) => c.type)).toEqual(['NLC']);
+    }
+  });
+});
+
 describe('topicsOnRow: solar rows', () => {
   it('lists a filler row\'s topics although its badges are empty (the index, never row.badges)', () => {
     const hot = [topic({ type: 'DUST', label: 'Dust', date: '2026-10-26', eventType: 'SUNSET' })];
@@ -75,7 +89,7 @@ describe('topicsOnRow: solar rows', () => {
   });
 
   it('puts a NIGHT topic on its evening and the next morning', () => {
-    const hot = [topic({ type: 'AURORA', label: 'Aurora', eventType: 'NIGHT', regions: [] })];
+    const hot = [topic({ type: 'NLC', label: 'NLC', eventType: 'NIGHT', regions: [] })];
     expect(chipsFor(solar(TODAY, 'SUNSET'), hot)).toHaveLength(1);
     expect(chipsFor(solar(TOMORROW, 'SUNRISE'), hot)).toHaveLength(1);
     expect(chipsFor(solar(TODAY, 'SUNRISE'), hot)).toHaveLength(0);
@@ -96,11 +110,11 @@ describe('topicsOnRow: solar rows', () => {
   it('applies the region scope to region-scoped types and exempts whole-sky ones', () => {
     const hot = [
       topic({ type: 'DUST', label: 'Dust', regions: [LAKES] }),
-      topic({ type: 'AURORA', label: 'Aurora', eventType: 'SUNSET', regions: [LAKES] }),
+      topic({ type: 'NLC', label: 'NLC', eventType: 'SUNSET', regions: [LAKES] }),
       topic({ type: 'KING_TIDE', regions: [NE] }),
     ];
     const chips = chipsFor(solar(TODAY, 'SUNSET'), hot, { scopeNames: [NE] });
-    expect(chips.map((c) => c.type)).toEqual(['AURORA', 'KING_TIDE']);
+    expect(chips.map((c) => c.type)).toEqual(['NLC', 'KING_TIDE']);
   });
 
   it('keeps everything when the scope is empty (not known yet)', () => {
@@ -118,16 +132,16 @@ describe('topicsOnRow: night rows', () => {
   it('shows that night\'s NIGHT topics only - never the evening\'s sunset topics', () => {
     const hot = [
       topic({ type: 'DUST', label: 'Dust', eventType: 'SUNSET' }),
-      topic({ type: 'AURORA', label: 'Aurora', eventType: 'NIGHT', regions: [] }),
-      topic({ type: 'AURORA', label: 'Aurora', eventType: 'NIGHT', date: TOMORROW, regions: [] }),
+      topic({ type: 'NLC', label: 'NLC', eventType: 'NIGHT', regions: [] }),
+      topic({ type: 'NLC', label: 'NLC', eventType: 'NIGHT', date: TOMORROW, regions: [] }),
     ];
     const chips = chipsFor(astro(TODAY), hot);
-    expect(chips.map((c) => c.type)).toEqual(['AURORA']);
+    expect(chips.map((c) => c.type)).toEqual(['NLC']);
     expect(chips[0].topics).toHaveLength(1);
   });
 
   it('scopes night topics too', () => {
-    const hot = [topic({ type: 'METEOR', label: 'Meteors', eventType: 'NIGHT', regions: [LAKES] })];
+    const hot = [topic({ type: 'SUPERMOON', label: 'Supermoon', eventType: 'NIGHT', regions: [LAKES] })];
     // METEOR is whole-sky: exempt from the scope even with a foreign region list.
     expect(chipsFor(astro(TODAY), hot, { scopeNames: [NE] })).toHaveLength(1);
     const scoped = [topic({ type: 'INVERSION', eventType: 'NIGHT', regions: [LAKES] })];
@@ -227,10 +241,10 @@ describe('placesFor', () => {
 describe('the "where" text', () => {
   it('reads sky-wide for a whole-sky type', () => {
     const [chip] = chipsFor(solar(TODAY, 'SUNSET'), [
-      topic({ type: 'AURORA', label: 'Aurora', regions: [] }),
+      topic({ type: 'NLC', label: 'NLC', regions: [] }),
     ]);
     expect(chip.where).toBe('sky-wide');
-    expect(chip.label).toBe('Aurora, sky-wide');
+    expect(chip.label).toBe('NLC, sky-wide');
     expect(chip.wholeSky).toBe(true);
     expect(chip.places).toBeNull();
   });
@@ -290,7 +304,7 @@ describe('spotsNamed - the shared mapDoor joiner', () => {
 
 describe('announcements', () => {
   const chips = [
-    { type: 'AURORA', name: 'Aurora', wholeSky: true, places: null },
+    { type: 'NLC', name: 'NLC', wholeSky: true, places: null },
     { type: 'KING_TIDE', name: 'King tide', wholeSky: false, places: [{}, {}] },
     { type: 'MIST', name: 'Mist', wholeSky: false, places: [{}] },
     { type: 'SNOW_FRESH', name: 'Fresh snow', wholeSky: false, places: [{}] },
@@ -308,8 +322,8 @@ describe('announcements', () => {
   it('toggle on: names the topic and everything showing, in selection order', () => {
     expect(say({ kind: 'on', type: 'MIST', after: ['SNOW_FRESH', 'MIST'] })).toBe('Mist on. Showing Fresh snow and Mist.');
     expect(say({ kind: 'on', type: 'MIST', after: ['MIST'] })).toBe('Mist on. Showing Mist.');
-    expect(say({ kind: 'on', type: 'AURORA', after: ['SNOW_FRESH', 'MIST', 'AURORA'] }))
-      .toBe('Aurora on. Showing Fresh snow, Mist and Aurora.');
+    expect(say({ kind: 'on', type: 'NLC', after: ['SNOW_FRESH', 'MIST', 'NLC'] }))
+      .toBe('NLC on. Showing Fresh snow, Mist and NLC.');
   });
 
   it('toggle off: what is left, or that nothing is', () => {
@@ -352,10 +366,10 @@ describe('announcements', () => {
     const sky = chips[0];
     const tide = chips[1];
     expect(skyWideNotice(sky))
-      .toBe('Aurora possible · sky-wide — every location in range sees it or none does');
+      .toBe('NLC · sky-wide — every location in range sees it or none does');
     expect(skyWideNotice({ ...sky, type: 'METEOR', name: 'Meteors' }))
       .toBe('Meteors · sky-wide — every location in range sees it or none does');
-    expect(skyWideNotice(sky, { short: true })).toBe('Aurora possible · sky-wide');
+    expect(skyWideNotice(sky, { short: true })).toBe('NLC · sky-wide');
     expect(skyWideNotice({ ...sky, type: 'METEOR', name: 'Meteors' }, { short: true })).toBe('Meteors · sky-wide');
     expect(skyWideNotice(tide)).toBeNull();
     expect(skyWideNotice(null)).toBeNull();
@@ -365,9 +379,9 @@ describe('announcements', () => {
     const sky = {
       ...chips[0], topics: [{ glance: { value: null } }, { glance: { value: 'Kp 5 · glow across the UK' } }],
     };
-    expect(skyWideNotice(sky)).toBe('Aurora · Kp 5 · glow across the UK');
-    expect(skyWideNotice(sky, { short: true })).toBe('Aurora · Kp 5 · glow across the UK');
-    expect(skyWideNotice({ ...sky, topics: [{ glance: { value: null } }] }, { short: true })).toBe('Aurora possible · sky-wide');
+    expect(skyWideNotice(sky)).toBe('NLC · Kp 5 · glow across the UK');
+    expect(skyWideNotice(sky, { short: true })).toBe('NLC · Kp 5 · glow across the UK');
+    expect(skyWideNotice({ ...sky, topics: [{ glance: { value: null } }] }, { short: true })).toBe('NLC · sky-wide');
   });
 });
 
@@ -581,19 +595,19 @@ describe('fourDayGrid: the current column', () => {
 
 describe('barTarget / labelTarget / columnWord', () => {
   const hot = [
-    topic({ type: 'AURORA', label: 'Aurora', date: FRI, eventType: 'NIGHT', regions: [] }),
+    topic({ type: 'NLC', label: 'NLC', date: FRI, eventType: 'NIGHT', regions: [] }),
     topic({ date: SAT, eventType: null }),
     topic({ date: SUN, eventType: null }),
   ];
 
   it('stays when the bar covers the current column and the topic is on the current row', () => {
     const grid = gridFor(hot, { activeRow: solar(FRI, 'SUNSET') });
-    expect(barTarget(grid, rowOf(grid, 'AURORA').bars[0], true)).toEqual({ stay: true, column: 1 });
+    expect(barTarget(grid, rowOf(grid, 'NLC').bars[0], true)).toEqual({ stay: true, column: 1 });
   });
 
   it('goes to the current column\'s window when it covers it but the topic is not a chip there', () => {
     const grid = gridFor(hot, { activeRow: night(FRI) });
-    expect(barTarget(grid, rowOf(grid, 'AURORA').bars[0], false)).toEqual({ stay: false, column: 1 });
+    expect(barTarget(grid, rowOf(grid, 'NLC').bars[0], false)).toEqual({ stay: false, column: 1 });
   });
 
   it('goes to the first covered column that has a row when the bar does not cover the current one', () => {
@@ -625,7 +639,7 @@ describe('the strip never selects a type the chips would clear', () => {
   // on a column must therefore be a chip on that column's row, or a press selects and is undone at once.
   const hot = [
     topic({ type: 'DUST', label: 'Dust', date: FRI, eventType: 'SUNSET' }),
-    topic({ type: 'AURORA', label: 'Aurora', date: FRI, eventType: 'NIGHT', regions: [] }),
+    topic({ type: 'NLC', label: 'NLC', date: FRI, eventType: 'NIGHT', regions: [] }),
     topic({ date: SAT, eventType: null }),
     topic({ type: 'INVERSION', label: 'Inversion', date: SUN, eventType: 'SUNRISE', regions: [LAKES] }),
     topic({ type: 'MIST', label: 'Mist', date: MON, eventType: 'SUNSET' }),

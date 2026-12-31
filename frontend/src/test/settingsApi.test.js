@@ -6,7 +6,7 @@ import apiClient from '../api/axiosClient.js';
 import {
   getSettings, lookupPostcode, reverseLookupPostcode, saveHome, refreshDriveTimes,
   saveMapTideMode, markComingUpSeen, getReach, markPostcodePromptDismissed,
-  getReachVerdicts, markPlacesHintDismissed,
+  getReachVerdicts, markPlacesHintDismissed, saveInterests, markInterestsDismissed,
 } from '../api/settingsApi.js';
 
 const BASE = '/api/user/settings';
@@ -35,6 +35,18 @@ describe('settingsApi', () => {
   ])('%s sends the wrapped body and returns the data', async (_n, call, verb, url, body) => {
     expect(await call()).toBe('body');
     expect(apiClient[verb]).toHaveBeenCalledWith(url, body);
+  });
+
+  it('saveInterests sends both fields and only them, bounded, and returns the data', async () => {
+    expect(await saveInterests({ nightSkyEvents: false, darkSkyNights: true, extra: 1 })).toBe('body');
+    expect(apiClient.put).toHaveBeenCalledWith(
+      `${BASE}/interests`, { nightSkyEvents: false, darkSkyNights: true }, { timeout: 10000 },
+    );
+  });
+
+  it('markInterestsDismissed sends no body, bounded, and returns the data', async () => {
+    expect(await markInterestsDismissed()).toBe('body');
+    expect(apiClient.put).toHaveBeenCalledWith(`${BASE}/interests-dismissed`, undefined, { timeout: 10000 });
   });
 
   describe('lookupPostcode', () => {

@@ -130,9 +130,11 @@ import { LIGHT_RGB, setFakeTheme } from './themeFakes.js';
 const rampHex = rampFor('dark').hex;
 import { STOPS_DARK } from '../utils/palette.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
-import { getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates } from '../api/auroraApi.js';
-import { getAstroConditions, getAstroAvailableDates } from '../api/astroApi.js';
-import { ukDateStrOffset } from '../utils/mapDates.js';
+import { getAuroraLocations, getAuroraForecastResults } from '../api/auroraApi.js';
+import { getAstroConditions } from '../api/astroApi.js';
+import {
+  auroraBlock, darkSkyBlock, night, readyNights, switchSequence,
+} from './nightFixtures.js';
 import { latLngBounds } from '../utils/heatGeometry.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
 import { tideIndexOf } from './tideFactsFixture.js';
@@ -267,6 +269,9 @@ function makeAzimuthLocation() {
   }];
 }
 
+/** A served tonight with an aurora block, so the aurora layer has a night to stand on. */
+const AURORA_TONIGHT = readyNights([night(TODAY, { aurora: auroraBlock() })]);
+
 async function renderMap(props = {}) {
   let result;
   const locations = makeLocations();
@@ -369,7 +374,6 @@ afterEach(() => {
   // The aurora mocks are reassigned per test; put them back so no test inherits another's night.
   getAuroraLocations.mockReset().mockResolvedValue([]);
   getAuroraForecastResults.mockReset().mockResolvedValue([]);
-  getAuroraForecastAvailableDates.mockReset().mockResolvedValue([]);
 });
 
 describe('MapView heat — the opt-in is off by default', () => {
@@ -1044,24 +1048,25 @@ describe('MapView heat — the modes it stands down for', () => {
     const locations = makeLocations();
     auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
     getAuroraLocations.mockResolvedValue([{ location: { name: locations[0].name }, stars: 4 }]);
-    await renderMap({ locations, heat: heatProp(), autoEventType: 'AURORA' });
+    await renderMap({
+      locations, heat: heatProp(), autoEventType: 'AURORA', nights: AURORA_TONIGHT,
+    });
     expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('This event is not scored yet');
   });
 
-  it('paints the live night from the LIVE aurora stars, and leaves an unrated location out', async () => {
+  it('paints the live night from the stored stars, the live ones only where nothing is stored', async () => {
     auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
     getAuroraLocations.mockResolvedValue([
       { location: { name: SPOTS[0].name }, stars: 4 },
       { location: { name: SPOTS[2].name }, stars: 2 },
     ]);
-    // A STORED result for the same night that says something different: on the night in progress
-    // the live-night rule (plan D1) reads the live source, so this must not reach the field.
+    // A STORED result for the same night that says something different wins over the live one.
     getAuroraForecastResults.mockResolvedValue([{ locationName: SPOTS[0].name, stars: 1 }]);
     await renderMap({ heat: heatProp(), autoEventType: 'AURORA' });
     await waitFor(() => expect(heatLayerProps.last.points).toHaveLength(2));
     // Tynemouth has no aurora rating: ABSENT, never a 1-star placeholder.
     expect(heatLayerProps.last.points.map((p) => [p.name, p.r[0]]).sort()).toEqual(
-      [[SPOTS[0].name, 4], [SPOTS[2].name, 2]].sort(),
+      [[SPOTS[0].name, 1], [SPOTS[2].name, 2]].sort(),
     );
   });
 
@@ -1088,21 +1093,15 @@ describe('MapView heat — the modes it stands down for', () => {
   it('swaps the ramp with the window: aurora ramp, then none on a sunset, then the aurora ramp again', async () => {
     auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
     getAuroraLocations.mockResolvedValue([{ location: { name: SPOTS[0].name }, stars: 4 }]);
-    // A stored night is what puts an aurora ROW in the window control to switch back to.
-    getAuroraForecastAvailableDates.mockResolvedValue([TODAY]);
-    await renderMap({ heat: heatProp(), autoEventType: 'AURORA' });
+    await renderMap({ heat: heatProp(), autoEventType: 'AURORA', nights: AURORA_TONIGHT });
     await waitFor(() => expect(heatLayerProps.last.ramp).toBe(AURORA_RAMP.rgb));
     expect(heatLayerProps.last.bloom).toBe(AURORA_BLOOM);
 
-    pickWindow(`${TODAY}:SUNSET`);
+    await switchSequence('sun');
     await waitFor(() => expect(heatLayerProps.last.ramp).toBeNull());
     expect(heatLayerProps.last.bloom).toBeNull();
 
-    fireEvent.click(screen.getByTestId('wf-win-pill'));
-    const auroraRow = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id').startsWith('aur:'));
-    expect(auroraRow).toBeTruthy();
-    fireEvent.click(auroraRow);
+    await switchSequence('night');
     await waitFor(() => expect(heatLayerProps.last.ramp).toBe(AURORA_RAMP.rgb));
     expect(heatLayerProps.last.bloom).toBe(AURORA_BLOOM);
   });
@@ -1168,16 +1167,16 @@ describe('MapView heat — the modes it stands down for', () => {
 
   it('shows the unscored line in aurora mode when nothing is rated, and not when something is', async () => {
     auroraStatus = { active: true, level: 'QUIET' };
-    getAuroraForecastAvailableDates.mockResolvedValue([TODAY]);
-    const { unmount } = await renderMap({ heat: heatProp(), autoEventType: 'AURORA' });
+    const { unmount } = await renderMap({ heat: heatProp(), autoEventType: 'AURORA', nights: AURORA_TONIGHT });
     await screen.findByTestId('map-heat-layer');
     expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('This event is not scored yet');
     expect(screen.queryByTestId('wf-map-heat-legend')).toBeNull();
     unmount();
 
     liveNight([[0, 4]]);
-    getAuroraForecastAvailableDates.mockResolvedValue([TODAY]);
-    await renderMap({ heat: heatProp(), autoEventType: 'AURORA', locations: plainLocations() });
+    await renderMap({
+      heat: heatProp(), autoEventType: 'AURORA', locations: plainLocations(), nights: AURORA_TONIGHT,
+    });
     await waitFor(() => expect(heatLayerProps.last.points).toHaveLength(1));
     expect(screen.queryByTestId('wf-map-heat-unscored')).toBeNull();
     expect(screen.getByTestId('wf-map-heat-legend')).toBeInTheDocument();
@@ -1188,11 +1187,13 @@ describe('MapView heat — the modes it stands down for', () => {
     // control, which keeps it local: a scalar computed on `date` would read 1 here, not 0.5.
     const FAR = '2026-01-20';
     auroraStatus = { active: true, level: 'QUIET' };
-    getAuroraForecastAvailableDates.mockResolvedValue([FAR]);
-    await renderMap({ heat: heatProp(), autoEventType: 'AURORA' });
+    const nights = readyNights([
+      night(TODAY, { aurora: auroraBlock() }), night(FAR, { aurora: auroraBlock() }),
+    ]);
+    await renderMap({ heat: heatProp(), autoEventType: 'AURORA', nights });
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     const row = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id') === `aur:${FAR}:AURORA`);
+      .find((r) => r.getAttribute('data-ev-id') === `night:${FAR}`);
     expect(row).toBeTruthy();
     fireEvent.click(row);
     await waitFor(() => expect(heatLayerProps.last.conf).toBe(0.5));
@@ -1202,13 +1203,10 @@ describe('MapView heat — the modes it stands down for', () => {
     // The toggle itself is withheld in aurora mode (`FiltersPopover`), but its state persists across
     // a window switch, and the chips obey it. The field must too.
     liveNight([[0, 4], [1, 4], [2, 4]]);
-    getAuroraForecastAvailableDates.mockResolvedValue([TODAY]);
-    await renderMap({ heat: heatProp(), locations: plainLocations() });
+    await renderMap({ heat: heatProp(), locations: plainLocations(), nights: AURORA_TONIGHT });
     openFilters();
     fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
-    fireEvent.click(screen.getByTestId('wf-win-pill'));
-    fireEvent.click(screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id').startsWith('aur:')));
+    await switchSequence('night');
     // Tynemouth is Bortle 6, above the threshold: gone from the field AND from the chips.
     await waitFor(() => expect(heatLayerProps.last.points.map((p) => p.name).sort()).toEqual(
       [SPOTS[0].name, SPOTS[2].name].sort(),
@@ -1368,20 +1366,12 @@ describe('MapView heat — the modes it stands down for', () => {
     expect(heatLayerProps.last.conf).toBe(0.82);
   });
 
-  it('bounds the astro multi-date preview fetch to the solar horizon, not the full available-dates list (PR #731 review)', async () => {
-    // The real `getAstroConditions/getAstroAvailableDates` endpoints answer with every distinct
-    // date ever persisted — a writer replaces a rerun date's row rather than pruning it — so an
-    // unbounded fetch over 200 historical dates would fan a single Map-tab mount out to hundreds
-    // of concurrent requests. `heat.windows` (`heatProp()`'s `WINDOWS` fixture) carries TODAY and
-    // TOMORROW, so the solar horizon is exactly those two dates regardless of what the available-
-    // dates endpoint also reports for the distant past.
-    const historical = Array.from({ length: 200 }, (_, i) => ukDateStrOffset(-(i + 10), new Date(`${TODAY}T12:00:00Z`)));
-    getAstroAvailableDates.mockResolvedValueOnce([...historical, TODAY, TOMORROW]);
+  it('asks the astro preview about the served nights that have dark-sky scores, and no others', async () => {
     getAstroConditions.mockClear();
+    const unscored = darkSkyBlock({ scored: false });
+    const nights = readyNights([night(TODAY), night(TOMORROW), night('2026-01-17', { darkSky: unscored })]);
 
-    await renderMap({ heat: heatProp() });
-    // `findByTestId` waits for the toolbar to exist, which is unconditional — the actual proof is
-    // the `waitFor` below, which needs something async to have actually settled first.
+    await renderMap({ heat: heatProp(), nights });
     await screen.findByTestId('wf-legend-chip');
     await waitFor(() => expect(getAstroConditions).toHaveBeenCalled());
 
@@ -1857,11 +1847,10 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
       { locationName: SPOTS[0].name, stars: 3 }, // Bamburgh, North East
       { locationName: SPOTS[1].name, stars: 5 }, // Tynemouth, North East — the region's max
     ];
-    getAstroAvailableDates.mockResolvedValueOnce([TODAY]);
     getAstroConditions.mockResolvedValueOnce(nightRows);
     getAstroConditions.mockResolvedValueOnce(nightRows);
 
-    await renderMap({ heat: heatProp(), autoEventType: 'ASTRO' });
+    await renderMap({ heat: heatProp(), autoEventType: 'ASTRO', nights: readyNights([night(TODAY)]) });
     openJump();
 
     const rows = screen.getAllByTestId('wf-jump-row');
@@ -3424,12 +3413,11 @@ describe('MapView heat — the key slot while an astro night\'s own request fail
   const slot = () => screen.getByTestId('wf-map-heat-unscored');
 
   it('says the night could not load — never "not scored" — while its own request fails and is asked again', async () => {
-    await renderMap({ heat: heatProp(), autoEventType: 'ASTRO' });
-    // The night's own request, and nothing else: no available dates, so no preview.
-    expect(requests).toHaveLength(1);
-    expect(slot()).not.toHaveTextContent('Couldn’t load');
+    await renderMap({ heat: heatProp(), autoEventType: 'ASTRO', nights: readyNights([night(TODAY)]) });
+    expect(screen.queryByText(/Couldn’t load/)).toBeNull();
 
-    await land(() => requests[0].reject(new Error('astro conditions down')));
+    // The night's own request and the scored night's preview both fail.
+    await land(() => requests.forEach((r) => r.reject(new Error('astro conditions down'))));
     expect(slot()).toHaveTextContent('Couldn’t load — trying again');
     expect(slot()).not.toHaveTextContent('not scored');
   });

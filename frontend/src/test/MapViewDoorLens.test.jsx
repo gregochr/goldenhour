@@ -10,7 +10,9 @@ import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { locations, TODAY, TOMORROW } from './mapViewGlanceFixtures.js';
 import { reachLensStub } from './reachLensStub.js';
-import { getAstroAvailableDates } from '../api/astroApi.js';
+import {
+  night as servedNight, NIGHTS_PENDING, readyNights, switchSequence,
+} from './nightFixtures.js';
 import { DEFAULT_MIN_STARS } from '../hooks/useMapFilters.js';
 import { ANY_TIER_ID } from '../utils/reachLens.js';
 
@@ -489,13 +491,12 @@ describe('Clear all ends the lens', () => {
   });
 });
 
-/** A night door pressed before its row has arrived; `serve` brings the row. */
+/** A night door pressed before the nights have arrived; `serve` brings them. */
 async function openPendingNight(extra = {}) {
-  let serve;
-  getAstroAvailableDates.mockImplementationOnce(() => new Promise((resolve) => { serve = resolve; }));
-  const view = await open(null, extra);
-  await view.again(door({ eventType: null, night: { kind: 'astro', date: TODAY }, minRating: DEFAULT_MIN_STARS }));
-  return { serve: () => act(async () => { serve([TODAY]); }) };
+  const view = await open(null, { ...extra, nights: NIGHTS_PENDING });
+  const nightDoor = door({ eventType: null, night: { kind: 'astro', date: TODAY }, minRating: DEFAULT_MIN_STARS });
+  await view.again(nightDoor, { nights: NIGHTS_PENDING });
+  return { serve: () => view.again(nightDoor, { nights: readyNights([servedNight(TODAY)]) }) };
 }
 const onANight = () => expect(screen.getByTestId('wf-win-pill').textContent).toMatch(/night|astro/i);
 
@@ -505,6 +506,7 @@ describe('a night door still waiting while the reader picks a topic', () => {
       type: 'DUST', label: 'Dust', date: TODAY, eventType: 'SUNSET', regions: ['North East'], locationNames: ['Bamburgh'],
     }];
     const night = await openPendingNight({ hotTopics });
+    expect(screen.getByTestId('wf-win-pill').textContent).toMatch(/sunset/i);
 
     await press('wf-topic-chip-DUST');
     await night.serve();
@@ -603,19 +605,24 @@ describe('an area picked in Find over a door\'s named places', () => {
 
 describe('a night kept here under a door that names no window', () => {
   it('goes back to the door\'s date when the forecast names no event', async () => {
-    getAstroAvailableDates.mockResolvedValue([TODAY, TOMORROW]);
-    const view = await open(null, { forecastDates: [TODAY], autoEventType: null });
+    const extra = {
+      forecastDates: [TODAY],
+      autoEventType: null,
+      nights: readyNights([servedNight(TODAY), servedNight(TOMORROW)]),
+      interests: { nightSkyEvents: true, darkSkyNights: true },
+    };
+    const view = await open(null, extra);
+    await switchSequence('night');
     await press('wf-win-pill');
     await act(async () => {
       fireEvent.click(screen.getAllByTestId('wf-win-row')
-        .find((row) => row.getAttribute('data-ev-id') === `astro:${TOMORROW}:ASTRO`));
+        .find((row) => row.getAttribute('data-ev-id') === `night:${TOMORROW}`));
     });
     expect(screen.getByTestId('wf-win-pill').textContent).toMatch(/Tomorrow/);
 
     await view.again(door({ eventType: null, darkSky: true }));
 
     expect(screen.getByTestId('wf-win-pill').textContent).not.toMatch(/Tomorrow/);
-    getAstroAvailableDates.mockResolvedValue([]);
   });
 });
 

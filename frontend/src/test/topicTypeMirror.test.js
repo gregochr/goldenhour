@@ -18,8 +18,11 @@ import {
 const ENUM_FILE = path.resolve(import.meta.dirname,
   '../../../backend/src/main/java/com/gregochr/goldenhour/model/TopicType.java');
 
-/** A chip the client draws an icon for that is not a served topic type. */
-const CLIENT_ONLY_ICONS = ['BIG_SEAS'];
+/** Icons the client draws that are not served topic types: the big-seas chip and This week's dark-sky card. */
+const CLIENT_ONLY_ICONS = ['BIG_SEAS', 'DARK_SKY'];
+
+/** Client-only types with a palette entry of their own. */
+const CLIENT_ONLY_SWATCHES = ['DARK_SKY'];
 
 /**
  * The constants of the enum source with their anchoring rule. Every declaration up to the list's closing `;`
@@ -54,7 +57,7 @@ describe('TopicType — the frontend mirror', () => {
   });
 
   it.each(['dark', 'light'])('has a %s swatch for every type, and no other', (theme) => {
-    expect(sorted(Object.keys(paletteFor(theme).topicSwatch))).toEqual(sorted(names));
+    expect(sorted(Object.keys(paletteFor(theme).topicSwatch))).toEqual(sorted([...names, ...CLIENT_ONLY_SWATCHES]));
   });
 
   it('has a name for every type', () => {

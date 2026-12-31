@@ -31,7 +31,8 @@ import {
 import { ask, getAskSettings } from '../api/askApi.js';
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
-import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
+import { getAstroConditions } from '../api/astroApi.js';
+import { night, readyNights } from './nightFixtures.js';
 import { getAuroraForecastResults } from '../api/auroraApi.js';
 
 let fakeMap;
@@ -80,7 +81,8 @@ const answer = () => ownResponse({
 
 let tearDown;
 async function renderMap(props = {}) {
-  chain.briefing = context(props.ctx);
+  // Tonight's served night: what the map's night rows are made from.
+  chain.briefing = context({ nights: readyNights([night(TODAY)]), ...props.ctx });
   fakeMap = newFakeMap({ attribution: true });
   const root = document.createElement('div');
   document.body.appendChild(root);
@@ -450,13 +452,10 @@ describe('a NIGHT pick in the phone peek (docs/engineering/ask-night-plan.md §2
   afterEach(() => {
     getAstroConditions.mockReset();
     getAstroConditions.mockResolvedValue([]);
-    getAstroAvailableDates.mockReset();
-    getAstroAvailableDates.mockResolvedValue([]);
   });
 
   /** Saltburn's astro night tonight, asked about in the open sheet. */
   async function askNight() {
-    getAstroAvailableDates.mockResolvedValue([TODAY]);
     getAstroConditions.mockResolvedValue([astroRow({ locationId: SALTBURN, locationName: 'Saltburn' })]);
     await renderMap();
     await openAsk();
@@ -485,7 +484,6 @@ describe('a NIGHT pick in the phone peek (docs/engineering/ask-night-plan.md §2
     ['aurora', 'AURORA', 'standout'],
   ])('marks an %s 5 on the map by its own kind while a sunset is on screen', async (kind, targetType, shape) => {
     const place = { locationId: SALTBURN, locationName: 'Saltburn' };
-    getAstroAvailableDates.mockResolvedValue([TODAY]);
     getAstroConditions.mockResolvedValue([astroRow({ ...place, stars: 5 })]);
     getAuroraForecastResults.mockResolvedValue([auroraRow({ ...place, stars: 5 })]);
     await renderMap();
@@ -512,7 +510,7 @@ describe('a NIGHT pick in the phone peek (docs/engineering/ask-night-plan.md §2
 
     await act(async () => { fireEvent.click(screen.getByTestId('ask-pick-select-1')); });
 
-    await waitFor(() => expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i));
+    await waitFor(() => expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i));
     expect(selectedDates).toContain(TODAY);
   });
 

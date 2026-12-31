@@ -65,7 +65,10 @@ describe('mapListReason — why the list has nothing to open', () => {
     expect(LIST_REASON).toEqual({
       NO_WINDOW: 'No window is selected',
       PAST: 'A past window has no spot list',
-      NIGHT: 'A night has no spot list',
+      UNSCORED: 'This night is not scored yet, so no spot list',
+      AURORA_UNRATED: 'The aurora is not rated yet, so no spot list',
+      LOADING: 'This night’s spots are still loading',
+      FAILED: 'Couldn’t load this night’s spots',
       FILLER: 'There is no forecast for this window, so no spot list',
       NO_CARD: 'There is no spot list for this window',
     });
@@ -74,7 +77,7 @@ describe('mapListReason — why the list has nothing to open', () => {
   it('picks the reason from the window on screen, and none when there is a card', () => {
     expect(listUnavailableReason(null, null)).toBe(LIST_REASON.NO_WINDOW);
     expect(listUnavailableReason({ kind: 'solar', past: true }, null)).toBe(LIST_REASON.PAST);
-    expect(listUnavailableReason({ kind: 'astro' }, null)).toBe(LIST_REASON.NIGHT);
+    expect(listUnavailableReason({ kind: 'astro', night: {}, scored: false }, null)).toBe(LIST_REASON.UNSCORED);
     expect(listUnavailableReason({ kind: 'solar', served: false }, null)).toBe(LIST_REASON.FILLER);
     expect(listUnavailableReason({ kind: 'solar', served: true }, null)).toBe(LIST_REASON.NO_CARD);
     expect(listUnavailableReason({ kind: 'solar' }, { key: 'card' })).toBeNull();

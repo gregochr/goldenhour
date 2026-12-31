@@ -146,12 +146,13 @@ describe('auroraPointsFor', () => {
     storedAuroraResults: { Dark: { stars: 1 }, Bright: { stars: 2 } }, ...over,
   });
 
-  it('takes the live star first, falling back to the stored one', () => {
-    expect(ask()).toEqual([point(DARK, 5), point(BRIGHT, 2)]);
+  it('takes the stored star first, falling back to the live one only where nothing is stored', () => {
+    expect(ask()).toEqual([point(DARK, 1), point(BRIGHT, 2)]);
+    expect(ask({ storedAuroraResults: { Bright: { stars: 2 } } })).toEqual([point(DARK, 5), point(BRIGHT, 2)]);
   });
 
-  it('lets a live star of zero win over the stored one', () => {
-    expect(ask({ auroraScores: { Dark: { stars: 0 } } })[0]).toEqual(point(DARK, 0));
+  it('lets a stored star of zero win over the live one', () => {
+    expect(ask({ storedAuroraResults: { Dark: { stars: 0 } } })[0]).toEqual(point(DARK, 0));
   });
 
   it('takes only stored stars for another night', () => {

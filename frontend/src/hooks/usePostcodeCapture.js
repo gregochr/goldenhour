@@ -10,22 +10,37 @@ import { postcodeLookupFailure } from '../utils/postcodeLookupError.js';
  */
 
 /**
+ * Saves a looked-up place as home and answers the server's settings with the place name put back on it
+ * ({@code PUT /home} does not geocode). The null radius keeps the column NULL.
+ *
+ * @param {{postcode: string, latitude: number, longitude: number, placeName: ?string}} result
+ * @returns {Promise<object>} UserSettingsResponse
+ */
+export async function saveLookedUpHome(result) {
+  const updated = await saveHome(result.postcode, result.latitude, result.longitude, null);
+  return { ...updated, homePlaceName: updated?.homePlaceName ?? result.placeName ?? null };
+}
+
+/**
  * The two writes of the postcode capture, save and skip, and what they hold while out.
  *
- * <p>Save calls {@code saveHome(postcode, lat, lon, null)} (the null radius keeps the column NULL) and then
- * tells the consumer through {@code onSaved(response)}. The response is the server's settings answer with the
- * looked-up place name put back on it ({@code PUT /home} does not geocode). A failed save sets
- * {@code saveError}.
+ * <p>Save calls {@link saveLookedUpHome} and then tells the consumer through {@code onSaved(response)}. A consumer
+ * with more to save than the home passes {@code commit} instead, which is given the result (or null). A failed
+ * save sets {@code saveError}: true, or the sentence a {@code commit} rejected with.
  *
  * @param {object} options
  * @param {?object} options.result the looked-up place to save, or null
- * @param {function} options.onSaved told the settings response; may return a promise
+ * @param {function} [options.onSaved] told the settings response; may return a promise
+ * @param {function} [options.commit] replaces the home save: given the result or null, rejects with the sentence
+ * @param {boolean} [options.canSaveWithout] whether {@code commit} may run with no result
  * @param {function} options.onSkip the secondary action; may return a promise
- * @returns {{writing: boolean, saveError: boolean, clearSaveError: function(): void,
+ * @returns {{writing: boolean, saveError: (boolean|string), clearSaveError: function(): void,
  *            save: function(): Promise<void>, skip: function(): Promise<void>}} {@code writing} is true while
  *   either write is out, and both actions are held
  */
-export function useCaptureSave({ result, onSaved, onSkip }) {
+export function useCaptureSave({
+  result, onSaved, onSkip, commit, canSaveWithout = false,
+}) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [skipping, setSkipping] = useState(false);
@@ -37,17 +52,16 @@ export function useCaptureSave({ result, onSaved, onSkip }) {
   const clearSaveError = () => setSaveError(false);
 
   async function save() {
-    if (!result || writing) return;
+    if ((!result && !canSaveWithout) || writing) return;
     setSaving(true);
     setSaveError(false);
     try {
-      const updated = await saveHome(result.postcode, result.latitude, result.longitude, null);
-      // `PUT /home` does not geocode, so its own place name is null; the lookup it saved names it.
       // Awaited: a consumer whose next step is asynchronous (registration reads the sub-region state) keeps
       // both buttons held until it is done, so a second press cannot send a second save.
-      await onSaved({ ...updated, homePlaceName: updated?.homePlaceName ?? result.placeName ?? null });
-    } catch {
-      setSaveError(true);
+      if (commit) await commit(result);
+      else await onSaved(await saveLookedUpHome(result));
+    } catch (err) {
+      setSaveError(commit ? err.message : true);
     } finally {
       setSaving(false);
     }

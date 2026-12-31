@@ -92,6 +92,9 @@ export function buildRamp(stops) {
  */
 export const RAMPS = Object.freeze({ dark: buildRamp(STOPS_DARK), light: buildRamp(STOPS_LIGHT) });
 
+/** The ramp of a night's map, which is dark in both themes (night-nav-plan.md "Dark base"). */
+export const nightRamp = () => RAMPS.dark;
+
 /**
  * The score ramp under {@code theme}: `{hex(score), rgb(score), gradientCss, min, max}`, the same frozen object every
  * call so it is safe in an effect or memo dependency list. A painter calls `useTheme()` and passes the result down

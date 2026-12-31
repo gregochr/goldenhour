@@ -75,6 +75,19 @@ export function moreTopics(date) {
   ];
 }
 
+export function nightTopics(M) {
+  const night = (type, label, detail, day, extra = {}) => ({
+    type, label, detail, date: M.dayIso(day), priority: 3, filterAction: null, regions: [], description: detail,
+    eventType: 'NIGHT', eventTime: null, facts: [], ...extra,
+  });
+  return [
+    night('AURORA', 'Aurora', 'Kp 5 forecast, visible from northern England', 1, { glance: { value: 'Kp 5' } }),
+    night('METEOR', 'Meteor shower', 'Quadrantids peak, a dark moon', 3, {
+      showerName: 'Quadrantids', glance: { value: '~80 at peak' },
+    }),
+  ];
+}
+
 export function hotTopics() {
   return [kingTideDay(dayIso(0), 1, true), kingTideDay(dayIso(1), 2, false), supermoonDay(dayIso(0)), mistDay(dayIso(0))];
 }

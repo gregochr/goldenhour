@@ -6,7 +6,7 @@ import apiClient from '../api/axiosClient.js';
 import {
   getAuroraStatus, enrichBortle, simulateAurora, clearSimulation, getAuroraLocations,
   getAuroraForecastPreview, runAuroraForecast, getAuroraForecastResults,
-  getAuroraForecastAvailableDates, getAuroraForecastViewline, getAuroraViewline,
+  getAuroraForecastViewline, getAuroraViewline,
 } from '../api/auroraApi.js';
 
 const httpError = (status) => Object.assign(new Error(`HTTP ${status}`), { response: { status } });
@@ -85,25 +85,6 @@ describe('auroraApi', () => {
       const err = httpError(500);
       apiClient.get.mockRejectedValue(err);
       await expect(getAuroraStatus()).rejects.toBe(err);
-    });
-  });
-
-  describe('getAuroraForecastAvailableDates', () => {
-    it('GETs the dates and returns them', async () => {
-      apiClient.get.mockResolvedValue({ data: ['2026-11-03'] });
-      expect(await getAuroraForecastAvailableDates()).toEqual(['2026-11-03']);
-      expect(apiClient.get).toHaveBeenCalledWith('/api/aurora/forecast/results/available-dates');
-    });
-
-    it.each([401, 403])('resolves an empty list for a %i', async (status) => {
-      apiClient.get.mockRejectedValue(httpError(status));
-      expect(await getAuroraForecastAvailableDates()).toEqual([]);
-    });
-
-    it('rethrows any other failure, including a network error with no response', async () => {
-      const err = new Error('network');
-      apiClient.get.mockRejectedValue(err);
-      await expect(getAuroraForecastAvailableDates()).rejects.toBe(err);
     });
   });
 

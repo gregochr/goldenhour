@@ -131,6 +131,9 @@ class HttpCachingConfigTest {
         // The one-time Bookmark-places hint dismissal (screen-spec D8): a PUT, but pinned with its sibling.
         "/api/user/settings/places-hint-dismissed",
         "/api/user/settings/home/reverse",
+        // "What do you shoot?" (night-nav plan, contract 3): both writes, pinned so a future GET cannot be missed.
+        "/api/user/settings/interests",
+        "/api/user/settings/interests-dismissed",
         // The caller's sub-region picks (sub-regions-plan S2). A GET, so it is the one that WOULD be
         // filtered if the whitelist ever matched by prefix; the body is the reader's own picks.
         "/api/user/settings/sub-regions",
