@@ -257,6 +257,16 @@ export const SHOTS = {
     const top = Math.floor(Math.min(...lanes.map((l) => l.top)) - 10);
     await ctx.save(page, 'night-cards', { x: 0, y: top, width: 800, height: Math.ceil(Math.max(...lanes.map((l) => l.bottom)) + 14 - top) });
   },
+  /** The Night map: a dark-sky night, an aurora night and a meteor shower night (all made up). */
+  async 'night-map'(ctx) {
+    await nightMap(ctx, 'night-map', 0, 'night');
+  },
+  async 'night-aurora'(ctx) {
+    await nightMap(ctx, 'night-aurora', 1, 'aurora');
+  },
+  async 'night-meteor'(ctx) {
+    await nightMap(ctx, 'night-meteor', 3, 'night');
+  },
   async 'map-tide'(ctx) {
     const page = await std(ctx, { w: 1280, h: 720, briefing: { windows: { [`${ctx.M.dayIso(1)}:SUNSET`]: { tide: tomorrowTide() } } } });
     await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
@@ -544,6 +554,29 @@ const COAST_SUNRISE = {
 };
 
 /** A Moderate aurora night: the alert, the live places, the stored nights and the small map's line. */
+/** Opens the Night map of day `day` by its address and saves it whole. */
+async function nightMap(ctx, name, day, view) {
+  const page = await std(ctx, {
+    w: 1280, h: 720, noHome: true, briefing: { hotTopics: nightTopics(ctx.M) },
+    extra: {
+      '/user/settings': (s) => ({ ...s, darkSkyNights: true, nightSkyEvents: true, interestsAsked: true, postcodePromptDue: false }),
+      '/nights': ctx.M.patchNights,
+      '/locations': ctx.M.darkSkyRoster,
+    },
+    extraReplace: {
+      ...auroraMocks(ctx.M),
+      '/aurora/forecast/results': () => ctx.M.auroraResults(day),
+      '/astro/conditions': () => ctx.M.darkSkyRows(day),
+      '/astro/conditions/available-dates': () => [0, 1, 2, 3].map((n) => ctx.M.dayIso(n)),
+    },
+  });
+  await page.evaluate((hash) => { window.location.hash = hash; }, `#map/${ctx.M.dayIso(day)}/${view}`);
+  await page.reload();
+  await page.getByTestId('map-screen').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(6000);
+  await ctx.save(page, name, { x: 0, y: 0, width: 1280, height: 720 }, { size: [1600, 900] });
+}
+
 function auroraMocks(M) {
   return {
     '/aurora/status': () => M.auroraStatus(),
