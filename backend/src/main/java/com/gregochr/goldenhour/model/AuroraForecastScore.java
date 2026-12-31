@@ -25,4 +25,10 @@ public record AuroraForecastScore(
         int cloudPercent,
         String summary,
         String detail) {
+
+    /**
+     * The summary of a place rejected as overcast. A live score has no triaged flag, so this text is how one is
+     * recognised.
+     */
+    public static final String OVERCAST_SUMMARY = "Completely overcast: aurora obscured by cloud";
 }

@@ -60,8 +60,6 @@ class AuroraNotifyScorerTest {
     /** A forecast alert at 22:00: the rest of the night, to dawn. */
     private static final TriagePeriod FORECAST_HOURS =
             TriagePeriod.fromNow(NOW, Instant.parse("2027-01-15T07:00:00Z"));
-    private static final String OVERCAST_SUMMARY =
-            "Completely overcast: aurora obscured by cloud";
 
     @Mock
     private AuroraStateCache stateCache;
@@ -162,8 +160,10 @@ class AuroraNotifyScorerTest {
                 + "– Geomagnetic activity: Strong storm — aurora likely across the UK";
         verify(stateCache).updateLocationCounts(2, 0);
         verify(stateCache).updateScores(List.of(
-                new AuroraForecastScore(kielder, 1, AlertLevel.STRONG, 93, OVERCAST_SUMMARY, detail),
-                new AuroraForecastScore(bamburgh, 1, AlertLevel.STRONG, 88, OVERCAST_SUMMARY, detail)));
+                new AuroraForecastScore(kielder, 1, AlertLevel.STRONG, 93, AuroraForecastScore.OVERCAST_SUMMARY,
+                        detail),
+                new AuroraForecastScore(bamburgh, 1, AlertLevel.STRONG, 88, AuroraForecastScore.OVERCAST_SUMMARY,
+                        detail)));
         verifyNoInteractions(evaluationService, modelSelectionService);
     }
 
@@ -179,7 +179,7 @@ class AuroraNotifyScorerTest {
                 NIGHT, 5.0);
 
         verify(stateCache).updateScores(List.of(new AuroraForecastScore(kielder, 1,
-                AlertLevel.MODERATE, 100, OVERCAST_SUMMARY,
+                AlertLevel.MODERATE, 100, AuroraForecastScore.OVERCAST_SUMMARY,
                 "✗ Cloud cover: Overcast every hour of the aurora window\n"
                         + "– Geomagnetic activity: Moderate storm — aurora possible from northern England")));
     }
@@ -228,7 +228,7 @@ class AuroraNotifyScorerTest {
                         TriggerType.FORECAST_LOOKAHEAD)),
                 eq(BatchTriggerSource.SCHEDULED));
         order.verify(stateCache).updateScores(List.of(
-                new AuroraForecastScore(bamburgh, 1, AlertLevel.MODERATE, 97, OVERCAST_SUMMARY,
+                new AuroraForecastScore(bamburgh, 1, AlertLevel.MODERATE, 97, AuroraForecastScore.OVERCAST_SUMMARY,
                         "✗ Cloud cover: Overcast every hour of the aurora window\n"
                                 + "– Geomagnetic activity: "
                                 + "Moderate storm — aurora possible from northern England"),
@@ -275,7 +275,7 @@ class AuroraNotifyScorerTest {
                 NIGHT, 5.0);
 
         verify(stateCache).updateScores(List.of(new AuroraForecastScore(bamburgh, 1,
-                AlertLevel.MODERATE, 95, OVERCAST_SUMMARY,
+                AlertLevel.MODERATE, 95, AuroraForecastScore.OVERCAST_SUMMARY,
                 "✗ Cloud cover: Overcast every hour of the aurora window\n"
                         + "– Geomagnetic activity: Moderate storm — aurora possible from northern England")));
     }

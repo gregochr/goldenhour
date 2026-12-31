@@ -290,7 +290,10 @@ public class ClaudeAskEngine implements AskEngine {
                         .withWarningsInForce(conversation.tools().hasWarningFacts())
                         .withEmptyDates(QuestionWindows.emptyCoveredDates(conversation, snapshot))
                         .withStayHome(QuestionWindows.stayHome(conversation, snapshot))
-                        .withComparisonPicks(QuestionWindows.comparisonPicks(conversation, snapshot)));
+                        .withComparisonPicks(QuestionWindows.comparisonPicks(conversation, snapshot))
+                        .withTonightReading(QuestionWindows.tonightReading(question, snapshot,
+                                conversation.scope(), contextNight,
+                                conversation.options().thread(), clock)));
     }
 
     /** One model turn: the guards, the call, then the reply. Null when the loop goes on to another turn. */

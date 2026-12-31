@@ -598,4 +598,21 @@ class HotTopicJsonTest {
         assertThat(mapper.writeValueAsString(without)).doesNotContain("inFamily");
         assertThat(httpMapper().writeValueAsString(without)).doesNotContain("inFamily");
     }
+
+    @Test
+    @DisplayName("showerName round-trips, is omitted when absent, and older cached JSON without it loads")
+    void showerName_roundTripsOmitsNullAndLoadsOldJson() throws Exception {
+        HotTopic topic = new HotTopic("METEOR", "Meteor shower", "x", LocalDate.of(2027, 1, 3), 7, null,
+                List.of(), null, null).withShowerName("Quadrantids");
+
+        String json = httpMapper().writeValueAsString(topic);
+
+        assertThat(json).contains("\"showerName\":\"Quadrantids\"");
+        assertThat(mapper.readValue(mapper.writeValueAsString(topic), HotTopic.class).showerName())
+                .isEqualTo("Quadrantids");
+        assertThat(httpMapper().writeValueAsString(topic.withShowerName(null))).doesNotContain("showerName");
+        String old = "{\"type\":\"METEOR\",\"label\":\"Meteor shower\",\"date\":\"2027-01-03\","
+                + "\"priority\":7}";
+        assertThat(mapper.readValue(old, HotTopic.class).showerName()).isNull();
+    }
 }
