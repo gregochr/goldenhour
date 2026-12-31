@@ -34,11 +34,6 @@ public enum RunType {
     /** Aurora region gloss — per-region Claude-generated one-line commentary. */
     AURORA_GLOSS,
 
-    /** History only: the bluebell region gloss was removed (its text was never shown) and no code runs this type.
-     * Kept so any {@code job_run} or {@code api_call_log} row carrying it still loads; its {@code model_selection}
-     * row was removed by V254. */
-    BLUEBELL_GLOSS,
-
     /** Scheduled Anthropic Batch API evaluation — covers both forecast and aurora batch jobs. */
     SCHEDULED_BATCH,
 

@@ -149,8 +149,6 @@ describe('buildHeatSpots — the join', () => {
 
   it.each([
     ['a woodland-only site', ['WOODLAND']],
-    ['a bluebell wood', ['BLUEBELL']],
-    ['a bluebell wood in season', ['WOODLAND', 'BLUEBELL']],
     ['a wildlife hide', ['WILDLIFE']],
   ])('withholds the rating of %s — it is not a sky score', (_label, locationType) => {
     // A canopy rating runs on INVERTED polarity: a woodland GO means heavy cloud and mist. Blend

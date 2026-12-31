@@ -128,7 +128,7 @@ describe('the place card\'s stand-down sentence', () => {
     ['the place is rated', { rating: 3 }],
     ['the window is past', { event: { ...SUNSET_EVENT, past: true } }],
     ['the place is a wood', { location: { ...LOCATION, locationType: ['LANDSCAPE', 'WOODLAND'] } }],
-    ['the place is a bluebell site', { location: { ...LOCATION, locationType: ['BLUEBELL'] } }],
+    ['the place is an enclosed wood', { location: { ...LOCATION, locationType: ['WOODLAND'] } }],
     ['the day is a travel day', { travelDay: true }],
     ['the place is outside a Lite reader\'s picks', { outsidePicks: true, userRole: 'LITE_USER' }],
     ['the answer is still loading', { ratingKnown: false }],

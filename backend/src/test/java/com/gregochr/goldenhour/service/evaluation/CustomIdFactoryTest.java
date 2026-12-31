@@ -23,19 +23,10 @@ class CustomIdFactoryTest {
     }
 
     @Test
-    void parseRetiredBluebellIdReturnsStructuredRecord() {
-        ParsedCustomId parsed = CustomIdFactory.parse("bb-42-2026-04-16-SUNRISE");
-        assertThat(parsed).isInstanceOf(ParsedCustomId.Bluebell.class);
-        ParsedCustomId.Bluebell b = (ParsedCustomId.Bluebell) parsed;
-        assertThat(b.locationId()).isEqualTo(42L);
-        assertThat(b.date()).isEqualTo(DATE);
-        assertThat(b.targetType()).isEqualTo(TargetType.SUNRISE);
-    }
-
-    @Test
-    void parseRetiredForcedBluebellId() {
-        assertThat(CustomIdFactory.parse("bb-7-2026-04-16-SUNSET-f"))
-                .isEqualTo(new ParsedCustomId.Bluebell(7L, DATE, TargetType.SUNSET, true));
+    void anIdOfARemovedLaneIsRejectedLikeAnyUnknownPrefix() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> CustomIdFactory.parse("bb-42-2026-04-16-SUNRISE"))
+                .withMessageContaining("Unknown custom ID prefix");
     }
 
     @Test
@@ -273,12 +264,10 @@ class CustomIdFactoryTest {
     }
 
     @Test
-    void oldFormatBluebellAndWoodlandIdsParseWithForcedFalse() {
+    void oldFormatWoodlandIdsParseWithForcedFalse() {
         // Backward compatibility, mirroring oldFormatForecastIdParsesWithNullEvalRowId: an id
         // with no -f suffix — every id the previous binary could have produced, since forced did
         // not exist before this change — parses with forced=false, never an error.
-        ParsedCustomId bluebell = CustomIdFactory.parse("bb-99-2026-04-16-SUNSET");
-        assertThat(((ParsedCustomId.Bluebell) bluebell).forced()).isFalse();
         ParsedCustomId woodland = CustomIdFactory.parse("wd-99-2026-04-16-SUNSET");
         assertThat(((ParsedCustomId.Woodland) woodland).forced()).isFalse();
     }
@@ -298,8 +287,6 @@ class CustomIdFactoryTest {
         assertThat(CustomIdFactory.parse("fc-42-2026-04-16-SUNRISE-r12345"))
                 .isEqualTo(
                         new ParsedCustomId.Forecast(42L, DATE, TargetType.SUNRISE, 12345L, false));
-        assertThat(CustomIdFactory.parse("bb-42-2026-04-16-SUNRISE"))
-                .isEqualTo(new ParsedCustomId.Bluebell(42L, DATE, TargetType.SUNRISE, false));
         assertThat(CustomIdFactory.parse("wd-42-2026-04-16-SUNRISE"))
                 .isEqualTo(new ParsedCustomId.Woodland(42L, DATE, TargetType.SUNRISE, false));
         assertThat(CustomIdFactory.parse("jfdi-42-2026-04-16-SUNRISE"))

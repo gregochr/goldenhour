@@ -63,17 +63,12 @@ describe('windowSpotBrowse', () => {
       expect(spotTypes(COAST, backwards)).toEqual(['LANDSCAPE', 'SEASCAPE']);
     });
 
-    it('drops BLUEBELL, which is a seasonal subject rather than a kind of place', () => {
-      const bluebell = new Map([['Simonside', ['LANDSCAPE', 'BLUEBELL']]]);
-      expect(spotTypes(FELL, bluebell)).toEqual(['LANDSCAPE']);
-    });
-
     it('drops WOODLAND, because the canopy sites were already removed upstream', () => {
       // Allen Banks' shape: a wood with an open aspect, so `isWoodlandOnly()` is false, its slot is
       // not canopy-flagged and it IS in this sheet. Offering it a "Woodland" chip would put a
       // complete-sounding word over a set the enclosed woods had been taken out of, with nothing on
       // screen saying so. It reads as Landscape, which is true of it and is why it is here.
-      const allenBanks = new Map([['Simonside', ['LANDSCAPE', 'BLUEBELL', 'WOODLAND']]]);
+      const allenBanks = new Map([['Simonside', ['LANDSCAPE', 'WOODLAND']]]);
       expect(spotTypes(FELL, allenBanks)).toEqual(['LANDSCAPE']);
     });
 

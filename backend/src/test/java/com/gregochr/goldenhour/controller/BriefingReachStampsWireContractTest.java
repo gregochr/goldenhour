@@ -59,7 +59,7 @@ class BriefingReachStampsWireContractTest extends AbstractControllerTest {
         BriefingDay day = new BriefingDay(LocalDate.of(2026, 10, 1), List.of(
                 new BriefingEventSummary(TargetType.SUNRISE, List.of(region), List.of())));
         return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 1, 0, 0), "h", List.of(day), null,
-                null, false, List.of(), List.of()).withBriefingVersion(version);
+                null, false, List.of()).withBriefingVersion(version);
     }
 
     private String served(BriefingSlot slot) throws Exception {

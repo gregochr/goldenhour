@@ -1576,9 +1576,9 @@ class BatchResultProcessorTest {
     }
 
     @Test
-    @DisplayName("FORECAST: an answer under a retired bb- id is not parsed; it writes one failure row, "
+    @DisplayName("FORECAST: an answer under an unknown id prefix is not parsed; it writes one failure row, "
             + "counts as errored, and the sky answer after it is still merged")
-    void forecast_retiredBluebellId_loggedAsFailureAndSkipped() {
+    void forecast_unknownIdPrefix_loggedAsFailureAndSkipped() {
         stubBatchService();
         ForecastBatchEntity batch = buildBatchWithJobRun(BatchType.FORECAST, "msgbatch_fail", 2, 99L);
         LocationEntity location = buildLocationWithRegion(42L, "Castlerigg", "Lake District");
@@ -1597,7 +1597,7 @@ class BatchResultProcessorTest {
 
         verify(jobRunService).logBatchResult(
                 eq(99L), eq("msgbatch_fail"), eq("bb-42-2026-04-07-SUNRISE-f"),
-                eq(CallOutcome.failed("retired bluebell customId",
+                eq(CallOutcome.failed("malformed customId",
                         EvaluationFailure.TYPE_PARSE_ERROR)),
                 argThat(u -> u.batch()),
                 eq(new TargetEvent(null, null)), eq(null));

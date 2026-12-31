@@ -373,8 +373,8 @@ export function windowVerdict({
  *
  * <p>⚠️ <b>This said "a waterfall's scores" and a waterfall is a SKY subject.</b>
  * {@code SKY_SUBJECT_TYPES} is LANDSCAPE, SEASCAPE and WATERFALL, so a waterfall keeps its scores
- * and is not an example of anything withheld; the withheld set is WILDLIFE-, WOODLAND- or
- * BLUEBELL-only sites, and an untagged location counts as a candidate. The error was copied forward
+ * and is not an example of anything withheld; the withheld set is WILDLIFE- or WOODLAND-only
+ * sites, and an untagged location counts as a candidate. The error was copied forward
  * into {@code mapDrilldown.js} at L6 and from there into CLAUDE.md at L7, where a fact-check caught
  * it — corrected in all five places at once, this being the original.
  *

@@ -2264,7 +2264,7 @@ class PlanWindowProjectorTest {
 
     private static DailyBriefingResponse response(List<BriefingDay> days, List<HotTopic> topics) {
         return new DailyBriefingResponse(
-                LocalDateTime.of(TODAY, LocalTime.NOON), "headline", days, null, null, false, topics, List.of());
+                LocalDateTime.of(TODAY, LocalTime.NOON), "headline", days, null, null, false, topics);
     }
 
     private static List<BriefingDay> twoWindowDay() {

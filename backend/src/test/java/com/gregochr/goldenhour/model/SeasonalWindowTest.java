@@ -11,10 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Unit tests for {@link SeasonalWindow}.
  *
- * <p>The bluebell window is now built from config (see
- * {@link com.gregochr.goldenhour.config.SeasonConfig}); these tests exercise the record's
- * {@code isActive} contract using a window constructed with the historic default boundaries
- * (Apr 18 – May 18).
+ * <p>The record's {@code isActive} contract, exercised with a spring window (18 April to 18 May).
  */
 class SeasonalWindowTest {
 

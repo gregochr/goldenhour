@@ -54,22 +54,6 @@ public sealed interface ParsedCustomId {
     }
 
     /**
-     * A bluebell custom ID, from the retired bluebell mini-batch lane. Nothing builds one any
-     * more; it is parsed so that stored {@code api_call_log} rows and old batches still resolve to
-     * a location, date and event.
-     *
-     * @param locationId database ID of the location
-     * @param date       forecast date
-     * @param targetType SUNRISE, SUNSET, or HOURLY
-     * @param forced     whether this task was submitted by {@code ForceEvalHeadlineSelector} —
-     *                   see {@link Forecast#forced}'s javadoc; {@code false} when the id carries
-     *                   no {@code -f} suffix, including every pre-deploy id
-     */
-    record Bluebell(Long locationId, LocalDate date, TargetType targetType, boolean forced)
-            implements ParsedCustomId {
-    }
-
-    /**
      * A woodland custom ID from the year-round woodland lane. Carries the same identity as
      * {@link Forecast} but signals that the response was produced by the dedicated woodland
      * prompt. A canopy site produces a woodland ID all year.

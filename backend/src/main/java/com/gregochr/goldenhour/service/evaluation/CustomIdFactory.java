@@ -21,9 +21,6 @@ import java.util.regex.Pattern;
  *       the carrier for, and optionally a further trailing {@code -f} segment marking the task
  *       as a {@code ForceEvalHeadlineSelector} force-evaluation (verdict-minimum-sample rule's
  *       force-evaluation exemption — see {@link EvaluationTask.Forecast#forced}'s javadoc)</li>
- *   <li>Bluebell (retired, parsed only): {@code bb-{locationId}-{date}-{targetType}}, optionally
- *       with a trailing {@code -f}. Nothing builds one any more; stored {@code api_call_log}
- *       rows and old batches still carry them, so {@link #parse} keeps reading them</li>
  *   <li>Woodland (scheduled): {@code wd-{locationId}-{date}-{targetType}}, optionally with the
  *       same trailing {@code -f} marker</li>
  *   <li>JFDI: {@code jfdi-{locationId}-{date}-{targetType}}</li>
@@ -84,7 +81,6 @@ public final class CustomIdFactory {
     private static final Pattern FORCED_SUFFIX = Pattern.compile("-f$");
 
     private static final String PREFIX_FORECAST = "fc-";
-    private static final String PREFIX_BLUEBELL = "bb-";
     private static final String PREFIX_WOODLAND = "wd-";
     private static final String PREFIX_JFDI = "jfdi-";
     private static final String PREFIX_FORCE = "force-";
@@ -240,9 +236,6 @@ public final class CustomIdFactory {
      */
     public static ParsedCustomId parse(String customId) {
         Objects.requireNonNull(customId, "customId");
-        if (customId.startsWith(PREFIX_BLUEBELL)) {
-            return parseBluebell(customId);
-        }
         if (customId.startsWith(PREFIX_WOODLAND)) {
             return parseWoodland(customId);
         }
@@ -309,19 +302,6 @@ public final class CustomIdFactory {
         TailParts tail = extractDateAndTarget(body, PREFIX_WOODLAND);
         Long locationId = parseLocationId(tail.before(), body);
         return new ParsedCustomId.Woodland(locationId, tail.date(), tail.targetType(), forced);
-    }
-
-    private static ParsedCustomId.Bluebell parseBluebell(String customId) {
-        String body = customId;
-        boolean forced = false;
-        Matcher forcedMatch = FORCED_SUFFIX.matcher(body);
-        if (forcedMatch.find()) {
-            forced = true;
-            body = body.substring(0, forcedMatch.start());
-        }
-        TailParts tail = extractDateAndTarget(body, PREFIX_BLUEBELL);
-        Long locationId = parseLocationId(tail.before(), body);
-        return new ParsedCustomId.Bluebell(locationId, tail.date(), tail.targetType(), forced);
     }
 
     private static ParsedCustomId.Jfdi parseJfdi(String customId) {

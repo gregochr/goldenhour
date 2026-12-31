@@ -175,7 +175,6 @@ class ModelSelectionServiceTest {
     @DisplayName("isConfigurable() is false for run types that carry no model_selection row")
     void isConfigurable_retiredAndOtherRunTypes_false() {
         assertThat(ModelSelectionService.isConfigurable(RunType.BRIEFING_BEST_BET)).isFalse();
-        assertThat(ModelSelectionService.isConfigurable(RunType.BLUEBELL_GLOSS)).isFalse();
         assertThat(ModelSelectionService.isConfigurable(RunType.SCHEDULED_BATCH)).isFalse();
         assertThat(ModelSelectionService.isConfigurable(RunType.WEATHER)).isFalse();
         assertThat(ModelSelectionService.isConfigurable(RunType.TIDE)).isFalse();
@@ -204,7 +203,7 @@ class ModelSelectionServiceTest {
         Map<RunType, EvaluationModel> configs = modelSelectionService.getAllConfigs();
 
         assertThat(configs).hasSize(7);
-        assertThat(configs).doesNotContainKeys(RunType.BRIEFING_BEST_BET, RunType.BLUEBELL_GLOSS,
+        assertThat(configs).doesNotContainKeys(RunType.BRIEFING_BEST_BET,
                 RunType.SCHEDULED_BATCH, RunType.WEATHER, RunType.TIDE);
         assertThat(configs.get(RunType.BRIEFING_GLOSS)).isEqualTo(EvaluationModel.HAIKU);
         assertThat(configs.get(RunType.AURORA_EVALUATION)).isEqualTo(EvaluationModel.SONNET);

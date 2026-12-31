@@ -101,8 +101,7 @@ class WindowTideFactsPayloadTest {
             days.add(new BriefingDay(START.plusDays(d), summaries));
         }
         DailyBriefingResponse raw = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 8, 6, 0),
-                "headline", days, null, null, false, List.of(),
-                List.of());
+                "headline", days, null, null, false, List.of());
         Map<PlanWindowProjector.WindowKey, List<LocationTideFact>> facts = withFacts
                 ? WindowTideFactProjector.project(days) : Map.of();
         return PlanWindowProjector.apply(raw, LocalDateTime.of(2026, 10, 8, 4, 0), START, Map.of(), facts);

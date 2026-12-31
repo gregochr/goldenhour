@@ -227,8 +227,8 @@ class TripPlanServiceJpaTest {
     }
 
     @ParameterizedTest
-    @EnumSource(names = {"WOODLAND", "BLUEBELL", "WILDLIFE"})
-    @DisplayName("woodland, bluebell and pure wildlife places cannot be planned")
+    @EnumSource(names = {"WOODLAND", "WILDLIFE"})
+    @DisplayName("woodland and pure wildlife places cannot be planned")
     void refusedKinds(LocationType type) {
         Long id = location("Example Wood", true, type);
 

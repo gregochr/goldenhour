@@ -126,8 +126,8 @@ class ForecastHistoryServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(names = {"WOODLAND", "BLUEBELL", "WILDLIFE"})
-    @DisplayName("woodland, bluebell and pure wildlife places have no history")
+    @EnumSource(names = {"WOODLAND", "WILDLIFE"})
+    @DisplayName("woodland and pure wildlife places have no history")
     void placesWithNoHistory(LocationType type) {
         when(locationService.findAllEnabled()).thenReturn(List.of(LocationEntity.builder()
                 .id(9L).name("Example Wood").locationType(Set.of(type)).build()));

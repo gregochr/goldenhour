@@ -12,7 +12,7 @@ import java.util.Arrays;
  *
  * <p>Scale semantics:
  * <ul>
- *   <li>1–5 types ({@link #SKY}, {@link #TIDAL}, {@link #BLUEBELL}) are
+ *   <li>1–5 types ({@link #SKY}, {@link #TIDAL}) are
  *       combiner peers — the values {@code RatingCombiner} averages into
  *       the headline rating.</li>
  *   <li>0–100 types ({@link #FIERY_SKY}, {@link #GOLDEN_HOUR}) are display
@@ -46,9 +46,6 @@ public enum ForecastType {
 
     /** Deterministic tide-alignment score from TideVisitor — no Claude call. */
     TIDAL(4L, "Tidal Forecast", 5),
-
-    /** Retired bluebell conditions score: nothing writes it; kept so stored rows still load. */
-    BLUEBELL(5L, "Bluebell Forecast", 5),
 
     /**
      * Cloud inversion likelihood (0–10) from the standard Claude evaluation —

@@ -75,6 +75,6 @@ export const NO_PAST_WINDOWS = [];
 
 /**
  * Subject filter chips, in display order. Season chips are drawn after them from the served season list
- * (`FiltersRows`), and BLUEBELL is not a permanent type — see DISPLAY_TYPES.
+ * (`FiltersRows`), because a season is not a permanent type — see DISPLAY_TYPES.
  */
 export const MAP_FILTER_CHIPS = DISPLAY_TYPES.map((type) => [type, LOCATION_TYPE_META[type]]);

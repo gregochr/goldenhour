@@ -271,7 +271,7 @@ final class AskFixtures {
     static DailyBriefingResponse briefing(List<BriefingDay> days, List<HotTopic> topics,
             List<PlanRenderedEvent> rendered) {
         return new DailyBriefingResponse(GENERATED_AT, "headline", days, null, null,
-                false, topics, List.of(), rendered);
+                false, topics, rendered);
     }
 
     static HotTopic topic(String type, String label, String detail, LocalDate date,

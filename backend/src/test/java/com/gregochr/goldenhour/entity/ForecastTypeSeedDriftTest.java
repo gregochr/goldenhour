@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -36,6 +38,10 @@ class ForecastTypeSeedDriftTest {
     /** Matches one seed tuple: (id, 'CODE', 'Display Name', scale_max). */
     private static final Pattern SEED_TUPLE = Pattern.compile(
             "\\(\\s*(\\d+)\\s*,\\s*'([A-Z_]+)'\\s*,\\s*'([^']+)'\\s*,\\s*(\\d+)\\s*\\)");
+
+    /** A later migration retiring a seeded type. */
+    private static final Pattern DELETED_CODE =
+            Pattern.compile("DELETE FROM forecast_type WHERE code = '([A-Z_]+)'");
 
     private record SeedRow(long id, String code, String displayName, int scaleMax) {
     }
@@ -85,7 +91,6 @@ class ForecastTypeSeedDriftTest {
     void scaleMaxMatchesProductKind() {
         assertThat(ForecastType.SKY.getScaleMax()).isEqualTo(5);
         assertThat(ForecastType.TIDAL.getScaleMax()).isEqualTo(5);
-        assertThat(ForecastType.BLUEBELL.getScaleMax()).isEqualTo(5);
         assertThat(ForecastType.FIERY_SKY.getScaleMax()).isEqualTo(100);
         assertThat(ForecastType.GOLDEN_HOUR.getScaleMax()).isEqualTo(100);
     }
@@ -111,6 +116,7 @@ class ForecastTypeSeedDriftTest {
                 .exists();
 
         List<SeedRow> rows = new ArrayList<>();
+        Set<String> removed = new HashSet<>();
         try (Stream<Path> files = Files.list(MIGRATION_DIR)) {
             for (Path file : files.filter(f -> f.toString().endsWith(".sql")).toList()) {
                 String sql = Files.readString(file);
@@ -130,8 +136,13 @@ class ForecastTypeSeedDriftTest {
                     }
                     insertAt = sql.indexOf("INSERT INTO forecast_type", insertAt + 1);
                 }
+                Matcher deleted = DELETED_CODE.matcher(sql);
+                while (deleted.find()) {
+                    removed.add(deleted.group(1));
+                }
             }
         }
+        rows.removeIf(row -> removed.contains(row.code()));
         return rows;
     }
 }

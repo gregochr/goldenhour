@@ -67,11 +67,10 @@ public enum RunDeepType {
         return switch (runType) {
             case BRIEFING -> BRIEFING;
             case ASK_READY -> ASK_READY;
-            // BATCH_NEAR_TERM, BATCH_FAR_TERM, BRIEFING_GLOSS, BRIEFING_BEST_BET, AURORA_GLOSS and
-            // BLUEBELL_GLOSS (history only) are never written as job runs: listed so the switch is total.
+            // BATCH_NEAR_TERM, BATCH_FAR_TERM, BRIEFING_GLOSS, BRIEFING_BEST_BET and AURORA_GLOSS are never
+            // written as job runs: listed so the switch is total.
             case SCHEDULED_BATCH, TIDE, WEATHER, LIGHT_POLLUTION, AURORA_EVALUATION, ASK, SNOW_STATE,
-                 BATCH_NEAR_TERM, BATCH_FAR_TERM, BRIEFING_BEST_BET, BRIEFING_GLOSS, AURORA_GLOSS,
-                 BLUEBELL_GLOSS -> OTHER;
+                 BATCH_NEAR_TERM, BATCH_FAR_TERM, BRIEFING_BEST_BET, BRIEFING_GLOSS, AURORA_GLOSS -> OTHER;
         };
     }
 

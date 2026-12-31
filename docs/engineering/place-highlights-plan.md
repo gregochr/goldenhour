@@ -5,6 +5,13 @@ the bluebell rating although its comparison did not meet the bar (§6). The firs
 history, #2851) was rejected the same day by three separate architecture reviews (§2). This one was then
 reviewed again, and its eleven findings are folded in. Every place and line below is invented.
 
+**Final clean-up, built (V257).** Every bluebell-only piece of code and data is gone: the location type, the exposure field, the
+season config and `seasonalFeatures`, the forecast type, the run type and the `bb-` batch id. Bluebells is an ordinary season row.
+**One thing is left:** the `locations.bluebell_exposure` column stays, unmapped, so that a rollback to v2.47.8 can still start
+(production runs `ddl-auto: validate`). Drop it in the release after, once no supported image maps it.
+**The no-code check passed:** Snowdrops was added as a season and ticked on two places in the running app, and the card, the chip
+and the filter worked. The phases in §5 and §6 are kept as written, as the record of how it got there.
+
 ## 1. The requirement
 
 > It should take minimal changes to add snowdrops. (Owner, 2026-12-31)
