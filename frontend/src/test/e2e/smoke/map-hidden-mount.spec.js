@@ -9,21 +9,9 @@
  * request also proves the idle preload really targets that chunk: a renamed chunk would let the spec pass without the
  * race it exists for.
  */
-import { test, expect, loginAndWaitForForecast, closeMapView, visibleChips } from './fixture.js';
-
-/** The basemap zoom the map is showing: the `z` of the front tile level plus its CSS scale. */
-async function mapZoom(page) {
-  return page.evaluate(() => {
-    const levels = [...document.querySelectorAll('.leaflet-tile-container')]
-      .filter((l) => l.querySelector('img'))
-      .sort((a, b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0));
-    const front = levels[0];
-    if (!front) return null;
-    const z = Number(front.querySelector('img').src.match(/\/tile\/(\d+)\//)[1]);
-    const m = (front.style.transform || '').match(/scale\(([\d.]+)\)/);
-    return z + Math.log2(m ? Number(m[1]) : 1);
-  });
-}
+import {
+  test, expect, loginAndWaitForForecast, closeMapView, mapZoom, visibleChips,
+} from './fixture.js';
 
 /** Presses the nth Glance card (never the first: it may be the window about to pass); a pointer lands on the card. */
 async function pressCard(page, index) {

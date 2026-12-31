@@ -1,12 +1,13 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapView, visibleChips,
+  test, expect, loginAndWaitForForecast, closeMapView, mapZoom, openMapView, openWeekBest, visibleChips,
 } from './fixture.js';
+import { injectTopics } from './topic-helpers.js';
 
 /**
- * The place panel on arrival (Fell F5g, docs/engineering/screen-spec.md section 6.4): a window card opens the map with
- * the window's best place selected in the docked panel, headed "Why it's the best bet", with one amber go link. The panel
- * docks to the right edge, so its box must clear the top-left chrome (the window control and what hangs under it) at
- * the desktop-ish widths the map is judged at.
+ * The docked place panel (Fell F5g, docs/engineering/screen-spec.md section 6.4). A window card opens the map with nothing
+ * selected (owner, 2026-12-31); a door that names a place, here This week's best, opens that place in the panel, headed
+ * "Why it's the best bet", with one amber go link. The panel docks to the right edge, so its box must clear the top-left
+ * chrome (the window control and what hangs under it) at the desktop-ish widths the map is judged at.
  *
  * On a phone the place is a full-width sheet above the peek bar instead (one-place-card-plan.md section 4): a place
  * opened by a door or a chip must stay visible above it, and its two views must fit a 320px screen.
@@ -18,13 +19,13 @@ function overlaps(a, b) {
 }
 
 for (const W of [1024, 1280, 1440]) {
-  test.describe(`The place panel opened on arrival at ${W}`, () => {
+  test.describe(`The place panel opened by a named place at ${W}`, () => {
     test.use({ viewport: { width: W, height: 900 } });
 
     test('is the best place, with its reason and one go link, clear of the top-left chrome', async ({ page }) => {
       test.setTimeout(60_000);
       await loginAndWaitForForecast(page, 'pro');
-      await openMapView(page, 0, { plain: true });
+      await openWeekBest(page);
 
       const panel = page.getByTestId('map-callout');
       await expect(panel).toBeVisible();
@@ -75,10 +76,89 @@ for (const W of [1024, 1280, 1440]) {
   });
 }
 
-/**
- * Opens one place on the map view through its Find button, the door that names a place on a phone (a phone never opens
- * the best bet on arrival), flying there and then keeping it above the sheet.
- */
+/** A map opened on nothing: no card, no ring and an address that ends at the sunrise or sunset. */
+async function expectNothingSelected(page) {
+  await expect(page.getByTestId('map-screen')).toBeVisible();
+  await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
+  await expect.poll(() => visibleChips(page).count()).toBeGreaterThan(0);
+  await expect(page.getByTestId('map-callout')).toHaveCount(0);
+  await expect(page.getByTestId('map-selection-ring')).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).hash).toMatch(/^#map\/\d{4}-\d{2}-\d{2}\/(sunrise|sunset)$/);
+}
+
+for (const [W, H] of [[1280, 900], [768, 1024], [390, 844]]) {
+  test.describe(`A door onto the map at ${W}`, () => {
+    test.use({ viewport: { width: W, height: H } });
+
+    test('a card selects no place, and the first Escape closes the view', async ({ page }) => {
+      test.setTimeout(60_000);
+      await loginAndWaitForForecast(page, 'pro');
+      await openMapView(page, 0);
+      await expectNothingSelected(page);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('map-screen')).toBeHidden();
+    });
+
+    test('a lane that names no place selects none', async ({ page }) => {
+      test.setTimeout(60_000);
+      await injectTopics(page);
+      await loginAndWaitForForecast(page, 'pro');
+      await page.getByTestId('wf-glance-lane').filter({ visible: true }).filter({ hasText: 'Mist' }).first().click();
+      await expectNothingSelected(page);
+    });
+
+    test('the week line opens its place, and the next card drops it', async ({ page }) => {
+      test.setTimeout(60_000);
+      await loginAndWaitForForecast(page, 'pro');
+      await openWeekBest(page);
+      await expect.poll(() => new URL(page.url()).hash).toMatch(/\/(sunrise|sunset)\/\d+$/);
+      await page.getByTestId('map-screen-close').click();
+      await expect(page.getByTestId('map-screen')).toBeHidden();
+      await openMapView(page, 0);
+      await expectNothingSelected(page);
+    });
+  });
+}
+
+/** Serves a rating for one place only (the first the forecast lists); returns its name once read. */
+async function rateOnePlace(page) {
+  const rated = { name: null };
+  await page.route(/\/api\/briefing\/evaluate\/scores$/, (route) => route.fulfill({ json: [] }));
+  await page.route(/\/api\/forecast$/, async (route) => {
+    const res = await route.fetch();
+    const rows = await res.json();
+    rated.name ??= rows[0].locationName;
+    await route.fulfill({
+      response: res, json: rows.map((row) => ({ ...row, rating: row.locationName === rated.name ? 4 : null })),
+    });
+  });
+  return rated;
+}
+
+test('a card with one rated place opens on the area, not zoomed on its pin, and again on reopening', async ({ page }) => {
+  test.setTimeout(60_000);
+  const rated = await rateOnePlace(page);
+  await loginAndWaitForForecast(page, 'pro');
+  const pin = () => page.locator(`[data-testid="map-label-chip"][aria-label^=${JSON.stringify(`${rated.name},`)}]`);
+
+  await openMapView(page, 0);
+  await expectNothingSelected(page);
+  await expect(pin()).toBeInViewport();
+  // A fit on the one pin clamps to zoom 12.
+  await expect.poll(() => mapZoom(page)).toBeLessThan(11);
+  const framed = await mapZoom(page);
+
+  // The reader moves the map, so the reopened door has to frame it again.
+  await page.locator('.leaflet-control-zoom-in').click();
+  await expect.poll(() => mapZoom(page)).toBeGreaterThan(framed + 0.5);
+  await closeMapView(page);
+  await openMapView(page, 0);
+  await expectNothingSelected(page);
+  await expect(pin()).toBeInViewport();
+  await expect.poll(async () => Math.abs((await mapZoom(page)) - framed)).toBeLessThan(0.3);
+});
+
+/** Opens one place on the map view through its Find button, flying there and then keeping it above the sheet. */
 async function openPlaceByFind(page, name) {
   await openMapView(page, 0, { plain: true });
   await page.getByTestId('map-screen-find').click();

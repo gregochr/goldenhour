@@ -1,16 +1,15 @@
 /**
- * Two effect orders inside `MapView` that no other suite notices (mapview-split-plan.md section 4, step M0). A split
+ * An effect order inside `MapView` that no other suite notices (mapview-split-plan.md section 4, step M0). A split
  * that moves either effect's hook call past the other compiles, lints and passes every other test, so each is pinned
- * here through what the reader sees.
+ * here through what the reader sees. The mark's own drop rule is pinned beside it.
  *
- * <p>What breaks if these fail: a night door opens the map on the wrong night; a place opened on arrival is panned
- * back to after Ask's camera has already taken the view.
+ * <p>What breaks if these fail: a night door opens the map on the wrong night; a place the Ask camera took the view from
+ * stays marked "do not pan to it" after another is chosen.
  */
-import { useEffect } from 'react';
 import {
   describe, it, expect, vi, beforeEach,
 } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, act } from '@testing-library/react';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { TODAY, TOMORROW } from './mapViewGlanceFixtures.js';
@@ -18,18 +17,10 @@ import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
 
 const screenValue = vi.hoisted(() => ({ current: null }));
 vi.mock('../context/MapScreenContext.jsx', () => ({ useMapScreen: () => screenValue.current }));
-/**
- * Ask's camera takes the view from its own effect, as the real one does when it fits an answer's picks. A child's
- * effects run before `MapView`'s in the same commit.
- */
-const askCamera = vi.hoisted(() => ({ takeOnMount: false }));
+/** The Ask camera's one callback this file plays: "the view has been taken". */
+const askCamera = vi.hoisted(() => ({ onTakeView: null }));
 vi.mock('../components/map/AskCameraController.jsx', () => ({
-  default: function TakesTheViewOnMount({ onTakeView }) {
-    useEffect(() => {
-      if (askCamera.takeOnMount) onTakeView();
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the mount fit, once
-    return null;
-  },
+  default: ({ onTakeView }) => { askCamera.onTakeView = onTakeView; return null; },
 }));
 
 const { renderMap } = installGlanceHooks();
@@ -41,7 +32,6 @@ const { renderMap } = installGlanceHooks();
 const FAR_NIGHT = '2026-01-17';
 
 beforeEach(() => {
-  askCamera.takeOnMount = false;
   getAstroAvailableDates.mockResolvedValue([]);
   getAstroConditions.mockClear();
   screenValue.current = {
@@ -68,30 +58,14 @@ describe('a night door and the date change that arrives with it', () => {
   });
 });
 
-describe('the best bet on arrival after Ask\'s camera has taken the view', () => {
-  it('leaves the arriving place marked as not to be panned to, in the commit that mounts the map', async () => {
-    askCamera.takeOnMount = true;
-
-    await renderMap({
-      planHandoff: {
-        source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: null, minRating: null, limitMinutes: null,
-        locationName: null,
-      },
-    });
-
-    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Wastwater');
-    expect(mapViewState.viewTakenRef.current).toBe('Wastwater');
-  });
-});
-
 describe('the "do not pan to it" mark', () => {
   it('is dropped once another place is selected', async () => {
-    askCamera.takeOnMount = true;
     const door = {
       source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: null, minRating: null, limitMinutes: null,
-      locationName: null,
+      locationName: 'Wastwater',
     };
     const view = await renderMap({ planHandoff: door });
+    act(() => askCamera.onTakeView());
     expect(mapViewState.viewTakenRef.current).toBe('Wastwater');
 
     await view.again({ planHandoff: { ...door, nonce: 2, locationName: 'Bamburgh' } });

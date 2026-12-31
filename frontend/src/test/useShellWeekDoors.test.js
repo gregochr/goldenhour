@@ -71,7 +71,6 @@ describe('useShellWeekDoors', () => {
     doors.openWeekBest({ currentTarget: from });
     expect(input.openMap).toHaveBeenCalledWith({
       window: WINDOW, focus: { kind: 'location', id: 2, name: 'Saltburn' }, from, frame: 'home-and-place',
-      noBestBet: false,
     });
   });
 
@@ -87,15 +86,16 @@ describe('useShellWeekDoors', () => {
     const { input, doors } = run();
     doors.openWeekBest({ currentTarget: from });
     expect(input.openMap.mock.calls[0][0]).toMatchObject({
-      focus: { kind: 'location', id: null, name: 'Saltburn' }, noBestBet: false,
+      focus: { kind: 'location', id: null, name: 'Saltburn' },
     });
   });
 
-  it('asks for no best bet where the line names an area and no place', () => {
+  it('names no place to focus where the line names an area and no place', () => {
     vi.mocked(weekBestOf).mockReturnValue({ ...BEST, locationId: null, place: null, region: 'North East' });
     const { input, doors } = run();
     doors.openWeekBest({ currentTarget: from });
-    expect(input.openMap.mock.calls[0][0]).toMatchObject({ focus: null, noBestBet: true });
+    expect(input.openMap.mock.calls[0][0]).toMatchObject({ focus: null });
+    expect(input.openMap.mock.calls[0][0]).not.toHaveProperty('frame');
   });
 
   it('opens nothing when there is no best', () => {

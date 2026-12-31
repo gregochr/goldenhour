@@ -12,7 +12,6 @@ const WARN = { id: 'w1' };
 // array values are passed through by reference; `darkSky` is the literal true.
 const OPTIONAL = [
   ['frame', 'best', [undefined, null, '']],
-  ['noBestBet', true, [undefined, null, false]],
   ['night', NIGHT, [undefined, null, false]],
   ['focusNames', NAMES, [undefined, null, []]],
   ['focusPoints', POINTS, [undefined, null, []]],
@@ -25,7 +24,6 @@ const OPTIONAL = [
 const EVERYTHING = {
   ...BASE,
   frame: 'best',
-  noBestBet: true,
   night: NIGHT,
   focusNames: NAMES,
   focusPoints: POINTS,
@@ -84,7 +82,7 @@ describe('planMapHandoff', () => {
     const payload = planMapHandoff(EVERYTHING);
     expect(Object.keys(payload)).toEqual([
       'source', 'eventType', 'date', 'region', 'minRating', 'limitMinutes', 'locationName',
-      'frame', 'noBestBet', 'night', 'focusNames', 'focusPoints', 'filterAction', 'darkSky', 'warnFilter', 'topicType',
+      'frame', 'night', 'focusNames', 'focusPoints', 'filterAction', 'darkSky', 'warnFilter', 'topicType',
     ]);
   });
 

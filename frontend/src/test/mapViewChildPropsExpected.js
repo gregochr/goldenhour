@@ -42,9 +42,9 @@ const COUNTS = words(`
 export const ON_EVERY_WIDTH = {
   canvas: {
     names: words(`
-      askActive camera.askAnswerId camera.askInset camera.askPanelRoom camera.askPickSpots camera.askSelection
+      askActive camera.askAnswerId camera.askInset camera.askPickSpots camera.askSelection
       camera.chromeTlNonce camera.doorNonce camera.fitBoundsTarget camera.flyTarget camera.overtakenAnswerId camera.paneVisible
-      camera.panelWouldDock camera.placeCover camera.placeSelected camera.setFlyInFlight camera.stampAskMove
+      camera.placeCover camera.placeSelected camera.setFlyInFlight camera.stampAskMove
       camera.stampOwnCameraMove camera.stampViewTaken card.allowedIds card.astroConditionsByDate
       card.auroraAlertLevel card.auroraAlertNight card.auroraNightRows card.auroraScores card.backToAsk
       card.bestPick card.bigSeasSelection card.closeCallout card.date card.distanceMilesFor
@@ -72,7 +72,7 @@ export const ON_EVERY_WIDTH = {
       viewline.eligible viewline.viewline zoom
     `),
     renewed: words(`
-      camera.askPanelRoom camera.askPickSpots camera.stampAskMove card.backToAsk card.closeCallout
+      camera.askPickSpots camera.stampAskMove card.backToAsk card.closeCallout
       card.pendingNightRowIds card.selectEvRow
       card.viewlineUpsell.onDismiss chrome.resetToMyArea dismiss.closeTideUpsell heatBounds.fallbackBounds
       heatBounds.padding labels.onSelect

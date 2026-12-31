@@ -362,14 +362,7 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   the panel does not pan back to a still-selected place, even one outside the new frame. A door (`resetToMyArea(false)`,
   `jumpToRegion(…, false)`, `forgetReaderFit`) and the jump made for a place picked outside My area (a new selection) are
   announced as before.
-- **A door's pin fit leaves room for a panel that is not up yet.** The best-bet selection can open the panel after the fit
-  has run, which left places under it (`map-hidden-mount.spec.js`, "close, then reopen", failing now and then). Two
-  questions, asked at two moments: the door says a place will open (`doorOpensPlace`, `target.opensPlace`; not while a
-  place is still selected, since no best bet opens over it), and `panelWouldDock` says when the fit RUNS whether that
-  panel docks or stacks over Ask (the same terms as `stackNode`; on a reopen the pane is still hidden while the door
-  applies). Only the pin fit (`FitBoundsController`) does this: the home-and-place fit selects its place in the same
-  batch, and the heat fit reads the open panel. A window card that arrives after the fit has run gets no room: the fit
-  applies once per door, and a second move would be under the reader.
+- **A door that names no place selects nothing** (owner, 2026-12-31), so its pin fit (`FitBoundsController`) pads for no panel: a card's or lane's fit is the same move on every width.
 - **The place panel's pan waits for a fit, as it waits for a fly** (`fitUnderWay`, `cameraGeometry.js`; `usePlacePan`,
   so the phone sheet too). A pan measured while an animated door fit was starting landed on the view the fit arrived at
   and slid the map off the country. The wait runs from `fitAndAnnounce`'s call until the camera has been quiet after it,
@@ -392,7 +385,7 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   `VIEW_FRAMED_EVENT` once they have moved (a held one, when it runs). It is not `VIEW_TAKEN_EVENT`, which would also
   cancel the place panel's pan. The area fit's own moves never say it, so a door with no frame of its own is still
   completed by late data, as are a scope press, a region jump and "My area". A tapped place stays taken once closed (the
-  panel may have panned to it); the best bet on arrival is not a tap. A withdrawn door clears nothing, and nor does an
+  panel may have panned to it); a place a door names is not a tap. A withdrawn door clears nothing, and nor does an
   in-place one (`source: 'map'`, the aurora banner), which moves no camera of its own. A zoom made within a door
   move's own 1.5 s stamp is not counted as the reader's (the tide upsell's rule, unchanged). For a Lite reader any change
   to the served allowed list counts as the reader's, even when it only landed.
@@ -403,19 +396,15 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   times are known.
   The hold stays after the reader dismisses the warning's strip, and ends at the next scope press, reset, jump, home
   press or door: the map should not move under a reader who has just closed something.
-- **Ask's fit leaves the docked panel's room** (`panelRoom`), read as each move is made: the panel up, or a best bet still
-  due that would dock (`doorOpensPlace`, `panelWouldDock`; not once the arrival is spent). A panel that opens later does not
-  re-apply, or a pin tap would take the map back to the picks. A window card landing after the fit is the same limit as the
-  pin fit's.
-- **The two covers are separate and add up.** The docked panel is never up on a phone, so `panelRoom` answers false
+- **Ask's fit leaves the docked panel's room** (`placePanelOpen`), read as each move is made. A panel that opens later does not
+  re-apply, or a pin tap would take the map back to the picks.
+- **The two covers are separate and add up.** The docked panel is never up on a phone, so `placePanelOpen` is false
   there; the phone's place sheet is `placeCover`, on the bottom. Both are read as a move is made and neither re-applies
   one by appearing. A panel's or sheet's own pan is a `panBy` (no `dragstart`, no `zoomstart`), so it never counts as
   the view being taken: data landing after it still reframes, and the fit's `CAMERA_FIT_EVENT` brings the place clear again.
 - **One case the door still wins:** a later door on an already mounted map can beat an answer landing at the same moment
   (its animated fit ends after the answer's flight starts). Seen only when the answer was released with the press itself:
   0 of 40 runs from 60ms after it.
-- **A best bet that opens late is not panned to** if the view was taken since its door (`markLateArrival`): the card's
-  pick can be selected after the answer has framed its own places.
 - **Narrow frames.** Under 932px (`placePanelNarrow`: the map width less the panel is under `PLACE_CLEAR_MIN`, 548px, the room the
   bottom-left legend bar and the scored toast need side by side; it takes in a 768px tablet and the 664px an Ask dock
   leaves a 1024px window) `MapView` sets `data-place-narrow` on the pane (from a ResizeObserver), which hides the
@@ -522,9 +511,9 @@ camera left where it is (`dropRegionJumpInPlace`: `keepViewMark` tells `HeatBoun
 applied without fitting), so the door's own fit is the only move, and a warning whose places are already in view moves
 nothing. A map still waiting for its opening fit is not held back. The sub-regions segment drops it and refits.
 
-**Window doors frame home and the best place (2026-11-24).** A door that opens a WINDOW (a This week card, a lane, a place in Your places
-entry) used to `flyTo` its best place at `max(zoom, 11)`, so the owner always landed zoomed in on one spot, not on home. Those
-doors now carry `frame: 'home-and-place'` (set by the producer in `WindowFirstShell`, never inferred; `mapDoor.doorFromTrigger`
+**Doors naming a place in a window frame it with home (2026-11-24; narrowed 2026-12-31).** Such a door (a Your places
+entry, This week's best) used to `flyTo` its best place at `max(zoom, 11)`, so the owner always landed zoomed in on one spot, not on home. Those
+doors now carry `frame: 'home-and-place'` (set by the producer, `useShellWeekDoors`, never inferred; a card or lane names no place and sends none; `mapDoor.doorFromTrigger`
 copies it only when the door resolved a single `locationName`, `openMapTabFromPlan` (`hooks/useMapHandoffs.js`, called by `App`) forwards it). `MapView`'s door effect
 selects the place and opens its callout as before, then hands `FitBoundsController` `[home, place]` (key `door:<nonce>`,
 `maxZoom` 11, asymmetric insets `homeAndPlacePadding`: 90px under the header, 150px at the bottom on a phone for the 74px peek
@@ -565,7 +554,7 @@ warning on the forecast map so the ones inside stand out; **the area itself is n
 
 ## The place panel's best bet and go action (Fell F5g, 2026-12-17)
 
-- **Best bet on arrival** (`hooks/useBestBetArrival.js`, tablet and desktop only; `utils/mapDoorPlans.js` `bestBetArrival`). A `source: 'plan'` door that does not carry `noBestBet` (This week's line naming only an area) and names no subject (no place, region, spot set, night, warning, topic, filter or dark-sky lens: `doorNamesSubject`) opens the window's served pick (`card.pick`, from `windowCardsByKey`) selected, the one state write a chip press makes (`setSelectedLocationName`). It waits for the door's own live solar window and its card to land, spends one chance per door nonce (also on a phone, and once the door's window has landed and then moved on, so a rotation or a return minutes later never pops it open), and is spent at once when the door names a subject. A best bet still waiting for its card is also spent by any press or key anywhere, or a wheel over the map (`useBestBetArrival`; a modifier key alone does not count), and one is never opened while the reader's focus is in a text box outside the map (Ask, typed into while the map's code loaded): landing late it would stack over Ask's answer or a menu the reader had opened, and take focus from it. A place the door dropped and the reader picks again while it waits is theirs, and keeps its place. A door from This week that names no place first drops the place already selected. A bare `focusPoints` set is NOT a subject: it is the multi-region window door's fit (`multiRegionDoor` selects no place of its own, which is exactly why the map's own best bet can open); `focusNames` (a qualifying set) is. **Escape:** an arrival selection the reader has not touched is not a ladder rung (`arrivalOpenNameRef`, from `useBestBetArrival`, read by `MapView`'s Escape ladder): the first Escape closes the view as on main. A press, a key or a focus inside the map pane, or choosing another place, makes it an ordinary layer. **Camera:** a door's fit that lands after the selection (`FitBoundsController`, `HeatBoundsController`, via `fitAndAnnounce`) fires `wf:camerafit` once the camera is quiet, and the panel pans its place clear again (the once-per-place latch is reset); the pan's obstacles now include the top-left chrome and the window control as well as the top-right chrome and the legend. It never moves focus, and the view's Back layer is untouched: the route effect republishes the layer's `#map/...` url exactly as for any selection, and nothing is pushed, so Back still closes the map view. A Lite reader (null pick), an away origin that scoped the pick out, a region-only pick and a place the roster does not hold open nothing. A phone opens nothing on arrival.
+- **No arrival selection** (owner, 2026-12-31; it replaced "Best bet on arrival", F5g). A door that names no place (a card, a lane with no place, This week's area line) opens the map with nothing selected, and first drops the place already selected (`doorDropsSelection`, `usePlanDoor`). A sunrise or sunset press (an `event` trigger with no named set) opens no spot, however many regions its pins cover (`utils/mapDoor.js` `resolveRegionOrEventDoor`). Where that leaves a single pin (one rated place), it is not fitted, which would clamp to zoom 12 on it: the map opens on the area's own frame, or, for a pin outside the area, on home and the pin (the whole catalogue with no home) with the scope widened (`lonePinFrame`, `usePlanDoor`). Escape therefore closes the view at once; a place the reader chose, or a door named, is an ordinary layer. The reader opens the pick to read "Why it's the best bet", and the window control still marks the best window.
 - **"Why it's the best bet"** (`MapPlaceBody`, both variants; `pick` prop = `card.pick`). When the served pick names THIS place (`locationId`, else `locationName`), a section headed "Why it's the best bet" ("Why it's also good" for an "also" pick) holds ONE text: the place's own served write-up (`scoreEntry.summary`), else the region gloss (`regionGlossFor`) under its region kicker (ux-findings F6, 2026-12-23: the two were printed together and a region's read could contradict the place's own). A blank summary is no summary (`buildScoreIndex` nulls it, for this section and the reason paragraph alike). With neither there is no section. The plain reason paragraph is then not drawn.
 - **The pill is for region-only picks.** `MapBestBetWhy` / `MapBestBetPanel` get `regionOnlyPick` (a pick with neither `locationName` nor `locationId`); a pick that names a place has no pill, and the panel no longer prints a place line.
 - **A show-all door** (a plan's "See on the map", `plan-a-shoot-plan.md` §4): a `names` focus with `showAll` carries no lens, frames its places, sets the floor to 1 in memory only, empties the subject chips and dark sky (restored by the lens's clear, which for this door writes no saved filter) and stands the drive tier aside while its own names are the lens (`showsAllNamed`).
@@ -644,7 +633,7 @@ Four pieces the deleted window popup alone carried live on the Map (G1); G2a rep
 
 ## Arriving from a Glance card, a lane or Find (glance-to-map-plan.md G2a, 2026-11-20)
 
-A Glance card, a lane and Find's window pick land on the Map with that window selected through the `kind: 'event'` door; see "Every door opens the Map" in `plan-tab.md` for the Back layer that returns to the tab the reader left (card, lane and Find arrivals) and the lens the door carries.
+A Glance card, a lane and Find's window pick land on the Map with that window selected, and no place, through the `kind: 'event'` door; see "Every door opens the Map" in `plan-tab.md` for the Back layer that returns to the tab the reader left (card, lane and Find arrivals) and the lens the door carries.
 
 **Known residual (glance-to-map review A).** The phone Regions, Filters and warning sheets close on Escape but take no `back="close"` (this predates the Glance-to-Map series), so phone Back with one of them open leaves the Map (or returns to the arrival tab) rather than closing the sheet first. The sheets are now cleared when the Map pane hides, so none is left over another tab.
 

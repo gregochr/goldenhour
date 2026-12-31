@@ -72,7 +72,7 @@ function labelsProps({
 /** The fly-to, fit and Ask camera inputs. */
 function cameraProps({
   camera, paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove, planHandoff,
-  panelWouldDock, askPanelRoom, mapScreen, chromeTlNonce, selectedLocationName,
+  mapScreen, chromeTlNonce, selectedLocationName,
 }) {
   return {
     flyTarget: camera.flyTarget,
@@ -90,8 +90,6 @@ function cameraProps({
     stampAskMove,
     stampViewTaken: camera.stampViewTaken,
     doorNonce: planHandoff?.nonce ?? null,
-    panelWouldDock,
-    askPanelRoom,
     overtakenAnswerId: mapScreen?.askOvertakenAnswer,
   };
 }

@@ -10,7 +10,6 @@ const TIDE_UPSELL_OWN_MOVE_MS = 1500;
  * `components/map/camera/`.
  *
  * @param {?string} [selectedName] the selected place's name, or null
- * @param {?number} [doorNonce] the last map door's handoff nonce, or null
  *
  * @returns {{
  *   flyTarget: ?object, setFlyTarget: Function, fitBoundsTarget: ?object, setFitBoundsTarget: Function,
@@ -18,10 +17,10 @@ const TIDE_UPSELL_OWN_MOVE_MS = 1500;
  *   nextJumpFitNonce: Function,
  *   flyInFlightRef: {current: boolean}, setFlyInFlight: Function,
  *   ownCameraMoveRef: {current: number}, stampOwnCameraMove: Function,
- *   viewTakenRef: {current: ?string}, stampViewTaken: Function, markLateArrival: Function,
+ *   viewTakenRef: {current: ?string}, stampViewTaken: Function,
  * }}
  */
-export function useMapCamera(selectedName = null, doorNonce = null) {
+export function useMapCamera(selectedName = null) {
   const [flyTarget, setFlyTarget] = useState(null);
   const [fitBoundsTarget, setFitBoundsTarget] = useState(null);
   // The heat fit's nonce, and whether the reader's own press asked for it (the default): such a fit is announced to
@@ -61,25 +60,15 @@ export function useMapCamera(selectedName = null, doorNonce = null) {
    * selection changes, so it never stands for another place, or for the same place opened again.
    */
   const viewTakenRef = useRef(null);
-  const takenForDoorRef = useRef(null);
   const stampViewTaken = useCallback(() => {
     viewTakenRef.current = selectedName;
-    takenForDoorRef.current = doorNonce;
-  }, [selectedName, doorNonce]);
-  /**
-   * A door's own selection made late (the best bet on arrival, once the window's card lands): if the view was taken
-   * since that door, the place is selected but not panned to.
-   */
-  const markLateArrival = useCallback((name) => {
-    if (takenForDoorRef.current === doorNonce) viewTakenRef.current = name;
-  }, [doorNonce]);
+  }, [selectedName]);
   useEffect(() => {
     if (viewTakenRef.current !== selectedName) viewTakenRef.current = null;
   }, [selectedName]);
   return {
     viewTakenRef,
     stampViewTaken,
-    markLateArrival,
     flyTarget,
     setFlyTarget,
     fitBoundsTarget,

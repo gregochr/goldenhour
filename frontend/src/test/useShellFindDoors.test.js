@@ -37,11 +37,11 @@ const PLACE = { id: 7, name: 'Saltburn' };
 beforeEach(() => vi.clearAllMocks());
 
 describe('useShellFindDoors', () => {
-  it('opens a window on the map, framing home and the place', () => {
+  it('opens a window on the map, naming no place and so no frame', () => {
     const { input, doors } = run();
     doors.openWindowOnMap('2026-12-24:SUNSET');
     expect(input.showOnMap).toHaveBeenCalledWith({
-      kind: 'event', date: '2026-12-24', eventType: 'SUNSET', frame: 'home-and-place',
+      kind: 'event', date: '2026-12-24', eventType: 'SUNSET',
     });
   });
 

@@ -176,15 +176,16 @@ describe('This week\'s bar: the week\'s best (screen-spec.md D3)', () => {
     }));
   });
 
-  it('opens on the window alone, with no best bet on arrival, where the line names an area', async () => {
+  it('opens on the window alone, with no place named, where the line names an area', async () => {
     const { onOpenMapTab } = await renderShell([{ ...BEST, bestReach: null, verdictLabel: 'Maybe', verdict: 'MAYBE' }]);
 
     await act(async () => { fireEvent.click(screen.getByTestId('this-week-best')); });
 
     expect(onOpenMapTab).toHaveBeenCalledWith(expect.objectContaining({
-      date: '2026-08-10', eventType: 'SUNRISE', frame: 'home-and-place', noBestBet: true,
+      date: '2026-08-10', eventType: 'SUNRISE',
     }));
     expect(onOpenMapTab.mock.calls[0][0].locationName ?? null).toBeNull();
+    expect(onOpenMapTab.mock.calls[0][0]).not.toHaveProperty('frame');
   });
 
   it('draws no button with no served Best bet (Lite, an away-scoped origin, none served)', async () => {

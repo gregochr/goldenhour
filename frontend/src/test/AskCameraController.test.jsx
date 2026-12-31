@@ -640,7 +640,6 @@ describe('the place sheet\'s cover and the docked panel\'s room together', () =>
   const PEEK = {
     top: 0, right: 0, bottom: 74, left: 0,
   };
-  const panel = () => true;
   const fitPad = (props) => {
     const fly = vi.spyOn(testMap, 'flyToBounds');
     const view = render(controller({ inset: PEEK, ...props }));
@@ -653,8 +652,8 @@ describe('the place sheet\'s cover and the docked panel\'s room together', () =>
   it('pads each edge for its own surface, alone and together', () => {
     const bare = fitPad({});
     const sheet = fitPad({ placeCover: 250 });
-    const docked = fitPad({ panelRoom: panel });
-    const both = fitPad({ placeCover: 250, panelRoom: panel });
+    const docked = fitPad({ placePanelOpen: true });
+    const both = fitPad({ placeCover: 250, placePanelOpen: true });
 
     expect(sheet.bottom).toBeGreaterThan(bare.bottom);
     expect(sheet.right).toBe(bare.right);
@@ -670,7 +669,7 @@ describe('the place sheet\'s cover and the docked panel\'s room together', () =>
     fitBounds.mockClear();
     setView.mockClear();
 
-    view.rerender(controller({ inset: PEEK, placeCover: 300, panelRoom: panel }));
+    view.rerender(controller({ inset: PEEK, placeCover: 300, placePanelOpen: true }));
 
     expect(fitBounds).not.toHaveBeenCalled();
     expect(setView).not.toHaveBeenCalled();
@@ -1231,34 +1230,30 @@ describe('the docked place panel', () => {
   const EAST_WEST = [{ lat: 54.6, lng: -3.0 }, { lat: 54.6, lng: -0.6 }];
   const xs = () => EAST_WEST.map((p) => testMap.latLngToContainerPoint([p.lat, p.lng]).x);
   const covered = () => LEAFLET_FRAME.width - placePanelWidth(LEAFLET_FRAME.width);
-  const up = () => true;
-  const down = () => false;
-
   beforeEach(() => { mockReducedMotion(true); });
 
   it('is left clear by the fit when it is up', () => {
-    render(controller({ points: EAST_WEST, panelRoom: up }));
+    render(controller({ points: EAST_WEST, placePanelOpen: true }));
     expect(Math.max(...xs())).toBeLessThanOrEqual(covered());
   });
 
   it('costs nothing when it is not', () => {
-    render(controller({ points: EAST_WEST, panelRoom: down }));
+    render(controller({ points: EAST_WEST, placePanelOpen: false }));
     expect(Math.max(...xs())).toBeGreaterThan(covered());
   });
 
   // A pin tap opens the panel: a re-apply there would take the map from the pin back to the picks.
   it('does not move the map by opening after the fit', () => {
-    const view = render(controller({ points: EAST_WEST, panelRoom: down }));
+    const view = render(controller({ points: EAST_WEST, placePanelOpen: false }));
     const before = testMap.getCenter();
-    view.rerender(controller({ points: EAST_WEST, panelRoom: up }));
+    view.rerender(controller({ points: EAST_WEST, placePanelOpen: true }));
     expect(testMap.getCenter()).toEqual(before);
   });
 
   it('is read again when a settled resize re-applies the fit', () => {
     vi.useFakeTimers();
-    let room = false;
-    render(controller({ points: EAST_WEST, panelRoom: () => room }));
-    room = true;
+    const view = render(controller({ points: EAST_WEST, placePanelOpen: false }));
+    view.rerender(controller({ points: EAST_WEST, placePanelOpen: true }));
     act(() => {
       testMap.fire('resize');
       vi.advanceTimersByTime(SETTLE_REFIT_MS);
@@ -1268,12 +1263,10 @@ describe('the docked place panel', () => {
 
   it('is left clear when a settled resize re-applies a flight to one pick', () => {
     vi.useFakeTimers();
-    let room = false;
-    const panelRoom = () => room;
     const pick = { ...EAST_WEST[0], nonce: 1 };
-    const view = render(controller({ points: EAST_WEST, panelRoom }));
-    view.rerender(controller({ points: EAST_WEST, panelRoom, selection: pick }));
-    room = true;
+    const view = render(controller({ points: EAST_WEST, placePanelOpen: false }));
+    view.rerender(controller({ points: EAST_WEST, placePanelOpen: false, selection: pick }));
+    view.rerender(controller({ points: EAST_WEST, placePanelOpen: true, selection: pick }));
     act(() => {
       testMap.fire('resize');
       vi.advanceTimersByTime(SETTLE_REFIT_MS);
@@ -1283,8 +1276,8 @@ describe('the docked place panel', () => {
 
   it('is left clear by a flight to one pick', () => {
     const pick = { ...EAST_WEST[0], nonce: 1 };
-    const view = render(controller({ points: EAST_WEST, panelRoom: up }));
-    view.rerender(controller({ points: EAST_WEST, panelRoom: up, selection: pick }));
+    const view = render(controller({ points: EAST_WEST, placePanelOpen: true }));
+    view.rerender(controller({ points: EAST_WEST, placePanelOpen: true, selection: pick }));
     expect(testMap.latLngToContainerPoint([pick.lat, pick.lng]).x).toBeCloseTo(covered() / 2, -1);
   });
 });

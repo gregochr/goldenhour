@@ -1542,10 +1542,10 @@ describe('MapView — a door naming no place drops the last place’s card', () 
     expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
   });
 
-  it('lets that window’s best place open instead', async () => {
+  it('opens no place instead, whatever the window’s card picks', async () => {
     const cards = new Map([[`${TODAY}:SUNRISE`, { pick: { locationId: 3, locationName: 'Far' } }]]);
     await land({ ...DOOR_BASE, eventType: 'SUNRISE', nonce: 2 }, { windowCardsByKey: cards });
-    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
   });
 
   it('keeps it for a door pressed on the map itself', async () => {
