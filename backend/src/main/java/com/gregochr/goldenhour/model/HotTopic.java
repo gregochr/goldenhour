@@ -66,6 +66,7 @@ import java.util.List;
  *                       phone), an optional PEAK/FULL badge and whether it is weather-driven. Served
  *                       so the client never composes it per type; null on a topic nothing has
  *                       decorated (including cached JSON written before the field existed)
+ * @param showerName     the meteor shower's name ("Quadrantids"), on a METEOR topic only; null otherwise
  * @param liteDetail     the light-free sentence a LITE reader is served in place of {@code detail}
  *                       for a spring or king tide topic ("12 coastal locations"), or null. An
  *                       in-memory carrier, never serialised by either mapper
@@ -109,6 +110,8 @@ public record HotTopic(
         String safetyNote,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         GlanceLine glance,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String showerName,
         @JsonIgnore
         String liteDetail) implements Comparable<HotTopic> {
 
@@ -199,10 +202,47 @@ public record HotTopic(
             @JsonProperty("surgeRun") SurgeRunDay surgeRun,
             @JsonProperty("rarityNote") String rarityNote,
             @JsonProperty("safetyNote") String safetyNote,
-            @JsonProperty("glance") GlanceLine glance) {
+            @JsonProperty("glance") GlanceLine glance,
+            @JsonProperty("showerName") String showerName) {
         this(type, label, detail, date, priority, filterAction, regions, description,
                 expandedDetail, eventType, eventTime, locationNames, eveningWindow, morningWindow,
-                facts, note, tideRun, surgeRun, rarityNote, safetyNote, glance, null);
+                facts, note, tideRun, surgeRun, rarityNote, safetyNote, glance, showerName, null);
+    }
+
+    /**
+     * Back-compatible constructor without a shower name.
+     *
+     * @param type           topic type identifier
+     * @param label          short pill text
+     * @param detail         supporting detail
+     * @param date           which day this topic applies to
+     * @param priority       lower = more important
+     * @param filterAction   optional map filter key; may be null
+     * @param regions        region names where conditions are best
+     * @param description    explanation of the phenomenon; may be null
+     * @param expandedDetail structured expandable data; may be null
+     * @param eventType      the photographic event type; may be null
+     * @param eventTime      local clock time; may be null
+     * @param locationNames  qualifying locations; may be null
+     * @param eveningWindow  NLC evening window; may be null
+     * @param morningWindow  NLC morning window; may be null
+     * @param facts          fact chips; may be null
+     * @param note           the look cue; may be null
+     * @param tideRun        tidal run row; may be null
+     * @param surgeRun       surge curve; may be null
+     * @param rarityNote     recurrence line; may be null
+     * @param safetyNote     warning; may be null
+     * @param glance         Coming up chip; may be null
+     */
+    public HotTopic(
+            String type, String label, String detail, LocalDate date, int priority, String filterAction,
+            List<String> regions, String description, ExpandedHotTopicDetail expandedDetail, String eventType,
+            String eventTime, List<String> locationNames, NlcWindow eveningWindow, NlcWindow morningWindow,
+            List<HotTopicFact> facts, String note, TideRunDay tideRun, SurgeRunDay surgeRun, String rarityNote,
+            String safetyNote, GlanceLine glance) {
+        this(type, label, detail, date, priority, filterAction, regions, description,
+                expandedDetail, eventType, eventTime, locationNames, eveningWindow, morningWindow,
+                facts, note, tideRun, surgeRun, rarityNote, safetyNote, glance, null, null);
     }
 
     /**
@@ -232,7 +272,7 @@ public record HotTopic(
             String description,
             ExpandedHotTopicDetail expandedDetail) {
         this(type, label, detail, date, priority, filterAction, regions, description,
-                expandedDetail, null, null, null, null, null, null, null, null, null, null, null, null);
+                expandedDetail, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     /**
@@ -247,7 +287,7 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -261,7 +301,7 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -275,7 +315,7 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -290,7 +330,7 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -306,7 +346,7 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -319,7 +359,7 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -335,7 +375,7 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -349,7 +389,7 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -366,7 +406,7 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -379,7 +419,20 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
+    }
+
+    /**
+     * Returns a copy of this topic carrying its meteor shower's name.
+     *
+     * @param showerName the name, or null
+     * @return a new {@link HotTopic} with {@code showerName} set
+     */
+    public HotTopic withShowerName(String showerName) {
+        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
+                description, expandedDetail, eventType, eventTime, locationNames,
+                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -393,7 +446,7 @@ public record HotTopic(
         return new HotTopic(type, label, detail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -406,7 +459,7 @@ public record HotTopic(
         return new HotTopic(type, label, newDetail, date, priority, filterAction, regions,
                 description, expandedDetail, eventType, eventTime, locationNames,
                 eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
@@ -436,7 +489,7 @@ public record HotTopic(
         return new HotTopic(type, label, liteDetail, date, priority, filterAction, regions,
                 description, liteExpanded, null, null, locationNames,
                 eveningWindow, morningWindow, facts, note, null, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**
