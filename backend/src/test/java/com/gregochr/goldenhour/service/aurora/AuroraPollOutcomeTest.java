@@ -55,7 +55,7 @@ class AuroraPollOutcomeTest {
         AuroraPollOutcome outcome = AuroraPollOutcome.held(AlertLevel.MINOR, TriggerType.REALTIME);
 
         assertThat(outcome).isEqualTo(new AuroraPollOutcome(true, AlertLevel.MINOR,
-                AuroraStateCache.Action.NONE, TriggerType.REALTIME, true));
+                AuroraStateCache.Action.NONE, TriggerType.REALTIME, true, false));
         assertThat(new AuroraPollOutcome(true, AlertLevel.MINOR, AuroraStateCache.Action.NONE,
                 TriggerType.REALTIME).held())
                 .as("the four-part outcome holds nothing")
@@ -66,15 +66,26 @@ class AuroraPollOutcomeTest {
     @DisplayName("a hold in daylight, with an action, at MODERATE or without a level is rejected")
     void held_otherwise_isRejected() {
         assertThatThrownBy(() -> new AuroraPollOutcome(false, AlertLevel.MINOR,
-                AuroraStateCache.Action.NONE, TriggerType.FORECAST_LOOKAHEAD, true))
+                AuroraStateCache.Action.NONE, TriggerType.FORECAST_LOOKAHEAD, true, false))
                 .as("in daylight").isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AuroraPollOutcome(true, AlertLevel.MINOR,
-                AuroraStateCache.Action.SUPPRESS, TriggerType.REALTIME, true))
+                AuroraStateCache.Action.SUPPRESS, TriggerType.REALTIME, true, false))
                 .as("with an action").isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> AuroraPollOutcome.held(AlertLevel.MODERATE, TriggerType.REALTIME))
                 .as("at MODERATE").isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AuroraPollOutcome(true, null, AuroraStateCache.Action.NONE,
-                null, true))
+                null, true, false))
                 .as("without a level").isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("only a poll that SUPPRESSed can have refreshed the standing alert")
+    void refreshed_onlyOnSuppress() {
+        assertThat(new AuroraPollOutcome(true, AlertLevel.MODERATE, AuroraStateCache.Action.SUPPRESS,
+                TriggerType.REALTIME, false, true).refreshed()).isTrue();
+        assertThatThrownBy(() -> new AuroraPollOutcome(true, AlertLevel.MODERATE,
+                AuroraStateCache.Action.NOTIFY, TriggerType.REALTIME, false, true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("only a SUPPRESS poll refreshes the standing alert");
     }
 }

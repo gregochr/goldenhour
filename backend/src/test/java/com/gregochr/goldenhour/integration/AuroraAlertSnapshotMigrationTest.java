@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Proves V203 against a real Postgres (Flyway runs every migration in {@link IntegrationTestBase}):
+ * Proves V203 and V256 against a real Postgres (Flyway runs every migration in {@link IntegrationTestBase}):
  * the one-row {@code aurora_alert_snapshot} table, its columns, types and nullability, the
  * {@code id = 1} CHECK, and that the entity round-trips under {@code ddl-auto: validate}.
  *
@@ -46,7 +46,9 @@ class AuroraAlertSnapshotMigrationTest extends IntegrationTestBase {
 
         assertThat(columns).extracting(c -> c.get("column_name")).containsExactly("active_since",
                 "alert_level", "clear_count", "dark_sky_count", "held_level", "held_trigger", "id",
-                "night_date", "saved_at", "scores", "trigger_kp", "trigger_type");
+                "night_date", "refresh_night", "saved_at", "scores", "trigger_kp", "trigger_type");
+        assertThat(column(columns, "refresh_night")).containsEntry("data_type", "date")
+                .containsEntry("is_nullable", "YES");
         assertThat(column(columns, "id")).containsEntry("data_type", "smallint").containsEntry("is_nullable", "NO");
         assertThat(column(columns, "night_date")).containsEntry("data_type", "date")
                 .containsEntry("is_nullable", "NO");
@@ -85,6 +87,26 @@ class AuroraAlertSnapshotMigrationTest extends IntegrationTestBase {
         assertThatThrownBy(() -> jdbc.update(INSERT, 2)).isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update(INSERT, 1)).isInstanceOf(DataIntegrityViolationException.class);
         jdbc.update("DELETE FROM aurora_alert_snapshot");
+    }
+
+    @Test
+    @DisplayName("refresh_night is set by its own update, survives a read, and is null until then")
+    void refreshNightRoundTrips() {
+        repository.deleteAll();
+        assertThat(repository.recordRefresh(LocalDate.of(2027, 1, 14))).as("no row to record on").isZero();
+        jdbc.update(INSERT, 1);
+        assertThat(repository.findById(AuroraAlertSnapshotEntity.ONLY_ID).orElseThrow().getRefreshNight())
+                .isNull();
+
+        assertThat(repository.recordRefresh(LocalDate.of(2027, 1, 14))).isEqualTo(1);
+        AuroraAlertSnapshotEntity read = repository.findById(AuroraAlertSnapshotEntity.ONLY_ID).orElseThrow();
+        assertThat(read.getRefreshNight()).isEqualTo(LocalDate.of(2027, 1, 14));
+
+        read.setSavedAt(Instant.parse("2027-01-14T20:00:00Z"));
+        repository.save(read);
+        assertThat(repository.findById(AuroraAlertSnapshotEntity.ONLY_ID).orElseThrow().getRefreshNight())
+                .isEqualTo(LocalDate.of(2027, 1, 14));
+        repository.deleteAll();
     }
 
     @Test

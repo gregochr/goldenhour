@@ -39,4 +39,15 @@ public interface AuroraAlertSnapshotRepository extends JpaRepository<AuroraAlert
     @Query("UPDATE AuroraAlertSnapshotEntity s SET s.heldLevel = :level, s.heldTrigger = :trigger "
             + "WHERE s.id = 1")
     int setHold(@Param("level") String level, @Param("trigger") String trigger);
+
+    /**
+     * Records that the refresh before dark is being paid for on {@code night}.
+     *
+     * @param night the night being refreshed
+     * @return rows updated (0 or 1); 0 means nothing was recorded, so nothing may be paid
+     */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE AuroraAlertSnapshotEntity s SET s.refreshNight = :night WHERE s.id = 1")
+    int recordRefresh(@Param("night") LocalDate night);
 }

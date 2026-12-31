@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.aurora;
 
+import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
@@ -81,7 +82,8 @@ class AuroraOrchestratorForecastStepsTest {
     void setUp() {
         orchestrator = new AuroraOrchestrator(noaaClient, weatherTriage, stateCache,
                 locationRepository, new AuroraProperties(), evaluationService, modelSelectionService,
-                snapshotStore, Clock.fixed(Instant.parse("2027-01-14T12:00:00Z"), UTC));
+                snapshotStore, new AuroraNightWindows(new SolarService()),
+                Clock.fixed(Instant.parse("2027-01-14T12:00:00Z"), UTC));
     }
 
     // -------------------------------------------------------------------------

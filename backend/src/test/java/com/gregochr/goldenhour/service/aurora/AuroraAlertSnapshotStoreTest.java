@@ -322,4 +322,50 @@ class AuroraAlertSnapshotStoreTest {
 
         verify(locationRepository).findAllById(List.of(1L, 2L));
     }
+
+    @Test
+    @DisplayName("recordRefresh says yes only when the row took the night, and save writes it back")
+    void recordRefresh_isWrittenBackBySave() {
+        when(repository.recordRefresh(NIGHT)).thenReturn(1);
+
+        assertThat(store.refreshRecordedFor(NIGHT)).isFalse();
+        assertThat(store.recordRefresh(NIGHT)).isTrue();
+        assertThat(store.refreshRecordedFor(NIGHT)).isTrue();
+        assertThat(store.refreshRecordedFor(NIGHT.plusDays(1))).isFalse();
+        store.save(view(), NIGHT);
+
+        assertThat(saved().getRefreshNight()).isEqualTo(NIGHT);
+    }
+
+    @Test
+    @DisplayName("recordRefresh is no when there is no row")
+    void recordRefresh_noRow() {
+        when(repository.recordRefresh(NIGHT)).thenReturn(0);
+
+        assertThat(store.recordRefresh(NIGHT)).isFalse();
+        assertThat(store.refreshRecordedFor(NIGHT)).isFalse();
+    }
+
+    @Test
+    @DisplayName("recordRefresh is no, not an exception, when the database fails")
+    void recordRefresh_databaseFails() {
+        when(repository.recordRefresh(NIGHT)).thenThrow(new IllegalStateException("db down"));
+
+        assertThat(store.recordRefresh(NIGHT)).isFalse();
+        assertThat(store.refreshRecordedFor(NIGHT)).isFalse();
+    }
+
+    @Test
+    @DisplayName("load remembers the row's refresh night")
+    void load_remembersTheRefreshNight() {
+        store.save(view(), NIGHT);
+        AuroraAlertSnapshotEntity row = saved();
+        row.setRefreshNight(NIGHT);
+        when(repository.findById(ID)).thenReturn(Optional.of(row));
+        when(locationRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(kielder, galloway));
+
+        store.load();
+
+        assertThat(store.refreshRecordedFor(NIGHT)).isTrue();
+    }
 }
