@@ -30,7 +30,7 @@ More guidebooks will bring more seasons. So the acceptance test for this whole s
 
 | # | Decision |
 |---|---|
-| D1 | **A season is a row, not code.** No season's name appears in `src/main` (§8 enforces it). |
+| D1 | **A season is a row, not code.** No code branches on which season it is (§8 tests it). |
 | D2 | **One answer to "is it on?"**: `SeasonCalendar`. The card, Further ahead, the map chip and its filter all ask it. |
 | D3 | **Bluebells are the first row**, linked to places like any other. |
 | D4 | **Seasons and weather are two things.** A season is a calendar and a place. Mist, frost and snow need a forecast detector, so they are never season rows. |
