@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAlmanac } from '../api/almanacApi.js';
+import { ukDateStr } from '../utils/mapDates.js';
 
 /** How long after a failed silent refetch the next one is tried (ms). */
 export const SILENT_RETRY_MS = 30 * 1000;
@@ -66,6 +67,12 @@ export const SILENT_RETRY_MS = 30 * 1000;
  * unmount it. That removes the in-flight-unmount case entirely rather than defending against it,
  * and it is why there is no cancellation flag here.
  *
+ * <p><b>One more refetch, for a meteor shower listed past its date.</b> The server drops a row dated yesterday when the
+ * shower's best hours end (meteor-morning-after-plan.md), which changes neither the latch nor the warnings. So when the
+ * tab becomes visible while a held meteor row is dated before today (the app's clock), the feed is asked for again,
+ * silently. One request per return to the tab: if the server still serves the row, nothing loops. A page left visible
+ * all night may keep the row until the next fetch.
+ *
  * <p>No SWR cache. The endpoint is ETag-revalidated and the payload is kilobytes, so a repeat load
  * is already a 304 the browser answers below the XHR layer — a second copy in localStorage would
  * buy a pre-network paint on a surface that was not on screen a moment ago, at the cost of a third
@@ -100,6 +107,19 @@ export default function useComingUpFeed(enabled, todayStr, warningsKey = '') {
   const silentRetryTimerRef = useRef(null);
 
   useEffect(() => () => clearTimeout(silentRetryTimerRef.current), []);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      const today = ukDateStr();
+      if (!events?.entries?.some((entry) => entry.type === 'meteor' && entry.startDate < today)) return;
+      // Forces the next effect run to fetch with the list kept on screen, as a silent retry does.
+      silentRetryDueRef.current = true;
+      setAttempt((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [events]);
 
   /** Clears the latch and re-runs the effect. The error state's only affordance. */
   const retry = useCallback(() => {

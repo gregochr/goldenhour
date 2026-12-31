@@ -508,6 +508,8 @@ read it. The alignment signal for a surface is `alignedEvent`, set only when a w
 ETag-revalidated; safe to share because it carries no per-user data.
 
 **The feed is cached per UK day and refreshed, not just filled.** A build in which a source or a tide read failed is retried after five minutes and does not replace a fuller one for the same day (`hot-topics-tides-eclipse.md`, "Coming up: a failed tide read"). `AlmanacService.refresh()` builds the default
+**A meteor shower outlives its date** (`meteor-morning-after-plan.md`): the entry keeps its date, id and wire shape and is served until the end of its best hours (`AlmanacSource.listedUntil`, a clock time or civil dawn), so the response can hold an entry dated before `builtFor`. A cached feed holding one stops answering at that moment and is replaced even by a thinner rebuild. Every other type still leaves at UK midnight after its `endDate`. Meteor entries carry a moon fact whenever a figure is served (`moon 14% lit — dark enough` under `MeteorMoonGate.DARK_MOON_PCT`).
+
 90-day feed and swaps it in whole (never evict-then-build), and runs from the pipeline's tail
 (`CycleFinisher.dispatchAlmanacRefresh`, after `finishRun`, on the background executor, nothing it throws reaches the run)
 and once on `ApplicationReadyEvent`, so the chronology follows each cycle's data (the served `conditions` array and its builder were deleted by coming-up-glance B2; the warm stays for the chronology) and a restart or a new day does not leave

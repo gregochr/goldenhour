@@ -214,6 +214,38 @@ class MeteorMoonGateTest {
     }
 
     @Test
+    @DisplayName("the end of the best hours is the clock time on the right morning, or civil dawn")
+    void windowEnd_clockTimeOrDawn() {
+        LocalDate night = LocalDate.of(2026, 8, 12);
+
+        assertThat(gate.windowEnd("01:00\u201304:00", night))
+                .contains(ZonedDateTime.of(2026, 8, 13, 4, 0, 0, 0, LONDON).toInstant());
+        assertThat(gate.windowEnd("20:00\u201323:00", night))
+                .contains(ZonedDateTime.of(2026, 8, 12, 23, 0, 0, 0, LONDON).toInstant());
+        assertThat(gate.windowEnd("04:00\u2013dawn", LocalDate.of(2027, 1, 3))).get()
+                .satisfies(end -> assertThat(end).isBetween(
+                        ZonedDateTime.of(2027, 1, 4, 7, 0, 0, 0, LONDON).toInstant(),
+                        ZonedDateTime.of(2027, 1, 4, 8, 30, 0, 0, LONDON).toInstant()));
+    }
+
+    @Test
+    @DisplayName("missing or unusable hours, no dawn or a failing calculator give no end rather than throwing")
+    void windowEnd_emptyWhenUnusable() {
+        LocalDate night = LocalDate.of(2026, 8, 12);
+        SolarCalculator noDawn = mock(SolarCalculator.class);
+        SolarCalculator broken = mock(SolarCalculator.class);
+        when(broken.civilDawn(54.8, -2.0, night.plusDays(1), LONDON))
+                .thenThrow(new IllegalStateException("no sun"));
+
+        assertThat(gate.windowEnd(null, night)).isEmpty();
+        assertThat(gate.windowEnd("after midnight", night)).isEmpty();
+        assertThat(new MeteorMoonGate(new LunarCalculator(), noDawn, new MoonriseMoonsetCalculator())
+                .windowEnd("01:00\u2013dawn", night)).isEmpty();
+        assertThat(new MeteorMoonGate(new LunarCalculator(), broken, new MoonriseMoonsetCalculator())
+                .windowEnd("01:00\u2013dawn", night)).isEmpty();
+    }
+
+    @Test
     @DisplayName("the night the clocks go back samples the three real hours, not two wall-clock hours")
     void clockChangeNight_samplesTrueElapsedTime() {
         // 25 Oct 2026: 02:00 BST becomes 01:00 GMT. 01:00 (first, BST) to 03:00 (GMT) is 3 real hours.

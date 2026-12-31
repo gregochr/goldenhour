@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import useComingUpFeed, { SILENT_RETRY_MS } from '../hooks/useComingUpFeed.js';
+import { setRewind } from '../utils/rewind.js';
 
 vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn() }));
 
@@ -233,5 +234,79 @@ describe('useComingUpFeed', () => {
   it('does not fetch while disabled', () => {
     renderHook(() => useComingUpFeed(false, TODAY));
     expect(getAlmanac).not.toHaveBeenCalled();
+  });
+
+  describe('the tab becoming visible', () => {
+    const shower = (startDate) => ({ entries: [{ id: 'm', type: 'meteor', startDate, endDate: startDate }] });
+
+    afterEach(() => {
+      setRewind(null);
+      vi.restoreAllMocks();
+    });
+
+    const becomeVisible = (state = 'visible') => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+      return act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    };
+
+    /** The hook holding a feed, with the app's clock at 09:00 on 4 January. */
+    const holding = async (feed) => {
+      setRewind('2027-01-04T09:00:00Z');
+      getAlmanac.mockResolvedValue(feed);
+      const hook = renderHook(() => useComingUpFeed(true, '2027-01-04'));
+      await flush();
+      return hook;
+    };
+
+    it('asks again, keeping the list, while a held meteor row is dated before today', async () => {
+      const { result } = await holding(shower('2027-01-03'));
+      getAlmanac.mockResolvedValue({ entries: [] });
+
+      await becomeVisible();
+
+      expect(getAlmanac).toHaveBeenCalledTimes(2);
+      expect(result.current.status).toBe('ready');
+      expect(result.current.events).toEqual({ entries: [] });
+    });
+
+    it('asks once per return to the tab when the server still serves the row, with no loop', async () => {
+      await holding(shower('2027-01-03'));
+
+      await becomeVisible();
+      expect(getAlmanac).toHaveBeenCalledTimes(2);
+      await flush();
+      expect(getAlmanac).toHaveBeenCalledTimes(2);
+
+      await becomeVisible();
+      expect(getAlmanac).toHaveBeenCalledTimes(3);
+    });
+
+    it.each([
+      ['a shower dated today', shower('2027-01-04')],
+      ['a non-meteor row dated before today', { entries: [{ id: 't', type: 'spring-tide', startDate: '2027-01-03' }] }],
+      ['an empty feed', { entries: [] }],
+    ])('does not ask again for %s', async (_name, feed) => {
+      await holding(feed);
+
+      await becomeVisible();
+
+      expect(getAlmanac).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask when the tab is being hidden', async () => {
+      await holding(shower('2027-01-03'));
+
+      await becomeVisible('hidden');
+
+      expect(getAlmanac).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing before a feed has arrived', async () => {
+      renderHook(() => useComingUpFeed(false, '2027-01-04'));
+
+      await becomeVisible();
+
+      expect(getAlmanac).not.toHaveBeenCalled();
+    });
   });
 });
