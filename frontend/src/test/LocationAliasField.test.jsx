@@ -7,6 +7,7 @@ vi.mock('../api/forecastApi', async () => (await import('./locationManagementMoc
 vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
 vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
 vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
+vi.mock('../api/seasons', async () => (await import('./locationManagementMocks.js')).seasonsApiMock());
 
 import { fetchLocations, updateLocation } from '../api/forecastApi';
 import { fetchRegions } from '../api/regionApi';

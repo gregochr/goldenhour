@@ -48,7 +48,7 @@ const EXPECTED = [
     ['models', 'Model Config'], ['scheduler', 'Scheduler'], ['traveldays', 'Travel Days'],
   ] },
   { group: 'places', label: 'Places', tabs: [
-    ['locations', 'Locations'], ['regions', 'Regions'], ['areas', 'Areas'], ['tides', 'Tides'],
+    ['locations', 'Locations'], ['regions', 'Regions'], ['areas', 'Areas'], ['seasons', 'Seasons'], ['tides', 'Tides'],
   ] },
   { group: 'people', label: 'People', tabs: [['users', 'Users'], ['waitlist', 'Waitlist']] },
   { group: 'testing', label: 'Testing', tabs: [['skyeval', 'Sky Eval'], ['hottopics', 'Hot Topics'], ['warnings', 'Warnings'], ['rewind', 'Rewind']] },

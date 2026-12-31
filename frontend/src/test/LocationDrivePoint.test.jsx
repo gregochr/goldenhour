@@ -30,6 +30,7 @@ vi.mock('../api/driveTimesAdminApi', () => ({
   fetchUnroutableLocations: vi.fn(),
   fetchDrivePointPlaces: vi.fn(),
 }));
+vi.mock('../api/seasons', async () => (await import('./locationManagementMocks.js')).seasonsApiMock());
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false) }));
 
 import { fetchLocations, updateLocation, addLocation, geocodePlace, enrichLocation } from '../api/forecastApi';

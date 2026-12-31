@@ -16,7 +16,7 @@ import { heatSpotKey } from '../utils/heatSpots.js';
  */
 export function useMapFind({
   findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
-  focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
+  focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters, subjectFilters,
   setActiveTypeFilters, darkSkyFilter, passesDrive, setDriveRelaxedFor,
   getRatingForLocation, isRuledOutLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
   ratingWords,
@@ -112,7 +112,7 @@ export function useMapFind({
       const loc = findPickLocation(findPick, locations);
       if (!loc) return;
       const plan = findPickRelaxation(loc, {
-        rating: getRatingForLocation(loc), ruledOut: isRuledOutLocation(loc), minStars, words: ratingWords, activeTypeFilters, darkSkyFilter, passesDrive,
+        rating: getRatingForLocation(loc), ruledOut: isRuledOutLocation(loc), minStars, words: ratingWords, activeTypeFilters: subjectFilters, darkSkyFilter, passesDrive,
         heatArea, heat,
       });
       // In memory only: `setMinStarsInMemory` never writes `mapFilterMinStars`, so the reader's saved floor survives a reload.

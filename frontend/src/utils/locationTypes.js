@@ -33,13 +33,12 @@ export const LOCATION_TYPE_META = {
  * Types shown as a permanent chip or badge.
  *
  * <p>BLUEBELL is deliberately absent, and this is the one place the distinction is enforced: a
- * bluebell site is a seasonal *subject*, not a kind of place, so a year-round badge would assert
- * a display that is only true for a few weeks. The map already treats it that way — it renders a
- * BLUEBELL filter chip only while `seasonalFeatures` reports the bloom is on. WOODLAND is present
- * because it is a structural, year-round fact about the site.
+ * seasonal *subject* is not a kind of place, so a year-round badge would assert a display that is
+ * only true for a few weeks. Seasons come from the served season list instead (place-highlights-plan.md).
+ * WOODLAND is present because it is a structural, year-round fact about the site.
  *
- * <p>BLUEBELL still has metadata above, so it gets a proper label wherever it *is* surfaced (the
- * map's seasonal chip, the filter summary) rather than reading as a raw enum name.
+ * <p>BLUEBELL still has metadata above, so it gets a proper label wherever it *is* surfaced rather than
+ * reading as a raw enum name.
  */
 export const DISPLAY_TYPES = ['LANDSCAPE', 'WILDLIFE', 'SEASCAPE', 'WOODLAND', 'WATERFALL'];
 

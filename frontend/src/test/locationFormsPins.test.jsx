@@ -14,6 +14,7 @@ vi.mock('../api/driveTimesAdminApi', async () => (await import('./locationManage
 vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
 vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
 vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
+vi.mock('../api/seasons', async () => (await import('./locationManagementMocks.js')).seasonsApiMock());
 
 import * as areaApi from '../api/areaApi';
 import * as forecastApi from '../api/forecastApi';
@@ -63,6 +64,7 @@ const view = () => render(<LocationManagementView onLocationsChanged={() => {}} 
 async function openAdd() {
   view();
   fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
+  await screen.findByText(/No seasons yet/);
   return byId('location-add-panel');
 }
 
@@ -89,6 +91,7 @@ async function edit() {
   view();
   await openEdit(9);
   await waitFor(() => expect(byId('location-edit-aliases')).toHaveValue('Fell'));
+  await screen.findByText(/No seasons yet/);
   return byId('location-edit-panel');
 }
 
@@ -164,12 +167,19 @@ const PARKING = (prefix) => [
   button(`${prefix}-spot-add`),
 ];
 const NO_DRIVE_POINT_WALK = 'p:To record a walk, set a drive point at the car park.';
+/** The season ticks and Known for, with no season on the list. */
+const SEASONS = [
+  'label:Seasons here', 'p:No seasons yet. Add them under Places, Seasons.',
+  'label:Known for',
+  'p:Shown on the place card. Up to 200 characters.',
+];
 const ADD_REST = (submitExtra = {}) => [
   ...shooting(['LANDSCAPE'], ['SUNRISE', 'SUNSET'], [], { disabled: true }),
   ...check('Overlooks water', 'overlooks-water-checkbox'),
   ...check('Coastal tidal', 'coastal-tidal-checkbox'),
   ...check('Mist-prone', 'mist-prone-checkbox'),
   'p:Mist forms here: valley floor, riverside, lake shore',
+  ...SEASONS,
   'label:Region', { id: 'add-region', value: '' },
   button('location-add-cancel'), button('location-add-submit', submitExtra),
 ];
@@ -213,7 +223,7 @@ describe('the Add location form as it is drawn', () => {
     expect(byId('manual-lat-input').className).toContain('tabular-nums');
     const blocks = [...panel.querySelector('[data-panel-edit-form]').children].map((el) => el.className);
     const block = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 phone:px-4';
-    expect(blocks).toEqual([block, block, block, `${block} border-b-0`]);
+    expect(blocks).toEqual([block, block, block, block, `${block} border-b-0`]);
     expect(byId('manual-toggles-panel').className).toBe('flex flex-col');
     expect(byId('location-add-cancel').parentElement.className)
       .toBe('flex items-center justify-end gap-3 px-[18px] py-3 phone:px-4');
@@ -246,6 +256,7 @@ const EDIT_REST = [
   'p:The walk from the car at the drive point, if there is one.',
   ...PARKING('location-edit-parking'),
   ...shooting(['SEASCAPE'], ['SUNRISE', 'SUNSET'], ['HIGH', 'LOW']),
+  ...SEASONS,
   'label:Region', { id: 'location-edit-region', value: '2' },
   'label:Sub-region', { id: 'location-edit-sub-region', value: '30', 'aria-label': 'Sub-region' },
 ];

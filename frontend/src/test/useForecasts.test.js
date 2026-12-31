@@ -747,3 +747,18 @@ describe('useForecasts — older days', () => {
     expect(bamburgh(result).forecastsByDate.get('2026-03-03').sunset.rating).toBe(5);
   });
 });
+
+describe('useForecasts: seasons and Known for', () => {
+  it('reach a location as served, with the rest of its row', async () => {
+    fetchForecasts.mockResolvedValue([]);
+    fetchLocations.mockResolvedValue([
+      { ...LANDSCAPE_LOCATION, seasons: [{ code: 'MOSSFORTNIGHT', note: 'North gate' }], knownFor: 'Still water' },
+    ]);
+    const { result } = renderHook(() => useForecasts());
+
+    // Waits on the fetched row itself: an earlier test's cached roster paints first.
+    await waitFor(() => expect(result.current.locations[0]).toMatchObject({
+      seasons: [{ code: 'MOSSFORTNIGHT', note: 'North gate' }], knownFor: 'Still water',
+    }));
+  });
+});

@@ -7,7 +7,7 @@
  * `undefined` ("not known yet") is not `null` ("none saved"). What each prop is: `MapView.propTypes.js`.
  */
 import {
-  EMPTY_DATES, NO_ASK_PICKS, NO_BIG_SEAS, NO_BRIEFING_SCORES, NO_HOT_TOPICS, NO_PAST_WINDOWS, NO_SEASONAL_FEATURES,
+  EMPTY_DATES, NO_ASK_PICKS, NO_BIG_SEAS, NO_BRIEFING_SCORES, NO_HOT_TOPICS, NO_PAST_WINDOWS,
 } from '../../utils/mapViewConstants.js';
 import { NIGHTS_LOADING } from '../../hooks/useNights.js';
 
@@ -43,7 +43,6 @@ const FORECAST = {
 
 /** The hot topics, the big-seas days, the season's features, the served nights and the reader's night interests. */
 const TOPICS = {
-  seasonalFeatures: NO_SEASONAL_FEATURES,
   bigSeas: NO_BIG_SEAS,
   hotTopics: NO_HOT_TOPICS,
   nights: NIGHTS_LOADING,
