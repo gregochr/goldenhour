@@ -32,7 +32,9 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -243,10 +245,28 @@ public class ClaudeAuroraInterpreter {
     }
 
     /**
-     * Parses a batch aurora response text into scored results.
+     * Parses the reply to a request built from {@code locations}, in that order.
      *
-     * <p>Called by {@code BatchResultProcessor} when a completed aurora batch is processed.
-     * Re-uses the same parsing logic as the synchronous path.
+     * <p>A place Claude's reply does not name may take the entry at its own position, under the
+     * limits of {@link #entryAtPosition}. Only for a caller holding the list it sent.
+     *
+     * @param raw              raw JSON text from Claude
+     * @param level            the alert level the request was made under
+     * @param locations        the places sent, in the order sent
+     * @param cloudByLocation  cloud cover per location
+     * @return one result per place
+     */
+    public List<AuroraForecastScore> parseSentListResponse(String raw, AlertLevel level,
+            List<LocationEntity> locations,
+            Map<LocationEntity, Integer> cloudByLocation) {
+        return parseResponse(raw, level, locations, cloudByLocation);
+    }
+
+    /**
+     * Parses a batch aurora response text into scored results, matching places by name only.
+     *
+     * <p>The batch result path triages again when the result arrives, so {@code locations} can
+     * differ from the list that was sent and an entry's position says nothing about its place.
      *
      * @param raw              raw JSON text from Claude
      * @param level            the alert level under which the batch was submitted
@@ -257,7 +277,7 @@ public class ClaudeAuroraInterpreter {
     public List<AuroraForecastScore> parseBatchResponse(String raw, AlertLevel level,
             List<LocationEntity> locations,
             Map<LocationEntity, Integer> cloudByLocation) {
-        return parseResponse(raw, level, locations, cloudByLocation);
+        return score(raw, level, locations, cloudByLocation, (root, index, asked) -> null);
     }
 
     /**
@@ -443,16 +463,47 @@ public class ClaudeAuroraInterpreter {
         }
     }
 
+    /** Which entry, if any, a place with no name match may take. */
+    @FunctionalInterface
+    private interface Unnamed {
+
+        JsonNode entryFor(JsonNode root, int index, List<String> asked);
+    }
+
     /**
-     * Parses Claude's JSON array response into {@link AuroraForecastScore} objects.
+     * Parses Claude's JSON array response into {@link AuroraForecastScore} objects, for a caller
+     * holding the list it sent.
      *
-     * <p>Matches response entries to locations by the {@code "name"} field first; falls back
-     * to array index order when names don't match (e.g. Claude rephrased the name). Any
-     * location not matched gets a 1★ fallback score.
+     * <p>Matches response entries to locations by the {@code "name"} field first, then by position
+     * ({@link #entryAtPosition}). Any location not matched gets a 1★ fallback score.
      */
     List<AuroraForecastScore> parseResponse(String raw, AlertLevel level,
             List<LocationEntity> locations,
             Map<LocationEntity, Integer> cloudByLocation) {
+        return score(raw, level, locations, cloudByLocation, ClaudeAuroraInterpreter::entryAtPosition);
+    }
+
+    /**
+     * The entry at a place's position, or {@code null} unless the reply is an array with one entry per
+     * place asked and that entry is an object naming no place that was asked (so a blank or reworded
+     * name). A shorter or longer reply has shifted, and another place's name is that place's score.
+     */
+    private static JsonNode entryAtPosition(JsonNode root, int index, List<String> asked) {
+        if (!root.isArray() || root.size() != asked.size()) {
+            return null;
+        }
+        JsonNode node = root.get(index);
+        return node.isObject() && !asked.contains(nameKey(node.path("name").asString(""))) ? node : null;
+    }
+
+    private static String nameKey(String name) {
+        return name.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private List<AuroraForecastScore> score(String raw, AlertLevel level,
+            List<LocationEntity> locations,
+            Map<LocationEntity, Integer> cloudByLocation,
+            Unnamed unnamed) {
         String cleaned = raw.trim()
                 .replaceAll("(?s)^```(?:json)?\\s*", "")
                 .replaceAll("(?s)\\s*```$", "")
@@ -461,31 +512,20 @@ public class ClaudeAuroraInterpreter {
         List<AuroraForecastScore> results = new ArrayList<>();
         try {
             JsonNode root = readArrayOrSalvage(cleaned);
-
-            // Build a name→node lookup from the response for name-based matching
-            Map<String, JsonNode> byName = new java.util.LinkedHashMap<>();
-            for (JsonNode node : root) {
-                String name = node.path("name").asString("");
-                if (!name.isBlank()) {
-                    byName.put(name.toLowerCase(), node);
-                }
-            }
+            Map<String, JsonNode> byName = entriesByName(root);
+            List<String> asked = locations.stream().map(loc -> nameKey(loc.getName())).toList();
 
             for (int i = 0; i < locations.size(); i++) {
                 LocationEntity loc = locations.get(i);
                 int cloud = cloudByLocation.getOrDefault(loc, 50);
 
-                // Try name-based match first, then fall back to index
-                JsonNode node = byName.get(loc.getName().toLowerCase());
-                if (node == null && i < root.size()) {
-                    node = root.get(i);
+                JsonNode node = byName.get(nameKey(loc.getName()));
+                if (node == null) {
+                    node = unnamed.entryFor(root, i, asked);
                 }
 
                 if (node != null) {
-                    int stars = clamp(node.path("stars").asInt(1), 1, 5);
-                    String summary = node.path("summary").asString("Aurora conditions assessed");
-                    String detail = node.path("detail").asString("");
-                    results.add(new AuroraForecastScore(loc, stars, level, cloud, summary, detail));
+                    results.add(toScore(node, loc, level, cloud));
                 } else {
                     LOG.warn("Aurora response missing entry for location '{}' (index {})",
                             loc.getName(), i);
@@ -499,6 +539,26 @@ public class ClaudeAuroraInterpreter {
             }
         }
         return results;
+    }
+
+    /** The reply's named entries, keyed by {@link #nameKey}. */
+    private static Map<String, JsonNode> entriesByName(JsonNode root) {
+        Map<String, JsonNode> byName = new LinkedHashMap<>();
+        for (JsonNode node : root) {
+            String name = nameKey(node.path("name").asString(""));
+            if (!name.isEmpty()) {
+                byName.put(name, node);
+            }
+        }
+        return byName;
+    }
+
+    private static AuroraForecastScore toScore(JsonNode node, LocationEntity loc, AlertLevel level,
+            int cloud) {
+        int stars = clamp(node.path("stars").asInt(1), 1, 5);
+        String summary = node.path("summary").asString("Aurora conditions assessed");
+        String detail = node.path("detail").asString("");
+        return new AuroraForecastScore(loc, stars, level, cloud, summary, detail);
     }
 
     /**

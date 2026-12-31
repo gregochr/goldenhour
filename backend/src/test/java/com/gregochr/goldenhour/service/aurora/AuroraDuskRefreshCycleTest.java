@@ -37,6 +37,13 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
+import com.gregochr.goldenhour.service.JobRunService;
+import com.gregochr.goldenhour.service.evaluation.AnthropicApiClient;
+import com.gregochr.goldenhour.service.evaluation.AuroraResultHandler;
+import com.gregochr.goldenhour.service.evaluation.ClaudeSyncOutcome;
+import com.gregochr.goldenhour.model.TokenUsage;
+import com.gregochr.solarutils.LunarCalculator;
+import java.util.stream.Collectors;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -672,6 +679,42 @@ class AuroraDuskRefreshCycleTest {
     }
 
     // -------------------------------------------------------------------------
+    // A raw reply with places missing from the middle
+    // -------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("a place missing from the middle of the raw reply is unscored and keeps tonight's score")
+    void rawReply_middleOmission_isUnscored() {
+        raiseAt("2027-01-14T08:00", 10);
+        sky.all(50);
+        claude.rawOmits = Set.of("Place 51");
+
+        clock.set(OPENING);
+        assertThat(job.executePoll().refreshed()).isTrue();
+
+        assertThat(scoreOf(50).summary()).isEqualTo("Raw Place 50");
+        assertThat(scoreOf(51).summary()).isEqualTo("Scoring 1");
+        assertThat(scoreOf(52).summary()).isEqualTo("Raw Place 52");
+        assertThat(scoreOf(100).summary()).isEqualTo("Raw Place 100");
+    }
+
+    @Test
+    @DisplayName("eleven places missing from the middle of the raw reply trip the ten percent rule")
+    void rawReply_elevenMiddleOmissions_keepTheOldScores() {
+        raiseAt("2027-01-14T08:00", 10);
+        sky.all(50);
+        claude.rawOmits = IntStream.rangeClosed(41, 51).mapToObj(i -> "Place " + i)
+                .collect(Collectors.toSet());
+
+        clock.set(OPENING);
+        assertThat(job.executePoll().refreshed()).isFalse();
+
+        assertThat(checkLines()).containsExactly("Aurora refresh before dark: 100 of 100 places changed; "
+                + "paid: yes — Claude left 11 of 100 places unscored, old scores kept");
+        assertThat(stateCache.getCachedScores()).allMatch(s -> s.summary().equals("Scoring 1"));
+    }
+
+    // -------------------------------------------------------------------------
     // Restarts
     // -------------------------------------------------------------------------
 
@@ -869,6 +912,8 @@ class AuroraDuskRefreshCycleTest {
         private int standIns;
         private String fault;
         private Runnable duringCall;
+        /** When set, Claude answers in raw JSON omitting these places, read by the real parser. */
+        private Set<String> rawOmits;
 
         private final EvaluationService service = mock(EvaluationService.class, invocation -> {
             assertThat(invocation.getMethod().getName()).isEqualTo("evaluateNow");
@@ -888,6 +933,9 @@ class AuroraDuskRefreshCycleTest {
             if (fault != null) {
                 return new EvaluationResult.Errored("overloaded_error", "busy");
             }
+            if (rawOmits != null) {
+                return readRawReply(task);
+            }
             List<LocationEntity> sent = task.viableLocations();
             List<AuroraForecastScore> scores = new ArrayList<>();
             for (int i = 0; i < sent.size(); i++) {
@@ -906,6 +954,21 @@ class AuroraDuskRefreshCycleTest {
                 }
             }
             return new EvaluationResult.Scored(scores);
+        }
+
+        private EvaluationResult readRawReply(EvaluationTask.Aurora task) {
+            String raw = task.viableLocations().stream()
+                    .filter(place -> !rawOmits.contains(place.getName()))
+                    .map(place -> "{\"name\":\"" + place.getName() + "\",\"stars\":4,\"summary\":\"Raw "
+                            + place.getName() + "\"}")
+                    .collect(Collectors.joining(",", "[", "]"));
+            ClaudeAuroraInterpreter parser = new ClaudeAuroraInterpreter(mock(AnthropicApiClient.class),
+                    new tools.jackson.databind.ObjectMapper(), mock(ModelSelectionService.class),
+                    mock(LunarCalculator.class));
+            AuroraResultHandler handler = new AuroraResultHandler(parser, mock(AuroraStateCache.class),
+                    sky, locationRepository, new AuroraProperties(), mock(JobRunService.class), NIGHTS, clock);
+            return handler.handleSyncResult(task, ClaudeSyncOutcome.success(
+                    raw, TokenUsage.EMPTY, EvaluationModel.HAIKU, 1), null);
         }
     }
 
