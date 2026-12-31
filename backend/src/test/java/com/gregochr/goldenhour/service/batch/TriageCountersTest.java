@@ -11,16 +11,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TriageCountersTest {
 
     @Test
-    void totalIncluded_sumsTheFourLanesAndLeavesForcedOut() {
+    void totalIncluded_sumsTheThreeLanesAndLeavesForcedOut() {
         TriageCounters counters = new TriageCounters();
         counters.includedNear = 3;
         counters.includedFar = 2;
-        counters.includedBluebell = 4;
         counters.includedWoodland = 5;
         counters.includedForced = 100;
         counters.skippedTriage = 7;
 
-        assertThat(counters.totalIncluded()).isEqualTo(14);
+        assertThat(counters.totalIncluded()).isEqualTo(10);
     }
 
     @Test

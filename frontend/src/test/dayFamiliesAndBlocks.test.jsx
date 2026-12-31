@@ -133,7 +133,7 @@ describe('the night apart', () => {
 });
 
 describe('at most three, then "+N more"', () => {
-  const five = ['DUST', 'INVERSION', 'EQUINOX', 'BLUEBELL', 'MIST'].map((t) => topic(t, SUN, 'SUNSET'));
+  const five = ['DUST', 'INVERSION', 'EQUINOX', 'CLEARANCE', 'MIST'].map((t) => topic(t, SUN, 'SUNSET'));
 
   it('shows three in served order and a button naming its day, which opens the rest in place', () => {
     render(<Harness hotTopics={five} />);
@@ -144,7 +144,7 @@ describe('at most three, then "+N more"', () => {
     expect(button).toHaveAttribute('aria-controls', screen.getByTestId('wf-glance-lanes').id);
     button.focus();
     fireEvent.click(button);
-    expect(types()).toEqual(['DUST', 'INVERSION', 'EQUINOX', 'BLUEBELL', 'MIST']);
+    expect(types()).toEqual(['DUST', 'INVERSION', 'EQUINOX', 'CLEARANCE', 'MIST']);
     expect(button).toHaveAccessibleName('Show fewer, Also tomorrow');
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(button).toHaveFocus();

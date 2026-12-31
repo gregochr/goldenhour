@@ -119,8 +119,6 @@ class BatchShareKeysTest {
                 "SUNRISE", TIME, "m", 1, SETTINGS, "p", msg))).isEmpty();
         assertThat(BatchShareKeys.keysFor(new Input(PromptKind.WOODLAND, false, 1L, "Bamburgh",
                 DATE, "SUNRISE", TIME, "m", 1, SETTINGS, "p", msg))).isEmpty();
-        assertThat(BatchShareKeys.keysFor(new Input(PromptKind.BLUEBELL, false, 1L, "Bamburgh",
-                DATE, "SUNRISE", TIME, "m", 1, SETTINGS, "p", msg))).isEmpty();
     }
 
     @Test

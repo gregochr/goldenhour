@@ -74,7 +74,7 @@ public class HotTopicSimulationService {
     /**
      * Activates or deactivates an individual topic type.
      *
-     * @param type   topic type identifier, e.g. "BLUEBELL"
+     * @param type   topic type identifier, e.g. "DUST"
      * @param active {@code true} to activate; {@code false} to deactivate
      */
     public void setTypeActive(String type, boolean active) {
@@ -341,15 +341,6 @@ public class HotTopicSimulationService {
                     4, null,
                     List.of("Northumberland", "The North Yorkshire Coast"), 0,
                     null, LUNAR_ECLIPSE_SIM_ENRICHMENT),
-            new SimulationTemplate(
-                    TopicType.BLUEBELL, "Bluebell conditions",
-                    "Misty and still — perfect morning conditions",
-                    "Bluebell season runs mid-April to mid-May. We score mist, wind, light and"
-                            + " recent rain to find the best mornings for woodland and"
-                            + " open-fell bluebell photography.",
-                    1, "BLUEBELL",
-                    List.of("Northumberland", "The Lake District"), 1,
-                    null),
             new SimulationTemplate(
                     TopicType.KING_TIDE, "King tide",
                     "Rare extreme tidal range — exceptional coastal foreground",

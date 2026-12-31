@@ -122,13 +122,6 @@ class AtmosphericDataCoastalMistTest {
     }
 
     @Test
-    @DisplayName("withBluebellConditionScore carries the coastal mist carrier and leaves every other field alone")
-    void withBluebellConditionScore() throws Exception {
-        assertChangesOnly(d -> d.withBluebellConditionScore(mock(BluebellConditionScore.class)),
-                "bluebellConditionScore");
-    }
-
-    @Test
     @DisplayName("withStability carries the coastal mist carrier and leaves every other field alone")
     void withStability() throws Exception {
         assertChangesOnly(d -> d.withStability(ForecastStability.SETTLED, "calm"), "stability", "stabilityReason");
@@ -165,12 +158,12 @@ class AtmosphericDataCoastalMistTest {
     @DisplayName("the constructors at today's arities (20, 22 and 23 arguments) read the carrier as absent")
     void olderConstructorsHaveNoCarrier() {
         AtmosphericData twentyThree = new AtmosphericData("x", null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, 5.0, MistPotential.POSSIBLE,
+                null, null, null, null, null, null, null, null, null, null, 5.0, MistPotential.POSSIBLE,
                 InversionV2Result.ofProfile(null));
         AtmosphericData twentyTwo = new AtmosphericData("x", null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, 5.0, MistPotential.POSSIBLE);
+                null, null, null, null, null, null, null, null, null, 5.0, MistPotential.POSSIBLE);
         AtmosphericData twenty = new AtmosphericData("x", null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
 
         assertThat(twentyThree.coastalMist()).isNull();
         assertThat(twentyThree.inversionV2()).isNotNull();

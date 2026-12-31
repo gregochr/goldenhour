@@ -3,7 +3,6 @@ package com.gregochr.goldenhour.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.CachedEvaluationEntity;
 import com.gregochr.goldenhour.entity.EvaluationDeltaLogEntity;
 import com.gregochr.goldenhour.entity.ForecastStability;
@@ -55,41 +54,27 @@ import java.util.concurrent.atomic.AtomicReference;
  * replace prior entries on the same key.
  *
  * <p>⚠️ <b>Round 12: every write compares SUBMISSION order, never ARRIVAL order.</b> {@link
- * #mergeFromBatch}, {@link #mergeWoodlandFromBatch} and {@link #recombineBluebell} (via {@link
- * #mergeBluebellFromBatch}) each look up the currently-stored result for the incoming location
- * before writing, and reject the incoming result as STALE — writing or combining nothing — when
+ * #mergeFromBatch} and {@link #mergeWoodlandFromBatch} each look up the currently-stored result for
+ * the incoming location before writing, and reject the incoming result as STALE — writing nothing — when
  * its {@link BriefingEvaluationResult#submittedAt} is strictly before the stored result's. This
  * closes a class of bug a round-10/11 review found one instance of and asked whether it was
  * general: {@code BatchPollingService} polls every still-{@code SUBMITTED} batch independently,
  * and the Anthropic Batch API allows up to 24h, so a batch can outlive its pipeline's internal
  * safety timeout and complete AFTER a newer cycle's batch for the same slot already wrote it —
  * arrival order (which {@code evaluatedAt} records) is then the OPPOSITE of evaluation order, and
- * the older, delayed result would otherwise silently overwrite (or, for an OPEN_FELL pair, wrongly
- * combine with) the newer one. The {@code forced} exemption mark was the first casualty found, but
+ * the older, delayed result would otherwise silently overwrite the newer one. The {@code forced}
+ * exemption mark was the first casualty found, but
  * the RATING itself — the verdict, the pick, the whole served figure — was equally exposed; fixing
  * the general rule protects both, and {@link BriefingEvaluationResult#forced} needs no write-order
  * reasoning of its own any more (see its own field javadoc).
  *
- * <p><b>The staleness rule, once, used by all three:</b> {@code null} on either side (an unknown
+ * <p><b>The staleness rule, once, used by both:</b> {@code null} on either side (an unknown
  * submission instant — every legacy row written before this field existed, or a result built
  * through a context with none to report) is never stale, matching this codebase's "unknown is
  * safe" convention elsewhere; only a submission instant strictly BEFORE the stored one is
  * rejected. A rejected write changes nothing — the stored result stands, logged once at INFO with
  * the slot and both instants — never throws, since a stale arrival is an ordinary, expected race,
  * not a failure.
- *
- * <p><b>OPEN_FELL recombination additionally requires the SAME cycle, not merely "not stale."</b>
- * {@link #recombineBluebell} only averages a bluebell result onto a prior sky entry when the two
- * share an EQUAL {@code submittedAt} — sky and bluebell are submitted as separate Anthropic
- * batches ({@code ScheduledBatchEvaluationService.submitBuckets} calls {@code
- * BatchSubmissionService.submit} once per lane), so their own {@code
- * ForecastBatchEntity.submittedAt} values almost never coincide even within one cycle. The equality
- * holds anyway because {@code BatchResultProcessor} stamps every batch result with its
- * orchestrated cycle's shared {@code PipelineRunEntity.triggerTime} rather than the individual
- * batch's own timestamp — see {@code BriefingEvaluationResult#submittedAt}'s javadoc. A bluebell
- * result that is newer than the stored sky entry but from a DIFFERENT cycle is not stale (it is
- * written) but is not combined either — it stands alone, exactly the existing "sky hasn't arrived
- * yet this cycle" race the class already tolerated, until its own cycle's sky result also lands.
  *
  * <p>⚠️ <b>"Gap 1": a result can also be superseded by a DECISION with no competing result at
  * all.</b> Round 12's staleness rule only ever compares an incoming result against whatever is
@@ -101,8 +86,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * (chronologically stale) rating straight into the cache — restoring the arrival-order bug for
  * exactly the case the pre-existing serve-time stability-skip retraction (see
  * {@code EvaluationViewService}) was built for, and reaching the {@code forecast_score} table too.
- * {@link #supersededByLaterRun} is the fix: before {@link #mergeFromBatch},
- * {@link #mergeWoodlandFromBatch} or {@link #mergeBluebellFromBatch} write or combine a location,
+ * {@link #supersededByLaterRun} is the fix: before {@link #mergeFromBatch} or
+ * {@link #mergeWoodlandFromBatch} writes a location,
  * they check whether a later pipeline run has already recorded a POSITIVE DECISION AGAINST that
  * exact slot — see {@link SupersedingDispositionService}'s class javadoc for the full rule, its
  * explicit two-value disposition allow-list, and the query-cost breakdown. This does not touch the
@@ -452,95 +437,10 @@ public class BriefingEvaluationService {
     }
 
     /**
-     * Merges bluebell mini-batch results into the region cache entry, recombining the rating with
-     * a prior sky result where the location's own exposure calls for it (the OPEN_FELL merge-join,
-     * Pass 3 C3b).
-     *
-     * <p>For each incoming bluebell result, the location's own {@code bluebellExposure} — not the
-     * shape of the prior cache entry — decides which shape applies:
-     * <ul>
-     *   <li><b>OPEN_FELL (or unset)</b> — when a prior sky-scored entry exists (non-null
-     *       {@code fierySkyPotential}): the served rating becomes
-     *       {@code round(avg(sky rating, bluebell rating))}, keeping the sky narrative
-     *       (fiery/golden potentials, summary, headline) so the card still reads as a sky
-     *       forecast with the bluebell display folded into the star rating. The SKY and BLUEBELL
-     *       component rows in {@code forecast_score} remain the separate audit trail.</li>
-     *   <li><b>WOODLAND</b> — the bluebell result always stands alone as the served entry, even
-     *       if a prior sky-scored entry happens to be sitting in the cache (a stale pre-season
-     *       write, or a force-submit run that skipped the {@code hasColourTypes()} gate). Averaging
-     *       a WOODLAND rating with any sky score is the wrong axis — see
-     *       {@code RatingCombiner.selectRatingPeers}, the authoritative rule this mirrors.</li>
-     * </ul>
-     *
-     * <p>Bluebell exposure by design has only two values and no location reaches this merge
-     * without being a bluebell location, but a caller can only supply what it resolved; a location
-     * missing from {@code exposureByLocation} (or carrying a {@code null} exposure) is treated as
-     * not-WOODLAND, matching {@code RatingCombiner}'s own default (only an explicit WOODLAND
-     * exposure withholds the sky peer).
-     *
-     * <p><b>Ordering.</b> The recombination reads the sky entry from the prior cache, so it is
-     * correct when the sky batch's write precedes the bluebell merge — the common case, since the
-     * near-term sky and bluebell buckets are submitted together. If the bluebell mini-batch
-     * happens to complete first, an OPEN_FELL location merges as woodland (bluebell-alone) for
-     * that cycle and the sky write then overlays its own rating; the next cycle reconciles. The
-     * {@code forecast_score} component rows are unaffected by this ordering — they are the
-     * authoritative record. A fully order-independent join (post-wait reconciliation) is a future
-     * refinement; it is not needed before the in-season validation because the feature ships
-     * dormant.
-     *
-     * @param cacheKey            the cache key in the format "regionName|date|targetType"
-     * @param bluebellResults     the bluebell results to merge (each with a null fiery/golden)
-     * @param exposureByLocation  each incoming result's location name mapped to its
-     *                            {@code LocationEntity.getBluebellExposure()}, resolved by the
-     *                            caller from the same {@code LocationEntity} the batch response
-     *                            was parsed against
-     */
-    public void mergeBluebellFromBatch(String cacheKey,
-            List<BriefingEvaluationResult> bluebellResults,
-            Map<String, BluebellExposure> exposureByLocation) {
-        CachedEvaluation prior = cache.get(cacheKey);
-        ConcurrentHashMap<String, BriefingEvaluationResult> merged = new ConcurrentHashMap<>();
-        if (prior != null) {
-            merged.putAll(prior.results());
-        } else {
-            merged.putAll(loadResultsFromDb(cacheKey));
-        }
-        Instant now = Instant.now();
-        CacheKeyFactory.CacheKey parsedKey = CacheKeyFactory.parse(cacheKey);
-        Set<String> superseded = supersededByLaterRun(
-                bluebellResults, parsedKey.date(), parsedKey.targetType());
-        for (BriefingEvaluationResult bluebell : bluebellResults) {
-            if (superseded.contains(bluebell.locationName())) {
-                logSupersededRejection(cacheKey, bluebell);
-                continue;
-            }
-            BriefingEvaluationResult existing = merged.get(bluebell.locationName());
-            BluebellExposure exposure = exposureByLocation.get(bluebell.locationName());
-            BriefingEvaluationResult combined = recombineBluebell(existing, bluebell, exposure);
-            // ⚠️ Stamp only what this write actually produced. An OPEN_FELL recombination returns
-            // the PRIOR sky entry's prose, potentials and headline with only the rating blended, so
-            // it carries that entry's write time out of `recombineBluebell` and must keep it. The
-            // gate in `EvaluationViewService.cacheWriteTime` reads this field to decide whether a
-            // newer stand-down supersedes the entry, so stamping hours-old sky narrative "now"
-            // would shield it from a triage written in between — the ratchet, one door over. Only
-            // the WOODLAND case, where the bluebell result stands alone, is genuinely new here.
-            merged.put(bluebell.locationName(),
-                    combined.evaluatedAt() != null ? combined : combined.withEvaluatedAt(now));
-        }
-        cache.put(cacheKey, new CachedEvaluation(merged, now));
-        persistToDb(cacheKey, merged, "BATCH");
-    }
-
-    /**
      * Merges woodland mini-batch results into the region cache entry.
      *
-     * <p>A plain overlay, deliberately NOT the bluebell recombination. {@code recombineBluebell}
-     * averages the incoming rating into a prior sky entry whenever one carries a
-     * {@code fierySkyPotential}, and returns that sky entry's summary, headline and 0-100
-     * potentials. For a canopy site that is doubly wrong: it would average a woodland rating with
-     * a sky rating for a location with no sky in the frame, and throw the woodland prose away in
-     * favour of sky narrative. A prior sky entry for a canopy site should not exist, but the
-     * force-submit path does not filter on {@code hasColourTypes()}, so it can.
+     * <p>A plain overlay: the woodland batch holds only a region's canopy sites, so replacing the
+     * entry would drop its sky locations, and a canopy site has no sky result to combine with.
      *
      * @param cacheKey         region cache key
      * @param woodlandResults  the canopy locations for that key
@@ -572,101 +472,6 @@ public class BriefingEvaluationService {
         }
         cache.put(cacheKey, new CachedEvaluation(merged, now));
         persistToDb(cacheKey, merged, "BATCH");
-    }
-
-    /**
-     * Recombines a bluebell result with a prior cache entry: averages the rating onto the sky
-     * narrative when the location's own {@code bluebellExposure} is not WOODLAND, a prior
-     * sky-scored entry exists, AND the two belong to the SAME cycle (round 12); otherwise returns
-     * the bluebell result unchanged (WOODLAND, no prior sky entry, or a cycle mismatch) — or,
-     * ahead of any of that, rejects the incoming bluebell outright as stale and returns the stored
-     * entry untouched. Package-private for direct unit testing.
-     *
-     * <p>{@code exposure} is the location's actual {@code BluebellExposure} — never inferred from
-     * whether the prior cache entry looks sky-scored. Inferring it from {@code existing} alone
-     * would average a stale, months-old pre-season sky entry into a WOODLAND-exposure location's
-     * rating the moment bluebell season starts, for any bluebell site that also carries a
-     * sky-eligible {@code LocationType} (so it is not {@code isWoodlandOnly()} and therefore still
-     * gets sky-scored off-season) — the same "averaged across the wrong axis" defect class as the
-     * OPEN_FELL tide double-count this mirrors. {@code null} (unresolved or unset exposure) is
-     * treated as not-WOODLAND, matching {@code RatingCombiner.selectRatingPeers}'s own default.
-     *
-     * <p>⚠️ <b>Round 12, two gates in order — see the class javadoc for the full rule:</b>
-     * <ol>
-     *   <li>{@link #isStale}: if the incoming {@code bluebell} result is from an older submission
-     *       than whatever is already stored for this location — sky, bluebell, or woodland alike —
-     *       it is rejected outright, combined or not, and the stored result stands unchanged. This
-     *       is the general per-location staleness rule every {@code cached_evaluation} write makes,
-     *       and it alone resolves both cross-cycle cases a review named: a forced bluebell
-     *       submitted before a since-arrived ordinary sky result is rejected (the sky stands alone,
-     *       unforced), and an ordinary bluebell submitted before a since-arrived forced sky result
-     *       is equally rejected (the forced sky stands alone, still exempt).</li>
-     *   <li>Not stale, but is it the SAME cycle as {@code existing}? Combination additionally
-     *       requires an EQUAL {@code submittedAt} — not merely "not older." A bluebell that is
-     *       genuinely newer than a stored sky entry but from a DIFFERENT cycle is written (it is
-     *       not stale) but stands ALONE rather than being averaged in, exactly the pre-existing
-     *       "sky has not arrived yet this cycle" race this class already tolerated — the next
-     *       cycle's own sky result, once it lands, recombines normally.</li>
-     * </ol>
-     *
-     * @param existing the result currently stored for this location, or {@code null}
-     * @param bluebell the incoming bluebell result
-     * @param exposure the location's actual {@code BluebellExposure}
-     * @return the stored result unchanged (stale rejection), the bluebell result unchanged
-     *         (WOODLAND, no sky peer, or a cycle mismatch), or the averaged combination
-     */
-    BriefingEvaluationResult recombineBluebell(BriefingEvaluationResult existing,
-            BriefingEvaluationResult bluebell, BluebellExposure exposure) {
-        if (isStale(bluebell, existing)) {
-            logStaleRejection("<bluebell recombination>", bluebell, existing);
-            return existing;
-        }
-        // A same-cycle pair's submittedAt values are EQUAL by construction (both are stamped from
-        // the one orchestrated cycle's shared PipelineRunEntity.triggerTime — see the class
-        // javadoc), even though sky and bluebell travel in separate Anthropic batches. Either side
-        // unknown (a legacy row, or a context with no submission instant) is treated as "no
-        // mismatch established" — the pre-round-12 behaviour — rather than refusing combination on
-        // an absence of evidence.
-        boolean cycleMismatch = existing != null
-                && existing.submittedAt() != null && bluebell.submittedAt() != null
-                && !existing.submittedAt().equals(bluebell.submittedAt());
-        boolean averageWithSky = existing != null && existing.fierySkyPotential() != null
-                && existing.rating() != null && bluebell.rating() != null
-                && exposure != BluebellExposure.WOODLAND
-                && !cycleMismatch;
-        if (!averageWithSky) {
-            return bluebell;
-        }
-        int averaged = Math.round((existing.rating() + bluebell.rating()) / 2.0f);
-        BriefingEvaluationResult combined = new BriefingEvaluationResult(
-                existing.locationName(), averaged,
-                existing.fierySkyPotential(), existing.goldenHourPotential(),
-                existing.summary(), existing.triageReason(), existing.triageMessage(),
-                // The composite is no fresher than its oldest load-bearing component, and every
-                // component except the rating comes from the prior sky entry. See the caller.
-                existing.headline(), existing.evaluatedAt(),
-                // ⚠️ NOT existing.skyRating(). This blend's own `averaged` is
-                // avg(existing.rating(), bluebell.rating()) = avg(avg(SKY,TIDE), avg(TIDE,BLUEBELL))
-                // for a coastal OPEN_FELL site — TIDE is a peer of both terms it averages
-                // (buildBluebellResult's combine call still carries the tide context), so it enters
-                // the composite twice while SKY and BLUEBELL each enter once. `existing.skyRating()`
-                // is a true figure about `existing` alone, but forwarding it here would put a
-                // "sky N★" clause beside a star that is no longer a simple sky+tide average — a
-                // reader could read a bluebell-driven gap as tide's doing. Null until the
-                // double-tide-weighting itself is fixed (a `buildBluebellResult` change, out of
-                // scope for the tide gate lift): skyRating stays undefined for a composite whose
-                // own arithmetic it can no longer explain, which is the same "unknown, not wrong"
-                // convention the field already uses for a pre-field cache row.
-                null);
-        // Round 10 (P1-A), corrected in round 12: the 10-arg constructor above defaults
-        // forced=false unconditionally. Since this branch is only ever reached for a CONFIRMED
-        // same-cycle pair (the cycleMismatch guard above), the combined result is simply forced
-        // when EITHER source is — a plain OR of both, not "read one side alone"; see
-        // BriefingEvaluationResult#withForcedFromCombination's own javadoc for why the earlier
-        // single-argument shape was wrong in general even though it agreed with this OR in
-        // every case production could actually produce.
-        return combined.withForcedFromCombination(existing, bluebell)
-                .withSubmittedAtFromCombination(existing, bluebell);
     }
 
     /**

@@ -15,7 +15,7 @@ import java.time.Instant;
  * <p><b>On {@code evaluatedAt}.</b> It is the per-location counterpart to
  * {@code CachedEvaluation.evaluatedAt}, which is per <em>cache key</em> (region|date|event) and is
  * reset by any write to that region. A region's slots routinely span several batches — inland and
- * coastal are split per-location, and bluebell and woodland are their own buckets — so the
+ * coastal are split per-location, and woodland is its own bucket — so the
  * region-level stamp records when the region was last touched, not when this location was last
  * scored. Anything reasoning about how stale a single location's rating is, notably
  * {@code evaluation_delta_log.age_hours}, needs this field rather than that one. It is null for
@@ -35,8 +35,7 @@ import java.time.Instant;
  * @param skyRating           the sky visitor's own 1-5 component score, with no tide (or other
  *                            foreground) contribution averaged in — see {@code
  *                            BriefingSlot#skyRating} for why. Null for triage/failure, for a
- *                            woodland or WOODLAND-exposure bluebell result (no sky component
- *                            exists to carry — the combiner's rating peers were BLUEBELL alone),
+ *                            woodland result (no sky component exists to carry),
  *                            and for rows persisted before this field existed. Added with the
  *                            tide gate lift (2026-09-18, {@code
  *                            docs/engineering/tide-window-plan.md} §6 Q1)
@@ -382,58 +381,5 @@ public record BriefingEvaluationResult(
         return new BriefingEvaluationResult(locationName, rating, fierySkyPotential,
                 goldenHourPotential, summary, triageReason, triageMessage, headline, evaluatedAt,
                 skyRating, retracted, forced, instant);
-    }
-
-    /**
-     * Returns a copy of this result carrying the forced mark a same-cycle REBUILD-OR-COMBINE site
-     * must apply when it folds two evaluations together — the single combination rule referenced
-     * by every such site (round 10, P1-A; corrected and simplified in round 12). Call it on the
-     * freshly-built combined result, passing BOTH sources that were combined.
-     *
-     * <p><b>The rule: the combined result of a same-cycle pair is forced if EITHER half is
-     * forced</b> — a genuine, commutative OR of {@code a.forced()} and {@code b.forced()}, in
-     * either order. Round 10's first cut took a single "newly-arrived" argument and read only
-     * that side's flag, reasoning that a same-cycle OPEN_FELL pair's two tasks always carry an
-     * IDENTICAL {@code forced} flag by construction ({@code ForecastTaskCollector} submits both
-     * from the SAME loop iteration reading the SAME local variable) — true in production, but not
-     * a guarantee the method itself enforced; a synthetic same-cycle pair with the two flags
-     * genuinely differing exposed exactly that gap (a round-12 test caught it). Round 12 also
-     * removed the reason the old shape existed at all: {@code
-     * BriefingEvaluationService.recombineBluebell} now only ever reaches this method for a pair
-     * confirmed, by {@link #submittedAt}, to belong to the SAME cycle — a cross-cycle pair is
-     * rejected as stale, or stands alone unmixed, before combination is even considered (see that
-     * method's own javadoc) — so there is no arrival-order question left for this method to reason
-     * about, and a plain two-argument OR is both simpler and strictly safer.
-     *
-     * @param a one source of the combination (e.g. the prior stored result)
-     * @param b the other source of the combination (e.g. the newly-arrived result)
-     * @return a copy of this result forced if either {@code a} or {@code b} is, or this result
-     *         unchanged when it carries no rating (mirrors {@link #withForced})
-     */
-    public BriefingEvaluationResult withForcedFromCombination(BriefingEvaluationResult a,
-            BriefingEvaluationResult b) {
-        boolean either = (a != null && a.forced()) || (b != null && b.forced());
-        return withForced(either);
-    }
-
-    /**
-     * Returns a copy of this result carrying the submission instant a same-cycle REBUILD-OR-COMBINE
-     * site must apply, mirroring {@link #withForcedFromCombination} exactly (round 12). Within the
-     * one case that ever reaches this — a confirmed same-cycle pair — {@code a} and {@code b}'s own
-     * {@link #submittedAt} are equal whenever both are known, so which one is read makes no
-     * difference; {@code b} (conventionally the newly-arrived side) is preferred, falling back to
-     * {@code a} so a combination with one leg's instant unknown still stamps the other's, rather
-     * than silently reverting to {@code null}.
-     *
-     * @param a one source of the combination (e.g. the prior stored result)
-     * @param b the other source of the combination (e.g. the newly-arrived result), preferred when
-     *          both carry a known instant
-     * @return a copy of this result carrying the resolved submission instant
-     */
-    public BriefingEvaluationResult withSubmittedAtFromCombination(BriefingEvaluationResult a,
-            BriefingEvaluationResult b) {
-        Instant chosen = b != null && b.submittedAt() != null
-                ? b.submittedAt() : (a != null ? a.submittedAt() : null);
-        return withSubmittedAt(chosen);
     }
 }

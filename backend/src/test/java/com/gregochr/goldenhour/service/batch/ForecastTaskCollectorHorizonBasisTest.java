@@ -149,8 +149,7 @@ class ForecastTaskCollectorHorizonBasisTest {
                 forecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
-                MIN_PREFETCH_RATIO, 0, BST_PRE_MIDNIGHT,
-                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache(),
+                MIN_PREFETCH_RATIO, 0, BST_PRE_MIDNIGHT, new com.gregochr.goldenhour.service.RecentForecastCache(),
                 new com.gregochr.goldenhour.service.RecentCloudCache(),
                 new com.gregochr.goldenhour.service.RecentAirQualityCache(BST_PRE_MIDNIGHT,
                         org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));

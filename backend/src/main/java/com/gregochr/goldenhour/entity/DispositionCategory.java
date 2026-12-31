@@ -48,9 +48,9 @@ public enum DispositionCategory {
     /**
      * Structurally ineligible for the prompt this lane submits — not a triage rejection.
      *
-     * <p>Today this is a canopy site out of bluebell season: it passes triage perfectly well, but
-     * the sky prompt cannot say anything true about a location with no sky, and the woodland
-     * prompt does not exist yet. Distinct from {@link #SKIPPED_TRIAGED}, which means the weather
+     * <p>A canopy site in a lane with no woodland prompt passes triage perfectly well, but the
+     * sky prompt cannot say anything true about a location with no sky. Distinct from {@link #SKIPPED_TRIAGED}, which
+     * means the weather
      * was judged and found wanting — conflating them would report slots as triaged that were
      * never triaged at all.
      */
@@ -123,7 +123,7 @@ public enum DispositionCategory {
      * {@code FORCE_EVALUATED} to this value after submission, for every candidate
      * whose task(s) landed only in bucket(s) that failed to submit — see that
      * method's own javadoc for the rule covering a candidate whose tasks span two
-     * buckets (an OPEN_FELL sky+bluebell pair) where only one of the two fails.
+     * buckets (two requests for one slot) where only one of the two fails.
      *
      * <p>Born from the 2026-09-29 incident (pipeline run 249): all three forecast
      * batch submissions failed with HTTP 500, but every one of their 510

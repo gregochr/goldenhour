@@ -107,9 +107,9 @@ class CycleLocationOutcomeResolverTest {
                 succeeded ? null : "errored");
     }
 
-    private static BatchCallOutcome bluebell(long locationId, boolean succeeded) {
+    private static BatchCallOutcome retiredBluebell(long locationId, boolean succeeded) {
         return new BatchCallOutcome(
-                CustomIdFactory.forBluebell(locationId, DATE, TargetType.SUNRISE), succeeded,
+                "bb-" + locationId + "-" + DATE + "-SUNRISE", succeeded,
                 succeeded ? null : "errored");
     }
 
@@ -207,16 +207,15 @@ class CycleLocationOutcomeResolverTest {
     }
 
     @Test
-    @DisplayName("an open-fell place whose bluebell request failed but whose sky request "
-            + "succeeded keeps both facts per lane, and got through")
-    void failedBluebellButScoredSky_keepsPerLaneFacts() {
+    @DisplayName("an old bb- result belongs to no lane, so only the sky result counts")
+    void retiredBluebellResult_countsTowardsNoLane() {
         firstBatchWith(List.of(disposition(8L, "EVALUATED")),
-                List.of(bluebell(8L, false), sky(8L, true)));
+                List.of(retiredBluebell(8L, false), sky(8L, true)));
 
         CyclePlaceEvidence evidence = resolver().resolve(RUN_ID).get(8L);
 
         assertThat(evidence.succeededLanes()).isEqualTo(Set.of(Lane.SKY));
-        assertThat(evidence.failedLanes()).isEqualTo(Set.of(Lane.BLUEBELL));
+        assertThat(evidence.failedLanes()).isEmpty();
         assertThat(evidence.gotThrough()).isTrue();
         assertThat(evidence.failed()).isFalse();
     }
@@ -283,14 +282,14 @@ class CycleLocationOutcomeResolverTest {
                         CustomIdFactory.forWoodland(41L, DATE, TargetType.SUNRISE, true),
                         false, "errored"),
                 new BatchCallOutcome(
-                        CustomIdFactory.forBluebell(42L, DATE, TargetType.SUNRISE, true),
+                        "bb-42-" + DATE + "-SUNRISE-f",
                         true, null)));
 
         Map<Long, CyclePlaceEvidence> evidence = resolver().resolve(RUN_ID);
 
         assertThat(evidence.get(40L)).isEqualTo(CyclePlaceEvidenceFixtures.scoredIn(Lane.SKY));
         assertThat(evidence.get(41L)).isEqualTo(CyclePlaceEvidenceFixtures.failedIn(Lane.WOODLAND));
-        assertThat(evidence.get(42L)).isEqualTo(CyclePlaceEvidenceFixtures.scoredIn(Lane.BLUEBELL));
+        assertThat(evidence).doesNotContainKey(42L);
     }
 
     @Test
@@ -349,7 +348,7 @@ class CycleLocationOutcomeResolverTest {
 
     // ---- success evidence that does not depend on the audit rows ----
 
-    private static final java.util.Set<Long> LANE_TYPE_IDS = java.util.Set.of(1L, 2L, 3L, 5L, 7L);
+    private static final java.util.Set<Long> LANE_TYPE_IDS = java.util.Set.of(1L, 2L, 3L, 7L);
 
     private void scoredRows(CycleScoredComponent... rows) {
         when(forecastScoreRepository.findScoredComponentsByPipelineRun(RUN_ID, LANE_TYPE_IDS))
@@ -465,7 +464,7 @@ class CycleLocationOutcomeResolverTest {
 
     @Test
     @DisplayName("forecast_score products map to lanes: SKY, FIERY_SKY and GOLDEN_HOUR are sky, "
-            + "BLUEBELL is bluebell, WOODLAND is woodland; TIDAL and INVERSION name no lane")
+            + "WOODLAND is woodland; retired BLUEBELL, TIDAL and INVERSION name no lane")
     void forecastScoreProducts_mapToLanes() {
         cycleWithBatches(batch(BATCH_ID, BatchType.FORECAST, null));
         when(apiCallLogRepository.findBatchCallOutcomes(List.of(BATCH_ID))).thenReturn(List.of());
@@ -479,9 +478,8 @@ class CycleLocationOutcomeResolverTest {
         assertThat(evidence.get(1L)).isEqualTo(CyclePlaceEvidenceFixtures.scoredIn(Lane.SKY));
         assertThat(evidence.get(2L)).isEqualTo(CyclePlaceEvidenceFixtures.scoredIn(Lane.SKY));
         assertThat(evidence.get(3L)).isEqualTo(CyclePlaceEvidenceFixtures.scoredIn(Lane.SKY));
-        assertThat(evidence.get(4L)).isEqualTo(CyclePlaceEvidenceFixtures.scoredIn(Lane.BLUEBELL));
         assertThat(evidence.get(5L)).isEqualTo(CyclePlaceEvidenceFixtures.scoredIn(Lane.WOODLAND));
-        assertThat(evidence).doesNotContainKeys(6L, 7L);
+        assertThat(evidence).doesNotContainKeys(4L, 6L, 7L);
     }
 
     @Test
@@ -611,12 +609,12 @@ class CycleLocationOutcomeResolverTest {
             + "and a place that only failed is emptied")
     void incompleteCycle_onlyFailedPlacesAreEmptied() {
         cycleWithOneUnloggedBatch(List.of(),
-                List.of(sky(1L, true), bluebell(1L, false), woodland(2L, false)));
+                List.of(sky(1L, true), woodland(1L, false), woodland(2L, false)));
 
         Map<Long, CyclePlaceEvidence> evidence = resolver().resolve(RUN_ID);
 
         assertThat(evidence.get(1L).succeededLanes()).isEqualTo(Set.of(Lane.SKY));
-        assertThat(evidence.get(1L).failedLanes()).isEqualTo(Set.of(Lane.BLUEBELL));
+        assertThat(evidence.get(1L).failedLanes()).isEqualTo(Set.of(Lane.WOODLAND));
         assertThat(evidence.get(2L)).isEqualTo(CyclePlaceEvidence.nothing());
     }
 

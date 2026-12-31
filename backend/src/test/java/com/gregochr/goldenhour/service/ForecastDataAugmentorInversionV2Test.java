@@ -12,7 +12,6 @@ import com.gregochr.goldenhour.model.InversionClearance;
 import com.gregochr.goldenhour.model.InversionProfile;
 import com.gregochr.goldenhour.model.InversionRegime;
 import com.gregochr.goldenhour.model.InversionV2Result;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.service.InversionV2TestSupport.H;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,7 +20,6 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.math.BigDecimal;
-import java.time.MonthDay;
 
 import static com.gregochr.goldenhour.service.InversionV2TestSupport.EVENT;
 import static com.gregochr.goldenhour.service.InversionV2TestSupport.profile;
@@ -51,9 +49,7 @@ class ForecastDataAugmentorInversionV2Test {
         properties = new InversionProperties();
         augmentor = new ForecastDataAugmentor(mock(OpenMeteoService.class), mock(SolarService.class),
                 mock(TideService.class), mock(TideFactDeriver.class),
-                mock(WeatherAugmentedTideService.class), mock(SurgeCalibrationLogger.class),
-                mock(BluebellConditionService.class),
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"), properties);
+                mock(WeatherAugmentedTideService.class), mock(SurgeCalibrationLogger.class), properties);
         logs = new ListAppender<>();
         logs.start();
         augmentorLogger = (Logger) LoggerFactory.getLogger(ForecastDataAugmentor.class);

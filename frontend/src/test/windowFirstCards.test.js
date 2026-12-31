@@ -803,7 +803,7 @@ describe('badgeChannel', () => {
   it('gives an unrecognised type the neutral badge rather than the nearest colour', () => {
     // A badge's colour names its channel, so a wrong colour is a wrong claim. New topic types are
     // additive and fail quietly rather than being forced into a channel they do not belong to.
-    expect(badgeChannel('BLUEBELL')).toBe('plain');
+    expect(badgeChannel('EQUINOX')).toBe('plain');
     expect(badgeChannel('INVERSION')).toBe('plain');
   });
 

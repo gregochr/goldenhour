@@ -49,7 +49,6 @@ class HotTopicInputsTest {
         AtomicInteger coastal = new AtomicInteger();
         AtomicInteger enabled = new AtomicInteger();
         AtomicInteger darkSky = new AtomicInteger();
-        AtomicInteger bluebell = new AtomicInteger();
         HotTopicInputs inputs = HotTopicInputs.ofRosters(
                 () -> {
                     coastal.incrementAndGet();
@@ -62,10 +61,6 @@ class HotTopicInputsTest {
                 () -> {
                     darkSky.incrementAndGet();
                     return List.of(location("d"));
-                },
-                () -> {
-                    bluebell.incrementAndGet();
-                    return List.of(location("b"));
                 });
 
         assertThat(coastal).hasValue(0);
@@ -73,15 +68,12 @@ class HotTopicInputsTest {
             inputs.coastalLocations();
             inputs.enabledLocations();
             inputs.darkSkyLocations();
-            inputs.bluebellLocations();
         }
 
         assertThat(coastal).hasValue(1);
         assertThat(enabled).hasValue(1);
         assertThat(darkSky).hasValue(1);
-        assertThat(bluebell).hasValue(1);
         assertThat(inputs.coastalLocations()).extracting(LocationEntity::getName).containsExactly("c");
-        assertThat(inputs.bluebellLocations()).extracting(LocationEntity::getName).containsExactly("b");
     }
 
     @Test
@@ -128,7 +120,7 @@ class HotTopicInputsTest {
     @DisplayName("isTravelDay asks the source once per date and remembers both answers")
     void isTravelDay_memoisedPerDate() {
         AtomicInteger calls = new AtomicInteger();
-        HotTopicInputs inputs = new HotTopicInputs(null, null, null, null, null, date -> {
+        HotTopicInputs inputs = new HotTopicInputs(null, null, null, null, date -> {
             calls.incrementAndGet();
             return date.equals(DAY);
         });
@@ -178,7 +170,6 @@ class HotTopicInputsTest {
                 .hasMessageContaining("coastal locations");
         assertThatThrownBy(inputs::enabledLocations).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(inputs::darkSkyLocations).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(inputs::bluebellLocations).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> inputs.isTravelDay(DAY)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(inputs::snowRows).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("snow rows");

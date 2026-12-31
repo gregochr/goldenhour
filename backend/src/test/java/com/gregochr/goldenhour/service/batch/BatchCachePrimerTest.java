@@ -23,7 +23,6 @@ import com.gregochr.goldenhour.service.WoodlandVerdictEvaluator;
 import com.gregochr.goldenhour.service.batch.BatchCachePrimer.Outcome;
 import com.gregochr.goldenhour.service.batch.BatchCachePrimer.PrimeResult;
 import com.gregochr.goldenhour.service.evaluation.BatchRequestFactory;
-import com.gregochr.goldenhour.service.evaluation.BluebellPromptBuilder;
 import com.gregochr.goldenhour.service.evaluation.CoastalPromptBuilder;
 import com.gregochr.goldenhour.service.evaluation.CustomIdFactory;
 import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
@@ -109,7 +108,7 @@ class BatchCachePrimerTest {
         properties.setWaitSeconds(30);
         properties.setPollSeconds(10);
         factory = new BatchRequestFactory(new PromptBuilder(), new CoastalPromptBuilder(),
-                new BluebellPromptBuilder(), new WoodlandPromptBuilder(new WoodlandVerdictEvaluator()));
+                new WoodlandPromptBuilder(new WoodlandVerdictEvaluator()));
         clock = new MutableClock();
         sleeps = new ArrayList<>();
         primer = new BatchCachePrimer(factory, batchClient, properties, clock, d -> {
@@ -203,7 +202,7 @@ class BatchCachePrimerTest {
         stubStatus("b1", MessageBatch.ProcessingStatus.ENDED, 1);
 
         PrimeResult result = primer.prime(List.of(
-                List.of(task(EvaluationModel.HAIKU, false, EvaluationTask.Forecast.PromptKind.BLUEBELL),
+                List.of(task(EvaluationModel.HAIKU, false, EvaluationTask.Forecast.PromptKind.WOODLAND),
                         task(EvaluationModel.SONNET, false)),
                 List.of(), List.of(), List.of()));
 
@@ -226,9 +225,8 @@ class BatchCachePrimerTest {
     @Test
     void onlyNonSkyTasks_noPrimerAndNoClientCall() {
         PrimeResult result = primer.prime(List.of(
-                List.of(task(EvaluationModel.HAIKU, false, EvaluationTask.Forecast.PromptKind.BLUEBELL)),
                 List.of(task(EvaluationModel.HAIKU, false, EvaluationTask.Forecast.PromptKind.WOODLAND)),
-                List.of(), List.of()));
+                List.of(), List.of(), List.of()));
 
         assertThat(result.warmedPrefixes()).isEmpty();
         verifyNoInteractions(batchClient);

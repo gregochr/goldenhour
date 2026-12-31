@@ -17,14 +17,13 @@ final class TriageCounters {
     int includedNear;
     int includedFar;
     int includedForced;
-    int includedBluebell;
     int includedWoodland;
 
     /**
      * @return the tasks that entered a bucket (forced evaluations are already inside near/far)
      */
     int totalIncluded() {
-        return includedNear + includedFar + includedBluebell + includedWoodland;
+        return includedNear + includedFar + includedWoodland;
     }
 
     /**
@@ -35,10 +34,10 @@ final class TriageCounters {
     void logSummary(EligibilityAggregator agg) {
         // Every skip is named, so included + skipped reconciles against the candidate count. A
         // category missing from this line makes the cycle summary silently stop adding up.
-        LOG.warn("[BATCH DIAG] Triage complete — {} included (near={}, far={}, bluebell={}, "
+        LOG.warn("[BATCH DIAG] Triage complete — {} included (near={}, far={}, "
                         + "woodland={}, forced={}), {} skipped (triage={}, stability={}, "
                         + "error={})",
-                totalIncluded(), includedNear, includedFar, includedBluebell, includedWoodland,
+                totalIncluded(), includedNear, includedFar, includedWoodland,
                 includedForced, skippedTriage + skippedStability + skippedError,
                 skippedTriage, skippedStability, skippedError);
         LOG.info("[BATCH ELIG] {}", agg.formatSummary());

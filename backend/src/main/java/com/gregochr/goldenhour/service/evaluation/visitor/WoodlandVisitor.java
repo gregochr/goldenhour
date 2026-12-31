@@ -15,10 +15,7 @@ import java.util.OptionalInt;
  * {@code WOODLAND}: a site with an open aspect as well as trees still has a sky worth scoring, and
  * its rating should not be decided by the canopy alone.
  *
- * <p>Abstains whenever the context carries no woodland evaluation — which is every slot in
- * bluebell season, where the same location is scored by the bluebell prompt instead. The two are
- * mutually exclusive by construction in {@code ForecastTaskCollector}, so at most one of this
- * visitor and {@code BluebellVisitor} ever produces a component for a given slot.
+ * <p>Abstains whenever the context carries no woodland evaluation.
  */
 @Component
 public class WoodlandVisitor implements Visitor {
@@ -32,7 +29,7 @@ public class WoodlandVisitor implements Visitor {
     public OptionalInt evaluate(LocationEntity location, VisitorContext context) {
         WoodlandEvaluation woodland = context.woodland();
         if (woodland == null || woodland.rating() == null) {
-            // In bluebell season, or the slot was not woodland-scored: abstain.
+            // The slot was not woodland-scored: abstain.
             return OptionalInt.empty();
         }
         return OptionalInt.of(woodland.rating());

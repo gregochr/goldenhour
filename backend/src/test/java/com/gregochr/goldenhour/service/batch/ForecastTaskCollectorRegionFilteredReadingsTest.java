@@ -15,7 +15,6 @@ import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.TriageResult;
 import com.gregochr.goldenhour.model.TriageRule;
 import com.gregochr.goldenhour.model.Verdict;
@@ -48,7 +47,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -109,9 +107,6 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
     @Mock private SlotAtmosphereWriter slotAtmosphereWriter;
     @Mock private TideExtremeSnapshot tideSnapshot;
 
-    private static final SeasonalWindow BLUEBELL_SEASON =
-            new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL");
-
     private ForecastTaskCollector collector;
     private AtmosphericData sharedWeatherData;
 
@@ -169,7 +164,7 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
                 org.mockito.Mockito.mock(com.gregochr.goldenhour.service.EvaluationViewService.class),
                 realForecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver, stabilitySnapshotProvider,
-                travelDayService, 0.5, 0, CLOCK, BLUEBELL_SEASON,
+                travelDayService, 0.5, 0, CLOCK,
                 new com.gregochr.goldenhour.service.RecentForecastCache(),
                 new com.gregochr.goldenhour.service.RecentCloudCache(),
                 new com.gregochr.goldenhour.service.RecentAirQualityCache(CLOCK,
@@ -200,8 +195,6 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
         lenient().when(augmentor.augmentWithStormSurge(any(), any(), any(), any(), any()))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithInversionScore(any(), any(), anyBoolean()))
-                .thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(augmentor.augmentWithBluebellConditions(any(), any(), any(), any()))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithValleyMist(any(), anyBoolean()))
                 .thenAnswer(inv -> inv.getArgument(0));

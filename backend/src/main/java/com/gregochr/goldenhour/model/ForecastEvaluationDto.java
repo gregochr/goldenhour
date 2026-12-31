@@ -83,9 +83,6 @@ import java.time.LocalDateTime;
  * @param goldenHourEnd                  UTC end of the elevation-based golden hour window (nullable)
  * @param blueHourStart                  UTC start of the elevation-based blue hour window (nullable)
  * @param blueHourEnd                    UTC end of the elevation-based blue hour window (nullable)
- * @param bluebellScore                  Claude bluebell rating 1–5 (nullable — season + site only)
- * @param bluebellSummary                bluebell condition summary from Claude (nullable)
- * @param bluebellExposure               WOODLAND or OPEN_FELL (nullable — bluebell sites only)
  * @param triageReason                   categorised stand-down reason, or null if Claude-scored
  * @param triageMessage                  formatted stand-down explanation text, or null
  * @param headline                       Claude-authored short headline (4-9 words), nullable
@@ -163,9 +160,6 @@ public record ForecastEvaluationDto(
         LocalDateTime goldenHourEnd,
         LocalDateTime blueHourStart,
         LocalDateTime blueHourEnd,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Integer bluebellScore,
-        @JsonInclude(JsonInclude.Include.NON_NULL) String bluebellSummary,
-        @JsonInclude(JsonInclude.Include.NON_NULL) String bluebellExposure,
         @JsonInclude(JsonInclude.Include.NON_NULL) TriageReason triageReason,
         @JsonInclude(JsonInclude.Include.NON_NULL) String triageMessage,
         @JsonInclude(JsonInclude.Include.NON_NULL) String headline,
@@ -177,7 +171,7 @@ public record ForecastEvaluationDto(
     /**
      * Returns this evaluation for a reader whose sub-region picks do not cover its location
      * (docs/engineering/sub-regions-plan.md §4.2): the star, both potentials, the Claude summary and
-     * headline, the bluebell score and summary, the Claude valley-mist reading, and the stand-down reason
+     * headline, the Claude valley-mist reading, and the stand-down reason
      * and message are removed, and {@link #gated} is set. The weather inputs, the tide and surge facts and
      * the light times stay. Ids are enumerable, so an id outside the picks is served this, never the full
      * evaluation.
@@ -197,7 +191,7 @@ public record ForecastEvaluationDto(
                 solarTrendBuilding, upwindCurrentLowCloud, upwindEventLowCloud, upwindDistanceKm,
                 lunarTideType, lunarPhase, surgeTotalMetres, surgePressureMetres, surgeWindMetres,
                 surgeRiskLevel, surgeAdjustedRangeMetres, surgeAstronomicalRangeMetres, inversionScore,
-                inversionPotential, goldenHourStart, goldenHourEnd, blueHourStart, blueHourEnd, null, null,
-                bluebellExposure, null, null, null, significantWaveHeightMetres, seaState, null, Boolean.TRUE);
+                inversionPotential, goldenHourStart, goldenHourEnd, blueHourStart, blueHourEnd,
+                null, null, null, significantWaveHeightMetres, seaState, null, Boolean.TRUE);
     }
 }

@@ -31,7 +31,7 @@ class TopicTypeTest {
         assertThat(TopicType.values()).extracting(Enum::name).containsExactly(
                 "ECLIPSE", "LUNAR_ECLIPSE", "SUPERMOON", "EQUINOX", "KING_TIDE", "AURORA", "METEOR",
                 "STORM_SURGE", "INVERSION", "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "DUST",
-                "CLEARANCE", "BLUEBELL", "NLC", "SPRING_TIDE", "FROST_MIST", "MIST", "SEA_MIST");
+                "CLEARANCE", "NLC", "SPRING_TIDE", "FROST_MIST", "MIST", "SEA_MIST");
         assertThat(TopicType.rankOf("ECLIPSE")).isEqualTo(TopicType.SOLO_PROMOTION_RANK);
         assertThat(TopicType.rankOf("LUNAR_ECLIPSE")).isEqualTo(TopicType.SOLO_PROMOTION_RANK + 1);
     }

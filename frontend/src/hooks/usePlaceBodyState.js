@@ -22,7 +22,7 @@ function selectionKey(location) {
   return location?.id ?? location?.name ?? null;
 }
 
-/** A wood's or a bluebell wood's star is combined from two results and no table keeps it, so it has no history. */
+/** The server serves no history for a place typed WOODLAND or BLUEBELL, so the card asks for none. */
 const NO_HISTORY_TYPES = ['WOODLAND', 'BLUEBELL'];
 
 /** THIS place's own event time for a solar window, from its stored forecast row; null otherwise. */

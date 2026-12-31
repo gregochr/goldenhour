@@ -12,8 +12,8 @@
  * precedent: the exit for both is a served boolean on the detail DTO.
  *
  * <p>Role gating mirrors the popup's, section by section: a LITE reader gets the plain "High
- * aerosols" wording, no inversion badge, and a greyed, locked bluebell badge; surge, sea state and
- * rising tide carry no gate (the API serves them to every role).
+ * aerosols" wording and no inversion badge; surge and sea state carry no gate (the API serves them to
+ * every role). The rising-tide hazard is Pro and Admin only.
  */
 import { formatEventTimeUk, formatGeneratedAtFull } from './conversions.js';
 
@@ -25,10 +25,6 @@ const DUST_AOD = 0.3;
 const DUST_UGM3 = 50;
 /** PM2.5 (µg/m³) at or above which a dusty sky reads as smoke, not warm-tone dust. */
 const DUST_PM25_CEILING = 35;
-/** Bluebell score from which the badge appears. */
-const BLUEBELL_MIN_SCORE = 2;
-/** Bluebell score from which the badge is emphasised. */
-const BLUEBELL_STRONG_SCORE = 4;
 
 /**
  * Minutes from one ISO datetime to another.
@@ -133,23 +129,6 @@ function mistBadge(detail, isPro) {
   return isPro && mist ? { key: 'mist', tone: mist.tone, icon: 'MIST', text: mist.text } : null;
 }
 
-/** The bluebell badge: the summary or score for Pro, a locked upsell for Lite. */
-function bluebellBadge(detail, isPro) {
-  const shown = detail.bluebellScore != null && detail.bluebellScore >= BLUEBELL_MIN_SCORE;
-  if (!shown) return null;
-  return isPro
-    ? {
-      key: 'bluebell',
-      tone: detail.bluebellScore >= BLUEBELL_STRONG_SCORE ? 'indigo-strong' : 'indigo',
-      icon: 'BLUEBELL',
-      text: `Bluebell: ${detail.bluebellSummary ?? `${detail.bluebellScore}/5`}`,
-    }
-    : {
-      key: 'bluebell', tone: 'indigo', icon: 'BLUEBELL', locked: true,
-      text: 'Bluebell conditions — Upgrade to Pro',
-    };
-}
-
 /** The rising-tide hazard. Pro and Admin only (tide-light-pro-plan.md A7): the offset to the light is Pro. */
 function risingTideBadge(detail, { eventType, isPro }) {
   const tide = isPro ? risingTideOf(detail) : null;
@@ -189,13 +168,13 @@ function surgeBadge(detail) {
 
 /**
  * The detail-derived badges for one window, in the popup's order: dust, inversion, valley mist,
- * bluebell, rising tide, sea state, surge. Each is {@code {key, tone, icon?, glyph?, text, locked?}}: a topic
+ * rising tide, sea state, surge. Each is {@code {key, tone, icon?, glyph?, text}}: a topic
  * badge carries {@code icon}, its {@code TopicIcon} type (Fell F5k); the rising-tide hazard keeps a {@code glyph}
  * character. Both are decorative and the text is the whole accessible reading.
  *
  * @param {?object} detail the detail row, or null while it loads / after a failed fetch
  * @param {{eventType: string, isPro: boolean}} ctx the window's event and the reader's tier
- * @returns {Array<{key: string, tone: string, icon?: string, glyph?: string, text: string, locked?: boolean}>}
+ * @returns {Array<{key: string, tone: string, icon?: string, glyph?: string, text: string}>}
  */
 export function detailBadges(detail, { eventType, isPro }) {
   if (!detail) return [];
@@ -203,7 +182,6 @@ export function detailBadges(detail, { eventType, isPro }) {
     dustBadge(detail, isPro),
     inversionBadge(detail, isPro),
     mistBadge(detail, isPro),
-    bluebellBadge(detail, isPro),
     risingTideBadge(detail, { eventType, isPro }),
     seaBadge(detail),
     surgeBadge(detail),

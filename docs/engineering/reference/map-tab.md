@@ -305,8 +305,7 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   place; a whole-sky type, or an unknown one, everywhere; any other badge is joined to the window's served topics
   (`topicIndex`) by exact type and label, over all matches, and kept only when a match names the place in
   `locationNames`, or when there is no match or a match lists no places. Place, not region: two places in one region
-  can differ. Accepted: the backend narrows inversion (the day's strongest tier) and bluebell (the top two regions)
-  lists, so a lesser qualifying place loses that topic on its card, as in the map's topic marks), the written why as a paragraph or the best-bet section. The Pro words (`PlaceScores`, directly under the verdict in both parents and in the sheet's first view at every size, no bars or numbers,
+  can differ. Accepted: the backend narrows inversion (the day's strongest tier) lists, so a lesser qualifying place loses that topic on its card, as in the map's topic marks), the written why as a paragraph or the best-bet section. The Pro words (`PlaceScores`, directly under the verdict in both parents and in the sheet's first view at every size, no bars or numbers,
   `verdict-words-plan.md` R4, R5: one line `Red Sky Strong · Golden Hour Moderate`, cut at 4 and 3 on the colour
   scale by `scoreWord`, and one `Tide Good`/`Off` from the served `tideGood` with the served `fitPhrase` whole on it,
   nothing where unknown; a Lite reader gets one `ProUpsellDoor`, `PlaceScoresDoor`, after the written why, never in the first view). Where `scoresClash` holds (a Poor place with a Strong word,

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { DARK_PALETTE, topicStyle } from './topicHost.js';
 import { contrast, deltaE76, CVD_DEFICIENT, VISIONS } from './colourContrast.js';
 import { paletteFor } from '../utils/palette.js';
+import { topicIconKey } from '../components/map/TopicIcon.jsx';
 
 const SWATCH_COLOR = DARK_PALETTE.topicSwatch;
 const DEFAULT_SWATCH_COLOR = DARK_PALETTE.topicFallback;
@@ -40,6 +41,13 @@ describe('topicStyle', () => {
     expect(topicStyle('AURORA').colour).toBe('#8E86D6');
     expect(topicStyle('KING_TIDE').colour).toBe('#6CC3E0');
     expect(topicStyle('DUST').colour).toBe('#f97316');
+  });
+
+  it('draws a stored BLUEBELL topic, a type since retired, as an unknown one', () => {
+    expect(topicStyle('BLUEBELL', 'Bluebell conditions')).toEqual({
+      colour: DEFAULT_SWATCH_COLOR, name: 'Bluebell conditions',
+    });
+    expect(topicIconKey('BLUEBELL')).toBe('dot');
   });
 
   it('shows an unknown type with the fallback colour and its served label', () => {

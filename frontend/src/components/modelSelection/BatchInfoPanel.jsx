@@ -53,7 +53,7 @@ export default function BatchInfoPanel() {
       <div>
         <p className="font-medium text-ink mb-1">Why a run might produce no results</p>
         <p>
-          If every sky location is stood down by triage and no woodland or bluebell site is due, the
+          If every sky location is stood down by triage and no woodland site is due, the
           batch has zero requests and is not submitted.
         </p>
       </div>

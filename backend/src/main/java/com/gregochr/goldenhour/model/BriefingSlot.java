@@ -66,8 +66,8 @@ import java.util.List;
  *                            {@link Verdict} alone is ambiguous and every consumer that aggregates
  *                            or explains slots needs to know which question was answered. A canopy
  *                            slot carries no <em>sky</em> rating, but it can and does carry a
- *                            rating: the woodland and bluebell mini-batches score these sites with
- *                            their own prompt. So a non-null rating here is not evidence the slot
+ *                            rating: the woodland mini-batch scores these sites with
+ *                            its own prompt. So a non-null rating here is not evidence the slot
  *                            was judged as sky, and anything reducing slots to one number must
  *                            filter on this flag rather than on whether a rating is present.
  * @param claudeHeadline      4-9 word Claude-authored card header (Gate 2 redesign), or null
@@ -341,8 +341,8 @@ public record BriefingSlot(
      * <p>One predicate, two callers ({@code BriefingHonestyFilter}'s zero-coverage defence and
      * {@code BriefingRegionEvaluationRollup.rosterOf}'s confidence roster), because each already
      * claimed to match the other by hand. A slot is out when it never expected a rating: an
-     * unscored canopy slot (deliberately excluded from the sky batch — but an in-season bluebell
-     * wood IS scored, by its own prompt, so a rated one stays in).
+     * unscored canopy slot (deliberately excluded from the sky batch — but a wood IS scored, by the
+     * woodland prompt, so a rated one stays in).
      *
      * @return true when a rating is or could be present
      */
