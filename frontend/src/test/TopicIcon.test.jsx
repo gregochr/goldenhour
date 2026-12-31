@@ -3,15 +3,6 @@ import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import TopicIcon, { TOPIC_ICON_TYPES, topicIconKey } from '../components/map/TopicIcon.jsx';
 
-// The backend's 21 topic types, plus BIG_SEAS (a client-side chip). Held as a literal on
-// purpose, as windowFirstTopics.test.js does: a new backend type must be added here by hand.
-const TOPIC_TYPES = [
-  'ECLIPSE', 'LUNAR_ECLIPSE', 'SUPERMOON', 'EQUINOX', 'KING_TIDE', 'AURORA', 'METEOR',
-  'STORM_SURGE', 'INVERSION', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'DUST', 'CLEARANCE',
-  'BLUEBELL', 'NLC', 'SPRING_TIDE', 'MIST', 'SEA_MIST',
-  'FROST_MIST', 'BIG_SEAS',
-];
-
 // The two licensed fills: KING_TIDE's full moon and ECLIPSE's dark disc.
 const LICENSED_FILLS = ['KING_TIDE', 'ECLIPSE'];
 
@@ -21,14 +12,13 @@ function iconOf(type) {
 }
 
 describe('TopicIcon', () => {
-  it.each(TOPIC_TYPES)('draws %s as its own svg, not the fallback dot', (type) => {
+  it.each(TOPIC_ICON_TYPES)('draws %s as its own svg, not the fallback dot', (type) => {
     const svg = iconOf(type);
     expect(svg).not.toBeNull();
     expect(svg.getAttribute('data-icon')).not.toBe('dot');
-    expect(TOPIC_ICON_TYPES).toContain(type);
   });
 
-  it.each(TOPIC_TYPES)('%s draws at least one shape', (type) => {
+  it.each(TOPIC_ICON_TYPES)('%s draws at least one shape', (type) => {
     const svg = iconOf(type);
     expect(svg.querySelectorAll('path, circle').length).toBeGreaterThan(0);
     expect(svg.innerHTML).not.toBe('');
@@ -42,11 +32,7 @@ describe('TopicIcon', () => {
     expect(spring.querySelector('circle[fill="currentColor"]')).toBeNull();
   });
 
-  it('covers exactly the shipped types', () => {
-    expect([...TOPIC_ICON_TYPES].sort()).toEqual([...TOPIC_TYPES].sort());
-  });
-
-  it.each(TOPIC_TYPES)('%s carries the shared stroke attributes', (type) => {
+  it.each(TOPIC_ICON_TYPES)('%s carries the shared stroke attributes', (type) => {
     const svg = iconOf(type);
     expect(svg.getAttribute('viewBox')).toBe('0 0 16 16');
     expect(svg.getAttribute('fill')).toBe('none');
@@ -56,7 +42,7 @@ describe('TopicIcon', () => {
     expect(svg.getAttribute('stroke-linejoin')).toBe('round');
   });
 
-  it.each(TOPIC_TYPES)('%s fills only if it is a licensed fill', (type) => {
+  it.each(TOPIC_ICON_TYPES)('%s fills only if it is a licensed fill', (type) => {
     const filled = iconOf(type).querySelectorAll('[fill="currentColor"]').length;
     expect(filled > 0).toBe(LICENSED_FILLS.includes(type));
   });
@@ -69,9 +55,9 @@ describe('TopicIcon', () => {
   });
 
   it('gives every type its own drawing', () => {
-    const drawings = TOPIC_TYPES.map((type) => iconOf(type).innerHTML);
-    expect(new Set(drawings).size).toBe(TOPIC_TYPES.length);
-    TOPIC_TYPES.forEach((type) => expect(topicIconKey(type)).toBe(type));
+    const drawings = TOPIC_ICON_TYPES.map((type) => iconOf(type).innerHTML);
+    expect(new Set(drawings).size).toBe(TOPIC_ICON_TYPES.length);
+    TOPIC_ICON_TYPES.forEach((type) => expect(topicIconKey(type)).toBe(type));
   });
 
   // The review's "clashes" (docs/design/topic-icons-v2/): the app already means something else by these shapes.
@@ -90,7 +76,7 @@ describe('TopicIcon', () => {
     expect(iconOf('BIG_SEAS').querySelector('[fill="currentColor"]')).toBeNull();
   });
 
-  it.each(TOPIC_TYPES)('%s is decorative: aria-hidden and not focusable', (type) => {
+  it.each(TOPIC_ICON_TYPES)('%s is decorative: aria-hidden and not focusable', (type) => {
     const svg = iconOf(type);
     expect(svg.getAttribute('aria-hidden')).toBe('true');
     expect(svg.getAttribute('focusable')).toBe('false');

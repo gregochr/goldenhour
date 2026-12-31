@@ -38,16 +38,19 @@ const MORPETH = {
   homePostcode: 'NE61 1AA', homeLatitude: 55.17, homeLongitude: -1.69,
   homePlaceName: 'Morpeth', driveTimesCalculatedAt: '2026-09-01T10:00:00Z', postcodePromptDue: false,
   placesHintDue: false,
+  nightSkyEvents: true, darkSkyNights: false, interestsAsked: true,
 };
 const KESWICK = {
   homePostcode: 'CA12 5JR', homeLatitude: 54.6, homeLongitude: -3.13,
   homePlaceName: 'Keswick', driveTimesCalculatedAt: null, postcodePromptDue: false,
   placesHintDue: false,
+  nightSkyEvents: true, darkSkyNights: false, interestsAsked: true,
 };
 const NO_HOME = {
   homePostcode: null, homeLatitude: null, homeLongitude: null,
   homePlaceName: null, driveTimesCalculatedAt: null, postcodePromptDue: false,
   placesHintDue: false,
+  nightSkyEvents: true, darkSkyNights: false, interestsAsked: true,
 };
 
 const read = (settings) => ({ type: 'read', settings });

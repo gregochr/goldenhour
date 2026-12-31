@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.HotTopic;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import org.springframework.stereotype.Component;
 
@@ -145,7 +146,7 @@ public class EquinoxHotTopicStrategy implements HotTopicStrategy {
 
     private HotTopic buildTopic(LocalDate date, List<String> regions) {
         return new HotTopic(
-                "EQUINOX",
+                TopicType.EQUINOX.name(),
                 "Equinox alignment",
                 "Sun rises due east / sets due west — aligned-horizon shots",
                 date,

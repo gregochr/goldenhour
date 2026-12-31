@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
-import { findEvIndex } from '../utils/mapEvents.js';
+import { findWindowRow } from '../utils/mapSequences.js';
 import { lookupForWindow } from '../utils/locationSheet.js';
 import { keepsSelectionOverAsk } from '../utils/mapViewHelpers.js';
 import { askPlaceName } from '../utils/mapAsk.js';
@@ -45,7 +45,7 @@ function useNamedPlace({ mapScreen, selectedLocationName, locations, slotIndex, 
  */
 export function useMapAsk({
   askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
-  selectedLocationName, locations, slotIndex,
+  selectedLocationName, locations, slotIndex, rowEnv,
 }) {
   /** The last `askWindow` nonce this map applied — see {@link followAskChoice}. */
   const appliedAskNonceRef = useRef(null);
@@ -63,13 +63,13 @@ export function useMapAsk({
     && askWindow.nonce <= mapScreen.askOvertaken;
   /**
    * Whether the EV list holds the row a chosen pick names — by (date, kind), never by the row's id (the Map's
-   * night ids, `astro:DATE:ASTRO`, are not Ask's, and no door ever converts one to the other). A plain value
+   * night ids, `night:DATE`, are not Ask's, and no door ever converts one to the other). A plain value
    * read at render so the effect that runs {@link followAskChoice} can WAIT for a night row and run again the moment it
    * arrives: a freshly mounted Map's astro/aurora rows come from two fetches still in flight when a "Show on
    * map ›" from the Plan tab fires its handoff (`docs/engineering/ask-night-plan.md` §2.1).
    */
   const askRowFound = askWindow != null
-    && findEvIndex(mapEvents, askWindow.eventType, askWindow.date) >= 0;
+    && findWindowRow(mapEvents, askWindow.eventType, askWindow.date, rowEnv) != null;
   /**
    * What a question asked from this tab is sent with (F3, plan §2.6 "Scope follows the Map's scope,
    * never the camera") — published up whenever it changes, never read back. A focused region (a
@@ -142,7 +142,7 @@ export function useMapAsk({
 export function followAskChoice({
   askWindow, paneVisible, askSuperseded, askRowFound, askMayOpenPlace, askPicks, askSelectedRank, askPlaceName,
   selectedLocationName, openMapMenu, mapEvents, followWindowRow, setSelectedLocationName, stepPlaceRef,
-  appliedAskNonceRef, tappedOverAskNonceRef,
+  appliedAskNonceRef, tappedOverAskNonceRef, rowEnv,
 }) {
   // ⚠️ Applied ONCE per choice, whatever re-renders around it. `askWindow` goes null while a typed
   // question is out (the busy conversation holds no answer) and comes back with the SAME nonce when a
@@ -191,7 +191,7 @@ export function followAskChoice({
   });
   void (async () => {
     if (!keepSelection) setSelectedLocationName(null);
-    const row = mapEvents[findEvIndex(mapEvents, askWindow.eventType, askWindow.date)];
+    const row = findWindowRow(mapEvents, askWindow.eventType, askWindow.date, rowEnv);
     if (!followWindowRow(row)) return;
     if (wantsCallout && !keepSelection && place != null) setSelectedLocationName(place);
   })();

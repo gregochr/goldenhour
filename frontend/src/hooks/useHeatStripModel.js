@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { paletteFor } from '../utils/palette.js';
 import { useTheme } from './useTheme.js';
+import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
+import { withNightCards } from '../utils/weekNightLanes.js';
 import { bbox } from '../utils/heatField.js';
 import { beyondRegions } from '../utils/planningArea.js';
 import { scopeRegions, scopeSpots } from '../utils/planOrigin.js';
@@ -8,7 +10,8 @@ import { topMovers } from '../utils/movement.js';
 import { buildWindowMatrix } from '../utils/windowFirstMatrix.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import {
-  anySkyIn, cardWarningsFor, decorateLanes, derivedFor, glanceLanesFor, plateHatchedFor,
+  anySkyIn, cardWarningsFor, decorateLanes, derivedFor, glanceLanesFor, laneColumns,
+  plateHatchedFor,
   quietDatesOf, stoodInFrameOf, thumbAspect, unratedPlacesFor, unscoredKeys, warningLanesFor, watchedPlacement,
 } from '../utils/heatStripModel.js';
 
@@ -48,6 +51,18 @@ function useCardGrounds({
     [shaped, unscored, stoodInFrame, groundSets, unratedSets],
   );
   return { stoodInFrame, plateHatched, unratedFor };
+}
+
+/** The lanes with This week's night cards ({@code utils/weekNightLanes.js}), from the served nights and the lens. */
+function useNightCards(lanes, {
+  matrix, palette, todayStr, hasDoor,
+}) {
+  const { nights, interests, reachLens, reachMeasured } = useWindowFirstBriefing();
+  const served = nights?.data?.nights ?? null;
+  const tierMinutes = reachMeasured ? reachLens?.tier?.limitMinutes ?? null : null;
+  return useMemo(() => withNightCards(lanes, {
+    nights: served, interests, tierMinutes, columns: laneColumns(matrix), palette, todayStr, hasDoor,
+  }), [lanes, served, interests, tierMinutes, matrix, palette, todayStr, hasDoor]);
 }
 
 /**
@@ -141,7 +156,10 @@ export function useHeatStripModel({
     favouritesStatus, favouriteDates, comingUpEntries, cards, hotTopics, todayStr, matrix, glanceLanes,
     onOpenWatched,
   ]);
-  const decoratedLanes = useMemo(() => decorateLanes(glanceLanes, watched), [glanceLanes, watched]);
+  const markedLanes = useMemo(() => decorateLanes(glanceLanes, watched), [glanceLanes, watched]);
+  const decoratedLanes = useNightCards(markedLanes, {
+    matrix, palette, todayStr, hasDoor: hasMapDoor && !(Array.isArray(forecastDates) && forecastDates.length === 0),
+  });
   const cardWarnings = useMemo(() => cardWarningsFor(servedWarnings, cards), [cards, servedWarnings]);
   const warningLanes = useMemo(
     () => warningLanesFor(matrix, cardWarnings, onOpenLaneOnMap, openableKeys),

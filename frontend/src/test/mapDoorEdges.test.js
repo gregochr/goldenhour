@@ -633,7 +633,7 @@ describe('doorFromTrigger edges', () => {
     const dark = doorFromTrigger({ kind: 'further-ahead', date: DATE, darkSky: true }, ctx([loc('A', 'R', 4, { bortleClass: 2 })]));
     expect(dark.darkSky).toBe(true);
     const aurora = doorFromTrigger({ kind: 'aurora', date: DATE }, ctx([]));
-    expect(aurora.night).toEqual({ kind: 'aurora', date: DATE });
+    expect(aurora.night).toEqual({ date: DATE, layer: 'AURORA' });
     expect(aurora.targetType).toBe('AURORA');
     const lens = doorFromTrigger(
       { ...event(), minRating: 0, limitMinutes: 90, inPlace: false }, ctx([loc('A', 'R', 4)]),

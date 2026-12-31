@@ -89,14 +89,14 @@ describe('MapTopLeftChrome', () => {
 
   it('draws the whole-sky topics that are on as one line each, straight under the toolbar row (Fell F5j T3)', () => {
     const sky = [
-      { type: 'AURORA', name: 'Aurora', wholeSky: true },
+      { type: 'NLC', name: 'NLC', wholeSky: true },
       { type: 'METEOR', name: 'Meteors', wholeSky: true },
     ];
     render(<MapTopLeftChrome {...props({ toolbar: <div data-testid="stub-toolbar" />, topicSky: sky })} />);
     expect(order()).toEqual(['stub-toolbar', 'wf-topic-sky-stack', 'stub-window', 'stub-bestbet', 'stub-warnings']);
     const lines = screen.getAllByTestId('wf-topic-skywide');
-    expect(lines.map((l) => l.dataset.topicType)).toEqual(['AURORA', 'METEOR']);
-    expect(lines[0].textContent).toContain('Aurora possible · sky-wide — every location');
+    expect(lines.map((l) => l.dataset.topicType)).toEqual(['NLC', 'METEOR']);
+    expect(lines[0].textContent).toContain('NLC · sky-wide — every location');
   });
 
   it('draws no sky lines when no whole-sky topic is on', () => {

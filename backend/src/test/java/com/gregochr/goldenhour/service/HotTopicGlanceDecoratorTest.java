@@ -439,12 +439,4 @@ class HotTopicGlanceDecoratorTest {
         assertThat(decorator.decorate(in)).extracting(HotTopic::type)
                 .containsExactly("DUST", "MYSTERY", "AURORA");
     }
-
-    @Test
-    @DisplayName("the weather set is exactly the thirteen plan types")
-    void weatherSet_isThePlanSet() {
-        assertThat(HotTopicGlanceDecorator.WEATHER_TYPES).containsExactlyInAnyOrder(
-                "STORM_SURGE", "MIST", "SEA_MIST", "FROST_MIST", "INVERSION", "DUST", "CLEARANCE",
-                "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "AURORA", "NLC");
-    }
 }

@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.SlotSignals;
+import com.gregochr.goldenhour.model.TopicType;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -110,7 +111,7 @@ public class DustHotTopicStrategy implements HotTopicStrategy {
 
         return PerDateHotTopicBuilder.perDate(
                 dusty,
-                "DUST",
+                TopicType.DUST.name(),
                 "Saharan dust",
                 "Elevated dust aloft — colour potential where the sky is clear",
                 PRIORITY,

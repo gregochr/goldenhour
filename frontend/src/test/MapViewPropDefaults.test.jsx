@@ -15,6 +15,7 @@ import { response } from './warningsFixture.js';
 import { mapViewPropTypes } from '../components/MapView.propTypes.js';
 import { MAP_VIEW_DEFAULTS } from '../components/map/mapViewDefaults.js';
 import MapView from '../components/MapView.jsx';
+import { NIGHTS_LOADING } from '../hooks/useNights.js';
 
 installGlanceHooks();
 
@@ -114,6 +115,10 @@ const DEFAULTS = {
   onLoadOlderDay: null,
   bigSeas: [],
   hotTopics: [],
+  nights: {
+    status: 'loading', data: null, stamp: '', retry: NIGHTS_LOADING.retry,
+  },
+  interests: null,
   findPick: null,
   findOpen: false,
   windowCardsByKey: null,
@@ -169,6 +174,7 @@ const DIFFERS_ON_EVERY_WIDTH = {
   'briefingScores = null': 'throws TypeError',
   'forecastDates = null': 'throws TypeError',
   'homeCoords = null': 'canvas.chrome.homeCoords canvas.homeGeo',
+  'nights = null': 'throws TypeError',
   'paneVisible = false': 'canvas.camera.paneVisible status.status.paneVisible',
   'paneVisible = null': 'canvas.camera.paneVisible status.status.paneVisible',
   'panelShown = false': 'canvas.panelShown',

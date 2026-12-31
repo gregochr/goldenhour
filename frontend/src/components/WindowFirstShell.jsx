@@ -218,7 +218,7 @@ export default function WindowFirstShell(props) {
   const {
     searchSeed, setSearchSeed, areaSheet, setAreaSheet, mastMenuOpen, setMastMenuOpen, lightPopOpen, setLightPopOpen,
     lensSheetOpen, setLensSheetOpen, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
-    openSheetLayer, closeShellLayers, planPage, setPlanPage,
+    openSheetLayer, refreshSheetCard, closeShellLayers, planPage, setPlanPage,
   } = useShellLayerState();
   // The area directory and the reader's outlook, fetched lazily: nothing is requested until Find first opens.
   const areaFind = useAreaFind(searchSeed != null || areaSheet != null);
@@ -350,7 +350,7 @@ export default function WindowFirstShell(props) {
   useBackLayer({ open: askSheetShown, onBack: closeAskSheet });
   // The Map's List door (`useShellMapList`, F5): the ranked spot list over the Map, refused over any other layer.
   const { mapListDoor } = useShellMapList({
-    askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer,
+    askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer, refreshSheetCard,
   });
   // Where an Ask surface's focus returns, and the upsell's controls (`useShellAskRestore`, F5).
   const {

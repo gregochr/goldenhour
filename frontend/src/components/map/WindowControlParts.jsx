@@ -1,16 +1,18 @@
 import { useMemo } from 'react';
-import { auroraChipLevel } from '../../utils/auroraChipLevel.js';
+import { isNightKind } from '../../utils/mapEvents.js';
 import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeShort, verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import TopicIcon from './TopicIcon.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
 import BestWord from './BestWord.jsx';
-import { drawsBigSeas, kindClass, kindText, rowTopicIcons, scoreCellKind } from './windowControlModel.js';
+import {
+  drawsBigSeas, kindClass, kindText, nightRowWords, rowTopicIcons, scoreCellKind,
+} from './windowControlModel.js';
 import RowClock from './RowClock.jsx';
 import {
   MedallionPropTypes, VerdictLinePropTypes, VerdictScopedSubPropTypes, VerdictCellPropTypes,
   StepTickPropTypes, KindChipPropTypes, WindowRowMainPropTypes, WindowRowScorePropTypes, RatedCellPropTypes,
-  PastWindowRowPropTypes, WindowRowPropTypes
+  PastWindowRowPropTypes, WindowRowPropTypes, NightWindowRowPropTypes
 } from './windowControlPropTypes.js';
 
 /**
@@ -180,22 +182,12 @@ export function HighWaterVerdict() {
 }
 
 /**
- * Exported since the map-mobile-sheet increment (§3 M2 task 5): the peek sheet's Windows section
- * draws the identical roster this dropdown does and must not mint a second kind-chip markup — the
- * kind-chip dedup rule this file already states for `dayLabel` applies to the chip itself too.
+ * The Sun rows' chip (Sunrise / Sunset / High water), shared with the phone peek sheet's Windows section. Night rows
+ * say their words in the row itself ({@code nightRowWords}).
  */
-export function KindChip({ row, auroraAlertNight = null, auroraAlertLevel = null }) {
-  // Reuses `.wf-hc-sun` — the day rail's own kind-chip class (matrix-axis plan D14) — rather than
-  // minting a second chip vocabulary. `.am`/`.pm` already exist there; `.night` is this phase's one
-  // addition (index.css), sharing the same `color-mix` idiom against the new astro tokens.
-  return (
-    <span
-      className={`wf-hc-sun ${kindClass(row)}`}
-      data-aurora-level={auroraChipLevel(row, auroraAlertNight, auroraAlertLevel) ?? undefined}
-    >
-      {kindText(row)}
-    </span>
-  );
+export function KindChip({ row }) {
+  // Reuses `.wf-hc-sun`, the day rail's own kind-chip class, rather than minting a second chip vocabulary.
+  return <span className={`wf-hc-sun ${kindClass(row)}`}>{kindText(row)}</span>;
 }
 
 KindChip.propTypes = KindChipPropTypes;
@@ -229,8 +221,8 @@ function WindowRowMain({ row }) {
 WindowRowMain.propTypes = WindowRowMainPropTypes;
 
 /**
- * A window row's score cell: the best place's mark and word, nothing, or the unscored dash. Only an upcoming window or
- * a night draws it (a past one is a {@code PastWindowRow}), so it always speaks words.
+ * A Sun row's score cell: the best place's mark and word, nothing, or the unscored dash. Only an upcoming window
+ * draws it (a past one is a {@code PastWindowRow}), so it always speaks words.
  */
 function WindowRowScore({ row, shaped, verdict = null }) {
   const cell = scoreCellKind(row, shaped, verdict);
@@ -238,7 +230,7 @@ function WindowRowScore({ row, shaped, verdict = null }) {
     <span className="wf-win-row-score">
       {cell === 'scored' && <BestWord rating={row.bestRating} eventType={row.eventType} />}
       {/* A shaped body (S5a-2) carries no served best star for a window (the server strips it), so a dash
-          here would claim "unscored" of a window that HAS a verdict, or of a night: nothing is drawn. The
+          here would claim "unscored" of a window that HAS a verdict: nothing is drawn. The
           High-water row and a solar row with no verdict keep theirs (no verdict is true of them). */}
       {cell === 'unscored' && <span className="wf-win-row-unscored">&mdash;</span>}
     </span>
@@ -247,19 +239,39 @@ function WindowRowScore({ row, shaped, verdict = null }) {
 
 WindowRowScore.propTypes = WindowRowScorePropTypes;
 
-/** One dropdown row — kind chip · label+time · the best place · topic icons. */
+/** A night's row: its words and nothing else (no chip, no score column). */
+function NightWindowRow({ row, active, onSelect, showerName = null, todayStr = null }) {
+  return (
+    <button
+      type="button"
+      data-testid="wf-win-row"
+      data-ev-id={row.id}
+      role="option"
+      aria-selected={active}
+      className={`wf-win-row wf-win-row-night${active ? ' on' : ''}`}
+      // The bortle-only-roster caveat: a native tooltip rather than a second line.
+      title={row.rosterNote || undefined}
+      onClick={onSelect}
+    >
+      {nightRowWords(row, showerName, todayStr)}
+    </button>
+  );
+}
+
+NightWindowRow.propTypes = NightWindowRowPropTypes;
+
+/** One dropdown row. A Sun row: kind chip · label+time · the best place · topic icons. */
 export function WindowRow({
-  row, active, onSelect, ratedCount = null, shaped = false, verdict = null,
-  auroraAlertNight = null, auroraAlertLevel = null,
+  row, active, onSelect, ratedCount = null, shaped = false, verdict = null, showerName = null, todayStr = null,
 }) {
   const icons = useMemo(() => rowTopicIcons(row.badges), [row.badges]);
 
   if (row.past) {
+    return <PastWindowRow row={row} active={active} onSelect={onSelect} ratedCount={ratedCount} />;
+  }
+  if (isNightKind(row.kind)) {
     return (
-      <PastWindowRow
-        row={row} active={active} onSelect={onSelect} ratedCount={ratedCount}
-        auroraAlertNight={auroraAlertNight} auroraAlertLevel={auroraAlertLevel}
-      />
+      <NightWindowRow row={row} active={active} onSelect={onSelect} showerName={showerName} todayStr={todayStr} />
     );
   }
 
@@ -271,13 +283,10 @@ export function WindowRow({
       role="option"
       aria-selected={active}
       className={`wf-win-row${active ? ' on' : ''}`}
-      // The bortle-only-roster caveat (README OPEN 1: "if the real astro score only exists for
-      // dark-sky locations, the event row should say so") — a native tooltip rather than a second
-      // line, since the row's four-column grid has no spare space for one.
       title={row.rosterNote || undefined}
       onClick={onSelect}
     >
-      <KindChip row={row} auroraAlertNight={auroraAlertNight} auroraAlertLevel={auroraAlertLevel} />
+      <KindChip row={row} />
       {' '}
       <WindowRowMain row={row} />
       <WindowRowScore row={row} shaped={shaped} verdict={verdict} />
@@ -315,9 +324,7 @@ RatedCell.propTypes = RatedCellPropTypes;
  * (an option's name is its content, and the sub-header is not inside it). No pick, no topics, no
  * score: a past window is `served: false` and states none of those.
  */
-function PastWindowRow({
-  row, active, onSelect, ratedCount, auroraAlertNight = null, auroraAlertLevel = null,
-}) {
+function PastWindowRow({ row, active, onSelect, ratedCount }) {
   return (
     <button
       type="button"
@@ -329,7 +336,7 @@ function PastWindowRow({
       className={`wf-win-row wf-win-row-past${active ? ' on' : ''}`}
       onClick={onSelect}
     >
-      <KindChip row={row} auroraAlertNight={auroraAlertNight} auroraAlertLevel={auroraAlertLevel} />
+      <KindChip row={row} />
       {' '}
       <span className="wf-win-row-main">
         <b className="wf-win-row-pasttime">

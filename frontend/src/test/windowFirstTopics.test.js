@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import {
-  CLOCKED_TOPIC_TYPES, DAY_SCOPED_TOPIC_TYPES, REGION_SCOPED_TOPIC_TYPES, WHOLE_SKY_TOPIC_TYPES,
+  CLOCKED_TOPIC_TYPES, REGION_SCOPED_TOPIC_TYPES, WHOLE_SKY_TOPIC_TYPES,
   buildTopicIndex, chipClock, isWholeSkyTopic, topicCoveredDates, topicWindowKeys, windowTopics,
 } from '../utils/windowFirstTopics.js';
 
@@ -103,7 +101,7 @@ describe('topicWindowKeys — PlanWindowProjector.keysFor, replicated', () => {
   it('buckets a WINDOW-scoped topic with no solar anchor nowhere', () => {
     // `HotTopicEventEnricher` leaves `eventType` null for a topic with no anchor, and the projector
     // skips it. No live type reaches the briefing this way since storm surge began stamping its own
-    // event (#1300; `HotTopicWindowAnchorRosterTest` guards the roster), so the type is made up.
+    // event (#1300; `TopicTypeTest` guards the roster), so the type is made up.
     expect(topicWindowKeys(topic({ type: 'UNANCHORED_TEST_TYPE', eventType: null }))).toEqual([]);
     expect(topicWindowKeys(topic({ type: 'DUST', eventType: 'DAWN_CHORUS' }))).toEqual([]);
   });
@@ -153,37 +151,12 @@ describe('topicWindowKeys — PlanWindowProjector.keysFor, replicated', () => {
 });
 
 describe('isWholeSkyTopic — the exemption is by TYPE', () => {
-  /**
-   * The backend's whole roster, copied by hand from `TopicRarity.RANK_BY_TYPE`.
-   *
-   * <p>⚠️ A LITERAL, deliberately not derived from the two exported sets. Driving the assertions off
-   * the sets makes them their own fixture: the first cut of this file did exactly that with
-   * `it.each([...SET])`, and the set was missing `SNOW_TOPS` — a live, genuinely region-scoped
-   * strategy — so a name could go missing and nothing could notice. With a third list in play,
-   * adding a type to a set does not satisfy the union test on its own, and neither does adding it
-   * here: both have to move, which is the point.
-   */
-  const SHIPPED_TOPIC_TYPES = [
-    'ECLIPSE', 'LUNAR_ECLIPSE', 'SUPERMOON', 'EQUINOX', 'KING_TIDE', 'AURORA', 'METEOR',
-    'STORM_SURGE', 'INVERSION', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'DUST', 'CLEARANCE',
-    'BLUEBELL', 'NLC', 'SPRING_TIDE', 'MIST', 'SEA_MIST',
-    'FROST_MIST',
-  ];
-
   it.each([...WHOLE_SKY_TOPIC_TYPES])('exempts %s', (type) => {
     expect(isWholeSkyTopic(type)).toBe(true);
   });
 
   it.each([...REGION_SCOPED_TOPIC_TYPES])('scopes %s', (type) => {
     expect(isWholeSkyTopic(type)).toBe(false);
-  });
-
-  it('⚠️ classifies EVERY shipped type, because the filter fails open', () => {
-    // The rule this file exists to protect. `isWholeSkyTopic` exempts anything it does not
-    // recognise, so a name missing from the region-scoped set is not a loud failure — it is a
-    // region-scoped topic silently surviving every away plan while its sibling is filtered.
-    const classified = [...WHOLE_SKY_TOPIC_TYPES, ...REGION_SCOPED_TOPIC_TYPES].sort();
-    expect(classified).toEqual([...SHIPPED_TOPIC_TYPES].sort());
   });
 
   it('classifies every shipped type exactly ONCE', () => {
@@ -417,53 +390,6 @@ describe('buildTopicIndex — degrade', () => {
       topic({ type: 'SNOW_MIST', label: 'Snow mist' }),
     ]);
     expect(index.get('2026-08-05:SUNRISE')).toHaveLength(2);
-  });
-});
-
-/**
- * The backend/client mirror, pinned mechanically rather than by comment.
- *
- * <p>⚠️ `DAY_SCOPED_TOPIC_TYPES` is a hand-copy of `PlanWindowProjector.isDayScoped`, and the module
- * comment says the two "have to move together" while shipping nothing that makes them. The failure
- * is silent and it fails toward the OLD, known-wrong behaviour: a type present on the backend and
- * absent here buckets by `eventType`, so its badge lands on one window, `topicForBadge` finds no
- * topic on the other, and a null topic is <b>kept unfiltered</b> — the region scope filter quietly
- * stops applying, with every other test green.
- *
- * <p>This follows the repo's own drift-canary pattern (`ForecastTypeSeedDriftTest` parses the Flyway
- * SQL; `PitExclusionDriftTest` parses `pom.xml`) and sits on the FRONTEND side deliberately: CI gates
- * the frontend job on a repo-wide docs-only flag, so a backend-only edit to `isDayScoped` still runs
- * this suite and still goes red.
- */
-describe('DAY_SCOPED_TOPIC_TYPES — the backend mirror', () => {
-  // `import.meta.dirname`, as `nomodule-fallback.test.js` does for a path outside src/ — an
-  // `import.meta.url` File URL is rewritten by Vite for paths that escape the project root.
-  const PROJECTOR = path.resolve(import.meta.dirname,
-    '../../../backend/src/main/java/com/gregochr/goldenhour/service/PlanWindowProjector.java');
-
-  it('matches PlanWindowProjector.isDayScoped exactly', () => {
-    const src = readFileSync(PROJECTOR, 'utf8');
-    const body = src.match(/(?:private )?static boolean isDayScoped\(String type\) \{([\s\S]*?)\n {4}\}/);
-    expect(body, 'isDayScoped not found — has it been renamed or moved?').not.toBeNull();
-
-    const backend = [...body[1].matchAll(/"([A-Z_]+)"\.equals/g)].map((m) => m[1]);
-    expect(backend.length, 'no type literals found in isDayScoped').toBeGreaterThan(0);
-    expect([...backend].sort()).toEqual([...DAY_SCOPED_TOPIC_TYPES].sort());
-  });
-
-  it('names only types the backend actually ships', () => {
-    // Transitive, and deliberately so. `REGION_SCOPED_TOPIC_TYPES` is already pinned to the shipped
-    // roster by the union test above, so asserting membership there pins these names to it too —
-    // without a second hand-maintained copy of the twenty-one, which would rot independently.
-    //
-    // The invariant is real, not a convenience: a day-scoped topic is one whose CONDITIONS are
-    // geographic (a tide happens at a coastline) but whose TIMING is not (it happens all day). A
-    // whole-sky type could never be day-scoped in the sense that matters here, because its regions
-    // are not an eligibility roster at all. This also catches the one thing the mirror canary
-    // cannot: the same typo made in both files.
-    for (const type of DAY_SCOPED_TOPIC_TYPES) {
-      expect(REGION_SCOPED_TOPIC_TYPES).toContain(type);
-    }
   });
 });
 

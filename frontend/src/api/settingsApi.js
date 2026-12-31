@@ -163,6 +163,32 @@ export async function markPostcodePromptDismissed() {
 }
 
 /**
+ * Saves what the caller shoots (night-nav-plan.md, contract 3) and marks the question asked. Both fields are
+ * required. Every role.
+ *
+ * @param {{nightSkyEvents: boolean, darkSkyNights: boolean}} interests
+ * @returns {Promise<Object>} UserSettingsResponse
+ */
+export async function saveInterests({ nightSkyEvents, darkSkyNights }) {
+  // Bounded: the Settings dialog sends these one at a time, and the first-visit prompt holds the app inert.
+  const response = await apiClient.put(
+    `${BASE_URL}/interests`, { nightSkyEvents, darkSkyNights }, { timeout: 10000 },
+  );
+  return response.data;
+}
+
+/**
+ * Records that the caller dismissed the "What do you shoot?" question; changes nothing else. No body, idempotent,
+ * every role.
+ *
+ * @returns {Promise<Object>} UserSettingsResponse, with `interestsAsked` now true
+ */
+export async function markInterestsDismissed() {
+  const response = await apiClient.put(`${BASE_URL}/interests-dismissed`, undefined, { timeout: 10000 });
+  return response.data;
+}
+
+/**
  * Records that the caller dismissed the one-time "Your places appear here" hint (screen-spec.md D8). The
  * `markPostcodePromptDismissed` shape: its own endpoint, no body, idempotent, open to every role (a Lite reader sees
  * the hint too). The server stamps the same flag on the reader's first favourite of any kind.

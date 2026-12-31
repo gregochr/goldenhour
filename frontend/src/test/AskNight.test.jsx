@@ -233,7 +233,7 @@ describe('the night payloads are fetched by the dates the picks name', () => {
     expect(getAstroConditions).toHaveBeenCalledWith(TODAY);
     expect(getAstroConditions).not.toHaveBeenCalledWith(TOMORROW);
     // The Map pill's own word for a night that is not today's or tomorrow's: the short weekday and date.
-    expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Mon 5 night');
+    expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Monday night');
   });
 
   it('fetches nothing for an answer of solar picks', async () => {

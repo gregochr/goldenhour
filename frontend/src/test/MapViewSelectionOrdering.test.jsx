@@ -74,19 +74,12 @@ vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/M
 vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraLocations: vi.fn().mockResolvedValue([]),
   getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/settingsApi.js', () => ({}));
-/** Controllable per test (PR #734 review's strip-switch case needs a real ASTRO row to switch
- * to) — defaults to none, matching every OTHER describe block's fixture, which never mounts a
- * night row at all. */
-let astroAvailableDatesResponse = [];
 vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn(() => Promise.resolve(astroAvailableDatesResponse)),
 }));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
@@ -94,6 +87,7 @@ vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
+import { night, readyNights } from './nightFixtures.js';
 
 const renderMap = (props) => renderSpotMap(MapView, props);
 
@@ -122,7 +116,6 @@ function clickBackground() {
 beforeEach(() => {
   localStorage.clear();
   spotState.backgroundClick = null;
-  astroAvailableDatesResponse = [];
   mapLabelsCalls.length = 0;
 });
 
@@ -319,10 +312,9 @@ describe('MapView — a selected place\'s hourly comfort rows reach the callout 
   it('⚠️ hands over null on an astro NIGHT window even though the `date` prop holds daylight rows', async () => {
     // The night row is kept local, so `date` stays TODAY while the active window is the night. The
     // rows are a daylight forecast: reading `.get(date)` would hand today's through under a night.
-    astroAvailableDatesResponse = [TODAY];
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
-    await renderMap({ locations: [withHourly([[TODAY, hourly(TODAY)]])] });
+    await renderMap({ locations: [withHourly([[TODAY, hourly(TODAY)]])], nights: readyNights([night(TODAY)]) });
     await selectTheSpot();
     expect(JSON.parse(screen.getByTestId('probe-callout-hourly').textContent)).toEqual(hourly(TODAY));
 
@@ -476,19 +468,15 @@ describe('MapView — an inbound location handoff (map-tab-v2-plan.md §3 P9)', 
 
 describe('MapView — a deliberate selection outranks the pool\'s own filters (PR #734 review)', () => {
   it('a strip-switch to an UNSCORED window keeps the callout mounted, showing that window\'s honest state', async () => {
-    // A real ASTRO row to switch to — `astroAvailableDatesResponse` makes `buildMapEvents` build
-    // one for TODAY; `getAstroConditions` (mocked to `[]` file-wide) means NOBODY has an astro
+    // A real night row to switch to — a served night for TODAY; `getAstroConditions` (mocked to `[]` file-wide) means NOBODY has an astro
     // rating, so this location's own is `null` — below-threshold in the sense that matters here:
     // `getRatingForLocation`'s ASTRO branch returns null, and the default filter (showUnrated
     // false) would drop a null-rated, non-wildlife location from `visibleLocations` outright.
-    astroAvailableDatesResponse = [TODAY];
-    // ⚠️ Pinned to TODAY, because the astro row this test switches to exists only while its night is
-    // not over (D-14, map-tab-v2-plan.md §5). TODAY is a fixed January date: against the real wall
-    // clock it has been over since then, and this test passed only because night rows used to carry
-    // no clip at all — the wall clock was in the fixture without anyone having put it there.
+    // ⚠️ Pinned to TODAY: TODAY is a fixed January date, so the night must be read on its own day rather than
+    // against the real wall clock.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
-    await renderMap();
+    await renderMap({ nights: readyNights([night(TODAY)]) });
     await selectTheSpot();
     expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Bamburgh-0');
     // The SUNSET window's own served rating (5★) — the premise, not incidental: proves the

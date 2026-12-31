@@ -21,17 +21,9 @@ export function buildRegionJumpRows({
    * `utils/regionsJump.js`'s own module doc for why a jump scoped to where you already are could
    * never answer "where else could I go".
    *
-   * <p><b>The best-score join is served for a SOLAR active event, and the SAME licence at a finer
-   * key for a night one</b> (adjudicated ruling, map-tab-v2-plan.md §3 P11). Solar reads the served
-   * `BriefingRegion.bestRating`, name-keyed. Astro/aurora carry no per-region rollup on the wire at
-   * all, but the window dropdown's own best column ALREADY takes a licensed client max over
-   * that night's served per-location stars (`mapEvents.bestOfNight` — no server-owned figure exists
-   * for a night, which is precisely why that max is licensed there). `utils/regionsJump.
-   * buildNightRegionBest` groups those SAME served rows by region — via `heat.spots`' own
-   * location-name→region-name pairing — and calls `bestOfNight` once per group: a finer key on an
-   * already-licensed operation, not a second re-derivation, so the dropdown and this list can never
-   * disagree about a night's best per region. Only a region with no served night rows at all still
-   * renders with no score, the same em-dash `WindowControl`'s own unscored rows use.
+   * <p>The best score is served for a SOLAR window ({@code BriefingRegion.bestRating}, name-keyed). No served field
+   * aggregates a night's ratings per region, so {@code utils/regionsJump.buildNightRegionBest} takes a client max
+   * over the night's served rows; a region with none keeps the dash.
    *
    * <p>Built fresh every render, not memoised, the same choice `MapView`'s `mapEvents` makes: every input already
    * recomputes on its own cadence, and `MapView` calls this below its early return, where no hook can go.

@@ -9,7 +9,6 @@ import { BestRating } from '../components/AuroraBannerParts.jsx';
 import FiltersPopover from '../components/map/FiltersPopover.jsx';
 import MarkKey from '../components/map/MarkKey.jsx';
 import { LocationChip } from '../components/map/MapLabelChips.jsx';
-import { MapPeekWindowsSection, OtherWindowValue } from '../components/map/MapPeekSheet.jsx';
 import RegionsJump from '../components/map/RegionsJump.jsx';
 import { nightPillName } from '../components/map/windowControlModel.js';
 import { findPickRelaxation } from '../utils/mapDoorPlans.js';
@@ -85,22 +84,6 @@ describe.each(FIVES.filter((five) => five.eventType !== 'SUNSET'))('a 5 on $name
     expect(nightPillName(night, false)).toContain(`best ${said}`);
   });
 
-  it('is the word and mark on the phone\'s other window', () => {
-    render(<OtherWindowValue row={night} />);
-    const value = screen.getByTestId('wf-map-peek-other-best');
-    expect(value).toHaveTextContent(`best ${said}`);
-    expect(value).not.toHaveTextContent('★');
-    expect(markIn(value)).toBe(mark);
-    expect(nightIn(value)).toBe(greenOn(eventType));
-  });
-
-  it('is the word and mark in the phone sheet\'s window row', () => {
-    render(<MapPeekWindowsSection heading="H" rows={[night]} verdicts={new Map()} onSelect={vi.fn()} />);
-    const best = screen.getByTestId('wf-map-peek-wr-best-of-night');
-    expect(best).toHaveTextContent(`best ${said}`);
-    expect(markIn(best)).toBe(mark);
-    expect(nightIn(best)).toBe(greenOn(eventType));
-  });
 
   it('is the word and mark in the Regions menu', () => {
     render(

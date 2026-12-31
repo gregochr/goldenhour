@@ -97,6 +97,9 @@ function gapOf(offset) {
   return offset.replace(/ (before|after) (sunrise|sunset)$/, ' $1');
 }
 
+/** The night events the Night view states in its own lines, never as a map chip: NLC stays a day topic. */
+const NIGHT_VIEW_TYPES = new Set(['AURORA', 'METEOR']);
+
 /** Night row kinds: the astro and aurora rows ({@code EVENT_KIND.ASTRO}/{@code AURORA}). */
 const NIGHT_ROW_KINDS = new Set(['astro', 'aur']);
 
@@ -373,7 +376,9 @@ export function topicsOnRow({
 }) {
   const chips = [];
   if (bigSeasDay && row) chips.push(bigSeasChip(bigSeasDay, locationsById, palette));
-  for (const group of groupsOf(rowTopics(row, topicIndex, hotTopics), scopeNames)) {
+  const topics = rowTopics(row, topicIndex, hotTopics)
+    .filter((t) => !NIGHT_VIEW_TYPES.has(String(t?.type || '').toUpperCase()));
+  for (const group of groupsOf(topics, scopeNames)) {
     chips.push(topicChip(group, {
       row, roster, scopeNames, palette, tideLight,
     }));
@@ -469,10 +474,9 @@ export function skyWideNotice(chip, { short = false } = {}) {
   if (!chip?.wholeSky) return null;
   const served = (chip.topics ?? []).find((t) => t?.glance?.value)?.glance.value;
   if (served) return `${chip.name} · ${served}`;
-  const subject = chip.type === 'AURORA' ? `${chip.name} possible` : chip.name;
   return short
-    ? `${subject} · ${SKY_WIDE}`
-    : `${subject} · ${SKY_WIDE} — every location in range sees it or none does`;
+    ? `${chip.name} · ${SKY_WIDE}`
+    : `${chip.name} · ${SKY_WIDE} — every location in range sees it or none does`;
 }
 
 // \u2500\u2500 The four-day strip (hot-topics-by-day-plan \u00A73 M2) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500

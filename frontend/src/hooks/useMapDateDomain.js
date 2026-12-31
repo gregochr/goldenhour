@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { computeAutoSelection, colourForecastDates } from '../utils/conversions.js';
-import { ukDateStr, ukDateStrOffset, nextUkMidnightMs, resolveAuroraNight, resolveMapDate } from '../utils/mapDates.js';
+import { ukDateStr, ukDateStrOffset, nextUkMidnightMs, resolveRunningNight, resolveMapDate } from '../utils/mapDates.js';
 import { auroraTabOffered } from '../utils/auroraTab.js';
 import { appNow } from '../utils/rewind.js';
 import { lastPlanDateStr } from '../utils/comingUpHandoff.js';
@@ -65,7 +65,7 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   /**
    * The one writer for the trio above. {@code isNight} and {@code isPast} default false, so every
    * route that is not explicitly a night or past selection — a Plan door, a grid cell, the Ask
-   * handoff, the aurora jump — gets the safe answer without having to know these rules exist. Only
+   * handoff, a night door — gets the safe answer without having to know these rules exist. Only
    * `selectEvRow` and `followWindowRow` (`hooks/useMapWindow.js`) can name a past window.
    */
   const selectDate = useCallback((date, { isNight = false, isPast = false } = {}) => {
@@ -139,9 +139,12 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   // aurora paths in `App` use it; the colour map keeps its calendar default, because at 02:00 a
   // landscape photographer wants today's sunrise, not last night's sunset.
   const { status: auroraStatus } = useAuroraStatus();
-  const auroraNightStr = resolveAuroraNight(auroraStatus);
+  // The night in progress as the served nights know it (every role, so a LITE reader keeps it until dawn), lifted by
+  // `AppScreen`'s `RunningNightReporter`; the aurora status answers until then.
+  const [servedNight, setServedNight] = useState(null);
+  const auroraNightStr = resolveRunningNight(servedNight, auroraStatus);
   // The same answer read when asked: a page waking from sleep can be pressed before anything has rendered it again.
-  const auroraNightNow = () => resolveAuroraNight(auroraStatus);
+  const auroraNightNow = () => resolveRunningNight(servedNight, auroraStatus);
   // C3 (overlay convergence): a REAL MODERATE/STRONG alert offers the Map tab even with no sunrise or
   // sunset forecast, so the aurora banner's door never has to land on nothing. Never LITE, never a
   // simulation (`utils/auroraTab.js` states why). With forecast data the tab was offered anyway, so
@@ -154,6 +157,8 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   // midnight (or on waking past it) without waiting for a poll to bring something new. Inert under Rewind. Down here
   // because a hook between the memos above and their inputs stops the compiler keeping them.
   useClockBoundary(nextUkMidnightMs(now.getTime()));
+  // The running night ends at dawn whether or not anything new has arrived.
+  useClockBoundary(servedNight?.currentNightEndsAt ? Date.parse(servedNight.currentNightEndsAt) : null);
   // A draw begun just before midnight whose effects run after it leaves the hook above nothing to wait for, so that
   // one draw is asked for again here. It runs only when the drawn day changes, and Rewind's frozen clock never differs.
   const [, setLateDraws] = useState(0);
@@ -186,7 +191,7 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   }) ?? (hasForecastData ? todayStr : auroraTabOn ? auroraNightStr : null);
 
   return {
-    selectDate, dateChoice, setServedDates, visibleLocations, allDates, hasForecastData, autoSelection, todayStr, tomorrowStr,
+    selectDate, dateChoice, setServedDates, setServedNight, visibleLocations, allDates, hasForecastData, autoSelection, todayStr, tomorrowStr,
     auroraNightStr, auroraNightNow, auroraTabOn, mapOffered, effectiveDate,
   };
 }

@@ -272,6 +272,23 @@ export function resolveAuroraNight(auroraStatus, now = appNow()) {
 }
 
 /**
+ * The night in progress when the served nights can answer too (night-nav-plan.md "Client model (B0)"). The served
+ * nights know it for every role, so a LITE reader keeps the running night past midnight until dawn, which the aurora
+ * status (PRO and ADMIN only) never told them. Once the served end has passed, or before the nights answer, this is
+ * {@link resolveAuroraNight} on the status.
+ *
+ * @param {?{currentNightDate: ?string, currentNightEndsAt: ?string}} served the first served night and its end
+ * @param {?object} auroraStatus
+ * @param {Date} [now]
+ * @returns {string}
+ */
+export function resolveRunningNight(served, auroraStatus, now = appNow()) {
+  const night = served?.currentNightDate;
+  if (night && served.currentNightEndsAt && isStillCurrent(served.currentNightEndsAt, now)) return night;
+  return resolveAuroraNight(auroraStatus, now);
+}
+
+/**
  * Whether a status's night is still the current one at {@code now}: before its end, or with no end to
  * judge by. {@code Date.parse} answers NaN for an end it cannot read, which compares false.
  *

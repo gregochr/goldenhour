@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.model.AuroraTonightSummary;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.KpForecast;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.aurora.AuroraForecastRunService;
 import com.gregochr.goldenhour.service.aurora.AuroraStateCache;
@@ -179,7 +180,7 @@ public class AuroraHotTopicStrategy implements HotTopicStrategy {
         List<String> regions = findAuroraRegions(inputs);
 
         HotTopic topic = new HotTopic(
-                "AURORA",
+                TopicType.AURORA.name(),
                 "Aurora possible",
                 detail,
                 night,
@@ -206,7 +207,7 @@ public class AuroraHotTopicStrategy implements HotTopicStrategy {
         Double moonPct = tomorrow != null ? tomorrow.moonIlluminationPct() : null;
 
         HotTopic topic = new HotTopic(
-                "AURORA",
+                TopicType.AURORA.name(),
                 "Aurora possible",
                 String.format("Kp %.0f forecast %s — worth watching",
                         tomorrowPeakKp, nightPhrase(nextNight, today)),

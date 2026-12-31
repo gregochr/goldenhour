@@ -2,7 +2,8 @@
  * The map's Subject row and filter by served season (place-highlights-plan.md section 4): a code and an icon the client
  * has never seen draws a chip and filters. Places and seasons are invented.
  */
-import './mapViewLeafletMocks.jsx';
+import { fakeMap } from './mapViewLeafletMocks.jsx';
+import { useState } from 'react';
 import { rosterHeat } from './rosterHeat.js';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -13,6 +14,15 @@ import {
 import MapView from '../components/MapView.jsx';
 import { SeasonsProvider } from '../context/SeasonsContext.jsx';
 import { fetchSeasons } from '../api/seasons.js';
+import {
+  darkSkyBlock, night, readyNights, switchSequence,
+} from './nightFixtures.js';
+
+// A container with a parent is what lets the place card mount.
+fakeMap.extras = {
+  getContainer: () => ({ clientHeight: 500, clientWidth: 800, parentElement: document.body }),
+  invalidateSize: () => {},
+};
 
 const auth = vi.hoisted(() => ({ role: 'PRO_USER' }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: auth.role }) }));
@@ -25,22 +35,28 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/seasons.js', () => ({ fetchSeasons: vi.fn() }));
+vi.mock('../api/astroApi.js', () => ({
+  getAstroConditions: vi.fn(async () => ['Moor', 'Wood', 'Farm'].map((n) => ({ locationName: `Example ${n}`, stars: 4 }))),
+}));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div data-testid="map-labels-stub" /> }));
 
 const TODAY = '2026-01-15';
-const forecasts = () => new Map([[TODAY, {
-  sunset: { rating: 4, solarEventTime: `${TODAY}T18:00:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-}]]);
-const place = (name, lat, types, seasons) => ({
-  name, lat, lon: -1.7, forecastsByDate: forecasts(), locationType: types, seasons,
+const TOMORROW = '2026-01-16';
+const forecasts = () => new Map([TODAY, TOMORROW].map((date) => [date, {
+  sunset: { rating: 4, solarEventTime: `${date}T18:00:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
+}]));
+const place = (id, name, lat, types, seasons) => ({
+  id, name, lat, lon: -1.7, forecastsByDate: forecasts(), locationType: types, seasons, bortleClass: 2,
 });
 const LOCATIONS = [
-  place('Example Moor', 55.0, ['LANDSCAPE'], [{ code: 'MOSSFORTNIGHT', note: null }]),
-  place('Example Wood', 55.1, ['WOODLAND'], []),
-  place('Example Farm', 55.2, ['SEASCAPE'], [{ code: 'MOSSFORTNIGHT', note: null }]),
+  place(1, 'Example Moor', 55.0, ['LANDSCAPE'], [{ code: 'MOSSFORTNIGHT', note: null }, { code: 'BELLDAYS', note: null }]),
+  place(2, 'Example Wood', 55.1, ['WOODLAND'], []),
+  place(3, 'Example Farm', 55.2, ['SEASCAPE'], [{ code: 'MOSSFORTNIGHT', note: null }]),
 ];
+const NIGHTS = readyNights([TODAY, TOMORROW].map((date) => night(date, { darkSky: darkSkyBlock() })));
+const INTERESTS = { nightSkyEvents: true, darkSkyNights: true };
 const HEAT = rosterHeat(LOCATIONS);
 const SEASON = {
   code: 'MOSSFORTNIGHT', label: 'Moss fortnight', icon: 'toadstool', when: 'January', reported: null,
@@ -115,5 +131,112 @@ describe('MapView season filter', () => {
 
     expect(chip()).toBeDisabled();
     expect(chip()).toHaveAttribute('title', 'The Moss fortnight filter is part of Pro');
+  });
+});
+
+/** The map under a parent that holds the date, as the app does. */
+function Held(props) {
+  const [date, setDate] = useState(TODAY);
+  return (
+    <SeasonsProvider>
+      <MapView
+        locations={LOCATIONS} date={date} forecastDates={[TODAY, TOMORROW]} autoEventType="SUNSET" heat={HEAT}
+        nights={NIGHTS} interests={INTERESTS} onSelectDate={(next) => setDate(next ?? TODAY)} {...props}
+      />
+    </SeasonsProvider>
+  );
+}
+
+async function nightMap(props) {
+  await act(async () => { render(<Held {...props} />); });
+}
+const filtersChip = () => screen.getByTestId('wf-filters-chip');
+const openFilters = () => {
+  if (filtersChip().getAttribute('aria-expanded') !== 'true') fireEvent.click(filtersChip());
+};
+
+/** Picks tomorrow night in the window menu. */
+async function toTomorrowNight() {
+  await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+  const row = screen.queryAllByRole('option').concat(screen.queryAllByRole('menuitemradio'))
+    .find((item) => item.textContent.startsWith('Fri 16'));
+  await act(async () => { fireEvent.click(row); });
+}
+
+/** Makes a choice in Sun, goes to Night and comes back, reading the map at each step. */
+async function there(choose) {
+  await nightMap();
+  openFilters();
+  choose.forEach((id) => fireEvent.click(screen.getByTestId(id)));
+  const read = () => {
+    openFilters();
+    return {
+      badge: filtersChip().textContent,
+      shown: shown(),
+      chips: choose.map((id) => screen.queryByTestId(id)?.getAttribute('aria-pressed') ?? null),
+      clear: screen.queryByTestId('clear-all-filters') != null,
+    };
+  };
+  const sun = read();
+  await switchSequence('night');
+  const dark = read();
+  await switchSequence('sun');
+  return { sun, dark, back: read() };
+}
+
+describe('MapView season filter in Sun and Night', () => {
+  it('treats a chosen season exactly as it treats chosen types', async () => {
+    const season = await there(['season-filter-MOSSFORTNIGHT']);
+    document.body.innerHTML = '';
+    localStorage.clear();
+    const types = await there(['location-type-filter-LANDSCAPE']);
+
+    // Night draws no Subject row for either; the choice still narrows, is counted, and Clear all reaches it.
+    expect(season.dark.chips).toEqual([null]);
+    expect(types.dark.chips).toEqual([null]);
+    expect(season.dark).toMatchObject({ shown: 2, badge: season.sun.badge, clear: true });
+    expect(types.dark).toMatchObject({ shown: 1, badge: types.sun.badge, clear: true });
+    expect(season.back).toEqual(season.sun);
+    expect(season.back.chips).toEqual(['true']);
+  });
+
+  it('does not filter or count a season that is not on at the night on screen', async () => {
+    await nightMap();
+    openFilters();
+    fireEvent.click(chip());
+    const chosen = filtersChip().textContent;
+    await switchSequence('night');
+    fetchSeasons.mockResolvedValue([{ ...SEASON, windows: [{ start: TODAY, end: TODAY }] }]);
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    await toTomorrowNight();
+    expect(screen.getByTestId('wf-win-pill').textContent).toContain('Tomorrow night');
+    openFilters();
+
+    expect(shown()).toBe(3);
+    expect(filtersChip().textContent).not.toBe(chosen);
+    expect(screen.queryByTestId('clear-all-filters')).toBeNull();
+  });
+
+  it("gives the card's Highlights the date on screen, sun or night", async () => {
+    fetchSeasons.mockResolvedValue([
+      { ...SEASON, windows: [{ start: TODAY, end: TODAY }] },
+      { ...SEASON, code: 'BELLDAYS', label: 'Bell days', windows: [{ start: TOMORROW, end: TOMORROW }] },
+    ]);
+    await nightMap({
+      planHandoff: {
+        source: 'map', eventType: 'SUNSET', date: TODAY, locationName: 'Example Moor', nonce: 1,
+      },
+    });
+    await screen.findByTestId('map-callout-highlights');
+    const highlights = () => screen.getByTestId('map-callout-highlights').textContent;
+    expect(highlights()).toContain('Moss fortnight');
+    await switchSequence('night');
+    expect(highlights()).toContain('Moss fortnight');
+    await toTomorrowNight();
+
+    expect(highlights()).toContain('Bell days');
+    expect(highlights()).not.toContain('Moss fortnight');
+    await switchSequence('sun');
+    expect(highlights()).toContain('Bell days');
   });
 });

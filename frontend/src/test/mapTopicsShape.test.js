@@ -13,7 +13,7 @@ const king = {
   type: 'KING_TIDE', label: 'King tide', date: TODAY, eventType: 'SUNSET', regions: [NE], locationNames: ['Bamburgh'],
 };
 const sky = {
-  type: 'AURORA', label: 'Aurora', date: TODAY, eventType: 'SUNSET', regions: [NE], locationNames: [],
+  type: 'NLC', label: 'NLC', date: TODAY, eventType: 'SUNSET', regions: [NE], locationNames: [],
 };
 const hot = [sky, king];
 const row = {
@@ -26,7 +26,7 @@ describe('topicsOnRow: the whole chip list', () => {
     row, topicIndex: buildTopicIndex(hot), hotTopics: hot, scopeNames: [], roster: ROSTER,
     bigSeasDay: day, locationsById: STRUCTURES, tideLight: true,
   });
-  const skyStyle = topicStyle('AURORA', 'Aurora');
+  const skyStyle = topicStyle('NLC', 'NLC');
   const kingStyle = topicStyle('KING_TIDE', 'King tide');
 
   it('leads with Big seas and keeps the served order, with no extra keys', () => {
@@ -36,7 +36,7 @@ describe('topicsOnRow: the whole chip list', () => {
         label: 'Big seas, 1 structure', wholeSky: false, bigSeas: true, topics: [], places: [ROSTER[0]],
       },
       {
-        type: 'AURORA', name: skyStyle.name, colour: skyStyle.colour, where: 'sky-wide',
+        type: 'NLC', name: skyStyle.name, colour: skyStyle.colour, where: 'sky-wide',
         label: `${skyStyle.name}, sky-wide`, light: null, wholeSky: true, bigSeas: false, topics: [sky], places: null,
       },
       {
@@ -84,7 +84,7 @@ describe('fourDayGrid: the whole model', () => {
       ['days', 'columns', 'currentColumn', 'currentSpan', 'rows', 'hwTicks', 'currentSolar', 'tideDetail'],
     );
     expect(Object.keys(grid.columns[0])).toEqual(['index', 'date', 'eventType', 'row', 'interactive', 'current']);
-    expect(grid.rows.map((r) => r.type)).toEqual(['BIG_SEAS', 'AURORA', 'KING_TIDE']);
+    expect(grid.rows.map((r) => r.type)).toEqual(['BIG_SEAS', 'NLC', 'KING_TIDE']);
     expect(Object.keys(grid.rows[0])).toEqual(['type', 'colour', 'name', 'bigSeas', 'on', 'bars']);
     expect(Object.keys(grid.rows[1])).toEqual(['type', 'name', 'colour', 'bigSeas', 'on', 'bars']);
   });
@@ -118,6 +118,6 @@ describe('fourDayGrid: the whole model', () => {
     const { rows } = fourDayGrid({
       events: [], topicIndex: buildTopicIndex(served), hotTopics: served, scopeNames: [], todayStr: TODAY,
     });
-    expect(rows.map((r) => r.type)).toEqual(['AURORA', 'KING_TIDE']);
+    expect(rows.map((r) => r.type)).toEqual(['NLC', 'KING_TIDE']);
   });
 });

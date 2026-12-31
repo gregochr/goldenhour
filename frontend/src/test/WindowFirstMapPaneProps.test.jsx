@@ -103,6 +103,9 @@ function briefingValue() {
     baseLight: null,
     homeSettingsVersion: 0,
     driveTimesVersion: 0,
+    nights: {
+      status: 'loading', data: null, stamp: '', retry: () => {},
+    },
   };
 }
 
@@ -177,6 +180,7 @@ beforeEach(() => {
     olderDayLoading: null,
     loadedPastDays: ['2026-08-09'],
     emptyPastDays: ['2026-08-09'],
+    interests: { nightSkyEvents: true, darkSkyNights: false },
   };
 });
 
@@ -222,7 +226,7 @@ const PROP_NAMES = [
   'askAnswerId', 'askOffered', 'askPhase', 'askPicks', 'askSelectedRank', 'askWindow', 'autoEventType',
   'baseLight', 'bigSeas', 'briefingScores', 'canLoadOlder', 'date', 'dateChoice', 'driveLocked',
   'eclipseIndex', 'emptyOlderDayDate', 'findOpen', 'findPick', 'forecastDates', 'heat', 'homeCoords',
-  'hotTopics', 'locations', 'mapTideMode', 'olderDayDate', 'olderDayLoading', 'onAskContext',
+  'hotTopics', 'interests', 'locations', 'mapTideMode', 'nights', 'olderDayDate', 'olderDayLoading', 'onAskContext',
   'onLoadOlderDay', 'onOpenList', 'onOpenSettings', 'onSelectAskPick', 'onSelectDate', 'origin',
   'outcomeRatings', 'panelShown', 'paneVisible', 'pastSolarWindows', 'planHandoff', 'ratedCounts',
   'reachById', 'reachLens', 'reachMeasured', 'reachScope', 'regionBestIndex', 'regionGlossIndex',
@@ -267,6 +271,8 @@ describe('what the pane hands MapView on mount', () => {
       driveLocked: false,
       bigSeas: world.briefing.briefing.bigSeas,
       hotTopics: world.briefing.briefing.hotTopics,
+      nights: world.briefing.nights,
+      interests: props.interests,
     };
     for (const [key, value] of Object.entries(straight)) {
       expect(last()[key], key).toBe(value);
@@ -381,6 +387,8 @@ const CHANGES = [
   ['Ask going unreachable', () => setAsk({ availability: 'down' }), []],
   ['Ask going off', () => setAsk({ availability: 'off' }), ['askOffered']],
   ['the phase', () => setAsk({ phase: 'asking' }), ['askPhase']],
+  ['the served nights', () => set({ nights: { status: 'failed', data: null, stamp: '', retry: () => {} } }), ['nights']],
+  ['the night interests', () => prop({ interests: { nightSkyEvents: false, darkSkyNights: true } }), ['interests']],
 ];
 
 describe('which props change identity for one input', () => {

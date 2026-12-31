@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import PropTypes from 'prop-types';
 import RegionsJump from './RegionsJump.jsx';
 import FiltersPopover from './FiltersPopover.jsx';
-import MapPeekSheet, { OtherWindowValue, otherWindowNightName, MapPeekWindowsSection } from './MapPeekSheet.jsx';
+import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from './MapPeekSheet.jsx';
 import MapPeekTideSection from './MapPeekTideSection.jsx';
 import MapPeekAsk, { MapPeekAskButton } from './MapPeekAsk.jsx';
 import MapPhonePeekLayers from './MapPhonePeekLayers.jsx';
@@ -152,6 +152,19 @@ PeekTideBody.propTypes = {
   tidePeekBtnRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
 };
 
+/** What differs in Night: the heading, and nothing said about Sun verdicts or older stored days. */
+function nightAwareProps({ inNight, nextTwo, noSolarEvent, rows, verdicts, emptyOlderDayLabel, olderDayLoadingLabel }) {
+  if (inNight) {
+    return { heading: 'Other nights', verdicts: null, emptyOlderDayLabel: null, olderDayLoadingLabel: null };
+  }
+  // A night-only list (the aurora-only tab) has no solar rows for the landing header to name, which
+  // left an empty heading: fall back to the first row's own label ("Tonight").
+  return {
+    heading: landingHeader(nextTwo) || (noSolarEvent ? (rows[0]?.label ?? '') : ''),
+    verdicts, emptyOlderDayLabel, olderDayLoadingLabel,
+  };
+}
+
 /** The Windows section's body: the window list, its landing heading and the older-day door. */
 function PeekWindowsBody({ windows, activeEvent, section }) {
   const listDoor = windows.onOpenList && windows.selectedCard && section === 'win'
@@ -159,34 +172,23 @@ function PeekWindowsBody({ windows, activeEvent, section }) {
     : null;
   return (
     <MapPeekWindowsSection
-      shaped={windows.shaped}
-      auroraAlertNight={windows.auroraAlertNight}
-      auroraAlertLevel={windows.auroraAlertLevel}
-      // A night-only list (the aurora-only tab) has no solar rows for the landing header to
-      // name, which left an empty heading: fall back to the first row's own label ("Tonight").
-      heading={landingHeader(windows.nextTwo) || (windows.noSolarEvent ? (windows.rows[0]?.label ?? '') : '')}
+      {...nightAwareProps(windows)}
       rows={windows.rows}
-      verdicts={windows.verdicts}
       activeId={activeEvent?.id ?? null}
       onSelect={windows.onSelect}
       onOpenDrilldown={activeEvent && activeEvent.served !== false ? windows.onOpenDrilldown : null}
       listDoor={listDoor}
       canLoadOlder={windows.canLoadOlder}
       olderDayLabel={windows.olderDayLabel}
-      emptyOlderDayLabel={windows.emptyOlderDayLabel}
-      olderDayLoadingLabel={windows.olderDayLoadingLabel}
       onLoadOlderDay={windows.onLoadOlder}
       ratedCounts={windows.ratedCounts}
-      auroraDoor={windows.auroraDoor}
     />
   );
 }
 
 PeekWindowsBody.propTypes = {
   windows: PropTypes.shape({
-    shaped: PropTypes.any,
-    auroraAlertNight: PropTypes.any,
-    auroraAlertLevel: PropTypes.any,
+    inNight: PropTypes.bool,
     nextTwo: PropTypes.any,
     noSolarEvent: PropTypes.bool,
     rows: PropTypes.arrayOf(PropTypes.object).isRequired,
@@ -203,7 +205,6 @@ PeekWindowsBody.propTypes = {
     olderDayLoadingLabel: PropTypes.any,
     onLoadOlder: PropTypes.func,
     ratedCounts: PropTypes.any,
-    auroraDoor: PropTypes.any,
   }).isRequired,
   activeEvent: PropTypes.shape({ id: PropTypes.any, served: PropTypes.bool }),
   section: PropTypes.string,
@@ -291,7 +292,7 @@ export default function MapPhonePeek({
         otherWindowContent={(
           <OtherWindowValue row={windows.otherRow} verdict={windows.otherVerdict} />
         )}
-        otherWindowName={otherWindowNightName(windows.otherRow)}
+        otherWindowLabel={windows.inNight ? 'Other nights' : 'Other windows'}
         windowsBody={(
           <PeekWindowsBody
             windows={windows}
@@ -358,6 +359,7 @@ MapPhonePeek.propTypes = {
   windows: PropTypes.shape({
     otherRow: PropTypes.any,
     otherVerdict: PropTypes.any,
+    inNight: PropTypes.bool,
   }).isRequired,
   layers: PropTypes.shape({
     filterActiveCount: PropTypes.number.isRequired,

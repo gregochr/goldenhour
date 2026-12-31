@@ -240,10 +240,8 @@ function AppInner() {
    * its readers depend on server-side state this component never sees. See the hook.
    */
   const reader = useReaderSettings();
-  const { postcodePromptDue, homeSettingsVersion, startSettingsRead, homeSaved } = reader;
-  const prompt = usePostcodePrompt({
-    postcodePromptDue, postcodePromptSuppressed, suppressPostcodePrompt, rewind, homeSaved, startSettingsRead,
-  });
+  const { homeSettingsVersion } = reader;
+  const prompt = usePostcodePrompt({ ...reader, postcodePromptSuppressed, suppressPostcodePrompt, rewind });
   /**
    * Today's light at the reader's home, for the window-first masthead's light rule.
    *

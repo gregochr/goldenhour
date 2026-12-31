@@ -11,6 +11,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import {
   buildMapEvents, findEvIndex, isForwardableRow, isHighWaterRow, isNightKind, EVENT_KIND, HIGH_WATER,
 } from '../utils/mapEvents.js';
+import { mergeSequences, nightRows } from '../utils/mapSequences.js';
+import { night } from './nightFixtures.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
 import { setRewind } from '../utils/rewind.js';
 import { FRIDAY_HW, SATURDAY } from './bigSeasFixtures.js';
@@ -43,6 +45,14 @@ const args = (extra = {}) => ({
   now: NOW,
   ...extra,
 });
+
+/** The Sun rows of {@code extra} with the served night of each date interleaved. */
+const withNights = (dates, extra = {}) => {
+  const all = args(extra);
+  return mergeSequences(buildMapEvents(all), nightRows({
+    nights: dates.map((d) => night(d)), todayStr: all.todayStr, forecastDates: all.forecastDates,
+  }));
+};
 
 afterEach(() => setRewind(null));
 
@@ -131,12 +141,7 @@ describe('buildMapEvents: the daylight High-water row', () => {
     expect(hwIn.inForecastDomain).toBe(true);
     // A date the list holds only for a night (outside the forecast domain) has no solar row: the flag is
     // computed from the forecast dates, so false, and a false flag means no row (below).
-    const outOfDomain = buildMapEvents(args({
-      solarWindows: [],
-      forecastDates: [TODAY],
-      astroAvailableDates: [FRI],
-      astroConditionsByDate: new Map([[FRI, [{ locationName: 'X', stars: 4 }]]]),
-    }));
+    const outOfDomain = withNights([FRI], { solarWindows: [], forecastDates: [TODAY] });
     // The date is in the list (its night), but no solar row and outside the forecast domain: App would
     // refuse it, so no High-water row is offered at all.
     expect(outOfDomain.some((e) => e.kind === 'astro' && e.date === FRI)).toBe(true);
@@ -154,13 +159,10 @@ describe('buildMapEvents: the daylight High-water row', () => {
   });
 
   it('sits before the date\'s night rows', () => {
-    const events = buildMapEvents(args({
-      astroAvailableDates: [FRI],
-      astroConditionsByDate: new Map([[FRI, [{ locationName: 'X', stars: 4 }]]]),
-    }));
+    const events = withNights([FRI]);
     const ids = events.map((e) => e.id);
     expect(ids.indexOf(`hw:${FRI}:HIGH_WATER`)).toBeLessThan(ids.indexOf(`solar:${FRI}:SUNSET`));
-    expect(ids.indexOf(`solar:${FRI}:SUNSET`)).toBeLessThan(ids.findIndex((id) => id.startsWith('astro:')));
+    expect(ids.indexOf(`solar:${FRI}:SUNSET`)).toBeLessThan(ids.findIndex((id) => id === `night:${FRI}`));
   });
 
   it('is not stamped bigSeasAligned (that mark is a solar event the high water lands on)', () => {
