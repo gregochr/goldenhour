@@ -280,7 +280,7 @@ describe('regionWarningLines (the region labels, WG1)', () => {
     const lines = regionWarningLines([W({ weatherTypes: ['RAIN'], regions: REGS })]);
     expect([...lines.keys()]).toEqual(['North East', 'Lake District']);
     expect(lines.get('North East')).toEqual([{
-      warningId: 'w', level: 'YELLOW', text: 'Yellow rain', name: 'Yellow warning of rain', covered: 9, total: 31,
+      warningId: 'w', level: 'YELLOW', text: 'Warning: rain', name: 'Yellow warning of rain', covered: 9, total: 31,
     }]);
   });
 

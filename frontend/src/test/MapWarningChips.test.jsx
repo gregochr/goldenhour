@@ -409,10 +409,19 @@ describe('MapWarningChips on a phone (PT1)', () => {
     await mount(response([RAIN]), { onToggleLens: vi.fn() });
     const row = screen.getByTestId('map-warning-row');
     const chip = within(row).getByTestId('warning-chip');
-    expect(chip.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^Yellow rain$/);
+    expect(chip.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^Warning: rain$/);
     expect(within(row).getByTestId('warning-chip-updated')).toBeInTheDocument();
     expect(within(row).getByTestId('map-warning-validity')).toHaveClass('whitespace-nowrap');
-    expect(row).toHaveAccessibleName(/^Yellow warning of rain, Updated, valid Mon 01:00 \u2013 Tue 00:59 UK time$/);
+    expect(row).toHaveAccessibleName(/^Warning: rain, yellow, Updated, valid Mon 01:00 \u2013 Tue 00:59 UK time$/);
+  });
+
+  it('the row\'s name begins with the words it prints, then every type and the level (label in name)', async () => {
+    await mount(response([warning({ level: 'AMBER', weatherTypes: ['THUNDERSTORM', 'WIND'], ...span })]));
+    const row = screen.getByTestId('map-warning-row');
+    const printed = within(row).getByTestId('warning-chip').querySelector('[aria-hidden="true"]').textContent;
+    expect(printed).toBe('Warning: thunderstorm');
+    expect(row).toHaveAccessibleName(/^Warning: thunderstorm and wind, amber, valid /);
+    expect(row.getAttribute('aria-label')).toBeNull();
   });
 
   it('shows two rows, then "+1 more warning"', async () => {

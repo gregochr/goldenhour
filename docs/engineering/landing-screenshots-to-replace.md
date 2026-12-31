@@ -293,3 +293,13 @@ The place card now words Red Sky and Golden Hour as Strong, Moderate or Weak, an
 production and rewrite the alt text ("Red Sky, Golden Hour and Tide match bars") to match:
 
 - [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`)
+
+## Shots that still show a level word on the map's warning chips ("Warning: rain", 2026-12-31)
+
+The phone's row chip and the region label chips now read "Warning: rain" or "Warning: wind", with no level word. Retake
+from production, keeping the file name and figure id, and rewrite the alt text to match:
+
+- [ ] `guide/shots/map-phone.webp` (`map.html#shot-map-phone`): the phone warning row
+- [ ] `guide/shots/warn-places.webp` (`map.html#shot-warn-places`): the region label chips
+- [ ] `guide/shots/warn-region-label.webp` (`map.html#shot-warn-region-label`): the region label chip
+- [ ] `guide/shots/warn-where.webp` (`weather-warnings.html#shot-warn-where`): its row chip reads "Amber wind"

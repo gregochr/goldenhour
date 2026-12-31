@@ -771,24 +771,25 @@ describe('hwEventSweep: expiry', () => {
     expect(screen.getByTestId('map-status').textContent).toContain('High water has passed: now Sunset');
   });
 
-  it('⚠️ the row expiring hands the held topic back: Snow lying on, High water (held, Big seas auto), expiry, Snow lying is back', async () => {
+  it('⚠️ the row expiring hands the held topic back: the Snow family chip on, High water (held, Big seas auto), expiry, Snow is back', async () => {
     useTimers();
     const snow = (eventType) => ({
-      type: 'SNOW_FRESH', label: 'Fresh snow', date: FRI, eventType, regions: [NE], locationNames: [SPOT.name],
+      type: 'SNOW_FRESH', label: 'Fresh snow', family: 'SNOW', familyLabel: 'Snow', date: FRI, eventType, regions: [NE],
+      locationNames: [SPOT.name],
     });
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE', hotTopics: [snow('SUNRISE'), snow('SUNSET')] });
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-chip-SNOW_FRESH')); });
-    expect(screen.getByTestId('wf-topic-chip-SNOW_FRESH')).toHaveAttribute('aria-pressed', 'true');
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-chip-SNOW')); });
+    expect(screen.getByTestId('wf-topic-chip-SNOW')).toHaveAttribute('aria-pressed', 'true');
     await choose(HW_ID);
     expect(screen.getByTestId('wf-topic-chip-BIG_SEAS')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByTestId('wf-topic-chip-SNOW_FRESH')).toBeNull();
+    expect(screen.queryByTestId('wf-topic-chip-SNOW')).toBeNull();
     await advance(61 * 60 * 1000);
     expect(pill()).toHaveTextContent('Sunset');
-    // Big seas (auto) went with the row, never reported as "not on this window"; the held Snow lying is back.
-    expect(screen.getByTestId('wf-topic-chip-SNOW_FRESH')).toHaveAttribute('aria-pressed', 'true');
+    // Big seas (auto) went with the row, never reported as "not on this window"; the held Snow is back.
+    expect(screen.getByTestId('wf-topic-chip-SNOW')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByTestId('wf-topic-chip-BIG_SEAS')?.getAttribute('aria-pressed') ?? 'false').toBe('false');
     const said = screen.getByTestId('map-status').textContent;
-    expect(said).toBe('High water has passed: now Sunset 17:40 Snow lying back on.');
+    expect(said).toBe('High water has passed: now Sunset 17:40 Snow back on.');
     expect(said).not.toContain('not on this window');
   });
 

@@ -423,7 +423,7 @@ WarningsStrip.propTypes = {
  * to expand and prints only the stale line.
  *
  * <p><b>On a phone</b> (PT1, {@code useIsMobile}) the collapsed box is the rows and the footer and nothing else: each row
- * is at least 44px, prints the short chip ({@code Yellow rain}, the card marker's words; the row's spoken name still
+ * is at least 44px, prints the short chip ({@code Warning: rain}, the card marker's words; the row's spoken name still
  * carries the full "Yellow warning of rain"), the compact validity and the chevron, and two rows show before "+N more".
  * The Where row ({@link WhereRow}) moves inside the opened region as its first content. A laptop or tablet draws exactly
  * what it always did. A warning never changes a rating, the heat field, a verdict or a pick; this

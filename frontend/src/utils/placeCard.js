@@ -322,19 +322,27 @@ export function forecastStamp(scoreEntry) {
 }
 
 /**
- * The window's topics and the selected marks as one list: a mark whose type a badge already names adds its detail to
- * that entry, so nothing is named twice.
+ * The window's topics and the selected marks as one list, so nothing is named twice and no detail is lost. A mark
+ * whose type a badge already names adds its detail to that entry. A family mark (Snow, Mist) is matched by the types of
+ * its {@code kinds}, never by the family key (which for mist is also a type): each named kind gives its detail to its
+ * badge's entry, and the mark keeps only the unnamed kinds, or goes when none are left.
  *
  * @returns {{entries: Array<{type: ?string, label: string, detail: ?string}>, extraMarks: object[]}}
  */
 export function mergeTopics(badges, marks) {
-  const byType = new Map((marks ?? []).map((m) => [String(m.type).toUpperCase(), m]));
+  const typeOf = (item) => String(item.type || '').toUpperCase();
+  // What a badge can match: a family mark's kinds, any other mark itself.
+  const byType = new Map((marks ?? []).flatMap((m) => m.kinds ?? [m]).map((m) => [typeOf(m), m]));
   const seen = new Set();
   const entries = badges.map((badge) => {
-    const type = String(badge.type || '').toUpperCase();
+    const type = typeOf(badge);
     seen.add(type);
     return { type: badge.type ?? null, label: badge.label, detail: byType.get(type)?.detail ?? null };
   });
-  const extraMarks = (marks ?? []).filter((m) => !seen.has(String(m.type).toUpperCase()));
+  const extraMarks = (marks ?? []).flatMap((mark) => {
+    if (!mark.kinds) return seen.has(typeOf(mark)) ? [] : [mark];
+    const kinds = mark.kinds.filter((kind) => !seen.has(typeOf(kind)));
+    return kinds.length > 0 ? [{ ...mark, kinds }] : [];
+  });
   return { entries, extraMarks };
 }

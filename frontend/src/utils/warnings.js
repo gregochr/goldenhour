@@ -111,22 +111,37 @@ export function warningLabel(warning) {
 export function warningHazardPhrase(warning) {
   if (levelWord(warning?.level) == null) return null;
   const types = typeWords(warning.weatherTypes);
-  return types.length > 0 ? `Warning: ${joinWords(types)}` : 'Warning';
+  return warningWords(joinWords(types));
+}
+
+/** "Warning: rain", or just "Warning" with no type: the short words every visible warning marker prints. */
+function warningWords(types) {
+  return types ? `Warning: ${types}` : 'Warning';
 }
 
 /**
- * The region label's chip text (weather-warnings-plan.md section 17.4 item 3): the level word plus EVERY weather type,
- * "Yellow rain, wind". One chip per warning. Never {@link cardMarker}, which prints the first type only and folds the
- * rest into "+N".
+ * The accessible name of the map's phone chip, which prints {@link shortWarningText}: it starts with those visible words
+ * (WCAG 2.5.3), names every weather type and says the level, "Warning: thunderstorm and wind, amber".
+ *
+ * @param {?object} warning a served {@code WarningDto}
+ * @returns {?string} null when the warning has no level
+ */
+export function shortWarningName(warning) {
+  const phrase = warningHazardPhrase(warning);
+  return phrase == null ? null : `${phrase}, ${levelWord(warning.level).toLowerCase()}`;
+}
+
+/**
+ * The region label's chip text (weather-warnings-plan.md section 17.4 item 3): "Warning: " plus EVERY weather type,
+ * "Warning: rain, wind". The level is the chip's fill; the spoken names carry its word. One chip per warning. Never
+ * {@link cardMarker}, which prints the first type only and folds the rest into "+N".
  *
  * @param {?object} warning a served {@code WarningDto}
  * @returns {?string} null when the warning has no level (nothing to print)
  */
 export function regionChipText(warning) {
-  const word = levelWord(warning?.level);
-  if (word == null) return null;
-  const types = typeWords(warning.weatherTypes);
-  return types.length > 0 ? `${word} ${types.join(', ')}` : `${word} warning`;
+  if (levelWord(warning?.level) == null) return null;
+  return warningWords(typeWords(warning.weatherTypes).join(', '));
 }
 
 /**
@@ -516,12 +531,11 @@ export function validityCompact(warning) {
 export function cardMarker(warnings) {
   if (!Array.isArray(warnings) || warnings.length === 0) return null;
   const top = warnings[0];
-  const word = levelWord(top.level);
-  if (word == null) return null;
-  const type = typeWords(top.weatherTypes)[0];
+  const text = shortWarningText(top);
+  if (text == null) return null;
   const extra = warnings.length - 1;
   return {
-    text: type ? `Warning: ${type}` : 'Warning',
+    text,
     count: extra > 0 ? `+${extra}` : null,
     name: warnings.map(warningName).filter(Boolean).join('; '),
     level: top.level,
@@ -529,15 +543,13 @@ export function cardMarker(warnings) {
 }
 
 /**
- * The map's phone chip: the level word and the first weather type ("Yellow rain"), or "Yellow warning" with no type.
- * That chip is the only place on screen there that says the level in words, which the style guide requires.
+ * A warning's short words, for the card marker and the map's phone chip: "Warning: rain" (the first weather type), or
+ * "Warning" with none. The level is the fill's colour; the spoken names carry its word.
  *
  * @param {?object} warning a served {@code WarningDto}
  * @returns {?string} null when the warning has no level
  */
-export function levelTypeText(warning) {
-  const word = levelWord(warning?.level);
-  if (word == null) return null;
-  const type = typeWords(warning.weatherTypes)[0];
-  return type ? `${word} ${type}` : `${word} warning`;
+export function shortWarningText(warning) {
+  if (levelWord(warning?.level) == null) return null;
+  return warningWords(typeWords(warning.weatherTypes)[0]);
 }

@@ -672,7 +672,7 @@ describe("the region labels' warning lines (WG1), as the pane hands them to the 
     const lines = linesOf();
     expect([...lines.keys()].sort()).toEqual(['Lake District', 'North East']);
     expect(lines.get('North East')).toEqual([expect.objectContaining({
-      warningId: 'rain', text: 'Yellow rain', covered: 2, total: 9,
+      warningId: 'rain', text: 'Warning: rain', covered: 2, total: 9,
     })]);
     expect(lines.has('Yorkshire')).toBe(false);
   });
