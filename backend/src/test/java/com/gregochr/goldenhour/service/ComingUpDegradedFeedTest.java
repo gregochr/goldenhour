@@ -556,7 +556,7 @@ class ComingUpDegradedFeedTest {
         broken.clear();
         after(Duration.ofMinutes(6));
         betweenLookAndClaim = () -> service.getFeed();
-        clockReads = 2;
+        clockReads = 1;
 
         assertThat(service.getFeed()).isSameAs(thin);
 

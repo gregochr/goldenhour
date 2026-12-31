@@ -29,7 +29,6 @@ import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
-import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import com.gregochr.solarutils.LunarCalculator;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
 import org.junit.jupiter.api.BeforeEach;
@@ -132,8 +131,6 @@ class BriefingServiceTest {
     @Mock
     private BriefingGlossService glossService;
     @Mock
-    private BluebellGlossService bluebellGlossService;
-    @Mock
     private BriefingAuroraSummaryBuilder auroraSummaryBuilder;
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -171,10 +168,6 @@ class BriefingServiceTest {
                 org.mockito.ArgumentMatchers.anyList(),
                 org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(inv -> inv.getArgument(0));
-        // Bluebell gloss service: pass-through by default
-        org.mockito.Mockito.lenient().when(bluebellGlossService.enrichGlosses(
-                org.mockito.ArgumentMatchers.anyList()))
-                .thenAnswer(inv -> inv.getArgument(0));
         // Default batch mock: return a forecast response for each coordinate in the batch
         org.mockito.Mockito.lenient().when(openMeteoClient.fetchForecastBriefingBatch(
                 org.mockito.ArgumentMatchers.anyList()))
@@ -195,7 +188,7 @@ class BriefingServiceTest {
                 jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(),
                 new BriefingHeadlineGenerator(CLOCK), glossService,
-                bluebellGlossService, auroraSummaryBuilder,
+                auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
                 evaluationViewService,
@@ -627,7 +620,7 @@ class BriefingServiceTest {
                     locationService, weatherLoader(),
                     jobRunService, briefingCacheRepository, mapper,
                     new BriefingHeadlineGenerator(BST_CLOCK), glossService,
-                    bluebellGlossService, auroraSummaryBuilder,
+                    auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator),
                     slotBuilder, eventPublisher, hotTopicAggregator,
                     evaluationViewService,
@@ -683,7 +676,7 @@ class BriefingServiceTest {
                     verdictEvaluator, new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             BriefingService restored = new BriefingService(
                     locationService, weatherLoader(), jobRunService, briefingCacheRepository, mapper,
-                    new BriefingHeadlineGenerator(CLOCK), glossService, bluebellGlossService,
+                    new BriefingHeadlineGenerator(CLOCK), glossService,
                     auroraSummaryBuilder, new BriefingHierarchyBuilder(verdictEvaluator), slotBuilder,
                     eventPublisher, hotTopicAggregator, evaluationViewService, BLUEBELL_WINDOW, nlc(), meteor(),
                     surgeCurve(), CLOCK, marineWaveRefreshService, snapshots(), assembler(CLOCK), rollup(CLOCK),
@@ -961,7 +954,7 @@ class BriefingServiceTest {
                 locationService, weatherLoader(),
                 jobRunService, briefingCacheRepository, mapper,
                 new BriefingHeadlineGenerator(CLOCK), glossService,
-                bluebellGlossService, auroraSummaryBuilder,
+                auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
                 evaluationViewService,
@@ -996,7 +989,7 @@ class BriefingServiceTest {
                 jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(),
                 new BriefingHeadlineGenerator(CLOCK), glossService,
-                bluebellGlossService, auroraSummaryBuilder,
+                auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
                 evaluationViewService,
@@ -1024,7 +1017,7 @@ class BriefingServiceTest {
                 jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(),
                 new BriefingHeadlineGenerator(CLOCK), glossService,
-                bluebellGlossService, auroraSummaryBuilder,
+                auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
                 evaluationViewService,
@@ -1565,7 +1558,7 @@ class BriefingServiceTest {
                     locationService, weatherLoader(),
                     jobRunService, briefingCacheRepository, mapper,
                     new BriefingHeadlineGenerator(CLOCK), glossService,
-                    bluebellGlossService, auroraSummaryBuilder,
+                    auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator),
                     slotBuilder, eventPublisher, hotTopicAggregator,
                     evaluationViewService,
@@ -1746,7 +1739,7 @@ class BriefingServiceTest {
                     jobRunService, briefingCacheRepository,
                     new ObjectMapper().findAndRegisterModules(),
                     new BriefingHeadlineGenerator(CLOCK), glossService,
-                    bluebellGlossService, auroraSummaryBuilder,
+                    auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator),
                     slotBuilder, eventPublisher, realAggregator,
                     evaluationViewService,
@@ -4109,7 +4102,7 @@ class BriefingServiceTest {
             return new BriefingService(
                     locationService, weatherLoader(), jobRunService, briefingCacheRepository,
                     new ObjectMapper().findAndRegisterModules(), new BriefingHeadlineGenerator(CLOCK),
-                    glossService, bluebellGlossService, auroraSummaryBuilder,
+                    glossService, auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator), slotBuilder, eventPublisher,
                     hotTopicAggregator, evaluationViewService, BLUEBELL_WINDOW, nlcService, meteorService,
                     surgeService, CLOCK, marineWaveRefreshService, snapshots(), assembler(CLOCK),

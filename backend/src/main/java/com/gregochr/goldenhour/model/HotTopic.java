@@ -334,22 +334,6 @@ public record HotTopic(
     }
 
     /**
-     * Returns a copy of this topic with the expandable detail replaced, preserving every other field
-     * (including the enriched facts and event lead). Use this instead of the back-compat constructor
-     * when re-building a topic to attach expanded detail, so the event, location and science fields
-     * are not silently dropped.
-     *
-     * @param expandedDetail the structured expandable data, or null
-     * @return a new {@link HotTopic} with {@code expandedDetail} set
-     */
-    public HotTopic withExpandedDetail(ExpandedHotTopicDetail expandedDetail) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
-    }
-
-    /**
      * Returns a copy of this topic carrying its day of a multi-day spring or king tidal run.
      *
      * @param tideRun the run row for this topic's date, or null when the tide could not be derived

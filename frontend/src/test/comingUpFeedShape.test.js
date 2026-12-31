@@ -41,7 +41,7 @@ describe('the chip and view shapes', () => {
   it('a view has its keys in order', () => {
     expect(Object.keys(buildEntryView(entry(), '2026-09-01', null, null))).toEqual(['id', 'type', 'startDate',
       'endDate', 'dayRanges', 'inNext4Days', 'family', 'isForecast', 'rail', 'title', 'superlative', 'metric',
-      'prose', 'detail', 'facts', 'threshold', 'action', 'interactive', 'dayChips', 'rangeAverage', 'rangeScale',
+      'prose', 'detail', 'facts', 'threshold', 'action', 'doorless', 'interactive', 'dayChips', 'rangeAverage', 'rangeScale',
       'doorNoun', 'actionWithheld', 'actionNote', 'tide', 'coincidence', 'joinNote', 'lightRowsWithheld', 'isNew']);
   });
 

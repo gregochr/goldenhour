@@ -24,12 +24,6 @@
     "reason": "A line of steps, one collaborator each; a split would hide the coupling, not remove it."
   },
   {
-    "file": "com/gregochr/goldenhour/service/LitePickShaper.java",
-    "limit": "ClassFanOutComplexity",
-    "ceiling": 30,
-    "reason": "It must name every served type it strips."
-  },
-  {
     "file": "com/gregochr/goldenhour/service/SkyRatingEvalOverviewService.java",
     "limit": "ClassFanOutComplexity",
     "ceiling": 29,
