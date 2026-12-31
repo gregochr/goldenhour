@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -62,7 +63,7 @@ public class MeteorMoonGate {
      * Lunar illumination percent below which the sky is genuinely dark for meteors. Shared with the
      * hot-topic chip and the almanac caveat so all three agree on what "dark" means.
      */
-    static final int DARK_MOON_PCT = 25;
+    public static final int DARK_MOON_PCT = 25;
 
     /** Reference latitude: the centre of the region the app serves (northern England). */
     private static final double REFERENCE_LAT = 54.8;
@@ -198,6 +199,24 @@ public class MeteorMoonGate {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * The moment a shower's best hours end on a given night: the clock time, or civil dawn, that
+     * {@link #parseWindow} reads.
+     *
+     * @param bestHours the shower's {@code "HH:mm–HH:mm"} or {@code "HH:mm–dawn"} string; may be null
+     * @param night     the evening date of the night
+     * @return the end of the window, or empty when the hours are missing or unusable; never throws
+     */
+    Optional<Instant> windowEnd(String bestHours, LocalDate night) {
+        try {
+            ZonedDateTime[] window = parseWindow(bestHours, night);
+            return window == null ? Optional.empty() : Optional.of(window[1].toInstant());
+        } catch (RuntimeException e) {
+            LOG.warn("Meteor moon gate: could not read the end of '{}' for {}: {}", bestHours, night, e.toString());
+            return Optional.empty();
+        }
     }
 
     /** The window as {start, end}, or null when the string is unusable. */

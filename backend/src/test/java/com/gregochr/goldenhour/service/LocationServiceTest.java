@@ -2210,12 +2210,12 @@ class LocationServiceTest {
         when(locationRepository.existsByName("Example Head")).thenReturn(false);
         when(nameGuard.locationNameClash("Example Head", null)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> locationService.add(new AddLocationRequest("Example Head", 55.0, -1.5, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null, 10, null)))
+        assertThatThrownBy(() -> locationService.add(LocationRequests.add("Example Head", 55.0, -1.5)
+                .walk(10).build()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("needs a drive point");
-        assertThatThrownBy(() -> locationService.add(new AddLocationRequest("Example Head", 55.0, -1.5, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, "Example car park", 55.01, -1.5,
-                181, null))).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("180");
+        assertThatThrownBy(() -> locationService.add(LocationRequests.add("Example Head", 55.0, -1.5)
+                .drivePoint("Example car park", 55.01, -1.5).walk(181).build()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("180");
         verifyNoInteractions(parkingSpotService);
     }
 

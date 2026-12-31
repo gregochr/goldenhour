@@ -452,11 +452,12 @@ class LocationServiceScopedWritePersistenceTest {
     @Test
     @DisplayName("add() stores the walk and the spots in order")
     void addStoresWalkAndSpots() {
-        LocationEntity saved = service.add(new AddLocationRequest("Example Head", 55.49, -1.59,
-                null, null, null, region.getId(), null, null, null, null, null, null, null, null, null,
-                "Example car park", 55.48, -1.59, 20, List.of(
+        LocationEntity saved = service.add(LocationRequests.add("Example Head", 55.49, -1.59)
+                .region(region.getId()).drivePoint("Example car park", 55.48, -1.59).walk(20)
+                .spots(List.of(
                         new ParkingSpot("Example Farm shore", 55.47, -1.59, " ", 8),
-                        new ParkingSpot(" Example Bay ", 55.46, -1.59, " Summer ", null))));
+                        new ParkingSpot(" Example Bay ", 55.46, -1.59, " Summer ", null)))
+                .build());
 
         assertThat(reload(saved.getId()).getDrivePointWalkMinutes()).isEqualTo(20);
         assertThat(spots.forLocation(saved.getId())).containsExactly(
@@ -495,9 +496,7 @@ class LocationServiceScopedWritePersistenceTest {
     @Test
     @DisplayName("an unknown season code refuses the add by name and saves no location")
     void unknownSeasonOnAddSavesNothing() {
-        AddLocationRequest request = new AddLocationRequest("Example Moor", 55.0, -1.5, null, null, null,
-                region.getId(), null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                List.of(new PlaceSeason("example-snow", null)), null);
+        AddLocationRequest request = addWith("Example Moor", null, List.of(new PlaceSeason("example-snow", null)));
 
         assertThatThrownBy(() -> service.add(request))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -526,7 +525,7 @@ class LocationServiceScopedWritePersistenceTest {
     }
 
     private AddLocationRequest addWith(String name, String knownFor, List<PlaceSeason> seasons) {
-        return new AddLocationRequest(name, 55.0, -1.5, null, null, null, region.getId(), null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, seasons, knownFor);
+        return LocationRequests.add(name, 55.0, -1.5).region(region.getId()).seasons(seasons).knownFor(knownFor)
+                .build();
     }
 }

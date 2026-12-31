@@ -12,6 +12,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -270,5 +272,20 @@ class SeasonCalendarTest {
         rows(List.of(noStart, noEnd, noCode, noLabel, noIcon), List.of(), 1L, 2L, 3L, 4L, 5L);
 
         assertThat(calendar.served()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+        "2026-08-05,null",
+        "2026-08-04,Reported out on 4 August",
+        "2026-08-03,Reported out on 3 August",
+    })
+    @DisplayName("a report is worded on its day and after, never before it (today is 4 August in London)")
+    void reportedOnlyOnceTheDayArrives(LocalDate outOn, String expected) {
+        SeasonEntity bloom = season(1, "bloom", "08-10", "09-15");
+        bloom.setOutOn(outOn);
+        rows(List.of(bloom), List.of(), 1L);
+
+        assertThat(calendar.served()).extracting(SeasonDto::reported).containsExactly(expected);
     }
 }

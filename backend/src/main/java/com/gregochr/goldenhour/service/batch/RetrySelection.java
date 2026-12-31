@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service.batch;
 
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -44,7 +45,8 @@ public record RetrySelection(Decision decision, List<RetrySelection.RetryFailure
      * A single genuinely-failed forecast request to reconstruct and re-submit.
      *
      * @param customId       the original batch custom id
-     *                       ({@code fc-{locationId}-{date}-{event}[-r{precursorRowId}]})
+     *                       ({@code fc-{locationId}-{date}-{event}[-r{precursorRowId}][-f]} for sky,
+     *                       {@code wd-{locationId}-{date}-{event}[-f]} for woodland)
      * @param locationId     location id parsed from the custom id
      * @param date           evaluation date parsed from the custom id
      * @param targetType     SUNRISE / SUNSET / HOURLY parsed from the custom id
@@ -52,7 +54,8 @@ public record RetrySelection(Decision decision, List<RetrySelection.RetryFailure
      *                       forecast_evaluation} row (prompted-row persistence plan, R6), or
      *                       {@code null} for a pre-deploy custom id with no embedded row id — in
      *                       that case the precursor cannot be stamped {@code ABANDONED} here and
-     *                       is left for the R7 backstop sweep instead
+     *                       is left for the R7 backstop sweep instead. Always {@code null} for woodland,
+     *                       which has no pending row
      * @param forced         whether the precursor's own custom id carried the {@code
      *                       ForceEvalHeadlineSelector} force-evaluation marker ({@code -f}) — a
      *                       retry of a force-evaluated slot's failed request still IS that same
@@ -60,13 +63,31 @@ public record RetrySelection(Decision decision, List<RetrySelection.RetryFailure
      *                       #reconstruct} carries this through to the reconstructed task rather
      *                       than defaulting it away, which would silently deny the exemption to a
      *                       force-evaluated slot that happened to need one retry
+     * @param promptKind     the lane of the failed request, read from the custom id's prefix:
+     *                       {@code SKY} or {@code WOODLAND}
      */
     public record RetryFailure(String customId, Long locationId, LocalDate date,
-            TargetType targetType, Long precursorRowId, boolean forced) {
+            TargetType targetType, Long precursorRowId, boolean forced,
+            EvaluationTask.Forecast.PromptKind promptKind) {
 
         /**
-         * Convenience constructor defaulting {@code forced} to {@code false} — the five-arg
-         * shape every pre-existing call site and test uses.
+         * Convenience constructor for a sky failure.
+         *
+         * @param customId       the original batch custom id
+         * @param locationId     location id parsed from the custom id
+         * @param date           evaluation date parsed from the custom id
+         * @param targetType     SUNRISE / SUNSET / HOURLY parsed from the custom id
+         * @param precursorRowId primary key of the precursor's pending row, or {@code null}
+         * @param forced         whether the custom id carried the force-evaluation marker
+         */
+        public RetryFailure(String customId, Long locationId, LocalDate date,
+                TargetType targetType, Long precursorRowId, boolean forced) {
+            this(customId, locationId, date, targetType, precursorRowId, forced,
+                    EvaluationTask.Forecast.PromptKind.SKY);
+        }
+
+        /**
+         * Convenience constructor for a sky failure that was not force-evaluated.
          *
          * @param customId       the original batch custom id
          * @param locationId     location id parsed from the custom id

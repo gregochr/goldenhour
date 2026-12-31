@@ -78,7 +78,7 @@ public final class RunClassifier {
             case TIDE -> RunGroup.TIDE;
             case BRIEFING -> RunGroup.BRIEFING;
             // Never written today: BATCH_NEAR_TERM, BATCH_FAR_TERM, BRIEFING_GLOSS, BRIEFING_BEST_BET,
-            // AURORA_GLOSS, BLUEBELL_GLOSS are model_selection keys only. They sit in OTHER for completeness.
+            // AURORA_GLOSS is a model_selection key only and BLUEBELL_GLOSS is history only. Both sit in OTHER.
             case WEATHER, LIGHT_POLLUTION, ASK, ASK_READY, SNOW_STATE, BATCH_NEAR_TERM, BATCH_FAR_TERM,
                  BRIEFING_GLOSS, BRIEFING_BEST_BET, AURORA_GLOSS, BLUEBELL_GLOSS -> RunGroup.OTHER;
         };

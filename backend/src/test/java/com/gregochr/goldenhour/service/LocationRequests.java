@@ -39,6 +39,10 @@ final class LocationRequests {
         private Double driveLat;
         private Double driveLon;
         private Integer elevation;
+        private List<ParkingSpot> spots;
+        private Integer walk;
+        private List<PlaceSeason> seasons;
+        private String knownFor;
 
         private Add(String name, double lat, double lon) {
             this.name = name;
@@ -83,9 +87,29 @@ final class LocationRequests {
             return this;
         }
 
+        Add spots(List<ParkingSpot> value) {
+            spots = value;
+            return this;
+        }
+
+        Add walk(Integer value) {
+            walk = value;
+            return this;
+        }
+
+        Add seasons(List<PlaceSeason> value) {
+            seasons = value;
+            return this;
+        }
+
+        Add knownFor(String value) {
+            knownFor = value;
+            return this;
+        }
+
         AddLocationRequest build() {
             return new AddLocationRequest(name, lat, lon, solar, types, tides, regionId, null, null, elevation, null,
-                    null, null, null, null, subRegionId, driveName, driveLat, driveLon);
+                    null, null, null, null, subRegionId, driveName, driveLat, driveLon, walk, spots, seasons, knownFor);
         }
     }
 

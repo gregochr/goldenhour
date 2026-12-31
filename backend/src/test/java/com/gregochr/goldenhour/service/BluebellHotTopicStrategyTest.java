@@ -1,11 +1,9 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.TargetType;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.SeasonalWindow;
@@ -359,17 +357,12 @@ class BluebellHotTopicStrategyTest {
         verify(slotSignalReader).read(IN_SEASON, IN_SEASON.plusDays(3));
     }
 
-    // ── expandedDetail tests ──────────────────────────────────────────────────
+    // ── expanded detail and facts ─────────────────────────────────────────────
 
     @Test
-    @DisplayName("expandedDetail populated with regionGroups when rating >= 2")
-    void detect_expandedDetail_populatedWhenScoreGte2() {
-        RegionEntity region = new RegionEntity();
-        region.setName("Lake District");
-        LocationEntity loc = LocationEntity.builder()
-                .id(1L).name("Rannerdale Knotts").lat(54.5).lon(-3.2)
-                .region(region).bluebellExposure(BluebellExposure.WOODLAND).enabled(true).build();
-
+    @DisplayName("the topic carries no expanded detail: nothing reads bluebell per-location figures")
+    void detect_noExpandedDetail() {
+        LocationEntity loc = regionLocation(1L, "Rannerdale Knotts", "Lake District");
         when(slotSignalReader.read(IN_SEASON, IN_SEASON))
                 .thenReturn(List.of(bluebellSignal(loc, IN_SEASON, 4, "Misty and still")));
         stubAhead(IN_SEASON);
@@ -377,84 +370,7 @@ class BluebellHotTopicStrategyTest {
         List<HotTopic> topics = strategy.detect(IN_SEASON, IN_SEASON);
 
         assertThat(topics).hasSize(1);
-        ExpandedHotTopicDetail detail = topics.get(0).expandedDetail();
-        assertThat(detail).isNotNull();
-        assertThat(detail.regionGroups()).hasSize(1);
-        assertThat(detail.regionGroups().get(0).regionName()).isEqualTo("Lake District");
-        assertThat(detail.regionGroups().get(0).locations()).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("region with rating below 2 is excluded from regionGroups")
-    void detect_expandedDetail_scoreBelowThresholdExcluded() {
-        LocationEntity loc1 = regionLocation(1L, "Rannerdale", "Lake District");
-        LocationEntity loc2 = regionLocation(2L, "Allen Banks", "Northumberland");
-
-        when(slotSignalReader.read(IN_SEASON, IN_SEASON))
-                .thenReturn(List.of(
-                        bluebellSignal(loc1, IN_SEASON, 4, null),
-                        bluebellSignal(loc2, IN_SEASON, 1, null)));
-        stubAhead(IN_SEASON);
-
-        List<HotTopic> topics = strategy.detect(IN_SEASON, IN_SEASON);
-
-        ExpandedHotTopicDetail detail = topics.get(0).expandedDetail();
-        assertThat(detail.regionGroups()).hasSize(1);
-        assertThat(detail.regionGroups().get(0).regionName()).isEqualTo("Lake District");
-    }
-
-    @Test
-    @DisplayName("locations sorted by rating descending within region")
-    void detect_expandedDetail_locationsSortedByScoreDescending() {
-        LocationEntity loc1 = regionLocation(1L, "Low Scorer", "Lake District");
-        LocationEntity loc2 = regionLocation(2L, "High Scorer", "Lake District");
-
-        when(slotSignalReader.read(IN_SEASON, IN_SEASON))
-                .thenReturn(List.of(
-                        bluebellSignal(loc1, IN_SEASON, 3, null),
-                        bluebellSignal(loc2, IN_SEASON, 5, null)));
-        stubAhead(IN_SEASON);
-
-        List<HotTopic> topics = strategy.detect(IN_SEASON, IN_SEASON);
-
-        var locations = topics.get(0).expandedDetail().regionGroups().get(0).locations();
-        assertThat(locations).hasSize(2);
-        assertThat(locations.get(0).locationName()).isEqualTo("High Scorer");
-        assertThat(locations.get(1).locationName()).isEqualTo("Low Scorer");
-    }
-
-    @Test
-    @DisplayName("highest scoring location per region has 'Best' badge")
-    void detect_expandedDetail_bestBadgeOnHighestScoringLocation() {
-        LocationEntity loc1 = regionLocation(1L, "Second", "Lake District");
-        LocationEntity loc2 = regionLocation(2L, "First", "Lake District");
-
-        when(slotSignalReader.read(IN_SEASON, IN_SEASON))
-                .thenReturn(List.of(
-                        bluebellSignal(loc1, IN_SEASON, 3, null),
-                        bluebellSignal(loc2, IN_SEASON, 5, null)));
-        stubAhead(IN_SEASON);
-
-        List<HotTopic> topics = strategy.detect(IN_SEASON, IN_SEASON);
-
-        var locations = topics.get(0).expandedDetail().regionGroups().get(0).locations();
-        assertThat(locations.get(0).badge()).isEqualTo("Best");
-        assertThat(locations.get(1).badge()).isNull();
-    }
-
-    @Test
-    @DisplayName("bluebellMetrics bestScore matches highest rating")
-    void detect_expandedDetail_bluebellMetricsBestScoreCorrect() {
-        LocationEntity loc = regionLocation(1L, "Test", "Lake District");
-        when(slotSignalReader.read(IN_SEASON, IN_SEASON))
-                .thenReturn(List.of(bluebellSignal(loc, IN_SEASON, 5, null)));
-        stubAhead(IN_SEASON);
-
-        List<HotTopic> topics = strategy.detect(IN_SEASON, IN_SEASON);
-
-        var metrics = topics.get(0).expandedDetail().bluebellMetrics();
-        assertThat(metrics.bestScore()).isEqualTo(5);
-        assertThat(metrics.scoringLocationCount()).isEqualTo(1);
+        assertThat(topics.get(0).expandedDetail()).isNull();
     }
 
     @Test
@@ -534,33 +450,7 @@ class BluebellHotTopicStrategyTest {
     }
 
     @Test
-    @DisplayName("an open-fell site is labelled 'Open fell' in the expanded detail, a woodland one 'Woodland'")
-    void detect_expandedDetail_exposureLabels() {
-        RegionEntity region = new RegionEntity();
-        region.setName("Lake District");
-        LocationEntity fell = LocationEntity.builder().id(1L).name("Rannerdale Knotts").lat(54.5).lon(-3.2)
-                .region(region).bluebellExposure(BluebellExposure.OPEN_FELL).enabled(true).build();
-        LocationEntity wood = LocationEntity.builder().id(2L).name("Whinlatter").lat(54.6).lon(-3.2)
-                .region(region).bluebellExposure(BluebellExposure.WOODLAND).enabled(true).build();
-        LocationEntity unclassified = LocationEntity.builder().id(3L).name("Buttermere").lat(54.5).lon(-3.3)
-                .region(region).enabled(true).build();
-        when(slotSignalReader.read(IN_SEASON, IN_SEASON)).thenReturn(List.of(
-                bluebellSignal(fell, IN_SEASON, 5, "Still"),
-                bluebellSignal(wood, IN_SEASON, 4, "Misty"),
-                bluebellSignal(unclassified, IN_SEASON, 3, "Fair")));
-        stubAhead(IN_SEASON);
-
-        ExpandedHotTopicDetail detail = strategy.detect(IN_SEASON, IN_SEASON).get(0).expandedDetail();
-
-        List<ExpandedHotTopicDetail.LocationEntry> entries = detail.regionGroups().get(0).locations();
-        assertThat(entries).extracting(ExpandedHotTopicDetail.LocationEntry::locationName)
-                .containsExactly("Rannerdale Knotts", "Whinlatter", "Buttermere");
-        assertThat(entries).extracting(ExpandedHotTopicDetail.LocationEntry::locationType)
-                .containsExactly("Open fell", "Woodland", null);
-    }
-
-    @Test
-    @DisplayName("a rated site with no region still lifts the day to a topic, but names no region and no group")
+    @DisplayName("a rated site with no region still lifts the day to a topic, but names no region")
     void detect_siteWithoutRegion_noRegionNamed() {
         LocationEntity regionless = simpleLocation(1L, "Hidden Dell");
         when(slotSignalReader.read(IN_SEASON, IN_SEASON))
@@ -570,8 +460,6 @@ class BluebellHotTopicStrategyTest {
         HotTopic topic = strategy.detect(IN_SEASON, IN_SEASON).get(0);
 
         assertThat(topic.regions()).isEmpty();
-        assertThat(topic.expandedDetail().regionGroups()).isEmpty();
-        assertThat(topic.expandedDetail().bluebellMetrics().scoringLocationCount()).isZero();
         assertThat(factWithKey(topic, "conditions").value()).isEqualTo("4/5 · good");
     }
 
@@ -587,7 +475,6 @@ class BluebellHotTopicStrategyTest {
 
         assertThat(topic.priority()).isEqualTo(1);
         assertThat(topic.regions()).isEmpty();
-        assertThat(topic.expandedDetail().regionGroups()).isEmpty();
         assertThat(topic.facts()).extracting(HotTopicFact::key).containsExactly("conditions");
     }
 

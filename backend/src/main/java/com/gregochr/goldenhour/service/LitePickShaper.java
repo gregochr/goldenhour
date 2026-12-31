@@ -11,7 +11,6 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
 import com.gregochr.goldenhour.model.ForecastEvaluationDto;
 import com.gregochr.goldenhour.model.ForecastListDto;
 import com.gregochr.goldenhour.model.GlanceLine;
@@ -29,7 +28,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -184,7 +182,8 @@ public class LitePickShaper {
             return response;
         }
         List<BriefingDay> days = response.days().stream().map(day -> shapeDay(day, scope)).toList();
-        List<HotTopic> topics = response.hotTopics().stream().map(topic -> shapeTopic(topic, scope)).toList();
+        List<HotTopic> topics = response.hotTopics().stream()
+                .map(LitePickShaper::shapeTopic).toList();
         return response.withDays(days).withPickScope(topics, scope.sortedIds());
     }
 
@@ -290,65 +289,15 @@ public class LitePickShaper {
 
     // ------------------------------------------------------------------ hot topics
 
-    private static HotTopic shapeTopic(HotTopic topic, PickScope scope) {
-        boolean bluebell = BLUEBELL.equals(topic.type());
-        HotTopic shaped = topic;
-        ExpandedHotTopicDetail expanded = topic.expandedDetail();
-        if (expanded != null) {
-            shaped = shaped.withExpandedDetail(shapeExpanded(expanded, scope, bluebell));
-        }
-        if (bluebell) {
-            shaped = withoutBluebellAggregates(shaped);
-        }
-        return shaped;
-    }
-
-    private static ExpandedHotTopicDetail shapeExpanded(ExpandedHotTopicDetail expanded, PickScope scope,
-            boolean bluebellTopic) {
-        List<ExpandedHotTopicDetail.RegionGroup> groups = expanded.regionGroups() == null ? null
-                : expanded.regionGroups().stream().map(group -> new ExpandedHotTopicDetail.RegionGroup(
-                        group.regionName(), group.glossHeadline(), group.glossDetail(), group.verdict(),
-                        shapeEntries(group.locations(), scope, bluebellTopic))).toList();
-        ExpandedHotTopicDetail.BluebellMetrics metrics = expanded.bluebellMetrics() == null ? null
-                : expanded.bluebellMetrics().withoutScore();
-        return new ExpandedHotTopicDetail(groups, metrics, expanded.tideMetrics());
-    }
-
-    /**
-     * A region's entries, shaped. The list is ranked best first, so the order of the gated entries would give
-     * their ranking away: the allowed entries keep their order and come first, the gated ones follow by name,
-     * and the "Best" badge (the region's top rating) is kept only when every entry in the region is allowed.
-     */
-    private static List<ExpandedHotTopicDetail.LocationEntry> shapeEntries(
-            List<ExpandedHotTopicDetail.LocationEntry> entries, PickScope scope, boolean bluebellTopic) {
-        if (entries == null) {
-            return null;
-        }
-        List<ExpandedHotTopicDetail.LocationEntry> shaped = new ArrayList<>();
-        List<ExpandedHotTopicDetail.LocationEntry> gated = new ArrayList<>();
-        for (ExpandedHotTopicDetail.LocationEntry entry : entries) {
-            boolean carriesRating = bluebellTopic || entry.bluebellLocationMetrics() != null;
-            if (!carriesRating || scope.allowsName(entry.locationName())) {
-                shaped.add(entry);
-            } else {
-                gated.add(entry.withoutBluebellRating());
-            }
-        }
-        gated.sort(Comparator.comparing(ExpandedHotTopicDetail.LocationEntry::locationName,
-                Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
-        shaped.addAll(gated);
-        if (!gated.isEmpty()) {
-            shaped = shaped.stream().map(e -> e.badge() == null ? e : e.withoutBadge()).toList();
-        }
-        return shaped;
+    private static HotTopic shapeTopic(HotTopic topic) {
+        return BLUEBELL.equals(topic.type()) ? withoutBluebellAggregates(topic) : topic;
     }
 
     /**
      * The bluebell topic's own line is derived from the best-rated location of the day, wherever it is: the
      * summary that opens {@code detail}, the "N/5 · label" and "N sites scoring 4+/5" facts, and the glance
-     * chip that prints the first fact. They go from every shaped response (the picked places keep their own
-     * per-location metrics in the expanded detail). {@code detail} is the best summary, a space, then a
-     * one-word day label (see {@link #dayLabelOnly}).
+     * chip that prints the first fact. They go from every shaped response. {@code detail} is the best summary, a
+     * space, then a one-word day label (see {@link #dayLabelOnly}).
      */
     private static HotTopic withoutBluebellAggregates(HotTopic topic) {
         HotTopic shaped = topic.withScience(null, topic.note());

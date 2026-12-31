@@ -17,7 +17,6 @@ import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
-import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -60,7 +59,6 @@ public class BriefingService {
     private final ObjectMapper objectMapper;
     private final BriefingHeadlineGenerator headlineGenerator;
     private final BriefingGlossService glossService;
-    private final BluebellGlossService bluebellGlossService;
     private final BriefingAuroraSummaryBuilder auroraSummaryBuilder;
     private final BriefingHierarchyBuilder hierarchyBuilder;
     private final BriefingSlotBuilder slotBuilder;
@@ -141,7 +139,6 @@ public class BriefingService {
      * @param objectMapper            Jackson mapper for JSON serialization
      * @param headlineGenerator       generator for the briefing headline
      * @param glossService            Claude gloss service for per-region commentary
-     * @param bluebellGlossService    Claude gloss service for bluebell region commentary
      * @param auroraSummaryBuilder    builder for aurora tonight/tomorrow summaries
      * @param hierarchyBuilder        builder for the day/event/region hierarchy
      * @param slotBuilder                builder for individual briefing slots
@@ -176,7 +173,6 @@ public class BriefingService {
             ObjectMapper objectMapper,
             BriefingHeadlineGenerator headlineGenerator,
             BriefingGlossService glossService,
-            BluebellGlossService bluebellGlossService,
             BriefingAuroraSummaryBuilder auroraSummaryBuilder,
             BriefingHierarchyBuilder hierarchyBuilder,
             BriefingSlotBuilder slotBuilder,
@@ -201,7 +197,6 @@ public class BriefingService {
         this.objectMapper = objectMapper;
         this.headlineGenerator = headlineGenerator;
         this.glossService = glossService;
-        this.bluebellGlossService = bluebellGlossService;
         this.auroraSummaryBuilder = auroraSummaryBuilder;
         this.hierarchyBuilder = hierarchyBuilder;
         this.slotBuilder = slotBuilder;
@@ -484,7 +479,6 @@ public class BriefingService {
 
         List<HotTopic> hotTopics =
                 hotTopicAggregator.getHotTopics(today, PlanHorizon.lastPlanDate(today));
-        hotTopics = bluebellGlossService.enrichGlosses(hotTopics);
         List<String> seasonalFeatures = seasonalFeatures(today);
 
         publishBuild(new BriefingBuild(jobRun, dates, days, headline, auroraTonight, auroraTomorrow,
@@ -666,7 +660,7 @@ public class BriefingService {
      * @param headline         the generated headline
      * @param auroraTonight    aurora tonight summary
      * @param auroraTomorrow   aurora tomorrow summary
-     * @param hotTopics        the hot topics, gloss-enriched
+     * @param hotTopics        the hot topics
      * @param seasonalFeatures the active seasonal flags
      * @param succeeded        locations whose forecast was fetched
      * @param failed           locations with no forecast

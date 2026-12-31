@@ -11,6 +11,7 @@ import java.sql.Statement;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Unit tests for {@link LocalH2SeasonSeeder} against throwaway in-memory H2 databases. */
 class LocalH2SeasonSeederTest {
@@ -71,5 +72,20 @@ class LocalH2SeasonSeederTest {
 
         assertThat(count(ds, "season")).isEqualTo(1);
         assertThat(count(ds, "location_season")).isZero();
+    }
+
+    @Test
+    @DisplayName("a failed link insert leaves no season, so the next start seeds both")
+    void failedLinksLeaveNoSeason() throws SQLException {
+        DataSource ds = database();
+        schema(ds);
+        sql(ds, "alter table location_season add constraint refuse_links check (location_id < 0)");
+
+        assertThatThrownBy(() -> new LocalH2SeasonSeeder(ds).seed()).isInstanceOf(SQLException.class);
+        assertThat(count(ds, "season")).isZero();
+
+        sql(ds, "alter table location_season drop constraint refuse_links");
+        assertThat(new LocalH2SeasonSeeder(ds).seed()).isEqualTo(2);
+        assertThat(count(ds, "season")).isEqualTo(1);
     }
 }

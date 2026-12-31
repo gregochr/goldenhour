@@ -1,6 +1,6 @@
--- V255: the season list (docs/engineering/place-highlights-plan.md S2), additive only. V254 is left free for another
--- open branch. A season is a row, not code; bluebells are the first one. Nothing here removes the BLUEBELL type, the
--- bluebell_exposure column or the configured dates.
+-- V255: the season list (docs/engineering/place-highlights-plan.md S2), additive only. A season is a row, not code;
+-- bluebells are the first one. Nothing here removes the BLUEBELL type, the bluebell_exposure column or the configured
+-- dates.
 --
 -- start_day and end_day are the usual dates as real MM-dd values (the check refuses '02-30' or '13-01'); no season
 -- crosses New Year. out_on and over_on are one year's report and are ignored in any other year.

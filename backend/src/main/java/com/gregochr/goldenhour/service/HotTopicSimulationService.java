@@ -225,71 +225,38 @@ public class HotTopicSimulationService {
         }
     }
 
-    private static final ExpandedHotTopicDetail BLUEBELL_SIM_DETAIL = new ExpandedHotTopicDetail(
-            List.of(
-                    new ExpandedHotTopicDetail.RegionGroup("Northumberland", null, null, null,
-                            List.of(
-                                    new ExpandedHotTopicDetail.LocationEntry("Allen Banks",
-                                            "Woodland", "Best",
-                                            new ExpandedHotTopicDetail.BluebellLocationMetrics(
-                                                    9, "WOODLAND", "Misty and still — ideal"),
-                                            null),
-                                    new ExpandedHotTopicDetail.LocationEntry("Briarwood Banks",
-                                            "Woodland", null,
-                                            new ExpandedHotTopicDetail.BluebellLocationMetrics(
-                                                    7, "WOODLAND", "Calm morning conditions"),
-                                            null))),
-                    new ExpandedHotTopicDetail.RegionGroup("The Lake District", null, null, null,
-                            List.of(
-                                    new ExpandedHotTopicDetail.LocationEntry("Rannerdale",
-                                            "Open fell", "Best",
-                                            new ExpandedHotTopicDetail.BluebellLocationMetrics(
-                                                    8, "OPEN_FELL", "Golden hour light on open fell"),
-                                            null),
-                                    new ExpandedHotTopicDetail.LocationEntry("Loughrigg Terrace",
-                                            "Woodland", null,
-                                            new ExpandedHotTopicDetail.BluebellLocationMetrics(
-                                                    6, "WOODLAND", "Sheltered from wind"),
-                                            null)))),
-            new ExpandedHotTopicDetail.BluebellMetrics(9, "Excellent", 4),
-            null);
-
     private static final ExpandedHotTopicDetail KING_TIDE_SIM_DETAIL = new ExpandedHotTopicDetail(
             List.of(
-                    new ExpandedHotTopicDetail.RegionGroup("Northumberland", null, null, null,
+                    new ExpandedHotTopicDetail.RegionGroup("Northumberland", null,
                             List.of(
                                     new ExpandedHotTopicDetail.LocationEntry("Dunstanburgh Castle",
-                                            "Coastal", null, null,
+                                            "Coastal",
                                             new ExpandedHotTopicDetail.TideLocationMetrics("HIGH")),
                                     new ExpandedHotTopicDetail.LocationEntry("Bamburgh",
-                                            "Coastal", null, null,
+                                            "Coastal",
                                             new ExpandedHotTopicDetail.TideLocationMetrics("HIGH")))),
                     new ExpandedHotTopicDetail.RegionGroup("The North Yorkshire Coast", null,
-                            null, null,
                             List.of(
                                     new ExpandedHotTopicDetail.LocationEntry("Saltwick Bay",
-                                            "Coastal", null, null,
+                                            "Coastal",
                                             new ExpandedHotTopicDetail.TideLocationMetrics("MID")),
                                     new ExpandedHotTopicDetail.LocationEntry("Whitby Piers",
-                                            "Coastal", null, null,
+                                            "Coastal",
                                             new ExpandedHotTopicDetail.TideLocationMetrics(
                                                     "HIGH"))))),
-            null,
             new ExpandedHotTopicDetail.TideMetrics("King tide", "New Moon", 3, 2));
 
     private static final ExpandedHotTopicDetail SPRING_TIDE_SIM_DETAIL = new ExpandedHotTopicDetail(
             List.of(
                     new ExpandedHotTopicDetail.RegionGroup("The North Yorkshire Coast", null,
-                            null, null,
                             List.of(
                                     new ExpandedHotTopicDetail.LocationEntry("Saltwick Bay",
-                                            "Coastal", null, null,
+                                            "Coastal",
                                             new ExpandedHotTopicDetail.TideLocationMetrics("MID")),
                                     new ExpandedHotTopicDetail.LocationEntry("Whitby Piers",
-                                            "Coastal", null, null,
+                                            "Coastal",
                                             new ExpandedHotTopicDetail.TideLocationMetrics(
                                                     "HIGH"))))),
-            null,
             new ExpandedHotTopicDetail.TideMetrics("Spring tide", "Full Moon", 1, 1));
 
     /**
@@ -381,7 +348,7 @@ public class HotTopicSimulationService {
                             + " open-fell bluebell photography.",
                     1, "BLUEBELL",
                     List.of("Northumberland", "The Lake District"), 1,
-                    BLUEBELL_SIM_DETAIL),
+                    null),
             new SimulationTemplate(
                     "KING_TIDE", "King tide",
                     "Rare extreme tidal range — exceptional coastal foreground",
