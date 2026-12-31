@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service.aurora;
 
+import com.gregochr.goldenhour.entity.LocationEntity;
+import org.junit.jupiter.api.Nested;
 import com.gregochr.goldenhour.entity.AlertLevel;
 import com.gregochr.goldenhour.model.AuroraForecastScore;
 import com.gregochr.goldenhour.service.ServedBriefingEpoch;
@@ -1111,5 +1113,84 @@ class AuroraStateCacheTest {
         return Arrays.asList(c.isActive(), c.getCurrentLevel(), c.getCachedScores(),
                 c.getLastTriggerType(), c.getLastTriggerKp(), c.getDarkSkyLocationCount(),
                 c.getClearLocationCount(), c.getSimulatedData());
+    }
+
+    @Nested
+    @DisplayName("applyRefresh")
+    class ApplyRefresh {
+
+        private final LocationEntity place = LocationEntity.builder().id(9L).name("P").build();
+
+        private AuroraStateCache.RealAlertView standing() {
+            cache.evaluate(AlertLevel.MODERATE);
+            cache.updateTrigger(TriggerType.FORECAST_LOOKAHEAD, 5.33);
+            cache.updateLocationCounts(3, 2);
+            cache.updateScores(List.of(score(3)));
+            return cache.realAlertView().orElseThrow();
+        }
+
+        private AuroraForecastScore score(int stars) {
+            return new AuroraForecastScore(place, stars, AlertLevel.MODERATE, 10, "s", "d");
+        }
+
+        @Test
+        @DisplayName("writes scores and counts, and the trigger when given; level and activeSince stay")
+        void applies() {
+            AuroraStateCache.RealAlertView from = standing();
+
+            assertThat(cache.applyRefresh(from, List.of(score(5)), 7, 6, TriggerType.REALTIME, 6.0)).isTrue();
+
+            assertThat(cache.getCachedScores()).containsExactly(score(5));
+            assertThat(cache.getDarkSkyLocationCount()).isEqualTo(7);
+            assertThat(cache.getClearLocationCount()).isEqualTo(6);
+            assertThat(cache.getLastTriggerType()).isEqualTo(TriggerType.REALTIME);
+            assertThat(cache.getLastTriggerKp()).isEqualTo(6.0);
+            assertThat(cache.getCurrentLevel()).isEqualTo(AlertLevel.MODERATE);
+            assertThat(cache.getActiveSince()).isEqualTo(from.activeSince());
+        }
+
+        @Test
+        @DisplayName("with no trigger, the standing trigger and Kp stay")
+        void keepsTheTrigger() {
+            AuroraStateCache.RealAlertView from = standing();
+
+            assertThat(cache.applyRefresh(from, List.of(score(5)), 7, 6, null, 6.0)).isTrue();
+
+            assertThat(cache.getLastTriggerType()).isEqualTo(TriggerType.FORECAST_LOOKAHEAD);
+            assertThat(cache.getLastTriggerKp()).isEqualTo(5.33);
+        }
+
+        @Test
+        @DisplayName("is refused when the level, activeSince or scores differ from those it started from")
+        void refusedWhenMoved() {
+            AuroraStateCache.RealAlertView from = standing();
+            List<AuroraForecastScore> scores = from.scores();
+
+            assertThat(cache.applyRefresh(new AuroraStateCache.RealAlertView(AlertLevel.STRONG,
+                    from.activeSince(), from.triggerType(), from.triggerKp(), 3, 2, scores),
+                    List.of(), 1, 1, null, 0)).isFalse();
+            assertThat(cache.applyRefresh(new AuroraStateCache.RealAlertView(AlertLevel.MODERATE,
+                    from.activeSince().minusSeconds(1), from.triggerType(), from.triggerKp(), 3, 2, scores),
+                    List.of(), 1, 1, null, 0)).isFalse();
+            assertThat(cache.applyRefresh(new AuroraStateCache.RealAlertView(AlertLevel.MODERATE,
+                    from.activeSince(), from.triggerType(), from.triggerKp(), 3, 2, List.of()),
+                    List.of(), 1, 1, null, 0)).isFalse();
+            assertThat(cache.getCachedScores()).isEqualTo(scores);
+        }
+
+        @Test
+        @DisplayName("is refused on an idle machine and during a simulation")
+        void refusedWhenIdleOrSimulating() {
+            AuroraStateCache.RealAlertView from = standing();
+            cache.reset();
+            assertThat(cache.applyRefresh(from, List.of(), 1, 1, null, 0)).isFalse();
+
+            cache.activateSimulation(AlertLevel.MODERATE,
+                    new AuroraStateCache.SimulatedNoaaData(7.0, 40.0, -8.0, "G3"));
+            assertThat(cache.applyRefresh(new AuroraStateCache.RealAlertView(AlertLevel.MODERATE,
+                    cache.getActiveSince(), null, null, 0, null, List.of()),
+                    List.of(score(5)), 1, 1, null, 0)).isFalse();
+            assertThat(cache.getCachedScores()).isEmpty();
+        }
     }
 }

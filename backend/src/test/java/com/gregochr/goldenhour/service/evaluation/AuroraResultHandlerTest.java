@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service.evaluation;
 
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import static org.mockito.Mockito.doThrow;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -37,6 +39,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.stubbing.OngoingStubbing;
 
+import com.gregochr.solarutils.LunarCalculator;
+import com.gregochr.goldenhour.service.ModelSelectionService;
+import tools.jackson.databind.ObjectMapper;
 import java.time.ZoneOffset;
 import java.time.Instant;
 import java.time.Clock;
@@ -51,6 +56,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -308,7 +314,7 @@ class AuroraResultHandlerTest {
                 "[{\"name\":\"X\",\"stars\":4}]",
                 new TokenUsage(500, 200, 0, 1000),
                 EvaluationModel.HAIKU, 8500, CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ);
-        when(claudeAuroraInterpreter.parseBatchResponse(
+        when(claudeAuroraInterpreter.parseSentListResponse(
                 eq(outcome.rawText()), eq(AlertLevel.MODERATE),
                 eq(List.of(viable)), eq(Map.of(viable, 30))))
                 .thenReturn(List.of(new AuroraForecastScore(
@@ -337,7 +343,7 @@ class AuroraResultHandlerTest {
                 EvaluationModel.HAIKU, 8500);
         AuroraForecastScore score = new AuroraForecastScore(
                 viable, 4, AlertLevel.MODERATE, 30, "good", "");
-        when(claudeAuroraInterpreter.parseBatchResponse(
+        when(claudeAuroraInterpreter.parseSentListResponse(
                 eq(outcome.rawText()), eq(AlertLevel.MODERATE),
                 eq(List.of(viable)), eq(Map.of(viable, 30))))
                 .thenReturn(List.of(score));
@@ -414,7 +420,8 @@ class AuroraResultHandlerTest {
                 SPACE_WEATHER, TriggerType.REALTIME, null);
         ClaudeSyncOutcome outcome = ClaudeSyncOutcome.success(
                 "garbage", new TokenUsage(0, 0, 0, 0), EvaluationModel.HAIKU, 1500);
-        when(claudeAuroraInterpreter.parseBatchResponse(any(), any(), any(), any()))
+        when(claudeAuroraInterpreter.parseSentListResponse(
+                "garbage", AlertLevel.MODERATE, List.of(viable), Map.of(viable, 30)))
                 .thenThrow(new RuntimeException("bad json"));
 
         EvaluationResult result = handler.handleSyncResult(
@@ -719,5 +726,128 @@ class AuroraResultHandlerTest {
                 ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
 
         assertThat(result).isEqualTo(AuroraBatchOutcome.failure("Score parsing failed: cache down"));
+    }
+
+    // ── Sync path: the raw reply kept for a reply that left places unscored ───
+
+    /** The handler over the real parser, so the reply is read as production reads it. */
+    private AuroraResultHandler handlerWithRealParser() {
+        ClaudeAuroraInterpreter parser = new ClaudeAuroraInterpreter(mock(AnthropicApiClient.class),
+                new ObjectMapper(), mock(ModelSelectionService.class), mock(LunarCalculator.class));
+        return new AuroraResultHandler(parser, auroraStateCache, weatherTriageService, locationRepository,
+                auroraProperties, jobRunService, nightWindows, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private static String entry(String name, int stars) {
+        return "{\"name\":\"" + name + "\",\"stars\":" + stars + ",\"summary\":\"" + name + " sky\"}";
+    }
+
+    @Test
+    @DisplayName("handleSyncResult: a reply omitting a middle place keeps its raw text on the row")
+    void handleSyncResult_middleOmission_keepsTheReply() {
+        LocationEntity one = loc(1L, "X");
+        LocationEntity two = loc(2L, "Y");
+        LocationEntity three = loc(3L, "Z");
+        List<LocationEntity> sent = List.of(one, two, three);
+        Map<LocationEntity, Integer> cloud = Map.of(one, 30, two, 40, three, 50);
+        String reply = "[" + entry("X", 5) + "," + entry("Z", 3) + "]";
+        ClaudeSyncOutcome outcome = ClaudeSyncOutcome.success(
+                reply, new TokenUsage(500, 200, 0, 1000), EvaluationModel.HAIKU, 1500);
+
+        EvaluationResult result = handlerWithRealParser().handleSyncResult(taskFor(sent, cloud), outcome,
+                ResultContext.forSync(99L, BatchTriggerSource.SCHEDULED));
+
+        verify(jobRunService).logAnthropicApiCall(99L, 1500L, 200, reply, CallOutcome.ok(),
+                ModelUsage.live(EvaluationModel.HAIKU, new TokenUsage(500, 200, 0, 1000),
+                        CacheDiagnostics.EMPTY),
+                TargetEvent.NONE);
+        @SuppressWarnings("unchecked")
+        List<AuroraForecastScore> scores =
+                (List<AuroraForecastScore>) ((EvaluationResult.Scored) result).payload();
+        assertThat(scores).extracting(AuroraForecastScore::stars).containsExactly(5, 1, 3);
+        assertThat(scores).extracting(ClaudeAuroraInterpreter::isNotAssessed)
+                .containsExactly(false, true, false);
+    }
+
+    @Test
+    @DisplayName("handleSyncResult: a reworded name in a full reply is read by its position")
+    void handleSyncResult_rewordedName_readByPosition() {
+        LocationEntity one = loc(1L, "X");
+        List<LocationEntity> sent = List.of(one);
+        ClaudeSyncOutcome outcome = ClaudeSyncOutcome.success("[" + entry("X beach", 4) + "]",
+                new TokenUsage(500, 200, 0, 1000), EvaluationModel.HAIKU, 1500);
+
+        EvaluationResult result = handlerWithRealParser().handleSyncResult(
+                taskFor(sent, Map.of(one, 30)), outcome, null);
+
+        @SuppressWarnings("unchecked")
+        List<AuroraForecastScore> scores =
+                (List<AuroraForecastScore>) ((EvaluationResult.Scored) result).payload();
+        assertThat(scores).extracting(AuroraForecastScore::stars).containsExactly(4);
+    }
+
+    @Test
+    @DisplayName("processBatchResponse: a place new since the batch was sent takes no score by position")
+    void processBatchResponse_swappedPlace_getsTheStandIn() {
+        LocationEntity one = loc(1L, "A");
+        LocationEntity two = loc(2L, "B");
+        LocationEntity late = loc(4L, "D");
+        List<LocationEntity> now = List.of(one, two, late);
+        when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(now);
+        whenTriaged(now).thenReturn(new WeatherTriageService.TriageResult(now, List.of(),
+                Map.of(one, 30, two, 40, late, 50)));
+        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success("au-MODERATE-2026-04-16",
+                "[" + entry("A", 5) + "," + entry("B", 4) + "," + entry("C", 3) + "]",
+                TokenUsage.EMPTY, EvaluationModel.HAIKU);
+
+        handlerWithRealParser().processBatchResponse(AlertLevel.MODERATE, outcome,
+                ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AuroraForecastScore>> captor = ArgumentCaptor.forClass(List.class);
+        verify(auroraStateCache).updateScores(captor.capture());
+        assertThat(captor.getValue()).extracting(AuroraForecastScore::stars).containsExactly(5, 4, 1);
+        assertThat(captor.getValue()).extracting(ClaudeAuroraInterpreter::isNotAssessed)
+                .containsExactly(false, false, true);
+    }
+
+    private EvaluationTask.Aurora taskFor(List<LocationEntity> sent, Map<LocationEntity, Integer> cloud) {
+        return new EvaluationTask.Aurora(AlertLevel.MODERATE, DATE, EvaluationModel.HAIKU,
+                sent, cloud, SPACE_WEATHER, TriggerType.REALTIME, null);
+    }
+
+    @ParameterizedTest(name = "a reply that {0}")
+    @CsvSource({"scores-everything", "stands-in-for-one", "omits-one", "cannot-be-read"})
+    @DisplayName("handleSyncResult: the raw reply is kept on the row only when a place got no real score")
+    void handleSyncResult_keepsTheReplyWhenAPlaceGotNoScore(String reply) {
+        LocationEntity one = loc(1L, "X");
+        LocationEntity two = loc(2L, "Y");
+        List<LocationEntity> sent = List.of(one, two);
+        Map<LocationEntity, Integer> cloud = Map.of(one, 30, two, 40);
+        ClaudeSyncOutcome outcome = ClaudeSyncOutcome.success(
+                "the reply", new TokenUsage(500, 200, 0, 1000), EvaluationModel.HAIKU, 1500);
+        AuroraForecastScore real = new AuroraForecastScore(one, 4, AlertLevel.MODERATE, 30, "good", "");
+        var parse = when(claudeAuroraInterpreter.parseSentListResponse(
+                "the reply", AlertLevel.MODERATE, sent, cloud));
+        switch (reply) {
+            case "scores-everything" -> parse.thenReturn(List.of(real,
+                    new AuroraForecastScore(two, 1, AlertLevel.MODERATE, 40, "poor", "")));
+            case "stands-in-for-one" -> parse.thenReturn(List.of(real, new AuroraForecastScore(two, 1,
+                    AlertLevel.MODERATE, 40,
+                    "Moderate geomagnetic activity — conditions could not be assessed", "")));
+            case "omits-one" -> parse.thenReturn(List.of(real));
+            default -> parse.thenThrow(new RuntimeException("bad json"));
+        }
+
+        EvaluationResult result = handler.handleSyncResult(taskFor(sent, cloud), outcome,
+                ResultContext.forSync(99L, BatchTriggerSource.SCHEDULED));
+
+        String kept = reply.equals("scores-everything") ? null : "the reply";
+        verify(jobRunService).logAnthropicApiCall(99L, 1500L, 200, kept, CallOutcome.ok(),
+                ModelUsage.live(EvaluationModel.HAIKU, new TokenUsage(500, 200, 0, 1000),
+                        CacheDiagnostics.EMPTY),
+                TargetEvent.NONE);
+        assertThat(result).isInstanceOf(reply.equals("cannot-be-read")
+                ? EvaluationResult.Errored.class : EvaluationResult.Scored.class);
     }
 }

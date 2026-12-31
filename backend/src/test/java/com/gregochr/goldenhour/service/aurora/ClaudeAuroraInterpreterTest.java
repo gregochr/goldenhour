@@ -25,6 +25,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -927,12 +929,12 @@ class ClaudeAuroraInterpreterTest {
     }
 
     // -------------------------------------------------------------------------
-    // parseBatchResponse — delegation smoke test
+    // parseBatchResponse
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("parseBatchResponse delegates to parseResponse and returns same results")
-    void parseBatchResponse_delegatesToParseResponse() {
+    @DisplayName("parseBatchResponse reads an entry matched by name")
+    void parseBatchResponse_readsNamedEntry() {
         LocationEntity loc = buildLocation(1L, "Galloway", 55.0, -4.0, 2);
         String json = "[{\"name\":\"Galloway\",\"stars\":4,\"summary\":\"Strong\",\"detail\":\"–\"}]";
 
@@ -942,6 +944,130 @@ class ClaudeAuroraInterpreterTest {
         assertThat(scores).hasSize(1);
         assertThat(scores.get(0).stars()).isEqualTo(4);
         assertThat(scores.get(0).summary()).isEqualTo("Strong");
+    }
+
+    // -------------------------------------------------------------------------
+    // Which entry a place may take
+    // -------------------------------------------------------------------------
+
+    @Nested
+    @DisplayName("Which entry a place may take")
+    class EntryMatching {
+
+        private final LocationEntity alpha = buildLocation(1L, "Alpha", 55.0, -2.0, 2);
+        private final LocationEntity bravo = buildLocation(2L, "Bravo", 55.1, -2.1, 2);
+        private final LocationEntity charlie = buildLocation(3L, "Charlie", 55.2, -2.2, 2);
+        private final List<LocationEntity> sent = List.of(alpha, bravo, charlie);
+
+        private static String entry(String name, int stars) {
+            return "{\"name\":\"" + name + "\",\"stars\":" + stars
+                    + ",\"summary\":\"sky " + stars + "\"}";
+        }
+
+        private static String array(String... entries) {
+            return "[" + String.join(",", entries) + "]";
+        }
+
+        private List<AuroraForecastScore> parse(String raw, List<LocationEntity> places) {
+            return interpreter.parseSentListResponse(raw, AlertLevel.MODERATE, places, Map.of());
+        }
+
+        /** Each place's stars, with 0 for the stand-in. */
+        private List<Integer> stars(List<AuroraForecastScore> scores) {
+            return scores.stream()
+                    .map(s -> ClaudeAuroraInterpreter.isNotAssessed(s) ? 0 : s.stars())
+                    .toList();
+        }
+
+        @Test
+        @DisplayName("an omitted middle place gets the stand-in and every other keeps its own")
+        void middleOmission() {
+            assertThat(stars(parse(array(entry("Alpha", 5), entry("Charlie", 3)), sent)))
+                    .containsExactly(5, 0, 3);
+        }
+
+        @Test
+        @DisplayName("an omitted first place gets the stand-in")
+        void firstOmission() {
+            assertThat(stars(parse(array(entry("Bravo", 4), entry("Charlie", 3)), sent)))
+                    .containsExactly(0, 4, 3);
+        }
+
+        @Test
+        @DisplayName("a duplicate entry plus an omission at equal size does not lend a score")
+        void duplicatePlusOmission() {
+            String raw = array(entry("Alpha", 5), entry("Alpha", 5), entry("Charlie", 3));
+
+            assertThat(stars(parse(raw, sent))).containsExactly(5, 0, 3);
+        }
+
+        @Test
+        @DisplayName("a reworded name in a full reply keeps its score")
+        void rewordedNameFullReply() {
+            String raw = array(entry("Alpha", 5), entry("Bravo beach", 4), entry("Charlie", 3));
+
+            assertThat(stars(parse(raw, sent))).containsExactly(5, 4, 3);
+        }
+
+        @Test
+        @DisplayName("unnamed and blank-named entries in a full reply keep their scores")
+        void unnamedEntries() {
+            String raw = array("{\"stars\":5}", entry("   ", 4), "{\"stars\":3}");
+
+            assertThat(stars(parse(raw, sent))).containsExactly(5, 4, 3);
+        }
+
+        @Test
+        @DisplayName("a reworded name in a short reply gets the stand-in")
+        void rewordedNameShortReply() {
+            assertThat(stars(parse(array(entry("Alpha beach", 5), entry("Bravo", 4)), sent)))
+                    .containsExactly(0, 4, 0);
+        }
+
+        @Test
+        @DisplayName("a reworded name in a long reply gets the stand-in")
+        void rewordedNameLongReply() {
+            String raw = array(entry("Alpha beach", 5), entry("Bravo", 4), entry("Charlie", 3),
+                    entry("Delta", 2));
+
+            assertThat(stars(parse(raw, sent))).containsExactly(0, 4, 3);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"null", "7", "\"text\"", "[]"})
+        @DisplayName("an entry that is not an object gets the stand-in")
+        void notAnObject(String middle) {
+            String raw = array(entry("Alpha", 5), middle, entry("Charlie", 3));
+
+            assertThat(stars(parse(raw, sent))).containsExactly(5, 0, 3);
+        }
+
+        @Test
+        @DisplayName("a reply that is not an array lends nothing by position")
+        void notAnArray() {
+            assertThat(stars(parse("{\"a\":{\"stars\":4}}", List.of(alpha)))).containsExactly(0);
+        }
+
+        @Test
+        @DisplayName("stray spaces and case on either side still match by name")
+        void straySpaces() {
+            LocationEntity spaced = buildLocation(4L, "  Delta ", 55.3, -2.3, 2);
+            String raw = array(entry("delta", 2), entry("  CHARLIE ", 3), entry(" Alpha  ", 5));
+
+            assertThat(stars(parse(raw, List.of(alpha, spaced, charlie)))).containsExactly(5, 2, 3);
+        }
+
+        @Test
+        @DisplayName("the batch parser takes nothing by position, so a swapped-in place gets the stand-in")
+        void batchSwap() {
+            LocationEntity delta = buildLocation(4L, "Delta", 55.3, -2.3, 2);
+            String raw = array(entry("Alpha", 5), entry("Bravo", 4), entry("Charlie", 3));
+
+            List<AuroraForecastScore> scores = interpreter.parseBatchResponse(
+                    raw, AlertLevel.MODERATE, List.of(alpha, bravo, delta), Map.of());
+
+            assertThat(stars(scores)).containsExactly(5, 4, 0);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -1210,5 +1336,25 @@ class ClaudeAuroraInterpreterTest {
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
         return new SpaceWeatherData(
                 List.of(new KpReading(now, kp)), List.of(), null, List.of(), List.of());
+    }
+
+    @Test
+    @DisplayName("isNotAssessed knows the stand-in the parser writes, and not a real or overcast score")
+    void isNotAssessed_knowsTheStandIn() {
+        LocationEntity loc = buildLocation(1L, "A", 55.0, -2.0, 2);
+        AuroraForecastScore unread = interpreter.parseResponse("not json",
+                AlertLevel.STRONG, List.of(loc), Map.of(loc, 20)).get(0);
+        AuroraForecastScore omitted = interpreter.parseResponse("[]",
+                AlertLevel.MODERATE, List.of(loc), Map.of(loc, 20)).get(0);
+
+        assertThat(ClaudeAuroraInterpreter.isNotAssessed(unread)).isTrue();
+        assertThat(ClaudeAuroraInterpreter.isNotAssessed(omitted)).isTrue();
+        assertThat(unread.summary()).isEqualTo("Strong geomagnetic activity — conditions could not be assessed");
+        assertThat(ClaudeAuroraInterpreter.isNotAssessed(new AuroraForecastScore(loc, 2, AlertLevel.MODERATE, 20,
+                unread.summary(), ""))).as("a rated place").isFalse();
+        assertThat(ClaudeAuroraInterpreter.isNotAssessed(new AuroraForecastScore(loc, 1, AlertLevel.MODERATE, 90,
+                AuroraForecastScore.OVERCAST_SUMMARY, ""))).isFalse();
+        assertThat(ClaudeAuroraInterpreter.isNotAssessed(new AuroraForecastScore(loc, 1, AlertLevel.MODERATE, 90,
+                null, ""))).isFalse();
     }
 }

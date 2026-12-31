@@ -208,18 +208,15 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
     public EvaluationResult handleSyncResult(EvaluationTask.Aurora task,
             ClaudeSyncOutcome outcome, ResultContext context) {
 
-        persistSyncLog(context, outcome, task);
-
         if (!outcome.succeeded()) {
+            persistSyncLog(context, outcome, task, null);
             return new EvaluationResult.Errored(
                     outcome.errorType() != null ? outcome.errorType() : "unknown",
                     outcome.errorMessage());
         }
 
         try {
-            List<AuroraForecastScore> claudeScores = claudeAuroraInterpreter.parseBatchResponse(
-                    outcome.rawText(), task.alertLevel(),
-                    task.viableLocations(), task.cloudByLocation());
+            List<AuroraForecastScore> claudeScores = parseAndLog(task, outcome, context);
 
             // Sync path: the orchestrator (AuroraOrchestrator) holds the rejected
             // locations and merges scored + 1★ fallback before calling
@@ -231,6 +228,26 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
             LOG.warn("Aurora sync evaluation: parse/cache failed for {}: {}",
                     task.taskKey(), e.getMessage());
             return new EvaluationResult.Errored("parse_error", e.getMessage());
+        }
+    }
+
+    /**
+     * Parses the reply and then writes its log row, keeping the raw reply on the row when any place sent
+     * came back without a real score, so it can be explained. A parse failure still writes the row, and
+     * is rethrown.
+     */
+    private List<AuroraForecastScore> parseAndLog(EvaluationTask.Aurora task, ClaudeSyncOutcome outcome,
+            ResultContext context) {
+        List<AuroraForecastScore> scores = null;
+        try {
+            scores = claudeAuroraInterpreter.parseSentListResponse(
+                    outcome.rawText(), task.alertLevel(),
+                    task.viableLocations(), task.cloudByLocation());
+            return scores;
+        } finally {
+            boolean complete = scores != null && scores.size() >= task.viableLocations().size()
+                    && scores.stream().noneMatch(ClaudeAuroraInterpreter::isNotAssessed);
+            persistSyncLog(context, outcome, task, complete ? null : outcome.rawText());
         }
     }
 
@@ -259,8 +276,12 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
         }
     }
 
+    /**
+     * Writes the call's {@code api_call_log} row. {@code reply} is the raw reply to keep on it, or
+     * {@code null}; a failed call stores its error message instead.
+     */
     private void persistSyncLog(ResultContext context, ClaudeSyncOutcome outcome,
-            EvaluationTask.Aurora task) {
+            EvaluationTask.Aurora task, String reply) {
         if (context == null) {
             LOG.debug("Aurora sync: no api_call_log row for customId={} — no ResultContext was supplied",
                     task.taskKey());
@@ -278,7 +299,7 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
             jobRunService.logAnthropicApiCall(
                     context.jobRunId(), outcome.durationMs(),
                     outcome.loggedStatusCode(),
-                    outcome.succeeded() ? null : outcome.errorMessage(),
+                    outcome.succeeded() ? reply : outcome.errorMessage(),
                     new CallOutcome(outcome.succeeded(), outcome.errorMessage(), outcome.errorType(),
                             outcome.requestId()),
                     ModelUsage.live(task.model(), tokens, outcome.cacheDiagnostics()),
