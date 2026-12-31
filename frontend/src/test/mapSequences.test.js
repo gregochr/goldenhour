@@ -100,6 +100,14 @@ describe('sequences', () => {
     expect(nightSegment(NIGHTS, '2027-01-01', TODAY)).toEqual({ label: 'Night', name: 'Night', kind: null });
   });
 
+  it.each([
+    ['2027-01-01', 'Night, meteors forecast tomorrow night'],
+    ['2027-01-03', 'Night, meteors forecast on Sunday night'],
+    ['2026-12-30', 'Night, meteors forecast on Wednesday night'],
+  ])('speaks the night of %s as a phrase', (date, name) => {
+    expect(nightSegment([{ date, nightEvent: { kind: 'METEOR' } }], date, TODAY).name).toBe(name);
+  });
+
   it('moves a night\'s revision with its entry or the briefing build', () => {
     expect(nightRevision(NIGHTS[0], 'a')).not.toBe(nightRevision(NIGHTS[0], 'b'));
     expect(nightRevision(NIGHTS[0], 'a')).toBe(nightRevision({ ...NIGHTS[0] }, 'a'));
