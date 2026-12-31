@@ -135,6 +135,20 @@ class SeasonCalendarTest {
     }
 
     @Test
+    @DisplayName("a stored report far from the usual dates is neither worded nor applied")
+    void farReportNotServed() {
+        SeasonEntity far = season(1, "far", "08-10", "09-15");
+        far.setOutOn(LocalDate.of(2026, 3, 1));
+        rows(List.of(far), List.of(), 1L);
+
+        SeasonDto served = calendar.served().getFirst();
+
+        assertThat(served.reported()).isNull();
+        assertThat(served.windows()).containsExactly(dates("2026-08-10", "2026-09-15"),
+                dates("2027-08-10", "2027-09-15"));
+    }
+
+    @Test
     @DisplayName("an unreadable row is skipped and the rest are served")
     void unreadableRowSkipped() {
         rows(List.of(season(1, "bad", "13-01", "13-02"), season(2, "backwards", "09-01", "08-01"),

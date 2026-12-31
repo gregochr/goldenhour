@@ -150,12 +150,25 @@ public class SeasonService {
             throw new IllegalArgumentException("The first day must not be after the last: a season cannot cross "
                     + "New Year");
         }
+        if (request.outOn() != null && SeasonRules.reportYear(start, request.outOn()).isEmpty()) {
+            throw new IllegalArgumentException(tooFar("out", "first"));
+        }
+        if (request.overOn() != null && SeasonRules.reportYear(end, request.overOn()).isEmpty()) {
+            throw new IllegalArgumentException(tooFar("over", "last"));
+        }
         if (request.outOn() != null && request.overOn() != null
-                && SeasonRules.reportYear(start, request.outOn()) == SeasonRules.reportYear(end, request.overOn())
+                && SeasonRules.reportYear(start, request.outOn())
+                        .equals(SeasonRules.reportYear(end, request.overOn()))
                 && request.overOn().isBefore(request.outOn())) {
             throw new IllegalArgumentException("It cannot be over before it was out");
         }
         return label;
+    }
+
+    private static String tooFar(String report, String day) {
+        return "The \"" + report + "\" date is more than " + SeasonRules.MAX_REPORT_DAYS
+                + " days from the season's usual " + day
+                + " day. To move the season, change its dates instead and clear this one.";
     }
 
     private void requireFreeLabel(String label) {

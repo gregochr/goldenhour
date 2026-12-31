@@ -121,6 +121,10 @@ class SeasonServiceTest {
         "Bloom,flower,08-10,null,null,null,The last day must be a date as MM-dd",
         "Bloom,flower,09-16,09-15,null,null,The first day must not be after the last: a season cannot cross New Year",
         "Bloom,flower,08-10,09-15,2026-08-10,2026-08-09,It cannot be over before it was out",
+        "Bloom,flower,08-10,09-15,2026-06-10,null,'The \"out\" date is more than 60 days from the season''s usual "
+                + "first day. To move the season, change its dates instead and clear this one.'",
+        "Bloom,flower,08-10,09-15,null,2026-11-15,'The \"over\" date is more than 60 days from the season''s usual "
+                + "last day. To move the season, change its dates instead and clear this one.'",
     })
     @DisplayName("a wrong field is refused with its sentence and nothing is saved")
     void refusals(String label, String icon, String start, String end, LocalDate out, LocalDate over,
@@ -142,6 +146,17 @@ class SeasonServiceTest {
                 .thenAnswer(i -> i.getArgument(0));
 
         assertThat(savedBy(() -> service.create(request)).getOverOn()).isEqualTo(LocalDate.of(2026, 1, 5));
+    }
+
+    @Test
+    @DisplayName("a report 60 days from the usual day is accepted")
+    void reportAtTheLimit() {
+        SeasonRequest request = new SeasonRequest("Bloom", "flower", "08-10", "09-15", LocalDate.of(2026, 6, 11),
+                LocalDate.of(2026, 11, 14), null);
+        when(seasons.save(argThat(s -> s != null && "08-10".equals(s.getStartDay()))))
+                .thenAnswer(i -> i.getArgument(0));
+
+        assertThat(savedBy(() -> service.create(request)).getOverOn()).isEqualTo(LocalDate.of(2026, 11, 14));
     }
 
     @Test

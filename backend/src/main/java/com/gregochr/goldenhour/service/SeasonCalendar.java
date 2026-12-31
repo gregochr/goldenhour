@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -205,12 +206,15 @@ public class SeasonCalendar {
         if (outOn == null || outOn.isAfter(today)) {
             return null;
         }
-        int year = SeasonRules.reportYear(season.start(), outOn);
+        OptionalInt year = SeasonRules.reportYear(season.start(), outOn);
+        if (year.isEmpty()) {
+            return null;
+        }
         LocalDate overOn = season.entity().getOverOn();
         boolean over = overOn != null && !overOn.isAfter(today)
-                && SeasonRules.reportYear(season.end(), overOn) == year;
+                && SeasonRules.reportYear(season.end(), overOn).equals(year);
         boolean current = outOn.getYear() == today.getYear()
-                || window(season, year).filter(w -> !w.end().isBefore(today)).isPresent();
+                || window(season, year.getAsInt()).filter(w -> !w.end().isBefore(today)).isPresent();
         return over || !current ? null : SeasonRules.beganOn(outOn, today);
     }
 

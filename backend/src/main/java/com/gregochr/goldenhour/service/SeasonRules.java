@@ -11,6 +11,7 @@ import java.time.format.ResolverStyle;
 import java.time.format.TextStyle;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * The date rules of a season, with no repository and no clock: reading a {@code MM-dd} day, merging one year's report
@@ -23,6 +24,9 @@ final class SeasonRules {
 
     /** The last day of a month that reads as "mid". */
     private static final int LAST_MID_DAY = 20;
+
+    /** The furthest a report may be from the usual day it moves; further off, it is the dates that are wrong. */
+    static final int MAX_REPORT_DAYS = 60;
 
     private static final DateTimeFormatter MONTH_DAY =
             DateTimeFormatter.ofPattern("MM-dd", Locale.UK).withResolverStyle(ResolverStyle.STRICT);
@@ -51,20 +55,21 @@ final class SeasonRules {
 
     /**
      * The year a report belongs to: the one whose usual day is closest to it, so that an early report in late
-     * December belongs to January's season, and a late "over" in January to December's.
+     * December belongs to January's season, and a late "over" in January to December's. A report more than
+     * {@link #MAX_REPORT_DAYS} days from that day belongs to none, and is ignored.
      *
      * @param usual    the usual first day for "out", the usual last day for "over"
      * @param reported the day reported
-     * @return the reported day's year, or the one before or after it
+     * @return the reported day's year, or the one before or after it; empty when the report is too far off
      */
-    static int reportYear(MonthDay usual, LocalDate reported) {
+    static OptionalInt reportYear(MonthDay usual, LocalDate reported) {
         int year = reported.getYear();
         for (int other : new int[] {year - 1, year + 1}) {
             if (daysApart(usual.atYear(other), reported) < daysApart(usual.atYear(year), reported)) {
                 year = other;
             }
         }
-        return year;
+        return daysApart(usual.atYear(year), reported) > MAX_REPORT_DAYS ? OptionalInt.empty() : OptionalInt.of(year);
     }
 
     private static long daysApart(LocalDate a, LocalDate b) {
@@ -88,7 +93,7 @@ final class SeasonRules {
             int year) {
         LocalDate usualFirst = start.atYear(year);
         LocalDate usualLast = end.atYear(year);
-        boolean out = outOn != null && reportYear(start, outOn) == year;
+        boolean out = outOn != null && reportYear(start, outOn).equals(OptionalInt.of(year));
         LocalDate first = out ? outOn : usualFirst;
         LocalDate last = usualLast;
         if (first.isAfter(last)) {
@@ -96,7 +101,7 @@ final class SeasonRules {
             LocalDate yearEnd = LocalDate.of(first.getYear(), Month.DECEMBER, 31);
             last = last.isAfter(yearEnd) ? yearEnd : last;
         }
-        if (overOn != null && reportYear(end, overOn) == year) {
+        if (overOn != null && reportYear(end, overOn).equals(OptionalInt.of(year))) {
             last = overOn.minusDays(1);
         }
         return last.isBefore(first) ? Optional.empty() : Optional.of(new SeasonWindow(first, last, out));

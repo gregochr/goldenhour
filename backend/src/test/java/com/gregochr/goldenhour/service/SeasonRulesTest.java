@@ -122,12 +122,26 @@ class SeasonRulesTest {
         "01-20,2026-12-28,2027",
         "08-10,2026-08-04,2026",
         "12-20,2027-01-03,2026",
-        "02-29,2027-12-30,2028",
+        "02-29,2027-12-31,2028",
         "02-29,2028-02-29,2028",
     })
     @DisplayName("a report belongs to the year whose usual day is closest")
     void reportYear(String usual, LocalDate reported, int year) {
-        assertThat(SeasonRules.reportYear(SeasonRules.parseDay(usual).orElseThrow(), reported)).isEqualTo(year);
+        assertThat(SeasonRules.reportYear(SeasonRules.parseDay(usual).orElseThrow(), reported)).hasValue(year);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2026-06-11,true", "2026-06-10,false", "2026-10-09,true", "2026-10-10,false"})
+    @DisplayName("a report 60 days from the usual day counts, and 61 does not")
+    void reportLimit(LocalDate reported, boolean counts) {
+        assertThat(SeasonRules.reportYear(MonthDay.of(8, 10), reported).isPresent()).isEqualTo(counts);
+    }
+
+    @Test
+    @DisplayName("a stored report far from the usual dates moves nothing")
+    void farReportIgnored() {
+        assertThat(SeasonRules.window(START, END, LocalDate.of(2026, 3, 1), LocalDate.of(2027, 3, 1), 2026))
+                .contains(dates("2026-08-10", "2026-09-15"));
     }
 
     @Test
