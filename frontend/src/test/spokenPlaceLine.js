@@ -9,7 +9,7 @@
  */
 export function spokenPlaceLine(visible) {
   return visible.replace(
-    /^(best|standout):\s+(.+?)\s+(\d)★$/i,
-    (_all, lead, place, stars) => `${lead} place ${place}, ${stars} ${stars === '1' ? 'star' : 'stars'}`,
+    /^(best|standout):\s+(\S.*)\s(\d)★$/i,
+    (_all, lead, place, stars) => `${lead} place ${place.trimEnd()}, ${stars} ${stars === '1' ? 'star' : 'stars'}`,
   );
 }

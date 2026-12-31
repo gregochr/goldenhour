@@ -5,13 +5,23 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
+## This week leads with the answer (`this-week-answer-first-plan.md`, 2026-12-31)
+
+`this-week-phone` (also the home page's hero), `this-week-days`, `this-week-warning`, `quiet-days` and `your-places-row`
+were retaken from a local build with `capture.mjs`, with illustrative ratings and topics, and captioned "Example forecast."
+(`this-week-top` and `menu` are unchanged). New sizes: `this-week-phone` 860 x 1658 (a 430 px wide phone, so the week line reads whole), `this-week-days` 1600 x 2570,
+`quiet-days` 780 x 340, `your-places-row` 1600 x 102. Retake from production:
+
+- [ ] `guide/shots/this-week-phone.webp` (also on the home page), with `map-phone.webp` as a pair, when a Worth it or
+  Standout sunrise or sunset is forecast; drop "Example forecast." from both captions then
+- [ ] `guide/shots/this-week-days.webp`, `this-week-warning.webp`, `quiet-days.webp`, `your-places-row.webp`
+
 ## Shots that show the old drive filter default (2026-12-30)
 
 The drive filter now starts at Any every day. Retake from production, with its pair `map-phone.webp` (both are captured
 together), keep the file name and size, and rewrite the alt text if needed:
 
-- [ ] `guide/shots/this-week-phone.webp` (also on the home page): its reset button reads "Back to 45 min", which the app
-  no longer offers
+- [x] `guide/shots/this-week-phone.webp` (also on the home page): replaced by a local capture, 2026-12-31 (above)
 - [ ] `map-phone.webp` (home page): retake with it, as a pair
 
 ## Screenshots that show the old map labels (`golden-labels-plan.md`, 2026-12-30)

@@ -1,4 +1,4 @@
-import { hotTopics, WINDOWS, tomorrowTide } from './mock-topics.mjs';
+import { hotTopics, moreTopics, WINDOWS, tomorrowTide } from './mock-topics.mjs';
 // One function per screenshot. Each opens its own signed-in page (session.mjs), shapes the screen, and calls save().
 // Sizes are the originals' pixel sizes (CSS px x 2), so the pages' width/height attributes still hold.
 
@@ -64,7 +64,8 @@ export const SHOTS = {
     await ctx.save(page, 'menu', { x: b.x + b.width + 20 - 400, y: 51, width: 400, height: 260 });
   },
   async 'your-places-row'(ctx) {
-    const page = await std(ctx, { w: 960 });
+    // Two of the three places share today's sunset word, so the line shows them grouped under it.
+    const page = await std(ctx, { w: 960, force: { [`${ctx.M.dayIso(0)}:SUNSET`]: SHARED_SUNSET } });
     // The strip now sits ABOVE the This week bar: crop to it (the line, its rule and a little air), 960 wide so all three
     // places fit on one line, scaled by 5/3 to the page's 1600 px figure width.
     const t = await box(page, 'your-places');
@@ -121,8 +122,13 @@ export const SHOTS = {
   },
 
   async 'this-week-phone'(ctx) {
-    const page = await std(ctx, { w: 390, h: 844, briefing: { verdicts: ctx.M.VERDICT_PLAN } });
-    await ctx.save(page, 'this-week-phone', { x: 0, y: 0, width: 390, height: 844 });
+    // No bookmarks, so today's cards are on the first screen; the Best bet sits on a Worth it sunset (the amber ring).
+    // 430 x 829 keeps the home page's map picture's shape beside it, and is wide enough for the whole week line.
+    const page = await std(ctx, {
+      w: 430, h: 829, briefing: { bestOn: '0:SUNSET' }, force: { [`${ctx.M.dayIso(0)}:SUNSET`]: COAST_SUNRISE },
+      extraReplace: { '/user/settings/favourites': () => ({ places: [], areas: [], locationIds: [], dates: [] }) },
+    });
+    await ctx.save(page, 'this-week-phone', { x: 0, y: 0, width: 430, height: 829 });
   },
   async 'map-phone'(ctx) {
     const page = await std(ctx, { w: 390, h: 844 });
@@ -134,22 +140,20 @@ export const SHOTS = {
 
   async 'this-week-days'(ctx) {
     // The King tide lane names the best place of today's windows, which must be a coastal one.
+    // Mist and sea mist share a lane, and with snow, dust and an inversion today has one more lane than it shows.
     const page = await std(ctx, {
-      w: 800, briefing: topicBriefing(), favDates: [`king-tide:${ctx.M.dayIso(0)}`], extra: { '/almanac': addTopicEntries(ctx.M) },
+      w: 800, briefing: { ...topicBriefing(), hotTopics: [...hotTopics(), ...moreTopics(ctx.M.dayIso(0))], bestOn: '0:SUNRISE' },
+      favDates: [`king-tide:${ctx.M.dayIso(0)}`], extra: { '/almanac': addTopicEntries(ctx.M) },
       force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: COAST_SUNRISE },
     });
     // From the Your places line, which now sits above the This week bar.
     const t = await box(page, 'your-places');
-    // Tall enough for the first row of cards to show its sky rows, place lines (and the friendly line, when a card has one), and no
-    // more: the bottom is the lowest of them in the row that holds the first sky row, plus a small margin.
     const top = t.y - 14;
-    const skies = await page.locator('[data-testid="wf-heat-sky"], [data-testid="wf-heat-best"], [data-testid="wf-heat-clear-line"]').evaluateAll(
-      (els) => els.map((el) => { const r = el.getBoundingClientRect(); return { y: r.top + window.scrollY, bottom: r.bottom + window.scrollY }; }),
-    );
-    if (!skies.length) throw new Error('no sky row on the page');
-    const rowTop = Math.min(...skies.map((e) => e.y));
-    const rowBottom = Math.max(...skies.filter((e) => e.y < rowTop + 150).map((e) => e.bottom));
-    await ctx.save(page, 'this-week-days', { x: 0, y: top, width: 800, height: Math.ceil(rowBottom + 5 - top) });
+    // Down to the lanes under the cards (and their "+N more"), so one picture shows a day's whole order.
+    const lanes = await page.locator('[data-testid="wf-night-lanes"], [data-testid="wf-lane-more"], [data-testid="wf-glance-lanes"]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom + window.scrollY));
+    if (!lanes.length) throw new Error('no lanes under the cards');
+    await ctx.save(page, 'this-week-days', { x: 0, y: top, width: 800, height: Math.ceil(Math.max(...lanes) + 14 - top) });
   },
   async 'map-hot-topics'(ctx) {
     const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1000, h: 615, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
@@ -307,7 +311,7 @@ export const SHOTS = {
     const page = await std(ctx, { w: 800, h: 900, briefing: { verdicts: ctx.M.VERDICT_PLAN, bestOn: '1:SUNRISE' } });
     // Found by the warning lane itself, not a weekday word: the seeded warning sits on the backend's real T+1 sunset, so the
     // weekday moves with the day the shot is taken (and "Mon" first matched Further ahead once the date drifted).
-    const t = await pageBox(page.getByText('Yellow warning of rain').first());
+    const t = await box(page, 'wf-warning-lane');
     await ctx.save(page, 'this-week-warning', { x: 0, y: t.y - 80, width: 800, height: 595.5 }, { size: [1600, 1191] });
   },
   async 'warn-map-chips'(ctx) {
@@ -366,7 +370,8 @@ export const SHOTS = {
     await ctx.save(page, 'warn-callout', { x: 1161, y: 92, width: 384, height: 319.5 }, { size: [768, 639] });
   },
   async 'quiet-days'(ctx) {
-    const page = await std(ctx, { w: 390, h: 844, hint: true, briefing: { ...topicBriefing(), quietDays: [ctx.M.dayIso(0)] },
+    // Today is quiet, so the Best bet moves to tomorrow's sunrise.
+    const page = await std(ctx, { w: 390, h: 844, hint: true, briefing: { ...topicBriefing(), quietDays: [ctx.M.dayIso(0)], bestOn: '1:SUNRISE' },
       extra: { '/almanac': addTopicEntries(ctx.M) },
       extraReplace: { '/user/settings/favourites': () => ({ places: [], areas: [], locationIds: [], dates: [] }) } });
     // The one-time hint now sits ABOVE the This week heading, so the crop starts at the hint.
@@ -452,6 +457,9 @@ const COAST_SUNRISE = {
   Haweswater: 4, 'Coniston Old Man': 4, Loweswater: 3, 'Kentmere Pike': 3, Blencathra: 2, 'Wast Water': 1,
   Ingleborough: 3, 'Malham Cove': 2, 'Hardraw Force': 2, 'Buckden Pike': 1, 'Simons Seat': 2, 'Cautley Spout': 2,
 };
+
+/** Today's sunset for the Your places line: the two places after Craster Rocks read the same word. */
+const SHARED_SUNSET = { 'Craster Rocks': 5, 'Druridge Bay': 4, 'Bamburgh Beach': 4 };
 
 /**
  * Today's sunrise from its card (the window `map-sunset` shows: no weather warning), with the 5★ place open, at a folding
