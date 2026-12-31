@@ -50,7 +50,7 @@ public class MeteorAlmanacSource implements AlmanacSource {
     private static final ZoneId LONDON = ZoneId.of("Europe/London");
 
     private static final String DETAIL_TEMPLATE =
-            "%s peaks, around %d meteors an hour at best under a dark sky, radiating from the %s."
+            "%s peak, around %d meteors an hour at best under a dark sky, radiating from the %s."
                     + " Best watched %s.";
 
     /** For a radiant that stays low from the UK: the catalogue rate is not a fair guide. Kept short:

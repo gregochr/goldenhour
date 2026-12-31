@@ -216,23 +216,21 @@ class AlmanacServiceMorningAfterTest {
     }
 
     @Test
-    @DisplayName("a rebuild that fails a source before the end is not served past it: the kept feed keeps its expiry")
-    void aClaimedRetryKeepsTheExpiry() {
-        AtomicBoolean down = new AtomicBoolean();
+    @DisplayName("a thin feed built just before the end is rebuilt at the end, before its own retry is due")
+    void aThinFeedStillExpiresAtTheEnd() {
+        AtomicBoolean down = new AtomicBoolean(true);
         CountingSource other = new CountingSource(down);
         AlmanacService service = service(meteors, other);
-        down.set(true);
-        clock.set("2027-01-04T00:01:00Z");
+        clock.set(QUADRANTIDS_DAWN.minusSeconds(2 * 60));
         ComingUpResponse thin = service.getFeed();
         assertThat(titles(thin)).contains("Quadrantids");
-
-        // The retry five minutes on is no fuller, so it replaces; the one after keeps the same expiry.
-        clock.set("2027-01-04T00:07:00Z");
-        ComingUpResponse retried = service.getFeed();
-        assertThat(titles(retried)).contains("Quadrantids");
+        assertThat(other.calls.get()).isEqualTo(1);
 
         clock.set(QUADRANTIDS_DAWN);
-        assertThat(titles(service.getFeed())).doesNotContain("Quadrantids");
+        ComingUpResponse after = service.getFeed();
+
+        assertThat(titles(after)).doesNotContain("Quadrantids");
+        assertThat(other.calls.get()).isEqualTo(2);
     }
 
     @Test

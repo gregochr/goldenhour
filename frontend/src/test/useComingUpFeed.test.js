@@ -260,11 +260,18 @@ describe('useComingUpFeed', () => {
 
     it('asks again, keeping the list, while a held meteor row is dated before today', async () => {
       const { result } = await holding(shower('2027-01-03'));
-      getAlmanac.mockResolvedValue({ entries: [] });
+      let answer;
+      getAlmanac.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
 
       await becomeVisible();
 
+      // While the refetch is pending the reader keeps the list: no loading state.
       expect(getAlmanac).toHaveBeenCalledTimes(2);
+      expect(result.current.status).toBe('ready');
+      expect(result.current.events).toEqual(shower('2027-01-03'));
+
+      await act(async () => { answer({ entries: [] }); });
+
       expect(result.current.status).toBe('ready');
       expect(result.current.events).toEqual({ entries: [] });
     });

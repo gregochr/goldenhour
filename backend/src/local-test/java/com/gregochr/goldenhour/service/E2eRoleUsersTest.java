@@ -172,7 +172,7 @@ class E2eRoleUsersTest {
 
     @Test
     @DisplayName("lite and pro are inserted with their role, an encoded password, enabled, no forced change and the"
-            + " postcode prompt already dismissed")
+            + " postcode prompt already dismissed and interests asked")
     void insertsBothReaders() {
         roleUsers.seed(places);
 
@@ -191,6 +191,9 @@ class E2eRoleUsersTest {
             assertThat(each.isEnabled()).isTrue();
             assertThat(each.isPasswordChangeRequired()).isFalse();
             assertThat(each.getPostcodePromptDismissedAt()).isEqualTo(NOW);
+            assertThat(each.getInterestsAskedAt()).isEqualTo(NOW);
+            assertThat(each.isNightSkyEvents()).isTrue();
+            assertThat(each.isDarkSkyNights()).isFalse();
             assertThat(each.getCreatedAt()).isEqualTo(NOW_UTC);
             // The stable "picks set" state needs no grace stamp and no change lock: both stay unset.
             assertThat(each.getSubRegionsGraceUntil()).isNull();

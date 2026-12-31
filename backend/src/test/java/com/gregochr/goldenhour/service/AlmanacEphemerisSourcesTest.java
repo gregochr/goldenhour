@@ -93,6 +93,7 @@ class AlmanacEphemerisSourcesTest {
             assertThat(perseids.title()).isEqualTo("Perseids");
             assertThat(perseids.meta()).containsEntry("washedOut", "true");
             assertThat(perseids.meta()).containsEntry("moonIllumination", "92%");
+            assertThat(perseids.detail()).startsWith("Perseids peak, around 100 meteors an hour");
             assertThat(perseids.detail()).contains("92% lit, so only the brightest will show");
         }
 

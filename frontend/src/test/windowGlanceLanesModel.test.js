@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   activeFooter, blockKey, cappedLanes, destination, footerLayout, isDecorated, laneEdges, layoutBlocks, longWeekday,
-  shownWarningLanes, showsPeak, spokenTail, warningSpan, TOPIC_CAPS,
+  creditLaneKey, shownWarningLanes, showsPeak, spokenTail, warningSpan, TOPIC_CAPS,
 } from '../components/windowGlanceLanesModel.js';
 
 const lane = (over = {}) => ({
@@ -426,5 +426,76 @@ describe('layoutBlocks', () => {
     for (const { col } of day.labels) {
       expect(day.lanes.some((l) => l.row === 1 && l.startCol <= col && l.endCol >= col), `column ${col}`).toBe(true);
     }
+  });
+});
+
+describe('layoutBlocks with Yellow warnings', () => {
+  const COLS4 = ['d1', 'd2', 'd3', 'd4'];
+  const warn = (key, startCol, endCol, row, over = {}) => ({
+    key, startCol, endCol, row, dates: COLS4.slice(startCol - 1, endCol),
+    warning: { warningId: key, level: 'YELLOW', ...over },
+  });
+  const day = (over) => layoutBlocks({
+    lanes: [], watched: [], columns: COLS4, openKeys: new Set(), ...over,
+  });
+  const placed = (block) => block.lanes.map((l) => [l.key, l.row, l.startCol, l.endCol]);
+  // Two overlapping runs: w1 over d1-d2 on row 1, w2 over d2-d3 on row 2.
+  const overlapping = [warn('w1', 1, 2, 1), warn('w2', 2, 3, 2)];
+
+  it('draws the day block for a warning alone, labelled on the days it covers, and no night block', () => {
+    const blocks = day({ warnings: [warn('w1', 2, 3, 1)] });
+    expect(blocks.map((b) => b.block)).toEqual(['day']);
+    expect(blocks[0].labels.map((l) => [l.date, l.col])).toEqual([['d2', 2], ['d3', 3]]);
+    expect(placed(blocks[0])).toEqual([['w1', 1, 2, 3]]);
+  });
+
+  it('puts nothing in a warned column above its warning, even where first fit would find a gap', () => {
+    const [block] = day({ warnings: overlapping, lanes: [one(1, 'd3'), one(2, 'd1'), one(3, 'd4')] });
+    // d3: w2 is on row 2, so its topic goes under it, not into the free cell on row 1. d1: under w1. d4: row 1.
+    expect(placed(block)).toEqual([
+      ['w1', 1, 1, 2], ['t3/d4', 1, 4, 4], ['t2/d1', 2, 1, 1], ['w2', 2, 2, 3], ['t1/d3', 3, 3, 3],
+    ]);
+  });
+
+  it('pushes a run shared with a warned day below that warning without splitting it', () => {
+    const [block] = day({ warnings: [warn('w1', 3, 3, 1)], lanes: [run('t1', ['d3', 'd4']), one(2, 'd4')] });
+    expect(placed(block)).toEqual([['w1', 1, 3, 3], ['t2/d4', 1, 4, 4], ['t1/d3', 2, 3, 4]]);
+  });
+
+  it('puts a watched lane under the warning, never above it', () => {
+    const [block] = day({ warnings: [warn('w1', 1, 1, 1)], watched: [{ key: 'w', date: 'd1', dates: ['d1'] }] });
+    expect(placed(block)).toEqual([['w1', 1, 1, 1], ['w', 2, 1, 1]]);
+  });
+
+  it('never counts a warning against the cap, and never hides one', () => {
+    const many = [1, 2, 3, 4].map((n) => one(n));
+    const [block] = day({ warnings: [warn('w1', 1, 1, 1)], lanes: many, columns: ['d1'] });
+    expect(block.lanes.map((l) => l.key)).toEqual(['w1', 't1/d1', 't2/d1', 't3/d1']);
+    expect(block.more).toEqual([{ date: 'd1', col: 1, hidden: 1, open: false }]);
+  });
+
+  it('marks only the lanes that share a warning row', () => {
+    const [block] = day({ warnings: [warn('w1', 1, 1, 1)], lanes: [one(1, 'd2'), one(2, 'd1')] });
+    expect(block.lanes.map((l) => [l.key, Boolean(l.besideWarning)])).toEqual([
+      ['w1', false], ['t1/d2', true], ['t2/d1', false],
+    ]);
+  });
+
+  it('stacks a phone day\'s warnings from row one in severity order, in one column, keeping the whole run', () => {
+    // Desktop rows and columns that must not reach the phone's one column.
+    const warnings = [
+      warn('low', 3, 4, 3, { impact: 1 }), warn('high', 2, 3, 2, { impact: 3 }),
+    ];
+    const [block] = day({
+      warnings, columns: ['d3'], lanes: [one(1, 'd3')], phone: true,
+    });
+    expect(placed(block)).toEqual([['high', 1, 1, 1], ['low', 2, 1, 1], ['t1', 3, 1, 1]]);
+    expect(block.lanes[0].dates).toEqual(['d2', 'd3']);
+    expect(block.lanes[1].dates).toEqual(['d3', 'd4']);
+  });
+
+  it('gives the credit to the last lane by row, then column', () => {
+    expect(creditLaneKey([])).toBeNull();
+    expect(creditLaneKey([warn('a', 3, 3, 1), warn('b', 1, 1, 2), warn('c', 2, 2, 2)])).toBe('c');
   });
 });

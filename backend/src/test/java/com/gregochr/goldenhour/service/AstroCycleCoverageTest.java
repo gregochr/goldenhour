@@ -31,7 +31,8 @@ class AstroCycleCoverageTest {
     /** 18:00 BST on 15 June 2027. */
     private static final Instant FALLBACK = Instant.parse("2027-06-15T19:45:00Z");
     private static final LocalDate TONIGHT = LocalDate.of(2027, 6, 15);
-    private static final List<LocalDate> NIGHTS = List.of(TONIGHT, TONIGHT.plusDays(1));
+    private static final List<LocalDate> NIGHTS =
+            List.of(TONIGHT, TONIGHT.plusDays(1), TONIGHT.plusDays(2), TONIGHT.plusDays(3));
 
     @Autowired
     private PipelineRunRepository pipelineRuns;
@@ -60,19 +61,30 @@ class AstroCycleCoverageTest {
                 .runTimestamp(Instant.parse(at)).stars(3).fogCapped(false).build());
     }
 
-    private void scoredBoth(LocationEntity place, String at) {
+    private void scoredAll(LocationEntity place, String at) {
         NIGHTS.forEach(night -> scored(place, night, at));
     }
 
     @Test
-    @DisplayName("every enabled place scored for both nights since the afternoon cycle started is covered")
+    @DisplayName("every enabled place scored for all four nights since the afternoon cycle started is covered")
     void covered() {
         LocationEntity a = place("A", true);
         place("Off", false);
         cycle(CycleType.INTRADAY, "2027-06-15T18:20:00Z", PipelineRunStatus.COMPLETED);
-        scoredBoth(a, "2027-06-15T18:40:00Z");
+        scoredAll(a, "2027-06-15T18:40:00Z");
 
-        assertThat(coverage().refreshedByCycle(NIGHTS)).contains(2);
+        assertThat(coverage().refreshedByCycle(NIGHTS)).contains(4);
+    }
+
+    @Test
+    @DisplayName("tonight and tomorrow alone do not cover the four nights, though they cover themselves")
+    void twoNightsAreNotFour() {
+        LocationEntity a = place("A", true);
+        cycle(CycleType.INTRADAY, "2027-06-15T18:20:00Z", PipelineRunStatus.COMPLETED);
+        NIGHTS.subList(0, 2).forEach(night -> scored(a, night, "2027-06-15T18:40:00Z"));
+
+        assertThat(coverage().refreshedByCycle(NIGHTS)).isEmpty();
+        assertThat(coverage().refreshedByCycle(NIGHTS.subList(0, 2))).contains(2);
     }
 
     @Test
@@ -81,8 +93,8 @@ class AstroCycleCoverageTest {
         LocationEntity a = place("A", true);
         LocationEntity b = place("B", true);
         cycle(CycleType.INTRADAY, "2027-06-15T18:20:00Z", PipelineRunStatus.COMPLETED);
-        scoredBoth(a, "2027-06-15T18:40:00Z");
-        scoredBoth(b, "2027-06-15T09:00:00Z");
+        scoredAll(a, "2027-06-15T18:40:00Z");
+        scoredAll(b, "2027-06-15T09:00:00Z");
 
         assertThat(coverage().refreshedByCycle(NIGHTS)).isEmpty();
     }
@@ -92,7 +104,7 @@ class AstroCycleCoverageTest {
     void latestCycleCounts() {
         LocationEntity a = place("A", true);
         cycle(CycleType.INTRADAY, "2027-06-15T09:00:00Z", PipelineRunStatus.COMPLETED);
-        scoredBoth(a, "2027-06-15T09:30:00Z");
+        scoredAll(a, "2027-06-15T09:30:00Z");
         cycle(CycleType.INTRADAY, "2027-06-15T18:20:00Z", PipelineRunStatus.FAILED);
 
         assertThat(coverage().refreshedByCycle(NIGHTS)).isEmpty();
@@ -112,7 +124,7 @@ class AstroCycleCoverageTest {
         LocationEntity a = place("A", true);
         cycle(CycleType.INTRADAY, "2027-06-14T18:20:00Z", PipelineRunStatus.COMPLETED);
         cycle(CycleType.NIGHTLY, "2027-06-15T01:00:00Z", PipelineRunStatus.COMPLETED);
-        scoredBoth(a, "2027-06-15T09:00:00Z");
+        scoredAll(a, "2027-06-15T09:00:00Z");
 
         assertThat(coverage().refreshedByCycle(NIGHTS)).isEmpty();
     }

@@ -58,8 +58,9 @@ import { compareText } from './compareText.js';
  * <p>⚠️ <b>What it costs.</b> LITE cannot read the night in progress (aurora status is PRO/ADMIN
  * only), so for LITE yesterday's astro night is over from UK midnight, not dawn, and a LITE reader can
  * no longer reach the night still running over them — accepted by the owner, exit recorded as §6
- * O-21. And astro rows are written only by hand-started colour runs, so on a day past the last run's
- * horizon the tab offers no astro row at all (§6 O-22).
+ * O-21. Astro rows are written by the afternoon and evening cycles, with a fallback job
+ * ({@code AstroConditionsRefreshJob}), for tonight and the next three nights; a night past what the last
+ * run scored has no astro row (§6 O-22).
  *
  * <p>⚠️ <b>One exception: the night the map is already showing</b> keeps its row after it ends,
  * until the map leaves it, so the pill never says "No forecast" over stars still painted for it —

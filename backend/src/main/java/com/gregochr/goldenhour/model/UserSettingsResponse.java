@@ -40,6 +40,10 @@ import java.time.LocalDate;
  *                                 photography tips), read from the user row; false for an account that
  *                                 never ticked the registration box. Personal data, so it rides this
  *                                 never-cached path and no shared payload
+ * @param nightSkyEvents           whether the caller wants night sky events; true unless they turned it off
+ * @param darkSkyNights            whether the caller wants dark sky nights; false unless they turned it on
+ * @param interestsAsked           whether the caller has answered or dismissed the one-time interests
+ *                                 question; false means ask them
  */
 public record UserSettingsResponse(
         String username,
@@ -55,5 +59,8 @@ public record UserSettingsResponse(
         String mapTideMode,
         boolean postcodePromptDue,
         boolean placesHintDue,
-        boolean marketingEmailOptIn) {
+        boolean marketingEmailOptIn,
+        boolean nightSkyEvents,
+        boolean darkSkyNights,
+        boolean interestsAsked) {
 }

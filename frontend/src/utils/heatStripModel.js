@@ -182,22 +182,32 @@ export function cardWarningsFor(servedWarnings, cards) {
   return new Map(cards.map((card) => [card.key, warningsForCard(servedWarnings, card)]));
 }
 
+/** Whether a warning is drawn under the day's cards: Yellow only, so an unknown level errs towards prominence. */
+function sitsBelow(warning) {
+  return String(warning.level).toUpperCase() === 'YELLOW';
+}
+
 /**
- * The warning lanes of the matrix, each marked tappable only when the strip can open its first window.
+ * The warning lanes of the matrix in their two places (yellow-warnings-below-cards-plan.md): {@code below} holds the
+ * Yellow ones, drawn under the day's cards; {@code above} everything else. Each group is built on its own, so its rows
+ * are packed without the other's. A lane is marked tappable only when the strip can open its first window.
  *
  * @param {{days: Array<object>}} matrix the window matrix
  * @param {Map<string, Array<object>>} cardWarnings {@link cardWarningsFor}'s answer
  * @param {?Function} onOpenLaneOnMap the window-route handler, when the strip has one
  * @param {*} openableKeys the windows a lane can open: a Set, or anything else for "all of them"
- * @returns {Array<object>} the lanes
+ * @returns {{above: Array<object>, below: Array<object>}} the lanes of each group
  */
 export function warningLanesFor(matrix, cardWarnings, onOpenLaneOnMap, openableKeys) {
-  return buildWarningLanes(matrix.days, (card) => cardWarnings.get(card.key) ?? [])
+  const build = (keep) => buildWarningLanes(
+    matrix.days, (card) => (cardWarnings.get(card.key) ?? []).filter((warning) => keep(warning)),
+  )
     .map((lane) => ({
       ...lane,
       tappable: typeof onOpenLaneOnMap === 'function'
         && (openableKeys instanceof Set ? openableKeys.has(lane.firstCardKey) : true),
     }));
+  return { above: build((warning) => !sitsBelow(warning)), below: build(sitsBelow) };
 }
 
 /**
@@ -206,15 +216,16 @@ export function warningLanesFor(matrix, cardWarnings, onOpenLaneOnMap, openableK
  * counted in the folded line on a phone, and stays in the shared lanes grid on desktop); a null rating never folds.
  *
  * @param {{days: Array<object>}} matrix the window matrix
- * @param {Array<object>} warningLanes the warning lanes
+ * @param {{above: Array<object>, below: Array<object>}} warningLanes {@link warningLanesFor}'s answer
  * @param {{added: Array<object>}} watched {@link watchedPlacement}'s answer
  * @param {Array<object>} topicLanes the (decorated) topic lanes
  * @returns {Set<string>} the quiet dates
  */
 export function quietDatesOf(matrix, warningLanes, watched, topicLanes) {
+  const warned = [...warningLanes.above, ...warningLanes.below];
   return new Set(matrix.days
     .filter((day) => isQuietDay(day, {
-      warningLanes, watchedLanes: watched.added, topicLanes,
+      warningLanes: warned, watchedLanes: watched.added, topicLanes,
     }))
     .map((day) => day.date));
 }
@@ -420,8 +431,8 @@ export function laneActions({ onOpenWatched, onShowOnMap, onOpenLaneOnMap }) {
 }
 
 /**
- * The source line for the warning lanes: for the whole lane grid (desktop, {@code dayDate} null), or for one day's cell
- * (phone: the stale line on day one only).
+ * The source line for one group of warning lanes (above the cards, or below them): for the whole lane grid (desktop,
+ * {@code dayDate} null), or for one day's cell (phone: the stale line on day one only).
  *
  * @param {{enabled: boolean, stale: boolean, lastCheckedAt: *, attribution: string, metOfficeUrl: string}} served the
  *        shared warnings

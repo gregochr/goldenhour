@@ -424,3 +424,10 @@ Two adjacent things *were* changed on 2026-08-12, and neither touches this:
 - Do not derive a night from `EvaluationTask.Aurora.date()`. Use the `TonightWindow`.
 - Do not restore a flat `civilDusk`/`civilDawn` stub in the tests. Answering per date is what makes
   night selection observable; one fixed pair for every date is what hid this defect.
+
+## Astro nights scored ahead (2026-12-31, `night-nav-plan.md` A1)
+
+`AstroConditionsRefreshJob` scores four astro nights: `max(currentNightDate(), UK today)` and the three after.
+It takes its first night from the rule above and, before nautical dawn, skips the running one (the batch forecast
+starts at 00:00 UTC, so only its post-midnight hours would be there). Each morning the fourth night has no rows
+until that day's afternoon cycle.

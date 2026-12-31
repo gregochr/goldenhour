@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.repository.AuroraForecastResultRepository;
 import com.gregochr.goldenhour.service.AstroConditionsService;
 import com.gregochr.goldenhour.service.aurora.AuroraForecastRunService;
 import com.gregochr.goldenhour.service.aurora.AuroraStateCache;
+import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -84,11 +85,16 @@ final class AskNightsBuilder {
      * generation is the maximum {@code run_timestamp} over the date's enabled, Bortle-enriched rows (the
      * query's own filter, repeated here because the rule is the builder's), so a stale row beside fresh
      * ones is never a spot.
+     *
+     * <p>A row for a date after the UK day following its own run is left out before that. The job scores four
+     * nights, but Ask sees a night only once a run of that day or the day before has scored it, so a morning
+     * snapshot holds tonight alone.
      */
     private Optional<AskSnapshot.Night> astroNight(LocalDate date) {
         List<AstroConditionsEntity> rows = astroRepository.findByForecastDateFetchingLocation(date).stream()
                 .filter(r -> r.getLocation() != null && r.getLocation().isEnabled()
                         && r.getLocation().getBortleClass() != null)
+                .filter(r -> !date.isAfter(ForecastHorizon.civilDate(r.getRunTimestamp()).plusDays(1)))
                 .toList();
         Optional<Instant> generation = rows.stream().map(AstroConditionsEntity::getRunTimestamp)
                 .max(Comparator.naturalOrder());

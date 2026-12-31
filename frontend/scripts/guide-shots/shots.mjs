@@ -313,10 +313,15 @@ export const SHOTS = {
   async 'this-week-warning'(ctx) {
     // Today's sunrise is forced Poor, so the Best bet moves to tomorrow's sunrise, a Worth it card.
     const page = await std(ctx, { w: 800, h: 900, briefing: { verdicts: ctx.M.VERDICT_PLAN, bestOn: '1:SUNRISE' } });
-    // Found by the warning lane itself, not a weekday word: the seeded warning sits on the backend's real T+1 sunset, so the
-    // weekday moves with the day the shot is taken (and "Mon" first matched Further ahead once the date drifted).
+    // Found by the warning lanes themselves, not a weekday word: the seeded warning sits on the backend's real T+1 sunset, so
+    // the weekday moves with the day the shot is taken (and "Mon" first matched Further ahead once the date drifted).
+    // From above the first lane (above the cards) to under the last (a Yellow one, below them): the height follows.
     const t = await box(page, 'wf-warning-lane');
-    await ctx.save(page, 'this-week-warning', { x: 0, y: t.y - 80, width: 800, height: 595.5 }, { size: [1600, 1191] });
+    const ends = await page.getByTestId('wf-warning-lane-item')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom + window.scrollY));
+    // 62px above the first lane takes in the day headings and nothing of the This week bar over them.
+    const top = t.y - 62;
+    await ctx.save(page, 'this-week-warning', { x: 0, y: top, width: 800, height: Math.ceil(Math.max(...ends) + 10 - top) });
   },
   async 'warn-map-chips'(ctx) {
     const page = await std(ctx, { w: 800, h: 571 });

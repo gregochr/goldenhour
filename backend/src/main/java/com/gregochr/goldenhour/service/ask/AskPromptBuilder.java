@@ -57,6 +57,15 @@ public class AskPromptBuilder {
             + "better that rank_spots returned, on either window, highest rated first: an answer with no picks is "
             + "not shown.";
 
+    /** Opens both "tonight" lines: the questions they apply to. */
+    private static final String PLAIN_TONIGHT = "A question with \"tonight\" that asks where to go or how good "
+            + "it is (a follow-up such as \"what about tonight?\" included), naming neither sunset nor anything in "
+            + "the night-question list above, means ";
+
+    /** Closes both "tonight" lines: the questions they leave alone. */
+    private static final String TONIGHT_OTHERS = " Questions about events, warnings, tides or snow keep their "
+            + "own rules.";
+
     /** Up to this many covered days with no place worth going to each get their own line in a Ready prompt. */
     private static final int MAX_EMPTY_DAY_LINES = 2;
 
@@ -210,8 +219,8 @@ public class AskPromptBuilder {
             returned nothing that bears on the question.
             - For a night question (aurora, the northern lights, stars, stargazing, the Milky Way, \
             dark skies, Bortle, "clear skies tonight") call rank_night_spots. "Clear skies tonight" is \
-            the astro cloud forecast, not the sunrise and sunset one. "Tonight" is the night \
-            list_windows names as tonight, which before dawn is the night still running. Never rate or \
+            the astro cloud forecast, not the sunrise and sunset one. In a night question, "tonight" is the \
+            night list_windows names as tonight, which before dawn is the night still running. Never rate or \
             recommend a place for aurora without an auroraStars figure for that place and night. When a result \
             says aurora ratings are a Pro feature, say so in one clause. A night pick's "why" quotes \
             the clearSky and Bortle facts the tool returned, and the pick is at the window id of the \
@@ -402,6 +411,7 @@ public class AskPromptBuilder {
         }
         appendContextWindow(sb, request.contextWindow());
         appendContextNight(sb, request.contextNight(), request.tonight());
+        appendTonightReading(sb, request);
         appendRules(sb, request);
         String whole = sb.toString();
         return new SystemPrompt(whole.substring(0, staticLength), whole.substring(staticLength));
@@ -446,6 +456,29 @@ public class AskPromptBuilder {
                     .append(" night (windowId ").append(contextNight.id()).append("). Read \"it\", \"then\" and "
                             + "\"that night\" as that night unless the question says otherwise.\n");
         }
+    }
+
+    /** Says how a plain "tonight" reads, in a typed question only (a user behind it). */
+    private static void appendTonightReading(StringBuilder sb, SystemPromptRequest request) {
+        QuestionWindows.TonightReading reading = request.tonightReading();
+        if (!request.hasUser() || reading.kind() == QuestionWindows.Tonight.NONE) {
+            return;
+        }
+        sb.append(PLAIN_TONIGHT);
+        if (reading.kind() == QuestionWindows.Tonight.NIGHT_SKY) {
+            sb.append("tonight's night sky: call rank_night_spots, and the summary's first sentence says "
+                    + "\"tonight's night sky\".");
+        } else {
+            sb.append("tonight's sunset (windowId ").append(reading.windowId()).append("), whatever window the "
+                    + "reader is looking at or list_windows marks bestBet. State it, never ask: the summary's "
+                    + "first sentence says \"tonight's sunset\". Call rank_spots on that windowId; every pick is "
+                    + "on it. If it is poor, say so and do not switch.");
+            if (reading.mentionNightSky()) {
+                sb.append(" End with a clause under 8 words saying they can ask about the night sky; do not "
+                        + "call rank_night_spots for it.");
+            }
+        }
+        sb.append(TONIGHT_OTHERS).append('\n');
     }
 
     /** Adds, last, the warning rules of a typed conversation in force and the rules for reading a thread. */
@@ -506,17 +539,20 @@ public class AskPromptBuilder {
      *                      null reads as {@link StayHome#NONE}
      * @param comparisonPicks whether this is a "Sunrise or sunset?" Ready question that must carry picks (a
      *                      place rated 4 or better stands on the two windows), which asks the model for them
+     * @param tonightReading how a plain "tonight" in the question reads, which a typed question is told; null reads
+     *                      as none
      */
     public record SystemPromptRequest(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
             AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
             List<String> coveredWindowIds, boolean warningsInForce, List<LocalDate> emptyDates,
-            StayHome stayHome, boolean comparisonPicks) {
+            StayHome stayHome, boolean comparisonPicks, QuestionWindows.TonightReading tonightReading) {
 
         /** Reads a null list as an empty one, as the prompt always has. */
         public SystemPromptRequest {
             coveredWindowIds = coveredWindowIds == null ? List.of() : coveredWindowIds;
             emptyDates = emptyDates == null ? List.of() : emptyDates;
             stayHome = stayHome == null ? StayHome.NONE : stayHome;
+            tonightReading = tonightReading == null ? QuestionWindows.TonightReading.NONE : tonightReading;
         }
 
         /**
@@ -530,7 +566,7 @@ public class AskPromptBuilder {
          */
         public static SystemPromptRequest of(LocalDate today, AskScope scope, boolean hasUser) {
             return new SystemPromptRequest(today, scope, null, null, null, hasUser, false, List.of(), false,
-                    List.of(), StayHome.NONE, false);
+                    List.of(), StayHome.NONE, false, QuestionWindows.TonightReading.NONE);
         }
 
         /**
@@ -541,7 +577,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withContextWindow(AskSnapshot.Window window) {
             return new SystemPromptRequest(today, scope, window, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks, tonightReading);
         }
 
         /**
@@ -553,7 +589,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withContextNight(AskSnapshot.Night night, LocalDate tonightDate) {
             return new SystemPromptRequest(today, scope, contextWindow, night, tonightDate, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks, tonightReading);
         }
 
         /**
@@ -564,7 +600,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withThread(boolean thread) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, thread,
-                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks, tonightReading);
         }
 
         /**
@@ -575,7 +611,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest covering(List<String> windowIds) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    windowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
+                    windowIds, warningsInForce, emptyDates, stayHome, comparisonPicks, tonightReading);
         }
 
         /**
@@ -586,7 +622,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withWarningsInForce(boolean inForce) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, inForce, emptyDates, stayHome, comparisonPicks);
+                    coveredWindowIds, inForce, emptyDates, stayHome, comparisonPicks, tonightReading);
         }
 
         /**
@@ -597,7 +633,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withEmptyDates(List<LocalDate> dates) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, dates, stayHome, comparisonPicks);
+                    coveredWindowIds, warningsInForce, dates, stayHome, comparisonPicks, tonightReading);
         }
 
         /**
@@ -608,7 +644,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withStayHome(StayHome line) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, line, comparisonPicks);
+                    coveredWindowIds, warningsInForce, emptyDates, line, comparisonPicks, tonightReading);
         }
 
         /**
@@ -619,7 +655,18 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withComparisonPicks(boolean picks) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, stayHome, picks);
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, picks, tonightReading);
+        }
+
+        /**
+         * This request saying how a plain "tonight" reads.
+         *
+         * @param reading the reading, or null for none
+         * @return the copy
+         */
+        SystemPromptRequest withTonightReading(QuestionWindows.TonightReading reading) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks, reading);
         }
     }
 
