@@ -22,12 +22,15 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /** The admin season list: validation, the code, and the delete refusal. */
@@ -58,6 +61,19 @@ class SeasonServiceTest {
                 .startDay("08-10").endDay("09-15").enabled(false).build();
     }
 
+    /** Matches only a row whose every persisted field is as given, so a wrongly written field fails the stub. */
+    private static SeasonEntity row(String code, String label, String icon, LocalDate out, LocalDate over,
+            boolean enabled) {
+        return argThat(s -> s != null && s.getId() == null && code.equals(s.getCode()) && label.equals(s.getLabel())
+                && icon.equals(s.getIcon()) && "08-10".equals(s.getStartDay()) && "09-15".equals(s.getEndDay())
+                && Objects.equals(out, s.getOutOn()) && Objects.equals(over, s.getOverOn())
+                && s.isEnabled() == enabled);
+    }
+
+    private void echoSave(SeasonEntity matcher) {
+        when(seasons.save(matcher)).thenAnswer(i -> i.getArgument(0));
+    }
+
     private SeasonEntity savedBy(Runnable action) {
         ArgumentCaptor<SeasonEntity> captor = ArgumentCaptor.forClass(SeasonEntity.class);
         action.run();
@@ -75,7 +91,7 @@ class SeasonServiceTest {
     })
     @DisplayName("the code is made from the name, at most 30 characters")
     void codeFromName(String label, String code) {
-        when(seasons.save(org.mockito.ArgumentMatchers.any(SeasonEntity.class))).thenAnswer(i -> i.getArgument(0));
+        echoSave(row(code, label.strip(), "flower", null, null, true));
 
         SeasonEntity saved = savedBy(() -> service.create(request(label)));
 
@@ -90,7 +106,7 @@ class SeasonServiceTest {
     void takenCodeNumbered() {
         when(seasons.existsByCode("example-bloom")).thenReturn(true);
         when(seasons.existsByCode("example-bloom-2")).thenReturn(false);
-        when(seasons.save(org.mockito.ArgumentMatchers.any(SeasonEntity.class))).thenAnswer(i -> i.getArgument(0));
+        echoSave(row("example-bloom-2", "Example Bloom", "flower", null, null, true));
 
         assertThat(savedBy(() -> service.create(request("Example Bloom"))).getCode()).isEqualTo("example-bloom-2");
     }
@@ -113,7 +129,7 @@ class SeasonServiceTest {
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage(message);
-        verify(seasons, never()).save(org.mockito.ArgumentMatchers.any());
+        verifyNoInteractions(seasons, links);
         assertThat(epoch.current()).isZero();
     }
 
@@ -166,7 +182,8 @@ class SeasonServiceTest {
         assertThatThrownBy(() -> service.delete("example-bloom"))
                 .isInstanceOf(SeasonConflictException.class)
                 .hasMessage("'Example Bloom' has " + words + ". Remove it from them first, or switch it off");
-        verify(seasons, never()).delete(org.mockito.ArgumentMatchers.any());
+        verify(seasons).findByCode("example-bloom");
+        verifyNoMoreInteractions(seasons);
     }
 
     @Test
@@ -214,7 +231,9 @@ class SeasonServiceTest {
 
         assertThatThrownBy(() -> service.update("example-bloom", request("Heather")))
                 .hasMessage("A season named 'Heather' already exists");
-        verify(seasons, never()).save(org.mockito.ArgumentMatchers.any());
+        verify(seasons).findByCode("example-bloom");
+        verify(seasons).existsByLabelIgnoreCase("Heather");
+        verifyNoMoreInteractions(seasons);
     }
 
     @Test
@@ -241,7 +260,8 @@ class SeasonServiceTest {
     @Test
     @DisplayName("out with no over, and over with no out, are both accepted")
     void oneSidedReports() {
-        when(seasons.save(org.mockito.ArgumentMatchers.any(SeasonEntity.class))).thenAnswer(i -> i.getArgument(0));
+        echoSave(row("out-only", "Out only", "berry", LocalDate.of(2026, 8, 10), null, false));
+        echoSave(row("over-only", "Over only", "berry", null, LocalDate.of(2026, 9, 1), true));
 
         assertThat(service.create(new SeasonRequest("Out only", "berry", "08-10", "09-15",
                 LocalDate.of(2026, 8, 10), null, false)).enabled()).isFalse();
