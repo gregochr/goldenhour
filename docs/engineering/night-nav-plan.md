@@ -82,3 +82,33 @@ A slice edits only what it owns; a change needed elsewhere is reported, not made
 
 ## Not in this change
 Scoring, thresholds, prompts, Ask, and sunrise and sunset maps beyond removing the Aurora chip and caption.
+
+## Amendments from the plan review (31 Dec 2026)
+
+### Interests (A3, B1)
+**A3**
+- `AppUserEntity` is a Lombok builder: `nightSkyEvents` needs `@Builder.Default = true` and a `columnDefinition` default (H2). V253 uses
+  `BOOLEAN NOT NULL DEFAULT TRUE/FALSE`. "Asked" is a nullable `interests_asked_at`, no backfill; the wire keeps `interestsAsked`.
+  Test the defaults through `UserService` creation, not only a migrated row.
+- `/home` and `/postcode-prompt-dismissed` do **not** set asked (an old client keeps working); pinned by a test.
+- `E2eRoleUsers` stamps asked, or every signed-in e2e spec meets the prompt.
+
+**B1** also owns `useReaderSettings`, `usePostcodePrompt`, `AppOverlays`, the settings wiring in `App.jsx`, `SettingsDialogHost`, `SettingsBody`,
+`RegisterPage`'s home step and the e2e `global-setup.js` (dismisses interests for admin).
+- `useReaderSettings` whitelists fields: add all three to it and to its change test; expose `interests` and `interestsDue`. Neither the home nor the drive counter moves.
+- Due only when `interestsAsked === false`; a missing field never prompts, and missing interests read as events on, dark sky off.
+- The prompt is keyed on the two due flags, never on `homePostcode`:
+
+| Postcode due | Interests due | Shows | Save | Not now |
+|---|---|---|---|---|
+| no | no | nothing | | |
+| yes | no | today's prompt | home | postcode dismissed |
+| no | yes | interests alone, own heading, no postcode or Pro line | interests, always enabled | interests dismissed |
+| yes | yes | both in one dialog | interests, then home if looked up, else postcode dismissed | both dismissed |
+
+- In the last row Save is enabled once a place is found or a box has changed. Which sections show is latched when the prompt opens. Save sends
+  interests first, then home, in sequence; a failure keeps the prompt open, names the failed half and retries only that. "Not now" attempts both
+  dismissals independently and always closes. Both new PUTs use the existing 10 s timeout.
+- Registration: the boxes join `HomeStep`, state held in `RegisterPage`. Save writes interests and home; "Skip for now" writes both dismissals. A finished
+  registration opens the app with no prompt.
+- Settings: the pair goes through one `settingSaveQueue` line and reverts to the last confirmed pair; the opening read never overwrites a pending choice.
