@@ -127,5 +127,6 @@ added for you. Do not call rank_night_spots for it." Sent whenever the old claus
 summary keeps all its words and gains the line); `QuestionWindowsTest` (every night subject gives NONE; the invited
 sentence, with "tonight" and "tonight's"); the sanitiser strip; engine tests (added on a sunset answer, not after
 sunset, not on an aurora or tide question); `AskServiceTest` (Ready match gains it, the Ready row does not, none after
-sunset); the prompt text. `AskTonightRegressionTest`'s sunset cases also require the line exactly once, and one new case
-asks "what about tonight's night sky?" after a sunset exchange and requires astro picks, 5 of 5.
+sunset); the prompt text. `AskTonightRegressionTest`'s existing assertions stay as they are (only the owner changes
+them); one new case asks "what about tonight's night sky?" after a sunset exchange and requires astro picks, 5 of 5. The
+line itself is checked there by reading the answers the run prints.
