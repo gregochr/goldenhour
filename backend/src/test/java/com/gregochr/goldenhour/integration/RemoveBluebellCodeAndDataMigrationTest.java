@@ -18,8 +18,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Proves V257 against a real Postgres: it drops the BLUEBELL type rows, the forecast type and the exposure column,
- * leaves the season and every other type alone, and stops with nothing changed rather than lose a place or a row.
+ * Proves V257 against a real Postgres: it deletes the BLUEBELL type rows and forecast type, leaves the season, every
+ * other type and the exposure column alone, and stops with nothing changed rather than lose a place or a row. The
+ * column is kept because the previous release still maps it and production validates the schema.
  *
  * <p>CI-only: it starts its own Testcontainer, and there is no Docker on the development machine (see CLAUDE.md).
  */
@@ -27,8 +28,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RemoveBluebellCodeAndDataMigrationTest {
 
     private static final String TYPED = "location_location_type WHERE location_type = 'BLUEBELL'";
+    /** The column exactly as the previous release maps it: V84's nullable {@code VARCHAR(20)}. */
     private static final String COLUMN = "information_schema.columns WHERE table_name = 'locations' "
-            + "AND column_name = 'bluebell_exposure'";
+            + "AND column_name = 'bluebell_exposure' AND data_type = 'character varying' "
+            + "AND character_maximum_length = 20 AND is_nullable = 'YES'";
+    private static final String EXPOSED = "locations WHERE bluebell_exposure IS NOT NULL";
 
     @Container
     @SuppressWarnings("resource")
@@ -84,12 +88,13 @@ class RemoveBluebellCodeAndDataMigrationTest {
     }
 
     @Test
-    @DisplayName("the seeded chain: type rows, forecast type and column go; seasons, links and other types stay")
+    @DisplayName("the seeded chain: type rows and forecast type go; column, seasons, links and other types stay")
     void removesOnlyTheRetiredPieces() throws SQLException {
         flyway("255").migrate();
         long typed = countNow(TYPED);
         long allTypes = countNow("location_location_type");
         long links = countNow("location_season");
+        long exposed = countNow(EXPOSED);
         // An unticked link stays unticked: nothing is re-inserted.
         run("DELETE FROM location_season WHERE location_id = " + ONE_PLACE);
 
@@ -102,7 +107,9 @@ class RemoveBluebellCodeAndDataMigrationTest {
         assertThat(countNow("season WHERE code = 'bluebells'")).isEqualTo(1);
         assertThat(countNow("forecast_type WHERE code = 'BLUEBELL'")).isZero();
         assertThat(countNow("forecast_type")).isEqualTo(7);
-        assertThat(countNow(COLUMN)).isZero();
+        assertThat(countNow(COLUMN)).isEqualTo(1);
+        assertThat(exposed).isPositive();
+        assertThat(countNow(EXPOSED)).as("values untouched").isEqualTo(exposed);
     }
 
     @Test

@@ -1,7 +1,12 @@
 -- V257: bluebells are an ordinary season row (V255) ticked on places, so the pieces built for them alone go: the
--- BLUEBELL location type, locations.bluebell_exposure and the BLUEBELL forecast_type row
--- (docs/engineering/place-highlights-plan.md). The season links are not touched: V255 made them, and the owner may
--- since have changed them.
+-- BLUEBELL location type and the BLUEBELL forecast_type row (docs/engineering/place-highlights-plan.md). The season
+-- links are not touched: V255 made them, and the owner may since have changed them.
+--
+-- locations.bluebell_exposure STAYS, nullable and no longer mapped. ROLLBACK RULE (prod runs ddl-auto: validate): an
+-- older image must still validate against the newer schema, and the previous release (v2.47.8) still maps it. The
+-- column is dropped in the release AFTER the one that carries this migration, once no supported image maps it. The two
+-- DELETEs are safe for v2.47.8: it does not map forecast_type, and with no BLUEBELL-typed place it rates and writes no
+-- bluebell score.
 --
 -- It stops, changing nothing, rather than lose something:
 --   * a BLUEBELL place with no LANDSCAPE, SEASCAPE, WATERFALL or WOODLAND type. With the type gone it would be left
@@ -44,4 +49,3 @@ END $$;
 
 DELETE FROM location_location_type WHERE location_type = 'BLUEBELL';
 DELETE FROM forecast_type WHERE code = 'BLUEBELL';
-ALTER TABLE locations DROP COLUMN bluebell_exposure;
