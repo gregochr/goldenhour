@@ -114,9 +114,9 @@ public class SunsetEvaluationParser {
     /**
      * Parses Claude's woodland-conditions response.
      *
-     * <p>Same contract and same salvage behaviour as
-     * the sky contract, but yields a {@link WoodlandEvaluation} so the two subjects stay
-     * distinguishable all the way to {@code forecast_score}.
+     * <p>The response carries only {@code rating}, {@code summary} and {@code headline}. It yields a
+     * {@link WoodlandEvaluation}, so the woodland and sky subjects stay distinguishable all the way to
+     * {@code forecast_score}.
      *
      * @param text   the raw text returned by Claude for a woodland evaluation
      * @param mapper Jackson mapper for JSON parsing

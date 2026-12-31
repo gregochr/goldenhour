@@ -100,7 +100,7 @@ final class BatchResultRouter {
                 identity = new ForecastIdentity(
                         f.locationId(), f.date(), f.targetType(), f.evalRowId(),
                         f.forced());
-            case ParsedCustomId.Bluebell ignored -> {
+            case ParsedCustomId.Bluebell _ -> {
                 // The bluebell lane is retired; its ids still parse for history. A response from a
                 // batch submitted before that cannot be read by the sky or woodland parser.
                 LOG.warn("Forecast batch: retired bluebell customId '{}', skipping", customId);

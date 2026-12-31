@@ -235,8 +235,8 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("submitForecastBatch: the primer is handed the four SKY buckets, never woodland or "
-            + "woodland, and runs before the first bucket is submitted")
+    @DisplayName("submitForecastBatch: the primer is handed the four SKY buckets, never the woodland "
+            + "one, and runs before the first bucket is submitted")
     void submitForecastBatch_primerSeesOnlySkyBucketsBeforeSubmission() {
         LocationEntity location = buildLocation("Durham UK");
         EvaluationTask.Forecast nearInlandTask = new EvaluationTask.Forecast(
@@ -904,7 +904,7 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("submitForecastBatch: an two-bucket candidate whose sky AND woodland buckets "
+    @DisplayName("submitForecastBatch: a two-bucket candidate whose sky AND woodland buckets "
             + "BOTH fail is rewritten to SUBMISSION_FAILED naming both buckets — no request of "
             + "either kind reached Claude for it")
     void submitForecastBatch_pairedCandidateBothBucketsFail_rewritesSubmissionFailed() {
@@ -942,7 +942,7 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("submitForecastBatch: an two-bucket candidate whose sky bucket succeeds but "
+    @DisplayName("submitForecastBatch: a two-bucket candidate whose sky bucket succeeds but "
             + "woodland bucket fails stays EVALUATED (a real request DID reach Claude) with the "
             + "partial loss annotated in detail")
     void submitForecastBatch_pairedCandidatePartialFailure_staysEvaluatedWithAnnotation() {
@@ -1290,7 +1290,7 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("submitForecastBatch: an OrphanedBatchException on an two-bucket candidate's sky "
+    @DisplayName("submitForecastBatch: an OrphanedBatchException on a two-bucket candidate's sky "
             + "bucket (the FIRST bucket) counts that bucket as a SUCCESS — a real request reached "
             + "Claude for the sky rating — while the paired woodland bucket, queued after it, is "
             + "never attempted at all; the candidate's one disposition row stays EVALUATED with the "

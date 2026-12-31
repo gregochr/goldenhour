@@ -57,7 +57,7 @@ final class BriefingRegionJudgement {
         // canopy slot is excluded from the sky batch, so counting it would report a
         // permanent, unfixable shortfall and downgrade a wood-bearing region's
         // confidence a band every day — including for the sky locations in it.
-        // Keyed on what the slot actually carries, NOT on "is it canopy": an wood IS scored, by the woodland prompt.
+        // Keyed on what the slot actually carries, NOT on "is it canopy": a wood IS scored, by the woodland prompt.
         // See rosterOf for why it is
         // now a denominator alone.
         // The VOTING stats, so the channel qualifies the verdict it is attached to:

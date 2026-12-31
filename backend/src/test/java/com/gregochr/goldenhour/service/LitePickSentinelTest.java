@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.Confidence;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
+import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.SubRegionLocationRow;
 import com.gregochr.goldenhour.model.Verdict;
@@ -64,6 +65,13 @@ class LitePickSentinelTest {
                 false, null, null);
     }
 
+    /** A free hot topic, to control the route by which topic text reaches a window badge. */
+    private static HotTopic inversion() {
+        return new HotTopic("INVERSION", "Cloud inversion", "T_TOPIC_TEXT", DAY, 1, "INVERSION",
+                List.of("North East"), "description", null, "SUNRISE", "06:00", null, null, null,
+                null, null, null, null, null, null, null);
+    }
+
     private static DailyBriefingResponse briefing() {
         BriefingRegion region = new BriefingRegion("North East", Verdict.GO, "Region prose", List.of(),
                 List.of(slot(PICKED_ID, "Bamburgh Castle", "P"), slot(UNPICKED_ID, "Craster", "U")), null, null,
@@ -73,7 +81,7 @@ class LitePickSentinelTest {
                 List.of(slot(UNPICKED_ID, "Unregioned spot", "U_UNREG")), EVENT, null);
         return new DailyBriefingResponse(LocalDateTime.of(2999, 3, 24, 9, 0), "headline",
                 List.of(new BriefingDay(DAY, List.of(sunrise))), null, null, false,
-                List.of(), List.of());
+                List.of(inversion()), List.of());
     }
 
     /** The briefing as the controller builds it: projected (badges), then role-shaped, then pick-shaped. */
@@ -93,6 +101,20 @@ class LitePickSentinelTest {
             if (!marker.equals("U_SUMMARY") && !marker.equals("U_HEADLINE")) {
                 assertThat(json).as("control: " + marker).contains(marker);
             }
+        }
+    }
+
+    @Test
+    @DisplayName("Control: a free topic's text reaches the topic and the window badge, shaped or not")
+    void freeTopicTextReachesTheTopicAndTheWindowBadge() {
+        for (PickScope scope : List.of(PickScope.unrestricted(), PickScope.nothing())) {
+            JsonNode body = mapper.readTree(served(scope));
+
+            assertThat(body.get("hotTopics").get(0).get("detail").asString()).isEqualTo("T_TOPIC_TEXT");
+            JsonNode badge = body.get("days").get(0).get("eventSummaries").get(0).get("window")
+                    .get("badges").get(0);
+            assertThat(badge.get("type").asString()).isEqualTo("INVERSION");
+            assertThat(badge.get("detail").asString()).isEqualTo("T_TOPIC_TEXT");
         }
     }
 

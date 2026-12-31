@@ -290,7 +290,7 @@ public class CycleLocationOutcomeResolver {
                 locationId = fs.locationId();
                 lane = Lane.SKY;
             }
-            case ParsedCustomId.Bluebell ignored -> {
+            case ParsedCustomId.Bluebell _ -> {
                 // The retired bluebell rating: an old batch's result counts towards no lane.
                 return;
             }

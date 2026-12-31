@@ -28,7 +28,7 @@ import java.util.Map;
  * fetched weather for, triaged-out and Gate-4-stood-down candidates included (see
  * {@code SlotAtmosphereWriter}'s own javadoc). {@code forecast_score} (the scores half —
  * inversion) is UNCHANGED by that phase and remains genuinely survivor-only: it is written
- * only from a completed Claude evaluation, so a triaged or stability-skipped slot never has one
+ * only from a completed Claude evaluation, so a triaged or stability-skipped slot never has one.
  * ⚠️ <b>Cloud inversion's own deterministic substitute shipped as Phase 2 (V158, owner decision
  * 2026-09-30)</b> — {@link SlotSignals.Readings#inversionScore()} carries
  * {@code InversionScoreCalculator}'s own score for every inversion-eligible candidate, on

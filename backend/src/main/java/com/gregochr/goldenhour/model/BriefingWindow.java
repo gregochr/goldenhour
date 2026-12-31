@@ -504,14 +504,6 @@ public record BriefingWindow(
             @JsonInclude(JsonInclude.Include.NON_NULL) String safetyNote) {
 
         /**
-         * Returns this badge without its fact chips and with a different detail line: a topic whose chips
-         * are derived from the best-rated location copies them here, so they go when the
-         * reader's picks do not cover that location.
-         *
-         * @param newDetail the detail to serve, or null
-         * @return a copy with {@code facts} empty and only {@code detail} replaced
-         */
-        /**
          * Canonical constructor: takes an immutable copy of {@code facts}, and reads a null list as
          * empty so the client's "has facts" test is a length check, never a null check.
          */

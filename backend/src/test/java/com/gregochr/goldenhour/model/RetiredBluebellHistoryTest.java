@@ -10,8 +10,10 @@ import com.gregochr.goldenhour.service.TopicFamilies;
 import com.gregochr.goldenhour.service.TopicRarity;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,7 +40,10 @@ class RetiredBluebellHistoryTest {
     @DisplayName("a persisted briefing with a BLUEBELL topic and season flag still loads")
     void persistedBriefingWithBluebellTopicStillLoads() throws Exception {
         String json = """
-                {"generatedAt":"2026-05-01T05:00:00","headline":"h","days":[],"stale":false,
+                {"generatedAt":"2026-05-01T05:00:00","headline":"h","stale":false,
+                 "days":[{"date":"2026-05-01","eventSummaries":[{"targetType":"SUNRISE","regions":[],
+                   "unregioned":[],"window":{"verdict":"WORTH_IT","badges":[{"type":"BLUEBELL",
+                     "label":"Bluebell conditions","detail":"today","facts":[],"rarityRank":16}]}}]}],
                  "seasonalFeatures":["BLUEBELL"],
                  "hotTopics":[{"type":"BLUEBELL","label":"Bluebell conditions","detail":"today",
                    "date":"2026-05-01","priority":1,"filterAction":"BLUEBELL","regions":["Lake District"],
@@ -49,7 +54,17 @@ class RetiredBluebellHistoryTest {
                      "bluebellMetrics":{"bestScore":5,"qualityLabel":"Excellent","scoringLocationCount":1}}}]}
                 """;
 
-        DailyBriefingResponse briefing = objectMapper.readValue(json, DailyBriefingResponse.class);
+        for (DailyBriefingResponse briefing : List.of(
+                objectMapper.readValue(json, DailyBriefingResponse.class),
+                JsonMapper.builder().build().readValue(json, DailyBriefingResponse.class))) {
+            assertStillLoads(briefing);
+        }
+    }
+
+    private static void assertStillLoads(DailyBriefingResponse briefing) {
+        assertThat(briefing.days().get(0).eventSummaries().get(0).window().badges())
+                .singleElement()
+                .satisfies(badge -> assertThat(badge.type()).isEqualTo("BLUEBELL"));
 
         assertThat(briefing.seasonalFeatures()).containsExactly("BLUEBELL");
         assertThat(briefing.hotTopics()).singleElement().satisfies(topic -> {
