@@ -143,15 +143,8 @@ describe('a real live alert and no solar forecast', () => {
     // The window control holds the night row alone.
     expect(rows).toHaveLength(1);
     expect(rows[0].getAttribute('data-ev-id')).toBe(`night:${THE_NIGHT}`);
-    // The served best for the night.
-    expect(rows[0]).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}`);
-  });
-
-  it('marks the pill\'s Aurora chip with the alert\'s level', async () => {
-    await mount();
-    const pill = await screen.findByTestId('wf-win-pill');
-    expect(within(pill).getByText('Aurora').closest('[data-aurora-level]'))
-      .toHaveAttribute('data-aurora-level', 'strong');
+    // The served verdict for the night.
+    expect(rows[0]).toHaveTextContent(/^Tonight · Aurora · Worth it$/);
   });
 
   it('draws the live place on the map (the field and the chips work on the live row)', async () => {
@@ -200,7 +193,7 @@ describe('a real live alert and no solar forecast', () => {
     expect(prev).toBeDisabled();
     expect(next).toBeDisabled();
     expect(prev).toHaveAccessibleDescription('Only one window');
-    expect(next).toHaveAccessibleDescription('Only one window');
+    expect(next).toHaveAccessibleDescription('Nights are forecast four days ahead');
   });
 
   it('does not enter aurora when the forecast named an event of its own and no solar row exists', async () => {
@@ -244,7 +237,7 @@ describe('a real live alert and no solar forecast', () => {
     await mount();
     fireEvent.click(await screen.findByTestId('wf-map-peek-btn-win'));
     const section = await screen.findByTestId('wf-map-peek-windows');
-    expect(within(section).getByRole('heading')).toHaveTextContent('Tonight');
+    expect(within(section).getByRole('heading')).toHaveTextContent('Other nights');
   });
 
 });

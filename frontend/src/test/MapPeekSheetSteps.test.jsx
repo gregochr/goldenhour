@@ -172,50 +172,27 @@ describe('MapPeekSheet button presses', () => {
 });
 
 describe('OtherWindowValue night rows', () => {
-  const night = { label: 'Tonight', dayLabel: 'Tonight', kind: 'astro', eventType: 'ASTRO' };
+  const night = { dayLabel: 'Tonight', kind: 'astro', eventType: 'ASTRO', verdict: 'MAYBE' };
 
-  it('draws the best figure for a scored night with a rating', () => {
-    render(<OtherWindowValue row={{ ...night, scored: true, bestRating: 4 }} />);
-    expect(screen.getByTestId('wf-map-peek-other-best')).toHaveTextContent('best Worth it');
+  it('draws the served verdict for a scored night', () => {
+    render(<OtherWindowValue row={{ ...night, scored: true }} />);
+    expect(screen.getByTestId('wf-map-peek-other-verdict')).toHaveTextContent('Maybe');
   });
 
-  it('draws nothing for a night that is not scored, even with a rating', () => {
-    render(<OtherWindowValue row={{ ...night, scored: false, bestRating: 4 }} />);
-    expect(screen.queryByTestId('wf-map-peek-other-best')).toBeNull();
-  });
-
-  it('draws nothing for a scored night with no rating', () => {
-    render(<OtherWindowValue row={{ ...night, scored: true, bestRating: null }} />);
-    expect(screen.queryByTestId('wf-map-peek-other-best')).toBeNull();
+  it('draws no verdict for a night that is not scored', () => {
+    render(<OtherWindowValue row={{ ...night, scored: false }} />);
+    expect(screen.queryByTestId('wf-map-peek-other-verdict')).toBeNull();
   });
 });
 
 describe('MapPeekWindowsSection rows', () => {
   const D = '2026-12-02';
-  const aurora = (id, extra = {}) => ({
-    id, kind: 'aur', eventType: 'AURORA', date: D, label: 'Tonight', dayLabel: 'Tonight', time: '22:00',
-    scored: false, bestRating: null, ...extra,
-  });
   const solar = (id, extra = {}) => ({
     id, kind: 'solar', eventType: 'SUNSET', date: D, label: 'Tue', dayLabel: 'Tue 2', time: '16:00', ...extra,
   });
   const renderSection = (props) => render(
     <MapPeekWindowsSection heading="Heading" onSelect={noop} {...props} />,
   );
-
-  it('passes the aurora alert to the chip of a later row', () => {
-    renderSection({
-      rows: [aurora('a1')], auroraAlertNight: D, auroraAlertLevel: 'STRONG',
-    });
-    expect(screen.getByText('Aurora')).toHaveAttribute('data-aurora-level', 'strong');
-  });
-
-  it('passes the aurora alert to the chip of a past row', () => {
-    renderSection({
-      rows: [aurora('a1', { past: true })], auroraAlertNight: D, auroraAlertLevel: 'STRONG',
-    });
-    expect(screen.getByText('Aurora')).toHaveAttribute('data-aurora-level', 'strong');
-  });
 
   it('marks only the active later row selected and on', () => {
     renderSection({ rows: [solar('s1'), solar('s2')], activeId: 's2' });

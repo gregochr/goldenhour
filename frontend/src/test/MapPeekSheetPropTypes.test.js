@@ -59,11 +59,11 @@ describe('the peek sheet components\' propTypes', () => {
     ]);
   });
 
-  it('OtherWindowValue names a row rating that is not a number and a verdict tier that is not a string', async () => {
+  it('OtherWindowValue names a row day label that is not a string and a verdict tier that is not a string', async () => {
     const { sheet } = await fresh();
     const C = sheet.OtherWindowValue;
-    expect(warningsOf(C.propTypes, { row: { bestRating: 'x' } }, 'OtherWindowValue')).toEqual([
-      'Warning: Failed prop type: Invalid prop `row.bestRating` of type `string` supplied to `OtherWindowValue`, expected `number`.',
+    expect(warningsOf(C.propTypes, { row: { dayLabel: 5 } }, 'OtherWindowValue')).toEqual([
+      'Warning: Failed prop type: Invalid prop `row.dayLabel` of type `number` supplied to `OtherWindowValue`, expected `string`.',
     ]);
     expect(warningsOf(C.propTypes, { verdict: { tier: 5 } }, 'OtherWindowValue')).toEqual([
       'Warning: Failed prop type: Invalid prop `verdict.tier` of type `number` supplied to `OtherWindowValue`, expected `string`.',
@@ -73,7 +73,7 @@ describe('the peek sheet components\' propTypes', () => {
   it('OtherWindowValue accepts a served row and verdict', async () => {
     const { sheet } = await fresh();
     const row = {
-      label: 'Tonight', dayLabel: 'Tonight', eventType: 'ASTRO', kind: 'astro', bestRating: 3, scored: true,
+      label: 'Tonight', dayLabel: 'Tonight', eventType: 'ASTRO', kind: 'astro', verdict: 'MAYBE', scored: true,
     };
     expect(warningsOf(sheet.OtherWindowValue.propTypes, { row, verdict: { tier: 'MAYBE' } }, 'OtherWindowValue')).toEqual([]);
   });
@@ -87,7 +87,7 @@ describe('the peek sheet components\' propTypes', () => {
     ]);
   });
 
-  it('MapPeekWindowsSection names a row without an id, a door without a count and an aurora door without a label', async () => {
+  it('MapPeekWindowsSection names a row without an id, and a door without a count', async () => {
     const { sheet } = await fresh();
     const base = { heading: 'h', rows: [], onSelect: fn };
     const C = sheet.MapPeekWindowsSection;
@@ -96,9 +96,6 @@ describe('the peek sheet components\' propTypes', () => {
     ]);
     expect(warningsOf(C.propTypes, { ...base, listDoor: { onOpen: fn } }, 'MapPeekWindowsSection')).toEqual([
       'Warning: Failed prop type: The prop `listDoor.count` is marked as required in `MapPeekWindowsSection`, but its value is `undefined`.',
-    ]);
-    expect(warningsOf(C.propTypes, { ...base, auroraDoor: {} }, 'MapPeekWindowsSection')).toEqual([
-      'Warning: Failed prop type: The prop `auroraDoor.label` is marked as required in `MapPeekWindowsSection`, but its value is `undefined`.',
     ]);
   });
 
@@ -109,7 +106,6 @@ describe('the peek sheet components\' propTypes', () => {
       rows: [{ id: 'a', kind: 'solar', label: 'l', dayLabel: 'd', time: 't', bestRating: 2, scored: true, date: 'x', past: false }],
       onSelect: fn,
       listDoor: { count: 3, onOpen: fn },
-      auroraDoor: { label: 'Aurora' },
     };
     expect(warningsOf(sheet.MapPeekWindowsSection.propTypes, props, 'MapPeekWindowsSection')).toEqual([]);
   });
@@ -120,12 +116,11 @@ describe('the peek sheet components\' propTypes', () => {
     { name: 'PeekLayersButton', rest: {}, prop: 'section', value: 5, got: 'number', expected: 'string' },
     { name: 'PeekLoadRow', rest: { olderDayLabel: 'Thu 13' }, prop: 'loading', value: 'x', got: 'string', expected: 'boolean' },
     { name: 'PeekPastRow', rest: { row: {}, onSelect: fn }, prop: 'activeId', value: 5, got: 'number', expected: 'string' },
-    { name: 'PeekLaterRow', rest: { row: {}, onSelect: fn }, prop: 'shaped', value: 'x', got: 'string', expected: 'boolean' },
-    { name: 'PeekLaterCell', rest: { row: {}, shaped: false }, prop: 'night', value: 'x', got: 'string', expected: 'boolean' },
+    { name: 'PeekLaterRow', rest: { row: {}, onSelect: fn, showerNames: new Map() }, prop: 'activeId', value: 5, got: 'number', expected: 'string' },
     { name: 'PeekDrilldownRow', rest: {}, prop: 'onOpen', value: 'x', got: 'string', expected: 'function' },
   ])('$name names a wrong-typed $prop', async ({ name, rest, prop, value, got, expected }) => {
     const { parts } = await fresh();
-    const props = { loading: false, shaped: false, night: false, onOpen: fn, ...rest, [prop]: value };
+    const props = { loading: false, onOpen: fn, ...rest, [prop]: value };
     expect(warningsOf(parts[name].propTypes, props, name)).toEqual([
       `Warning: Failed prop type: Invalid prop \`${prop}\` of type \`${got}\` supplied to \`${name}\`, expected \`${expected}\`.`,
     ]);
@@ -170,7 +165,7 @@ describe('the peek sheet components\' propTypes', () => {
 
   it('PeekLaterCell names a verdict tier that is not a string', async () => {
     const { parts } = await fresh();
-    const props = { row: {}, night: false, shaped: false, verdict: { tier: 5 } };
+    const props = { row: {}, verdict: { tier: 5 } };
     expect(warningsOf(parts.PeekLaterCell.propTypes, props, 'PeekLaterCell')).toEqual([
       'Warning: Failed prop type: Invalid prop `verdict.tier` of type `number` supplied to `PeekLaterCell`, expected `string`.',
     ]);
@@ -184,17 +179,6 @@ describe('the peek sheet components\' propTypes', () => {
     ]);
     expect(warningsOf(C.propTypes, { listDoor: { count: 'x', onOpen: fn } }, 'PeekListDoorRow')).toEqual([
       'Warning: Failed prop type: Invalid prop `listDoor.count` of type `string` supplied to `PeekListDoorRow`, expected `number`.',
-    ]);
-  });
-
-  it('PeekAuroraDoor requires its door and a label on it', async () => {
-    const { parts } = await fresh();
-    const C = parts.PeekAuroraDoor;
-    expect(warningsOf(C.propTypes, {}, 'PeekAuroraDoor')).toEqual([
-      'Warning: Failed prop type: The prop `auroraDoor` is marked as required in `PeekAuroraDoor`, but its value is `undefined`.',
-    ]);
-    expect(warningsOf(C.propTypes, { auroraDoor: {} }, 'PeekAuroraDoor')).toEqual([
-      'Warning: Failed prop type: The prop `auroraDoor.label` is marked as required in `PeekAuroraDoor`, but its value is `undefined`.',
     ]);
   });
 });

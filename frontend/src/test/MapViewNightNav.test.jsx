@@ -127,6 +127,28 @@ describe('the switch and the two sequences', () => {
   });
 });
 
+describe('history', () => {
+  it('writes the address by replacing: the switch and the arrows push no entry, so Back leaves the map', async () => {
+    const screenValue = screenStub();
+    const push = vi.spyOn(window.history, 'pushState');
+    const length = window.history.length;
+    render(view({}, screenValue));
+    await waitFor(() => expect(screenValue.publishRoute).toHaveBeenCalled());
+
+    await press(radio('night'));
+    await press(screen.getByTestId('wf-win-next'));
+    await press(radio('sun'));
+    await press(screen.getByTestId('wf-win-next'));
+
+    const routes = screenValue.publishRoute.mock.calls.map((c) => c[0].eventType);
+    expect(routes).toContain('ASTRO');
+    expect(routes.at(-1)).toMatch(/SUNSET|SUNRISE/);
+    expect(push).not.toHaveBeenCalled();
+    expect(window.history.length).toBe(length);
+    push.mockRestore();
+  });
+});
+
 describe('doors', () => {
   const door = (extra) => ({ source: 'plan', nonce: 1, night: { date: TODAY, ...extra } });
 

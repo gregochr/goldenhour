@@ -17,7 +17,7 @@ const navFor = (n, { eventType = n.aurora ? 'AURORA' : 'ASTRO', scored = true } 
 });
 
 const draw = (nightNav, props = {}) => render(
-  <NightChrome nightNav={nightNav} date={DATE} todayStr={DATE} {...props} />,
+  <NightChrome nightNav={nightNav} todayStr={DATE} {...props} />,
 );
 
 beforeEach(() => mockUseAuth.mockReturnValue({ role: 'PRO_USER' }));

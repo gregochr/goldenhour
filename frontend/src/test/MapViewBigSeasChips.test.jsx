@@ -253,7 +253,7 @@ describe('MapView — the big-seas chips', () => {
     await renderMap({ nights: readyNights([night(SAT)]), interests: { nightSkyEvents: true, darkSkyNights: true } });
     expect(labelProps.last.bigSeasChips).toHaveLength(3);
     await switchSequence('night');
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(labelProps.last.bigSeasChips).toHaveLength(0);
     openLegendIfAny();
     expect(screen.queryByTestId('wf-legend-bigseas')).toBeNull();

@@ -1044,7 +1044,7 @@ function MapView(props) {
   const windowControlProps = buildWindowControlProps({
     shaped, auroraAlertNight, auroraAlertLevel, mapEvents: modeRows, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
     evVerdicts, heatArea, heat, activeMapEvent, openDrilldown, winPillRef, stepControlRef, startOlderLoad,
-    ratedCounts, mapTodayStr, thinCounts, betterNext, isMobile, auroraDoor, handlePeekPress, sheetSection,
+    ratedCounts, mapTodayStr, thinCounts, betterNext, isMobile, auroraDoor, handlePeekPress, sheetSection, nightNav,
   });
 
   // The Escape ladder and the pane's key handler (`utils/mapEscapeLadder.js`): plain functions, new on every render.
@@ -1252,7 +1252,7 @@ function MapView(props) {
         <MapTopLeftChrome
           {...topLeftProps}
           toolbar={isMobile ? null : <MapToolbar {...toolbarProps} />}
-          nightChrome={<NightChrome nightNav={nightNav} date={date} todayStr={mapTodayStr} />}
+          nightChrome={<NightChrome nightNav={nightNav} todayStr={mapTodayStr} />}
         />
 
       {/* The drilldown, at whichever of its two levels is in force (map-landing-plan.md §3 L5,

@@ -1,14 +1,13 @@
 import PropTypes from 'prop-types';
 import { KindChip, RatedCell } from './WindowControl.jsx';
 import TopicIcon from './TopicIcon.jsx';
-import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
 import Chevron from '../shared/Chevron.jsx';
 import RowClock from './RowClock.jsx';
 import {
   isHighWaterRow, laterCellKind, laterRowView, listDoorLabel, pastDayHeading,
   peekButtonClass, rowDayLabel, tidePulseClass, verdictWord,
 } from './mapPeekSheetModel.js';
-import BestWord from './BestWord.jsx';
+import { nightRowWords } from './windowControlModel.js';
 
 /**
  * The stateless pieces of the phone peek sheet (`MapPeekSheet.jsx`): its three buttons and the Windows
@@ -31,17 +30,16 @@ export function pressAndFocus(event, handler) {
 }
 
 /**
- * The "Other windows" peek button.
+ * The "Other windows" peek button ("Other nights" in Night).
  *
  * @param {object} props
  * @param {*} props.buttonRef the button's own ref
  * @param {?string} props.section the open section
  * @param {Function} props.onPress the press handler
  * @param {React.ReactNode} props.content the value line
- * @param {?string} [props.nightName] a rated night row's name, printed in the caption's place; "Other windows" is then
- *        spoken only
+ * @param {string} [props.label] the button's caption
  */
-export function PeekWindowsButton({ buttonRef, section, onPress, content, nightName = null }) {
+export function PeekWindowsButton({ buttonRef, section, onPress, content, label = 'Other windows' }) {
   return (
     <button
       ref={buttonRef}
@@ -52,16 +50,11 @@ export function PeekWindowsButton({ buttonRef, section, onPress, content, nightN
       aria-controls="wf-map-peek-body"
       onClick={(event) => pressAndFocus(event, onPress)}
     >
-      {/* Tapping the ACTIVE button collapses. The key is fixed ("Other windows", like Tide's): the name never
+      {/* Tapping the ACTIVE button collapses. The key is fixed per mode (like Tide's): the name never
           carries a close word, `aria-expanded` carries the state and the chevron (docked at the bottom, so
           it points up when closed) is the visible cue (ui-controls-plan.md C3). */}
       <span className="wf-map-peek-k">
-        {nightName ? (
-          <>
-            <span className="sr-only">Other windows </span>
-            <span className="wf-map-peek-k-night">{nightName}</span>
-          </>
-        ) : 'Other windows'}
+        {label}
         <Chevron open={section === 'win'} docked="bottom" size={12} />
       </span>
       <span className="wf-map-peek-v">{content}</span>
@@ -74,7 +67,7 @@ PeekWindowsButton.propTypes = {
   section: PropTypes.string,
   onPress: PropTypes.func,
   content: PropTypes.node,
-  nightName: PropTypes.string,
+  label: PropTypes.string,
 };
 
 /**
@@ -240,10 +233,8 @@ PeekLoadRow.propTypes = {
  * @param {?string} props.activeId the row id on screen
  * @param {Function} props.onSelect picks the row
  * @param {?Map<string, number>} props.ratedCounts row id to rated-location count
- * @param {?string} props.auroraAlertNight the night the aurora alert describes
- * @param {?string} props.auroraAlertLevel its level
  */
-export function PeekPastRow({ row, activeId, onSelect, ratedCounts, auroraAlertNight, auroraAlertLevel }) {
+export function PeekPastRow({ row, activeId, onSelect, ratedCounts }) {
   return (
     <button
       type="button"
@@ -255,7 +246,7 @@ export function PeekPastRow({ row, activeId, onSelect, ratedCounts, auroraAlertN
       className={`wf-map-peek-wr${row.id === activeId ? ' on' : ''}`}
       onClick={() => onSelect(row)}
     >
-      <KindChip row={row} auroraAlertNight={auroraAlertNight} auroraAlertLevel={auroraAlertLevel} />
+      <KindChip row={row} />
       <span className="wf-map-peek-wr-day wf-map-peek-wr-pasttime">
         <span className="sr-only">{`${rowDayLabel(row)} `}</span>
         <RowClock time={row.time} pending={row.timePending} />
@@ -277,8 +268,6 @@ PeekPastRow.propTypes = {
   activeId: PropTypes.string,
   onSelect: PropTypes.func.isRequired,
   ratedCounts: PropTypes.instanceOf(Map),
-  auroraAlertNight: PropTypes.string,
-  auroraAlertLevel: PropTypes.string,
 };
 
 /**
@@ -307,26 +296,14 @@ PeekPastDay.propTypes = {
 };
 
 /**
- * The cell where a later row's verdict goes.
+ * The cell where a Sun row's verdict goes.
  *
  * @param {object} props
  * @param {object} props.row the event row
- * @param {boolean} props.night whether it is a night row
  * @param {?object} props.verdict its verdict
- * @param {boolean} props.shaped whether the body was shaped by the reader's picks
  */
-export function PeekLaterCell({ row, night, verdict, shaped }) {
-  const kind = laterCellKind(row, night, verdict, shaped);
-  if (kind === 'best') {
-    return (
-      <b className="wf-map-peek-wr-verdict" data-testid="wf-map-peek-wr-best-of-night">
-        <BestWord rating={row.bestRating} eventType={row.eventType} />
-      </b>
-    );
-  }
-  // A shaped body (sub-regions S5a-2) draws no dash: an unscored night there may be one whose
-  // places are outside the reader's sub-regions, which is not "unscored".
-  if (kind === 'none') return null;
+export function PeekLaterCell({ row, verdict = null }) {
+  const kind = laterCellKind(row, verdict);
   if (kind === 'hw') {
     // No score on the High-water row: a dash and the bolt (aria-hidden), like the week menu.
     return (
@@ -349,24 +326,20 @@ export function PeekLaterCell({ row, night, verdict, shaped }) {
 
 PeekLaterCell.propTypes = {
   row: PropTypes.object.isRequired,
-  night: PropTypes.bool.isRequired,
   verdict: PropTypes.shape({ tier: PropTypes.string }),
-  shaped: PropTypes.bool.isRequired,
 };
 
 /**
- * One row of the flat (not past) list.
+ * One row of the flat (not past) list. A night says its words and nothing else.
  *
  * @param {object} props
  * @param {object} props.row the event row
  * @param {?Map<string, object>} props.verdicts row id to verdict
  * @param {?string} props.activeId the row id on screen
  * @param {Function} props.onSelect picks the row
- * @param {boolean} props.shaped whether the body was shaped by the reader's picks
- * @param {?string} props.auroraAlertNight the night the aurora alert describes
- * @param {?string} props.auroraAlertLevel its level
+ * @param {Map<string, string>} props.showerNames night date to the served meteor shower's name
  */
-export function PeekLaterRow({ row, verdicts, activeId, onSelect, shaped, auroraAlertNight, auroraAlertLevel }) {
+export function PeekLaterRow({ row, verdicts, activeId, onSelect, showerNames }) {
   const { night, verdict } = laterRowView(row, verdicts);
   return (
     <button
@@ -378,17 +351,23 @@ export function PeekLaterRow({ row, verdicts, activeId, onSelect, shaped, aurora
       className={`wf-map-peek-wr${row.id === activeId ? ' on' : ''}`}
       onClick={() => onSelect(row)}
     >
-      <KindChip row={row} auroraAlertNight={auroraAlertNight} auroraAlertLevel={auroraAlertLevel} />
-      <span className="wf-map-peek-wr-day">
-        {rowDayLabel(row)}
-        {/* The daylight High-water row (hot-topics-by-day M3): the bolt is decoration, so the
-            row's name carries the fact itself. */}
-        {isHighWaterRow(row) && <span className="sr-only">, big seas</span>}
-      </span>
-      <span className="wf-map-peek-wr-time">
-        <RowClock time={row.time} pending={row.timePending} />
-      </span>
-      <PeekLaterCell row={row} night={night} verdict={verdict} shaped={shaped} />
+      {night ? (
+        <span className="wf-map-peek-wr-night">{nightRowWords(row, showerNames.get(row.date) ?? null)}</span>
+      ) : (
+        <>
+          <KindChip row={row} />
+          <span className="wf-map-peek-wr-day">
+            {rowDayLabel(row)}
+            {/* The daylight High-water row (hot-topics-by-day M3): the bolt is decoration, so the
+                row's name carries the fact itself. */}
+            {isHighWaterRow(row) && <span className="sr-only">, big seas</span>}
+          </span>
+          <span className="wf-map-peek-wr-time">
+            <RowClock time={row.time} pending={row.timePending} />
+          </span>
+          <PeekLaterCell row={row} verdict={verdict} />
+        </>
+      )}
     </button>
   );
 }
@@ -398,9 +377,7 @@ PeekLaterRow.propTypes = {
   verdicts: PropTypes.instanceOf(Map),
   activeId: PropTypes.string,
   onSelect: PropTypes.func.isRequired,
-  shaped: PropTypes.bool.isRequired,
-  auroraAlertNight: PropTypes.string,
-  auroraAlertLevel: PropTypes.string,
+  showerNames: PropTypes.instanceOf(Map).isRequired,
 };
 
 /**
@@ -449,31 +426,4 @@ export function PeekListDoorRow({ listDoor }) {
 
 PeekListDoorRow.propTypes = {
   listDoor: PropTypes.shape({ count: PropTypes.number.isRequired, onOpen: PropTypes.func.isRequired }).isRequired,
-};
-
-/**
- * The Lite aurora door (aurora-pro-door-plan.md §2.2): after the list and its drilldown row, before the
- * topics strip so it sits next to the aurora hot topic. Not inside the listbox: it is no option.
- *
- * @param {{auroraDoor: {label: string}}} props the door
- */
-export function PeekAuroraDoor({ auroraDoor }) {
-  return (
-    <div data-testid="wf-map-peek-aurora-door" className="wf-map-peek-aurora-door">
-      <ProUpsellDoor
-        label={auroraDoor.label}
-        heading={AURORA_UPSELL_HEADING}
-        body={AURORA_UPSELL_BODY}
-        testIdPrefix="wf-aurora-upsell"
-        className="wf-pro-upsell-door--inline"
-        // Focus must fall to <body> when the section closes: `PeekBody`'s fallback acts only there.
-        skipUnmountHandoff
-        guide={{ section: 'auroraMap' }}
-      />
-    </div>
-  );
-}
-
-PeekAuroraDoor.propTypes = {
-  auroraDoor: PropTypes.shape({ label: PropTypes.string.isRequired }).isRequired,
 };

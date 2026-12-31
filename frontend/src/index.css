@@ -2689,27 +2689,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   background: color-mix(in srgb, var(--color-sun) 15%, var(--color-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-sun) 30%, transparent);
 }
-/* map-tab-v2-plan.md §3 P6 — the window control's night kind, astro only (violet; the README's
-   kind-colours table). Aurora has its own green rule below. Same idiom as `.am`/`.pm` two rules up. */
-.wf-hc-sun.night {
-  color: var(--color-astro-bright);
-  background: color-mix(in srgb, var(--color-astro) 18%, var(--color-surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-astro) 34%, transparent);
-}
-/* The aurora kind chip, in the aurora banner's Moderate green (owner request 2026-10-31); on the
-   night the alert describes, at a strong level, in the banner's Strong green (`data-aurora-level`). */
-.wf-hc-sun.aurora {
-  color: var(--color-aurora-bright);
-  background: color-mix(in srgb, var(--color-aurora) 18%, var(--color-surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-aurora) 34%, transparent);
-}
-.wf-hc-sun.aurora[data-aurora-level="strong"] {
-  color: var(--color-aurora-strong-bright);
-  background: color-mix(in srgb, var(--color-aurora-strong) 18%, var(--color-surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-aurora-strong) 34%, transparent);
-}
 /* hot-topics-by-day-plan §3 M3 — the daylight High-water row's kind chip, in the tide light (16% fill, 34%
-   inset border; docs/design/hot-topics-by-day/README.md §2D). Same idiom as `.night` above. */
+   inset border; docs/design/hot-topics-by-day/README.md §2D). Same idiom as `.am` above. */
 .wf-hc-sun.hw {
   color: var(--color-tide-light);
   background: color-mix(in srgb, var(--color-tide-light) 16%, var(--color-surface));

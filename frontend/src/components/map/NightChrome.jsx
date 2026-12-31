@@ -1,10 +1,9 @@
 import PropTypes from 'prop-types';
-import SunNightSwitch from './SunNightSwitch.jsx';
 import TopicIcon from './TopicIcon.jsx';
 import SegmentButtons from '../shared/SegmentButtons.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING, auroraUpsellLabel } from '../shared/ProUpsell.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { LAYER, nightSegment } from '../../utils/mapSequences.js';
+import { LAYER } from '../../utils/mapSequences.js';
 import { nightLabel } from '../../utils/mapEvents.js';
 import { nightLines } from '../../utils/nightCard.js';
 
@@ -69,14 +68,12 @@ NightOnScreen.propTypes = {
   hotTopics: PropTypes.arrayOf(PropTypes.object),
 };
 
-/** The Night view's chrome (night-nav-plan.md "Night view (B3)"): the switch, then what the night on screen says. */
-export default function NightChrome({ nightNav, date, todayStr, hotTopics }) {
+/** The Night view's chrome (night-nav-plan.md "Night view (B3)"): what the night on screen says. */
+export default function NightChrome({ nightNav, todayStr, hotTopics }) {
   if (!nightNav.nightOffered) return null;
-  const segment = nightSegment(nightNav.nights, nightNav.mode === 'night' ? nightNav.activeRow?.date : date, todayStr);
   const inNight = nightNav.mode === 'night';
   return (
     <div className="wf-night-chrome" data-testid="night-chrome">
-      <SunNightSwitch mode={nightNav.mode} onChange={nightNav.setMode} nightLabel={segment.label} nightName={segment.name} />
       {inNight && nightNav.activeRow?.night && (
         <NightOnScreen nightNav={nightNav} row={nightNav.activeRow} todayStr={todayStr} hotTopics={hotTopics} />
       )}
@@ -102,15 +99,12 @@ NightChrome.propTypes = {
     nightOffered: PropTypes.bool.isRequired,
     nightEmpty: PropTypes.bool.isRequired,
     status: PropTypes.oneOf(['loading', 'ready', 'failed']).isRequired,
-    nights: PropTypes.arrayOf(PropTypes.object).isRequired,
     activeRow: ROW_SHAPE,
     layer: PropTypes.string,
     setLayer: PropTypes.func.isRequired,
-    setMode: PropTypes.func.isRequired,
     showDarkSky: PropTypes.func.isRequired,
     retry: PropTypes.func,
   }).isRequired,
-  date: PropTypes.string,
   todayStr: PropTypes.string.isRequired,
   hotTopics: PropTypes.arrayOf(PropTypes.object),
 };
