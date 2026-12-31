@@ -158,17 +158,6 @@ describe('useFurtherAheadFeed: the NEW badge', () => {
     expect(result.current.comingUpBadge).toEqual({ band: 'interrupt', count: null });
   });
 
-  it('leaves out an entry a lane already carries, through the graduated set the shell hands the heat strip', async () => {
-    getAlmanac.mockResolvedValue(feed(SUPERMOON));
-    const { result } = run();
-    await flush();
-    expect(result.current.graduatedIds).toEqual(new Set());
-    expect(result.current.comingUpBadge).toEqual({ band: 'announce', count: 1 });
-    const lanes = new Set(['supermoon:2026-12-04']);
-    act(() => result.current.setGraduatedIds(lanes));
-    expect(result.current.graduatedIds).toBe(lanes);
-    expect(result.current.comingUpBadge).toBeNull();
-  });
 });
 
 describe('useFurtherAheadFeed: the watching count and the jump\'s name', () => {

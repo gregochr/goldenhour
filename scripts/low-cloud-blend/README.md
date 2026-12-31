@@ -115,3 +115,31 @@ Readings of the plan that the code fixes:
 - Another region counts in mark 3 when 30 or more of its slots are let back in.
 - A resample holding no flipped slot counts as a share of zero.
 - No report from 31 December can serve 1 January: every first-day event is hours after midnight (`observe` checks).
+
+## More models (`more_*.py`)
+
+Plan: `docs/engineering/low-cloud-more-models-plan.md`, step M1. Forecasts only. Results in `data-more/`, raw downloads in `cache/more/`.
+The source archive deletes its oldest day daily, so the committed tables are the record.
+
+```bash
+$P more_extract.py stations               # Irish airports meeting Part A's rule: data-more/stations_ie.csv
+$P more_extract.py viewpoints             # their made-up viewpoints
+$P more_extract.py index                  # run lists and when each run was available
+$P more_extract.py fetch                  # rerun until "remaining: 0" (about 80 GB read; --groups uk first)
+$P more_extract.py bucket                 # Met Office hourly runs (Irish, afternoon look)
+$P more_extract.py assemble               # forecasts_uk/_ie.csv.gz, runs.csv.gz, extract_stats.json
+$P more_extract.py proofs                 # grid_proofs.json; takes over 9 minutes, run in the background
+```
+
+`forecasts_uk.csv.gz` holds only the new models, row for row with `data-cone/forecasts.csv.gz` (the four current ones).
+`forecasts_ie.csv.gz` holds all eight. No cached file of the cone run is needed; `cache/cone/` gets the ICON coordinates and bucket lists.
+
+Readings of the plan that the code fixes:
+
+- A model is present in a unit only with all four points; otherwise its cells and run are blank.
+- DMI: nearest cell in projected metres. ECMWF 9 km: Open-Meteo's own nearest point on the O1280 grid (distance in plain degrees).
+- Run availability, interpolation in time (six-hourly for AIFS and AIGFS) and rounding are Part A's.
+- ECMWF 9 km files (about 600 MB) are read by range through a 32 KB block cache, never downloaded whole; the others are downloaded whole.
+- ECMWF 9 km stores `pressure_msl` in pascals (only the proofs read it).
+- Irish airports are scored apart and take no part in choosing (plan §6).
+

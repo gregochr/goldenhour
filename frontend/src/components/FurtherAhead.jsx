@@ -17,9 +17,6 @@ export {
   FURTHER_AHEAD_HEADING, FURTHER_AHEAD_SUBHEADING, FURTHER_AHEAD_FILTER_LABEL,
 } from './FurtherAheadParts.jsx';
 
-/** No graduated entries: the default, so a caller that passes none lists everything the feed served. */
-const NO_GRADUATED = new Set();
-
 /**
  * Further ahead — the 90-day almanac chronology (coming-up-plan.md §6, P3a), as the bottom section of the forecast
  * screen ({@code docs/engineering/one-screen-plan.md} O2), stripped back to one chronological list of one-line rows
@@ -33,12 +30,11 @@ const NO_GRADUATED = new Set();
  * badge as an {@code aria-hidden} span, so its accessible name stays clean. The chips are NOT inside the heading: they
  * are a {@code role="group"} labelled "Filter Further ahead by topic", with no counts.
  *
- * <h2>What it lists (D5, "graduation")</h2>
+ * <h2>What it lists</h2>
  *
- * <p>An entry is left out only when This week renders a lane that carries its jump, or a watched date's lane
- * ({@code graduatedIds}, which the heat strip reports from the lanes it drew), and it is not a run: runs (the
- * {@code NEVER_GRADUATES} types) stay listed, since the row holds their details. In-forecast entries with no lane stay,
- * in date order, and everything past the forecast days is listed; a graduated entry shows once, and nothing vanishes from both.
+ * <p>Every entry the server serves (after the warning reconcile), until it has passed: the server drops an entry once
+ * its end date is before today, so nothing here decides expiry. A date inside the forecast shows twice on purpose, as a
+ * lane in This week and as its row here (further-ahead-keep-dates-plan.md).
  *
  * <h2>One chronological list</h2>
  *
@@ -49,8 +45,8 @@ const NO_GRADUATED = new Set();
  *
  * <h2>The filters</h2>
  *
- * <p>A chip is hidden when the counts the list already uses give it 0 ({@code chipCountsOf(listed)} when entries were
- * taken out, else the served {@code counts}). A remembered filter (D7, {@code localStorage['furtherAheadFilter']}) whose
+ * <p>A chip is hidden when the served {@code counts} give it 0. A remembered filter
+ * (D7, {@code localStorage['furtherAheadFilter']}) whose
  * chip is hidden renders as All without overwriting the stored choice; if the focused chip disappears, focus moves to All.
  * A filter change scrolls the section to its top, so the shorter list is not read from the middle.
  *
@@ -62,7 +58,6 @@ const NO_GRADUATED = new Set();
  * @param {object}   props
  * @param {string}   props.id       the section's element id
  * @param {string}   props.headingId the {@code <h2>}'s element id, the section's {@code aria-labelledby}
- * @param {?Set<string>} [props.graduatedIds] ids of the entries This week already shows as lanes (D5); not listed unless a run
  * @param {function} [props.onHeadingSeen] called when the heading reaches the viewport (the NEW badge's one-off
  *                                    bootstrap write, D6); never called without an {@code IntersectionObserver}
  * @param {string}   props.status   `idle` | `loading` | `ready` | `error`
@@ -88,7 +83,7 @@ const NO_GRADUATED = new Set();
  * @param {boolean} [props.hidden] kept mounted but not displayed, while This week's first drawing is held
  */
 export default function FurtherAhead({
-  id, headingId, graduatedIds = NO_GRADUATED, onHeadingSeen = undefined, status, events: wireEvents, todayStr,
+  id, headingId, onHeadingSeen = undefined, status, events: wireEvents, todayStr,
   onRetry, onGoToPlan, onShowOnMap, comingUpLastSeenDate, onMarkSeen, forecastDates = null, locations = undefined,
   focusRequest = null, onFocusHandled = undefined, hidden = false,
 }) {
@@ -96,7 +91,7 @@ export default function FurtherAhead({
   const { sectionRef, storedFilter, chooseFilter } = useChipFilter();
   const warningMapDoor = warningMapDoorFor(onShowOnMap, forecastDates, todayStr);
   const view = useFurtherAheadView({
-    wireEvents, graduatedIds, comingUpLastSeenDate, status, todayStr, forecastDates, locations, storedFilter, favourites,
+    wireEvents, comingUpLastSeenDate, status, todayStr, forecastDates, locations, storedFilter, favourites,
   });
   const served = useWarnings();
   const open = useOpenOverrides();
@@ -176,7 +171,6 @@ export default function FurtherAhead({
 FurtherAhead.propTypes = {
   id: PropTypes.string.isRequired,
   headingId: PropTypes.string.isRequired,
-  graduatedIds: PropTypes.instanceOf(Set),
   onHeadingSeen: PropTypes.func,
   status: PropTypes.oneOf(['idle', 'loading', 'ready', 'error']).isRequired,
   events: PropTypes.shape({

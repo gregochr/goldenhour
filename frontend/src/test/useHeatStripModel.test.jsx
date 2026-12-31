@@ -183,7 +183,7 @@ describe('useHeatStripModel: the lanes', () => {
     });
   });
 
-  it('marks the lane that carries a watched date with that date\'s plan, and reports the entry', () => {
+  it('marks the lane that carries a watched date with that date\'s plan', () => {
     const m = model();
     const mark = {
       date: D5,
@@ -193,20 +193,17 @@ describe('useHeatStripModel: the lanes', () => {
     };
     expect(m.watched.decorations).toEqual(new Map([[m.glanceLanes[0].key, mark]]));
     expect(m.watched.added).toEqual([]);
-    expect(m.watched.entryIds).toEqual(['spring-tide:run']);
     expect(m.decoratedLanes).toEqual([{ ...m.glanceLanes[0], watched: mark }]);
-    expect(m.laneEntryKey).toBe('spring-tide:run');
   });
 
   it('adds nothing and marks nothing for a reader whose list has not landed', () => {
     const m = model({ favourites: favouritesValue({ status: 'loading', dates: [WATCH] }) });
-    expect(m.watched).toEqual({ decorations: new Map(), added: [], entryIds: [] });
+    expect(m.watched).toEqual({ decorations: new Map(), added: [] });
     expect(m.decoratedLanes).toBe(m.glanceLanes);
-    expect(m.laneEntryKey).toBe('spring-tide:run');
   });
 
-  it('reports no entry when the strip draws nothing', () => {
-    expect(model({ cards: [] }).laneEntryKey).toBe('');
+  it('draws no lanes when the strip has no cards', () => {
+    expect(model({ cards: [] }).lanesDrawn).toBe(false);
   });
 });
 
@@ -292,7 +289,7 @@ describe('useHeatStripModel: each card\'s own facts', () => {
 describe('useHeatStripModel: identities', () => {
   const FIELDS = [
     'framed', 'scopeNames', 'beyond', 'fitTo', 'frameAspect', 'movers', 'matrix', 'anySky', 'glanceLanes', 'watched',
-    'decoratedLanes', 'lanesDrawn', 'cardWarnings', 'warningLanes', 'quietDates', 'laneEntryKey', 'derived', 'unscored',
+    'decoratedLanes', 'lanesDrawn', 'cardWarnings', 'warningLanes', 'quietDates', 'derived', 'unscored',
     'stoodInFrame', 'plateHatched', 'unratedFor',
   ];
   const same = (a, b, fields) => fields.forEach((name) => expect(b[name], name).toBe(a[name]));

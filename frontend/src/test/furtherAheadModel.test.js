@@ -4,8 +4,8 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  activeFilterOf, chipBarProps, chipsOf, chipsShown, countsOf, emptyNoteShown, feedFor, nextRowAfterUnlisted,
-  outsideByEntryFor, outsideDoorFor, rowOrderOf, totalEntriesOf, trimmedAnyOf, unlistedOf, visibleChipsOf,
+  activeFilterOf, chipBarProps, chipsShown, countsOf, emptyNoteShown, feedFor, nextRowAfterUnlisted,
+  outsideByEntryFor, outsideDoorFor, rowOrderOf, totalEntriesOf, unlistedOf, visibleChipsOf,
   warningMapDoorFor, watchedIdsOf, watchedKeysOfEntry,
 } from '../components/furtherAheadModel.js';
 
@@ -135,20 +135,7 @@ describe('watchedIdsOf', () => {
   });
 });
 
-describe('trimmedAnyOf, countsOf and totalEntriesOf', () => {
-  it('is true when the listed array is shorter than the served one', () => {
-    expect(trimmedAnyOf({ entries: SERVED }, [METEOR])).toBe(true);
-  });
-
-  it('is false when nothing was taken out', () => {
-    expect(trimmedAnyOf({ entries: SERVED }, SERVED)).toBe(false);
-  });
-
-  it('is false when the served feed has no entries array', () => {
-    expect(trimmedAnyOf({}, [METEOR])).toBe(false);
-    expect(trimmedAnyOf(null, undefined)).toBe(false);
-  });
-
+describe('countsOf and totalEntriesOf', () => {
   it('reads the served counts as they are', () => {
     const counts = { fixed: 2, forecast: 1, byFamily: { coastal: 1 } };
     expect(countsOf({ counts })).toBe(counts);
@@ -163,30 +150,6 @@ describe('trimmedAnyOf, countsOf and totalEntriesOf', () => {
     expect(totalEntriesOf(SERVED)).toBe(2);
     expect(totalEntriesOf(undefined)).toBe(0);
     expect(totalEntriesOf(null)).toBe(0);
-  });
-});
-
-describe('chipsOf', () => {
-  it('counts the chips from the served counts when nothing was taken out', () => {
-    const counts = { fixed: 2, forecast: 1, byFamily: { coastal: 2, 'night-sky': 1, eclipse: 1 } };
-    expect(chipsOf(false, [], counts)).toEqual([
-      { id: 'all', label: 'All', count: 3 },
-      { id: 'coastal', label: 'Coastal', count: 2 },
-      { id: 'night-sky', label: 'Night sky', count: 1 },
-      { id: 'sun-moon', label: 'Sun & moon', count: 1 },
-      { id: 'air-dust', label: 'Air & dust', count: 0 },
-    ]);
-  });
-
-  it('counts the chips from the listed entries when some were taken out', () => {
-    const counts = { fixed: 9, forecast: 9, byFamily: { coastal: 9 } };
-    expect(chipsOf(true, SERVED, counts)).toEqual([
-      { id: 'all', label: 'All', count: 2 },
-      { id: 'coastal', label: 'Coastal', count: 1 },
-      { id: 'night-sky', label: 'Night sky', count: 1 },
-      { id: 'sun-moon', label: 'Sun & moon', count: 0 },
-      { id: 'air-dust', label: 'Air & dust', count: 0 },
-    ]);
   });
 });
 
