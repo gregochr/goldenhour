@@ -166,7 +166,8 @@ public class JobRunService {
      * @param jobRunId     the job run ID
      * @param durationMs   duration in milliseconds
      * @param statusCode   HTTP status code, or null when the failure carried none
-     * @param responseBody response body on error, or null on success
+     * @param responseBody the error's response body, or on a success the reply kept for diagnosis (an aurora
+     *                     reply that left places unscored), otherwise null; cut to 16,000 characters
      * @param outcome      whether the call succeeded, and the failure message and type if not
      * @param usage        model, token counts, batch-or-live pricing and cache diagnostics
      * @param target       the sunrise or sunset evaluated, or {@link TargetEvent#NONE}
@@ -188,7 +189,7 @@ public class JobRunService {
                 .requestMethod("POST")
                 .requestUrl("https://api.anthropic.com/v1/messages")
                 .statusCode(statusCode)
-                .responseBody(responseBody)
+                .responseBody(truncateRaw(responseBody, RESPONSE_BODY_MAX_CHARS))
                 .succeeded(outcome.succeeded())
                 .errorMessage(truncate(outcome.errorMessage(), 500))
                 .createdAt(now)

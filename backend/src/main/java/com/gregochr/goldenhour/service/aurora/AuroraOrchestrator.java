@@ -59,7 +59,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p>On any NOTIFY the pipeline filters locations by Bortle class, triages them by cloud cover, calls
  * Claude once for all viable locations, gives overcast-rejected locations 1★, and caches everything
- * in the state machine.
+ * in the state machine. A poll that SUPPRESSes may refresh the standing alert's scores, once a night,
+ * before dark ({@link AuroraDuskRefresher}).
  */
 @Component
 public class AuroraOrchestrator {
@@ -83,6 +84,9 @@ public class AuroraOrchestrator {
 
     /** What a NOTIFY does once the state machine has decided it: Bortle filter, triage, Claude, 1★. */
     private final AuroraNotifyScorer notifyScorer;
+
+    /** The once-a-night refresh a SUPPRESSing poll may make. */
+    private final AuroraDuskRefresher duskRefresher;
 
     /** Set by the first {@link #restoreOnce}, so the snapshot is read once per JVM. */
     private final AtomicBoolean restored = new AtomicBoolean(false);
@@ -110,6 +114,7 @@ public class AuroraOrchestrator {
      *                              had none)
      * @param modelSelectionService resolves the active aurora model
      * @param snapshotStore         persists the standing real alert, so a restart can restore it
+     * @param nightWindows          says which night an alert's scores are from
      * @param clock                 supplies the label date on the submitted evaluation task,
      *                              resolved in {@code Europe/London} by {@link ForecastHorizon},
      *                              and the instant {@link #deriveAlertLevel} reads at; the polling
@@ -123,6 +128,7 @@ public class AuroraOrchestrator {
             EvaluationService evaluationService,
             ModelSelectionService modelSelectionService,
             AuroraAlertSnapshotStore snapshotStore,
+            AuroraNightWindows nightWindows,
             Clock clock) {
         this.noaaClient = noaaClient;
         this.stateCache = stateCache;
@@ -131,6 +137,7 @@ public class AuroraOrchestrator {
         this.clock = clock;
         this.notifyScorer = new AuroraNotifyScorer(stateCache, locationRepository, weatherTriage,
                 evaluationService, modelSelectionService, properties, clock);
+        this.duskRefresher = new AuroraDuskRefresher(stateCache, snapshotStore, notifyScorer, nightWindows);
     }
 
     /**
@@ -197,24 +204,29 @@ public class AuroraOrchestrator {
         AuroraStateCache.Evaluation eval = stateCache.evaluate(level);
         LOG.info("Forecast lookahead: maxKp={} level={} action={}", restOfTonight, level,
                 eval.action());
-        actOnForecastEvaluation(level, eval, snapshot,
+        boolean refreshed = actOnForecastEvaluation(level, eval, snapshot,
                 new AuroraNotifyScorer.PollNight(tonight, now.toInstant()), restOfTonight);
-        return new AuroraPollOutcome(false, level, eval.action(), TriggerType.FORECAST_LOOKAHEAD);
+        return new AuroraPollOutcome(false, level, eval.action(), TriggerType.FORECAST_LOOKAHEAD,
+                false, refreshed);
     }
 
     /**
      * What a daylight poll does with its one evaluation: a NOTIFY scores, a SUPPRESS confirms the
-     * standing alert, and every other action leaves the stores alone.
+     * standing alert and may refresh it, and every other action leaves the stores alone.
      *
      * @param snapshot the snapshot fetched before the evaluation, or {@code null} if none was
+     * @return whether the poll refreshed the standing alert's scores
      */
-    private void actOnForecastEvaluation(AlertLevel level, AuroraStateCache.Evaluation eval,
+    private boolean actOnForecastEvaluation(AlertLevel level, AuroraStateCache.Evaluation eval,
             SpaceWeatherData snapshot, AuroraNotifyScorer.PollNight tonight, double restOfTonight) {
         if (eval.action() == AuroraStateCache.Action.NOTIFY) {
             scoreForecastNotify(level, snapshot, tonight, restOfTonight);
         } else if (eval.action() == AuroraStateCache.Action.SUPPRESS) {
             snapshotStore.confirm(night(tonight.window()), stateCache::realAlertView);
+            return duskRefresher.refreshIfDue(new AuroraDuskRefresher.Poll(tonight, night(tonight.window()),
+                    level, TriggerType.FORECAST_LOOKAHEAD, restOfTonight, noaaClient::fetchAll));
         }
+        return false;
     }
 
     /**
@@ -328,6 +340,7 @@ public class AuroraOrchestrator {
         LOG.info("Aurora night poll: level={} from {} (rest of tonight Kp {}, Kp now {}) action={}",
                 level, trigger, restOfTonight, kpNow, eval.action());
 
+        boolean refreshed = false;
         if (eval.action() == AuroraStateCache.Action.NOTIFY) {
             try {
                 notifyScorer.scoreAndCache(level, snapshot, trigger, forecastReachesIt ? tonight : null,
@@ -338,11 +351,14 @@ public class AuroraOrchestrator {
             }
         } else if (eval.action() == AuroraStateCache.Action.SUPPRESS) {
             snapshotStore.confirm(night(tonight), stateCache::realAlertView);
+            refreshed = duskRefresher.refreshIfDue(new AuroraDuskRefresher.Poll(
+                    new AuroraNotifyScorer.PollNight(tonight, now.toInstant()), night(tonight), level, trigger,
+                    forecastReachesIt ? restOfTonight : kpNow, () -> snapshot));
         } else if (eval.action() == AuroraStateCache.Action.CLEAR) {
             snapshotStore.clear();
             LOG.info("Aurora event ended — cached scores cleared");
         }
-        return new AuroraPollOutcome(true, level, eval.action(), trigger);
+        return new AuroraPollOutcome(true, level, eval.action(), trigger, false, refreshed);
     }
 
     /**

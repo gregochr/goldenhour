@@ -70,6 +70,13 @@ public class AuroraAlertSnapshotStore {
     private volatile LocalDate lastConfirmedNight;
 
     /**
+     * The last night a refresh before dark was recorded for, as written by {@link #recordRefresh} or read
+     * by {@link #load}. {@link #save} builds a whole new row, so it writes this back. {@link #clear} keeps
+     * it: a second alert on the same night does not buy a second refresh in this JVM.
+     */
+    private volatile LocalDate lastRefreshNight;
+
+    /**
      * Constructs the store.
      *
      * @param repository         the snapshot repository
@@ -104,6 +111,7 @@ public class AuroraAlertSnapshotStore {
             row.setScores(objectMapper.writeValueAsString(view.scores().stream()
                     .map(AuroraAlertSnapshotStore::toRow).toList()));
             row.setSavedAt(clock.instant());
+            row.setRefreshNight(lastRefreshNight);
             repository.save(row);
             lastConfirmedNight = night;
         } catch (Exception e) {
@@ -152,6 +160,38 @@ public class AuroraAlertSnapshotStore {
         }
     }
 
+    /**
+     * Whether a refresh before dark has already been recorded for {@code night}, in this JVM or in the
+     * row a restart loaded.
+     *
+     * @param night UTC date of the dusk of the night asked about
+     * @return {@code true} if it has
+     */
+    public boolean refreshRecordedFor(LocalDate night) {
+        return night.equals(lastRefreshNight);
+    }
+
+    /**
+     * Records on row 1 that a refresh is about to be paid for on {@code night}. The caller must not pay
+     * unless this answers {@code true}: a missing row or a failed write records nothing.
+     *
+     * @param night UTC date of the dusk of the night being refreshed
+     * @return {@code true} once the row holds the night
+     */
+    public boolean recordRefresh(LocalDate night) {
+        try {
+            if (repository.recordRefresh(night) == 0) {
+                LOG.warn("Aurora refresh not recorded — no snapshot row for night {}", night);
+                return false;
+            }
+            lastRefreshNight = night;
+            return true;
+        } catch (Exception e) {
+            LOG.warn("Aurora refresh not recorded: {}", e.getMessage());
+            return false;
+        }
+    }
+
     /** Deletes row 1 if it exists. */
     public void clear() {
         lastConfirmedNight = null;
@@ -177,6 +217,7 @@ public class AuroraAlertSnapshotStore {
                 return Optional.empty();
             }
             AuroraAlertSnapshotEntity row = found.get();
+            lastRefreshNight = row.getRefreshNight();
             List<ScoreRow> rows = objectMapper.readValue(row.getScores(), SCORE_ROWS);
             Map<Long, LocationEntity> locations = locationRepository
                     .findAllById(rows.stream().map(ScoreRow::locationId).toList()).stream()
