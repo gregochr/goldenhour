@@ -131,7 +131,7 @@ public class AuroraPollingJob {
         String phase = outcome.dark() ? "night poll" : "daytime lookahead";
         String what = outcome.held() ? "reading held for confirmation" : switch (outcome.action()) {
             case NOTIFY -> "alert raised, scoring started";
-            case SUPPRESS -> "alert unchanged";
+            case SUPPRESS -> outcome.refreshed() ? "scores refreshed before dark" : "alert unchanged";
             case CLEAR -> "alert cleared";
             case NONE -> "no change";
         };

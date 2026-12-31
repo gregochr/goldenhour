@@ -131,7 +131,8 @@ class AuroraSimulationLifecycleTest {
         Clock clock = Clock.fixed(NOW.toInstant(), ZoneOffset.UTC);
         stateCache = new AuroraStateCache();
         AuroraOrchestrator orchestrator = new AuroraOrchestrator(noaaClient, weatherTriage, stateCache,
-                locationRepository, properties, evaluationService, modelSelectionService, snapshotStore, clock);
+                locationRepository, properties, evaluationService, modelSelectionService, snapshotStore,
+                TestNightWindows.over(solarCalculator), clock);
         pollingJob = new AuroraPollingJob(orchestrator, properties, TestNightWindows.over(solarCalculator),
                 dynamicSchedulerService, clock);
         adminController = new AuroraAdminController(enrichmentService, properties, stateCache,

@@ -624,6 +624,8 @@ locale and option content), not `toLocale*String` with options, which builds a f
 **cannot run bare on this machine** — the `test` phase includes the 23 `IntegrationTestBase`
 Testcontainers classes and there is no local Docker. Always pass `-Dtest='!**/integration/**'`.
 Use targeted commands instead:
+(SpotBugs runs in its own forked JVM with `maxHeap` 1024 MB, set in `backend/pom.xml`: at the plugin's
+default of 512 MB it ran out of heap writing its report, in CI and locally.)
 
 ```bash
 # Compile only — catches import/signature errors in seconds        [no Docker]

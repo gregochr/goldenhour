@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -566,6 +567,43 @@ public class AuroraStateCache {
             }
             become(State.ACTIVE, view.level(), view.activeSince(), view.triggerType(),
                     view.triggerKp(), null, view.scores(), view.darkSkyCount(), view.clearCount());
+            return true;
+        } finally {
+            transitionLock.unlock();
+        }
+    }
+
+    /**
+     * Applies the refresh before dark to the standing alert, only if it is still the alert the refresh
+     * began from: ACTIVE, not simulating, at the same level and {@code activeSince}, with the same cached
+     * scores. Writes the scores and counts in one transition, and the trigger and Kp only when a trigger
+     * is given; level and {@code activeSince} never change, so the alert does not read as new.
+     *
+     * @param startedFrom  the alert as it stood when the refresh began
+     * @param scores       the refreshed scores
+     * @param darkSkyCount number of Bortle-eligible locations
+     * @param clearCount   number of locations that passed cloud triage
+     * @param trigger      the new trigger, or {@code null} to keep the standing trigger and Kp
+     * @param triggerKp    the new Kp, used only with {@code trigger}
+     * @return {@code true} if applied; {@code false} if the state has moved and nothing was written
+     */
+    boolean applyRefresh(RealAlertView startedFrom, List<AuroraForecastScore> scores, int darkSkyCount,
+            int clearCount, TriggerType trigger, double triggerKp) {
+        transitionLock.lock();
+        try {
+            if (state != State.ACTIVE || simulatedData != null || currentLevel != startedFrom.level()
+                    || !Objects.equals(activeSince, startedFrom.activeSince())
+                    || !cachedScores.equals(startedFrom.scores())) {
+                return false;
+            }
+            cachedScores = List.copyOf(scores);
+            darkSkyLocationCount = darkSkyCount;
+            clearLocationCount = clearCount;
+            if (trigger != null) {
+                lastTriggerType = trigger;
+                lastTriggerKp = triggerKp;
+            }
+            servedEpoch.bump();
             return true;
         } finally {
             transitionLock.unlock();

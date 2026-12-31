@@ -76,6 +76,14 @@ public class ClaudeAuroraInterpreter {
      */
     private static final int MAX_SALVAGE_ATTEMPTS = 8;
 
+    /**
+     * How the summary of a place Claude gave no score for ends, after its level word. Written by
+     * {@code fallbackScore} and read by {@link #isNotAssessed}, which must recognise rows restored from the
+     * database, so it can carry no marker but the text.
+     */
+    private static final String NOT_ASSESSED_SUMMARY_SUFFIX =
+            " geomagnetic activity — conditions could not be assessed";
+
     private static final DateTimeFormatter TIME_FMT =
             DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Europe/London"));
 
@@ -550,9 +558,22 @@ public class ClaudeAuroraInterpreter {
         return null;
     }
 
+    /**
+     * Whether {@code score} is the stand-in a place gets when Claude's reply did not score it (unreadable
+     * reply, or no entry for the place), as opposed to a real score. A 1-star stand-down for overcast is a
+     * real score.
+     *
+     * @param score a fresh or restored score
+     * @return {@code true} for the "could not be assessed" stand-in
+     */
+    public static boolean isNotAssessed(AuroraForecastScore score) {
+        return score.stars() == 1 && score.summary() != null
+                && score.summary().endsWith(NOT_ASSESSED_SUMMARY_SUFFIX);
+    }
+
     private AuroraForecastScore fallbackScore(LocationEntity loc, AlertLevel level, int cloud) {
         String summary = level.name().charAt(0) + level.name().substring(1).toLowerCase()
-                + " geomagnetic activity — conditions could not be assessed";
+                + NOT_ASSESSED_SUMMARY_SUFFIX;
         return new AuroraForecastScore(loc, 1, level, cloud, summary,
                 "– Score unavailable — error parsing Claude response");
     }

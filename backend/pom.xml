@@ -591,6 +591,8 @@
                     <effort>Max</effort>
                     <threshold>High</threshold>
                     <failOnError>true</failOnError>
+                    <!-- MB for the forked SpotBugs JVM: at the default 512 it ran out of heap writing its report. -->
+                    <maxHeap>1024</maxHeap>
                     <excludeFilterFile>spotbugs-exclude.xml</excludeFilterFile>
                     <plugins>
                         <plugin>
