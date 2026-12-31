@@ -11,7 +11,7 @@ vi.mock('../api/seasons.js', () => ({ fetchSeasons: vi.fn() }));
 
 /** A code and an icon the client has never seen. */
 const SEASON = {
-  code: 'MOSSFORTNIGHT', label: 'Moss fortnight', icon: 'toadstool', when: 'mid April to early May', reported: null,
+  code: 'MOSSFORTNIGHT', label: 'Moss fortnight', icon: 'toadstool', when: 'Mid-April to early May', reported: null,
   windows: [{ start: '2026-04-10', end: '2026-05-05' }],
 };
 const PLACE = {
@@ -36,17 +36,17 @@ describe('PlaceHighlights', () => {
 
     expect(block()).toHaveAccessibleName('Highlights');
     const row = within(block()).getByTestId('map-callout-highlight');
-    expect(row).toHaveTextContent('Moss fortnightmid April to early MayBest by the north gate');
+    expect(row).toHaveTextContent('Moss fortnightMid-April to early MayBest by the north gate');
     expect(row.querySelector('[data-icon]')).toHaveAttribute('data-icon', 'flower');
     expect(screen.getByTestId('map-callout-known-for')).toHaveTextContent('Known for: Still water at dawn');
   });
 
-  it('says the reported words in place of the usual ones', async () => {
-    fetchSeasons.mockResolvedValue([{ ...SEASON, reported: 'out now' }]);
+  it('says the served report in place of the usual dates', async () => {
+    fetchSeasons.mockResolvedValue([{ ...SEASON, reported: 'Reported out on 12 April' }]);
     await mount();
 
-    expect(screen.getByTestId('map-callout-highlight')).toHaveTextContent(/out now/);
-    expect(screen.getByTestId('map-callout-highlight')).not.toHaveTextContent('mid April');
+    expect(screen.getByTestId('map-callout-highlight')).toHaveTextContent('Reported out on 12 April');
+    expect(screen.getByTestId('map-callout-highlight')).not.toHaveTextContent('Mid-April');
   });
 
   it('leaves out a season that is not on at the window\'s date, keeping Known for', async () => {

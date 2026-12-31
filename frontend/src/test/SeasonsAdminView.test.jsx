@@ -16,7 +16,7 @@ vi.mock('../api/seasons.js', () => ({
 }));
 
 const ROW = {
-  code: 'MOSSFORTNIGHT', label: 'Moss fortnight', icon: 'leaf', when: 'mid April to early May', startDay: '04-10',
+  code: 'MOSSFORTNIGHT', label: 'Moss fortnight', icon: 'leaf', when: 'Mid-April to early May', startDay: '04-10',
   endDay: '05-05', outOn: null, overOn: null, enabled: true, placeCount: 3,
 };
 const BODY = {
@@ -44,7 +44,7 @@ describe('the Seasons panel', () => {
     await mount();
 
     expect(screen.getByTestId('season-row-MOSSFORTNIGHT'))
-      .toHaveTextContent('Moss fortnightmid April to early May · 3 places');
+      .toHaveTextContent('Moss fortnightMid-April to early May · 3 places');
   });
 
   it('says so when there is none', async () => {

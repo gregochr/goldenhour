@@ -1,4 +1,6 @@
 /** The served season list: newest answer wins, and a bad or failed read keeps what was shown. */
+import { useEffect } from 'react';
+import PropTypes from 'prop-types';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { SeasonsProvider, useSeasons } from '../context/SeasonsContext.jsx';
@@ -7,14 +9,18 @@ import { deferred } from './locationHookKit.js';
 
 vi.mock('../api/seasons.js', () => ({ fetchSeasons: vi.fn() }));
 
-let reload;
-function Probe() {
+/** The newest `reload` the probe was given. */
+const handle = { reload: null };
+function Probe({ onReload }) {
   const state = useSeasons();
-  ({ reload } = state);
+  useEffect(() => { onReload(state.reload); });
   return <p data-testid="codes">{state.seasons.map((s) => s.code).join(',')}</p>;
 }
+Probe.propTypes = { onReload: PropTypes.func.isRequired };
+const keep = (next) => { handle.reload = next; };
+const reload = () => handle.reload();
 const mount = async () => {
-  await act(async () => { render(<SeasonsProvider><Probe /></SeasonsProvider>); });
+  await act(async () => { render(<SeasonsProvider><Probe onReload={keep} /></SeasonsProvider>); });
 };
 const codes = () => screen.getByTestId('codes').textContent;
 
@@ -49,7 +55,7 @@ describe('SeasonsProvider', () => {
   });
 
   it('has no seasons, and a harmless reload, without a provider', async () => {
-    render(<Probe />);
+    render(<Probe onReload={keep} />);
 
     expect(codes()).toBe('');
     expect(() => reload()).not.toThrow();
