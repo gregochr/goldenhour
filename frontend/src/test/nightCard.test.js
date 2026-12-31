@@ -84,7 +84,7 @@ describe('nightListCard', () => {
   const rows = { Near: { stars: 4 }, Far: { stars: 9 }, Gated: { gated: true } };
   const reachMap = new Map([[1, { driveMinutes: 200, driveStatus: 'MEASURED' }]]);
   const ask = (over = {}) => nightListCard({
-    row, rows, locations, reachMap, reachMeasured: true, ...over,
+    row, astroScores: rows, locations, reachMap, reachMeasured: true, ...over,
   });
 
   it('lists the served order with the rows\' ratings and the active drive times, gated places last', () => {
@@ -99,9 +99,20 @@ describe('nightListCard', () => {
     expect(card.allSpots[1]).toMatchObject({ driveMinutes: 200, far: true, regionName: 'A', solarEventTime: null });
   });
 
+  it('takes an aurora night\'s stored rating first, and the live one only where nothing is stored tonight', () => {
+    const aurora = astroRow(night(DATE, { aurora: { ...auroraBlock(), order: [2, 1] } }), { eventType: 'AURORA' });
+    const stored = { Near: { stars: 2 } };
+    const live = { Near: { stars: 5 }, Far: { stars: 4 } };
+    const ratings = (liveAuroraOnScreen) => ask({
+      row: aurora, storedAuroraResults: stored, auroraScores: live, liveAuroraOnScreen,
+    }).allSpots.filter((s) => !s.gated).map((s) => s.rating);
+    expect(ratings(true)).toEqual([2, 4]);
+    expect(ratings(false)).toEqual([2, null]);
+  });
+
   it('names the aurora layer, and works with no reach map or time', () => {
     const aurora = astroRow(night(DATE, { aurora: auroraBlock() }), { eventType: 'AURORA', time: null });
-    const card = ask({ row: aurora, reachMap: null });
+    const card = ask({ row: aurora, reachMap: null, storedAuroraResults: rows });
     expect(card.kicker).toBe('Aurora');
     expect(card.time).toBeUndefined();
     expect(card.allSpots[0]).toMatchObject({ locationName: 'Near', driveMinutes: null });

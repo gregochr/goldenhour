@@ -12,7 +12,8 @@ import {
   useModeRows, useNightChoices, useNightNav, useNightSequence,
 } from '../hooks/useNightNav.js';
 import { isNightType, servedRunningNight } from '../utils/mapSequences.js';
-import { nightFactsFor, nightListCard } from '../utils/nightCard.js';
+import { nightFactsFor } from '../utils/nightCard.js';
+import useNightListCard from '../hooks/useNightListCard.js';
 import { auroraTabOffered } from '../utils/auroraTab.js';
 import NightChrome from './map/NightChrome.jsx';
 import { formatEventTimeUk } from '../utils/conversions.js';
@@ -792,6 +793,11 @@ function MapView(props) {
     driveOverride, reachById, origin, homeCoords,
   });
 
+  const nightCard = useNightListCard({
+    row: activeMapEvent, astroScores, storedAuroraResults, auroraScores, liveAuroraOnScreen, locations,
+    reachMap: activeDriveMap, reachMeasured: driveTierMeasured,
+  });
+
   // ── Nothing to draw. No hook below this line. ──
   if (!date || locations.length === 0) {
     return (
@@ -870,10 +876,7 @@ function MapView(props) {
   const {
     selectMapLocation, clearSelectionKeepingFocus, backToAsk, handlePeekPress,
   } = selectionActions;
-  const listCard = nightListCard({
-    card: selectedCard, row: activeMapEvent, rows: isAuroraMode ? storedAuroraResults : astroScores, locations,
-    reachMap: activeDriveMap, reachMeasured: driveTierMeasured,
-  });
+  const listCard = selectedCard ?? nightCard;
   const { mapListSpotCount, pressMapList } = buildMapList({
     heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter,
     selectedCard: listCard, minStars, ruledOutLocations, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
@@ -1126,7 +1129,7 @@ function MapView(props) {
       // A Met Office warning's places are picked out: every chip outside it fades (map.css, the warning lens).
       data-warn-lens={warnCovered ? 'true' : undefined}
       // The docked place panel is open: map.css moves the right-hand controls by `--wf-place-w` while it is.
-      // An aurora window is a night island on a light page: index.css gives the map's panes the dark tokens while this is set.
+      // A night window is a night island on a light page: index.css gives the map's panes the dark tokens while this is set.
       data-map-surface={isNightType(eventType) ? 'night' : undefined}
       data-place-panel={placePanelOpen ? 'open' : undefined}
       // Too little clear map beside the panel for the legend bar and the scored toast together: the toast stands down (map.css).

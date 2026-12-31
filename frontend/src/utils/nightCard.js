@@ -108,26 +108,41 @@ function nightSpot(location, {
 }
 
 /**
- * The spot list's card: the Plan card the map holds for a solar window, else a scored night's own, else null. A night's: the served {@code order} is the roster and its order, the rating
+ * An aurora night's rows by location name: stored first, the live rating only where nothing is stored and the night is
+ * the one in progress (the field's rule, {@code auroraPointsFor}).
+ */
+function auroraRows(stored, live, liveOnScreen) {
+  const rows = liveOnScreen ? { ...live } : {};
+  Object.entries(stored ?? {}).forEach(([name, row]) => {
+    if (usableRating(row?.stars) || !rows[name]) rows[name] = row;
+  });
+  return rows;
+}
+
+/**
+ * A scored night's spot list card, or null. It is: the served {@code order} is the roster and its order, the rating
  * comes from the night's rows, and the drive from the reach map in force. A LITE reader's rows outside their picks
  * stay as gated places after the ranked ones.
  *
  * @param {object} args
- * @param {?object} [args.card] the window's Plan card, which wins
  * @param {?object} args.row the active map row
- * @param {Object<string, object>} args.rows the night's rows by location name
+ * @param {Object<string, object>} args.astroScores the dark-sky rows by location name
+ * @param {Object<string, object>} [args.storedAuroraResults] the stored aurora rows by location name
+ * @param {Object<string, object>} [args.auroraScores] the live aurora ratings by location name
+ * @param {boolean} [args.liveAuroraOnScreen] whether the night on screen is the one the live ratings are of
  * @param {Array<object>} args.locations the roster ({@code id}, {@code name}, {@code regionName})
  * @param {?Map<number, object>} args.reachMap location id to drive, the one the map gates on
  * @param {boolean} args.reachMeasured
  * @returns {?object} {@code {isNight, key, eventType, when, kicker, time, reachMeasured, allSpots}}
  */
 export function nightListCard({
-  card = null, row, rows, locations, reachMap, reachMeasured,
+  row, astroScores, storedAuroraResults, auroraScores, liveAuroraOnScreen = false, locations, reachMap, reachMeasured,
 }) {
-  if (card) return card;
   if (!row?.night) return null;
   const block = nightBlock(row.night, row.eventType);
   if (!block?.scored) return null;
+  const rows = row.eventType === 'AURORA'
+    ? auroraRows(storedAuroraResults, auroraScores, liveAuroraOnScreen) : astroScores;
   const byId = new Map(locations.map((loc) => [loc.id, loc]));
   const reachOf = (id) => reachMap?.get(Number(id)) ?? null;
   const ranked = block.order.map((id, rank) => ({ location: byId.get(id), rank })).filter((e) => e.location)
