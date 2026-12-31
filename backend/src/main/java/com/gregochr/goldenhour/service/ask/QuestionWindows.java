@@ -55,6 +55,29 @@ final class QuestionWindows {
     }
 
     /**
+     * The rows that put the night sky ahead of today's sunset: the Map is on tonight's night row, or, with an
+     * astro spot in scope, the latest earlier picks are at night or the night in progress began yesterday.
+     */
+    private static boolean nightComesFirst(LocalDate tonight, AskSnapshot.Night contextNight, boolean astroInScope,
+            AskThread thread, Clock clock) {
+        boolean mapOnTonight = contextNight != null && contextNight.date().equals(tonight);
+        return mapOnTonight || astroInScope
+                && (latestPicksAreAtNight(thread) || tonight.isBefore(ForecastHorizon.today(clock)));
+    }
+
+    /** Whether the latest exchange that has picks names an astro or aurora window among them. */
+    private static boolean latestPicksAreAtNight(AskThread thread) {
+        return thread.exchanges().reversed().stream()
+                .filter(exchange -> !exchange.picks().isEmpty())
+                .findFirst()
+                .map(exchange -> exchange.picks().stream()
+                        .anyMatch(pick -> AskWindowId.parse(pick.windowId())
+                                .map(parts -> parts.kind().isNight())
+                                .orElse(false)))
+                .orElse(false);
+    }
+
+    /**
      * Whether the question holds the whole word "tonight", or "tonights", which is how normalising writes
      * "tonight's".
      */
@@ -98,31 +121,29 @@ final class QuestionWindows {
 
     /**
      * Which way a question's "tonight" reads, in this order: the Map on tonight's night row is the night sky;
-     * before dawn (the night in progress began yesterday) with an astro spot in scope it is the night sky;
-     * today's sunset, ahead and in scope, is the sunset; else tonight's astro night, with a spot in scope, is the
-     * night sky; else nothing. A question without the word "tonight" (or "tonight's") has no reading, and nor has
-     * one that names a sunrise or a sunset itself.
+     * an earlier answer about the night (the latest exchange with picks holds an astro or aurora window) is the
+     * night sky, with an astro spot in scope; before dawn (the night in progress began yesterday) with an astro
+     * spot in scope it is the night sky; today's sunset, ahead and in scope, is the sunset; else tonight's astro
+     * night, with a spot in scope, is the night sky; else nothing. A question without the word "tonight" (or
+     * "tonight's") has no reading, and nor has one that names a sunrise or a sunset itself.
      *
      * @param question     the question
      * @param snapshot     the snapshot read
      * @param scope        the regions the question is about
      * @param contextNight the night the Map is on, or null
+     * @param thread       the conversation's earlier exchanges; {@link AskThread#EMPTY} for a fresh question
      * @param clock        the application clock
      * @return the reading; never null
      */
     static TonightReading tonightReading(AskQuestion question, AskSnapshot snapshot, AskScope scope,
-            AskSnapshot.Night contextNight, Clock clock) {
+            AskSnapshot.Night contextNight, AskThread thread, Clock clock) {
         if (!saysTonight(question) || namesSolarEvent(question)) {
             return TonightReading.NONE;
         }
-        LocalDate tonight = snapshot.nights().tonight();
-        if (contextNight != null && contextNight.date().equals(tonight)) {
-            return TonightReading.NIGHT_SKY;
-        }
         boolean astroInScope = snapshot.nights().tonightAstro()
-                .map(n -> n.spots().stream().anyMatch(s -> scope.contains(s.regionName())))
+                .map(n -> n.spots().stream().anyMatch(spot -> scope.contains(spot.regionName())))
                 .orElse(false);
-        if (astroInScope && tonight.isBefore(ForecastHorizon.today(clock))) {
+        if (nightComesFirst(snapshot.nights().tonight(), contextNight, astroInScope, thread, clock)) {
             return TonightReading.NIGHT_SKY;
         }
         Optional<AskSnapshot.Window> sunset = sunsetAhead(snapshot, scope, clock);

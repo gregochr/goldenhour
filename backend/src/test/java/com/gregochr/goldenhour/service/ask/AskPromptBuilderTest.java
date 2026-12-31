@@ -818,21 +818,19 @@ class AskPromptBuilderTest {
     // -- a plain "tonight" (ask-tonight plan) -----------------------------------------------
 
     private static final String PLAIN_TONIGHT = "A question with \"tonight\" that asks where to go or how good it "
-            + "is, naming neither sunset nor anything in the night-question list above, means ";
+            + "is (a follow-up such as \"what about tonight?\" included), naming neither sunset nor anything in the "
+            + "night-question list above, means ";
 
     private static final String OTHER_QUESTIONS = " Questions about events, warnings, tides or snow keep their "
             + "own rules.\n";
 
     private static final String SUNSET_TEXT = PLAIN_TONIGHT + "tonight's sunset (windowId 2026-10-05_sunset), "
             + "whatever window the reader is looking at or list_windows marks bestBet. State it, never ask: the "
-            + "summary's first sentence says \"tonight's sunset\" and every pick is on that windowId. If it is "
-            + "poor, say so and do not switch.";
+            + "summary's first sentence says \"tonight's sunset\". Call rank_spots on that windowId; every pick is "
+            + "on it. If it is poor, say so and do not switch.";
 
     private static final String NIGHT_MENTION = " End with a clause under 8 words saying they can ask about the "
             + "night sky; do not call rank_night_spots for it.";
-
-    private static final String THREAD_NIGHT = " But if the latest earlier picks are on a windowId ending _astro "
-            + "or _aurora, \"tonight\" stays on the night sky.";
 
     private static QuestionWindows.TonightReading sunset(boolean mentionNight) {
         return new QuestionWindows.TonightReading(QuestionWindows.Tonight.SUNSET, "2026-10-05_sunset", mentionNight);
@@ -850,16 +848,15 @@ class AskPromptBuilderTest {
     @DisplayName("a sunset reading names the windowId in the tail, and offers the night sky only when asked to")
     void sunsetReadingText() {
         assertThat(tail(typedRequest(sunset(false)))).endsWith(SUNSET_TEXT + OTHER_QUESTIONS)
-                .doesNotContain(NIGHT_MENTION).doesNotContain(THREAD_NIGHT);
-        assertThat(tail(typedRequest(sunset(true))))
-                .endsWith(SUNSET_TEXT + NIGHT_MENTION + OTHER_QUESTIONS).doesNotContain(THREAD_NIGHT);
+                .doesNotContain(NIGHT_MENTION);
+        assertThat(tail(typedRequest(sunset(true)))).endsWith(SUNSET_TEXT + NIGHT_MENTION + OTHER_QUESTIONS);
     }
 
     @Test
-    @DisplayName("in a thread the sunset reading also keeps an earlier night exchange on the night sky")
+    @DisplayName("a thread adds nothing to the sunset line: the earlier exchange is judged in code")
     void sunsetReadingInAThread() {
         assertThat(tail(typedRequest(sunset(true)).withThread(true)))
-                .contains(SUNSET_TEXT + NIGHT_MENTION + THREAD_NIGHT + OTHER_QUESTIONS);
+                .contains(SUNSET_TEXT + NIGHT_MENTION + OTHER_QUESTIONS).doesNotContain("earlier picks are on");
     }
 
     @Test
@@ -868,7 +865,7 @@ class AskPromptBuilderTest {
         assertThat(tail(typedRequest(QuestionWindows.TonightReading.NIGHT_SKY).withThread(true)))
                 .contains(PLAIN_TONIGHT + "tonight's night sky: call rank_night_spots, and the summary's first "
                         + "sentence says \"tonight's night sky\"." + OTHER_QUESTIONS)
-                .doesNotContain("tonight's sunset").doesNotContain(THREAD_NIGHT);
+                .doesNotContain("tonight's sunset");
     }
 
     @Test

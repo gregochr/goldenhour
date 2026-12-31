@@ -18,9 +18,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static com.gregochr.goldenhour.service.ask.AskFixtures.TODAY;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,7 +38,7 @@ import static org.mockito.Mockito.when;
  * <p>The owner's approval of these assertions is pending; until given, a failure here is a signal, not a gate.
  *
  * <p>Excluded from {@code mvn verify} (tagged "prompt-regression") and from PIT, and skips without an API key.
- * Run on demand, spending real money (a few pence, about four calls), with:
+ * Run on demand, spending real money (some pence: eighteen questions, several calls each), with:
  * <pre>
  *   cd backend &amp;&amp; ANTHROPIC_API_KEY=sk-ant-... ./mvnw test -Pprompt-regression \
  *       -Dtest=AskTonightRegressionTest
@@ -79,41 +82,90 @@ class AskTonightRegressionTest {
         client = null;
     }
 
+    /** How often a case that the model has got wrong before is asked; every one must pass. */
+    private static final int RUNS = 5;
+
     @Test
     void plainTonightBeforeSunsetIsTonightsSunset() {
-        AskAnswer answer = ask("best near home tonight", TOMORROW_SUNRISE, BEFORE_SUNSET, List.of());
+        everyTime(() -> ask("best near home tonight", TOMORROW_SUNRISE, BEFORE_SUNSET, List.of()),
+                AskTonightRegressionTest::isTonightsSunsetSaidSo);
+    }
 
-        assertThat(answer.picks()).as("picks").isNotEmpty();
-        assertThat(answer.picks()).extracting(AskPick::windowId).containsOnly(TONIGHT_SUNSET);
-        assertThat(answer.summary().toLowerCase(Locale.ROOT)).contains("sunset");
+    @Test
+    void theOwnersConversationIsTonightsSunset() {
+        ThreadExchange earlier = exchange("Where is best near home for tomorrow's sunrise?",
+                "Bamburgh is worth it at tomorrow's sunrise.", TOMORROW_SUNRISE);
+
+        everyTime(() -> ask("was about the best nr home tonight?", TOMORROW_SUNRISE, BEFORE_SUNSET,
+                List.of(earlier)), AskTonightRegressionTest::isTonightsSunsetSaidSo);
     }
 
     @Test
     void starsTonightIsTheNightSky() {
         AskAnswer answer = ask("best for stars tonight", null, BEFORE_SUNSET, List.of());
 
-        assertThat(answer.picks()).as("picks").isNotEmpty();
-        assertThat(answer.picks()).extracting(AskPick::windowId).containsOnly(TONIGHT_ASTRO);
+        isTonightsAstro(answer);
     }
 
     @Test
     void plainTonightAfterSunsetIsTheNightSky() {
         AskAnswer answer = ask("best near home tonight", null, AFTER_SUNSET, List.of());
 
-        assertThat(answer.picks()).as("picks").isNotEmpty();
-        assertThat(answer.picks()).extracting(AskPick::windowId).containsOnly(TONIGHT_ASTRO);
+        isTonightsAstro(answer);
     }
 
     @Test
     void plainTonightAfterASunriseExchangeIsTheSunset() {
-        ThreadExchange sunrise = new ThreadExchange("best spot for tomorrow's sunrise?",
-                "Bamburgh is worth it at tomorrow's sunrise.",
-                List.of(new ThreadExchange.PickRef(1L, TOMORROW_SUNRISE)), List.of(), AskFixtures.GENERATED_AT, false);
+        ThreadExchange sunrise = exchange("best spot for tomorrow's sunrise?",
+                "Bamburgh is worth it at tomorrow's sunrise.", TOMORROW_SUNRISE);
 
-        AskAnswer answer = ask("and what about tonight?", null, BEFORE_SUNSET, List.of(sunrise));
+        everyTime(() -> ask("and what about tonight?", null, BEFORE_SUNSET, List.of(sunrise)),
+                answer -> {
+                    assertThat(answer.picks()).as("picks").isNotEmpty();
+                    assertThat(answer.picks()).extracting(AskPick::windowId).containsOnly(TONIGHT_SUNSET);
+                });
+    }
 
+    @Test
+    void plainTonightAfterAStarsExchangeStaysOnTheNightSky() {
+        ThreadExchange stars = exchange("best for stars tonight?", "Bamburgh is worth it for tonight's night sky.",
+                TONIGHT_ASTRO);
+
+        AskAnswer answer = ask("and what about tonight?", null, BEFORE_SUNSET, List.of(stars));
+
+        isTonightsAstro(answer);
+    }
+
+    private static ThreadExchange exchange(String question, String summary, String windowId) {
+        return new ThreadExchange(question, summary, List.of(new ThreadExchange.PickRef(1L, windowId)), List.of(),
+                AskFixtures.GENERATED_AT, false);
+    }
+
+    private static void isTonightsSunsetSaidSo(AskAnswer answer) {
         assertThat(answer.picks()).as("picks").isNotEmpty();
         assertThat(answer.picks()).extracting(AskPick::windowId).containsOnly(TONIGHT_SUNSET);
+        assertThat(answer.summary().toLowerCase(Locale.ROOT)).contains("sunset");
+    }
+
+    private static void isTonightsAstro(AskAnswer answer) {
+        assertThat(answer.picks()).as("picks").isNotEmpty();
+        assertThat(answer.picks()).extracting(AskPick::windowId).containsOnly(TONIGHT_ASTRO);
+    }
+
+    /** Asks {@link #RUNS} times and requires every answer to pass, listing the summaries of those that did not. */
+    private static void everyTime(Supplier<AskAnswer> asked, Consumer<AskAnswer> check) {
+        List<String> failures = new ArrayList<>();
+        for (int run = 1; run <= RUNS; run++) {
+            AskAnswer answer = null;
+            try {
+                answer = asked.get();
+                check.accept(answer);
+            } catch (AssertionError e) {
+                failures.add("run " + run + ": " + (answer == null ? e.getMessage()
+                        : answer.summary() + " " + answer.picks().stream().map(AskPick::windowId).toList()));
+            }
+        }
+        assertThat(failures).as("answers that failed, of %d", RUNS).isEmpty();
     }
 
     private static AskAnswer ask(String text, String windowId, LocalDateTime now, List<ThreadExchange> thread) {

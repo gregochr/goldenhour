@@ -59,7 +59,8 @@ public class AskPromptBuilder {
 
     /** Opens both "tonight" lines: the questions they apply to. */
     private static final String PLAIN_TONIGHT = "A question with \"tonight\" that asks where to go or how good "
-            + "it is, naming neither sunset nor anything in the night-question list above, means ";
+            + "it is (a follow-up such as \"what about tonight?\" included), naming neither sunset nor anything in "
+            + "the night-question list above, means ";
 
     /** Closes both "tonight" lines: the questions they leave alone. */
     private static final String TONIGHT_OTHERS = " Questions about events, warnings, tides or snow keep their "
@@ -470,15 +471,11 @@ public class AskPromptBuilder {
         } else {
             sb.append("tonight's sunset (windowId ").append(reading.windowId()).append("), whatever window the "
                     + "reader is looking at or list_windows marks bestBet. State it, never ask: the summary's "
-                    + "first sentence says \"tonight's sunset\" and every pick is on that windowId. If it is "
-                    + "poor, say so and do not switch.");
+                    + "first sentence says \"tonight's sunset\". Call rank_spots on that windowId; every pick is "
+                    + "on it. If it is poor, say so and do not switch.");
             if (reading.mentionNightSky()) {
                 sb.append(" End with a clause under 8 words saying they can ask about the night sky; do not "
                         + "call rank_night_spots for it.");
-            }
-            if (request.hasThread()) {
-                sb.append(" But if the latest earlier picks are on a windowId ending _astro or _aurora, "
-                        + "\"tonight\" stays on the night sky.");
             }
         }
         sb.append(TONIGHT_OTHERS).append('\n');

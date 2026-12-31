@@ -292,7 +292,8 @@ public class ClaudeAskEngine implements AskEngine {
                         .withStayHome(QuestionWindows.stayHome(conversation, snapshot))
                         .withComparisonPicks(QuestionWindows.comparisonPicks(conversation, snapshot))
                         .withTonightReading(QuestionWindows.tonightReading(question, snapshot,
-                                conversation.scope(), contextNight, clock)));
+                                conversation.scope(), contextNight,
+                                conversation.options().thread(), clock)));
     }
 
     /** One model turn: the guards, the call, then the reply. Null when the loop goes on to another turn. */

@@ -374,7 +374,7 @@ public class AskService {
         AskSnapshot.Night contextNight = QuestionWindows.contextNight(turn.question(), turn.snapshot(),
                 turn.context());
         return QuestionWindows.tonightReading(turn.question(), turn.snapshot(), turn.question().scope(),
-                contextNight, clock).kind() == QuestionWindows.Tonight.NIGHT_SKY;
+                contextNight, AskThread.EMPTY, clock).kind() == QuestionWindows.Tonight.NIGHT_SKY;
     }
 
     /** Step 6: the cached typed answer to serve, when there is one (logged), else empty. */

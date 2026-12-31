@@ -2075,4 +2075,29 @@ class ClaudeAskEngineTest {
                 .contains("means tonight's night sky")
                 .doesNotContain("means tonight's sunset");
     }
+
+    @Test
+    @DisplayName("a follow-up after a night exchange is told the night sky, though the sunset is still ahead")
+    void promptAfterANightExchangeReadsTheNightSky() {
+        AskSnapshot withNight = AskNightFixtures.withNights(snapshot(null), null,
+                AskNightFixtures.astroNight(AskNightFixtures.TONIGHT,
+                        AskNightFixtures.astro(1L, "Bamburgh", "Northumberland", 5, 3)));
+        ThreadExchange night = new ThreadExchange("best for stars?", "Bamburgh.",
+                List.of(new ThreadExchange.PickRef(1L, "2026-10-05_astro")), List.of(), AskFixtures.GENERATED_AT,
+                false);
+        String text = "And tonight?";
+        when(client.createAskMessage(argThat(p -> p != null
+                        && p.messages().getFirst().content().asString().contains("Now the reader asks: \"" + text)),
+                argThat(o -> isTheCallTimeout(o)), argThat(g -> g != null && g.mayCall())))
+                .thenReturn(submit(Map.of("answerable", false, "summary", "Can't tell.")));
+
+        engine.run(new AskQuestion(text, "and tonight", null, AskScope.ALL, "plan"), withNight, USER,
+                AskRunOptions.typed(new AskThread(List.of(night))));
+
+        ArgumentCaptor<MessageCreateParams> sent = ArgumentCaptor.forClass(MessageCreateParams.class);
+        verify(client).createAskMessage(sent.capture(), argThat(o -> isTheCallTimeout(o)),
+                argThat(g -> g != null));
+        assertThat(systemText(sent.getValue())).contains("means tonight's night sky")
+                .doesNotContain("means tonight's sunset");
+    }
 }

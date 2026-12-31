@@ -21,25 +21,29 @@ The reading is chosen in this order, over the question's own scope:
 | # | State | Reading |
 |---|---|---|
 | 1 | The Map is on **tonight's** night row (`contextNight.date()` equals `nights.tonight()`) | night sky |
-| 2 | Before dawn (`nights.tonight()` is before today) and that astro night has a spot in scope | night sky |
-| 3 | Today's sunset is ahead and has a region in scope | sunset |
-| 4 | Tonight's astro night has a spot in scope | night sky |
-| 5 | Otherwise | none: no line, as before |
+| 2 | In a thread, the latest exchange that has picks holds an astro or aurora window, and tonight's astro night has a spot in scope | night sky |
+| 3 | Before dawn (`nights.tonight()` is before today) and that astro night has a spot in scope | night sky |
+| 4 | Today's sunset is ahead and has a region in scope | sunset |
+| 5 | Tonight's astro night has a spot in scope | night sky |
+| 6 | Otherwise | none: no line, as before |
 
 A Map row for tomorrow night decides nothing. Then:
 
-- **Sunset**: the first sentence says "tonight's sunset"; every pick is on that windowId. This overrides the bestBet
+- **Sunset**: the first sentence says "tonight's sunset"; the model calls `rank_spots` on that windowId and every
+  pick is on it. This overrides the bestBet
   rule and the window the reader is looking at (the owner's was tomorrow's sunrise). If it is poor, say so and do
   not switch. When tonight's astro has a spot in scope, end with a short clause (under 8 words) saying they can ask
   about the night sky; the model must not call `rank_night_spots` for it. The 60-word trim may drop it: accepted.
 - **Night sky**: the first sentence says "tonight's night sky"; use `rank_night_spots`.
-- An explicit word always wins ("I meant sunset"). In a thread whose latest earlier picks are on an astro or aurora
-  window, a plain "tonight" stays on the night sky; judged by the picks' window ids, never the replaced summary text.
+- An explicit word always wins ("I meant sunset"). Row 2 is decided in code from the picks' window ids, never the
+  replaced summary text; a solar latest exchange, or a thread with no picks, falls through. It was first left to the
+  model by a conditional prompt sentence, and the paid run answered "and what about tonight?" after a sunrise
+  exchange with astro picks. Both prompt lines say a follow-up such as "what about tonight?" counts.
 - It is always a statement. "Assuming you mean <name>," may still open the sentence.
 
 ## Build
 
-1. `QuestionWindows.tonightReading(question, snapshot, scope, contextNight, now)` returns a package-private value:
+1. `QuestionWindows.tonightReading(question, snapshot, scope, contextNight, thread, now)` returns a package-private value:
    none, night sky, or sunset with its window id and whether to mention the night sky. None unless the normalised
    question has the whole word "tonight" or "tonights" (how normalising writes "tonight's"), and none when it has
    the whole word "sunset", "sunsets", "sunrise" or "sunrises": an explicit word wins in code too. "Ahead" is `now < eventTime` (UTC), not the 30-minute afterglow; a null
@@ -52,7 +56,8 @@ A Map row for tomorrow night decides nothing. Then:
 4. `CaffeineAskAnswerCache`: a question with the word "tonight" is neither looked up nor stored unless today's
    sunset is ahead at that moment. No key change; this also closes the race of a conversation that straddles sunset.
 5. `AskService` step 5: a question with the word "tonight" skips the Ready match for a sunrise or sunset Ready
-   answer when the reading is night sky. The Ready `NIGHT_SKY` match is unaffected, and so is a question naming
+   answer when the reading is night sky (the match runs only with no thread, so it passes an empty one). The Ready
+   `NIGHT_SKY` match is unaffected, and so is a question naming
    sunset or sunrise (its reading is none, so "Best sunset tonight?" on the Map's night row keeps the Ready
    answer). "Tonight" here and in step 4 includes "tonight's"; the cache gate ignores the solar words.
 6. The stub engine is unchanged.
@@ -62,7 +67,8 @@ say "tonight's sunset".
 
 ## Tests
 
-- `QuestionWindowsTest`: each row and the order; one second before, at and after the event time; null event time;
+- `QuestionWindowsTest`: each row and the order; the latest-exchange rule (night latest, solar latest after an
+  older night one, no picks, no astro in scope); one second before, at and after the event time; null event time;
   `Nights.NONE`; tomorrow's sunset never counts; out-of-scope sunset and astro; tomorrow's Map row; no "tonight".
 - `AskPromptBuilderTest`: each reading's text, tail only, nothing for Ready, the reworded bullet.
   `AskSystemPromptRequestTest` calls the canonical constructor and needs the new component.
@@ -73,6 +79,8 @@ say "tonight's sunset".
 - New paid `AskTonightRegressionTest` (tag `prompt-regression`, fixed clock, invariants only, never run locally):
   before sunset with tomorrow's sunrise as context and as the bestBet, picks are on tonight's sunset and the summary
   says "sunset"; "best for stars tonight" gives astro picks; after sunset gives astro picks; a plain "tonight" after
-  a sunrise exchange gives sunset. No existing regression assertion changes.
+  a sunrise exchange gives sunset, as does the owner's own conversation; after an astro exchange it gives astro
+  picks. The two before-sunset cases and the owner's run five times and need all five. No existing regression
+  assertion changes.
 
 `docs/engineering/reference/ask-photocast.md` and a `changelog.d/` entry go in the same PR.
