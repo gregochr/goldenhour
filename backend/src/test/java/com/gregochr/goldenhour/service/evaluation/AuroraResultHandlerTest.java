@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.evaluation;
 
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.doThrow;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -36,6 +35,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.stubbing.OngoingStubbing;
 
 import java.time.ZoneOffset;
 import java.time.Instant;
@@ -99,7 +99,14 @@ class AuroraResultHandlerTest {
                 claudeAuroraInterpreter, auroraStateCache,
                 weatherTriageService, locationRepository,
                 auroraProperties, jobRunService, nightWindows, Clock.fixed(NOW, ZoneOffset.UTC));
-        lenient().when(nightWindows.restOfNight(NOW)).thenReturn(REST_OF_NIGHT);
+    }
+
+    /**
+     * Stubs the night window for a test that reaches the re-triage, and opens the triage stub over it.
+     */
+    private OngoingStubbing<WeatherTriageService.TriageResult> whenTriaged(List<LocationEntity> candidates) {
+        when(nightWindows.restOfNight(NOW)).thenReturn(REST_OF_NIGHT);
+        return when(weatherTriageService.triage(candidates, REST_OF_NIGHT));
     }
 
     @Test
@@ -173,17 +180,17 @@ class AuroraResultHandlerTest {
                 "au-MODERATE-2026-04-16", "[]",
                 new TokenUsage(500, 200, 0, 1000),
                 EvaluationModel.HAIKU);
+        LocationEntity candidate = loc(1L, "X");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
-                .thenReturn(List.of(loc(1L, "X")));
-        when(weatherTriageService.triage(List.of(loc(1L, "X")),
-                REST_OF_NIGHT)).thenThrow(new RuntimeException("WX outage"));
+                .thenReturn(List.of(candidate));
+        whenTriaged(List.of(candidate)).thenThrow(new RuntimeException("WX outage"));
 
         AuroraBatchOutcome result = handler.processBatchResponse(
                 AlertLevel.MODERATE, outcome,
                 ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
 
         assertThat(result.success()).isFalse();
-        assertThat(result.failureReason()).contains("Weather re-triage failed");
+        assertThat(result.failureReason()).isEqualTo("Weather re-triage failed: WX outage");
         verifyNoInteractions(claudeAuroraInterpreter, auroraStateCache);
     }
 
@@ -197,8 +204,7 @@ class AuroraResultHandlerTest {
         LocationEntity rejected = loc(1L, "X");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(rejected));
-        when(weatherTriageService.triage(List.of(rejected),
-                REST_OF_NIGHT)).thenReturn(
+        whenTriaged(List.of(rejected)).thenReturn(
                     new WeatherTriageService.TriageResult(List.of(), List.of(rejected),
                             Map.of(rejected, 100)));
 
@@ -223,8 +229,7 @@ class AuroraResultHandlerTest {
         LocationEntity overcast = loc(2L, "Y");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(viable, overcast));
-        when(weatherTriageService.triage(List.of(viable, overcast),
-                REST_OF_NIGHT)).thenReturn(
+        whenTriaged(List.of(viable, overcast)).thenReturn(
                     new WeatherTriageService.TriageResult(List.of(viable), List.of(overcast),
                             Map.of(viable, 30, overcast, 95)));
         when(claudeAuroraInterpreter.parseBatchResponse(
@@ -256,8 +261,7 @@ class AuroraResultHandlerTest {
         LocationEntity viable = loc(1L, "X");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(viable));
-        when(weatherTriageService.triage(List.of(viable),
-                REST_OF_NIGHT)).thenReturn(
+        whenTriaged(List.of(viable)).thenReturn(
                     new WeatherTriageService.TriageResult(List.of(viable), List.of(),
                             Map.of(viable, 30)));
         when(claudeAuroraInterpreter.parseBatchResponse(any(), any(), any(), any()))
@@ -512,7 +516,7 @@ class AuroraResultHandlerTest {
         LocationEntity viable = loc(1L, "X");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(viable));
-        when(weatherTriageService.triage(List.of(viable), REST_OF_NIGHT)).thenReturn(
+        whenTriaged(List.of(viable)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(viable), List.of(), Map.of(viable, 30)));
         AuroraForecastScore score = new AuroraForecastScore(viable, 2, AlertLevel.QUIET, 30, "ok", "");
         when(claudeAuroraInterpreter.parseBatchResponse(
@@ -676,7 +680,7 @@ class AuroraResultHandlerTest {
         LocationEntity unknown = loc(3L, "Z");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(5))
                 .thenReturn(List.of(viable, known, unknown));
-        when(weatherTriageService.triage(List.of(viable, known, unknown), REST_OF_NIGHT)).thenReturn(
+        whenTriaged(List.of(viable, known, unknown)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(viable), List.of(known, unknown),
                         Map.of(viable, 30, known, 88)));
         AuroraForecastScore scored = new AuroraForecastScore(viable, 4, AlertLevel.STRONG, 30, "good", "");
@@ -702,7 +706,7 @@ class AuroraResultHandlerTest {
         LocationEntity viable = loc(1L, "X");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(viable));
-        when(weatherTriageService.triage(List.of(viable), REST_OF_NIGHT)).thenReturn(
+        whenTriaged(List.of(viable)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(viable), List.of(), Map.of(viable, 30)));
         when(claudeAuroraInterpreter.parseBatchResponse("[]", AlertLevel.MODERATE, List.of(viable),
                 Map.of(viable, 30)))
