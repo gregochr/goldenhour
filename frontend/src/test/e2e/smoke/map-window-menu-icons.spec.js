@@ -51,8 +51,6 @@ async function shape(page) {
     }));
     await route.fulfill({ response: res, json });
   });
-  await page.route('**/api/astro/conditions/available-dates', (route) => route.fulfill({ json: [plusDays(today, 1)] }));
-  await page.route(/\/api\/astro\/conditions\?/, (route) => route.fulfill({ json: [] }));
 }
 
 /**
@@ -163,7 +161,8 @@ for (const viewport of [{ width: 768, height: 900 }, { width: 1280, height: 900 
       expect(settled.rows.some((row) => !row.past && row.icons.length === 0), 'a row with no icon').toBe(true);
       expect(settled.rows.some((row) => row.past), 'a past row').toBe(true);
       expect(settled.rows.some((row) => row.id.startsWith('hw:')), 'the High-water row').toBe(true);
-      expect(settled.rows.some((row) => row.id.startsWith('astro:')), 'a night row').toBe(true);
+      // The Sun list carries no night: those are the other sequence's rows.
+      expect(settled.rows.some((row) => row.id.startsWith('night:')), 'no night row').toBe(false);
       expectTidy(settled);
 
       // The Load row and the drilldown row keep their own columns.

@@ -21,7 +21,23 @@ test('an aurora window on the light theme requests whole-number basemap zooms', 
   const rows = locations.slice(0, 12).map((l) => ({
     locationId: l.id, locationName: l.name, lat: l.lat, lon: l.lon, stars: 4, triaged: false,
   }));
-  await page.route('**/api/aurora/forecast/results/available-dates', (route) => route.fulfill({ json: [today] }));
+  const best = { locationId: rows[0].locationId, name: rows[0].locationName, rating: 4 };
+  const scored = {
+    scored: true, verdict: 'WORTH_IT', best, byTier: {}, order: rows.map((r) => r.locationId),
+  };
+  await page.route(/\/api\/nights(\?.*)?$/, (route) => route.fulfill({
+    json: {
+      currentNightEndsAt: null,
+      nights: [{
+        date: today,
+        nightStart: `${today}T21:00:00`,
+        nightEnd: `${today}T23:59:00`,
+        nightEvent: { kind: 'AURORA', label: 'Aurora', topicId: null },
+        darkSky: scored,
+        aurora: { ...scored, cloudAssumed: false },
+      }],
+    },
+  }));
   await page.route('**/api/aurora/forecast/results?*', (route) => route.fulfill({ json: rows }));
   await page.reload();
   await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
@@ -36,9 +52,7 @@ test('an aurora window on the light theme requests whole-number basemap zooms', 
   await expect(page.getByTestId('map-screen')).toBeVisible();
 
   const pill = page.getByTestId('wf-win-pill');
-  for (let i = 0; i < 40 && !/Aurora/.test((await pill.textContent()) ?? ''); i += 1) {
-    await page.getByTestId('wf-win-next').click();
-  }
+  await page.locator('[data-testid="sun-night-option"][data-option="night"]').click();
   await expect(pill).toContainText('Aurora');
 
   await expect.poll(() => tileUrls.some((u) => u.includes('World_Dark_Gray_Base')), {

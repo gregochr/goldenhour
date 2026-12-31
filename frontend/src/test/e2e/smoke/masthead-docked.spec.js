@@ -71,6 +71,8 @@ async function goAway(page) {
   await page.route(/\/api\/user\/settings\/reach-verdicts\?origin=/, (route) => route.fulfill({
     json: { origin: null, measured: false, tiers: {}, briefingVersion: null },
   }));
+  // The server refuses a region with no base (400), and the base given above exists only in this page.
+  await page.route(/\/api\/nights\?origin=/, (route) => route.fulfill({ json: { currentNightEndsAt: null, nights: [] } }));
 }
 
 /** The masthead row's controls as boxes: any two that overlap, or one that leaves the row, is returned by name. */

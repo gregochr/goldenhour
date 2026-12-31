@@ -1,6 +1,7 @@
 import {
   test, expect, loginAndWaitForForecast, readWindowRows, chipsAtRest,
 } from './fixture.js';
+import { pinnedUkToday } from './pinned-clock.js';
 import { openPlaceFromFind } from './sheet-helpers.js';
 
 test.describe('Ask PhotoCast (stub engine)', () => {
@@ -162,17 +163,34 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
   });
 
   /**
-   * A night pick chosen by its card while the map's list of astro nights is held back, so it has no row to apply to
-   * yet. `land()` delivers the list and waits for the night's row to be in the window menu.
+   * A night pick chosen by its card while the served nights are held back, so it has no row to apply to yet.
+   * `land()` delivers them and waits until the map has drawn them (the Night segment names the night's event).
    */
   async function showWaitingNightPick(page) {
     let release;
     const held = new Promise((resolve) => { release = resolve; });
     let night;
     let other;
-    await page.route(/\/api\/astro\/conditions\/available-dates/, async (route) => {
+    await page.route(/\/api\/nights(\?.*)?$/, async (route) => {
       await held;
-      await route.fulfill({ json: [night.date] });
+      const today = pinnedUkToday();
+      const dates = [...new Set([today, night.date])].sort();
+      const best = { locationId: night.locationId, name: night.locationName, rating: 5 };
+      await route.fulfill({
+        json: {
+          currentNightEndsAt: null,
+          nights: dates.map((date) => ({
+            date,
+            nightStart: `${date}T18:00:00`,
+            nightEnd: `${date}T23:59:00`,
+            nightEvent: { kind: 'METEOR', label: 'Meteors', topicId: null },
+            darkSky: {
+              scored: true, verdict: 'WORTH_IT', best, byTier: {}, order: [night.locationId],
+            },
+            aurora: null,
+          })),
+        },
+      });
     });
     // The pick's card is drawn from the night's conditions, so they are served straight away.
     await page.route(/\/api\/astro\/conditions\?/, (route) => route.fulfill({
@@ -190,16 +208,14 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     });
     await askBestSpot(page);
     await page.getByTestId('ask-show-on-map-1').click();
-    const rowId = `astro:${night.date}:ASTRO`;
+    const rowId = `night:${night.date}`;
     return {
       other,
       rowId,
       land: async () => {
-        const arrived = page.waitForResponse(/\/api\/astro\/conditions\/available-dates/);
         release();
-        await arrived;
-        // The night's row is in the window menu, so the pick could have been applied by now.
-        await expect.poll(async () => (await readWindowRows(page)).map((row) => row.id)).toContain(rowId);
+        // The served nights are on the page, so the pick could have been applied by now.
+        await expect(page.getByTestId('sun-night-switch')).toContainText('Meteors');
       },
     };
   }
