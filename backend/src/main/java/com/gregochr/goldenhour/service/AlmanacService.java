@@ -18,8 +18,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
@@ -53,7 +57,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p><strong>Eligibility (plan §2 D1, amended by coming-up-near-term-plan.md).</strong> An almanac
  * event becomes a {@link ComingUpEntry} for as long as it has not ended ({@code endDate} is today or
  * later) — including a short event wholly inside the next four days, whose card carries the prose the
- * four-day tiles cannot. The tiles stay as a pointer to the card. Coincident events (a supermoon
+ * four-day tiles cannot. One exception runs past the date ({@code meteor-morning-after-plan.md}): an entry whose
+ * source gives a {@link AlmanacSource#listedUntil} still to come stays listed until then, so a meteor shower best
+ * before dawn is still there after midnight. A cached feed holding such an entry stops answering at that moment.
+ * The tiles stay as a pointer to the card. Coincident events (a supermoon
  * inside a run) are merged through the ordinary eligible-pair path.
  * {@code build} itself stays raw and unfiltered: it is the per-source merge every existing test
  * asserts on directly.
@@ -108,9 +115,10 @@ public class AlmanacService {
      * @param failedSources how many sources contributed nothing to it
      * @param events        which events it was built from
      * @param revisions     each source's {@link AlmanacSource#revision()} before the build; null if one failed
+     * @param carriedUntil  when the first entry listed past its own date leaves, or null when none is carried
      */
     private record CachedFeed(LocalDate builtFor, int days, Instant builtAt, ComingUpResponse response,
-            int failedSources, List<EventKey> events, List<Object> revisions) {
+            int failedSources, List<EventKey> events, List<Object> revisions, Instant carriedUntil) {
 
         /** Whether a reader asking for {@code wanted} days today can be answered from this feed. */
         boolean answers(LocalDate today, int wanted, Instant now, List<Object> current) {
@@ -119,7 +127,7 @@ public class AlmanacService {
             }
             boolean thin = failedSources > 0 || response.degraded();
             // The age either way round, so a clock stepping back does not hold a thin feed longer.
-            return isFor(today, wanted)
+            return isFor(today, wanted, now)
                     && !(thin && Duration.between(builtAt, now).abs().compareTo(RETRY_THIN_AFTER) > 0);
         }
 
@@ -128,17 +136,27 @@ public class AlmanacService {
             return current == null || current.equals(revisions);
         }
 
-        boolean isFor(LocalDate today, int wanted) {
+        /** Whether this is today's feed of that length and nothing carried in it has left. */
+        boolean isFor(LocalDate today, int wanted, Instant now) {
+            return sameDay(today, wanted) && !expired(now);
+        }
+
+        private boolean sameDay(LocalDate today, int wanted) {
             return builtFor.isEqual(today) && days == wanted;
         }
 
+        /** Whether a carried entry has reached its end, which makes this as stale as another day's feed. */
+        private boolean expired(Instant now) {
+            return carriedUntil != null && !now.isBefore(carriedUntil);
+        }
+
         /**
-         * Whether this feed should stay in place of {@code fresh}: same day and length, and
-         * {@code fresh} lost more, a whole source counting for more than a failed read inside an entry. A
-         * failed read alone does not hold back new dates.
+         * Whether this feed should stay in place of {@code fresh}: same day and length, nothing carried in this
+         * one has left, and {@code fresh} lost more, a whole source counting for more than a failed read inside an
+         * entry. A failed read alone does not hold back new dates.
          */
-        boolean isFullerThan(CachedFeed fresh) {
-            if (!fresh.isFor(builtFor, days)
+        boolean isFullerThan(CachedFeed fresh, Instant now) {
+            if (expired(now) || !fresh.sameDay(builtFor, days)
                     || revisions != null && fresh.revisions != null && !revisions.equals(fresh.revisions)) {
                 return false;
             }
@@ -149,7 +167,7 @@ public class AlmanacService {
         }
 
         CachedFeed keptAt(Instant now) {
-            return new CachedFeed(builtFor, days, now, response, failedSources, events, revisions);
+            return new CachedFeed(builtFor, days, now, response, failedSources, events, revisions, carriedUntil);
         }
     }
 
@@ -209,18 +227,21 @@ public class AlmanacService {
         // 00:00–01:00 BST — the feed opened on the UK's *yesterday*, so something that had already
         // happened could lead a list headed "Coming up".
         // It also keys the cache, which therefore turned over an hour late for the same reason.
-        LocalDate today = ForecastHorizon.today(clock);
+        // "Today" and "now" are always one instant: a feed must not be built for one day and judged at another.
 
         // An admin's rewind (X-Rewind-To) turns the clock bean back for one request. That request
         // must neither read the day cache — built for the real today — nor write into it, or the
         // rewound feed would be served to everyone until the next real request happened to miss.
         if (Rewind.isActive()) {
-            return assemble(today, today.plusDays(clamped - 1L)).response();
+            Instant at = clock.instant();
+            LocalDate rewoundDay = ukDayOf(at);
+            return assemble(rewoundDay, rewoundDay.plusDays(clamped - 1L), at).response();
         }
 
         AtomicReference<CachedFeed> slot = clamped == DEFAULT_DAYS ? defaultSlot : otherSlot;
         CachedFeed cached = slot.get();
         Instant now = clock.instant();
+        LocalDate today = ukDayOf(now);
         List<Object> current = revisions();
         if (cached != null && cached.answers(today, clamped, now, current)) {
             return cached.response();
@@ -231,7 +252,7 @@ public class AlmanacService {
         // restarted, so the next try comes one interval later.
         // Only for that: a claimed copy keeps its old revisions, so after a change it would answer nobody and each
         // reader would take it over from the one still building. There, the first to finish fills the slot.
-        if (cached != null && cached.isFor(today, clamped) && cached.revisedAs(current)) {
+        if (cached != null && cached.isFor(today, clamped, now) && cached.revisedAs(current)) {
             CachedFeed claimed = cached.keptAt(now);
             if (!slot.compareAndSet(cached, claimed)) {
                 return cached.response();
@@ -239,9 +260,9 @@ public class AlmanacService {
             cached = claimed;
         }
 
-        CachedFeed fresh = buildFeed(today, clamped);
+        CachedFeed fresh = buildFeed(today, clamped, now);
         // A thinner rebuild never pushes a fuller feed out of the slot; keeping it restarts its wait.
-        if (cached != null && cached.isFullerThan(fresh)) {
+        if (cached != null && cached.isFullerThan(fresh, fresh.builtAt())) {
             slot.compareAndSet(cached, cached.keptAt(fresh.builtAt()));
             return cached.response();
         }
@@ -253,13 +274,18 @@ public class AlmanacService {
         return fresh.response();
     }
 
+    /** The UK civil date of an instant, by the one rule for "today". */
+    private static LocalDate ukDayOf(Instant now) {
+        return ForecastHorizon.today(Clock.fixed(now, ZoneOffset.UTC));
+    }
+
     /** Assembles today's feed of the given length, ready to cache, stamped when the build ends. */
-    private CachedFeed buildFeed(LocalDate today, int days) {
+    private CachedFeed buildFeed(LocalDate today, int days, Instant now) {
         // Read before the build, so a change that lands during it is seen by the next reader.
         List<Object> revisions = revisions();
-        Assembled assembled = assemble(today, today.plusDays(days - 1L));
+        Assembled assembled = assemble(today, today.plusDays(days - 1L), now);
         return new CachedFeed(today, days, clock.instant(), assembled.response(), assembled.failedSources(),
-                assembled.events(), revisions);
+                assembled.events(), revisions, assembled.carriedUntil());
     }
 
     /** Every source's revision, or null when one cannot be read, which says nothing either way. */
@@ -305,9 +331,10 @@ public class AlmanacService {
         // that STARTED last — on the newest data — also the one that publishes last. Readers never
         // wait: getFeed() takes no lock, and a miss-build there compare-and-sets around this.
         synchronized (refreshLock) {
-            LocalDate today = ForecastHorizon.today(clock);
+            Instant now = clock.instant();
+            LocalDate today = ukDayOf(now);
             long started = System.nanoTime();
-            CachedFeed fresh = buildFeed(today, DEFAULT_DAYS);
+            CachedFeed fresh = buildFeed(today, DEFAULT_DAYS, now);
             ComingUpResponse built = fresh.response();
             // A source or a read that failed leaves a hole the build papers over (a thinner card beats an
             // empty tab). On a cold cache that is still the best answer available — it is what a reader's
@@ -316,7 +343,8 @@ public class AlmanacService {
             // feed stays; the next cycle's refresh tries again. Atomic, so a miss-build cannot slip
             // between the comparison and the swap.
             CachedFeed kept = defaultSlot.updateAndGet(current ->
-                    current != null && current.isFullerThan(fresh) ? current.keptAt(fresh.builtAt()) : fresh);
+                    current != null && current.isFullerThan(fresh, fresh.builtAt())
+                            ? current.keptAt(fresh.builtAt()) : fresh);
             if (kept != fresh) {
                 LOG.warn("Almanac refresh for {} kept the previous feed, which is fuller: {} source(s) failed, "
                         + "reads degraded: {}", today, fresh.failedSources(), built.degraded());
@@ -364,18 +392,29 @@ public class AlmanacService {
         return buildCounting(from, to).events();
     }
 
-    /** The raw events plus how many sources failed to contribute to them. */
-    private record Built(List<AlmanacEvent> events, int failedSources) { }
+    /**
+     * The raw events, how many sources failed to contribute to them, and the {@link AlmanacSource#listedUntil} of
+     * each event that ended before the range began.
+     */
+    private record Built(List<AlmanacEvent> events, int failedSources, Map<AlmanacEvent, Instant> listedUntil) { }
 
     /** What {@link #assemble} produced, with the failure count and the events it was built from. */
-    private record Assembled(ComingUpResponse response, int failedSources, List<EventKey> events) { }
+    private record Assembled(ComingUpResponse response, int failedSources, List<EventKey> events,
+            Instant carriedUntil) { }
 
     private Built buildCounting(LocalDate from, LocalDate to) {
         List<AlmanacEvent> all = new ArrayList<>();
+        Map<AlmanacEvent, Instant> listedUntil = new HashMap<>();
         int failed = 0;
         for (AlmanacSource source : sources) {
             try {
-                all.addAll(typed(source, source.events(from, to)));
+                List<AlmanacEvent> found = typed(source, source.events(from, to));
+                for (AlmanacEvent event : found) {
+                    if (event.endDate().isBefore(from)) {
+                        source.listedUntil(event).ifPresent(until -> listedUntil.put(event, until));
+                    }
+                }
+                all.addAll(found);
             } catch (RuntimeException e) {
                 // One source failing must not blank the feed. A missing tide run is a smaller
                 // problem than an empty Coming-up tab, and the alternative — letting it propagate —
@@ -385,7 +424,7 @@ public class AlmanacService {
                         source.getClass().getSimpleName(), from, to, e.toString());
             }
         }
-        return new Built(all.stream().sorted().toList(), failed);
+        return new Built(all.stream().sorted().toList(), failed, listedUntil);
     }
 
     /**
@@ -409,22 +448,30 @@ public class AlmanacService {
     /**
      * Builds the response for an explicit range: the raw merge, filtered to eligible entries and
      * grown to the full chronology shape by {@link ComingUpAssembler}. An event is eligible while it
-     * has not ended ({@code endDate} is not before {@code builtFor}), however near.
+     * has not ended ({@code endDate} is not before {@code builtFor}), however near, or while its source's
+     * {@link AlmanacSource#listedUntil} is after {@code now}.
      *
      * @param builtFor the date the feed starts at — also the response's {@code builtFor}
      * @param to       last day, inclusive
+     * @param now      the moment the feed is built at, the same one {@code builtFor} was read from
      * @return the assembled response
      */
-    private Assembled assemble(LocalDate builtFor, LocalDate to) {
+    private Assembled assemble(LocalDate builtFor, LocalDate to, Instant now) {
         Built built = buildCounting(builtFor, to);
-        List<AlmanacEvent> all = built.events();
-        List<AlmanacEvent> eligible = all.stream()
-                .filter(event -> !event.endDate().isBefore(builtFor))
+        Map<AlmanacEvent, Instant> listedUntil = built.listedUntil();
+        List<AlmanacEvent> eligible = built.events().stream()
+                .filter(event -> !event.endDate().isBefore(builtFor)
+                        || listedUntil.containsKey(event) && listedUntil.get(event).isAfter(now))
                 .toList();
+        Instant carriedUntil = eligible.stream()
+                .filter(event -> event.endDate().isBefore(builtFor))
+                .map(listedUntil::get)
+                .min(Comparator.naturalOrder())
+                .orElse(null);
         ComingUpResponse core = assembler.assemble(builtFor, eligible);
         return new Assembled(core, built.failedSources(), eligible.stream()
                 .map(event -> new EventKey(event.type(), event.startDate(), event.endDate()))
-                .toList());
+                .toList(), carriedUntil);
     }
 
     /**

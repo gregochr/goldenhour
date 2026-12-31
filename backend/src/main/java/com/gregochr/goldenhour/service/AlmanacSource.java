@@ -2,8 +2,10 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.model.AlmanacEvent;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Supplies entries for the 90-day "Coming up" feed over an arbitrary date range.
@@ -35,6 +37,10 @@ public interface AlmanacSource {
      * that straddles the edge is reported with its true span, not clipped, because a reader needs
      * to know an eleven-week season began a fortnight ago rather than that it starts today.
      *
+     * <p>"Overlaps" includes a night that runs past midnight: the meteor source also returns the night before
+     * {@code from} when its best hours end after {@code from} begins, and reports that end through
+     * {@link #listedUntil}. Such an entry is dated before {@code from}.
+     *
      * @param from first day of interest, inclusive
      * @param to   last day of interest, inclusive
      * @return entries in any order, never null; empty when nothing falls in the range
@@ -50,5 +56,19 @@ public interface AlmanacSource {
      */
     default Object revision() {
         return null;
+    }
+
+    /**
+     * The moment an entry of this source stops being listed, when that is later than the end of its last date.
+     *
+     * <p>Kept out of {@link AlmanacEvent} on purpose: it is not part of the entry's identity and is not on the wire.
+     * {@code AlmanacService} asks it only about an entry whose {@code endDate} is already before the feed's first day,
+     * and lists that entry while this moment is still to come. Empty (the default) means the ordinary date rule.
+     *
+     * @param event an entry this source returned
+     * @return the moment the entry leaves the feed, or empty
+     */
+    default Optional<Instant> listedUntil(AlmanacEvent event) {
+        return Optional.empty();
     }
 }

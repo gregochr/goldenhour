@@ -467,11 +467,34 @@ describe('buildEntryView — a short run gets a door per day (plan §11.25)', ()
     expect(view.doorNoun).toBe('Coastal spots');
   });
 
-  it('flags a single-day chip today when it is today, and gone when it has passed', () => {
+  it('flags a single-day chip today when it is today', () => {
     expect(buildEntryView(meteor(), '2026-10-21', null, null).dayChips[0])
       .toMatchObject({ today: true, gone: false, live: true });
-    expect(buildEntryView(meteor(), '2026-10-22', null, ['2026-10-21']).dayChips[0])
-      .toMatchObject({ today: false, gone: true, live: false });
+  });
+
+  // A meteor shower stays listed after midnight until its best hours end (meteor-morning-after-plan.md).
+  it('gives a single-day entry that has passed no door at all, and reads it as now', () => {
+    const view = buildEntryView(meteor(), '2026-10-22', null, ['2026-10-21']);
+
+    expect(view).toMatchObject({
+      doorless: true, dayChips: null, doorNoun: null, interactive: false, actionWithheld: false, actionNote: null,
+      inNext4Days: false,
+    });
+    expect(view.rail).toMatchObject({ text: 'Wed 21 Oct', countdown: 'now' });
+  });
+
+  it('keeps the door of a run that has begun, and of anything on a today not yet known', () => {
+    expect(buildEntryView(meteor({ endDate: '2026-10-23' }), '2026-10-22', null, null))
+      .toMatchObject({ doorless: false, doorNoun: 'Dark-sky spots' });
+    expect(buildEntryView(meteor(), '', null, null).doorless).toBe(false);
+  });
+
+  it('groups a shower dated yesterday under its own month', () => {
+    const groups = buildChronology([meteor({ startDate: '2026-12-31', endDate: '2026-12-31' })],
+      '2027-01-01', 'all', null, null);
+
+    expect(groups.map((g) => [g.monthLabel, g.year])).toEqual([['Dec', '2026']]);
+    expect(groups[0].entries[0].rail.countdown).toBe('now');
   });
 
   it('makes a single-day chip live three-valued: unknown live, listed live, unlisted dimmed', () => {

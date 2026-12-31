@@ -93,18 +93,18 @@ class ModelSelectionServiceTest {
     @Test
     @DisplayName("setActiveModel(runType, model) creates new row when none exists")
     void setActiveModel_noExistingRow_createsNew() {
-        when(modelSelectionRepository.findByRunType(RunType.BLUEBELL_GLOSS))
+        when(modelSelectionRepository.findByRunType(RunType.AURORA_GLOSS))
                 .thenReturn(Optional.empty());
 
         EvaluationModel result = modelSelectionService.setActiveModel(
-                RunType.BLUEBELL_GLOSS, EvaluationModel.OPUS);
+                RunType.AURORA_GLOSS, EvaluationModel.OPUS);
 
         assertThat(result).isEqualTo(EvaluationModel.OPUS);
         ArgumentCaptor<ModelSelectionEntity> captor = ArgumentCaptor.forClass(ModelSelectionEntity.class);
         verify(modelSelectionRepository).save(captor.capture());
         ModelSelectionEntity saved = captor.getValue();
         assertThat(saved.getActiveModel()).isEqualTo(EvaluationModel.OPUS);
-        assertThat(saved.getRunType()).isEqualTo(RunType.BLUEBELL_GLOSS);
+        assertThat(saved.getRunType()).isEqualTo(RunType.AURORA_GLOSS);
     }
 
     @ParameterizedTest(name = "active {0}, previous {1}, set {2} records previous {3}")
@@ -162,12 +162,11 @@ class ModelSelectionServiceTest {
     }
 
     @Test
-    @DisplayName("isConfigurable() is true for the live model-bearing run types, including BLUEBELL_GLOSS")
+    @DisplayName("isConfigurable() is true for the live model-bearing run types")
     void isConfigurable_liveRunTypes_true() {
         assertThat(ModelSelectionService.isConfigurable(RunType.BRIEFING_GLOSS)).isTrue();
         assertThat(ModelSelectionService.isConfigurable(RunType.AURORA_EVALUATION)).isTrue();
         assertThat(ModelSelectionService.isConfigurable(RunType.AURORA_GLOSS)).isTrue();
-        assertThat(ModelSelectionService.isConfigurable(RunType.BLUEBELL_GLOSS)).isTrue();
         assertThat(ModelSelectionService.isConfigurable(RunType.BATCH_NEAR_TERM)).isTrue();
         assertThat(ModelSelectionService.isConfigurable(RunType.BATCH_FAR_TERM)).isTrue();
     }
@@ -176,6 +175,7 @@ class ModelSelectionServiceTest {
     @DisplayName("isConfigurable() is false for run types that carry no model_selection row")
     void isConfigurable_retiredAndOtherRunTypes_false() {
         assertThat(ModelSelectionService.isConfigurable(RunType.BRIEFING_BEST_BET)).isFalse();
+        assertThat(ModelSelectionService.isConfigurable(RunType.BLUEBELL_GLOSS)).isFalse();
         assertThat(ModelSelectionService.isConfigurable(RunType.SCHEDULED_BATCH)).isFalse();
         assertThat(ModelSelectionService.isConfigurable(RunType.WEATHER)).isFalse();
         assertThat(ModelSelectionService.isConfigurable(RunType.TIDE)).isFalse();
@@ -184,10 +184,6 @@ class ModelSelectionServiceTest {
     @Test
     @DisplayName("getAllConfigs() returns a model for each configurable run type")
     void getAllConfigs_returnsAllTypes() {
-        when(modelSelectionRepository.findByRunType(RunType.BLUEBELL_GLOSS))
-                .thenReturn(Optional.of(ModelSelectionEntity.builder()
-                        .runType(RunType.BLUEBELL_GLOSS)
-                        .activeModel(EvaluationModel.OPUS).build()));
         when(modelSelectionRepository.findByRunType(RunType.BRIEFING_GLOSS))
                 .thenReturn(Optional.empty()); // defaults to HAIKU
         when(modelSelectionRepository.findByRunType(RunType.AURORA_EVALUATION))
@@ -207,10 +203,9 @@ class ModelSelectionServiceTest {
 
         Map<RunType, EvaluationModel> configs = modelSelectionService.getAllConfigs();
 
-        assertThat(configs).hasSize(8);
-        assertThat(configs).doesNotContainKeys(RunType.BRIEFING_BEST_BET, RunType.SCHEDULED_BATCH, RunType.WEATHER,
-                RunType.TIDE);
-        assertThat(configs.get(RunType.BLUEBELL_GLOSS)).isEqualTo(EvaluationModel.OPUS);
+        assertThat(configs).hasSize(7);
+        assertThat(configs).doesNotContainKeys(RunType.BRIEFING_BEST_BET, RunType.BLUEBELL_GLOSS,
+                RunType.SCHEDULED_BATCH, RunType.WEATHER, RunType.TIDE);
         assertThat(configs.get(RunType.BRIEFING_GLOSS)).isEqualTo(EvaluationModel.HAIKU);
         assertThat(configs.get(RunType.AURORA_EVALUATION)).isEqualTo(EvaluationModel.SONNET);
         assertThat(configs.get(RunType.AURORA_GLOSS)).isEqualTo(EvaluationModel.HAIKU);

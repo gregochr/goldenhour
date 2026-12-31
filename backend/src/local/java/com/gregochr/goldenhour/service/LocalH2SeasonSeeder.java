@@ -63,17 +63,34 @@ public class LocalH2SeasonSeeder implements SmartInitializingSingleton {
                         return 0;
                     }
                 }
-                statement.executeUpdate("insert into season (code, label, icon, start_day, end_day, enabled) "
-                        + "values ('bluebells', 'Bluebells', 'bell', '04-18', '05-18', true)");
-                if (!tableExists(connection, "location_location_type")) {
-                    return 0;
-                }
-                int linked = statement.executeUpdate("insert into location_season (location_id, season_id) "
+            }
+            return insertInOneTransaction(connection);
+        }
+    }
+
+    /**
+     * The season and its links together or not at all: a season left without them would stop any later start from
+     * trying again.
+     */
+    private static int insertInOneTransaction(Connection connection) throws SQLException {
+        connection.setAutoCommit(false);
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("insert into season (code, label, icon, start_day, end_day, enabled) "
+                    + "values ('bluebells', 'Bluebells', 'bell', '04-18', '05-18', true)");
+            int linked = 0;
+            if (tableExists(connection, "location_location_type")) {
+                linked = statement.executeUpdate("insert into location_season (location_id, season_id) "
                         + "select t.location_id, s.id from location_location_type t, season s "
                         + "where cast(t.location_type as varchar) = 'BLUEBELL' and s.code = 'bluebells'");
-                LOG.info("[LOCAL H2] Seeded the bluebell season with {} places", linked);
-                return linked;
             }
+            connection.commit();
+            LOG.info("[LOCAL H2] Seeded the bluebell season with {} places", linked);
+            return linked;
+        } catch (SQLException | RuntimeException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(true);
         }
     }
 

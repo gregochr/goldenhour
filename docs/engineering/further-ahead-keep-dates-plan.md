@@ -40,8 +40,9 @@ The moon % when the moon is under 25% lit (the panel is silent then); the guide 
 
 ## Amendments after review (2026-12-31)
 
-- **Known limit, not fixed here.** The server drops an entry at UK midnight after its stored date. A meteor peak is stored
-  under its evening date, so a shower best before dawn (the Quadrantids: 3 Jan, best 04:00 to dawn on the 4th) leaves the
+- **Known limit, not fixed here** (fixed since, by `meteor-morning-after-plan.md`: a meteor shower is listed until its
+  best hours end). At the time, the server dropped an entry at UK midnight after its stored date. A meteor peak is stored
+  under its evening date, so a shower best before dawn (the Quadrantids: 3 Jan, best 04:00 to dawn on the 4th) left the
   list a few hours before its best hours. That was so before this change. It needs a backend change to the source range
   and the `AlmanacService` filter (not a moved `endDate`, which is part of the entry id), as its own PR.
 - **More dead code.** With no filter `listedEntries` is always `events.entries`, so `trimmedAnyOf` and the `chipCountsOf`

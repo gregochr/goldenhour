@@ -348,8 +348,9 @@ export function unlistedWatches({ dates, entries, todayStr }) {
 }
 
 /**
- * How many of the reader's watched dates are not yet past: the figure beside the "Further ahead" jump. An entry still
- * running counts; an unmatched watch counts by its own start date; two stored keys that are one entry (a tide drift)
+ * How many of the reader's watched dates are still to come: the figure beside the "Further ahead" jump. An entry the
+ * feed still serves counts whatever its date, as its row is marked (a meteor shower dated yesterday is listed until its
+ * best hours end); an unmatched watch counts by its own start date; two stored keys that are one entry (a tide drift)
  * count once.
  *
  * @param {object} args
@@ -364,9 +365,8 @@ export function watchedStillToCome({ dates, entries, todayStr }) {
     const watch = parseWatchKey(key);
     if (!watch) continue;
     const entry = matchWatchToEntry(key, entries);
-    // A matched entry whose span is unknown still counts: it is shown, so it is counted.
-    const last = entry ? spanOf(entry, TIDE_FAMILY.includes(watch.type))?.last : watch.date;
-    if (last == null || last >= todayStr) counted.add(entry ? entry.id : key);
+    if (entry) counted.add(entry.id);
+    else if (watch.date >= todayStr) counted.add(key);
   }
   return counted.size;
 }

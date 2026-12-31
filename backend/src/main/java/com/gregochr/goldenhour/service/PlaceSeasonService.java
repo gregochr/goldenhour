@@ -71,23 +71,35 @@ public class PlaceSeasonService {
     }
 
     /**
-     * Makes a place's seasons these. An unchanged set writes nothing. Joins the caller's transaction.
+     * Makes a place's seasons these: removed links are deleted, new ones inserted and a changed note updated, and a
+     * link that stays is never deleted. An unchanged set writes nothing. Joins the caller's transaction.
      *
      * @param locationId the place
      * @param notes      the checked links from {@link #resolve}
      */
     @Transactional
     public void replace(Long locationId, Map<Long, String> notes) {
-        List<LocationSeasonEntity> current = linkRepository.findByLocation(locationId);
-        boolean same = current.size() == notes.size() && current.stream()
-                .allMatch(link -> notes.containsKey(link.getId().getSeasonId())
-                        && Objects.equals(notes.get(link.getId().getSeasonId()), link.getNote()));
-        if (same) {
+        Map<Long, String> added = new HashMap<>(notes);
+        List<LocationSeasonEntity> removed = new ArrayList<>();
+        boolean noteChanged = false;
+        for (LocationSeasonEntity link : linkRepository.findByLocation(locationId)) {
+            Long seasonId = link.getId().getSeasonId();
+            if (!notes.containsKey(seasonId)) {
+                removed.add(link);
+                continue;
+            }
+            added.remove(seasonId);
+            if (!Objects.equals(notes.get(seasonId), link.getNote())) {
+                linkRepository.updateNote(locationId, seasonId, notes.get(seasonId));
+                noteChanged = true;
+            }
+        }
+        if (removed.isEmpty() && added.isEmpty() && !noteChanged) {
             return;
         }
-        linkRepository.deleteByLocation(locationId);
-        List<LocationSeasonEntity> rows = new ArrayList<>(notes.size());
-        notes.forEach((seasonId, note) -> rows.add(
+        linkRepository.deleteAll(removed);
+        List<LocationSeasonEntity> rows = new ArrayList<>(added.size());
+        added.forEach((seasonId, note) -> rows.add(
                 new LocationSeasonEntity(new LocationSeasonId(locationId, seasonId), note)));
         linkRepository.saveAll(rows);
         calendar.invalidate();

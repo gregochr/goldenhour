@@ -30,7 +30,7 @@ const wireEntry = (over = {}) => ({
   title: 'Perseids',
   superlative: null,
   metric: '~100/hr',
-  prose: 'Perseids peaks, around 100 meteors an hour at best under a dark sky.',
+  prose: 'Perseids peak, around 100 meteors an hour at best under a dark sky.',
   facts: [],
   threshold: null,
   action: { label: 'Show dark-sky spots for 12 Aug →', kind: 'dark-sky-spots', date: '2026-08-12' },

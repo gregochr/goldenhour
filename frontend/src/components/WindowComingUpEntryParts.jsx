@@ -464,9 +464,10 @@ CoincidenceBlock.propTypes = {
   }).isRequired,
 };
 
-/** The door beside the panel: the day chips, the withheld note, the quiet action button or a plain label. */
+/** The door beside the panel: the day chips, the withheld note, the quiet action button, a plain label or nothing. */
 function EntryDoor({ entry, onGoToPlan, onShowOnMap }) {
   const kind = doorKind(entry);
+  if (kind === 'none') return null;
   if (kind === 'chips') return <DayChips entry={entry} onShowOnMap={onShowOnMap} />;
   if (kind === 'withheld') {
     return (

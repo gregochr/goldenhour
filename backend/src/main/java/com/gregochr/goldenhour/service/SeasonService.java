@@ -105,7 +105,7 @@ public class SeasonService {
         apply(season, request, label);
         SeasonEntity saved = seasonRepository.save(season);
         calendar.invalidate();
-        LOG.info("Updated season '{}'", code);
+        LOG.info("Updated season '{}'", saved.getCode());
         return toAdmin(saved);
     }
 
@@ -126,7 +126,7 @@ public class SeasonService {
         }
         seasonRepository.delete(season);
         calendar.invalidate();
-        LOG.info("Deleted season '{}'", code);
+        LOG.info("Deleted season '{}'", season.getCode());
     }
 
     private SeasonEntity find(String code) {

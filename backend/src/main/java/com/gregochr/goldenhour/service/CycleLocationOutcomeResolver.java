@@ -119,9 +119,9 @@ import java.util.Set;
  * only way the link is absent is a failed best-effort write of it, which resolves the cycle from
  * its batches alone and so under-counts.
  *
- * <p><b>Known gap.</b> A bluebell or woodland request that failed is never retried
- * ({@code BatchRetryService.selectFailures} keeps only sky ids), so such a failure stands for the
- * cycle.
+ * <p><b>Known gap.</b> A bluebell request that failed is never retried
+ * ({@code BatchRetryService.selectFailures} keeps only sky and woodland ids), so such a failure
+ * stands for the cycle.
  */
 @Service
 public class CycleLocationOutcomeResolver {

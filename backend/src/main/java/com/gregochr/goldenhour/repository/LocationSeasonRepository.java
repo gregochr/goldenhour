@@ -43,13 +43,17 @@ public interface LocationSeasonRepository extends JpaRepository<LocationSeasonEn
     long countBySeason(@Param("seasonId") Long seasonId);
 
     /**
-     * Deletes every link of one place in one statement, ahead of writing the new set.
+     * Writes one link's note and nothing else.
      *
      * @param locationId the place
-     * @return rows deleted
+     * @param seasonId   the season
+     * @param note       the note, or null to clear
+     * @return rows updated (0 or 1)
      */
     @Transactional
     @Modifying(flushAutomatically = true)
-    @Query("DELETE FROM LocationSeasonEntity l WHERE l.id.locationId = :locationId")
-    int deleteByLocation(@Param("locationId") Long locationId);
+    @Query("UPDATE LocationSeasonEntity l SET l.note = :note "
+            + "WHERE l.id.locationId = :locationId AND l.id.seasonId = :seasonId")
+    int updateNote(@Param("locationId") Long locationId, @Param("seasonId") Long seasonId,
+            @Param("note") String note);
 }
