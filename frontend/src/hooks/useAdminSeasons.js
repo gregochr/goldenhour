@@ -41,7 +41,8 @@ export default function useAdminSeasons() {
   }, []);
   const drop = useCallback((code) => {
     asked.current += 1;
-    setSeasons((current) => current?.filter((s) => s.code !== code) ?? current);
+    // Only a listed row can be deleted, so there is a list.
+    setSeasons((current) => current.filter((s) => s.code !== code));
   }, []);
   useEffect(() => {
     void (async () => {

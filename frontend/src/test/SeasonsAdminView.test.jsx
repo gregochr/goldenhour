@@ -349,6 +349,18 @@ describe('when the list cannot be read again after a write', () => {
     expect(screen.getByTestId('season-row-MOSSFORTNIGHT')).toBeInTheDocument();
   });
 
+  it('lists a season added when the list had never been read', async () => {
+    fetchAdminSeasons.mockReset();
+    fetchAdminSeasons.mockRejectedValue(new Error('down'));
+    addSeason.mockResolvedValue(OTHER);
+    await mount();
+    await press('season-add');
+    fireEvent.change(screen.getByTestId('season-label'), { target: { value: 'Bell days' } });
+    await press('season-save');
+
+    expect(screen.getByTestId('season-row-BELLDAYS')).toBeInTheDocument();
+  });
+
   it('drops a deleted season', async () => {
     await mount();
     await press('season-delete-MOSSFORTNIGHT');
