@@ -23,6 +23,7 @@ import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
 import com.gregochr.goldenhour.service.SolarService;
+import com.gregochr.goldenhour.service.batch.BatchTriggerSource;
 import com.gregochr.goldenhour.service.evaluation.EvaluationResult;
 import com.gregochr.goldenhour.service.evaluation.EvaluationService;
 import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
@@ -92,7 +93,7 @@ class AuroraDuskRefreshCycleTest {
     private final LocationRepository locationRepository = mock(LocationRepository.class, invocation -> {
         return switch (invocation.getMethod().getName()) {
             case "findByBortleClassLessThanEqualAndEnabledTrue" -> roster(invocation.getArgument(0));
-            case "findAllById" -> places;
+            case "findAllById" -> placesWithIds(invocation.getArgument(0));
             default -> throw new AssertionError("unexpected " + invocation.getMethod().getName());
         };
     });
@@ -114,6 +115,12 @@ class AuroraDuskRefreshCycleTest {
     @AfterEach
     void detach() {
         logger.detachAppender(log);
+    }
+
+    private List<LocationEntity> placesWithIds(Iterable<Long> ids) {
+        List<LocationEntity> found = new ArrayList<>();
+        ids.forEach(id -> places.stream().filter(p -> p.getId().equals(id)).forEach(found::add));
+        return found;
     }
 
     private List<LocationEntity> roster(int threshold) {
@@ -865,6 +872,7 @@ class AuroraDuskRefreshCycleTest {
 
         private final EvaluationService service = mock(EvaluationService.class, invocation -> {
             assertThat(invocation.getMethod().getName()).isEqualTo("evaluateNow");
+            assertThat((BatchTriggerSource) invocation.getArgument(1)).isEqualTo(BatchTriggerSource.SCHEDULED);
             EvaluationTask.Aurora task = invocation.getArgument(0);
             return answer(task);
         });
