@@ -37,6 +37,7 @@ function tideButtonProps({
 export function buildMapToolbarProps(args) {
   const {
     topicChipProps, regionsJumpProps, filtersPopoverProps, onOpenList, activeMapEvent, selectedCard, pressMapList,
+    ratingRetrying,
   } = args;
   return {
     topics: topicChipProps,
@@ -44,7 +45,7 @@ export function buildMapToolbarProps(args) {
     filtersPopoverProps,
     list: {
       offered: Boolean(onOpenList),
-      reason: onOpenList ? listUnavailableReason(activeMapEvent, selectedCard) : null,
+      reason: onOpenList ? listUnavailableReason(activeMapEvent, selectedCard, ratingRetrying) : null,
       onPress: pressMapList,
     },
     tide: tideButtonProps(args),

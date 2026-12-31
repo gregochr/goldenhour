@@ -22,14 +22,18 @@ export function nightBlock(night, eventType) {
  * @param {?object} night the served night on screen
  * @param {string} eventType
  * @param {?string} nightDate
- * @returns {{notScored: boolean, empty: boolean, hidden: boolean}}
+ * @returns {{notScored: boolean, empty: boolean, hidden: boolean, auroraEventOnScreen: boolean}}
  */
 export function nightFactsFor(night, eventType, nightDate) {
   const isNight = isNightType(eventType);
   const block = isNight ? nightBlock(night, eventType) : null;
   const notScored = Boolean(block) && !block.scored;
   const empty = isNight && !nightDate;
-  return { notScored, empty, hidden: notScored || empty };
+  // The Night view draws a Lite reader's aurora door on this night, so no second door beside it.
+  const auroraEventOnScreen = isNight && night?.nightEvent?.kind === 'AURORA';
+  return {
+    notScored, empty, hidden: notScored || empty, auroraEventOnScreen,
+  };
 }
 
 /** Whether a dark-sky block lets a row through: a gated row, one with no id, or a place the latest run ranked. */
@@ -66,19 +70,53 @@ export function rankedAstroPreview(byDate, nights) {
   return next;
 }
 
+/** A block's verdict and best at the reader's drive tier, and whether that tier's entry was the one read. */
+function tierPick(block, tierId) {
+  const entry = block.byTier?.[tierId];
+  return { pick: entry ?? block, tiered: Boolean(entry) };
+}
+
+/**
+ * The window rows with each scored night's {@code verdict}, {@code best} and {@code bestRating} read from the drive
+ * tier, as the header reads them, so a list, a pill and a header never disagree about one night.
+ *
+ * @param {Array<object>} rows
+ * @param {?string} tierId
+ * @returns {Array<object>}
+ */
+export function tierNightRows(rows, tierId) {
+  return rows.map((row) => {
+    const block = row.night ? nightBlock(row.night, row.eventType) : null;
+    const { pick, tiered } = block?.scored ? tierPick(block, tierId) : {};
+    if (!tiered) return row;
+    return {
+      ...row, verdict: pick.verdict ?? null, best: pick.best ?? null, bestRating: pick.best?.rating ?? null,
+    };
+  });
+}
+
 /**
  * The header's facts for a night row: the block's verdict and best read together from the reader's drive tier, else
- * the top level (Any, unmeasured and LITE have no tier entry). A night not scored says so.
+ * the top level (Any, unmeasured and LITE have no tier entry). A night not scored says so: an aurora layer "not rated
+ * yet" (a live alert has just come in), the dark sky "not scored yet".
+ *
+ * <p>{@code withinMinutes} is the tier's limit where its entry was read.
  *
  * @param {object} row a night row
  * @param {?string} tierId the active drive tier's id
- * @returns {{verdictLabel: ?string, best: ?{rating: number, name: string}, unscored: boolean}}
+ * @returns {{verdictLabel: ?string, best: ?{rating: number, name: string}, unscored: boolean, withinMinutes: ?number}}
  */
 export function nightHeadline(row, tierId) {
   const block = nightBlock(row.night, row.eventType);
-  if (!block?.scored) return { verdictLabel: 'Not scored yet', best: null, unscored: true };
-  const pick = block.byTier?.[tierId] ?? block;
+  if (!block?.scored) {
+    const verdictLabel = row.eventType === 'AURORA' ? 'Not rated yet' : 'Not scored yet';
+    return {
+      verdictLabel, best: null, unscored: true, withinMinutes: null,
+    };
+  }
+  const { pick, tiered } = tierPick(block, tierId);
   return {
+    withinMinutes: tiered ? Number(tierId) : null,
     verdictLabel: pick.verdict ? VERDICT_LABEL[pick.verdict] ?? null : null,
     best: pick.best ? { rating: pick.best.rating, name: pick.best.name, locationId: pick.best.locationId } : null,
     unscored: false,
@@ -111,7 +149,7 @@ function nightSpot(location, {
  * An aurora night's rows by location name: stored first, the live rating only where nothing is stored and the night is
  * the one in progress (the field's rule, {@code auroraPointsFor}).
  */
-function auroraRows(stored, live, liveOnScreen) {
+export function mergeAuroraRows(stored, live, liveOnScreen) {
   const rows = liveOnScreen ? { ...live } : {};
   Object.entries(stored ?? {}).forEach(([name, row]) => {
     if (usableRating(row?.stars) || !rows[name]) rows[name] = row;
@@ -142,7 +180,9 @@ export function nightListCard({
   const block = nightBlock(row.night, row.eventType);
   if (!block?.scored) return null;
   const rows = row.eventType === 'AURORA'
-    ? auroraRows(storedAuroraResults, auroraScores, liveAuroraOnScreen) : astroScores;
+    ? mergeAuroraRows(storedAuroraResults, auroraScores, liveAuroraOnScreen) : astroScores;
+  // No rows yet (loading, or the request failed): no card, so the List says why instead of opening empty.
+  if (Object.keys(rows ?? {}).length === 0) return null;
   const byId = new Map(locations.map((loc) => [loc.id, loc]));
   const reachOf = (id) => reachMap?.get(Number(id)) ?? null;
   const ranked = block.order.map((id, rank) => ({ location: byId.get(id), rank })).filter((e) => e.location)

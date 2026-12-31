@@ -158,6 +158,18 @@ describe('useMapLiveNight', () => {
     expect(result.current.auroraNightRows).toBe(preview);
   });
 
+  it('adds a live place the stored run missed, the stored rating winning where both rate one', async () => {
+    const preview = new Map([[TODAY, [{ locationName: 'Craster', stars: 5 }]]]);
+    const live = {
+      Craster: { location: { name: 'Craster' }, stars: 1 }, Bamburgh: { location: { name: 'Bamburgh' }, stars: 4 },
+    };
+    const result = await draw(useMapLiveNight, {
+      night: night({ ...tonightStored, auroraScores: live }), role: 'PRO_USER', auroraResultsByDate: preview,
+    });
+    expect(result.current.auroraNightRows.get(TODAY).map((r) => [r.locationName, r.stars]).sort())
+      .toEqual([['Bamburgh', 4], ['Craster', 5]]);
+  });
+
   it('hands back the stored map itself with no alert', async () => {
     const result = await draw(useMapLiveNight, { night: night(), role: 'PRO_USER', auroraResultsByDate: none });
     expect(result.current.auroraNightRows).toBe(none);

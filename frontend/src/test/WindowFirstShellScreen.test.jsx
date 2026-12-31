@@ -33,7 +33,7 @@ const FEED_ENTRIES = [{
   kind: 'ALMANAC',
   type: 'meteor',
   title: 'Perseids',
-  detail: 'Perseids peaks, around 100 meteors an hour at best under a dark sky.',
+  detail: 'Perseids peak, around 100 meteors an hour at best under a dark sky.',
   meta: { zhr: '100', radiant: 'NE', bestHours: '01:00–04:00', moonIllumination: '0%' },
 }];
 

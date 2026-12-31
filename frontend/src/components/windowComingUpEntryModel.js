@@ -93,9 +93,10 @@ export function entryClassName(entry, watched) {
  * the quiet button, else a plain label.
  *
  * @param {object} entry
- * @returns {'chips'|'withheld'|'button'|'static'}
+ * @returns {'none'|'chips'|'withheld'|'button'|'static'}
  */
 export function doorKind(entry) {
+  if (entry.doorless) return 'none';
   if (entry.dayChips) return 'chips';
   if (entry.actionWithheld) return 'withheld';
   return entry.interactive ? 'button' : 'static';

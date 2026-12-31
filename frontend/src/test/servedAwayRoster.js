@@ -1,6 +1,6 @@
 /**
- * The served shapes an away reader's drive lines come from: `GET /api/locations` rows (`LocationDto`, the fields the
- * app keeps and the drive ones), one region with a base, and the shared region-to-place drive matrix (not a test file).
+ * The served shapes an away reader's drive lines come from: `GET /api/locations` rows (`LocationDto`, some of its
+ * fields and the drive ones), one region with a base, and the shared region-to-place drive matrix (not a test file).
  */
 export const AWAY_REGION = {
   id: 3, name: 'North East', enabled: true, baseName: 'Alnwick', baseLat: 55.41, baseLon: -1.71,

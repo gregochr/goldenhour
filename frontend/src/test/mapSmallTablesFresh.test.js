@@ -66,6 +66,9 @@ describe('mapListReason — why the list has nothing to open', () => {
       NO_WINDOW: 'No window is selected',
       PAST: 'A past window has no spot list',
       UNSCORED: 'This night is not scored yet, so no spot list',
+      AURORA_UNRATED: 'The aurora is not rated yet, so no spot list',
+      LOADING: 'This night’s spots are still loading',
+      FAILED: 'Couldn’t load this night’s spots',
       FILLER: 'There is no forecast for this window, so no spot list',
       NO_CARD: 'There is no spot list for this window',
     });

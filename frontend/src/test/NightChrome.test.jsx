@@ -76,3 +76,29 @@ describe('NightChrome: the open List', () => {
     expect(refreshCard).not.toHaveBeenCalled();
   });
 });
+
+describe('NightChrome: an aurora layer not rated yet', () => {
+  const unratedNight = (darkSky) => night(DATE, { aurora: { ...auroraBlock(), scored: false }, darkSky });
+
+  it('says the alert has just come in, pointing to Dark sky only where that is scored', () => {
+    const { unmount } = draw(navFor(unratedNight(darkSkyBlock()), { scored: false }));
+    const note = screen.getByTestId('night-note-unscored');
+    expect(note).toHaveTextContent('Tonight’s aurora isn’t rated yet');
+    expect(note).toHaveTextContent('Dark sky has tonight’s stargazing scores.');
+    unmount();
+    draw(navFor(unratedNight(darkSkyBlock({ scored: false })), { scored: false }));
+    expect(screen.getByTestId('night-note-unscored')).not.toHaveTextContent('Dark sky has');
+  });
+
+  it('asks the nights again, once, when live ratings land', () => {
+    const nightNav = navFor(unratedNight(darkSkyBlock()), { scored: false });
+    const element = (auroraScores) => (
+      <NightChrome nightNav={{ ...nightNav }} todayStr={DATE} auroraScores={auroraScores} liveAuroraOnScreen />
+    );
+    const { rerender } = render(element({}));
+    expect(nightNav.retry).not.toHaveBeenCalled();
+    rerender(element({ Kielder: { stars: 4 } }));
+    rerender(element({ Kielder: { stars: 5 } }));
+    expect(nightNav.retry).toHaveBeenCalledTimes(1);
+  });
+});

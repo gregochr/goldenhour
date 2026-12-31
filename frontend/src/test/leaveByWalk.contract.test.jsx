@@ -1,8 +1,8 @@
 /**
  * The walk from the drive point, from the two raw answers to every surface that prints a leave-by
  * (parking-spots-plan "S2"). It starts from what `GET /api/locations` and `GET /api/user/settings/reach`
- * send, not from hand-built entries, because every step on the way names its fields one by one and drops
- * the walk until it carries it. Home reads the reach answer; an away origin reads the region matrix and
+ * send, not from hand-built entries, because a step on the way that names its fields one by one drops the
+ * walk until it carries it. Home reads the reach answer; an away origin reads the region matrix and
  * takes the walk from the roster. Places are invented.
  *
  * The figures: sunset at 20:10Z (21:10 BST), 70 minutes' drive, a 45-minute walk. The allowance is 55,

@@ -4,9 +4,12 @@ import com.gregochr.goldenhour.model.AlmanacEvent;
 import com.gregochr.goldenhour.model.AlmanacKind;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Every catalogued meteor shower peaking in the feed's range (major and minor).
@@ -31,6 +34,11 @@ import java.util.List;
  * caveat, not silence. The moon's mean illumination over the best hours is reported in
  * {@code meta}, and {@code washedOut} is set from the same gate, so the caller can grey the row
  * rather than lose it.
+ *
+ * <p><strong>The night runs past midnight.</strong> An entry is stored under its evening date, so the range is
+ * widened by one night behind {@code from}: that night is returned only when its best hours end after {@code from}
+ * begins, and {@link #listedUntil} gives the end, so the feed keeps it until then
+ * ({@code docs/engineering/meteor-morning-after-plan.md}).
  */
 @Component
 public class MeteorAlmanacSource implements AlmanacSource {
@@ -38,8 +46,11 @@ public class MeteorAlmanacSource implements AlmanacSource {
     /** Machine-readable discriminator. */
     static final String TYPE = "meteor";
 
+    /** Best hours are UK civil time, and so is the day they run into. */
+    private static final ZoneId LONDON = ZoneId.of("Europe/London");
+
     private static final String DETAIL_TEMPLATE =
-            "%s peaks, around %d meteors an hour at best under a dark sky, radiating from the %s."
+            "%s peak, around %d meteors an hour at best under a dark sky, radiating from the %s."
                     + " Best watched %s.";
 
     /** For a radiant that stays low from the UK: the catalogue rate is not a fair guide. Kept short:
@@ -73,10 +84,27 @@ public class MeteorAlmanacSource implements AlmanacSource {
     @Override
     public List<AlmanacEvent> events(LocalDate from, LocalDate to) {
         List<AlmanacEvent> events = new ArrayList<>();
-        for (MeteorPeakCalendar.ShowerNight night : peakCalendar.peakNightsIn(from, to, false)) {
-            events.add(toEvent(night));
+        for (MeteorPeakCalendar.ShowerNight night : peakCalendar.peakNightsIn(from.minusDays(1), to, false)) {
+            if (!night.night().isBefore(from) || runsInto(night, from)) {
+                events.add(toEvent(night));
+            }
         }
         return events;
+    }
+
+    @Override
+    public Optional<Instant> listedUntil(AlmanacEvent event) {
+        if (!TYPE.equals(event.type())) {
+            return Optional.empty();
+        }
+        return moonGate.windowEnd(event.meta().get("bestHours"), event.startDate());
+    }
+
+    /** Whether a night's best hours end after {@code day} has begun in the UK. */
+    private boolean runsInto(MeteorPeakCalendar.ShowerNight night, LocalDate day) {
+        return moonGate.windowEnd(night.shower().bestHours(), night.night())
+                .filter(end -> end.isAfter(day.atStartOfDay(LONDON).toInstant()))
+                .isPresent();
     }
 
     private AlmanacEvent toEvent(MeteorPeakCalendar.ShowerNight night) {
