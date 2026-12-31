@@ -29,7 +29,7 @@ describe('windowFigure', () => {
   });
 
   it('shows the withheld pick with the reach wording when a drive time exists', () => {
-    expect(figureOf({ bestReachWithheld: true }, measured)).toStrictEqual({
+    expect(figureOf({ bestReachWithheld: true, reachLimitMinutes: 45 }, measured)).toStrictEqual({
       value: 'no clear pick',
       caption: 'in reach',
       reason: ': the top rating within reach is well above the places around it',
@@ -44,8 +44,16 @@ describe('windowFigure', () => {
     });
   });
 
+  it('says "best place" with a measured drive but no drive tier (Any)', () => {
+    expect(figureOf({ bestReach: { rating: 5 }, reachLimitMinutes: null }, measured))
+      .toStrictEqual({ rating: 5, caption: 'best place' });
+    expect(figureOf({ bestReachWithheld: true }, measured)).toStrictEqual({
+      value: 'no clear pick', caption: null, reason: ': the top rating here is well above the places around it',
+    });
+  });
+
   it('prefers the best reach over a withheld flag', () => {
-    expect(figureOf({ bestReach: { rating: 5 }, bestReachWithheld: true }, measured))
+    expect(figureOf({ bestReach: { rating: 5 }, bestReachWithheld: true, reachLimitMinutes: 45 }, measured))
       .toStrictEqual({ rating: 5, caption: 'best in reach' });
   });
 
@@ -400,7 +408,7 @@ describe('full row shapes', () => {
   };
 
   it('window row has exactly these keys and values', () => {
-    const card = win({ bestReach: { rating: 4 }, verdictScope: { tierMinutes: 45 } });
+    const card = win({ bestReach: { rating: 4 }, reachLimitMinutes: 45, verdictScope: { tierMinutes: 45 } });
     const reachById = new Map([[1, { driveMinutes: 30 }]]);
     const row = rowsOf(buildSearchGroups('thursday', { windows: [card], reachById }), 'windows')[0];
     expect(Object.keys(row)).toStrictEqual(ROW_KEYS.window);

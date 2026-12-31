@@ -147,7 +147,7 @@ describe('buildWindowCards edges', () => {
       ]);
       const { events: ev, days } = windowOf(regions);
       const [card] = buildWindowCards(
-        ev, days, TODAY, TOMORROW, new Set(), reachById, { limitMinutes: 45, defaultLimitMinutes: null },
+        ev, days, TODAY, TOMORROW, new Set(), reachById, { limitMinutes: 45 },
       );
       expect(card.pool.map((s) => s.locationName)).toEqual(['Near']);
       expect(card.reachUnroutableRemoved).toBe(1);
@@ -169,7 +169,7 @@ describe('buildWindowCards edges', () => {
         const { events: ev, days } = windowOf(regions);
         const [card] = buildWindowCards(
           ev, days, TODAY, TOMORROW, new Set(), undefined,
-          { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 1, name: 'North', baseName: 'North' } },
+          { limitMinutes: null, origin: { id: 1, name: 'North', baseName: 'North' } },
         );
         expect(card.hotRegionName).toBeNull();
         expect(card.verdictMean).toBeNull();
@@ -183,7 +183,7 @@ describe('buildWindowCards edges', () => {
       const { events: ev, days } = windowOf(regions);
       const [card] = buildWindowCards(
         ev, days, TODAY, TOMORROW, new Set(), undefined,
-        { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 1, name: 'North', baseName: 'North' } },
+        { limitMinutes: null, origin: { id: 1, name: 'North', baseName: 'North' } },
       );
       expect(card.hotRegionName).toBe('North');
       expect(card.verdictMean).toBe(3.5);

@@ -120,10 +120,9 @@ const ctx = (overrides = {}) => ({
   reachLens: {
     tier: { id: '45', label: '45 min', limitMinutes: 45 },
     tierId: '45',
-    defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-    defaultTierId: '45',
-    weekend: false,
-    overridden: false,
+    defaultTier: { id: 'any', limitMinutes: null, label: 'Any' },
+    defaultTierId: 'any',
+    overridden: true,
     locked: false,
     selectTier: vi.fn(),
     resetToDefault: vi.fn(),

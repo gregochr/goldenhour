@@ -4770,9 +4770,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   cursor: pointer;
   transition: transform 0.12s ease, border-color 0.14s ease;
 }
-/* The design's `far` card (:212, :217) — a spot beyond what today's default reach allows, which is
-   to say one the user only sees because they widened the lens. `isFarSpot` carries why it measures
-   against the default rather than the selection.
+/* The design's `far` card (:212, :217): a spot whose drive is over `FAR_DRIVE_MINUTES` (`isFarSpot`), whichever
+   drive tier is picked.
 
    Teal is NOT an overload of the tide channel here, which is the objection worth answering: within
    this strip teal is already the interactive accent — `.wf-spot:hover .wf-spot-open` below is

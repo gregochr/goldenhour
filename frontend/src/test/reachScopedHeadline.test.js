@@ -83,7 +83,7 @@ const EV = [{ date: TODAY, targetType: 'SUNSET' }];
 
 function cardWith(lens, { picksLocked = false, pick } = {}) {
   return buildWindowCards(EV, days({ pick }), TODAY, TOMORROW, new Set(), REACH, {
-    limitMinutes: 45, defaultLimitMinutes: 45, reachMeasured: true, ...lens,
+    limitMinutes: 45, reachMeasured: true, ...lens,
   }, picksLocked)[0];
 }
 
@@ -192,7 +192,7 @@ describe('buildWindowCards — the reach-scoped headline', () => {
     const served = days();
     served[0].eventSummaries[0].window = { verdict: 'AWAITING', badges: [], coverageReason: 'FAILED' };
     const withServed = (lens) => buildWindowCards(EV, served, TODAY, TOMORROW, new Set(), REACH, {
-      limitMinutes: 45, defaultLimitMinutes: 45, reachMeasured: true, ...lens,
+      limitMinutes: 45, reachMeasured: true, ...lens,
     }, false)[0];
     expect(withServed({ reachVerdicts: { 45: [entry({ coverageReason: 'NOT_ATTEMPTED' })] } }).blankedReason)
       .toBe('NOT_ATTEMPTED');
@@ -203,7 +203,7 @@ describe('buildWindowCards — the reach-scoped headline', () => {
     const served = days();
     served[0].eventSummaries[0].window = { verdict: 'AWAITING', badges: [], coverageReason: 'FAILED' };
     const card = buildWindowCards(EV, served, TODAY, TOMORROW, new Set(), REACH, {
-      limitMinutes: 45, defaultLimitMinutes: 45, reachMeasured: true,
+      limitMinutes: 45, reachMeasured: true,
       reachVerdicts: { 45: [entry({ blanked: false })] },
     }, false)[0];
     expect(card.blankedReason).toBeNull();
@@ -228,7 +228,7 @@ describe('buildWindowCards — the reach-scoped headline', () => {
   it('an away card wears the origin region\'s scoped word, and the server\'s already-matched pick', () => {
     const origin = { id: 7, name: REGION, baseName: 'Alnwick' };
     const away = buildWindowCards(EV, days(), TODAY, TOMORROW, new Set(), REACH, {
-      limitMinutes: 45, defaultLimitMinutes: 45, reachMeasured: true, origin,
+      limitMinutes: 45, reachMeasured: true, origin,
       reachVerdicts: { 45: [entry({ displayVerdict: 'MAYBE', meanRating: 3.1, pick: SERVED_PICK })] },
     })[0];
 
@@ -254,7 +254,7 @@ describe('the scope fold and the surfaces that print it', () => {
 
   function fold(lens) {
     const cards = buildWindowCards(EVENTS, days(), TODAY, TOMORROW, new Set(), REACH, {
-      limitMinutes: 45, defaultLimitMinutes: 45, reachMeasured: true, ...lens,
+      limitMinutes: 45, reachMeasured: true, ...lens,
     });
     return buildHeatStripCards(EVENTS, cards, new Set(), days(), TODAY, TOMORROW)[0];
   }

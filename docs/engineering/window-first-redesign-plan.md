@@ -307,6 +307,8 @@ CloseToHome gates by `localRadiusMiles` with a client chip cycling 15/30/45 min.
 fed by §2.2's endpoint. The default reach is a pure function of the date (weekend vs weekday), so it
 needs no storage, no column and no owner.
 
+*Superseded 2026-12-30 (owner): the drive filter starts at Any every day, being away does not narrow it, and the far mark is fixed at 90 minutes from the active origin (`reference/architecture-decisions.md`).*
+
 Two rules make the lens honest when the per-user data is absent — which is the **normal first-run
 state**, not a failure (`CloseToHomeService.java:156` already says so in a comment):
 
@@ -932,12 +934,14 @@ beside P6's and P7's.
   Against the default it marks exactly what widening bought, which is small by construction and is
   the honest answer to "what did that control just do". One consequence worth knowing: the mark is
   therefore invisible while the bar sits on its default, and that is correct rather than a gap.
+  *Superseded 2026-12-30 (owner): the drive filter starts at Any every day, being away does not narrow it, and the far mark is fixed at 90 minutes from the active origin (`reference/architecture-decisions.md`).*
 - **The day-derived default does two jobs on purpose.** It is the gate's starting point *and* the
   line `far` measures against, because both are the same judgement — "what counts as an ordinary
   outing today" — and splitting them would let a card call a drive long that the control had just
   called ordinary. Friday is deliberately a weekday: the bar is one control over up to six windows
   spanning four days, so an evening-versus-morning judgement cannot be expressed by a single
   default, and the readout names which of the two derived it so the choice is never silent.
+  *Superseded 2026-12-30 (owner): the drive filter starts at Any every day, being away does not narrow it, and the far mark is fixed at 90 minutes from the active origin (`reference/architecture-decisions.md`).*
 - **The expiry needs no effect, and nothing is ever written back.** The choice is held *with the day
   it was made on* and the active tier is derived, so a stamp that stops matching simply stops
   applying — no timer, no midnight `useEffect`, no window in which the stale value is still live.

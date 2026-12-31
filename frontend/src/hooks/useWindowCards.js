@@ -16,7 +16,7 @@ import { buildPaneItems } from '../utils/windowFirstAway.js';
  * @param {Set} inputs.travelDayDates the dates the operator is away
  * @param {string} inputs.todayStr today, UK civil date
  * @param {string} inputs.tomorrowStr tomorrow, UK civil date
- * @param {{map: Map, measured: boolean, tier: object, defaultTier: object}} inputs.reach the drive times
+ * @param {{map: Map, measured: boolean, tier: object}} inputs.reach the drive times
  *        planned from and the lens over them
  * @param {{origin: ?object, allowedIds: ?Set, locations: Array, baseLight: object}} inputs.frame what the
  *        cards are about and the light their times come from
@@ -29,10 +29,9 @@ export default function useWindowCards({
   briefing, upcomingEvents, travelDayDates, todayStr, tomorrowStr, reach, frame, minRating, reachVerdicts,
   picksLocked,
 }) {
-  const { map, measured, tier, defaultTier } = reach;
+  const { map, measured, tier } = reach;
   const { origin, allowedIds, locations, baseLight } = frame;
   const { limitMinutes } = tier;
-  const defaultLimitMinutes = defaultTier.limitMinutes;
 
   const windowCards = useMemo(
     () => (briefing
@@ -41,9 +40,6 @@ export default function useWindowCards({
         {
           limitMinutes,
           reachMeasured: measured,
-          // The lens's own default, which the origin has already moved — so the gate's starting
-          // point and the far mark's meaning stay one judgement (`reachLens.js`'s module rule).
-          defaultLimitMinutes,
           minRating,
           // The origin's scope, applied before either gate: away, a window is about ONE region,
           // and the lens then chooses within it. Null is home and changes nothing.
@@ -61,7 +57,7 @@ export default function useWindowCards({
       )
       : []),
     [briefing, upcomingEvents, travelDayDates, todayStr, tomorrowStr, map, measured,
-      limitMinutes, defaultLimitMinutes,
+      limitMinutes,
       minRating, origin, picksLocked, allowedIds, reachVerdicts, locations, baseLight],
   );
 

@@ -57,13 +57,13 @@ const ALLOWED = new Set([1]);
 
 function build(summary, allowedIds = ALLOWED, lens = {}) {
   return buildWindowCards(EVENTS, days(summary), TODAY, TOMORROW, new Set(), new Map(), {
-    limitMinutes: null, defaultLimitMinutes: null, allowedIds, ...lens,
+    limitMinutes: null, allowedIds, ...lens,
   });
 }
 
 describe('buildWindowSpots: a place outside the picks', () => {
   it('carries gated from the served row marker, with no star and no neighbour mark', () => {
-    const spots = buildWindowSpots(shapedSummary(), new Map(), null, ALLOWED);
+    const spots = buildWindowSpots(shapedSummary(), new Map(), ALLOWED);
     const craster = spots.find((s) => s.locationName === 'Craster');
 
     expect(craster.gated).toBe(true);
@@ -72,7 +72,7 @@ describe('buildWindowSpots: a place outside the picks', () => {
   });
 
   it('gates a place the served list does not name even when its row carries no marker', () => {
-    const spots = buildWindowSpots(shapedSummary(), new Map(), null, ALLOWED);
+    const spots = buildWindowSpots(shapedSummary(), new Map(), ALLOWED);
 
     // Malham is rated 5 on its row and unmarked: only the list says it is outside, and the star goes with it.
     const malham = spots.find((s) => s.locationName === 'Malham');
@@ -83,14 +83,14 @@ describe('buildWindowSpots: a place outside the picks', () => {
   it('never marks a place with no id as outside unless the server did', () => {
     const summary = shapedSummary();
     summary.regions[0].slots.push(slot(null, 'Legacy', 3));
-    const legacy = buildWindowSpots(summary, new Map(), null, ALLOWED).find((s) => s.locationName === 'Legacy');
+    const legacy = buildWindowSpots(summary, new Map(), ALLOWED).find((s) => s.locationName === 'Legacy');
 
     expect(legacy).not.toHaveProperty('gated');
     expect(legacy.rating).toBe(3);
   });
 
   it('puts the places the reader holds first, then the gated ones, whatever the names', () => {
-    const spots = buildWindowSpots(shapedSummary(), new Map(), null, ALLOWED);
+    const spots = buildWindowSpots(shapedSummary(), new Map(), ALLOWED);
 
     expect(spots.map((s) => s.locationName)).toEqual(['Bamburgh', 'Alnmouth', 'Craster', 'Malham']);
   });
@@ -210,7 +210,7 @@ describe('the Best row of a shaped card', () => {
     summary.regions[0].slots[0].claudeRating = null;
     const events = [{ date: TODAY, targetType: 'SUNRISE' }];
     const cards = buildWindowCards(events, days(summary), TODAY, TOMORROW, new Set(), new Map(), {
-      limitMinutes: null, defaultLimitMinutes: null, allowedIds: ALLOWED,
+      limitMinutes: null, allowedIds: ALLOWED,
     });
     const [strip] = buildHeatStripCards(events, cards, new Set(), days(summary), TODAY, TOMORROW);
 

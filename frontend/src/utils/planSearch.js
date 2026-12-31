@@ -403,8 +403,8 @@ function windowTerms(card) {
  * box cannot caption a figure "in reach" on a row whose own sub-line has no drive to show.
  *
  * <p>Already the reader-level answer (the whole effective map, the very definition of
- * {@code reachIsMeasured} in reach-scoped-card-plan D2), so unthreaded by decision: a window row's
- * {@code bestReach} comes from the card's pool, which the gate has already made unroutable-free.
+ * {@code reachIsMeasured} in reach-scoped-card-plan D2), so unthreaded by decision. Under a finite tier a window
+ * row's {@code bestReach} comes from a pool the gate has made unroutable-free; under Any an unroutable place stays.
  *
  * @param {?Map} reachById the reach map the page plans from
  * @returns {boolean} true when at least one entry has a drive time
@@ -414,9 +414,9 @@ function reachIsMeasured(reachById) {
     && Array.from(reachById.values()).some((entry) => entry?.driveMinutes != null);
 }
 
-/** The word under a window figure: "in reach" only where the reach axis can have acted. */
-function reachCaption(reachMeasured) {
-  return reachMeasured ? 'in reach' : null;
+/** The word under a window figure: "in reach" only where a drive tier acted. */
+function reachCaption(acted) {
+  return acted ? 'in reach' : null;
 }
 
 /**
@@ -426,10 +426,9 @@ function reachCaption(reachMeasured) {
  * matching card — not a second channel keyed back to `windowCards`. Null on an away row: there is no
  * card for a travel day, so there is no pool and no head.
  *
- * <p>⚠️ The caption drops where the reach axis cannot have acted — §6 clause 7. `bestReach` is the head of a pool
- * gated by a tier that an unknown drive time passes (plan §2.5), so for a reader with no home postcode it is simply
- * the best rated place in scope and "in reach" names a filter that never ran. The FIGURE is unchanged; only the
- * word about how it was chosen goes.
+ * <p>⚠️ The caption drops where the reach axis did not act — §6 clause 7: at Any, or for a reader with no measured
+ * drive, `bestReach` is simply the best rated place in scope and "in reach" names a filter that never ran. The
+ * FIGURE is unchanged; only the word about how it was chosen goes.
  *
  * <p>The neighbour guard's withheld state (neighbour-guard-plan.md §4 G3) is a figure of its own
  * ("no clear pick"), not silence: rated places exist and the card behind the box says so.
@@ -440,16 +439,17 @@ function reachCaption(reachMeasured) {
  *   the figure, or null: a rating, or words where none is named
  */
 function windowFigure(card, reachMeasured) {
+  const acted = reachMeasured && card.reachLimitMinutes != null;
   if (card.bestReach) {
     // The rating is one place's, not the window's word in the sub-line beside it, so the caption says whose.
-    return { rating: card.bestReach.rating ?? null, caption: reachMeasured ? 'best in reach' : 'best place' };
+    return { rating: card.bestReach.rating ?? null, caption: acted ? 'best in reach' : 'best place' };
   }
   if (card.bestReachWithheld !== true) return null;
   return {
     value: 'no clear pick',
-    caption: reachCaption(reachMeasured),
+    caption: reachCaption(acted),
     // Spoken only: the reason, with the reach rule the title takes.
-    reason: `: the top rating ${reachMeasured ? 'within reach' : 'here'} is well above the places around it`,
+    reason: `: the top rating ${acted ? 'within reach' : 'here'} is well above the places around it`,
   };
 }
 

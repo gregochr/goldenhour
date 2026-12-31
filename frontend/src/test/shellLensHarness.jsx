@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { render } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import { registerMapDoor } from './shellMapDoor.js';
-import { shellContext } from './shellContextFixtures.js';
+import { FORTY_FIVE_TIER, reachLensFixture, shellContext } from './shellContextFixtures.js';
 
 /**
  * The minimum a lens-focused shell test needs: an empty briefing context with both lenses, observers that record
@@ -12,7 +12,9 @@ import { shellContext } from './shellContextFixtures.js';
  */
 
 /** The briefing context value: no cards, no places, a 45-minute reach tier and no rating floor. */
-export const lensShellCtx = (today = '2026-08-08') => shellContext({}, { today });
+export const lensShellCtx = (today = '2026-08-08') => shellContext(
+  { reachLens: reachLensFixture(FORTY_FIVE_TIER) }, { today },
+);
 
 /**
  * Stubs IntersectionObserver (each instance pushes itself onto {@code observers}) and ResizeObserver (inert).

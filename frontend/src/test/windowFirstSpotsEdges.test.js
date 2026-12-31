@@ -205,7 +205,6 @@ describe('buildWindowSpots — reach join and the gated marker', () => {
     const spots = buildWindowSpots(
       summary([slot(), slot({ locationId: 2, locationName: 'Craster' })]),
       new Map(),
-      null,
       new Set([2]),
     );
     const byName = Object.fromEntries(spots.map((s) => [s.locationName, s]));
@@ -216,7 +215,7 @@ describe('buildWindowSpots — reach join and the gated marker', () => {
 
   it('never gates a slot with no id on the shaped list alone', () => {
     const [spot] = buildWindowSpots(
-      summary([slot({ locationId: undefined })]), new Map(), null, new Set([2]),
+      summary([slot({ locationId: undefined })]), new Map(), new Set([2]),
     );
     expect(spot).not.toHaveProperty('gated');
     expect(spot.rating).toBe(4);

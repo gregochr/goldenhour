@@ -19,14 +19,10 @@ import { formatDriveDuration, formatDriveDurationCompact } from './briefingDispl
  * vocabulary — {@code 1h 30min} rather than the mock's {@code 1h 30}, which is the deviation this
  * buys and is recorded in the plan's §5c.
  *
- * <h2>The day-derived default is the line between an outing and a trip</h2>
+ * <h2>The default is Any, and the far mark is a fixed limit</h2>
  *
- * <p>Plan §2.5: the default "is a pure function of the date (weekend vs weekday), so it needs no
- * storage, no column and no owner". That same threshold does a second job here — it is what
- * {@link isFarSpot} measures against, so a spot is marked <em>far</em> exactly when it is beyond
- * what today would ordinarily allow. The two uses are deliberately one number: the gate's starting
- * point and the mark's meaning are the same judgement, and splitting them would let a card call a
- * drive long that the control had just called ordinary.
+ * <p>The filter starts at Any every day and a narrower choice lasts for that day. A spot is marked <em>far</em> when
+ * its drive from the active origin is strictly over {@link FAR_DRIVE_MINUTES}, whichever tier is picked.
  *
  * <h2>A lens with no data is not a gate, but a confirmed omission is</h2>
  *
@@ -70,11 +66,8 @@ export const REACH_TIERS = [45, 90, 150].map((limitMinutes) => ({
   id: ANY_TIER_ID, limitMinutes: null, label: 'Any', shortLabel: null,
 }]);
 
-/** The tightest tier, which is also the weekday default. */
-export const WEEKDAY_TIER_ID = REACH_TIERS[0].id;
-
-/** The weekend default — the third of four, as the design's own fixture sets it. */
-export const WEEKEND_TIER_ID = REACH_TIERS[2].id;
+/** A drive strictly over this many minutes is marked far. */
+export const FAR_DRIVE_MINUTES = 90;
 
 /**
  * Storage key for the reach tier, and <b>for nothing else</b>.
@@ -102,44 +95,9 @@ export const WEEKEND_TIER_ID = REACH_TIERS[2].id;
  */
 export const PLAN_REACH_KEY = 'photocast.planReach';
 
-/** Saturday and Sunday, as {@code Date.getUTCDay} numbers them. */
-const SATURDAY = 6;
-const SUNDAY = 0;
-
 /** The tier for an id, or null when nothing matches. */
 export function tierById(id) {
   return REACH_TIERS.find((tier) => tier.id === id) || null;
-}
-
-/**
- * Whether an ISO date falls at the weekend.
- *
- * <p>Read at noon UTC so no timezone can move the day; the caller's date string is already
- * Europe/London's own. An unparseable string is <em>not</em> evidence of a weekend, so it reads as a
- * weekday — the tighter default, which rule 1 then makes harmless for the user who has no drive
- * times at all.
- *
- * @param {string} dateStr ISO `YYYY-MM-DD`
- * @returns {boolean} true on Saturday or Sunday
- */
-export function isWeekend(dateStr) {
-  const day = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
-  return day === SATURDAY || day === SUNDAY;
-}
-
-/**
- * Today's default tier id — the pure function of the date plan §2.5 specifies.
- *
- * <p>Friday is deliberately a weekday. The bar is one control over up to eight windows spanning four
- * days, so an evening-versus-morning judgement would have to be made per window and could not be
- * expressed by a single default; the readout states which of the two it landed on so the choice is
- * never silent.
- *
- * @param {string} todayStr ISO `YYYY-MM-DD` in Europe/London
- * @returns {string} a tier id
- */
-export function defaultTierIdFor(todayStr) {
-  return isWeekend(todayStr) ? WEEKEND_TIER_ID : WEEKDAY_TIER_ID;
 }
 
 /**
@@ -147,7 +105,7 @@ export function defaultTierIdFor(todayStr) {
  *
  * <p>Null covers five different absences on purpose — no key, unparseable JSON, no {@code reach}
  * field, a tier id this build no longer has, and a choice made on an earlier day. All five mean the
- * same thing to the caller: fall back to today's derived default. Nothing is written back, so an
+ * same thing to the caller: fall back to Any. Nothing is written back, so an
  * expired choice does not resurrect itself the moment it is read.
  *
  * @param {string} todayStr ISO `YYYY-MM-DD` in Europe/London
@@ -186,32 +144,16 @@ export function writeStoredTierId(tierId, todayStr) {
 }
 
 /**
- * Whether a spot is beyond what today's default reach allows.
+ * Whether a spot's drive is over {@link FAR_DRIVE_MINUTES}.
  *
- * <p>The design draws a {@code far} spot card — tide-tinted border, tinted meta line — and plan §5a
- * held it back from P6 because "a card asserting 'beyond weekday reach' while nothing on screen can
- * widen it is the same failure as a header counting a set that was never filtered". The tier ships
- * here, so the mark ships with it.
+ * <p>Strictly over, measured from whichever origin the drive times are for. An unknown drive is never far, and
+ * neither is an UNROUTABLE place, which has no drive time.
  *
- * <p><b>Measured against today's default, not against the selected tier.</b> Against the selection
- * the mark could never fire — {@link gateSpotsByReach} has already removed anything beyond it. And
- * against a fixed tightest tier it would mark most of a Saturday's strip, which turns a signal into
- * a wash: on a day the user has said 2h 30min is fine, a one-hour drive is not a different kind of
- * commitment. Against the default it marks exactly what widening bought, which is a small set by
- * construction and is the honest answer to "what did that control just do".
- *
- * <p>A null default limit — only reachable if the default were ever "Any" — marks nothing, and so
- * does an unknown drive time (rule 1). An UNROUTABLE place has no drive time, so it is never far:
- * "far" says the drive is long, and an unroutable place has no drive at all. A finite tier drops it
- * in {@link gateSpotsByReach}; under "Any" it stays, unmarked.
- *
- * @param {?number} driveMinutes    the spot's drive time, or null when unknown
- * @param {?number} defaultLimitMinutes today's default tier's threshold
- * @returns {boolean} true when the spot lies beyond today's ordinary reach
+ * @param {?number} driveMinutes the spot's drive time, or null when unknown
+ * @returns {boolean} true when the drive is long
  */
-export function isFarSpot(driveMinutes, defaultLimitMinutes) {
-  if (driveMinutes == null || defaultLimitMinutes == null) return false;
-  return driveMinutes > defaultLimitMinutes;
+export function isFarSpot(driveMinutes) {
+  return driveMinutes != null && driveMinutes > FAR_DRIVE_MINUTES;
 }
 
 /**

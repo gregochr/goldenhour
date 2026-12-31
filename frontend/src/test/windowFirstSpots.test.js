@@ -133,25 +133,18 @@ describe('buildWindowSpots', () => {
   describe('the far mark', () => {
     const withDrive = (driveMinutes) => new Map([[1, { driveMinutes, distanceMiles: 20 }]]);
 
-    it('marks a drive past today\'s default and not one exactly on it', () => {
-      // The mark is measured against the DEFAULT tier, not the selected one — against the
-      // selection it could never fire, because the gate has already removed anything past it.
-      expect(buildWindowSpots(summary([slot()]), withDrive(46), 45)[0].far).toBe(true);
-      expect(buildWindowSpots(summary([slot()]), withDrive(45), 45)[0].far).toBe(false);
-      expect(buildWindowSpots(summary([slot()]), withDrive(44), 45)[0].far).toBe(false);
+    it('marks a drive over 90 minutes and not one exactly on it', () => {
+      expect(buildWindowSpots(summary([slot()]), withDrive(91))[0].far).toBe(true);
+      expect(buildWindowSpots(summary([slot()]), withDrive(90))[0].far).toBe(false);
+      expect(buildWindowSpots(summary([slot()]), withDrive(89))[0].far).toBe(false);
     });
 
     it('marks nothing when this user has no drive times', () => {
       // Rule 1: unknown is not out of reach. Marking it far would tint a card on a distance
       // nobody measured, which is the normal first-run state.
-      expect(buildWindowSpots(summary([slot()]), new Map(), 45)[0].far).toBe(false);
+      expect(buildWindowSpots(summary([slot()]), new Map())[0].far).toBe(false);
     });
 
-    it('marks nothing when no default was supplied', () => {
-      // The parameter defaults to null so a caller with no lens gets no mark rather than one at
-      // some assumed distance — the same rule the gate follows.
-      expect(buildWindowSpots(summary([slot()]), withDrive(500))[0].far).toBe(false);
-    });
   });
 
   describe('the slot population, which must match the header star\'s', () => {

@@ -117,7 +117,7 @@ describe('bestReachLine — a served best place', () => {
 
 describe('bestReachLine — a withheld pick', () => {
   it('says "within reach" when the reader has a measured drive', () => {
-    expect(bestReachLine({ bestReachWithheld: true, reachMeasured: true })).toEqual({
+    expect(bestReachLine({ bestReachWithheld: true, reachMeasured: true, reachLimitMinutes: 45 })).toEqual({
       rating: null,
       label: 'Best',
       value: 'no clear pick',
@@ -131,6 +131,12 @@ describe('bestReachLine — a withheld pick', () => {
 
   it('drops "within reach" when the drive is unmeasured', () => {
     const line = bestReachLine({ bestReachWithheld: true, reachMeasured: false });
+    expect(line.title).toBe('The highest rating here is well above every place around it, so none is named.');
+    expect(line.spoken).toBe('Best, no clear pick: the top rating here is well above the places around it');
+  });
+
+  it('drops "within reach" under Any, however measured the drive is', () => {
+    const line = bestReachLine({ bestReachWithheld: true, reachMeasured: true, reachLimitMinutes: null });
     expect(line.title).toBe('The highest rating here is well above every place around it, so none is named.');
     expect(line.spoken).toBe('Best, no clear pick: the top rating here is well above the places around it');
   });

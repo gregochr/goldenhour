@@ -190,12 +190,12 @@ function isGatedSlot(slot, allowedIds) {
 }
 
 /**
- * Adds the reader's own drive to the place, and whether it is beyond the default reach.
+ * Adds the reader's own drive to the place, and whether it is a long one.
  *
  * <p>This and {@link addTide} write onto the spot, in key order, rather than returning objects to be spread into
  * it: they run for every place in every window on each poll, and a spread there costs a copy per slot.
  */
-function addReach(spot, reach, farOverMinutes) {
+function addReach(spot, reach) {
   spot.driveMinutes = reach?.driveMinutes ?? null;
   spot.distanceMiles = reach?.distanceMiles ?? null;
   // MEASURED / PENDING / UNROUTABLE, served for home and derived for an away base
@@ -207,7 +207,7 @@ function addReach(spot, reach, farOverMinutes) {
   if (reach?.driveTo) spot.driveTo = reach.driveTo;
   // The walk from that point, which the leave-by allows for (parking-spots-plan). Only when recorded.
   if (reach?.walkMinutes != null) spot.walkMinutes = reach.walkMinutes;
-  spot.far = isFarSpot(spot.driveMinutes, farOverMinutes);
+  spot.far = isFarSpot(spot.driveMinutes);
 }
 
 /**
@@ -242,17 +242,13 @@ function addTide(spot, fact) {
  * @param {?Map<number, {driveMinutes: ?number, distanceMiles: ?number}>} reachById per-user reach,
  *        keyed by location id. Empty until the reach request resolves, and empty forever for a user
  *        with no home postcode — in both cases every card simply renders without its reach line.
- * @param {?number} [farOverMinutes] today's default reach in minutes. A spot beyond it is marked
- *        {@code far}; null marks nothing. Deliberately the DEFAULT tier rather than the selected
- *        one — {@link isFarSpot} carries the reasoning, and the caller passes today's default so
- *        that gating and marking are the same judgement made once.
  * @param {?Set<*>} [allowedIds] the briefing's served {@code allowedLocationIds} as a Set, on a SHAPED body only
  *        (S5b-1). A slot the server marked {@code gated}, or one whose id that list does not name, becomes a spot
  *        with {@code gated: true} and no star: it stays in the list (the Map names it) but is in
  *        neither half of any count. Null leaves every spot exactly as it was.
  * @returns {Array} spot descriptors, ordered by {@link compareSpots}
  */
-export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null, allowedIds = null) {
+export function buildWindowSpots(eventSummary, reachById, allowedIds = null) {
   const regioned = (eventSummary?.regions || []).flatMap(
     (region) => (region.slots || []).map((slot) => ({ slot, regionName: region.regionName })),
   );
@@ -302,7 +298,7 @@ export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null,
         // stripped and never derived here. Null when the slot has no weather.
         sky: slot.sky ?? null,
       };
-      addReach(spot, reach, farOverMinutes);
+      addReach(spot, reach);
       addTide(spot, fact);
       return spot;
     })

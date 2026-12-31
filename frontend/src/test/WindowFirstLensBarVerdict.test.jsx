@@ -116,8 +116,8 @@ describe('WindowFirstLensBar — the verdict line', () => {
   it('does not throw when pressed with no handler wired', () => {
     render(<WindowFirstLensBar
       lens={{
-        tier: { id: '45', label: '45 min' }, tierId: '45', defaultTier: { label: '45 min' }, defaultTierId: '45',
-        weekend: false, overridden: false, locked: false, selectTier: vi.fn(), resetToDefault: vi.fn(),
+        tier: { id: '45', label: '45 min' }, tierId: '45', defaultTier: { id: 'any', limitMinutes: null, label: 'Any' }, defaultTierId: 'any',
+        overridden: true, locked: false, selectTier: vi.fn(), resetToDefault: vi.fn(),
       }}
       ratingLens={{ floor: { id: 'any', label: 'Any' }, floorId: 'any', selectFloor: vi.fn() }}
       spotCount={0}

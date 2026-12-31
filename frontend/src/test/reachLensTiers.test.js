@@ -30,8 +30,4 @@ describe('REACH_TIERS', () => {
     expect(reach.REACH_TIERS[1].shortLabel).toBe('1h30');
   });
 
-  it('defaults a weekday to the tightest tier and a weekend to the third', () => {
-    expect(reach.WEEKDAY_TIER_ID).toBe('45');
-    expect(reach.WEEKEND_TIER_ID).toBe('150');
-  });
 });

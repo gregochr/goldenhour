@@ -47,10 +47,10 @@ const tabStops = () => [...bar().querySelectorAll('button:not([disabled])')]
   .map((el) => el.getAttribute('aria-label') ?? el.textContent.replace(/\s+/g, ' ').trim());
 const status = () => screen.getByTestId('window-first-lens-verdict-status').textContent;
 
-/** Chooses "Any" on the drive control, which is what puts the override's two marks on the bar. */
+/** Chooses 45 minutes on the drive control, which is what puts the override's two marks on the bar. */
 const override = (isPhone) => {
   if (isPhone) fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
-  fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
+  fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: '45 min' }));
 };
 
 const C = 'window-first-lens-controls';
@@ -73,14 +73,14 @@ const MIXES = [
     drawn: [C, RULE, R, Q],
     stops: [...TIERS, ...FLOORS, GUIDE],
     overridden: [C, TEMP, RESET, RULE, R, Q],
-    overriddenStops: [...TIERS, 'Back to 45 min', ...FLOORS, GUIDE],
+    overriddenStops: [...TIERS, 'Back to Any', ...FLOORS, GUIDE],
   },
   {
     isPhone: false, locked: false, verdict: VERDICT,
     drawn: [C, RULE, R, OUT, Q],
     stops: [...TIERS, ...FLOORS, ACT, GUIDE],
     overridden: [C, TEMP, RESET, RULE, R, OUT, Q],
-    overriddenStops: [...TIERS, 'Back to 45 min', ...FLOORS, ACT, GUIDE],
+    overriddenStops: [...TIERS, 'Back to Any', ...FLOORS, ACT, GUIDE],
   },
   {
     isPhone: false, locked: true, verdict: null,
@@ -95,16 +95,16 @@ const MIXES = [
   {
     isPhone: true, locked: false, verdict: null,
     drawn: [C, RULE, R],
-    stops: ['Drive 45 min', 'Any', GUIDE],
+    stops: ['Drive Any', 'Any', GUIDE],
     overridden: [C, RULE, R, TEMP, RESET],
-    overriddenStops: ['Drive Any', 'Any', GUIDE, 'Back to 45 min'],
+    overriddenStops: ['Drive 45 min', 'Any', GUIDE, 'Back to Any'],
   },
   {
     isPhone: true, locked: false, verdict: VERDICT,
     drawn: [C, RULE, R, OUT],
-    stops: ['Drive 45 min', 'Any', GUIDE, ACT],
+    stops: ['Drive Any', 'Any', GUIDE, ACT],
     overridden: [C, RULE, R, TEMP, RESET, OUT],
-    overriddenStops: ['Drive Any', 'Any', GUIDE, 'Back to 45 min', ACT],
+    overriddenStops: ['Drive 45 min', 'Any', GUIDE, 'Back to Any', ACT],
   },
   {
     isPhone: true, locked: true, verdict: null,
@@ -163,11 +163,11 @@ describe('WindowFirstLensBar — what survives a change', () => {
   it('keeps focus on a pressed tier while the marks appear beside it', () => {
     viewport(false);
     render(<Bar />);
-    const any = within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' });
-    any.focus();
-    fireEvent.click(any);
+    const chip = within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: '45 min' });
+    chip.focus();
+    fireEvent.click(chip);
     expect(screen.getByTestId(TEMP)).toBeInTheDocument();
-    expect(any).toHaveFocus();
+    expect(chip).toHaveFocus();
   });
 
   it('keeps focus on the readout, and the same status node, across a resize either way', () => {

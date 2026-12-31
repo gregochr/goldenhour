@@ -318,10 +318,13 @@ const renderProviderWithLocations = (locations) => render(
   <WindowFirstBriefingProvider locations={locations}><Consumer /></WindowFirstBriefingProvider>,
 );
 
-/** Mounts with one spot 66 minutes out, past the Tuesday's 45-minute default, and lets the fetches land. */
-async function renderWithFarSpot() {
+/** Stores a tier chosen on the given day, as a reader's click would have. */
+const chooseTier = (reach, reachDay = TODAY) => localStorage.setItem(PLAN_REACH_KEY, JSON.stringify({ reach, reachDay }));
+
+/** Mounts with one spot the given drive out, and lets the fetches land. */
+async function renderWithSpotAt(driveMinutes = 91) {
   getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
-  getReach.mockResolvedValue([{ locationId: 7, driveMinutes: 66, distanceMiles: 47 }]);
+  getReach.mockResolvedValue([{ locationId: 7, driveMinutes, distanceMiles: 47 }]);
   renderProvider();
   await act(async () => {});
 }
@@ -934,24 +937,42 @@ describe('WindowFirstBriefingProvider', () => {
       expect(screen.getByTestId('spot-reach')).toHaveTextContent('41/19');
     });
 
-    it('gates a spot beyond the day-derived tier, and marks nothing that survives it', async () => {
-      // The frozen clock is a Tuesday, so the default is 45 min. This is the gate running for
-      // real, end to end: the lens the provider derives reaching the cards it builds.
-      await renderWithFarSpot();
+    it('starts at Any: a long drive stays on screen, marked far', async () => {
+      await renderWithSpotAt(91);
+      expect(screen.getByTestId('lens-tier')).toHaveTextContent('any');
+      expect(screen.getByTestId('spots')).toHaveTextContent('Bamburgh');
+      expect(screen.getByTestId('spot-far')).toHaveTextContent('true');
+    });
+
+    it('does not mark a drive of exactly 90 minutes far', async () => {
+      await renderWithSpotAt(90);
+      expect(screen.getByTestId('spot-far')).toHaveTextContent('false');
+    });
+
+    it('starts at Any at the weekend too', async () => {
+      vi.setSystemTime(new Date('2026-08-08T11:00:00Z'));
+      await renderWithSpotAt(91);
+      expect(screen.getByTestId('lens-tier')).toHaveTextContent('any');
+      expect(screen.getByTestId('lens-default')).toHaveTextContent('any');
+    });
+
+    it('gates a spot beyond the tier chosen today, and keeps the same far rule', async () => {
+      chooseTier('45');
+      await renderWithSpotAt(91);
       expect(screen.getByTestId('lens-tier')).toHaveTextContent('45');
       expect(screen.getByTestId('spots')).toHaveTextContent('none');
       expect(screen.getByTestId('reach-total')).toHaveTextContent('1');
-    });
-
-    it('marks a spot the widened lens let through as beyond today\'s reach', async () => {
-      // The pairing that makes the `far` mark meaningful: at the default nothing past it is on
-      // screen, so the tint appears exactly when the user has widened to see it.
-      await renderWithFarSpot();
 
       fireEvent.click(within(screen.getByRole('group', { name: 'Drive from home' })).getByRole('button', { name: 'Any' }));
 
-      expect(screen.getByTestId('spots')).toHaveTextContent('Bamburgh');
       expect(screen.getByTestId('spot-far')).toHaveTextContent('true');
+    });
+
+    it('ignores a tier chosen yesterday', async () => {
+      chooseTier('45', '2026-08-03');
+      await renderWithSpotAt(91);
+      expect(screen.getByTestId('lens-tier')).toHaveTextContent('any');
+      expect(screen.getByTestId('spots')).toHaveTextContent('Bamburgh');
     });
 
     it('pins a LITE user to Any, so the greyed control withholds no spot', async () => {
@@ -959,7 +980,8 @@ describe('WindowFirstBriefingProvider', () => {
       // half that is only observable from the provider — `role` enters the arm here and nowhere
       // below it.
       auth.role = 'LITE_USER';
-      await renderWithFarSpot();
+      chooseTier('45');
+      await renderWithSpotAt();
       expect(screen.getByTestId('lens-locked')).toHaveTextContent('true');
       expect(screen.getByTestId('lens-tier')).toHaveTextContent('any');
       expect(screen.getByTestId('spots')).toHaveTextContent('Bamburgh');
@@ -973,7 +995,7 @@ describe('WindowFirstBriefingProvider', () => {
 
       await act(async () => {});
       expect(screen.getByTestId('lens-locked')).toHaveTextContent('false');
-      expect(screen.getByTestId('lens-tier')).toHaveTextContent('45');
+      expect(screen.getByTestId('lens-tier')).toHaveTextContent('any');
     });
 
     it('does not refetch on an ordinary re-render', async () => {
@@ -1498,44 +1520,30 @@ describe('WindowFirstBriefingProvider', () => {
       expect(screen.getByTestId('origin-drive')).toHaveTextContent('none');
     });
 
-    describe('the reach default moves with it, and nothing is persisted', () => {
-      it('drops the DEFAULT to the away tier, not the selection', async () => {
-        await withScores();
-        expect(screen.getByTestId('lens-default')).toHaveTextContent('45');
-        expect(screen.getByTestId('lens-tier')).toHaveTextContent('45');
-
-        fireEvent.click(screen.getByTestId('go-lakes'));
-
-        expect(screen.getByTestId('lens-default')).toHaveTextContent('90');
-        expect(screen.getByTestId('lens-tier')).toHaveTextContent('90');
-      });
-
-      it('restores the DAY\'s default on the way home', async () => {
+    describe('the drive filter does not move with it', () => {
+      it('stays at Any, and writes nothing', async () => {
         await withScores();
         fireEvent.click(screen.getByTestId('go-lakes'));
-        expect(screen.getByTestId('lens-tier')).toHaveTextContent('90');
 
-        fireEvent.click(screen.getByTestId('go-home'));
-
-        expect(screen.getByTestId('lens-default')).toHaveTextContent('45');
-        expect(screen.getByTestId('lens-tier')).toHaveTextContent('45');
-      });
-
-      it('⚠️ writes NOTHING to storage, so a reload cannot land at home behind an away lens', async () => {
-        // The origin is in memory and a reload returns it home. A persisted 90 would outlive it: the
-        // reader would land at home behind a 1h 30 gate they never chose, with a "today only" pill
-        // marking a choice they never made.
-        await withScores();
-        fireEvent.click(screen.getByTestId('go-lakes'));
-        expect(localStorage.getItem(PLAN_REACH_KEY)).toBeNull();
-
-        fireEvent.click(screen.getByTestId('go-home'));
+        expect(screen.getByTestId('lens-default')).toHaveTextContent('any');
+        expect(screen.getByTestId('lens-tier')).toHaveTextContent('any');
         expect(localStorage.getItem(PLAN_REACH_KEY)).toBeNull();
       });
 
-      it('⚠️ keeps a tier the reader chose themselves across the move', async () => {
-        // An explicit choice outranks a default. The move changes the FRAME; it does not reach over
-        // and move a control the reader has already set.
+      it.each([[91, 'true'], [90, 'false']])('marks a %i-minute drive from the away base far: %s', async (minutes, far) => {
+        // The home drive is 41 minutes, so only the base-measured figure can produce a far mark.
+        fetchRegions.mockResolvedValue([PAYLOAD_REGION]);
+        await withScores({ 1: { 7: minutes } });
+        await waitFor(() => expect(screen.getByTestId('spot-reach')).toHaveTextContent('41/19'));
+
+        fireEvent.click(screen.getByTestId('go-payload-region'));
+
+        expect(screen.getByTestId('spot-reach')).toHaveTextContent(`${minutes}/null`);
+        expect(screen.getByTestId('spot-far')).toHaveTextContent(far);
+        expect(screen.getByTestId('lens-tier')).toHaveTextContent('any');
+      });
+
+      it('keeps a tier the reader chose themselves across the move', async () => {
         await withScores();
         const tier150 = screen.getAllByTestId('window-first-lens-tiers-option')
           .find((b) => b.dataset.option === '150');
@@ -1545,7 +1553,7 @@ describe('WindowFirstBriefingProvider', () => {
         fireEvent.click(screen.getByTestId('go-lakes'));
 
         expect(screen.getByTestId('lens-tier')).toHaveTextContent('150');
-        expect(screen.getByTestId('lens-default')).toHaveTextContent('90');
+        expect(screen.getByTestId('lens-default')).toHaveTextContent('any');
       });
     });
   });

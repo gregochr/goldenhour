@@ -6,7 +6,7 @@ import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { buildPaneItems } from '../utils/windowFirstAway.js';
 import { pressMenuRow } from './shellMapDoor.js';
 import {
-  BAMBURGH_HEAT_SPOT, duskCard, ratingLensFixture, reachLensFixture, stripDescriptor,
+  BAMBURGH_HEAT_SPOT, duskCard, ratingLensFixture, reachLensFixture, stripDescriptor, FORTY_FIVE_TIER,
 } from './shellContextFixtures.js';
 
 describe('WindowFirstShell', () => {
@@ -144,7 +144,7 @@ function dimmedAncestorOf(el) {
 }
 
 /** The frozen lenses (the hooks' own files exercise them). */
-const LENS = reachLensFixture();
+const LENS = reachLensFixture(FORTY_FIVE_TIER);
 const RATING_LENS = ratingLensFixture();
 
 describe('WindowFirstShell — the strip it hosts', () => {

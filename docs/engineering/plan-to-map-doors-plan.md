@@ -198,6 +198,7 @@ was written 2026-09-04 and code moves.
    **loosens** it to 1★+. §5 records the rule (carry it as 1★+, name only the narrowings, `clear`
    restores the map's own default). Found by the Codex review of the plan PR (#758), which caught the
    plan referring to a map value that does not exist.
+   *Superseded 2026-12-30 (owner): the drive filter starts at Any every day, being away does not narrow it, and the far mark is fixed at 90 minutes from the active origin (`reference/architecture-decisions.md`).*
 
 7. **Region focus is a home-origin concept on the Plan tab.** `WindowFirstShell.jsx:857`
    `selectedRegion: origin ? null : focusedRegion` and `singleRegionScope: Boolean(origin)` — away, the
@@ -551,6 +552,7 @@ Numbered so a phase log can cite them. Each phase appends; D6 reconciles.
    Any state and the Plan's Any admits only rated spots, so the two are equivalent — §1 #6), which
    loosens a map whose persisted floor is 3★; the crumb names only narrowings, and `clear` restores
    the map's own default (§5 rule 2).
+   *Superseded 2026-12-30 (owner): the drive filter starts at Any every day, being away does not narrow it, and the far mark is fixed at 90 minutes from the active origin (`reference/architecture-decisions.md`).*
 7. **Door 2 is a re-pointing, not a wiring** (§1 #3). The overlay loses the sheet footer as an entry
    point and keeps every other one; that is a step towards O-6, not its completion.
 8. **Door 3 would have been a sibling grid item, not a control nested inside the card button**

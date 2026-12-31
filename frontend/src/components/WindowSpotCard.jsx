@@ -184,7 +184,7 @@ export default function WindowSpotCard({
           and 7.03:1 for the words, 13.98 and 6.74 on the lead card's gold wash.
 
           The line takes no `far` tint, unlike the reach line above it. That mark says a DRIVE is
-          beyond today's default tier, and `index.css` justifies it as sitting on "the very line
+          a long one (`isFarSpot`), and `index.css` justifies it as sitting on "the very line
           that is tinted" — the line printing the drive figure. A second tinted line about the same
           drive would double the accent without adding a fact. */}
       {leave && (

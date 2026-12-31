@@ -9,6 +9,7 @@ import { PLAN_REACH_KEY } from '../utils/reachLens.js';
 const MONDAY = '2026-08-03';
 const TUESDAY = '2026-08-04';
 const SATURDAY = '2026-08-08';
+const SUNDAY = '2026-08-09';
 
 /**
  * The hook rendered through the one component that consumes its value.
@@ -62,19 +63,28 @@ const stored = () => JSON.parse(localStorage.getItem(PLAN_REACH_KEY) || 'null');
 describe('useReachLens — the default', () => {
   beforeEach(() => localStorage.clear());
 
-  it('takes the weekday tier on a weekday and the weekend tier at the weekend', () => {
-    const { unmount } = render(<Lens todayStr={TUESDAY} />);
-    expect(pressed()).toEqual(['45 min']);
-    unmount();
+  it.each([['a weekday', TUESDAY], ['a Saturday', SATURDAY], ['a Sunday', SUNDAY]])(
+    'is Any on %s, with no pill and no reset', (_, day) => {
+      render(<Lens todayStr={day} />);
+      expect(pressed()).toEqual(['Any']);
+      expect(screen.queryByText('today only')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+    },
+  );
 
-    render(<Lens todayStr={SATURDAY} />);
-    expect(pressed()).toEqual(['2h 30min']);
+  it('shows the pill and a "Back to Any" reset once narrowed, and clears both on reset', () => {
+    render(<Lens todayStr={TUESDAY} />);
+    fireEvent.click(screen.getByRole('button', { name: '45 min' }));
+    expect(screen.getByText('today only')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Any' }));
+
+    expect(pressed()).toEqual(['Any']);
+    expect(screen.queryByText('today only')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to Any' })).toBeNull();
   });
 
   it('stores nothing until the user chooses', () => {
-    // The default "needs no storage, no column and no owner" (plan §2.5). Writing it on mount
-    // would make every user's first page load a write, and would make the day roll a no-op
-    // because the stamp would already be today's.
     render(<Lens todayStr={TUESDAY} />);
     expect(stored()).toBeNull();
   });
@@ -96,11 +106,10 @@ describe('useReachLens — persistence', () => {
   });
 
   it('ignores a choice made yesterday, which is the whole expiry policy', () => {
-    // Plan §5: "Day-derived default; reach expires at the day roll." A Saturday's "2h 30min" that
-    // survived into Monday morning would quietly widen every weekday page thereafter.
+    // A choice that survived the day roll would quietly narrow every page thereafter.
     localStorage.setItem(PLAN_REACH_KEY, JSON.stringify({ reach: '150', reachDay: MONDAY }));
     render(<Lens todayStr={TUESDAY} />);
-    expect(pressed()).toEqual(['45 min']);
+    expect(pressed()).toEqual(['Any']);
   });
 
   it('leaves the expired entry alone rather than rewriting it as today\'s', () => {
@@ -109,26 +118,15 @@ describe('useReachLens — persistence', () => {
     expect(stored()).toEqual({ reach: '150', reachDay: MONDAY });
   });
 
-  it('falls back to the new day\'s default when the date rolls under an open browser', () => {
-    // No effect and no timer does this — the choice is held WITH its day and the active tier is
-    // derived, so a stamp that stops matching simply stops applying. The provider re-renders on
-    // its ten-minute poll, which is what supplies the new date.
+  it('returns to Any when the date rolls under an open browser', () => {
+    // No effect and no timer does this: the choice is held with its day and the active tier is derived.
     const { rerender } = render(<Lens todayStr={MONDAY} />);
-    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
-    expect(pressed()).toEqual(['Any']);
+    fireEvent.click(screen.getByRole('button', { name: '45 min' }));
+    expect(pressed()).toEqual(['45 min']);
 
     rerender(<Lens todayStr={TUESDAY} />);
-    expect(pressed()).toEqual(['45 min']);
-  });
-
-  it('re-derives the default itself across a day roll into the weekend', () => {
-    // Both halves move at midnight — the stored choice expires and the default changes — and only
-    // deriving both from the same `todayStr` keeps them in step.
-    const { rerender } = render(<Lens todayStr={TUESDAY} />);
-    expect(pressed()).toEqual(['45 min']);
-
-    rerender(<Lens todayStr={SATURDAY} />);
-    expect(pressed()).toEqual(['2h 30min']);
+    expect(pressed()).toEqual(['Any']);
+    expect(screen.queryByText('today only')).toBeNull();
   });
 
   it('refuses a write while locked, whatever route reaches it', () => {
@@ -157,7 +155,7 @@ describe('useReachLens — persistence', () => {
     render(<Direct todayStr={TUESDAY} />);
     fireEvent.click(screen.getByText('bogus'));
 
-    expect(screen.getByTestId('tier')).toHaveTextContent('45');
+    expect(screen.getByTestId('tier')).toHaveTextContent('any');
     expect(stored()).toBeNull();
   });
 
@@ -169,12 +167,12 @@ describe('useReachLens — persistence', () => {
     expect(stored()).toEqual({ reach: '150', reachDay: TUESDAY });
   });
 
-  it('persists a reset, so the default cannot be undone by a stale entry', () => {
+  it('persists a reset, so a stale narrowed entry cannot come back on reload', () => {
     render(<Lens todayStr={TUESDAY} />);
-    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back to 45 min' }));
+    fireEvent.click(screen.getByRole('button', { name: '45 min' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Any' }));
 
-    expect(pressed()).toEqual(['45 min']);
-    expect(stored()).toEqual({ reach: '45', reachDay: TUESDAY });
+    expect(pressed()).toEqual(['Any']);
+    expect(stored()).toEqual({ reach: 'any', reachDay: TUESDAY });
   });
 });

@@ -74,10 +74,9 @@ const ctx = (heatStripCards, generatedAt = `${TODAY}T12:00:00`) => ({
   reachLens: {
     tier: { id: '60', label: '1h', limitMinutes: 60 },
     tierId: '60',
-    defaultTier: { id: '60', label: '1h', limitMinutes: 60 },
-    defaultTierId: '60',
-    weekend: false,
-    overridden: false,
+    defaultTier: { id: 'any', label: 'Any', limitMinutes: null },
+    defaultTierId: 'any',
+    overridden: true,
     locked: false,
     selectTier: vi.fn(),
     resetToDefault: vi.fn(),

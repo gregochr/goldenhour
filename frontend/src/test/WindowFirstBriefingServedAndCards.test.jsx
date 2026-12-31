@@ -235,6 +235,7 @@ describe('when the published fields are rebuilt', () => {
   it('rebuilds only the cards and what folds them on a tier tap, and the fold carries the new cards', async () => {
     answers.briefing = twoPlaces();
     await mount();
+    await settle(() => last().reachLens.selectTier('45'));
     const before = last();
     expect(spotNames()).toEqual(['Bamburgh']);
     await settle(() => last().reachLens.selectTier('150'));
