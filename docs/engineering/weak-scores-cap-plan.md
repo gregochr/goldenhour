@@ -1,6 +1,6 @@
 # Plan: a sky with two Weak scores is not Worth it
 
-**Status: DRAFT v2, 2026-12-31, after two reviews (§8). Nothing built. Waiting on the phase 0 numbers and the owner's decisions in §7.**
+**Status: DRAFT v3, 2026-12-31, ON HOLD. Phase 0 was run (§9): line 3 of the rule applies, too early. Nothing built.**
 Phase 0 is read-only: `weak-scores-cap.sql`, run on production by the owner.
 
 ## 1. The problem, as seen
@@ -11,7 +11,7 @@ light should reach the cloud, but the upwind cloud bank at 100% could drift back
 
 Weak is under 55 out of 100 on both scales. The owner did not believe the word.
 
-**Likely cause, from `PromptBuilder.SYSTEM_PROMPT` (not yet checked against the production row; query 0 does that):**
+**Likely cause as first drafted (the first bullet proved wrong, see §9), from `PromptBuilder.SYSTEM_PROMPT` (not yet checked against the production row; query 0 does that):**
 - Solar low cloud under 20% with thick mid cloud is "RATE 4 (not 3, not 5)", and muted colour "do[es] NOT drop it to 3".
   18% is just inside.
 - An upwind bank with no `[BUILDING]` trend moves only the scores. Forecast to clear by the event, it costs `fiery_sky` up
@@ -155,4 +155,33 @@ own table) and invented rows, including a stand-down and a retraction. It has no
 
 **Separate defect to check:** `forecast_evaluation.inversion_score` may never be stored for batch rows. The PENDING row is
 saved with an all-null inversion, which Hibernate reloads as null, and `scoreEvaluationRow` fills it only when it is not
-null. Read from the code, not confirmed: `SELECT count(inversion_score) FROM forecast_evaluation WHERE target_date > now() - interval '30 days';`
+null. Confirmed on production, 2026-12-31: 0 of 23,010 sky-scored rows in 30 days carry one.
+
+## 9. Phase 0 result, 2026-12-31 (owner-run on production)
+
+**Decision: line 3, too early.** Haiku 5.5 (thinking) has weak 4s on one past date only (24 Dec, 22 slots), so one shared
+date against sound 4s; the rule needs 10. No weak 4 has a "How was it?" rating on either model.
+
+| | Haiku 5.5 (thinking) | Sonnet 5.5 (support only) |
+|---|---|---|
+| Worth it skies with both Weak | 22 of 226 (9.7%) | 52 of 544 (9.6%) |
+| Dates | 1 | 4 |
+| Observed low cloud, weak 4s minus sound 4s | −1.9 (1 date) | **+15.0**, spread 16.1 (4 dates) |
+| Observed low cloud, weak 4s minus 3s | −2.1 | +9.2 |
+
+- Sonnet's figure leans towards the cap but is four dates with a spread as large as the difference, and even there the
+  weak 4s averaged 31% observed low cloud, which is not a blocked horizon.
+- The effect would be small: 2 of 18 region windows lose some Worth it skies and none loses all.
+- At about one date a week, ten dates will take a couple of months, not two weeks. Ratings could settle it sooner.
+- The headlines already hedge ("timing is the risk", "soft", "muted") and would read acceptably under "Maybe".
+
+**Little Langdale Tarn (row 252406, run of 31 Dec 05:14 UTC): 4★, Red Sky 45, Golden Hour 50.** What §1 got wrong: mid cloud
+at the horizon was 65%, so the thick-mid "RATE 4" rule (over 80%) did not apply. The upwind bank was 100% now and 0% at the
+event, the "clears" case, which costs Red Sky 15-25 points and leaves the star alone. Two other things in the message:
+
+- **`[CLEARING]` was wrong for this morning.** Low cloud at the horizon ran 59, 0, 3, 18: it cleared three hours early and
+  was coming back. `SolarCloudTrend.isClearing()` compares only the first and last hours, so it printed "low blocker
+  dropping into the event", and the system prompt tells Claude that label means the picture "is trustworthy". It ignores
+  the hours between, and no test covers a rebound. How often this happens, and whether it moves the star, is not measured.
+- **Low cloud was 64% at 226 km**, which no rule uses when the 113 km horizon is clear. That question was closed on
+  2026-11-28 (`far-shut-canvas-plan.md`) and is not reopened here.
