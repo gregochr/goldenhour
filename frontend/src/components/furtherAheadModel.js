@@ -1,4 +1,3 @@
-import { chipCounts, chipCountsOf } from '../utils/comingUpFeed.js';
 import { unlistedWatches, watchedKeysFor } from '../utils/watchedDates.js';
 import { entrySubject, outsideLineText } from '../utils/comingUpOutside.js';
 import { warningDoorWindow } from '../utils/warningLens.js';
@@ -77,18 +76,6 @@ export function watchedIdsOf(listedEntries, watchedKeysOf) {
 }
 
 /**
- * Whether entries were taken out of the served list. With nothing taken out the listed array is the served one, and the
- * chips read the served counts as they always did.
- *
- * @param {?object} events the reconciled feed
- * @param {Array} listedEntries the listed entries
- * @returns {boolean} true when the listed array is shorter than the served one
- */
-export function trimmedAnyOf(events, listedEntries) {
-  return Array.isArray(events?.entries) && listedEntries.length !== events.entries.length;
-}
-
-/**
  * The served counts, or zeros when the payload carries none.
  *
  * @param {?object} events the reconciled feed
@@ -106,18 +93,6 @@ export function countsOf(events) {
  */
 export function totalEntriesOf(listedEntries) {
   return listedEntries?.length ?? 0;
-}
-
-/**
- * The chips, counted from the list the section draws when entries were taken out, else from the served counts.
- *
- * @param {boolean} trimmedAny whether entries were taken out
- * @param {Array} listedEntries the listed entries
- * @param {object} counts the served counts
- * @returns {Array<{id: string, label: string, count: number}>} every chip
- */
-export function chipsOf(trimmedAny, listedEntries, counts) {
-  return trimmedAny ? chipCountsOf(listedEntries) : chipCounts(counts);
 }
 
 /**

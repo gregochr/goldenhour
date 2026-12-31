@@ -25,11 +25,13 @@ const UserSettingsModal = lazy(loadSettingsModal);
  * @param {function} props.onDriveTimesRefreshed reloads the forecasts after a drive-time refresh
  * @param {function} props.onSignOut ends the session (account deletion goes through the same sign-out)
  * @param {function} props.onSubRegionsSaved reports a successful sub-region save
+ * @param {object} [props.interests] what the reader shoots, as the page holds it
+ * @param {function} [props.onChooseInterests] saves a new pair
  * @returns {React.ReactElement} the boundary around the lazy dialog
  */
 export default function SettingsDialogHost({
   focusField, restoreFocusFallback, onClose, startSettingsRead, onHomeSaved, onDriveTimesRecalculated,
-  onDriveTimesRefreshed, onSignOut, onSubRegionsSaved,
+  onDriveTimesRefreshed, onSignOut, onSubRegionsSaved, interests, onChooseInterests,
 }) {
   return (
     <ChunkErrorBoundary
@@ -55,6 +57,8 @@ export default function SettingsDialogHost({
       // Account deletion (the dialog's danger zone) ends the session through the same sign-out.
       onSignOut={onSignOut}
       onSubRegionsSaved={onSubRegionsSaved}
+      interests={interests}
+      onChooseInterests={onChooseInterests}
     />
     </Suspense>
     </ChunkErrorBoundary>
@@ -71,4 +75,9 @@ SettingsDialogHost.propTypes = {
   onDriveTimesRefreshed: PropTypes.func.isRequired,
   onSignOut: PropTypes.func.isRequired,
   onSubRegionsSaved: PropTypes.func.isRequired,
+  interests: PropTypes.shape({
+    nightSkyEvents: PropTypes.bool.isRequired,
+    darkSkyNights: PropTypes.bool.isRequired,
+  }),
+  onChooseInterests: PropTypes.func,
 };

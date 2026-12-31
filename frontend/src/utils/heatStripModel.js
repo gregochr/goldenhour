@@ -101,9 +101,8 @@ export function glanceLanesFor({
 /**
  * The reader's watched dates that have reached the forecast (screen-spec.md D2). Each is its day's lane here: a topic
  * lane that already carries the entry's jump that day is DECORATED with the mark and the plan (a topic or warning lane
- * is never removed, the two-question rule), otherwise a watched lane of its own is added in that day's column. Either
- * way the entry is reported, so Further ahead does not list it a second time, except a run (the NEVER_GRADUATES
- * types), which stays listed there as well.
+ * is never removed, the two-question rule), otherwise a watched lane of its own is added in that day's column. The
+ * entry keeps its marked row in Further ahead as well.
  *
  * @param {object} inputs
  * @param {{status: string, dates: Array<object>}} inputs.favourites the favourites context value
@@ -114,30 +113,28 @@ export function glanceLanesFor({
  * @param {{days: Array<object>}} inputs.matrix the window matrix
  * @param {Array<object>} inputs.glanceLanes the topic lanes
  * @param {?Function} inputs.onOpenWatched the watched-lane handler; a window lane is tappable only with one
- * @returns {{decorations: Map<string, object>, added: Array<object>, entryIds: Array<string>}} the marks on topic
- *          lanes (by lane key), the lanes of their own, and the almanac entries the lanes here carry
+ * @returns {{decorations: Map<string, object>, added: Array<object>}} the marks on topic lanes (by lane key) and the
+ *          lanes of their own
  */
 export function watchedPlacement({
   favourites, comingUpEntries, cards, hotTopics, todayStr, matrix, glanceLanes, onOpenWatched,
 }) {
   const decorations = new Map();
   const added = [];
-  if (favourites.status !== 'ready') return { decorations, added, entryIds: [] };
+  if (favourites.status !== 'ready') return { decorations, added };
   const columnOf = new Map(matrix.days.map((day, index) => [day.date, index + 1]));
-  const entryIds = [];
   const args = {
     dates: favourites.dates, entries: comingUpEntries, windows: cards, hotTopics, todayStr,
   };
   buildWatchedLanes(args).forEach((lane) => {
     const column = columnOf.get(lane.date);
     if (column === undefined) {
-      // The plan's day has no column here: the topic lane that graduates the entry still wears the mark (no plan), so
-      // the date still shows; an entry no lane carries is not graduated and stays listed in Further ahead.
+      // The plan's day has no column here: a topic lane that carries the entry still wears the mark (no plan), so the
+      // date still shows.
       glanceLanes.filter((topic) => topic.jump?.entryId === lane.entryId && !decorations.has(topic.key))
         .forEach((topic) => decorations.set(topic.key, { date: null, plan: null, window: null, bestSpot: null }));
       return;
     }
-    entryIds.push(lane.entryId);
     const host = glanceLanes.find((topic) => topic.jump?.entryId === lane.entryId && topic.dates.includes(lane.date));
     if (host) {
       decorations.set(host.key, {
@@ -150,13 +147,12 @@ export function watchedPlacement({
       tappable: lane.kind === 'window' && typeof onOpenWatched === 'function',
     });
   });
-  // A watched entry with no plan window that a topic lane carries still shows: the mark on that lane, no plan, so the date
-  // still shows (an entry no lane carries stays listed in Further ahead).
+  // A watched entry with no plan window that a topic lane carries still shows: the mark on that lane, no plan.
   watchedWithoutPlan(args).forEach(({ entryId }) => {
     glanceLanes.filter((topic) => topic.jump?.entryId === entryId && !decorations.has(topic.key))
       .forEach((topic) => decorations.set(topic.key, { date: null, plan: null, window: null, bestSpot: null }));
   });
-  return { decorations, added, entryIds };
+  return { decorations, added };
 }
 
 /**
@@ -186,22 +182,32 @@ export function cardWarningsFor(servedWarnings, cards) {
   return new Map(cards.map((card) => [card.key, warningsForCard(servedWarnings, card)]));
 }
 
+/** Whether a warning is drawn under the day's cards: Yellow only, so an unknown level errs towards prominence. */
+function sitsBelow(warning) {
+  return String(warning.level).toUpperCase() === 'YELLOW';
+}
+
 /**
- * The warning lanes of the matrix, each marked tappable only when the strip can open its first window.
+ * The warning lanes of the matrix in their two places (yellow-warnings-below-cards-plan.md): {@code below} holds the
+ * Yellow ones, drawn under the day's cards; {@code above} everything else. Each group is built on its own, so its rows
+ * are packed without the other's. A lane is marked tappable only when the strip can open its first window.
  *
  * @param {{days: Array<object>}} matrix the window matrix
  * @param {Map<string, Array<object>>} cardWarnings {@link cardWarningsFor}'s answer
  * @param {?Function} onOpenLaneOnMap the window-route handler, when the strip has one
  * @param {*} openableKeys the windows a lane can open: a Set, or anything else for "all of them"
- * @returns {Array<object>} the lanes
+ * @returns {{above: Array<object>, below: Array<object>}} the lanes of each group
  */
 export function warningLanesFor(matrix, cardWarnings, onOpenLaneOnMap, openableKeys) {
-  return buildWarningLanes(matrix.days, (card) => cardWarnings.get(card.key) ?? [])
+  const build = (keep) => buildWarningLanes(
+    matrix.days, (card) => (cardWarnings.get(card.key) ?? []).filter((warning) => keep(warning)),
+  )
     .map((lane) => ({
       ...lane,
       tappable: typeof onOpenLaneOnMap === 'function'
         && (openableKeys instanceof Set ? openableKeys.has(lane.firstCardKey) : true),
     }));
+  return { above: build((warning) => !sitsBelow(warning)), below: build(sitsBelow) };
 }
 
 /**
@@ -210,35 +216,18 @@ export function warningLanesFor(matrix, cardWarnings, onOpenLaneOnMap, openableK
  * counted in the folded line on a phone, and stays in the shared lanes grid on desktop); a null rating never folds.
  *
  * @param {{days: Array<object>}} matrix the window matrix
- * @param {Array<object>} warningLanes the warning lanes
+ * @param {{above: Array<object>, below: Array<object>}} warningLanes {@link warningLanesFor}'s answer
  * @param {{added: Array<object>}} watched {@link watchedPlacement}'s answer
  * @param {Array<object>} topicLanes the (decorated) topic lanes
  * @returns {Set<string>} the quiet dates
  */
 export function quietDatesOf(matrix, warningLanes, watched, topicLanes) {
+  const warned = [...warningLanes.above, ...warningLanes.below];
   return new Set(matrix.days
     .filter((day) => isQuietDay(day, {
-      warningLanes, watchedLanes: watched.added, topicLanes,
+      warningLanes: warned, watchedLanes: watched.added, topicLanes,
     }))
     .map((day) => day.date));
-}
-
-/**
- * The almanac entries the lanes carry the jump of (one-screen-plan.md D5), as one sorted key, so a re-render that draws
- * the same lanes reports nothing new upstream. Further ahead drops these, except runs (the NEVER_GRADUATES types),
- * which stay listed: otherwise a date shows once, here as a lane, or there as an entry. Only lanes that are DRAWN carry an entry: the strip withdraws entirely with no cards or no
- * spots, and then nothing shows the entry, so Further ahead must keep listing it.
- *
- * @param {boolean} lanesDrawn whether the strip draws at all
- * @param {Array<object>} glanceLanes the topic lanes
- * @param {{entryIds: Array<string>}} watched {@link watchedPlacement}'s answer
- * @returns {string} the entry ids, de-duplicated, sorted and newline-joined; empty when none
- */
-export function laneEntryKeyOf(lanesDrawn, glanceLanes, watched) {
-  if (!lanesDrawn) return '';
-  return [...new Set([
-    ...glanceLanes.filter((lane) => lane.jump).map((lane) => lane.jump.entryId), ...watched.entryIds,
-  ])].sort((a, b) => a.localeCompare(b)).join('\n');
 }
 
 /**
@@ -400,10 +389,9 @@ export function quietBodyId(foldBase, date, slot = null) {
 /**
  * What the lanes' presses do, as closures over the handlers the strip was given.
  *
- * <p>{@code laneRoute} is where a lane's press goes: the Map door, else this strip's own window, else nowhere. Nothing
- * opens Coming up any more (the tab folded into Further ahead, and a lane's entry is, by the graduation rule, not listed
- * there unless it is a run), so a lane with neither route is plain text and its spoken name says no destination (D5: "openMap on its
- * window, or nothing when it has none").
+ * <p>{@code laneRoute} is where a lane's press goes: the Map door, else this strip's own window, else nowhere. No lane
+ * opens Further ahead, so a lane with neither route is plain text and its spoken name says no destination (D5: "openMap
+ * on its window, or nothing when it has none").
  *
  * @param {object} handlers
  * @param {?Function} handlers.onOpenWatched `({window, focus, from})` a watched lane's press
@@ -443,8 +431,8 @@ export function laneActions({ onOpenWatched, onShowOnMap, onOpenLaneOnMap }) {
 }
 
 /**
- * The source line for the warning lanes: for the whole lane grid (desktop, {@code dayDate} null), or for one day's cell
- * (phone: the stale line on day one only).
+ * The source line for one group of warning lanes (above the cards, or below them): for the whole lane grid (desktop,
+ * {@code dayDate} null), or for one day's cell (phone: the stale line on day one only).
  *
  * @param {{enabled: boolean, stale: boolean, lastCheckedAt: *, attribution: string, metOfficeUrl: string}} served the
  *        shared warnings

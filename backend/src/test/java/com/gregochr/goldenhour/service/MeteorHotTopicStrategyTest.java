@@ -101,6 +101,19 @@ class MeteorHotTopicStrategyTest {
         assertThat(moon.optional()).isTrue();
     }
 
+    @Test
+    @DisplayName("Sunday 3 Jan 2027's topic carries the shower name Quadrantids")
+    void detect_quadrantids2027_carriesShowerName() {
+        LocalDate peak = LocalDate.of(2027, 1, 3);
+        stubMoon("Quadrantids", peak, 20);
+        when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(darkSkyLocation());
+        stubNoClarity();
+
+        List<HotTopic> topics = strategy.detect(peak, peak);
+
+        assertThat(topics).singleElement().extracting(HotTopic::showerName).isEqualTo("Quadrantids");
+    }
+
     // ── Leonids, minor showers and the table itself ──────────────────────────────
 
     @Test

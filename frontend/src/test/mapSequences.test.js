@@ -121,3 +121,13 @@ describe('the running night', () => {
     expect(resolveRunningNight(servedRunningNight(null), null, new Date('2027-01-01T02:00:00Z'))).toBe('2027-01-01');
   });
 });
+
+describe('a served block\'s scored flag', () => {
+  it('stands on its own, with or without a best place', () => {
+    const [row] = nightRows({
+      nights: [night('2027-01-02', { darkSky: { ...darkSkyBlock(), best: null } })],
+      layerByDate: {}, todayStr: '2026-12-31', forecastDates: new Set(), formatTimeUk: () => '21:00',
+    });
+    expect(row).toMatchObject({ scored: true, bestRating: null });
+  });
+});

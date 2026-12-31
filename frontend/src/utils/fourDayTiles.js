@@ -374,9 +374,13 @@ function rowClass(lane) {
  * First-fit rows, in {@link rowClass} order and then longest span first, so a watched date never pushes a run down and
  * leaves a hole under another day's label: sets each lane's {@code row} and sorts the list into DOM order (row, then
  * column), both in place.
+ *
+ * @param {Array<object>} lanes the lanes to place
+ * @param {Array<Set<number>>} [occupied] the columns already taken on each row, top row first (the warnings')
+ * @returns {Array<object>} the same list, sorted
  */
-export function assignRows(lanes) {
-  const rows = [];
+export function assignRows(lanes, occupied = []) {
+  const rows = occupied.map((taken) => new Set(taken));
   const byPriority = [...lanes].sort((a, b) => rowClass(a) - rowClass(b)
     || (b.endCol - b.startCol) - (a.endCol - a.startCol)
     || a.startCol - b.startCol || (a.order ?? 0) - (b.order ?? 0));

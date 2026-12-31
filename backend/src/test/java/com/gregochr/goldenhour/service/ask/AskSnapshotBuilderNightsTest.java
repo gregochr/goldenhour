@@ -30,6 +30,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 
 import static com.gregochr.goldenhour.service.ask.AskFixtures.NOW;
 import static com.gregochr.goldenhour.service.ask.AskFixtures.TODAY;
@@ -151,6 +152,56 @@ class AskSnapshotBuilderNightsTest {
 
         assertThat(nights.tonight()).isEqualTo(TODAY);
         assertThat(nights.nights()).isEmpty();
+    }
+
+    // -- four stored nights, two seen --------------------------------------------------------
+
+    private static final Instant SUNDAY_AFTERNOON = Instant.parse("2026-10-04T14:00:00Z");
+
+    private void stored(LocationEntity location, Instant run) {
+        when(astroRepository.findByForecastDateFetchingLocation(TODAY))
+                .thenReturn(List.of(astro(location, TODAY, run, 4)));
+        when(astroRepository.findByForecastDateFetchingLocation(TOMORROW))
+                .thenReturn(List.of(astro(location, TOMORROW, run, 4)));
+    }
+
+    @Test
+    @DisplayName("the morning after a run that scored four nights holds tonight only, and says so in the version")
+    void nextMorning_holdsTonightOnly() {
+        nightIs(TODAY);
+        windowIs();
+        stored(place(1L, "Whitby", "Coast"), SUNDAY_AFTERNOON);
+
+        AskSnapshot snapshot = builder.build().orElseThrow();
+
+        assertThat(snapshot.nights().nights()).extracting(AskSnapshot.Night::date).containsExactly(TODAY);
+        assertThat(AskNightVersion.of(snapshot, new TreeSet<>(List.of(TODAY, TOMORROW)), false).orElseThrow())
+                .contains(";2026-10-05=" + SUNDAY_AFTERNOON.toEpochMilli() + ";2026-10-06=-");
+    }
+
+    @Test
+    @DisplayName("after that day's run tomorrow night is held too, and the version follows")
+    void afterTheAfternoonRun_holdsBoth() {
+        nightIs(TODAY);
+        windowIs();
+        stored(place(1L, "Whitby", "Coast"), AFTERNOON);
+
+        AskSnapshot snapshot = builder.build().orElseThrow();
+
+        assertThat(snapshot.nights().nights()).extracting(AskSnapshot.Night::date)
+                .containsExactly(TODAY, TOMORROW);
+        assertThat(AskNightVersion.of(snapshot, new TreeSet<>(List.of(TODAY, TOMORROW)), false).orElseThrow())
+                .contains(";2026-10-06=" + AFTERNOON.toEpochMilli());
+    }
+
+    @Test
+    @DisplayName("the run's day is the UK one: 00:30 BST on the 5th counts as the 5th")
+    void runDayIsTheUkDay() {
+        nightIs(TODAY);
+        windowIs();
+        stored(place(1L, "Whitby", "Coast"), Instant.parse("2026-10-04T23:30:00Z"));
+
+        assertThat(nights().nights()).extracting(AskSnapshot.Night::date).containsExactly(TODAY, TOMORROW);
     }
 
     // -- the astro night --------------------------------------------------------------------

@@ -2016,6 +2016,12 @@
 .wf-lane-item {
   min-width: 0;
 }
+/* A Yellow warning leads the day block (yellow-warnings-below-cards-plan.md) and its credit can wrap, making its row
+   taller. A topic or watched lane on that row keeps its own height instead of stretching to it. Columns only: a phone's
+   lanes never share a row. */
+.wf-hstrip.wf-hstrip-rows .wf-lanes > .wf-lane-item[data-beside-warning] {
+  align-self: start;
+}
 /* The small label over a day's lanes: "Also tomorrow", "Tonight". */
 .wf-lanelabel {
   margin: 0;
@@ -2143,8 +2149,12 @@
   overflow-wrap: anywhere;
   color: var(--color-ink-2);
 }
-/* A focused lane or "+N more" is never left under the sticky date row (the cards' own reservation, `.wf-hc`). */
+/* A focused lane, warning, warning credit or stale-line link or "+N more" is never left under the sticky date row (the
+   cards' own reservation, `.wf-hc`). */
 .wf-hstrip.wf-hstrip-rows .wf-lanemore-btn,
+.wf-hstrip.wf-hstrip-rows button.wf-wlane,
+.wf-hstrip.wf-hstrip-rows .wf-wcredit a,
+.wf-hstrip.wf-hstrip-rows .wf-warnfoot a,
 .wf-hstrip.wf-hstrip-rows .wf-lane {
   scroll-margin-top: calc(var(--wf-lens-reserve, 98px) + var(--wf-dh-h, 45px) + 17px + var(--safe-t));
 }
@@ -2527,7 +2537,8 @@ div.wf-hc:where([data-control]):hover {
   > .wf-day-cell:not([data-quiet]) > .wf-day-body > .wf-hc-away { align-self: stretch; }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hc-away .wf-hc-top { display: none; }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hc-away .wf-hc-pls { column-gap: 8px; }
-/* Met Office warning lanes (weather-warnings-plan.md W3; Fell F5d), above the day's sunrise and sunset cards: a filled level chip (the official
+/* Met Office warning lanes (weather-warnings-plan.md W3; Fell F5d), above the day's sunrise and sunset cards (Yellow
+   ones lead the day block under them): a filled level chip (the official
    colour and ink from `utils/warnings.js`, Tailwind classes on the chip, the level word always printed, no icon or triangle:
    style guide v1.4) followed by the hazard in plain ink ("Warning: rain"). The lane itself carries no fill. Not a
    `.wf-lane`: that class paints its fill on a `::before` layer. */

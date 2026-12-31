@@ -55,7 +55,8 @@ function blockFacts(block) {
     bestRating,
     best: block?.best ?? null,
     verdict: block?.verdict ?? null,
-    scored: Boolean(block?.scored) && bestRating != null,
+    // The served flag alone: a scored night with no best place is still a scored night.
+    scored: Boolean(block?.scored),
   };
 }
 

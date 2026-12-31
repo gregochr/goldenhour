@@ -117,7 +117,7 @@ Paths are under `frontend/src` unless they say otherwise.
   - each of these with its CSS and tests.
 - `YOUR_PLACES_EMPTY` drops "or watch a date…" (P3 replaces the empty line with the hint).
 
-**One home per watched date.** A watched date is in exactly one place:
+**One home per watched date.** *(Superseded 2026-12-31, `further-ahead-keep-dates-plan.md`: a watched date keeps its marked row in Further ahead and is also its day's lane once in the forecast; `graduatedIds` is gone. Kept as history.)* A watched date is in exactly one place:
 - **Its day's lane** in This week, if its entry is inside the forecast (graduated).
 - Otherwise **Watching**, if its entry is listed.
 - Otherwise, **no longer listed**: the key matches no entry in the *served* `events.entries`, which is a different set from the *listed* one.
@@ -127,7 +127,7 @@ Paths are under `frontend/src` unless they say otherwise.
 - For each watched entry whose plan falls on a forecast day:
   - If a **topic lane** that day already carries that entry's jump id, that lane is **decorated**: it gains the mark and the plan clause (`sunrise 07:54 · best Crimdon Beach 4★ · tide on the light →`). It is never removed (two-question rule).
   - Otherwise a **watched lane** is added after the warnings and before the topics: `[mark] King tide · 4.6 m` / the plan clause.
-- Either way the entry id is reported in `graduatedIds`, so Further ahead and Watching do not list it again.
+- Either way the entry id is reported in `graduatedIds`, so Further ahead and Watching do not list it again. *(Superseded 2026-12-31, `further-ahead-keep-dates-plan.md`.)*
 - A watched date whose plan finds no window draws nothing extra. Its entry is not graduated by the watch, so it stays in Watching.
 - Press:
   - `openMap({window, focus:{kind:'location', id: bestReach.locationId}, from})`;

@@ -1,7 +1,7 @@
 import { Fragment, useId } from 'react';
 import PropTypes from 'prop-types';
-import { blockKey, layoutBlocks } from './windowGlanceLanesModel.js';
-import { TopicLane, WatchedLane } from './WindowGlanceLanesParts.jsx';
+import { blockKey, creditLaneKey, layoutBlocks } from './windowGlanceLanesModel.js';
+import { TopicLane, WarningLane, WatchedLane } from './WindowGlanceLanesParts.jsx';
 import Chevron from './shared/Chevron.jsx';
 import { blockLabel } from '../utils/dayBlockLabel.js';
 
@@ -10,6 +10,9 @@ const ALWAYS = () => true;
 
 /** No watched lanes: the default, so a strip with none costs no allocation per render. */
 const NO_WATCHED = [];
+
+/** No warning lanes under the cards. */
+const NO_WARNINGS = [];
 
 /** No block opened yet. */
 const NONE_OPEN = new Set();
@@ -49,6 +52,31 @@ MoreButton.propTypes = {
   onToggle: PropTypes.func,
 };
 
+/** One row of a block's list: a warning (with the group's credit on its last one), a watched date or a topic. */
+function BlockLane({ lane, phone, date, rowProps, creditKey }) {
+  if (lane.warn) {
+    return (
+      <WarningLane
+        lane={lane}
+        phone={phone}
+        date={date}
+        onTap={rowProps.onWarningTap}
+        footer={lane.key === creditKey ? rowProps.warningFooter : null}
+      />
+    );
+  }
+  if (lane.mine) return <WatchedLane lane={lane} phone={phone} onTap={rowProps.onWatchedTap} />;
+  return <TopicLane lane={lane} date={date} canTap={rowProps.canTap} onTap={rowProps.onTap} />;
+}
+
+BlockLane.propTypes = {
+  lane: PropTypes.object.isRequired,
+  phone: PropTypes.bool.isRequired,
+  date: PropTypes.string,
+  rowProps: PropTypes.object.isRequired,
+  creditKey: PropTypes.string,
+};
+
 /**
  * The lanes of one block: its labels, its list and its "+N more" row. Desktop and tablet draw three grids on the
  * matrix's columns; a phone stacks them in its day's cell.
@@ -82,13 +110,20 @@ function Block({ block, listId, phone, date, today, rowProps }) {
       onToggle={rowProps.onToggle}
     />
   ));
+  const creditKey = rowProps.warningFooter?.showAttribution
+    ? creditLaneKey(lanes.filter((lane) => lane.warn)) : null;
   const list = (
     <ul id={listId} className="wf-lanes" data-testid={phone ? undefined : testId} data-block={block.block} {...naming}>
-      {lanes.map((lane) => (lane.mine ? (
-        <WatchedLane key={lane.key} lane={lane} phone={phone} onTap={rowProps.onWatchedTap} />
-      ) : (
-        <TopicLane key={lane.key} lane={lane} date={date} canTap={rowProps.canTap} onTap={rowProps.onTap} />
-      )))}
+      {lanes.map((lane) => (
+        <BlockLane
+          key={lane.key}
+          lane={lane}
+          phone={phone}
+          date={date}
+          rowProps={rowProps}
+          creditKey={creditKey}
+        />
+      ))}
     </ul>
   );
   if (phone) return <>{labelNodes}{list}{buttons}</>;
@@ -117,6 +152,13 @@ Block.propTypes = {
     canTap: PropTypes.func.isRequired,
     onWatchedTap: PropTypes.func,
     onToggle: PropTypes.func,
+    onWarningTap: PropTypes.func,
+    warningFooter: PropTypes.shape({
+      showAttribution: PropTypes.bool.isRequired,
+      stale: PropTypes.bool.isRequired,
+      attribution: PropTypes.string.isRequired,
+      href: PropTypes.string.isRequired,
+    }),
   }).isRequired,
 };
 
@@ -124,13 +166,14 @@ Block.propTypes = {
  * The This week day lanes (days-ahead-lanes-plan.md; design handoff "This week as
  * lanes") — one compact row per RUN of a topic, placed under its day and spanning the columns it covers, AFTER that
  * day's sunrise and sunset cards. It replaced the stacked per-day pills (glance-topic-strip-plan.md) and keeps their
- * accessible-name construction and tap routes. Met Office warnings are not here: {@code WindowWarningLanes} draws them
- * before the cards.
+ * accessible-name construction and tap routes. Of the Met Office warnings only the Yellow ones are here, as the first
+ * lines of their day's block (yellow-warnings-below-cards-plan.md); {@code WindowWarningLanes} draws the rest before
+ * the cards.
  *
- * <p><b>Two blocks</b>: the day's ("Also tomorrow": the reader's watched dates, then the topics) and the night's
- * ("Tomorrow night": aurora, noctilucent cloud and the rest the server marks {@code night}). A day shows at most three
- * topics, a night two, with "+N more" opening the rest in place. A label is drawn only over a day that has a lane in
- * that block; a day with neither draws nothing.
+ * <p><b>Two blocks</b>: the day's ("Also tomorrow": Yellow warnings, the reader's watched dates, then the topics)
+ * and the night's ("Tomorrow night": aurora, noctilucent cloud and the rest the server marks {@code night}). A day
+ * shows at most three topics, a night two, with "+N more" opening the rest in place. A label is drawn only over a day that has a lane in
+ * that block; a day with neither draws nothing. A day with only a Yellow warning still draws its label.
  *
  * <p><b>Presentation only.</b> The lanes arrive built ({@code buildGlanceLanes} in {@code fourDayTiles.js});
  * {@code layoutBlocks} splits, caps and places them; nothing here derives a fact. With no lanes it renders nothing. The
@@ -145,7 +188,7 @@ Block.propTypes = {
  * <p><b>What a tap does</b>, first match wins: a lane with a {@code mapDoor} (a weather topic, for a date the reader
  * holds a forecast for) calls {@code onShowOnMap({kind:'event', date, eventType, topicType})}; otherwise
  * {@code onOpenLaneOnMap(target, type)} when a window card exists for it; else nothing. A lane's {@code jump} no
- * longer goes anywhere: the entry it names is drawn as this lane and not listed in Further ahead (D5), so
+ * longer goes anywhere (its entry also has its own row in Further ahead, but a lane does not open it), so
  * {@code canTap} (the strip's route test) is what tells a lane with a route, drawn as a button, from one without,
  * drawn as text. The destination in the lane's name says which.
  *
@@ -229,18 +272,24 @@ Block.propTypes = {
  *                   the watched entry is not here: it is decorated instead (its {@code watched} field) and never
  *                   removed (the two-question rule)
  * @param {function} [props.onWatchedTap] {@code (lane, element)} a watched lane was pressed; the strip opens the map
+ * @param {Array}    [props.warningLanes] the Yellow warning lanes, never capped or hidden
+ * @param {?object}  [props.warningFooter] their source line's facts, used only for the credit beside the last one
+ * @param {function} [props.onWarningTap] called with the pressed warning lane
  */
 export default function WindowGlanceLanes({
   lanes, columns, date = null, today = null, openKeys = NONE_OPEN, onToggle = null, onTap, canTap = ALWAYS,
-  watchedLanes = NO_WATCHED, onWatchedTap = null,
+  watchedLanes = NO_WATCHED, onWatchedTap = null, warningLanes = NO_WARNINGS, warningFooter = null,
+  onWarningTap = null,
 }) {
   const phone = date !== null;
   const baseId = useId();
   const blocks = layoutBlocks({
-    lanes, watched: watchedLanes, columns: phone ? [date] : columns, openKeys, phone,
+    lanes, watched: watchedLanes, warnings: warningLanes, columns: phone ? [date] : columns, openKeys, phone,
   });
   if (blocks.length === 0) return null;
-  const rowProps = { onTap, canTap, onWatchedTap, onToggle };
+  const rowProps = {
+    onTap, canTap, onWatchedTap, onToggle, onWarningTap, warningFooter,
+  };
   const drawn = blocks.map((block) => (
     <Fragment key={block.block}>
       <Block
@@ -286,4 +335,7 @@ WindowGlanceLanes.propTypes = {
   canTap: PropTypes.func,
   watchedLanes: PropTypes.arrayOf(PropTypes.object),
   onWatchedTap: PropTypes.func,
+  warningLanes: PropTypes.arrayOf(PropTypes.object),
+  warningFooter: PropTypes.object,
+  onWarningTap: PropTypes.func,
 };

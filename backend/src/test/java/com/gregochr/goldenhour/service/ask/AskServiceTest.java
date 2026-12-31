@@ -47,6 +47,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -1761,5 +1762,68 @@ class AskServiceTest {
         assertThat(AskErrorCode.DAILY_LIMIT.status().value()).isEqualTo(429);
         assertThat(AskErrorCode.ENGINE_FAILED.status().value()).isEqualTo(502);
         assertThat(AskErrorCode.TYPED_UNAVAILABLE.status().value()).isEqualTo(503);
+    }
+
+    // -- "tonight" (ask-tonight plan) --------------------------------------------------------
+
+    private void withTonightsAstro() {
+        snapshot = AskNightFixtures.withNights(snapshot, null,
+                AskNightFixtures.astroNight(AskNightFixtures.TONIGHT,
+                        AskNightFixtures.astro(1L, "Bamburgh", "Northumberland", 5, 3)));
+        when(snapshotBuilder.current()).thenReturn(Optional.of(snapshot));
+    }
+
+    /** The question the service hands the matcher for this text, over every region. */
+    private static AskQuestion asked(String text, String windowId, String view) {
+        return AskQuestion.of(text, windowId, AskScope.ALL, view);
+    }
+
+    private void matcherOffers(String id, AskQuestion question) {
+        AskReadyResponse.Answer answer = new AskReadyResponse.Answer(true, "ready", "Bamburgh.", List.of(),
+                List.of(), null, List.of());
+        when(matcher.match(eq(question), same(snapshot))).thenReturn(Optional.of(new AskReadyResponse.Question(id,
+                "Best spot tonight?", List.of("plan"), java.time.LocalDateTime.of(2026, 10, 5, 4, 0), "05:00",
+                answer)));
+    }
+
+    @Test
+    @DisplayName("\"Best spot tonight?\" is the Ready sunset answer before sunset and not ten minutes after it")
+    void readySunsetAnswerStopsWhenTonightIsTheNightSky() {
+        withTonightsAstro();
+        AskQuestion question = asked("Best spot tonight?", null, "plan");
+        matcherOffers("BEST_NEXT", question);
+
+        clock.set(Instant.parse("2026-10-05T17:59:00Z"));
+        assertThat(ask("Best spot tonight?").kind()).isEqualTo("ready");
+
+        clock.set(Instant.parse("2026-10-05T18:10:00Z"));
+        assertThat(ask("Best spot tonight?").kind()).isEqualTo("own");
+        // The matcher did offer the answer the second time: it is the service that turned it down.
+        verify(matcher, times(2)).match(eq(question), same(snapshot));
+    }
+
+    @Test
+    @DisplayName("the Ready night-sky answer is served after sunset too")
+    void readyNightSkyAnswerIsUnaffected() {
+        withTonightsAstro();
+        matcherOffers("NIGHT_SKY", asked("Stars tonight?", null, "plan"));
+        clock.set(Instant.parse("2026-10-05T18:10:00Z"));
+
+        assertThat(ask("Stars tonight?").kind()).isEqualTo("ready");
+    }
+
+    @Test
+    @DisplayName("on tonight's night row \"Best sunset tonight?\" keeps the Ready answer and a plain one does not")
+    void explicitSunsetKeepsTheReadyAnswerOnTheNightRow() {
+        withTonightsAstro();
+        matcherOffers("BEST_NEXT", asked("Best sunset tonight?", "2026-10-05_astro", "map"));
+        AskQuestion plain = asked("Best spot tonight?", "2026-10-05_astro", "map");
+        matcherOffers("BEST_NEXT", plain);
+
+        assertThat(submit(new AskRequest("Best sunset tonight?", "2026-10-05_astro", List.of(), "map")).kind())
+                .isEqualTo("ready");
+        assertThat(submit(new AskRequest("Best spot tonight?", "2026-10-05_astro", List.of(), "map")).kind())
+                .isEqualTo("own");
+        verify(matcher).match(eq(plain), same(snapshot));
     }
 }

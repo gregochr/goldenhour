@@ -1,3 +1,5 @@
+import { DEFAULT_INTERESTS } from './interests.js';
+
 /**
  * The reader's night interests (night-nav-plan.md Contract 3; slice B1 serves them as {@code interests} on the
  * reader settings). One accessor, so an absent answer means the same everywhere: night-sky events on, dark sky off.
@@ -7,8 +9,8 @@
  */
 export function readInterests(interests) {
   return {
-    nightSkyEvents: interests?.nightSkyEvents ?? true,
-    darkSkyNights: interests?.darkSkyNights ?? false,
+    nightSkyEvents: interests?.nightSkyEvents ?? DEFAULT_INTERESTS.nightSkyEvents,
+    darkSkyNights: interests?.darkSkyNights ?? DEFAULT_INTERESTS.darkSkyNights,
   };
 }
 
