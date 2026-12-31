@@ -66,7 +66,7 @@ describe('useReaderSettings — across renders', () => {
       'homePlace', 'homeCoords', 'comingUpLastSeenDate', 'setComingUpLastSeenDate', 'postcodePromptDue',
       'placesHintDue', 'dismissPlacesHint', 'settlePlacesHint', 'homeSettingsVersion', 'driveTimesVersion',
       'startSettingsRead', 'homeSaved', 'driveTimesRecalculated', 'mapTideMode', 'saveTideMode',
-      'settingsPending',
+      'settingsPending', 'interests', 'interestsDue', 'interestsSaved', 'chooseInterests',
     ]);
   });
 

@@ -18,6 +18,7 @@ import SubRegionsStep from './register/SubRegionsStep.jsx';
 import VerifyStep from './register/VerifyStep.jsx';
 import WaitlistStep from './register/WaitlistStep.jsx';
 import WelcomeStep from './register/WelcomeStep.jsx';
+import { DEFAULT_INTERESTS } from '../utils/interests.js';
 
 /**
  * Multi-step self-registration component with internal state machine.
@@ -37,6 +38,8 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // What the reader shoots, held here so it survives Back from the sub-region step.
+  const [interests, setInterests] = useState(DEFAULT_INTERESTS);
   const waitlist = useWaitlistForm({
     error, loading, setStep, setError, setLoading,
   });
@@ -92,7 +95,12 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
         {/* HOME step — the account exists and is signed in; the postcode is optional */}
         {step === STEPS.HOME && (
-          <HomeStep onSaved={subRegions.continueAfterHome} onSkip={subRegions.skipHome} />
+          <HomeStep
+            interests={interests}
+            onInterestsChange={setInterests}
+            onSaved={subRegions.continueAfterHome}
+            onSkip={subRegions.skipHome}
+          />
         )}
 
         {/* SUB_REGIONS step — only when enforcement is on and the account picks (skipped otherwise) */}

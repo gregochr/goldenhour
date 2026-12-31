@@ -25,6 +25,8 @@ vi.mock('../api/settingsApi.js', () => ({
   markComingUpSeen: vi.fn(),
   reverseLookupPostcode: vi.fn(),
   markPostcodePromptDismissed: vi.fn(),
+  saveInterests: vi.fn(),
+  markInterestsDismissed: vi.fn(),
 }));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
