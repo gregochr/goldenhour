@@ -41,7 +41,8 @@ A Map row for tomorrow night decides nothing. Then:
 
 1. `QuestionWindows.tonightReading(question, snapshot, scope, contextNight, now)` returns a package-private value:
    none, night sky, or sunset with its window id and whether to mention the night sky. None unless the normalised
-   question has the whole word "tonight". "Ahead" is `now < eventTime` (UTC), not the 30-minute afterglow; a null
+   question has the whole word "tonight" or "tonights" (how normalising writes "tonight's"), and none when it has
+   the whole word "sunset", "sunsets", "sunrise" or "sunrises": an explicit word wins in code too. "Ahead" is `now < eventTime` (UTC), not the 30-minute afterglow; a null
    event time is not ahead. `now` is the injected, Rewind-aware `Clock`, never the snapshot.
    Known limit: `eventTime` is the earliest across places, so far-western spots flip a few minutes early.
 2. `SystemPromptRequest` carries the reading; `AskPromptBuilder` appends its lines to the per-question tail, typed
@@ -51,7 +52,9 @@ A Map row for tomorrow night decides nothing. Then:
 4. `CaffeineAskAnswerCache`: a question with the word "tonight" is neither looked up nor stored unless today's
    sunset is ahead at that moment. No key change; this also closes the race of a conversation that straddles sunset.
 5. `AskService` step 5: a question with the word "tonight" skips the Ready match for a sunrise or sunset Ready
-   answer when the reading is night sky. The Ready `NIGHT_SKY` match is unaffected.
+   answer when the reading is night sky. The Ready `NIGHT_SKY` match is unaffected, and so is a question naming
+   sunset or sunrise (its reading is none, so "Best sunset tonight?" on the Map's night row keeps the Ready
+   answer). "Tonight" here and in step 4 includes "tonight's"; the cache gate ignores the solar words.
 6. The stub engine is unchanged.
 
 Not changed: "Best spot tonight?" before sunset still gets the free Ready sunset answer, whose shared text does not

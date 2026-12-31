@@ -1802,4 +1802,16 @@ class AskServiceTest {
 
         assertThat(ask("Stars tonight?").kind()).isEqualTo("ready");
     }
+
+    @Test
+    @DisplayName("on tonight's night row \"Best sunset tonight?\" keeps the Ready answer and a plain one does not")
+    void explicitSunsetKeepsTheReadyAnswerOnTheNightRow() {
+        withTonightsAstro();
+        matcherOffers("BEST_NEXT");
+
+        assertThat(submit(new AskRequest("Best sunset tonight?", "2026-10-05_astro", List.of(), "map")).kind())
+                .isEqualTo("ready");
+        assertThat(submit(new AskRequest("Best spot tonight?", "2026-10-05_astro", List.of(), "map")).kind())
+                .isEqualTo("own");
+    }
 }

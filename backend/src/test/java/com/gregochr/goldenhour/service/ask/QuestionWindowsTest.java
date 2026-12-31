@@ -293,4 +293,45 @@ class QuestionWindowsTest {
         assertThat(read(bare, AskScope.ALL, null, at(smallHours))).isEqualTo(
                 new QuestionWindows.TonightReading(QuestionWindows.Tonight.SUNSET, "2026-10-06_sunset", false));
     }
+
+    private static AskQuestion typed(String text) {
+        return AskQuestion.of(text, null, AskScope.ALL, "plan");
+    }
+
+    @Test
+    @DisplayName("\"tonight's\", with a straight or a curly apostrophe, is a tonight question")
+    void tonightsCounts() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+
+        for (String text : List.of("Where's tonight's best spot?", "Where\u2019s tonight\u2019s best spot?")) {
+            assertThat(QuestionWindows.saysTonight(typed(text))).as(text).isTrue();
+            assertThat(QuestionWindows.tonightReading(typed(text), snapshot, AskScope.ALL, null,
+                    at(AskFixtures.NOW))).as(text).isEqualTo(sunsetReading(true));
+        }
+    }
+
+    @Test
+    @DisplayName("a word that only contains \"tonight\" is not one")
+    void longerWordsDoNotCount() {
+        for (String text : List.of("Best spot tonightly?", "Best Stonight spot?", "Best tonightss spot?")) {
+            assertThat(QuestionWindows.saysTonight(typed(text))).as(text).isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("a question naming sunset or sunrise has no reading, on the Map's night row too")
+    void explicitSolarWordsGiveNoReading() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+        AskSnapshot.Night tonightRow = snapshot.nights().night("2026-10-05_astro").orElseThrow();
+
+        for (String word : List.of("sunset", "sunsets", "sunrise", "sunrises", "sunset's", "sunrise\u2019s")) {
+            AskQuestion question = typed("Best " + word + " tonight?");
+            assertThat(QuestionWindows.tonightReading(question, snapshot, AskScope.ALL, null,
+                    at(AskFixtures.NOW))).as(word).isEqualTo(NONE);
+            assertThat(QuestionWindows.tonightReading(question, snapshot, AskScope.ALL, tonightRow,
+                    at(AskFixtures.NOW))).as(word).isEqualTo(NONE);
+        }
+        assertThat(QuestionWindows.tonightReading(typed("Best sunsetting spot tonight?"), snapshot, AskScope.ALL,
+                null, at(AskFixtures.NOW))).isEqualTo(sunsetReading(true));
+    }
 }

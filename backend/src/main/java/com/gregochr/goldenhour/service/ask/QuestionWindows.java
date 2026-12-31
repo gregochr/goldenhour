@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.util.ForecastHorizon;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -53,9 +54,26 @@ final class QuestionWindows {
         static final TonightReading NIGHT_SKY = new TonightReading(Tonight.NIGHT_SKY, null, false);
     }
 
-    /** Whether the question holds the whole word "tonight" (normalised). */
+    /**
+     * Whether the question holds the whole word "tonight", or "tonights", which is how normalising writes
+     * "tonight's".
+     */
     static boolean saysTonight(AskQuestion question) {
-        return question.normalised() != null && (" " + question.normalised() + " ").contains(" tonight ");
+        return hasWord(question, "tonight", "tonights");
+    }
+
+    /** Whether the question itself names a sunrise or a sunset, which always wins over any reading. */
+    private static boolean namesSolarEvent(AskQuestion question) {
+        return hasWord(question, "sunset", "sunsets", "sunrise", "sunrises");
+    }
+
+    /** Whether the normalised question holds any of these as a whole word. */
+    private static boolean hasWord(AskQuestion question, String... words) {
+        if (question.normalised() == null) {
+            return false;
+        }
+        String padded = " " + question.normalised() + " ";
+        return Arrays.stream(words).anyMatch(word -> padded.contains(" " + word + " "));
     }
 
     /**
@@ -82,7 +100,8 @@ final class QuestionWindows {
      * Which way a question's "tonight" reads, in this order: the Map on tonight's night row is the night sky;
      * before dawn (the night in progress began yesterday) with an astro spot in scope it is the night sky;
      * today's sunset, ahead and in scope, is the sunset; else tonight's astro night, with a spot in scope, is the
-     * night sky; else nothing. A question without the word has no reading.
+     * night sky; else nothing. A question without the word "tonight" (or "tonight's") has no reading, and nor has
+     * one that names a sunrise or a sunset itself.
      *
      * @param question     the question
      * @param snapshot     the snapshot read
@@ -93,7 +112,7 @@ final class QuestionWindows {
      */
     static TonightReading tonightReading(AskQuestion question, AskSnapshot snapshot, AskScope scope,
             AskSnapshot.Night contextNight, Clock clock) {
-        if (!saysTonight(question)) {
+        if (!saysTonight(question) || namesSolarEvent(question)) {
             return TonightReading.NONE;
         }
         LocalDate tonight = snapshot.nights().tonight();

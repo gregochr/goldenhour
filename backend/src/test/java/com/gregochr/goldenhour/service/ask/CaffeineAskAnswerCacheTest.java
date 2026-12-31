@@ -522,4 +522,17 @@ class CaffeineAskAnswerCacheTest {
 
         assertThat(cache.lookup(question("best spot saturday sunset"), live(), ALICE)).isPresent();
     }
+
+    @Test
+    @DisplayName("\"tonight's\" is gated at the sunset too")
+    void tonightsIsGatedToo() {
+        String asked = AskQuestionSanitiser.normalise("Where's tonight's best spot?");
+        clock.set(FRIDAY_SUNSET.minusSeconds(600));
+        cache.store(question(asked), live(), ALICE, ok(false));
+        assertThat(cache.lookup(question(asked), live(), ALICE)).isPresent();
+
+        clock.set(FRIDAY_SUNSET);
+
+        assertThat(cache.lookup(question(asked), live(), ALICE)).isEmpty();
+    }
 }
