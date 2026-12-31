@@ -30,9 +30,10 @@ import java.util.List;
  * <p>Implements {@link UserDetails} so Spring Security can load and authenticate users
  * directly from the database. Passwords are stored as BCrypt hashes.
  *
- * <p><strong>The eight settings columns are {@code updatable = false}, deliberately.</strong> The
+ * <p><strong>The eleven settings columns are {@code updatable = false}, deliberately.</strong> The
  * home postcode and coordinates, the local radius, the drive-time stamp, the
- * map tide mode, the Coming-up last-seen instant and the postcode-prompt dismissal are written only
+ * map tide mode, the Coming-up last-seen instant, the postcode-prompt dismissal, the places-hint
+ * dismissal, the two interests and the interests-asked instant are written only
  * by the column-scoped updates on {@link com.gregochr.goldenhour.repository.AppUserRepository},
  * never by {@code save()} on this entity. It carries neither {@code @Version} nor
  * {@code @DynamicUpdate}, so a whole-entity save writes every updatable column from whatever copy
@@ -226,6 +227,40 @@ public class AppUserEntity implements UserDetails {
      */
     @Column(name = "places_hint_dismissed_at", updatable = false)
     private Instant placesHintDismissedAt;
+
+    /**
+     * Whether this reader wants night sky events (aurora, meteors, noctilucent cloud), on unless they
+     * say otherwise (V253, night-nav plan Contract 3). Sunrise and sunset are always on and not stored.
+     *
+     * <p>Not updatable through the entity - see the class Javadoc. Written by
+     * {@code AppUserRepository.updateInterestsByUsername}.
+     */
+    @Builder.Default
+    @Column(name = "night_sky_events", nullable = false, updatable = false,
+            columnDefinition = "BOOLEAN NOT NULL DEFAULT TRUE")
+    private boolean nightSkyEvents = true;
+
+    /**
+     * Whether this reader wants dark sky nights, off unless they say so (V253).
+     *
+     * <p>Not updatable through the entity - see the class Javadoc. Written by
+     * {@code AppUserRepository.updateInterestsByUsername}.
+     */
+    @Builder.Default
+    @Column(name = "dark_sky_nights", nullable = false, updatable = false,
+            columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean darkSkyNights = false;
+
+    /**
+     * When this reader answered or dismissed the one-time "What do you shoot?" question, or {@code null}
+     * when they never have (V253). There is no backfill, so every existing account is asked once. Served as
+     * {@code interestsAsked}.
+     *
+     * <p>Not updatable through the entity - see the class Javadoc. Written by
+     * {@code AppUserRepository.updateInterestsByUsername} and {@code updateInterestsAskedAtByUsername}.
+     */
+    @Column(name = "interests_asked_at", updatable = false)
+    private Instant interestsAskedAt;
 
     /** When the user accepted the Terms &amp; Conditions. */
     @Column(name = "terms_accepted_at")

@@ -57,7 +57,10 @@ const CWEBP_PATH = TRIAL ? null : resolveCwebp();
 
 const wanted = process.argv.slice(2);
 // These files are production captures, so a run with no names must not overwrite them with local ones.
-const PRODUCTION_CAPTURES = new Set(['this-week-phone', 'shot-ahead', 'map-phone-home']);
+const PRODUCTION_CAPTURES = new Set([
+  'this-week-phone', 'shot-ahead', 'map-phone-home', 'map-phone', 'map-split', 'map-sunset', 'open-map',
+  'warn-map-chips', 'warn-map-open', 'warn-where', 'warn-places', 'warn-region-label', 'warn-callout',
+]);
 const browser = await launch();
 const ctx = { browser, openSession, M, LANDING, TMP, save };
 

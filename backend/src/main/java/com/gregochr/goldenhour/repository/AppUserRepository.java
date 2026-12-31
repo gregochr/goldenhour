@@ -680,6 +680,41 @@ public interface AppUserRepository extends JpaRepository<AppUserEntity, Long> {
             @Param("dismissedAt") Instant dismissedAt);
 
     /**
+     * Saves the caller's two interests and records that they have been asked (V253, night-nav plan
+     * Contract 3). Column-scoped, like every write to the settings columns, so it can never overwrite a
+     * concurrent home save and a whole-entity {@code save()} can never write them.
+     *
+     * @param username       the caller's username
+     * @param nightSkyEvents whether they want night sky events
+     * @param darkSkyNights  whether they want dark sky nights
+     * @param askedAt        the instant to record
+     * @return the number of rows updated - 1, or 0 if the username no longer matches a row
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query("UPDATE AppUserEntity u SET u.nightSkyEvents = :nightSkyEvents, "
+            + "u.darkSkyNights = :darkSkyNights, u.interestsAskedAt = :askedAt "
+            + "WHERE u.username = :username")
+    int updateInterestsByUsername(@Param("username") String username,
+            @Param("nightSkyEvents") boolean nightSkyEvents,
+            @Param("darkSkyNights") boolean darkSkyNights,
+            @Param("askedAt") Instant askedAt);
+
+    /**
+     * Records that the caller dismissed the interests question, leaving both interests as they are (V253).
+     * Idempotent: a second dismissal overwrites the instant.
+     *
+     * @param username the caller's username
+     * @param askedAt  the instant to record
+     * @return the number of rows updated - 1, or 0 if the username no longer matches a row
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query("UPDATE AppUserEntity u SET u.interestsAskedAt = :askedAt WHERE u.username = :username")
+    int updateInterestsAskedAtByUsername(@Param("username") String username,
+            @Param("askedAt") Instant askedAt);
+
+    /**
      * Records that the caller no longer needs the one-time "Bookmark places and watch dates" hint (V230,
      * screen-spec D8): they dismissed it, or made their first favourite. Column-scoped, like every write
      * to this family of columns, and only while the column is still null, so the first instant stands and

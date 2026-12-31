@@ -13,8 +13,9 @@ function findByAttribute(attribute, value) {
 }
 
 /**
- * The Watch control changed this entry's dates and the strip may then report a lane for it (a render later), which
- * unmounts the row holding focus: only if focus has actually fallen to <body> does it go to the heading.
+ * The Watch control changed this entry's dates, which can take the row holding focus off the page (unwatching a row
+ * the chip filter only showed because it was watched): only if focus has actually fallen to <body> does it go to the
+ * heading.
  */
 function settleWatchedEntryFocus(focusIntent, headingRef) {
   const intent = focusIntent.current;

@@ -265,7 +265,7 @@ feature is off and never read a role.
 | Piece | Role |
 |---|---|
 | `utils/warnings.js` | `warningsForCard(served, card)` (which warnings belong to a window), `buildWarningLanes(days, warningsOfCard)`, the matrix (`MATRIX_GRID`, `MATRIX_COLOURS`, `matrixCell`, `matrixValue`, `matrixText`), `validityText` (UK time), `cardMarker`. |
-| `components/WindowWarningLanes.jsx` | The warning lanes, a grid of their own between the date row and the sunrise and sunset cards (the phone's per-day cell, above that day's cards), with the credit beside the last lane. |
+| `components/WindowWarningLanes.jsx` | The Amber, Red and unknown-level warning lanes, a grid of their own between the date row and the sunrise and sunset cards (the phone's per-day cell, above that day's cards), with the group's credit beside its last lane, and the stale line. Yellow lanes are drawn by `WindowGlanceLanes`, first in the day block under the cards. |
 | `components/WarningChip.jsx` `WarningCardMarker` | The text marker in a Plan window card's top row. |
 | `components/WarningWhere.jsx`, `utils/warningWhere.js` | The Where, in PhotoCast section and its pure helpers (WW2). |
 | `components/WindowWarningsBody.jsx` | The shared full-warning body (`WindowWarningsBody`, `WarningDetail`, `WarningAdviceLink`) the Map chip's expand and Coming up's entries draw. |
@@ -287,12 +287,12 @@ window's places; it is display matching over served facts, not a verdict or coun
 in the style-guide order (level, impact, likelihood, `validFrom`), first fit **below every more severe lane it shares a column with**
 (a lane's row search starts under the lowest overlapping lane already placed), so a Red takes the top row before span is
 considered and a milder warning is never drawn above a severer one in the same column; DOM and Tab order follow the rows. The
-phone sorts each day's lanes with `compareWarnings`. A filled level chip in the official colour (level word always printed; Fell F5d, replacing the lane's former all-colour fill) followed by plain ink text "Warning: rain" (`warningHazardPhrase`; days-ahead-lanes-plan.md amendment, 2026-12-30), "Updated" for the served flag, no icon, triangle or
+phone sorts each day's lanes with `compareWarnings`. **Where (2026-12-31, `yellow-warnings-below-cards-plan.md`):** `YELLOW` lanes lead the day block under the cards ("Also tomorrow"); any other level, unknown ones included, stays above the cards. The rows above are built and packed separately from the rows below. A filled level chip in the official colour (level word always printed; Fell F5d, replacing the lane's former all-colour fill) followed by plain ink text "Warning: rain" (`warningHazardPhrase`; days-ahead-lanes-plan.md amendment, 2026-12-30), "Updated" for the served flag, no icon, triangle or
 glyph. A lane is a button opening the first covered window on the Map (`openWindowOnMap(key)`) when the strip can
 open it, else plain text; its name is built from its content. The served attribution, in full and itself the link, sits on the same line as the lane
-(a sibling of the lane's button, never nested in it), followed by the guide `?`, and is printed once: the last warning lane on
-desktop, the day's last warning on a phone. A stale list keeps its own row, which still shows with no warning, and still
-prints one credit in all; the stale admission replaces any "none" state (the surfaces never say "no warnings"). On the phone each day's cell gets that
+(a sibling of the lane's button, never nested in it), followed by the guide `?`, and is printed once per group (above the cards, and below them): that group's last warning lane on
+desktop, its day's last warning on a phone. A stale list keeps its own row above the cards, which still shows with no warning, and prints its own credit
+only when no lane above or below carries one; the stale admission replaces any "none" state (the surfaces never say "no warnings"). On the phone each day's cell gets that
 day's lanes first and the stale line is printed on the first day only.
 
 **The card marker.** The plan's "card triangle" is **text** because the style guide forbids a Met Office icon or triangle without

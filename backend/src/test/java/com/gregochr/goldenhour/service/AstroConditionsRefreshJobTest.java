@@ -57,6 +57,9 @@ class AstroConditionsRefreshJobTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 10, 11);
     private static final LocalDate YESTERDAY = TODAY.minusDays(1);
+    /** Tonight and tomorrow night, then the two after. */
+    private static final List<LocalDate> NEAR = List.of(TODAY, TODAY.plusDays(1));
+    private static final List<LocalDate> NIGHTS = fourFrom(TODAY);
 
     @Mock
     private AstroConditionsService astroConditionsService;
@@ -83,6 +86,10 @@ class AstroConditionsRefreshJobTest {
     @BeforeEach
     void setUp() {
         jobRun = JobRunEntity.builder().id(91L).build();
+    }
+
+    private static List<LocalDate> fourFrom(LocalDate first) {
+        return List.of(first, first.plusDays(1), first.plusDays(2), first.plusDays(3));
     }
 
     private AuroraForecastRunService selectorAt(Instant instant) {
@@ -132,7 +139,7 @@ class AstroConditionsRefreshJobTest {
                 .registerManualAwareJobTarget(eq("astro_conditions_refresh"), target.capture());
 
         stubRun(true);
-        when(astroConditionsService.evaluateAndPersist(List.of(TODAY, TODAY.plusDays(1)))).thenReturn(4);
+        when(astroConditionsService.evaluateAndPersist(NIGHTS)).thenReturn(4);
         target.getValue().accept(true);
 
         // The manual flag reaches the job run: the Scheduler screen's Run now is recorded as manual.
@@ -144,7 +151,7 @@ class AstroConditionsRefreshJobTest {
     void callsCountToAstro() {
         stubRun(false);
         List<OpenMeteoSource> seen = new java.util.ArrayList<>();
-        when(astroConditionsService.evaluateAndPersist(List.of(TODAY, TODAY.plusDays(1)))).thenAnswer(call -> {
+        when(astroConditionsService.evaluateAndPersist(NIGHTS)).thenAnswer(call -> {
             seen.add(OpenMeteoSource.current());
             return 0;
         });
@@ -155,10 +162,10 @@ class AstroConditionsRefreshJobTest {
     }
 
     @Test
-    @DisplayName("in the afternoon the nights are tonight and tomorrow night")
-    void afternoon_scoresTonightAndTomorrowNight() {
+    @DisplayName("in the afternoon the nights are tonight and the next three")
+    void afternoon_scoresFourNights() {
         stubRun(false);
-        List<LocalDate> expected = List.of(TODAY, TODAY.plusDays(1));
+        List<LocalDate> expected = NIGHTS;
         when(astroConditionsService.evaluateAndPersist(expected)).thenReturn(526);
 
         jobAt(Instant.parse("2026-10-11T15:30:00Z")).run(false);
@@ -171,7 +178,7 @@ class AstroConditionsRefreshJobTest {
     @DisplayName("after midnight and before dawn the running night is skipped, not rescored")
     void smallHours_skipsTheRunningNight() {
         stubRun(true);
-        List<LocalDate> expected = List.of(TODAY, TODAY.plusDays(1));
+        List<LocalDate> expected = NIGHTS;
         when(astroConditionsService.evaluateAndPersist(expected)).thenReturn(3);
 
         // 01:00 UTC on the 11th. currentNightDate() alone says the 10th (its dawn has not happened),
@@ -180,14 +187,14 @@ class AstroConditionsRefreshJobTest {
         jobAt(Instant.parse("2026-10-11T01:00:00Z")).run(true);
 
         verify(astroConditionsService).evaluateAndPersist(expected);
-        verify(astroConditionsService, never()).evaluateAndPersist(List.of(YESTERDAY, TODAY));
+        verify(astroConditionsService, never()).evaluateAndPersist(fourFrom(YESTERDAY));
     }
 
     @Test
     @DisplayName("the max holds across nautical dawn: the nights do not flip at the boundary")
     void nauticalDawn_doesNotChangeTheNights() {
         Instant dawn = nauticalDawn();
-        List<LocalDate> expected = List.of(TODAY, TODAY.plusDays(1));
+        List<LocalDate> expected = NIGHTS;
         when(jobRunService.startRun(RunType.WEATHER, false, null)).thenReturn(jobRun);
         when(astroConditionsService.evaluateAndPersist(expected)).thenReturn(1);
 
@@ -206,7 +213,7 @@ class AstroConditionsRefreshJobTest {
     void bstJustAfterUkMidnight_usesTheUkCivilDate() {
         stubRun(false);
         LocalDate tomorrow = TODAY.plusDays(1);
-        List<LocalDate> expected = List.of(tomorrow, tomorrow.plusDays(1));
+        List<LocalDate> expected = fourFrom(tomorrow);
         when(astroConditionsService.evaluateAndPersist(expected)).thenReturn(2);
 
         // 23:30 UTC on the 11th is 00:30 BST on the 12th: the selector (UTC date, after dawn) says the
@@ -223,20 +230,20 @@ class AstroConditionsRefreshJobTest {
     @DisplayName("a service failure fails the run, records the reason and rethrows nothing")
     void serviceThrows_failsTheRunAndKeepsPreviousRows() {
         stubRun(false);
-        List<LocalDate> dates = List.of(TODAY, TODAY.plusDays(1));
+        List<LocalDate> dates = NIGHTS;
         when(astroConditionsService.evaluateAndPersist(dates))
                 .thenThrow(new IllegalStateException("database unavailable"));
 
         jobAt(Instant.parse("2026-10-11T15:30:00Z")).run(false);
 
         assertThat(jobRun.getNotes()).isEqualTo("database unavailable");
-        verify(jobRunService).completeRun(jobRun, 0, 2, dates);
+        verify(jobRunService).completeRun(jobRun, 0, 4, dates);
     }
 
     @Test
     @DisplayName("an exception with no message and an over-long one both fit the notes column")
     void failureNotes_areBoundedAndNeverNull() {
-        List<LocalDate> dates = List.of(TODAY, TODAY.plusDays(1));
+        List<LocalDate> dates = NIGHTS;
         when(jobRunService.startRun(RunType.WEATHER, false, null)).thenReturn(jobRun);
         doThrow(new IllegalStateException("x".repeat(900))).when(astroConditionsService)
                 .evaluateAndPersist(dates);
@@ -254,7 +261,7 @@ class AstroConditionsRefreshJobTest {
     @DisplayName("a run that scores nothing still completes cleanly, with zero written")
     void nothingScored_completesWithZero() {
         stubRun(false);
-        List<LocalDate> dates = List.of(TODAY, TODAY.plusDays(1));
+        List<LocalDate> dates = NIGHTS;
         when(astroConditionsService.evaluateAndPersist(dates)).thenReturn(0);
 
         jobAt(Instant.parse("2026-10-11T15:30:00Z")).run(false);
@@ -266,7 +273,7 @@ class AstroConditionsRefreshJobTest {
     @DisplayName("a trigger that arrives while a run is in progress is skipped, and the guard resets")
     void concurrentTrigger_isSkippedAndGuardReleases() throws Exception {
         stubRun(false);
-        List<LocalDate> dates = List.of(TODAY, TODAY.plusDays(1));
+        List<LocalDate> dates = NIGHTS;
         CountDownLatch inside = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger calls = new AtomicInteger();
@@ -298,7 +305,7 @@ class AstroConditionsRefreshJobTest {
     @DisplayName("the guard is released even when the run fails")
     void failedRun_releasesTheGuard() {
         when(jobRunService.startRun(RunType.WEATHER, false, null)).thenReturn(jobRun);
-        List<LocalDate> dates = List.of(TODAY, TODAY.plusDays(1));
+        List<LocalDate> dates = NIGHTS;
         when(astroConditionsService.evaluateAndPersist(dates))
                 .thenThrow(new IllegalStateException("boom")).thenReturn(1);
         AstroConditionsRefreshJob job = jobAt(Instant.parse("2026-10-11T15:30:00Z"));
@@ -323,7 +330,6 @@ class AstroConditionsRefreshJobTest {
     private static final Instant AFTERNOON = Instant.parse("2026-10-11T15:30:00Z");
     /** The only question the dispatched precompute may carry: the one the astro run makes stale. */
     private static final Set<ReadyQuestion> NIGHT_ONLY = Set.of(ReadyQuestion.NIGHT_SKY);
-    private static final List<LocalDate> NIGHTS = List.of(TODAY, TODAY.plusDays(1));
 
     @Test
     @DisplayName("a scheduled run that scored something dispatches the COUNTED precompute, after the job run "
@@ -421,7 +427,7 @@ class AstroConditionsRefreshJobTest {
 
         verify(jobRunService, times(2)).startRun(RunType.WEATHER, false, null);
         verify(jobRunService, times(2)).completeRun(jobRun, 2, 0, NIGHTS);
-        verify(jobRunService, never()).completeRun(jobRun, 0, 2, NIGHTS);
+        verify(jobRunService, never()).completeRun(jobRun, 0, 4, NIGHTS);
     }
 
     @Test
@@ -455,7 +461,7 @@ class AstroConditionsRefreshJobTest {
         jobAt(AFTERNOON, rejecting).run(false);
 
         verify(jobRunService).completeRun(jobRun, 2, 0, NIGHTS);
-        verify(jobRunService, never()).completeRun(jobRun, 0, 2, NIGHTS);
+        verify(jobRunService, never()).completeRun(jobRun, 0, 4, NIGHTS);
         verifyNoInteractions(askReadyPrecompute);
     }
 
@@ -540,7 +546,7 @@ class AstroConditionsRefreshJobTest {
     void cycleKeysTheSameNights() throws Exception {
         // 23:30 UTC on 14 June is 00:30 BST on 15 June: the UK date leads.
         Instant summer = Instant.parse("2027-06-14T23:30:00Z");
-        List<LocalDate> nights = List.of(LocalDate.of(2027, 6, 15), LocalDate.of(2027, 6, 16));
+        List<LocalDate> nights = fourFrom(LocalDate.of(2027, 6, 15));
         when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
         stubRun(false);
 
@@ -560,11 +566,11 @@ class AstroConditionsRefreshJobTest {
 
         assertThat(jobAt(AFTERNOON).runForCycle(CYCLE, CycleType.INTRADAY)).isZero();
 
-        verify(jobRunService).completeRun(jobRun, 0, 2, NIGHTS);
+        verify(jobRunService).completeRun(jobRun, 0, 4, NIGHTS);
     }
 
     private void assertEveningNights(Instant instant, LocalDate first) throws InterruptedException {
-        List<LocalDate> nights = List.of(first, first.plusDays(1));
+        List<LocalDate> nights = fourFrom(first);
         when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
         when(astroConditionsService.evaluateAndPersistEvening(nights)).thenReturn(4);
 
@@ -576,7 +582,7 @@ class AstroConditionsRefreshJobTest {
     }
 
     @Test
-    @DisplayName("evening, before dusk in midsummer: tonight and tomorrow night")
+    @DisplayName("evening, before dusk in midsummer: tonight and the next three")
     void eveningMidsummer() throws Exception {
         // 21:00 BST on 15 June.
         assertEveningNights(Instant.parse("2026-06-15T20:00:00Z"), LocalDate.of(2026, 6, 15));
@@ -602,7 +608,7 @@ class AstroConditionsRefreshJobTest {
     }
 
     @Test
-    @DisplayName("the fallback stands down when the cycle has scored both nights: no run, no fetch, no answer")
+    @DisplayName("the fallback stands down when the cycle has scored all four nights: no run, no fetch, no answer")
     void fallbackSkipsAfterAGoodCycle() {
         when(coverage.refreshedByCycle(NIGHTS)).thenReturn(Optional.of(526));
 
@@ -809,5 +815,77 @@ class AstroConditionsRefreshJobTest {
         Thread.currentThread().interrupt();
         assertThat(AstroConditionsRefreshJob.awaitCycle(new CompletableFuture<>(), Duration.ofSeconds(1))).isFalse();
         assertThat(Thread.interrupted()).isTrue();
+    }
+
+    // ── Four nights ──────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("an afternoon run leaves tonight and tomorrow night stored for the following morning")
+    void afternoonRunCoversTheNextMorningsTwoNights() throws Exception {
+        when(jobRunService.startRun(RunType.WEATHER, false, null, null, CYCLE)).thenReturn(jobRun);
+
+        jobAt(AFTERNOON).runForCycle(CYCLE, CycleType.INTRADAY);
+
+        ArgumentCaptor<List<LocalDate>> scored = ArgumentCaptor.captor();
+        verify(astroConditionsService).evaluateAndPersistReusingCycle(scored.capture());
+        assertThat(scored.getValue()).contains(TODAY.plusDays(1), TODAY.plusDays(2));
+    }
+
+    /** Stubs what the cycle has refreshed: every one of the four nights, then those listed as covered. */
+    private void cycleCovered(boolean near, boolean third, boolean fourth) {
+        when(coverage.refreshedByCycle(NIGHTS)).thenReturn(Optional.empty());
+        when(coverage.refreshedByCycle(NEAR)).thenReturn(near ? Optional.of(4) : Optional.empty());
+        if (near) {
+            when(coverage.refreshedByCycle(List.of(TODAY.plusDays(2))))
+                    .thenReturn(third ? Optional.of(2) : Optional.empty());
+            when(coverage.refreshedByCycle(List.of(TODAY.plusDays(3))))
+                    .thenReturn(fourth ? Optional.of(2) : Optional.empty());
+        }
+    }
+
+    @Test
+    @DisplayName("with tonight and tomorrow covered, only the missing later night is scored and Ask is not asked")
+    void fallbackScoresOnlyTheMissingLaterNight() {
+        cycleCovered(true, true, false);
+        stubRun(false);
+        List<LocalDate> fourth = List.of(TODAY.plusDays(3));
+        when(astroConditionsService.evaluateAndPersist(fourth)).thenReturn(2);
+
+        jobAt(AFTERNOON).run(false);
+
+        verify(astroConditionsService).evaluateAndPersist(fourth);
+        verify(jobRunService).completeRun(jobRun, 2, 0, fourth);
+        verifyNoInteractions(askReadyPrecompute);
+    }
+
+    @Test
+    @DisplayName("both later nights missing are scored together, with no answer owed to a running cycle")
+    void fallbackScoresBothMissingLaterNights() {
+        cycleCovered(true, false, false);
+        stubRun(false);
+        List<LocalDate> later = List.of(TODAY.plusDays(2), TODAY.plusDays(3));
+        when(astroConditionsService.evaluateAndPersist(later)).thenReturn(4);
+        nightAnswer().followUpPending();
+
+        jobAt(AFTERNOON).run(false);
+
+        verify(astroConditionsService).evaluateAndPersist(later);
+        verifyNoInteractions(askReadyPrecompute);
+        assertThat(nightAnswer().followUpEnded()).isFalse();
+    }
+
+    @Test
+    @DisplayName("with tonight or tomorrow uncovered the fallback scores all four and asks")
+    void fallbackScoresAllFourWhenANearNightIsMissing() {
+        cycleCovered(false, false, false);
+        stubRun(false);
+        when(astroConditionsService.evaluateAndPersist(NIGHTS)).thenReturn(8);
+        when(askReadyPrecompute.precompute(null, NIGHT_ONLY))
+                .thenReturn(new AskReadyPrecompute.Result(1, 0, 0, null));
+
+        jobAt(AFTERNOON).run(false);
+
+        verify(astroConditionsService).evaluateAndPersist(NIGHTS);
+        verify(askReadyPrecompute).precompute(null, NIGHT_ONLY);
     }
 }

@@ -8,7 +8,7 @@ import { topMovers } from '../utils/movement.js';
 import { buildWindowMatrix } from '../utils/windowFirstMatrix.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import {
-  anySkyIn, cardWarningsFor, decorateLanes, derivedFor, glanceLanesFor, laneEntryKeyOf, plateHatchedFor,
+  anySkyIn, cardWarningsFor, decorateLanes, derivedFor, glanceLanesFor, plateHatchedFor,
   quietDatesOf, stoodInFrameOf, thumbAspect, unratedPlacesFor, unscoredKeys, warningLanesFor, watchedPlacement,
 } from '../utils/heatStripModel.js';
 
@@ -80,8 +80,9 @@ function useCardGrounds({
  * @param {?Map} inputs.unratedSets the unrated places, by window key
  * @returns {object} the framing ({@code framed}, {@code scopeNames}, {@code beyond}, {@code fitTo},
  *          {@code frameAspect}), the grid ({@code movers}, {@code matrix}, {@code anySky}), the lanes
- *          ({@code glanceLanes}, {@code watched}, {@code decoratedLanes}, {@code lanesDrawn}, {@code laneEntryKey}),
- *          the warnings ({@code cardWarnings}, {@code warningLanes}), the folds ({@code quietDates}), and the per-card
+ *          ({@code glanceLanes}, {@code watched}, {@code decoratedLanes}, {@code lanesDrawn}),
+ *          the warnings ({@code cardWarnings}, {@code warningLanes}: {@code above} and {@code below} the cards),
+ *          the folds ({@code quietDates}), and the per-card
  *          facts ({@code derived}, {@code unscored}, {@code stoodInFrame}, {@code plateHatched}, {@code unratedFor})
  */
 export function useHeatStripModel({
@@ -129,9 +130,8 @@ export function useHeatStripModel({
     todayStr, hotTopics, comingUpEntries, renderedEntryIds, openableKeys, forecastDates, hasMapDoor,
     onOpenLaneOnMap, matrix, palette,
   ]);
-  // Only lanes that are DRAWN carry an entry: the strip withdraws entirely with no cards or no spots (the early return
-  // in the component), and then nothing shows the entry, so Further ahead must keep listing it, and no toast may promise
-  // a lane.
+  // The strip withdraws entirely with no cards or no spots (the early return in the component): then no lane is drawn,
+  // and no toast may promise one.
   const lanesDrawn = cards.length > 0 && spots.length > 0;
   const { status: favouritesStatus, dates: favouriteDates } = favourites;
   const watched = useMemo(() => watchedPlacement({
@@ -149,9 +149,6 @@ export function useHeatStripModel({
   );
   const quietDates = useMemo(
     () => quietDatesOf(matrix, warningLanes, watched, decoratedLanes), [matrix, warningLanes, watched, decoratedLanes],
-  );
-  const laneEntryKey = useMemo(
-    () => laneEntryKeyOf(lanesDrawn, glanceLanes, watched), [glanceLanes, watched, lanesDrawn],
   );
   const derived = useMemo(() => derivedFor(cards, topicIndex, scopeNames), [cards, topicIndex, scopeNames]);
   const unscored = useMemo(() => unscoredKeys(cards, shaped, groundSets), [cards, shaped, groundSets]);
@@ -174,7 +171,6 @@ export function useHeatStripModel({
     cardWarnings,
     warningLanes,
     quietDates,
-    laneEntryKey,
     derived,
     unscored,
     stoodInFrame,

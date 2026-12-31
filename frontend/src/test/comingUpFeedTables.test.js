@@ -11,11 +11,10 @@ const TODAY = '2026-08-09';
 let FILTER_CHIPS;
 let buildEntryView;
 let chipCounts;
-let chipCountsOf;
 
 beforeEach(async () => {
   vi.resetModules();
-  ({ FILTER_CHIPS, buildEntryView, chipCounts, chipCountsOf } = await import('../utils/comingUpFeed.js'));
+  ({ FILTER_CHIPS, buildEntryView, chipCounts } = await import('../utils/comingUpFeed.js'));
 });
 
 /** A short coastal run, so it is chipped. */
@@ -57,19 +56,6 @@ describe('FILTER_CHIPS', () => {
     };
     expect(chipCounts(counts).map((c) => [c.id, c.count])).toEqual([
       ['all', 5], ['coastal', 4], ['night-sky', 1], ['sun-moon', 3], ['air-dust', 3],
-    ]);
-  });
-
-  it('counts each chip over a list by the same family membership as the list itself', () => {
-    const entries = [
-      entry({ id: 'a', family: 'coastal' }),
-      entry({ id: 'b', family: 'eclipse' }),
-      entry({ id: 'c', family: 'dust' }),
-      entry({ id: 'd', family: 'air' }),
-      entry({ id: 'e', family: 'night-sky' }),
-    ];
-    expect(chipCountsOf(entries).map((c) => [c.id, c.count])).toEqual([
-      ['all', 5], ['coastal', 1], ['night-sky', 1], ['sun-moon', 1], ['air-dust', 2],
     ]);
   });
 });

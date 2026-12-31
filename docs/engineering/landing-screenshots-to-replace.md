@@ -5,6 +5,21 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
+## Production captures of 2026-12-31 (app v2.47.7)
+
+Taken from the live app for the sunrise of Fri 1 January 2027. The home postcode, home marker, drive times and bookmarks
+were withheld from the page, so times are the best place's own. No forecast figure was changed. Map tiles were drawn
+without seams.
+
+- [x] `landing/map-phone.webp` (home page; its pair `this-week-phone` is still a sample, and the caption says so)
+- [x] `guide/shots/map-phone.webp`, `map-split.webp`, `map-sunset.webp`, `open-map.webp` (now 1600 x 900, no place open)
+- [x] `guide/shots/warn-map-chips.webp`, `warn-map-open.webp`, `warn-where.webp` (now 630 x 864), `warn-places.webp`,
+  `warn-region-label.webp` (now 902 x 358), `warn-callout.webp` (now 768 x 638)
+- [ ] Still outstanding: `map-hot-topics.webp`, `map-window.webp`, `ask-on-map.webp`, `map-tide.webp`, and
+  `tide-match.webp`, which needs a day when high water falls at sunrise or sunset
+- [ ] The This week pictures: they wait until Yellow warnings have moved under the cards and that is released
+  (decided 2026-12-31)
+
 ## The five guide pictures that still showed forecast stars (2026-12-31)
 
 `aurora-strip`, `aurora-banner`, `map-place-panel`, `bookmark-undo` and `find-open` were replaced by illustrative local
@@ -13,8 +28,18 @@ file names and sizes, each captioned "Example forecast.". None shows a star on a
 keeps its stars). `aurora-banner` is captured from a wider window and scaled down, so its text is smaller within the
 picture than before; `find-open` has `or` typed. A production capture of any of them is still welcome.
 
-`landing/map-phone.webp` (home page) still shows stars and was deliberately not replaced by a sample-data picture: it
-wants a live production capture. The script can take it (`map-phone-home`), but a run with no names skips it.
+`landing/map-phone.webp` (home page) was left for a live production capture (taken 2026-12-31, above). The script can
+take it from sample data (`map-phone-home`), but a run with no names skips it.
+
+## Yellow warnings moved under the cards (2026-12-31)
+
+`this-week-phone` (also the home page's hero), `this-week-days` and `this-week-warning` were retaken from a local build
+with `capture.mjs`, with sample data, so the pictures match the new order on release day; captions keep "Example
+forecast.". `this-week-phone` stays 860 x 1658 (its first screen no longer reaches a warning lane), `this-week-days` is
+1600 x 2578 and `this-week-warning` 1600 x 1906 (its crop runs from the Amber lane above the cards to the Yellow lane
+below them). A production retake is still welcome.
+
+- [x] `guide/shots/this-week-phone.webp`, `this-week-days.webp`, `this-week-warning.webp`, local sample captures
 
 ## This week leads with the answer (`this-week-answer-first-plan.md`, 2026-12-31)
 
@@ -35,7 +60,7 @@ The drive filter now starts at Any every day. Retake from production, with its p
 together), keep the file name and size, and rewrite the alt text if needed:
 
 - [x] `guide/shots/this-week-phone.webp` (also on the home page): replaced by a local capture, 2026-12-31 (above)
-- [ ] `map-phone.webp` (home page): retake with it, as a pair
+- [x] `map-phone.webp` (home page): retake with it, as a pair
 
 ## Screenshots that show the old map labels (`golden-labels-plan.md`, 2026-12-30)
 
@@ -44,7 +69,7 @@ improves, no label has a filled end, and a tide that does not suit a place no lo
 in the next section predate this too, so retake them once. Alt text changes only with a new capture; these describe the
 old look:
 
-- [ ] `map.html#shot-warn-region-label` ("solid orange end for Worth it")
+- [x] `map.html#shot-warn-region-label` ("solid orange end for Worth it")
 - [ ] `map.html#shot-tide` ("1 of 3 coastal spots are dimmed")
 - [ ] `map.html#shot-tide-match` ("6 of 21 coastal spots are dimmed"); `map-tide` and `tide-match` also show the old footer
 
@@ -55,12 +80,12 @@ over, no longer reversed). Every picture that shows a rating mark, a verdict wor
 retaking; none was retaken with the change. Keep file names, sizes and pins, and rewrite each alt text with its picture
 (`map.html#shot-warn-region-label` still says "solid orange end", as its picture does).
 
-- [ ] `map-phone.webp` (home page)
+- [x] `map-phone.webp` (home page)
 - [x] `guide/shots/map-book.webp` (also on the home page) — local seeded build, 2026-12-30
-- [ ] `guide/shots/map-phone.webp`, `map-split.webp`, `map-sunset.webp`,
-  `ask-on-map.webp`, `map-window.webp`, `map-hot-topics.webp`, `open-map.webp`
+- [x] `guide/shots/map-phone.webp`, `map-split.webp`, `map-sunset.webp`, `open-map.webp` — production, 2026-12-31
+- [ ] `guide/shots/ask-on-map.webp`, `map-window.webp`, `map-hot-topics.webp`
 - [x] `guide/shots/map-place-panel.webp`, `bookmark-undo.webp` — local seeded build, 2026-12-31 (above)
-- [ ] `guide/shots/warn-callout.webp`, `warn-map-chips.webp`, `warn-map-open.webp`, `warn-places.webp`,
+- [x] `guide/shots/warn-callout.webp`, `warn-map-chips.webp`, `warn-map-open.webp`, `warn-places.webp`,
   `warn-region-label.webp`
 - [ ] `guide/shots/menu.webp`, `this-week-top.webp`, `this-week-days.webp`, `this-week-warning.webp`,
   `this-week-phone.webp` (also on the home page), `quiet-days.webp`, `your-places-row.webp`
@@ -95,7 +120,7 @@ Retaken from a local build on 2026-12-29 (seeded fixture, illustrative ratings; 
 
 These need a production capture:
 
-- [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars; the night in "Other windows" named ("Aurora Tonight"), with its mark and word
+- [x] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars; the night in "Other windows" named ("Aurora Tonight"), with its mark and word
 - [x] `guide/shots/aurora-strip.webp` (`night-sky.html#shot-strip`) — the best place with its mark and word, not "4 stars"
 - [x] `guide/shots/aurora-banner.webp` (`night-sky.html#shot-banner`) — the best site with its mark and word, not "1 star"
 - [x] `guide/shots/map-place-panel.webp` — day row and rating in words, no "4★ sky" line, Red Sky and Golden Hour as Strong, Moderate or Weak, the tide as Good or Off
@@ -311,7 +336,7 @@ production and rewrite the alt text ("Red Sky, Golden Hour and Tide match bars")
 The phone's row chip and the region label chips now read "Warning: rain" or "Warning: wind", with no level word. Retake
 from production, keeping the file name and figure id, and rewrite the alt text to match:
 
-- [ ] `guide/shots/map-phone.webp` (`map.html#shot-map-phone`): the phone warning row
-- [ ] `guide/shots/warn-places.webp` (`map.html#shot-warn-places`): the region label chips
-- [ ] `guide/shots/warn-region-label.webp` (`map.html#shot-warn-region-label`): the region label chip
-- [ ] `guide/shots/warn-where.webp` (`weather-warnings.html#shot-warn-where`): its row chip reads "Amber wind"
+- [x] `guide/shots/map-phone.webp` (`map.html#shot-map-phone`): the phone warning row
+- [x] `guide/shots/warn-places.webp` (`map.html#shot-warn-places`): the region label chips
+- [x] `guide/shots/warn-region-label.webp` (`map.html#shot-warn-region-label`): the region label chip
+- [x] `guide/shots/warn-where.webp` (`weather-warnings.html#shot-warn-where`): its row chip reads "Amber wind"

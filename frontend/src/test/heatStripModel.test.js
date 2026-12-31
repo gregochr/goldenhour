@@ -31,7 +31,7 @@ import { chipClock, windowTopics } from '../utils/windowFirstTopics.js';
 import { aspect, bbox } from '../utils/heatField.js';
 import {
   THUMB_ASPECT_MAX, THUMB_ASPECT_MIN, anySkyIn, cardWarningsFor, decorateLanes, derivedFor, glanceLanesFor, goneSunrise,
-  laneActions, laneEntryKeyOf, plateHatchedFor, quietBodyId, quietDatesOf, stoodInFrameOf, thumbAspect, unratedPlacesFor,
+  laneActions, plateHatchedFor, quietBodyId, quietDatesOf, stoodInFrameOf, thumbAspect, unratedPlacesFor,
   unscoredKeys, warningFooterFor, warningLanesFor, watchedPlacement,
 } from '../utils/heatStripModel.js';
 
@@ -171,7 +171,7 @@ describe('watchedPlacement', () => {
 
   it('answers nothing, and asks nothing, until the reader\'s list is ready', () => {
     const result = watchedPlacement(inputs({ favourites: { status: 'loading', dates: [] } }));
-    expect(result).toEqual({ decorations: new Map(), added: [], entryIds: [] });
+    expect(result).toEqual({ decorations: new Map(), added: [] });
     expect(buildWatchedLanes).not.toHaveBeenCalled();
     expect(watchedWithoutPlan).not.toHaveBeenCalled();
   });
@@ -186,7 +186,7 @@ describe('watchedPlacement', () => {
     expect(watchedWithoutPlan).toHaveBeenCalledWith(args);
   });
 
-  it('decorates the topic lane that carries the entry that day, and reports the entry', () => {
+  it('decorates the topic lane that carries the entry that day', () => {
     buildWatchedLanes.mockReturnValue([watchedLane()]);
     const host = topic('tide@d1', 'run', ['d1', 'd2']);
     const result = watchedPlacement(inputs({ glanceLanes: [host] }));
@@ -194,7 +194,6 @@ describe('watchedPlacement', () => {
       date: 'd1', plan: { dow: 'Wed' }, window: { date: 'd1', eventType: 'SUNRISE' }, bestSpot: { id: 7, name: 'Crimdon' },
     }]]));
     expect(result.added).toEqual([]);
-    expect(result.entryIds).toEqual(['run']);
   });
 
   it('adds a lane of its own when no topic lane carries the entry that day', () => {
@@ -205,7 +204,6 @@ describe('watchedPlacement', () => {
     expect(result.added).toEqual([{
       ...watchedLane({ date: 'd2' }), startCol: 2, endCol: 2, dates: ['d2'], tappable: true,
     }]);
-    expect(result.entryIds).toEqual(['run']);
   });
 
   it('places each lane in its own day\'s column, leaving the row to the layout', () => {
@@ -218,7 +216,6 @@ describe('watchedPlacement', () => {
     expect(result.added.map((lane) => [lane.entryId, lane.startCol, lane.row])).toEqual([
       ['a', 1, undefined], ['b', 1, undefined], ['c', 2, undefined],
     ]);
-    expect(result.entryIds).toEqual(['a', 'b', 'c']);
   });
 
   it('makes only a window lane tappable, and only with a handler to tap through', () => {
@@ -231,14 +228,13 @@ describe('watchedPlacement', () => {
       .toEqual([false, false]);
   });
 
-  it('marks, without a plan, the lane that graduates an entry whose day has no column, and reports nothing', () => {
+  it('marks, without a plan, the lane that carries an entry whose day has no column', () => {
     buildWatchedLanes.mockReturnValue([watchedLane({ date: 'gone' })]);
     const result = watchedPlacement(inputs({
       glanceLanes: [topic('t1', 'run', ['gone']), topic('t2', 'other', ['gone'])],
     }));
     expect(result.decorations).toEqual(new Map([['t1', NONE]]));
     expect(result.added).toEqual([]);
-    expect(result.entryIds).toEqual([]);
   });
 
   it('marks every lane that carries a plan-less watched entry, once', () => {
@@ -263,7 +259,6 @@ describe('watchedPlacement', () => {
     ]);
     const result = watchedPlacement(inputs({ glanceLanes: [topic('t1', 'run', ['d1', 'gone'])] }));
     expect(result.decorations.get('t1').plan).toEqual({ dow: 'Wed' });
-    expect(result.entryIds).toEqual(['run']);
   });
 
   it('passes over a topic lane that carries no entry when marking an unplaced day or a plan-less entry', () => {
@@ -317,36 +312,49 @@ describe('warningLanesFor', () => {
   const matrix = { days: [{ date: 'd1' }] };
   const lanes = [{ key: 'x', firstCardKey: 'c1' }, { key: 'y', firstCardKey: 'c2' }];
 
-  it('looks each card\'s warnings up by key, and an absent card has none', () => {
+  it('splits each card\'s warnings by level, looked up by key: Yellow below, everything else (unknown too) above', () => {
     buildWarningLanes.mockReturnValue([]);
-    warningLanesFor(matrix, new Map([['c1', ['w']]]), null, null);
-    const [days, warningsOfCard] = buildWarningLanes.mock.calls[0];
+    const served = ['YELLOW', 'AMBER', 'RED', 'PURPLE', 'yellow', undefined].map((level) => ({ level }));
+    warningLanesFor(matrix, new Map([['c1', served]]), null, null);
+    expect(buildWarningLanes.mock.calls).toHaveLength(2);
+    const [[days, above], [belowDays, below]] = buildWarningLanes.mock.calls;
     expect(days).toBe(matrix.days);
-    expect(warningsOfCard({ key: 'c1' })).toEqual(['w']);
-    expect(warningsOfCard({ key: 'c9' })).toEqual([]);
+    expect(belowDays).toBe(matrix.days);
+    expect(above({ key: 'c1' }).map((w) => w.level)).toEqual(['AMBER', 'RED', 'PURPLE', undefined]);
+    expect(below({ key: 'c1' }).map((w) => w.level)).toEqual(['YELLOW', 'yellow']);
+    expect(above({ key: 'c9' })).toEqual([]);
+    expect(below({ key: 'c9' })).toEqual([]);
+  });
+
+  it('answers each group from its own build', () => {
+    buildWarningLanes.mockReturnValueOnce([lanes[0]]).mockReturnValueOnce([lanes[1]]);
+    const grouped = warningLanesFor(matrix, new Map(), () => {}, null);
+    expect(grouped.above.map((lane) => lane.key)).toEqual(['x']);
+    expect(grouped.below.map((lane) => lane.key)).toEqual(['y']);
   });
 
   it('is not tappable without a window route', () => {
     buildWarningLanes.mockReturnValue(lanes);
-    expect(warningLanesFor(matrix, new Map(), undefined, new Set(['c1'])).map((lane) => lane.tappable))
+    expect(warningLanesFor(matrix, new Map(), undefined, new Set(['c1'])).above.map((lane) => lane.tappable))
       .toEqual([false, false]);
   });
 
   it('is tappable only where the openable set holds the lane\'s first card', () => {
     buildWarningLanes.mockReturnValue(lanes);
-    expect(warningLanesFor(matrix, new Map(), () => {}, new Set(['c1'])).map((lane) => lane.tappable))
+    expect(warningLanesFor(matrix, new Map(), () => {}, new Set(['c1'])).above.map((lane) => lane.tappable))
       .toEqual([true, false]);
   });
 
   it('is tappable everywhere when the openable keys are not a set', () => {
     buildWarningLanes.mockReturnValue(lanes);
-    expect(warningLanesFor(matrix, new Map(), () => {}, null).map((lane) => lane.tappable)).toEqual([true, true]);
-    expect(warningLanesFor(matrix, new Map(), () => {}, ['c1']).map((lane) => lane.tappable)).toEqual([true, true]);
+    expect(warningLanesFor(matrix, new Map(), () => {}, null).above.map((lane) => lane.tappable)).toEqual([true, true]);
+    expect(warningLanesFor(matrix, new Map(), () => {}, ['c1']).above.map((lane) => lane.tappable)).toEqual([true, true]);
   });
 
   it('keeps every other field of the lane', () => {
     buildWarningLanes.mockReturnValue([lanes[0]]);
-    expect(warningLanesFor(matrix, new Map(), () => {}, null)).toEqual([{ key: 'x', firstCardKey: 'c1', tappable: true }]);
+    expect(warningLanesFor(matrix, new Map(), () => {}, null).below)
+      .toEqual([{ key: 'x', firstCardKey: 'c1', tappable: true }]);
   });
 });
 
@@ -363,7 +371,9 @@ describe('quietDatesOf', () => {
       day('d4', card(null), card(1)),
     ],
   };
-  const quiet = (warningLanes = [], added = [], topics = []) => [...quietDatesOf(matrix, warningLanes, { added }, topics)];
+  const quiet = (warningLanes = [], added = [], topics = [], below = []) => [
+    ...quietDatesOf(matrix, { above: warningLanes, below }, { added }, topics),
+  ];
 
   it('folds the days whose every window is served and at most two stars', () => {
     expect(quiet()).toEqual(['d1', 'd3']);
@@ -373,33 +383,16 @@ describe('quietDatesOf', () => {
     expect(quiet([{ dates: ['d1'] }])).toEqual(['d3']);
   });
 
+  it('keeps a day open that carries only a Yellow lane, drawn under the cards', () => {
+    expect(quiet([], [], [], [{ dates: ['d3'] }])).toEqual(['d1']);
+  });
+
   it('keeps a day open that carries a watched lane of its own', () => {
     expect(quiet([], [{ dates: ['d3'] }])).toEqual(['d1']);
   });
 
   it('keeps a day open that carries a watched topic lane, and ignores a plain one', () => {
     expect(quiet([], [], [{ dates: ['d1'], watched: { date: 'd1' } }, { dates: ['d3'] }])).toEqual(['d3']);
-  });
-});
-
-describe('laneEntryKeyOf', () => {
-  const lanes = [{ jump: { entryId: 'b' } }, { jump: null }, { jump: { entryId: 'a' } }, { jump: { entryId: 'b' } }];
-
-  it('is empty when the strip draws nothing', () => {
-    expect(laneEntryKeyOf(false, lanes, { entryIds: ['z'] })).toBe('');
-  });
-
-  it('joins the lanes\' and the watched entries, once each, sorted', () => {
-    expect(laneEntryKeyOf(true, lanes, { entryIds: ['c', 'a'] })).toBe('a\nb\nc');
-  });
-
-  it('is empty when nothing carries an entry', () => {
-    expect(laneEntryKeyOf(true, [{ jump: null }], { entryIds: [] })).toBe('');
-  });
-
-  it('sorts by locale order, not by character code', () => {
-    expect(laneEntryKeyOf(true, [{ jump: { entryId: 'B' } }, { jump: { entryId: 'a' } }], { entryIds: [] }))
-      .toBe(['B', 'a'].sort((x, y) => x.localeCompare(y)).join('\n'));
   });
 });
 
