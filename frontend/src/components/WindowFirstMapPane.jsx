@@ -124,7 +124,7 @@ export default function WindowFirstMapPane(props) {
   const {
     locations, dates, selectedDate, dateChoice, onSelectDate, handoff, autoEventType, findPick, findOpen,
     briefingScores, seasonalFeatures, homeCoords, mapTideMode, saveTideMode, onOpenSettings, onLoadOlderDay,
-    olderDayLoading, loadedPastDays, emptyPastDays,
+    olderDayLoading, loadedPastDays, emptyPastDays, interests,
   } = withDefaults(props, PANE_DEFAULTS);
   const wrapRef = useRef(null);
   const inFront = usePaneInFront(wrapRef);
@@ -224,6 +224,9 @@ export default function WindowFirstMapPane(props) {
         // deleted `DateStrip`; see that component's former mount here for the pre-P6 shape).
         onSelectDate={onSelectDate}
         locations={locations}
+        // The served nights (one fetch, shared with This week) and the reader's night interests.
+        nights={plan.nights}
+        interests={interests}
         date={selectedDate}
         dateChoice={dateChoice}
         // The map's own full browsable domain (map-tab-v2-plan.md §3 P6, decision D-13) — every
@@ -310,6 +313,7 @@ WindowFirstMapPane.propTypes = {
   dates: PropTypes.arrayOf(PropTypes.string).isRequired,
   selectedDate: PropTypes.string,
   dateChoice: PropTypes.number,
+  interests: PropTypes.shape({ nightSkyEvents: PropTypes.bool, darkSkyNights: PropTypes.bool }),
   onSelectDate: PropTypes.func.isRequired,
   findPick: PropTypes.shape({
     kind: PropTypes.oneOf(['location', 'region', 'area']).isRequired,

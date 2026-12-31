@@ -62,6 +62,8 @@ export function buildMapPane({
         emptyPastDays={forecasts.emptyPastDays}
         seasonalFeatures={seasonalFeatures}
         homeCoords={reader.homeCoords}
+        // The reader's night interests (night-nav-plan.md Contract 3).
+        interests={reader.interests}
         // Threaded to the Map pane (map-mobile-sheet-plan.md M4) — unread by any UI until M5, which is
         // why nothing in `App` calls `saveTideMode` itself.
         mapTideMode={reader.mapTideMode}

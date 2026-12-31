@@ -13,7 +13,7 @@
 import React from 'react';
 import {
   phoneState, resetPhoneState, mountsOf, reportBounds, tidalLocation, tideHeatProp, TIDE_DAYS,
-  TODAY, SPOT, IN_VIEW_BOUNDS, AWAY_BOUNDS,
+  TODAY, IN_VIEW_BOUNDS, AWAY_BOUNDS,
 } from './mapViewPhoneMocks.jsx';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -22,8 +22,9 @@ import { act, screen } from '@testing-library/react';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { setRewind } from '../utils/rewind.js';
 import { tideIndexOf } from './tideFactsFixture.js';
-import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
-import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
+import {
+  darkSkyBlock, night, NIGHTS_PENDING, readyNights,
+} from './nightFixtures.js';
 
 vi.mock('../components/map/MapPeekTideSection.jsx', () => ({ default: () => <div data-testid="mock-tide-section" /> }));
 // The gate's own claim, surfaced directly: `spot.tideTier`, never a stub's own guess at one.
@@ -185,11 +186,6 @@ describe('P4e: the event memos hit, and time is an input', () => {
    * list forgot would leave the reader on the rows of the poll, the fetch or the day before.
    */
   describe('the event list takes up a changed input', () => {
-    afterEach(() => {
-      getAstroAvailableDates.mockReset().mockResolvedValue([]);
-      getAstroConditions.mockReset().mockResolvedValue([]);
-    });
-
     const TOMORROW = '2026-01-16';
     const rows = () => JSON.stringify(latest(counters.events));
     // The FIRST render after a change, not the last: a later render may rebuild the list for its own reasons and hide
@@ -245,25 +241,43 @@ describe('P4e: the event memos hit, and time is an input', () => {
       expect(firstSince(renders)).not.toBe(before);
     });
 
-    it('when a night that has ended stops being the one on screen', async () => {
+    /** The map on tonight's dark-sky row, which is what the window control then lists. */
+    const nightProps = (nights) => ({
+      heat: tideHeatProp(), forecastDates: [TODAY, TOMORROW], autoEventType: 'ASTRO', nights,
+      interests: { nightSkyEvents: true, darkSkyNights: true },
+    });
+
+    it('when the served nights land', async () => {
       atSeven();
-      getAstroAvailableDates.mockResolvedValue(['2026-01-14']);
-      getAstroConditions.mockResolvedValue([{ locationName: SPOT.name, stars: 4 }]);
-      phoneState.auroraStatus = { currentNightDate: '2026-01-14' };
-      const props = {
-        heat: tideHeatProp(), forecastDates: ['2026-01-14', TODAY], date: '2026-01-14', autoEventType: 'ASTRO',
-      };
-      const result = await renderMap(props);
-      // The night ends while the reader is on it: its row stays, so the pill still has something to name.
-      phoneState.auroraStatus = { currentNightDate: TODAY };
-      await rerenderMap(result, { ...props, ...anotherRender() });
-      const onScreen = rows();
+      const result = await renderMap(nightProps(NIGHTS_PENDING));
       const renders = counters.events.length;
 
-      await rerenderMap(result, { ...props, date: TODAY, autoEventType: 'SUNSET' });
+      await rerenderMap(result, nightProps(readyNights([night(TODAY)])));
 
-      expect(onScreen).toContain('astro:2026-01-14');
-      expect(firstSince(renders)).not.toContain('astro:2026-01-14');
+      expect(firstSince(renders)).toContain(`night:${TODAY}`);
+    });
+
+    it('when a poll serves another night', async () => {
+      atSeven();
+      const result = await renderMap(nightProps(readyNights([night(TODAY)])));
+      expect(rows()).not.toContain(`night:${TOMORROW}`);
+      const renders = counters.events.length;
+
+      await rerenderMap(result, nightProps(readyNights([night(TODAY), night(TOMORROW)], { stamp: 's2' })));
+
+      expect(firstSince(renders)).toContain(`night:${TOMORROW}`);
+    });
+
+    it('when a poll re-scores the night', async () => {
+      atSeven();
+      const result = await renderMap(nightProps(readyNights([night(TODAY)])));
+      const before = rows();
+      const renders = counters.events.length;
+      const rescored = night(TODAY, { darkSky: darkSkyBlock({ rating: 5, verdict: 'WORTH_IT' }) });
+
+      await rerenderMap(result, nightProps(readyNights([rescored], { stamp: 's2' })));
+
+      expect(firstSince(renders)).not.toBe(before);
     });
 
     it('when the day has turned by the next render, with no timer run', async () => {
@@ -278,56 +292,6 @@ describe('P4e: the event memos hit, and time is an input', () => {
       const renders = counters.events.length;
 
       await rerenderMap(result, { ...props, ...anotherRender() });
-
-      expect(firstSince(renders)).not.toBe(before);
-    });
-
-    it('when the served current night moves on', async () => {
-      atSeven();
-      const props = { heat: tideHeatProp(), forecastDates: [TODAY] };
-      getAstroAvailableDates.mockResolvedValue(['2026-01-14']);
-      getAstroConditions.mockResolvedValue([{ locationName: SPOT.name, stars: 4 }]);
-      phoneState.auroraStatus = { currentNightDate: '2026-01-14' };
-      const result = await renderMap(props);
-      const before = rows();
-      phoneState.auroraStatus = { currentNightDate: TODAY };
-
-      const renders = counters.events.length;
-
-      await rerenderMap(result, { ...props, ...anotherRender() });
-
-      expect(firstSince(renders)).not.toBe(before);
-    });
-
-    it('when a night\'s astro dates and then its conditions land', async () => {
-      atSeven();
-      let landDates;
-      let landConditions;
-      getAstroAvailableDates.mockReset().mockReturnValue(new Promise((resolve) => { landDates = resolve; }));
-      getAstroConditions.mockReset().mockReturnValue(new Promise((resolve) => { landConditions = resolve; }));
-      await renderMap({ heat: tideHeatProp(), forecastDates: [TODAY] });
-      const before = rows();
-      const undated = counters.events.length;
-
-      await act(async () => { landDates([TODAY]); });
-      const dated = rows();
-      const firstDated = firstSince(undated);
-      const unrated = counters.events.length;
-      await act(async () => { landConditions([{ locationName: SPOT.name, stars: 4 }]); });
-
-      expect(firstDated).not.toBe(before);
-      expect(firstSince(unrated)).not.toBe(dated);
-    });
-
-    it('when the aurora dates land', async () => {
-      atSeven();
-      let land;
-      getAuroraForecastAvailableDates.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
-      await renderMap({ heat: tideHeatProp(), forecastDates: [TODAY] });
-      const before = rows();
-      const renders = counters.events.length;
-
-      await act(async () => { land([TODAY]); });
 
       expect(firstSince(renders)).not.toBe(before);
     });

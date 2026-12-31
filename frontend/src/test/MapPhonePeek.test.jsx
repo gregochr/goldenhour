@@ -41,7 +41,6 @@ vi.mock('../components/map/MapPeekSheet.jsx', () => ({
     );
   },
   OtherWindowValue: (p) => <span data-testid="stub-other" data-row={p.row?.id} data-verdict={p.verdict} />,
-  otherWindowNightName: (row) => row?.nightName ?? null,
   MapPeekWindowsSection: (p) => {
     seen.windowsSection = p;
     return <div data-testid="stub-windows-section" data-heading={p.heading} />;
@@ -130,7 +129,6 @@ function props(over = {}) {
       olderDayLoadingLabel: 'Sat 31',
       onLoadOlder: vi.fn(),
       ratedCounts: { x: 1 },
-      auroraDoor: { door: true },
     },
     layers: {
       filterActiveCount: 4,
@@ -498,15 +496,26 @@ describe('MapPhonePeek Windows body', () => {
     expect(seen.windowsSection.onLoadOlderDay).toBe(p.windows.onLoadOlder);
   });
 
-  it('passes the rated counts, aurora door and aurora alert through', () => {
+  it('passes the rated counts through', () => {
     const p = props();
-    p.windows.auroraAlertNight = 'night';
-    p.windows.auroraAlertLevel = 'RED';
     render(<MapPhonePeek {...p} />);
     expect(seen.windowsSection.ratedCounts).toBe(p.windows.ratedCounts);
-    expect(seen.windowsSection.auroraDoor).toBe(p.windows.auroraDoor);
-    expect(seen.windowsSection.auroraAlertNight).toBe('night');
-    expect(seen.windowsSection.auroraAlertLevel).toBe('RED');
+  });
+
+  it('says "Other nights" in Night, with no Sun verdicts or older-day lines', () => {
+    const p = props();
+    p.windows.inNight = true;
+    render(<MapPhonePeek {...p} />);
+    expect(seen.sheet.otherWindowLabel).toBe('Other nights');
+    expect(seen.windowsSection.heading).toBe('Other nights');
+    expect(seen.windowsSection.verdicts).toBeNull();
+    expect(seen.windowsSection.emptyOlderDayLabel).toBeNull();
+    expect(seen.windowsSection.olderDayLoadingLabel).toBeNull();
+  });
+
+  it('says "Other windows" in Sun', () => {
+    render(<MapPhonePeek {...props()} />);
+    expect(seen.sheet.otherWindowLabel).toBe('Other windows');
   });
 
   it('has no active id without an active row', () => {

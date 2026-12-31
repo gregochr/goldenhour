@@ -53,7 +53,7 @@ vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/M
 
 import { openPulldown } from './mapPulldownHelpers.js';
 import MapView from '../components/MapView.jsx';
-import { getAstroAvailableDates } from '../api/astroApi.js';
+import { night, readyNights, switchSequence } from './nightFixtures.js';
 import { windowKey } from '../utils/windowKeys.js';
 import { SATURDAY } from './bigSeasFixtures.js';
 
@@ -179,7 +179,6 @@ beforeEach(() => {
   mockIsMobile = false;
   mockZoom = 9;
   zoomHandlers.length = 0;
-  getAstroAvailableDates.mockResolvedValue([]);
   labelProps.last = null;
   labelProps.extra = null;
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -251,12 +250,10 @@ describe('MapView — the big-seas chips', () => {
   });
 
   it('hands none on a night row of the same Saturday', async () => {
-    getAstroAvailableDates.mockResolvedValue([SAT]);
-    await renderMap();
+    await renderMap({ nights: readyNights([night(SAT)]), interests: { nightSkyEvents: true, darkSkyNights: true } });
     expect(labelProps.last.bigSeasChips).toHaveLength(3);
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
-    const row = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id') === `astro:${SAT}:ASTRO`);
-    await act(async () => { fireEvent.click(row); });
+    await switchSequence('night');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(labelProps.last.bigSeasChips).toHaveLength(0);
     openLegendIfAny();
     expect(screen.queryByTestId('wf-legend-bigseas')).toBeNull();

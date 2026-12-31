@@ -22,8 +22,9 @@ import {
   ON_EVERY_WIDTH, ON_DESKTOP_ONLY, ON_A_PHONE_ONLY, SHARED_VALUES,
 } from './mapViewChildPropsExpected.js';
 import { getWarnings } from '../api/warningsApi.js';
-import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
-import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
+import { getAuroraForecastResults } from '../api/auroraApi.js';
+import { getAstroConditions } from '../api/astroApi.js';
+import { auroraBlock, night, readyNights } from './nightFixtures.js';
 import { buildMapToolbarProps } from '../components/map/mapToolbarProps.js';
 import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
@@ -180,10 +181,9 @@ describe('what a prop holds in the states the shared fixtures do not reach', () 
   });
 
   it('keys no ground in the legend on an astro window', async () => {
-    getAstroAvailableDates.mockResolvedValue([TODAY]);
     getAstroConditions.mockResolvedValue([{ locationName: 'Bamburgh', stars: 4, cloudPenalty: 0 }]);
     forgetChildProps();
-    await renderFixed({ autoEventType: 'ASTRO' });
+    await renderFixed({ autoEventType: 'ASTRO', nights: readyNights([night(TODAY)]) });
 
     expect(latest('canvas').selection.activeMapEvent.kind).toBe('astro');
     expect(latest('bottomLeft').legend.groundKey).toBe(false);
@@ -230,10 +230,11 @@ describe('what a prop holds in the states the shared fixtures do not reach', () 
   });
 
   it('keys no ground in the legend on an aurora window', async () => {
-    getAuroraForecastAvailableDates.mockResolvedValue([TODAY]);
     getAuroraForecastResults.mockResolvedValue([{ locationName: 'Bamburgh', stars: 4 }]);
     forgetChildProps();
-    await renderFixed({ autoEventType: 'AURORA' });
+    await renderFixed({
+      autoEventType: 'AURORA', nights: readyNights([night(TODAY, { aurora: auroraBlock() })]),
+    });
 
     expect(latest('canvas').isAuroraMode).toBe(true);
     expect(latest('bottomLeft').legend.groundKey).toBe(false);

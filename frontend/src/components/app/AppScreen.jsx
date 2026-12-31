@@ -35,6 +35,27 @@ ServedDatesReporter.propTypes = {
 };
 
 /**
+ * Lifts the served night in progress to {@code App} (night-nav-plan.md "Client model (B0)"): the first served night
+ * and the instant it ends, which is what keeps a LITE reader on it past midnight. It draws nothing.
+ *
+ * @param {object} props
+ * @param {(night: ?object) => void} props.onChange
+ */
+function RunningNightReporter({ onChange }) {
+  const { nights } = useWindowFirstBriefing();
+  const date = nights?.data?.nights?.[0]?.date ?? null;
+  const endsAt = nights?.data?.currentNightEndsAt ?? null;
+  useEffect(() => {
+    onChange(date ? { currentNightDate: date, currentNightEndsAt: endsAt } : null);
+  }, [date, endsAt, onChange]);
+  return null;
+}
+
+RunningNightReporter.propTypes = {
+  onChange: PropTypes.func.isRequired,
+};
+
+/**
  * Everything under the Plan's error boundary (shell-app-split-plan.md, step A10): the briefing provider, the dates it
  * serves, the session notice's slot, the banner block and {@code <main>}. It holds no state and calls no hook, so
  * the boundary's fallback loses nothing with it, and it adds no DOM node.
@@ -51,8 +72,10 @@ export default function AppScreen({ sessionSlotRef, todaysLightPending = false, 
   } = groups;
   const { mapViewOpen } = bridge;
   const { subRegionsVersion, openSubRegionsSettings } = settings;
-  const { homePlace, comingUpLastSeenDate, setComingUpLastSeenDate, homeSettingsVersion, driveTimesVersion } = reader;
-  const { setServedDates, visibleLocations, mapOffered } = dateDomain;
+  const {
+    homePlace, comingUpLastSeenDate, setComingUpLastSeenDate, homeSettingsVersion, driveTimesVersion, interests,
+  } = reader;
+  const { setServedDates, setServedNight, visibleLocations, mapOffered } = dateDomain;
   const { isAdmin, role, isDown, rewind } = session;
   return (
     /* `locations` joins `homeSettingsVersion` here because the heat field's catalogue is
@@ -66,6 +89,7 @@ export default function AppScreen({ sessionSlotRef, todaysLightPending = false, 
       subRegionsVersion={subRegionsVersion}
       onOpenSubRegions={openSubRegionsSettings}
       homePlace={homePlace}
+      interests={interests}
       comingUpLastSeenDate={comingUpLastSeenDate}
       setComingUpLastSeenAt={setComingUpLastSeenDate}
       locations={visibleLocations}
@@ -73,6 +97,7 @@ export default function AppScreen({ sessionSlotRef, todaysLightPending = false, 
       homeLightPending={todaysLightPending}
     >
       <ServedDatesReporter onChange={setServedDates} />
+      <RunningNightReporter onChange={setServedNight} />
       <div>
         {/* With the map view open the session notice stays reachable: fixed over the view (z 49, between the view's 48
             and `Modal`'s 50), because a reader about to be signed out must be able to refresh the session. */}
@@ -110,6 +135,7 @@ AppScreen.propTypes = {
   }).isRequired,
   reader: PropTypes.shape({
     homePlace: PropTypes.string,
+    interests: PropTypes.shape({ darkSkyNights: PropTypes.bool }),
     comingUpLastSeenDate: PropTypes.string,
     setComingUpLastSeenDate: PropTypes.func.isRequired,
     homeSettingsVersion: PropTypes.number.isRequired,

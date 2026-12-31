@@ -8,7 +8,7 @@ import { peekRestingHeight } from '../utils/askPeek.js';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { heatProp, locations, TODAY } from './mapViewGlanceFixtures.js';
-import { getAstroAvailableDates } from '../api/astroApi.js';
+import { night as servedNight, NIGHTS_PENDING, readyNights } from './nightFixtures.js';
 
 const { renderMap } = installGlanceHooks();
 
@@ -239,13 +239,12 @@ describe('a door arriving on top of something else', () => {
   });
 
   it('keeps a night still waiting for its row from taking the map after a later door', async () => {
-    let serve;
-    getAstroAvailableDates.mockImplementationOnce(() => new Promise((resolve) => { serve = resolve; }));
-    const night = door({ eventType: 'ASTRO', night: { kind: 'astro', date: TODAY } });
-    const view = await renderMap({ planHandoff: night });
+    const night = door({ eventType: 'ASTRO', night: { layer: 'ASTRO', date: TODAY } });
+    const view = await renderMap({ planHandoff: night, nights: NIGHTS_PENDING });
+    const later = door({ nonce: 2, eventType: 'SUNRISE' });
 
-    await view.again({ planHandoff: door({ nonce: 2, eventType: 'SUNRISE' }) });
-    await act(async () => { serve([TODAY]); });
+    await view.again({ planHandoff: later, nights: NIGHTS_PENDING });
+    await view.again({ planHandoff: later, nights: readyNights([servedNight(TODAY)]) });
 
     expect(windowName()).toMatch(/sunrise/i);
   });
@@ -283,7 +282,7 @@ describe('what a door lands, held after it has landed', () => {
     const view = await renderMap({ planHandoff: null });
 
     await view.again({
-      planHandoff: door({ eventType: null, night: { kind: 'astro', date: TODAY }, locationName: 'Kelso' }),
+      planHandoff: door({ eventType: null, night: { layer: 'ASTRO', date: TODAY }, locationName: 'Kelso' }),
     });
 
     expect(card()).toBe('Kelso');

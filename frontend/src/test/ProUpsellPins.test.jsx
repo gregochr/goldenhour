@@ -32,7 +32,7 @@ function Host({ doorProps = {} }) {
     </div>
   );
 }
-Host.propTypes = { doorProps: PropTypes.shape({ skipUnmountHandoff: PropTypes.bool }) };
+Host.propTypes = { doorProps: PropTypes.shape({ unmountFocusRef: PropTypes.shape({ current: PropTypes.object }) }) };
 
 const hide = () => act(() => { fireEvent.click(screen.getByTestId('hide')); });
 
@@ -108,10 +108,11 @@ describe('ProUpsellDoor — when the door goes away', () => {
 
   it('obeys the hand-off props as they are when it goes, not as they were when it arrived', () => {
     const { rerender } = render(<Host />);
-    rerender(<Host doorProps={{ skipUnmountHandoff: true }} />);
+    const named = { current: screen.getByTestId('hide') };
+    rerender(<Host doorProps={{ unmountFocusRef: named }} />);
     act(() => { trigger().focus(); });
     hide();
-    expect(document.body).toHaveFocus();
+    expect(screen.getByTestId('hide')).toHaveFocus();
   });
 });
 

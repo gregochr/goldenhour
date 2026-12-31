@@ -355,7 +355,7 @@ describe('App — openMapTabFromPlan with a normalised trigger (overlay converge
       source: 'plan',
       eventType: 'AURORA',
       date: TOMORROW,
-      night: { kind: 'aurora', date: TOMORROW },
+      night: { date: TOMORROW, layer: 'AURORA' },
     });
     await act(async () => { MapPaneStub.lastProps.onSelectDate(handoff.night.date, { isNight: true }); });
     expect(MapPaneStub.lastProps.selectedDate).toBe(TOMORROW);

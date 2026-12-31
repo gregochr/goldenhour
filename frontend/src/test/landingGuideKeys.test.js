@@ -150,7 +150,7 @@ const GUIDE_PHRASES = {
   ],
   map: [
     `sunrise or sunset is ${poor} and a nearby one is better`,
-    `Best bet, ${WORTH_IT} for the Lake District`,
+    `Best bet, ${WORTH_IT} for the Northumberland Coast`,
     `showing ${WORTH_IT} for the Yorkshire Dales`,
     `running from ${STAND_DOWN} to ${WORTH_IT}.`,
     `${LEGEND_ENDS} on the legend bar`,
@@ -238,7 +238,7 @@ describe('the public pages\' night words (night-words-plan.md N9, N10)', () => {
     ['guide/reading-the-forecast.html', promise],
     ['faq.html', `A dark-sky night stops at ${WORTH_IT}, ${because}.`],
     ['faq.html', promise],
-    ['guide/map.html', 'Aurora and astro nights use the same three words.'],
+    ['guide/map.html', 'Aurora and dark-sky nights use the same three words.'],
   ])('%s says "%s"', (page, phrase) => {
     expect(readLanding(page).replace(/\s+/g, ' ')).toContain(phrase);
   });

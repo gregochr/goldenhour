@@ -1,17 +1,18 @@
 /**
- * Tests for `utils/mapEvents.js` — the Map tab's single chronological event list
- * (map-tab-v2-plan.md §3 P6).
+ * Tests for `utils/mapEvents.js` — the Map tab's Sun list (map-tab-v2-plan.md §3 P6), and how the
+ * served nights of `utils/mapSequences.js` sit beside it (night-nav-plan.md "Client model (B0)").
  *
- * Covers: chronological ordering with night-after-sunset, the aurora presence rule (rows only
- * where results exist) and its LITE absence, D-13 beyond-briefing solar rows, D-14's clip of every
- * night that is over, the served-vs-client-max discipline (solar never re-derives; night rows take a
- * licensed client max), and the empty-briefing degrade.
+ * Covers: chronological ordering with night-after-sunset, D-13 beyond-briefing solar rows, the
+ * forwarding rule, the served-figure discipline (neither solar nor night rows re-derive a rating),
+ * and the empty-briefing degrade.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  buildMapEvents, findEvIndex, isForwardableRow, isNightOffered, nightLabel, nightPreviewDates, EVENT_KIND,
-  solarHorizonDates, solarRowPredicate, pastWindowBest, anySolarRow,
+  buildMapEvents, findEvIndex, isForwardableRow, nightLabel, EVENT_KIND, solarRowPredicate, pastWindowBest,
+  anySolarRow,
 } from '../utils/mapEvents.js';
+import { mergeSequences, nightRows } from '../utils/mapSequences.js';
+import { auroraBlock, darkSkyBlock, night } from './nightFixtures.js';
 import { ukDateStr, ukDateStrOffset, resolveMapDate } from '../utils/mapDates.js';
 import { windowKey } from '../utils/windowKeys.js';
 import { buildHeatSpots } from '../utils/heatSpots.js';
@@ -48,13 +49,16 @@ const baseArgs = () => ({
   forecastDates: [],
   todayStr: TODAY,
   tomorrowStr: TOMORROW,
-  astroAvailableDates: [],
-  astroConditionsByDate: new Map(),
-  auroraAvailableDates: [],
-  auroraResultsByDate: new Map(),
-  isLite: false,
   formatTimeUk: (v) => (v ? v.slice(11, 16) : null),
 });
+
+/** The night rows of {@code nights}, built under the same inputs as the Sun list. */
+const rowsOfNights = (args, nights) => nightRows({
+  nights, todayStr: args.todayStr, forecastDates: args.forecastDates, formatTimeUk: args.formatTimeUk,
+});
+
+/** Sun rows plus the served nights, as one chronological list. */
+const withNights = (args, nights) => mergeSequences(buildMapEvents(args), rowsOfNights(args, nights));
 
 describe('buildMapEvents — ordering', () => {
   it('is chronological across days, sunrise before sunset within a day', () => {
@@ -74,13 +78,11 @@ describe('buildMapEvents — ordering', () => {
   });
 
   it('sorts a night event AFTER that day\'s sunset — it happens later', () => {
-    const events = buildMapEvents({
+    const events = withNights({
       ...baseArgs(),
       solarWindows: [solarWindow(TODAY, 'SUNRISE'), solarWindow(TODAY, 'SUNSET')],
       forecastDates: [TODAY],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 4, nightStart: `${TODAY}T21:45:00` }]]]),
-    });
+    }, [night(TODAY)]);
     expect(events.map((e) => e.eventType)).toEqual(['SUNRISE', 'SUNSET', 'ASTRO']);
   });
 
@@ -89,77 +91,24 @@ describe('buildMapEvents — ordering', () => {
     // steppers walk it verbatim) — so this pins the property one level down: tonight's night row
     // sits between today's sunset and TOMORROW's sunrise, never re-grouped so every night row
     // floats to one end of the list or every solar row sorts ahead of every night row.
-    const events = buildMapEvents({
+    const events = withNights({
       ...baseArgs(),
       solarWindows: [
         solarWindow(TODAY, 'SUNRISE'), solarWindow(TODAY, 'SUNSET'),
         solarWindow(TOMORROW, 'SUNRISE'), solarWindow(TOMORROW, 'SUNSET'),
       ],
       forecastDates: [TODAY, TOMORROW],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 4, nightStart: `${TODAY}T21:45:00` }]]]),
-    });
+    }, [night(TODAY)]);
     expect(events.map((e) => `${e.date}:${e.eventType}`)).toEqual([
       `${TODAY}:SUNRISE`, `${TODAY}:SUNSET`, `${TODAY}:ASTRO`,
       `${TOMORROW}:SUNRISE`, `${TOMORROW}:SUNSET`,
     ]);
   });
 
-  it('orders astro before aurora on the same night (the app\'s own question order)', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 3, nightStart: `${TODAY}T21:45:00` }]]]),
-      auroraAvailableDates: [TODAY],
-      auroraResultsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 2, nightStart: `${TODAY}T21:45:00` }]]]),
-    });
-    const nightRows = events.filter((e) => e.kind !== EVENT_KIND.SOLAR);
-    expect(nightRows.map((e) => e.kind)).toEqual([EVENT_KIND.ASTRO, EVENT_KIND.AURORA]);
-  });
-});
-
-describe('buildMapEvents — aurora presence rule', () => {
-  it('omits aurora entirely for a night with no stored results — "empty six nights in seven" (README)', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      auroraAvailableDates: [], // no results anywhere
-    });
-    expect(events.some((e) => e.kind === EVENT_KIND.AURORA)).toBe(false);
-  });
-
-  it('includes an aurora row only for the specific night results exist for', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY, TOMORROW],
-      auroraAvailableDates: [TODAY],
-      auroraResultsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 3, nightStart: `${TODAY}T21:00:00` }]]]),
-    });
-    const auroraDates = events.filter((e) => e.kind === EVENT_KIND.AURORA).map((e) => e.date);
-    expect(auroraDates).toEqual([TODAY]);
-  });
-
-  it('LITE accounts see no aurora rows at all, even when results exist', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      auroraAvailableDates: [TODAY],
-      auroraResultsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 5, nightStart: `${TODAY}T21:00:00` }]]]),
-      isLite: true,
-    });
-    expect(events.some((e) => e.kind === EVENT_KIND.AURORA)).toBe(false);
-  });
-
-  it('LITE accounts still see astro rows — the LITE restriction is aurora-only', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 4, nightStart: `${TODAY}T21:00:00` }]]]),
-      isLite: true,
-    });
-    expect(events.some((e) => e.kind === EVENT_KIND.ASTRO)).toBe(true);
+  it('holds one row for a night with both layers, on the aurora one', () => {
+    const rows = withNights({ ...baseArgs(), forecastDates: [TODAY] }, [night(TODAY, { aurora: auroraBlock() })])
+      .filter((e) => e.kind !== EVENT_KIND.SOLAR);
+    expect(rows.map((e) => e.kind)).toEqual([EVENT_KIND.AURORA]);
   });
 });
 
@@ -213,12 +162,7 @@ describe('buildMapEvents — D-13 beyond-briefing solar rows', () => {
     // An astro-only admin backfill date with no colour forecast at all — the map's own domain
     // (forecastDates) must gate whether a solar row exists, not merely whether a night row does.
     const OUT_OF_RANGE = '2026-09-20';
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      astroAvailableDates: [OUT_OF_RANGE],
-      astroConditionsByDate: new Map([[OUT_OF_RANGE, [{ locationName: 'A', stars: 3, nightStart: `${OUT_OF_RANGE}T21:00:00` }]]]),
-    });
+    const events = withNights({ ...baseArgs(), forecastDates: [TODAY] }, [night(OUT_OF_RANGE)]);
     expect(events.some((e) => e.kind === EVENT_KIND.SOLAR && e.date === OUT_OF_RANGE)).toBe(false);
     expect(events.some((e) => e.kind === EVENT_KIND.ASTRO && e.date === OUT_OF_RANGE)).toBe(true);
     // And that astro row records it is NOT in the forwardable domain.
@@ -251,12 +195,8 @@ describe('buildMapEvents — D-13 beyond-briefing solar rows', () => {
   it('does NOT extend that same leniency to night rows — results existing is not evidence of a colour forecast', () => {
     // The mirror of the test above: a night row's own presence must never be read as proof its
     // date has a colour forecast — that gap is exactly what the EV-ownership rule exists to name.
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [], // no colour forecast for TODAY at all
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 3, nightStart: `${TODAY}T21:00:00` }]]]),
-    });
+    // no colour forecast for TODAY at all
+    const events = withNights({ ...baseArgs(), forecastDates: [] }, [night(TODAY)]);
     expect(events.find((e) => e.kind === EVENT_KIND.ASTRO).inForecastDomain).toBe(false);
   });
 });
@@ -379,13 +319,8 @@ describe('buildMapEvents — tide forwarding (tide-window-plan.md T3)', () => {
   });
 
   it('carries no tide field on a night row — T3 touches solarRow alone, and stripModel\'s own visible check keys on kind first anyway', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 3, nightStart: `${TODAY}T21:00:00` }]]]),
-    });
-    const astroRow = events.find((e) => e.kind === EVENT_KIND.ASTRO);
+    const [astroRow] = rowsOfNights({ ...baseArgs(), forecastDates: [TODAY] }, [night(TODAY)]);
+    expect(astroRow.kind).toBe(EVENT_KIND.ASTRO);
     expect(astroRow.tide == null).toBe(true);
   });
 
@@ -395,13 +330,11 @@ describe('buildMapEvents — tide forwarding (tide-window-plan.md T3)', () => {
     // doesn't perturb the sort itself, without re-proving multi-day chronology the ordering suite
     // already owns, and without re-asserting the tide VALUES `solarRow` tests above already pin.
     const tide = { locationName: 'Bamburgh' };
-    const events = buildMapEvents({
+    const events = withNights({
       ...baseArgs(),
       solarWindows: [solarWindow(TODAY, 'SUNRISE'), solarWindow(TODAY, 'SUNSET', { tide })],
       forecastDates: [TODAY],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 4, nightStart: `${TODAY}T21:45:00` }]]]),
-    });
+    }, [night(TODAY)]);
     expect(events.map((e) => e.eventType)).toEqual(['SUNRISE', 'SUNSET', 'ASTRO']);
   });
 });
@@ -462,157 +395,23 @@ describe('buildMapEvents — D-13 filler clips to the UK civil today (browser-pa
 });
 
 /**
- * D-14 — a night that is over is not a row (map-tab-v2-plan.md §5; owner decision, 2026-09-14).
- *
- * <p>The astro and aurora available-date endpoints answer with every night ever stored and nothing
- * prunes either table, so the unclipped list opened on the whole history: weekday-only labels with
- * no month, a "—" best, and a `‹` that walked back into it. Every case names the night in progress
- * explicitly, because yesterday is the one date the calendar cannot settle — between UK midnight and
- * dawn it IS the night in progress.
+ * The nights the list holds come from the served nights (night-nav-plan.md): the server, not this
+ * module, leaves an ended night out. What is left here is how a served night is named and which rows
+ * the parent is handed.
  */
-describe('buildMapEvents — D-14: a night that is over is not a row', () => {
+describe('night rows beside the Sun list', () => {
   const YESTERDAY = '2026-09-01';
-  const OLDER = '2026-04-12';
-  const nightIds = (events) => events.filter((e) => e.kind !== EVENT_KIND.SOLAR).map((e) => e.id);
 
-  it('offers tonight and every later night, astro and aurora alike', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      currentNightDate: TODAY,
-      astroAvailableDates: [TODAY, TOMORROW],
-      auroraAvailableDates: [TODAY, TOMORROW],
-    });
-    expect(nightIds(events)).toEqual([
-      `astro:${TODAY}:ASTRO`, `aur:${TODAY}:AURORA`, `astro:${TOMORROW}:ASTRO`, `aur:${TOMORROW}:AURORA`,
-    ]);
-  });
-
-  it('drops yesterday\'s night once the night in progress has moved on to tonight — after dawn', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      currentNightDate: TODAY,
-      astroAvailableDates: [YESTERDAY, TODAY],
-      auroraAvailableDates: [YESTERDAY, TODAY],
-    });
-    expect(nightIds(events)).toEqual([`astro:${TODAY}:ASTRO`, `aur:${TODAY}:AURORA`]);
-  });
-
-  it('keeps yesterday\'s night while it IS the night in progress — UK midnight to dawn', () => {
-    // The one past date a night row may carry: the dark window that opened at yesterday's dusk is
-    // still running, and the backend's `currentNightDate` is what says so.
-    const events = buildMapEvents({
-      ...baseArgs(),
-      currentNightDate: YESTERDAY,
-      astroAvailableDates: [YESTERDAY, TODAY],
-      auroraAvailableDates: [YESTERDAY, TODAY],
-    });
-    expect(nightIds(events)).toEqual([
-      `astro:${YESTERDAY}:ASTRO`, `aur:${YESTERDAY}:AURORA`, `astro:${TODAY}:ASTRO`, `aur:${TODAY}:AURORA`,
-    ]);
-  });
-
-  it('F5a: at 02:00 the night in progress is "<Yesterday\'s date> night", with no Yesterday word and no title date', () => {
+  it('F5a: at 02:00 the night in progress is "<Yesterday\'s weekday> night", with no Yesterday word and no title date', () => {
     setRewind('2026-09-02T01:00:00Z'); // 02:00 BST on the 2nd
     try {
-      const events = buildMapEvents({
-        ...baseArgs(),
-        todayStr: ukDateStr(),
-        currentNightDate: YESTERDAY,
-        astroAvailableDates: [YESTERDAY],
-        auroraAvailableDates: [],
-      });
-      const night = events.find((e) => e.kind !== EVENT_KIND.SOLAR);
-      expect(night.date).toBe(YESTERDAY);
-      expect(night.label).toBe('Tue 1 night');
-      expect(night.label).not.toMatch(/Yesterday/);
-      expect(titleDateOf(night, ukDateStr())).toBeNull();
+      const [row] = rowsOfNights({ ...baseArgs(), todayStr: ukDateStr() }, [night(YESTERDAY)]);
+      expect(row.date).toBe(YESTERDAY);
+      expect(row.label).toBe('Tuesday night');
+      expect(row.label).not.toMatch(/Yesterday/);
+      expect(titleDateOf(row, ukDateStr())).toBeNull();
     } finally {
       setRewind(null);
-    }
-  });
-
-  it('drops anything older than yesterday while the night in progress is yesterday', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      currentNightDate: YESTERDAY,
-      astroAvailableDates: [OLDER, YESTERDAY],
-      auroraAvailableDates: [OLDER],
-    });
-    expect(nightIds(events)).toEqual([`astro:${YESTERDAY}:ASTRO`]);
-  });
-
-  it('drops a night a STALE night in progress still names — only yesterday can be in progress', () => {
-    // The status provider keeps the last status when a later fetch fails, so `currentNightDate` can
-    // name a night days old. Believed, that night came back to the head of the list. The backend
-    // only ever names today or yesterday, and `mapDates.isNightOver` now holds it to that.
-    const events = buildMapEvents({
-      ...baseArgs(),
-      currentNightDate: OLDER,
-      astroAvailableDates: [OLDER, YESTERDAY, TODAY],
-      auroraAvailableDates: [OLDER],
-    });
-    expect(nightIds(events)).toEqual([`astro:${TODAY}:ASTRO`]);
-  });
-
-  it('judges by the calendar when no night in progress is named — yesterday is over from UK midnight', () => {
-    // LITE's case: aurora status, which carries `currentNightDate`, is PRO/ADMIN-only, so there is
-    // nothing to say the night is still running. Omitted outright, as a caller predating the
-    // argument would; the calendar then drops yesterday's night even in the small hours.
-    const events = buildMapEvents({ ...baseArgs(), astroAvailableDates: [YESTERDAY, TODAY] });
-    expect(nightIds(events)).toEqual([`astro:${TODAY}:ASTRO`]);
-  });
-
-  it('reduces a stored history of 200 nights to the nights not yet over — the production shape', () => {
-    const history = Array.from({ length: 200 }, (_, i) => (
-      ukDateStrOffset(-(i + 1), new Date(`${TODAY}T12:00:00Z`))
-    ));
-    const events = buildMapEvents({
-      ...baseArgs(),
-      currentNightDate: TODAY,
-      forecastDates: [TODAY, TOMORROW],
-      astroAvailableDates: [...history, TODAY, TOMORROW],
-      auroraAvailableDates: [...history, TODAY],
-    });
-    // The list opens on today's first window rather than on four hundred rows of history, and a
-    // past date contributes no row of any kind.
-    expect(events[0].id).toBe(`solar:${TODAY}:SUNRISE`);
-    expect(events.filter((e) => e.date < TODAY)).toEqual([]);
-    expect(nightIds(events)).toEqual([`astro:${TODAY}:ASTRO`, `aur:${TODAY}:AURORA`, `astro:${TOMORROW}:ASTRO`]);
-  });
-
-  it('leaves solar rows alone — a served window survives on a date whose night does not', () => {
-    // The clip is on night rows only. A served window is a row unconditionally (the D-13 block
-    // above), and this date's stored night must not take it down with it.
-    const events = buildMapEvents({
-      ...baseArgs(),
-      currentNightDate: TODAY,
-      solarWindows: [solarWindow(YESTERDAY, 'SUNSET')],
-      astroAvailableDates: [YESTERDAY],
-    });
-    expect(events.map((e) => e.id)).toEqual([`solar:${YESTERDAY}:SUNSET`]);
-  });
-
-  it('agrees with resolveMapDate on which nights are over — one answer, `mapDates.isNightOver`', () => {
-    // Scoped to what the list and the parent share: whether a night is over. It is NOT a claim that
-    // the list never offers a night the parent would refuse — the parent also requires the date to be
-    // a forecast date, and D-14's exception offers the ended night on screen; each of those is kept
-    // local by the forwarding rule instead (next test). Every date is put in the domain here so that
-    // only the night question is asked. Driven through BOTH functions from one set of inputs.
-    for (const nightDate of [null, OLDER, YESTERDAY, TODAY]) {
-      for (const date of [OLDER, YESTERDAY, TODAY, TOMORROW]) {
-        const offered = buildMapEvents({
-          ...baseArgs(), currentNightDate: nightDate, astroAvailableDates: [date],
-        }).some((e) => e.kind === EVENT_KIND.ASTRO);
-        const accepted = resolveMapDate({
-          selectedDate: date,
-          selectedIsNight: true,
-          autoDate: null,
-          allDates: [...new Set([date, TODAY])].sort(),
-          todayStr: TODAY,
-          nightDate,
-        }) === date;
-        expect({ nightDate, date, offered }).toEqual({ nightDate, date, offered: accepted });
-      }
     }
   });
 
@@ -620,19 +419,13 @@ describe('buildMapEvents — D-14: a night that is over is not a row', () => {
     // The guard against #803's "row that goes nowhere": `isForwardableRow` is `resolveMapDate`'s
     // acceptance rule stated on a row, so no row is handed over that the parent then declines.
     // Built over every kind of row the list can offer — an in-domain night, an out-of-domain night,
-    // the night in progress, D-14's ended night on screen, and solar fillers — in every state of the
-    // night in progress, and asked of both functions from one set of inputs.
+    // the night in progress, an ended night and solar fillers — in every state of the night in
+    // progress, and asked of both functions from one set of inputs.
     const NEXT_WEEK = '2026-09-09';
     const forecastDates = [YESTERDAY, TODAY, TOMORROW];
     for (const currentNightDate of [null, YESTERDAY, TODAY]) {
-      const events = buildMapEvents({
-        ...baseArgs(),
-        forecastDates,
-        currentNightDate,
-        astroAvailableDates: [YESTERDAY, TODAY, NEXT_WEEK],
-        nightOnScreen: { eventType: 'ASTRO', date: YESTERDAY },
-      });
-      expect(events.some((e) => e.id === `astro:${YESTERDAY}:ASTRO`)).toBe(true);
+      const events = withNights({ ...baseArgs(), forecastDates }, [night(YESTERDAY), night(TODAY), night(NEXT_WEEK)]);
+      expect(events.some((e) => e.id === `night:${YESTERDAY}`)).toBe(true);
       for (const row of events) {
         const forwarded = isForwardableRow(row, { todayStr: TODAY, currentNightDate });
         const accepted = resolveMapDate({
@@ -644,106 +437,6 @@ describe('buildMapEvents — D-14: a night that is over is not a row', () => {
           nightDate: currentNightDate,
         }) === row.date;
         expect({ currentNightDate, id: row.id, forwarded }).toEqual({ currentNightDate, id: row.id, forwarded: accepted });
-      }
-    }
-  });
-
-  describe('the one exception — the night the map is already showing', () => {
-    it('keeps its row once it is over, so the pill can still name what the map is painting', () => {
-      const events = buildMapEvents({
-        ...baseArgs(),
-        currentNightDate: TODAY,
-        astroAvailableDates: [YESTERDAY, TODAY],
-        nightOnScreen: { eventType: 'ASTRO', date: YESTERDAY },
-      });
-      expect(nightIds(events)).toEqual([`astro:${YESTERDAY}:ASTRO`, `astro:${TODAY}:ASTRO`]);
-    });
-
-    it('keeps that night alone even when a LATER ended night is stored — a match, not a range', () => {
-      // The mirror of the next case, with the non-member on the other side of the one on screen: an
-      // equality relaxed to `date >= onScreen` survived every other fixture here, because each one
-      // stored only nights older than the night on screen.
-      const events = buildMapEvents({
-        ...baseArgs(),
-        currentNightDate: TODAY,
-        astroAvailableDates: [OLDER, YESTERDAY],
-        nightOnScreen: { eventType: 'ASTRO', date: OLDER },
-      });
-      expect(nightIds(events)).toEqual([`astro:${OLDER}:ASTRO`]);
-    });
-
-    it('keeps that night alone — another night just as over is still dropped', () => {
-      const events = buildMapEvents({
-        ...baseArgs(),
-        currentNightDate: TODAY,
-        astroAvailableDates: [OLDER, YESTERDAY],
-        nightOnScreen: { eventType: 'ASTRO', date: YESTERDAY },
-      });
-      expect(nightIds(events)).toEqual([`astro:${YESTERDAY}:ASTRO`]);
-    });
-
-    it('keeps that kind alone — an aurora night on screen keeps no astro row for its date', () => {
-      const events = buildMapEvents({
-        ...baseArgs(),
-        currentNightDate: TODAY,
-        astroAvailableDates: [YESTERDAY],
-        auroraAvailableDates: [YESTERDAY],
-        nightOnScreen: { eventType: 'AURORA', date: YESTERDAY },
-      });
-      expect(nightIds(events)).toEqual([`aur:${YESTERDAY}:AURORA`]);
-    });
-
-    it('cannot invent a row for a night with nothing stored', () => {
-      const events = buildMapEvents({
-        ...baseArgs(),
-        currentNightDate: TODAY,
-        astroAvailableDates: [TODAY],
-        nightOnScreen: { eventType: 'ASTRO', date: YESTERDAY },
-      });
-      expect(nightIds(events)).toEqual([`astro:${TODAY}:ASTRO`]);
-    });
-
-    it('cannot give LITE an aurora row — it keeps rows, it does not lift the role rule', () => {
-      const events = buildMapEvents({
-        ...baseArgs(),
-        isLite: true,
-        currentNightDate: TODAY,
-        auroraAvailableDates: [YESTERDAY, TODAY],
-        nightOnScreen: { eventType: 'AURORA', date: YESTERDAY },
-      });
-      expect(nightIds(events)).toEqual([]);
-    });
-
-    it('is what lets findEvIndex find the ended night, where it would otherwise report no row', () => {
-      // `MapView` derives the active row with `findEvIndex(events, eventType, nightDate)`, and -1 is
-      // what puts "No forecast" on the pill.
-      const args = { ...baseArgs(), currentNightDate: TODAY, astroAvailableDates: [YESTERDAY, TODAY] };
-      expect(findEvIndex(buildMapEvents(args), 'ASTRO', YESTERDAY)).toBe(-1);
-      const kept = buildMapEvents({ ...args, nightOnScreen: { eventType: 'ASTRO', date: YESTERDAY } });
-      expect(findEvIndex(kept, 'ASTRO', YESTERDAY)).toBe(0);
-    });
-  });
-});
-
-/**
- * `isNightOffered` — the list's own membership rule, exported so `MapView`'s preview fetch covers
- * exactly the past-dated rows the list offers. Asked here of the same inputs as `buildMapEvents`,
- * so a preview built on it cannot drift from the rows it exists to fill.
- */
-describe('isNightOffered — the rule the list and the preview fetch share', () => {
-  const YESTERDAY = '2026-09-01';
-  const OLDER = '2026-04-12';
-
-  it('answers exactly as the list does, for every night and every night in progress', () => {
-    for (const currentNightDate of [null, OLDER, YESTERDAY, TODAY]) {
-      for (const nightOnScreen of [null, { eventType: 'ASTRO', date: OLDER }]) {
-        for (const date of [OLDER, YESTERDAY, TODAY, TOMORROW]) {
-          const inList = buildMapEvents({
-            ...baseArgs(), currentNightDate, nightOnScreen, astroAvailableDates: [date],
-          }).some((e) => e.kind === EVENT_KIND.ASTRO);
-          const offered = isNightOffered('ASTRO', date, { todayStr: TODAY, currentNightDate, nightOnScreen });
-          expect({ currentNightDate, date, offered }).toEqual({ currentNightDate, date, offered: inList });
-        }
       }
     }
   });
@@ -795,7 +488,7 @@ describe('isForwardableRow — the EV-ownership forwarding rule', () => {
   });
 });
 
-describe('buildMapEvents — served-vs-client-max discipline', () => {
+describe('buildMapEvents — served figures only', () => {
   // Both fixtures below also carry a served SUNRISE window, so `forecastDates` including TODAY
   // does not silently add a D-13 filler row for the type under test — the SUNSET row's own index
   // is otherwise not stable, since an unserved SUNRISE would push it to position 1.
@@ -821,47 +514,16 @@ describe('buildMapEvents — served-vs-client-max discipline', () => {
     expect(sunset.scored).toBe(false);
   });
 
-  it('a night row takes the CLIENT MAX over that night\'s served stars — the one licensed re-derivation', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [
-        { locationName: 'A', stars: 2, nightStart: `${TODAY}T21:00:00` },
-        { locationName: 'B', stars: 4, nightStart: `${TODAY}T21:00:00` },
-        { locationName: 'C', stars: 3, nightStart: `${TODAY}T21:00:00` },
-      ]]]),
-    });
-    const astro = events.find((e) => e.kind === EVENT_KIND.ASTRO);
+  it('a night row takes the served best of its night, never a figure of its own', () => {
+    const [astro] = rowsOfNights(baseArgs(), [night(TODAY, { darkSky: darkSkyBlock({ rating: 4 }) })]);
     expect(astro.bestRating).toBe(4);
     expect(astro.scored).toBe(true);
   });
 
-  it('a night row with an empty result list is unscored', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, []]]),
-    });
-    const astro = events.find((e) => e.kind === EVENT_KIND.ASTRO);
+  it('a night row whose served block is not scored is unscored', () => {
+    const [astro] = rowsOfNights(baseArgs(), [night(TODAY, { darkSky: darkSkyBlock({ scored: false }) })]);
     expect(astro.bestRating).toBeNull();
     expect(astro.scored).toBe(false);
-  });
-
-  it('the night-row max is always a whole star (never interpolated) — every input is itself an integer', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [
-        { locationName: 'A', stars: 1, nightStart: `${TODAY}T21:00:00` },
-        { locationName: 'B', stars: 5, nightStart: `${TODAY}T21:00:00` },
-      ]]]),
-    });
-    const astro = events.find((e) => e.kind === EVENT_KIND.ASTRO);
-    expect(Number.isInteger(astro.bestRating)).toBe(true);
-    expect(astro.bestRating).toBe(5);
   });
 
   it('a non-finite served rating (a malformed row) degrades to unscored, not NaN', () => {
@@ -897,9 +559,9 @@ describe('buildMapEvents — night labels', () => {
     expect(nightLabel(TOMORROW, TODAY)).toBe('Tomorrow night');
   });
 
-  it('names a further day "<Day> night" (Sat 5 night)', () => {
+  it('names a further day "<Weekday> night" (Saturday night)', () => {
     // 2026-09-05 is a Saturday.
-    expect(nightLabel('2026-09-05', TODAY)).toBe('Sat 5 night');
+    expect(nightLabel('2026-09-05', TODAY)).toBe('Saturday night');
   });
 });
 
@@ -944,13 +606,7 @@ describe('buildMapEvents — dayLabel strips the trailing kind word (kind-chip d
   });
 
   it('a night row\'s dayLabel is identical to its label — no event word to strip', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 4, nightStart: `${TODAY}T21:45:00` }]]]),
-    });
-    const astro = events.find((e) => e.kind === EVENT_KIND.ASTRO);
+    const [astro] = rowsOfNights({ ...baseArgs(), forecastDates: [TODAY] }, [night(TODAY)]);
     expect(astro.label).toBe('Tonight');
     expect(astro.dayLabel).toBe('Tonight');
   });
@@ -1053,23 +709,14 @@ describe('buildMapEvents — "Today"/"Tomorrow" follow the UK civil date through
 
 describe('buildMapEvents — astro roster note', () => {
   it('carries a dark-sky-only note on astro rows, since the astro roster is bortle-enriched by construction', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 3, nightStart: `${TODAY}T21:00:00` }]]]),
-    });
-    expect(events.find((e) => e.kind === EVENT_KIND.ASTRO).rosterNote).toMatch(/dark-sky/i);
+    const [row] = rowsOfNights(baseArgs(), [night(TODAY)]);
+    expect(row.rosterNote).toMatch(/dark-sky/i);
   });
 
   it('carries no roster note on aurora rows', () => {
-    const events = buildMapEvents({
-      ...baseArgs(),
-      forecastDates: [TODAY],
-      auroraAvailableDates: [TODAY],
-      auroraResultsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 3, nightStart: `${TODAY}T21:00:00` }]]]),
-    });
-    expect(events.find((e) => e.kind === EVENT_KIND.AURORA).rosterNote).toBeNull();
+    const [row] = rowsOfNights(baseArgs(), [night(TODAY, { aurora: auroraBlock() })]);
+    expect(row.kind).toBe(EVENT_KIND.AURORA);
+    expect(row.rosterNote).toBeNull();
   });
 });
 
@@ -1119,20 +766,15 @@ describe('buildMapEvents — the served pick (map-landing-plan.md §3 L1)', () =
   });
 
   it('gives a night row no pick either — only solar windows can be a forecast pick', () => {
-    const rows = buildMapEvents({
-      ...baseArgs(),
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'Kielder', stars: 4 }]]]),
-      auroraAvailableDates: [TODAY],
-      auroraResultsByDate: new Map([[TODAY, [{ locationName: 'Kielder', stars: 3 }]]]),
-    });
+    const rows = rowsOfNights(baseArgs(), [
+      night(TODAY, { darkSky: darkSkyBlock({ rating: 4 }) }),
+      night(TOMORROW, { aurora: auroraBlock({ rating: 3 }) }),
+    ]);
 
-    const nights = rows.filter((r) => r.kind !== EVENT_KIND.SOLAR);
-    expect(nights).toHaveLength(2);
-    expect(nights.map((r) => r.bestRating)).toEqual([4, 3]);
-    for (const row of nights) {
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.bestRating)).toEqual([4, 3]);
+    for (const row of rows) {
       expect(row.pickKind).toBeUndefined();
-      expect(row.verdict).toBeUndefined();
     }
   });
 });
@@ -1164,113 +806,20 @@ describe('findEvIndex', () => {
    * — sits at index 4, not the index 3 a caller counting solar rows alone would land on.
    */
   it('resolves tomorrow\'s sunset to the row with id solar:<date>:SUNSET even with an astro row interleaved before it', () => {
-    const events = buildMapEvents({
+    const events = withNights({
       ...baseArgs(),
       solarWindows: [
         solarWindow(TODAY, 'SUNRISE'), solarWindow(TODAY, 'SUNSET'),
         solarWindow(TOMORROW, 'SUNRISE'), solarWindow(TOMORROW, 'SUNSET'),
       ],
       forecastDates: [TODAY, TOMORROW],
-      astroAvailableDates: [TODAY],
-      astroConditionsByDate: new Map([[TODAY, [{ locationName: 'A', stars: 4, nightStart: `${TODAY}T21:45:00` }]]]),
-    });
+    }, [night(TODAY)]);
     // The interleave really did move it — the premise, not incidental.
     const index = findEvIndex(events, 'SUNSET', TOMORROW);
     expect(index).toBe(4);
     expect(events[index].id).toBe(`solar:${TOMORROW}:SUNSET`);
   });
 });
-
-/**
- * PR #731 review: `MapView.jsx`'s astro/aurora multi-date fetch used to hand the raw available-
- * dates list straight to `Promise.all` — and those endpoints answer with every distinct date ever
- * persisted (writers replace a rerun date's row rather than pruning it), so a long-lived database
- * fanned a single Map-tab mount out to hundreds of concurrent requests. `solarHorizonDates` is
- * the bound: the SAME domain `buildMapEvents` derives its D-13 filler rows from.
- */
-describe('solarHorizonDates', () => {
-  it('includes forecastDates on/after today', () => {
-    expect(solarHorizonDates({ forecastDates: [TODAY, TOMORROW], todayStr: TODAY }))
-      .toEqual([TODAY, TOMORROW]);
-  });
-
-  it('excludes a forecastDates entry before today', () => {
-    const YESTERDAY = '2026-09-01';
-    expect(solarHorizonDates({ forecastDates: [YESTERDAY, TODAY], todayStr: TODAY }))
-      .toEqual([TODAY]);
-  });
-
-  it('includes a served solar window\'s date even when forecastDates omits it', () => {
-    expect(solarHorizonDates({
-      solarWindows: [{ date: TOMORROW }], forecastDates: [], todayStr: TODAY,
-    })).toEqual([TOMORROW]);
-  });
-
-  it('excludes a served solar window\'s date when it is before today', () => {
-    const YESTERDAY = '2026-09-01';
-    expect(solarHorizonDates({
-      solarWindows: [{ date: YESTERDAY }], forecastDates: [], todayStr: TODAY,
-    })).toEqual([]);
-  });
-
-  it('deduplicates a date served by both solarWindows and forecastDates', () => {
-    expect(solarHorizonDates({
-      solarWindows: [{ date: TODAY }], forecastDates: [TODAY], todayStr: TODAY,
-    })).toEqual([TODAY]);
-  });
-
-  it('caps a large forecastDates list to only the today-forward handful — the fan-out bound', () => {
-    // 200 historical dates plus a small forward horizon — the shape the real available-dates
-    // endpoints return on a long-lived database (every distinct date ever persisted).
-    const historical = Array.from({ length: 200 }, (_, i) => (
-      ukDateStrOffset(-(i + 1), new Date(`${TODAY}T12:00:00Z`))
-    ));
-    const forward = [TODAY, TOMORROW];
-    const horizon = solarHorizonDates({ forecastDates: [...historical, ...forward], todayStr: TODAY });
-    expect(horizon).toEqual(forward);
-  });
-
-  it('returns nothing when neither input is supplied', () => {
-    expect(solarHorizonDates({ todayStr: TODAY })).toEqual([]);
-  });
-});
-
-/**
- * `nightPreviewDates` — the preview fetch's dates for one kind: the solar horizon, plus the
- * past-dated nights D-14 still offers as rows. Without the second part those rows read "—" even
- * while selected (D-14's review, F3).
- */
-describe('nightPreviewDates — the horizon plus the past nights the list still offers', () => {
-  const YESTERDAY = '2026-09-01';
-  const OLDER = '2026-04-12';
-  const HORIZON = [TODAY, TOMORROW];
-
-  it('keeps the horizon\'s own dates and drops a past night nobody offers', () => {
-    expect(nightPreviewDates('ASTRO', [OLDER, YESTERDAY, TODAY, TOMORROW], {
-      horizonDates: HORIZON, todayStr: TODAY, currentNightDate: TODAY,
-    })).toEqual([TODAY, TOMORROW]);
-  });
-
-  it('adds the night in progress, which the horizon — starting at today — cannot hold', () => {
-    expect(nightPreviewDates('AURORA', [OLDER, YESTERDAY, TODAY], {
-      horizonDates: HORIZON, todayStr: TODAY, currentNightDate: YESTERDAY,
-    })).toEqual([YESTERDAY, TODAY]);
-  });
-
-  it('adds the ended night on screen, so its row keeps its best after it ends', () => {
-    expect(nightPreviewDates('ASTRO', [OLDER, YESTERDAY, TODAY], {
-      horizonDates: HORIZON, todayStr: TODAY, currentNightDate: TODAY, endedNightOnScreen: YESTERDAY,
-    })).toEqual([YESTERDAY, TODAY]);
-  });
-
-  it('never widens forward — a night beyond the horizon stays out, as PR #731\'s bound requires', () => {
-    const NEXT_WEEK = '2026-09-09';
-    expect(nightPreviewDates('ASTRO', [TODAY, NEXT_WEEK], {
-      horizonDates: HORIZON, todayStr: TODAY, currentNightDate: TODAY,
-    })).toEqual([TODAY]);
-  });
-});
-
 
 /**
  * `solarRowPredicate` — the reusable half of the rule `buildMapEvents` applies when it decides
@@ -1516,25 +1065,20 @@ describe('buildMapEvents — the Map ends at T+3', () => {
   });
 
   it('still lists a T+4 night, outside the forecast domain, so a pick of it is kept local', () => {
-    const events = buildMapEvents({
-      ...cutArgs(),
-      astroAvailableDates: [T4],
-      auroraAvailableDates: [T4],
-    });
+    const events = withNights(cutArgs(), [night(T4, { aurora: auroraBlock() })]);
     const nights = events.filter((e) => e.date === T4);
 
-    expect(nights.map((e) => e.kind)).toEqual([EVENT_KIND.ASTRO, EVENT_KIND.AURORA]);
+    expect(nights.map((e) => e.kind)).toEqual([EVENT_KIND.AURORA]);
     expect(events.some((e) => e.date === T4 && e.kind === EVENT_KIND.SOLAR)).toBe(false);
-    for (const night of nights) {
-      expect(night.inForecastDomain).toBe(false);
-      expect(isForwardableRow(night, { todayStr: CUT_TODAY })).toBe(false);
+    for (const row of nights) {
+      expect(row.inForecastDomain).toBe(false);
+      expect(isForwardableRow(row, { todayStr: CUT_TODAY })).toBe(false);
     }
   });
 
   it('leaves no orphan daylight High-water row on T+4: with its solar rows gone the row goes too', () => {
-    const events = buildMapEvents({
+    const events = withNights({
       ...cutArgs(),
-      astroAvailableDates: [T4],
       bigSeas: [{
         date: T4,
         windowStart: `${T4}T10:30:00`,
@@ -1544,7 +1088,7 @@ describe('buildMapEvents — the Map ends at T+3', () => {
         daylightStart: `${T4}T06:20:00`,
         daylightEnd: `${T4}T16:40:00`,
       }],
-    });
+    }, [night(T4)]);
 
     expect(events.some((e) => e.kind === EVENT_KIND.HW)).toBe(false);
     expect(events.filter((e) => e.date === T4).map((e) => e.kind)).toEqual([EVENT_KIND.ASTRO]);

@@ -33,14 +33,11 @@ vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status
 const { stableViewline } = vi.hoisted(() => ({ stableViewline: { points: [], active: true } }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: stableViewline }) }));
 vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraLocations: vi.fn().mockResolvedValue([]),
   getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/settingsApi.js', () => ({}));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
@@ -53,9 +50,8 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
 
 import { labelSpotsSeen } from './labelSpotsMocks.jsx';
 import MapView from '../components/MapView.jsx';
-import {
-  getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates,
-} from '../api/auroraApi.js';
+import { getAuroraLocations, getAuroraForecastResults } from '../api/auroraApi.js';
+import { night, readyNights, switchSequence, auroraBlock } from './nightFixtures.js';
 
 /** The night in progress: 01:00 UK on the 14th, so the night that began on the 13th. */
 const SMALL_HOURS = '2026-08-14T00:00:00Z';
@@ -118,19 +114,16 @@ beforeEach(() => {
   // their OWN fetch ran — which, uncleared, the first test's call satisfies for every test after it.
   getAuroraLocations.mockClear();
   getAuroraForecastResults.mockClear();
-  getAuroraForecastAvailableDates.mockClear();
   popupAuroraScores.length = 0;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(SMALL_HOURS));
   // A live alert whose night in progress is THE_NIGHT — so `auroraScores` is populated.
   //
   // ⚠️ `active: true` is not decoration, and leaving it out made this whole file meaningless.
-  // Aurora mode requires `auroraAvailable` — a LIVE alert (`active`) or some stored run — and
-  // without either `MapView` enters aurora mode and immediately bounces back to SUNSET. The first
-  // cut omitted it: every aurora surface then rendered
-  // nothing on ANY night, so the three "withheld on another night" tests passed trivially while
-  // all four controls failed. The controls are what exposed it — which is the whole reason each
-  // negative here has one.
+  // The live scores are fetched only for a running alert. The first cut omitted it: every aurora
+  // surface then rendered nothing on ANY night, so the three "withheld on another night" tests passed
+  // trivially while all four controls failed. The controls are what exposed it — which is the whole
+  // reason each negative here has one.
   auroraStatusRef.current = {
     level: 'MODERATE', kpIndex: 6, currentNightDate: THE_NIGHT, active: true,
   };
@@ -142,7 +135,6 @@ afterEach(() => {
   localStorage.clear();
   getAuroraLocations.mockResolvedValue([]);
   getAuroraForecastResults.mockResolvedValue([]);
-  getAuroraForecastAvailableDates.mockResolvedValue([]);
 });
 
 describe('the Map no longer carries its own best-location card', () => {
@@ -193,7 +185,8 @@ describe('the night on screen is `nightDate`, not `date`', () => {
     // must answer for it; keyed on `date`, it would still be looking at the ordinary day and
     // withhold it — the same failure the viewline gate's own comment records.
     const ORDINARY_DAY = '2026-08-16';
-    getAuroraForecastAvailableDates.mockResolvedValue([THE_NIGHT]);
+    // A live alert with nothing stored yet: the served block is scored from the live ratings.
+    const nights = readyNights([night(THE_NIGHT, { aurora: auroraBlock() }), night(ORDINARY_DAY)]);
     await act(async () => {
       render(
         <MapView
@@ -202,15 +195,19 @@ describe('the night on screen is `nightDate`, not `date`', () => {
           // THE_NIGHT is deliberately NOT in the domain — that is what keeps the row local.
           forecastDates={[ORDINARY_DAY]}
           autoEventType={null}
+          nights={nights}
+          interests={{ nightSkyEvents: true, darkSkyNights: true }}
         />,
       );
     });
     await act(async () => { await Promise.resolve(); });
 
+    // Into Night, on the ordinary day's own night, then pick tonight's from the list.
+    await switchSequence('night');
     fireEvent.click(await screen.findByTestId('wf-win-pill'));
     const row = (await screen.findAllByTestId('wf-win-row'))
-      .find((r) => r.getAttribute('data-ev-id') === `aur:${THE_NIGHT}:AURORA`);
-    expect(row?.getAttribute('data-ev-id')).toBe(`aur:${THE_NIGHT}:AURORA`);
+      .find((r) => r.getAttribute('data-ev-id') === `night:${THE_NIGHT}`);
+    expect(row?.getAttribute('data-ev-id')).toBe(`night:${THE_NIGHT}`);
     await act(async () => { fireEvent.click(row); });
 
     // `date` never moved off the ordinary day; only `nightDate` did — and the live best is shown.
