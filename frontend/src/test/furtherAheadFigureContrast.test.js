@@ -55,3 +55,19 @@ describe.each(['dark', 'light'])('the Further ahead figure clears 4.5:1 (%s)', (
     expect(contrast(accent, hexToken('surface', theme))).toBeGreaterThanOrEqual(AA);
   });
 });
+
+describe('which colour the Further ahead figure is', () => {
+  const figureHex = (selector, family, theme) => hexToken(figureToken(selector, family), theme);
+
+  it.each(FAMILIES)('%s: the raw family colour in dark', (family) => {
+    for (const selector of ['.wf-cu-metric', '.wf-cu-dmetric']) {
+      expect(figureHex(selector, family, 'dark')).toBe(hexToken(`topic-${family}`, 'dark'));
+    }
+  });
+
+  it.each(FAMILIES)('%s: the family text ink in light', (family) => {
+    for (const selector of ['.wf-cu-metric', '.wf-cu-dmetric']) {
+      expect(figureHex(selector, family, 'light')).toBe(hexToken(`topic-${family}-ink`, 'light'));
+    }
+  });
+});

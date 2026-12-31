@@ -334,6 +334,10 @@
   --color-topic-sun-moon-ink: #F2A94B;
   --color-topic-dust-ink: #C48E5F;
   --color-topic-eclipse-ink: var(--color-eclipse-ink);
+  /* The Further ahead figure for the two families whose ink differs from the raw colour in dark: the figure keeps the raw
+     colour in dark and takes the ink in light. Hex, not aliases, so the light block can override them. */
+  --color-topic-dust-figure: #C08552;
+  --color-topic-eclipse-figure: #CC8088;
 
   /* Badge TEXT variants. A badge is ~10px type on a 12–14% tint of its own hue, and at that size
      the full-strength channel colour does not carry — these are the lifted versions that do. Two
@@ -572,6 +576,8 @@
   --color-topic-night-sky-ink: #5B47B0;
   --color-topic-sun-moon-ink: #844D08;
   --color-topic-dust-ink: #735621;
+  --color-topic-dust-figure: #735621;
+  --color-topic-eclipse-figure: #8F3F4C;
   --color-badge-nlc: #5B4FA0;
   --color-badge-snow: #46687F;
   --color-badge-eclipse: #9A4553;
@@ -743,6 +749,8 @@
   --color-topic-sun-moon-ink: #F2A94B;
   --color-topic-dust-ink: #C48E5F;
   --color-topic-eclipse-ink: var(--color-eclipse-ink);
+  --color-topic-dust-figure: #C08552;
+  --color-topic-eclipse-figure: #CC8088;
   --color-badge-nlc: #BFB6E8;
   --color-badge-snow: #C6D8E3;
   --color-badge-eclipse: #D79AA0;
@@ -5150,7 +5158,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    Every entry is ONE LINE (`tile, name + date, metric, chevron`), and the whole line is the button. The box (border, tint)
    belongs to `.wf-cu-ent`, so a row and the panel it opens read as one thing. There is no left-edge rule any more (Fell
    F5h): the family is carried by the tile. `--wf-cu-accent` is still the family's hue, for the tile and the accent fact
-   tone; the figure is type on a twice-tinted hovered row, so it takes the family's text ink (`--wf-cu-ink`). The grid's tracks are `minmax(0, 1fr)`, never a bare `1fr`, so an unwrappable name cannot widen the
+   tone; the figure is type on a twice-tinted hovered row, so it takes `--wf-cu-ink`: in light the family's text ink, in
+   dark the raw hue. The grid's tracks are `minmax(0, 1fr)`, never a bare `1fr`, so an unwrappable name cannot widen the
    row (a bare `1fr` is `minmax(auto, 1fr)`). */
 .wf-cu-ent {
   --wf-cu-accent: var(--color-edge);
@@ -5168,8 +5177,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-cu-ent[data-family="air"], .wf-cu-detail[data-family="air"] { --wf-cu-accent: var(--color-topic-air); --wf-cu-ink: var(--color-topic-air-ink); }
 .wf-cu-ent[data-family="night-sky"], .wf-cu-detail[data-family="night-sky"] { --wf-cu-accent: var(--color-topic-night-sky); --wf-cu-ink: var(--color-topic-night-sky-ink); }
 .wf-cu-ent[data-family="sun-moon"], .wf-cu-detail[data-family="sun-moon"] { --wf-cu-accent: var(--color-topic-sun-moon); --wf-cu-ink: var(--color-topic-sun-moon-ink); }
-.wf-cu-ent[data-family="dust"], .wf-cu-detail[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); --wf-cu-ink: var(--color-topic-dust-ink); }
-.wf-cu-ent[data-family="eclipse"], .wf-cu-detail[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); --wf-cu-ink: var(--color-topic-eclipse-ink); }
+.wf-cu-ent[data-family="dust"], .wf-cu-detail[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); --wf-cu-ink: var(--color-topic-dust-figure); }
+.wf-cu-ent[data-family="eclipse"], .wf-cu-detail[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); --wf-cu-ink: var(--color-topic-eclipse-figure); }
 /* The family tile (Fell F5h, D12): 32 px, tinted with the family's hue, one icon each. Decorative. */
 .wf-cu-tile {
   flex: none;
