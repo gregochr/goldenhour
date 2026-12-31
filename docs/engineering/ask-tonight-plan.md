@@ -95,14 +95,23 @@ server adds a fixed sentence and the model is told to leave it out.
 **When** (`AskNightSkyLine.apply`, a pure helper beside `AskCompanionLine`), all of:
 
 - the reading is SUNSET with `mentionNightSky` (tonight's astro has a spot in scope);
-- the answer is OK (answerable), carries no event cards, and every pick is on the reading's windowId (no picks counts:
-  a poor sunset is when the pointer helps most);
-- the summary says "sunset", so an answer about something else that merely holds the word "tonight" gets none;
-- the summary does not already mention the night sky, stars or stargazing (whole words, any case; "Standout" is not
-  "stars");
+- the answer is OK (answerable) and carries no event cards;
+- it has one or more picks, all on the reading's windowId; **or** it has no picks, its summary says "sunset", and the
+  question names no other subject (whole words: tide, tides, tidal, snow, ice, frost, fog, mist, wind, rain, warning,
+  warnings, event, events, eclipse, meteor, meteors, special, rare);
+- the summary does not already say "night sky", "night skies" or "stargazing". Bare "stars" is not tested: the model
+  may write a rating that way;
 - the result fits `THREAD_SUMMARY_MAX_CODE_POINTS` (500), or a follow-up would be refused. The 60-word cap bounds the
-  model's text and is **not** applied to this line: the model's words are never cut for it, and the longest summary is
-  60 words plus these 8. A client echo is re-trimmed to 60 words, which may drop the line from the thread: harmless.
+  model's text and is **not** applied to this line: the model's words are never cut for it.
+
+**The invited question must work.** "What about tonight's night sky?" was read as SUNSET, because only sunset and
+sunrise words were exempt. `tonightReading` now also returns NONE when the question names a night subject (whole
+words or phrases, normalised): night sky, night skies, star, stars, stargazing, star gazing, milky way, dark sky, dark
+skies, clear sky, clear skies, bortle, aurora, northern lights, astro, astrophotography. The night bullet of `RULES`
+gains "the night sky" and "astro", so the model takes such a question to `rank_night_spots`.
+
+**The echo.** `sanitiseThreadSummary` removes the exact line from the end of an earlier summary before its 60-word
+cut, so a fragment of it never reaches the next prompt.
 
 **Where**
 
@@ -115,6 +124,8 @@ server adds a fixed sentence and the model is told to leave it out.
 added for you. Do not call rank_night_spots for it." Sent whenever the old clause was. The stub engine is unchanged.
 
 **Tests:** `AskNightSkyLineTest` (each condition, both ways; punctuation at the join; the code-point bound; a 60-word
-summary keeps all its words and gains the line); engine tests (added on a sunset answer, not after sunset, not on a
-starred question); `AskServiceTest` (Ready match gains it, the Ready row does not, none after sunset); the prompt text.
-`AskTonightRegressionTest`'s sunset cases also require the line, once.
+summary keeps all its words and gains the line); `QuestionWindowsTest` (every night subject gives NONE; the invited
+sentence, with "tonight" and "tonight's"); the sanitiser strip; engine tests (added on a sunset answer, not after
+sunset, not on an aurora or tide question); `AskServiceTest` (Ready match gains it, the Ready row does not, none after
+sunset); the prompt text. `AskTonightRegressionTest`'s sunset cases also require the line exactly once, and one new case
+asks "what about tonight's night sky?" after a sunset exchange and requires astro picks, 5 of 5.
