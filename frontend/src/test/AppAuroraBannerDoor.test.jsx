@@ -515,14 +515,14 @@ describe('App — the banner block and the pane elements it hands the shell (she
     expect(container.innerHTML).toBe(FALLBACK_HTML);
   });
 
-  it('gives the map pane exactly these nineteen props, no more and no fewer', async () => {
+  it('gives the map pane exactly these twenty props, no more and no fewer', async () => {
     await mounted();
 
     const paneProps = ShellStub.lastProps.mapPane.props.children.props;
 
     expect(Object.keys(paneProps).sort()).toEqual([
       'autoEventType', 'briefingScores', 'dateChoice', 'dates', 'emptyPastDays', 'findOpen', 'findPick', 'handoff', 'homeCoords',
-      'loadedPastDays', 'locations', 'mapTideMode', 'olderDayLoading', 'onLoadOlderDay',
+      'interests', 'loadedPastDays', 'locations', 'mapTideMode', 'olderDayLoading', 'onLoadOlderDay',
       'onOpenSettings', 'onSelectDate', 'saveTideMode', 'seasonalFeatures', 'selectedDate',
     ]);
   });

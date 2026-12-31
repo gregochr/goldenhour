@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { getNights } from '../api/nightsApi.js';
 import { useVisiblePoll } from './useVisiblePoll.js';
 import { useAuroraStatus } from './useAuroraStatus.js';
@@ -40,21 +40,29 @@ export function useNights({ originId = null, briefing = null, alertKey = '' } = 
       .then((data) => {
         if (run !== runRef.current) return;
         const text = JSON.stringify(data);
-        setState((prev) => (prev.text === text && !prev.failed ? prev : { data, text, failed: false }));
+        setState((prev) => (prev.text === text && prev.originId === originId && !prev.failed
+          ? prev : { originId, data, text, failed: false }));
       })
       .catch(() => {
         if (run !== runRef.current) return;
-        setState((prev) => (prev.failed ? prev : { ...prev, failed: true }));
+        // A failure keeps the last answer of this origin only: another origin's nights are not this one's.
+        setState((prev) => {
+          if (prev.originId !== originId) return { originId, data: null, failed: true };
+          return prev.failed ? prev : { ...prev, failed: true };
+        });
       });
     // `briefing`, `alertKey` and `asked` are not read here: a change of any of them is what asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [originId, briefing, alertKey, asked]);
   useVisiblePoll(load, NIGHTS_POLL_MS);
   const retry = useCallback(() => setAsked((n) => n + 1), []);
+  const answered = state.originId === originId;
+  const data = answered ? state.data : null;
   let status = 'loading';
-  if (state.data) status = 'ready';
-  else if (state.failed) status = 'failed';
-  return { status, data: state.data, stamp, retry };
+  if (data) status = 'ready';
+  else if (answered && state.failed) status = 'failed';
+  // One object until something in it moves: it is a dependency of the provider's context value.
+  return useMemo(() => ({ status, data, stamp, retry }), [status, data, stamp, retry]);
 }
 
 /**

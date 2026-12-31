@@ -2,20 +2,23 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import AppScreen from '../components/app/AppScreen.jsx';
+import { night, readyNights, NIGHTS_PENDING } from './nightFixtures.js';
 
 /**
  * Everything under the Plan's error boundary (shell-app-split-plan.md, step A10). The briefing provider, the session
  * notice, the banner block and {@code <main>} are stubs that record what they were given.
  */
 
-const g = vi.hoisted(() => ({ provider: null, banner: null, main: null, events: [] }));
+const g = vi.hoisted(() => ({
+  provider: null, banner: null, main: null, events: [], nights: undefined,
+}));
 
 vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
   WindowFirstBriefingProvider: ({ children, ...props }) => {
     g.provider = props;
     return children;
   },
-  useWindowFirstBriefing: () => ({ upcomingEvents: g.events }),
+  useWindowFirstBriefing: () => ({ upcomingEvents: g.events, nights: g.nights }),
 }));
 vi.mock('../components/SessionExpiryBanner.jsx', () => ({
   default: () => <div role="status">Session stub</div>,
@@ -45,7 +48,9 @@ const inputs = () => ({
     driveTimesVersion: 2,
   },
   forecasts: { loading: false, error: null },
-  dateDomain: { setServedDates: vi.fn(), visibleLocations: [{ id: 7, name: 'Bamburgh' }], mapOffered: false },
+  dateDomain: {
+    setServedDates: vi.fn(), setServedNight: vi.fn(), visibleLocations: [{ id: 7, name: 'Bamburgh' }], mapOffered: false,
+  },
   handoffs: {},
   bannerDoors: { handleAuroraViewOnMap: vi.fn(), openOperations: vi.fn() },
   lifted: { briefingScores: new Map() },
@@ -74,6 +79,7 @@ beforeEach(() => {
   g.banner = null;
   g.main = null;
   g.events = [];
+  g.nights = undefined;
 });
 
 afterEach(cleanup);
@@ -118,6 +124,25 @@ describe('AppScreen', () => {
     const props = mountThenServe([{ date: '2026-08-15' }]);
 
     expect(props.dateDomain.setServedDates.mock.calls).toEqual([[[]], [['2026-08-15']]]);
+  });
+
+  it('lifts the first served night, with the instant it ends, to the date domain', () => {
+    g.nights = readyNights(
+      [night('2026-08-15'), night('2026-08-16')],
+      { currentNightEndsAt: '2026-08-16T04:30:00Z' },
+    );
+    const props = mount();
+
+    expect(props.dateDomain.setServedNight.mock.calls).toEqual([[
+      { currentNightDate: '2026-08-15', currentNightEndsAt: '2026-08-16T04:30:00Z' },
+    ]]);
+  });
+
+  it('lifts no night while the nights have not answered', () => {
+    g.nights = NIGHTS_PENDING;
+    const props = mount();
+
+    expect(props.dateDomain.setServedNight.mock.calls).toEqual([[null]]);
   });
 
   it('gives the session notice slot to the measuring ref', () => {

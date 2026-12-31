@@ -186,7 +186,7 @@ export const ON_DESKTOP_ONLY = {
   topLeft: {
     names: words(`
       bestBet.onToggle bestBet.open bestBet.pick chromeTlRef find.area find.note find.onClearArea
-      find.onDismissNote lens olderDay.canLoad olderDay.emptyLabel olderDay.label olderDay.loadingLabel
+      find.onDismissNote lens nightChrome olderDay.canLoad olderDay.emptyLabel olderDay.label olderDay.loadingLabel
       pulldown.bigSeas.bigSeas pulldown.bigSeas.evRow pulldown.bigSeas.events pulldown.bigSeas.hwTicks
       pulldown.bigSeas.onSelectEv pulldown.bigSeas.onSelectHw pulldown.light pulldown.onOpenChange
       pulldown.open pulldown.origin pulldown.phone pulldown.tideDetail toolbar topicSky warnings.event
@@ -200,7 +200,7 @@ export const ON_DESKTOP_ONLY = {
       windowControl.thinCounts windowControl.todayStr windowControl.verdicts windowSlot
     `),
     renewed: words(`
-      bestBet.onToggle find.onClearArea find.onDismissNote pulldown.bigSeas.onSelectEv
+      bestBet.onToggle find.onClearArea find.onDismissNote nightChrome pulldown.bigSeas.onSelectEv
       pulldown.bigSeas.onSelectHw pulldown.onOpenChange toolbar warnings.onPickPlaces
       warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
       windowControl.onOpenWindowPanel windowControl.onSelect windowControl.registerStep
@@ -266,7 +266,7 @@ export const ON_A_PHONE_ONLY = {
   topLeft: {
     names: words(`
       bestBet.onToggle bestBet.open bestBet.pick chromeTlRef find.area find.note find.onClearArea
-      find.onDismissNote lens olderDay.canLoad olderDay.emptyLabel olderDay.label olderDay.loadingLabel
+      find.onDismissNote lens nightChrome olderDay.canLoad olderDay.emptyLabel olderDay.label olderDay.loadingLabel
       pulldown.bigSeas.bigSeas pulldown.bigSeas.evRow pulldown.bigSeas.events pulldown.bigSeas.hwTicks
       pulldown.bigSeas.onSelectEv pulldown.bigSeas.onSelectHw pulldown.light pulldown.onOpenChange
       pulldown.open pulldown.origin pulldown.phone pulldown.tideDetail toolbar topicSky warnings.event
@@ -281,7 +281,7 @@ export const ON_A_PHONE_ONLY = {
       windowControl.thinCounts windowControl.todayStr windowControl.verdicts windowSlot
     `),
     renewed: words(`
-      bestBet.onToggle find.onClearArea find.onDismissNote pulldown.bigSeas.onSelectEv
+      bestBet.onToggle find.onClearArea find.onDismissNote nightChrome pulldown.bigSeas.onSelectEv
       pulldown.bigSeas.onSelectHw pulldown.onOpenChange warnings.onPickPlaces
       warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
       windowControl.onOpenWindowPanel windowControl.onSelect windowControl.pillOverride.onPress
@@ -366,7 +366,7 @@ export const SHARED_VALUES = [
   'canvas:camera.stampOwnCameraMove canvas:card.stampOwnCameraMove',
   'canvas:card.backToAsk status:doors.onBack',
   'canvas:card.getRatingForLocation status:status.getRatingForLocation',
-  'canvas:card.mapEvents phonePeek:windows.rows topLeft:pulldown.bigSeas.events topLeft:windowControl.events',
+  'canvas:card.mapEvents topLeft:pulldown.bigSeas.events',
   `canvas:card.selectEvRow phonePeek:tide.onSelectEv phonePeek:windows.onSelect toolbar:tide.onSelectEv
     topLeft:windowControl.onSelect`,
   'canvas:dismiss.closeTideUpsell toolbar:tide.upsell.onClose',
@@ -382,6 +382,8 @@ export const SHARED_VALUES = [
   'drilldown:region.winPillRef topLeft:windowControl.pillRef',
   'drilldown:window.verdicts phonePeek:windows.verdicts topLeft:windowControl.verdicts',
   'phonePeek:windows.onOpenDrilldown topLeft:windowControl.onOpenWindowPanel',
+  // The window control and the phone sheet move over the mode's own rows, not the all-rows list above.
+  'phonePeek:windows.rows topLeft:windowControl.events',
   'toolbar:topics.chips topicRow:chips',
   'toolbar:topics.fallbackFocus topicRow:fallbackFocus',
   'toolbar:topics.lockedTopicTypes topicRow:lockedTopicTypes',

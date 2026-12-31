@@ -13,7 +13,8 @@ import { screen, act } from '@testing-library/react';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { TODAY, TOMORROW } from './mapViewGlanceFixtures.js';
-import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
+import { getAstroConditions } from '../api/astroApi.js';
+import { night, readyNights } from './nightFixtures.js';
 
 const screenValue = vi.hoisted(() => ({ current: null }));
 vi.mock('../context/MapScreenContext.jsx', () => ({ useMapScreen: () => screenValue.current }));
@@ -26,13 +27,12 @@ vi.mock('../components/map/AskCameraController.jsx', () => ({
 const { renderMap } = installGlanceHooks();
 
 /**
- * A night the forecast has no date for (the night job writes only tonight and tomorrow): the astro fetch offers it,
+ * A night the forecast has no date for (the night job writes only tonight and tomorrow): the served nights offer it,
  * and `App` refuses it as its date. The order only matters in that case; with a forecast date there is no fallback.
  */
 const FAR_NIGHT = '2026-01-17';
 
 beforeEach(() => {
-  getAstroAvailableDates.mockResolvedValue([]);
   getAstroConditions.mockClear();
   screenValue.current = {
     open: true, publishRoute: vi.fn(), publishHeader: vi.fn(), publishEscape: vi.fn(), publishStep: vi.fn(),
@@ -41,12 +41,13 @@ beforeEach(() => {
 
 describe('a night door and the date change that arrives with it', () => {
   it('lands on the night the door names, not on the date the app fell back to', async () => {
-    getAstroAvailableDates.mockResolvedValue([FAR_NIGHT]);
-    const view = await renderMap({ date: TOMORROW, planHandoff: null });
+    const nights = readyNights([night(FAR_NIGHT)]);
+    const view = await renderMap({ date: TOMORROW, planHandoff: null, nights });
 
     // `App` answers a night door in one batch: it selects the door's date, refuses it (not a forecast date) and falls
     // back to today, and hands the map the door. So `date` changes in the very commit the door arrives in.
     await view.again({
+      nights,
       date: TODAY,
       planHandoff: {
         source: 'plan', nonce: 2, date: FAR_NIGHT, eventType: 'ASTRO', night: { kind: 'astro', date: FAR_NIGHT },

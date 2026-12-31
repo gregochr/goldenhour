@@ -142,7 +142,8 @@ export function useMapLiveNight({ night, role, auroraResultsByDate }) {
   const { auroraStatus, auroraNight, auroraScores, storedAuroraAnswer } = night;
   const realAlert = auroraTabOffered(auroraStatus, role);
   const auroraNightRows = useMemo(() => {
-    if (!realAlert || auroraResultsByDate.has(auroraNight)) return auroraResultsByDate;
+    // An answer with no rows is no answer: the live scores still stand in for it.
+    if (!realAlert || auroraResultsByDate.get(auroraNight)?.length > 0) return auroraResultsByDate;
     const stored = storedAuroraAnswer?.night === auroraNight ? Object.values(storedAuroraAnswer.byName) : [];
     const extra = stored.length > 0 ? stored : Object.values(auroraScores).map((score) => ({
       locationName: score?.location?.name, stars: score?.stars, nightStart: null,

@@ -74,11 +74,9 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraLocations: vi.fn(),
   getAuroraForecastResults: vi.fn(),
-  getAuroraForecastAvailableDates: vi.fn(),
 }));
 vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn(),
-  getAstroAvailableDates: vi.fn(),
 }));
 vi.mock('../api/settingsApi.js', () => ({}));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
@@ -92,10 +90,9 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div data-tes
 import { focusPastGap } from './pollGap.js';
 import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
 import MapView from '../components/MapView.jsx';
-import {
-  getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates,
-} from '../api/auroraApi.js';
-import { getAstroConditions, getAstroAvailableDates } from '../api/astroApi.js';
+import { getAuroraLocations, getAuroraForecastResults } from '../api/auroraApi.js';
+import { getAstroConditions } from '../api/astroApi.js';
+import { auroraBlock, darkSkyBlock, night, readyNights } from './nightFixtures.js';
 
 /** A frozen clock, so every night below sits where this file says rather than where CI runs. */
 const NOW = '2026-08-14T12:00:00Z';
@@ -103,14 +100,9 @@ const NIGHT_A = '2026-08-16';
 const NIGHT_B = '2026-08-17';
 const NIGHT_C = '2026-08-18';
 /**
- * A night stored BEYOND the forecast's dates — a row in the window list, since it is not over, but
- * never one the preview asks about, because the preview is bounded to the solar horizon. Picking it
- * keeps it LOCAL: the forecast never returned its date, so the window control cannot forward it, and
- * `nightDate` moves while `date` does not.
- *
- * <p>⚠️ This was a PAST night (`2026-08-10`) until D-14 (map-tab-v2-plan.md §5): a night that is
- * over is no longer a row at all, and the night in progress is now IN the preview, so a night beyond
- * the horizon is the one case left that this constant exists to name.
+ * A served night BEYOND the forecast's dates and with nothing scored yet, so the preview never asks
+ * about it. Picking it keeps it LOCAL: the forecast never returned its date, so the window control
+ * cannot forward it, and `nightDate` moves while `date` does not.
  */
 const BEYOND_NIGHT = '2026-08-20';
 /**
@@ -120,13 +112,11 @@ const BEYOND_NIGHT = '2026-08-20';
 const LIVE_NIGHT = '2026-08-13';
 
 /**
- * The forecast dates that put A and B inside the preview's horizon. ⚠️ One module-level array, and
- * that is load-bearing: a fresh literal on a rerender would be a new `forecastDates` identity,
- * which re-runs the preview and sends it all over again mid-test — which is exactly how the one
- * test that WANTS a second run gets it.
+ * The forecast's dates holding A and B. One module-level array, so a rerender hands `MapView` the
+ * same identity; what re-runs the preview is the served nights' revision (see `serve`).
  */
 const PREVIEWED = [NIGHT_A, NIGHT_B];
-/** The window row blocks' horizon: C is a third previewed night, off screen, to prove a run landed. */
+/** The window row blocks' forecast dates: C is a third previewed night, off screen, to prove a run landed. */
 const STRIP_PREVIEWED = [NIGHT_A, NIGHT_B, NIGHT_C];
 
 /**
@@ -217,29 +207,40 @@ function recordInto(list) {
   };
 }
 
+/** The served nights handed to the map, as `GET /api/nights` answers them. */
+let served = readyNights([]);
+function serve(entries, stamp) {
+  served = readyNights(entries, stamp ? { stamp } : {});
+}
+
+/** A dark-sky reader: every served night is on offer, with or without an event. */
+const INTERESTS = { nightSkyEvents: true, darkSkyNights: true };
+
 /**
  * The two night kinds, each with what differs between them: the mode, the endpoint's request
- * list, the window list's row-id prefix, and what makes the mode available at all.
+ * list and what the served nights say of it. `unscored` names the nights the preview does not ask
+ * about ('all' for every one of them).
  */
+const scoredIn = (unscored, date) => unscored !== 'all' && !unscored.includes(date);
 const KINDS = [
   {
     name: 'astro',
     eventType: 'ASTRO',
-    rowPrefix: 'astro',
     requests: sent.astro,
-    arrange: (nights) => { getAstroAvailableDates.mockResolvedValue(nights); },
+    arrange: (nights, { unscored = [], stamp } = {}) => {
+      serve(nights.map((d) => night(d, { darkSky: darkSkyBlock({ scored: scoredIn(unscored, d) }) })), stamp);
+    },
   },
   {
     name: 'aurora',
     eventType: 'AURORA',
-    rowPrefix: 'aur',
     requests: sent.aurora,
-    arrange: (nights) => {
-      getAuroraForecastAvailableDates.mockResolvedValue(nights);
-      // ⚠️ A live alert, so aurora mode is available from the first render: with neither a live
-      // alert nor a stored run on hand, the map enters aurora mode and bounces straight back to
-      // SUNSET (`MapViewAuroraLiveNight.test.jsx` records the same trap). Its night is LIVE_NIGHT,
-      // so the live cache answers for neither A nor B.
+    arrange: (nights, { unscored = [], stamp } = {}) => {
+      serve(nights.map((d) => night(d, {
+        darkSky: darkSkyBlock({ scored: false }),
+        aurora: scoredIn(unscored, d) ? auroraBlock() : { ...auroraBlock(), scored: false, best: null, order: [] },
+      })), stamp);
+      // A live alert whose night is LIVE_NIGHT, so the live cache answers for neither A nor B.
       auroraStatusRef.current = {
         level: 'MODERATE', kpIndex: 6, currentNightDate: LIVE_NIGHT, active: true,
       };
@@ -285,6 +286,8 @@ function mapOn(night, eventType, extra) {
         source: 'map', eventType, date: night, locationName: handoffLocationName, nonce: handoffNonce ?? handoffSeq,
       }}
       scoresKnown
+      nights={served}
+      interests={INTERESTS}
       {...rest}
     />
   );
@@ -354,15 +357,12 @@ beforeEach(() => {
   sent.astro.length = 0;
   sent.aurora.length = 0;
   auroraStatusRef.current = null;
+  served = readyNights([]);
   // Re-asserted per test: `mockImplementation` outlives the test that installed it.
   getAstroConditions.mockReset();
   getAstroConditions.mockImplementation(recordInto(sent.astro));
   getAuroraForecastResults.mockReset();
   getAuroraForecastResults.mockImplementation(recordInto(sent.aurora));
-  getAstroAvailableDates.mockReset();
-  getAstroAvailableDates.mockResolvedValue([]);
-  getAuroraForecastAvailableDates.mockReset();
-  getAuroraForecastAvailableDates.mockResolvedValue([]);
   getAuroraLocations.mockReset();
   getAuroraLocations.mockResolvedValue([]);
 });
@@ -372,9 +372,9 @@ afterEach(() => {
 });
 
 describe.each(KINDS)('the callout on an $name night the preview does not ask about', (kind) => {
-  // No `forecastDates`, so the preview's horizon is empty and it sends nothing: every request in
-  // this block is the single-night effect's own.
-  beforeEach(() => { kind.arrange([NIGHT_A, NIGHT_B]); });
+  // No night is scored, so the preview sends nothing: every request in this block is the
+  // single-night effect's own.
+  beforeEach(() => { kind.arrange([NIGHT_A, NIGHT_B], { unscored: 'all' }); });
 
   /** Opens the callout on night A, lets A answer, and steps to B with B's own request in flight. */
   async function onNightBWhileItLoads() {
@@ -452,7 +452,7 @@ describe.each(KINDS)('the callout and the map on an $name night the preview DOES
   /** Renders night A with A and B previewed, and checks the three requests that sends. */
   async function renderPreviewedNightA() {
     const result = await renderOn(NIGHT_A, kind.eventType, { forecastDates: PREVIEWED });
-    // A's own request at mount, then — once the available dates land — the preview's A and B.
+    // A's own request, then the preview's A and B.
     // Asserted, because every `nth` below depends on it.
     expect(kind.requests.map((r) => r.night)).toEqual([NIGHT_A, NIGHT_A, NIGHT_B]);
     return result;
@@ -579,13 +579,14 @@ describe.each(KINDS)('the callout and the map on an $name night the preview DOES
 });
 
 describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind) => {
-  beforeEach(() => { kind.arrange([NIGHT_A, NIGHT_B, NIGHT_C, BEYOND_NIGHT]); });
+  const NIGHTS = [NIGHT_A, NIGHT_B, NIGHT_C, BEYOND_NIGHT];
+  beforeEach(() => { kind.arrange(NIGHTS, { unscored: [BEYOND_NIGHT] }); });
 
   /** Opens the callout on night A with A, B and C previewed, A answered, . */
   async function rowOnNightA() {
     const result = await renderOn(NIGHT_A, kind.eventType, { forecastDates: STRIP_PREVIEWED });
-    // BEYOND_NIGHT is a row in the window list but outside the preview's horizon, so nothing sends a
-    // request for it: A's own, then the preview's A, B and C.
+    // BEYOND_NIGHT is a row in the window list but unscored, so the preview sends no request for it:
+    // A's own, then the preview's A, B and C.
     expect(kind.requests.map((r) => r.night)).toEqual([NIGHT_A, NIGHT_A, NIGHT_B, NIGHT_C]);
     await land(() => nth(kind.requests, NIGHT_A, 0).resolve(A_ROWS));
     // By test id, not role: this harness gives the card nothing to measure, so it renders unplaced
@@ -595,7 +596,7 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
     return result;
   }
 
-  const idFor = (night) => `${kind.rowPrefix}:${night}:${kind.eventType}`;
+  const idFor = (date) => `night:${date}`;
   const queryCell = (night) => screen.queryAllByTestId('map-callout-window')
     .find((c) => c.getAttribute('data-ev-id') === idFor(night)) ?? null;
   const cellFor = (night) => {
@@ -654,11 +655,13 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
     });
     expectCell(cellFor(NIGHT_B), 4, kind.eventType);
 
-    // A new forecast-dates list re-runs the preview, as a briefing beat or a window focus does.
-    await stepTo(result, NIGHT_A, kind.eventType, { forecastDates: [...STRIP_PREVIEWED] });
+    // A new briefing build re-runs the preview (and the night's own request) through the served stamp.
+    kind.arrange(NIGHTS, { unscored: [BEYOND_NIGHT], stamp: 's2' });
+    await stepTo(result, NIGHT_A, kind.eventType, { forecastDates: STRIP_PREVIEWED });
     expect(sentFor(kind.requests, NIGHT_B)).toBe(2);
     await land(() => {
       nth(kind.requests, NIGHT_A, 2).resolve(A_ROWS);
+      nth(kind.requests, NIGHT_A, 3).resolve(A_ROWS);
       nth(kind.requests, NIGHT_B, 1).reject(new Error('night B 502'));
       nth(kind.requests, NIGHT_C, 1).resolve([]);
     });
@@ -721,8 +724,8 @@ describe.each(KINDS)('the callout strip\'s $name cells on a SUNSET callout', (ki
     expect(kind.requests.map((r) => r.night)).toEqual([NIGHT_A, NIGHT_B]);
   }
 
-  const cellFor = (night) => screen.getAllByTestId('map-callout-window')
-    .find((c) => c.getAttribute('data-ev-id') === `${kind.rowPrefix}:${night}:${kind.eventType}`);
+  const cellFor = (date) => screen.getAllByTestId('map-callout-window')
+    .find((c) => c.getAttribute('data-ev-id') === `night:${date}`);
 
   it('reads "…" for a night whose preview is still in flight', async () => {
     await sunsetRow();
@@ -747,7 +750,7 @@ describe.each(KINDS)('a failed $name night request is asked again', (kind) => {
   // awaited `act` still settles on real macrotasks: it flushes on `setImmediate`/`MessageChannel`,
   // which stay real.
   beforeEach(() => {
-    kind.arrange([NIGHT_A, NIGHT_B]);
+    kind.arrange([NIGHT_A, NIGHT_B], { unscored: 'all' });
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(new Date(NOW));
   });
@@ -982,6 +985,7 @@ describe.each(KINDS)('a failed $name night request is asked again', (kind) => {
     // commit — before that cleanup — shows a record read for the wrong kind. The switch lands a
     // commit after the step (the handoff applies its event type from an effect), and the frame
     // between is still the night, rightly failing; so the SUNSET frames are the ones judged.
+    kind.arrange([NIGHT_A, NIGHT_B]);
     const extra = { forecastDates: PREVIEWED, scoresKnown: false };
     const { frames, step } = await renderProbed(NIGHT_A, kind.eventType, extra);
     // The night's own request first, then the preview's A and B: `nth(…, NIGHT_A, 0)` is the former.
@@ -1066,6 +1070,7 @@ describe.each(KINDS)('a failed $name night request is asked again', (kind) => {
   it('stays silent for a place whose star is on screen, though the night\'s own request failed', async () => {
     // The preview drew the night and rates the picked place, so the headline shows its star and the
     // failure line is nowhere on screen: nothing for the region to announce.
+    kind.arrange([NIGHT_A, NIGHT_B]);
     await renderOn(NIGHT_A, kind.eventType, { forecastDates: PREVIEWED });
     expect(kind.requests.map((r) => r.night)).toEqual([NIGHT_A, NIGHT_A, NIGHT_B]);
     // The preview lands a RUN at once, so B's request is settled too, or A's rows never apply.
@@ -1198,7 +1203,7 @@ describe('the callout on a solar window keeps the solar flag', () => {
 
 describe('the callout on the aurora night in progress', () => {
   beforeEach(() => {
-    getAuroraForecastAvailableDates.mockResolvedValue([NIGHT_A, NIGHT_B]);
+    KINDS[1].arrange([NIGHT_A, NIGHT_B], { unscored: 'all' });
     auroraStatusRef.current = {
       level: 'MODERATE', kpIndex: 6, currentNightDate: NIGHT_B, active: true,
     };

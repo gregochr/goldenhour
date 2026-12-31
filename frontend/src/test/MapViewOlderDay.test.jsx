@@ -42,8 +42,7 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
 import AskOrderHost from './askOrderHost.jsx';
-import { getAstroAvailableDates } from '../api/astroApi.js';
-import { deferred } from './askFixtures.js';
+import { night, NIGHTS_PENDING, readyNights } from './nightFixtures.js';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
 
 const T4 = '2026-01-11';
@@ -109,7 +108,7 @@ afterEach(() => {
  * render. `onLoad` records what the pane was asked to fetch.
  */
 function Harness({
-  register, onLoad, onSelect, startDate = T2, baseDays = BASE_DAYS, registerAsk = null,
+  register, onLoad, onSelect, startDate = T2, baseDays = BASE_DAYS, registerAsk = null, registerNights = null,
 }) {
   const [date, setDate] = React.useState(startDate);
   const [loading, setLoading] = React.useState(null);
@@ -139,9 +138,13 @@ function Harness({
   // A chosen Ask pick's window, and the latest choice nonce, handed in through `registerAsk`.
   const [askWindow, setAskWindow] = React.useState(null);
   React.useEffect(() => { registerAsk?.(setAskWindow); }, [registerAsk]);
+  // The served nights, still loading until `registerNights`' caller lands them.
+  const [nights, setNights] = React.useState(NIGHTS_PENDING);
+  React.useEffect(() => { registerNights?.(setNights); }, [registerNights]);
   const map = (
     <MapView
       askWindow={askWindow}
+      nights={nights}
       locations={locations}
       pastSolarWindows={buildPastSolarWindows(locations, TODAY)}
       forecastDates={dates}
@@ -444,21 +447,18 @@ describe('the phone sheet\'s Load row', () => {
 describe('the ‹ load and an Ask night choice still waiting for its row', () => {
   const NIGHT = { date: TODAY, eventType: 'ASTRO', nonce: 1 };
 
-  afterEach(() => {
-    getAstroAvailableDates.mockReset();
-    getAstroAvailableDates.mockResolvedValue([]);
-  });
-
-  /** Mounts with the astro list held back; `choose()` makes the choice, `land()` delivers the night's row. */
+  /** Mounts with the nights still loading; `choose()` makes the choice, `land()` delivers them. */
   async function mountWithAsk() {
-    const gate = deferred();
-    getAstroAvailableDates.mockReturnValue(gate.promise);
     let setAskWindow;
-    const mounted = await mount({ registerAsk: (set) => { setAskWindow = set; } });
+    let setNights;
+    const mounted = await mount({
+      registerAsk: (set) => { setAskWindow = set; },
+      registerNights: (set) => { setNights = set; },
+    });
     return {
       ...mounted,
       choose: () => act(async () => { setAskWindow(NIGHT); }),
-      land: () => act(async () => { gate.resolve([TODAY]); await gate.promise; }),
+      land: () => act(async () => { setNights(readyNights([night(TODAY)])); }),
     };
   }
 

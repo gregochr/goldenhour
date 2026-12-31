@@ -154,24 +154,6 @@ export async function getAuroraForecastResults(date) {
 }
 
 /**
- * Returns all ISO dates for which stored aurora forecast results exist.
- * Used to determine whether the Aurora toggle should appear on the map.
- *
- * @returns {Promise<string[]>} sorted list of ISO date strings
- */
-export async function getAuroraForecastAvailableDates() {
-  try {
-    const response = await apiClient.get(`${BASE_URL}/forecast/results/available-dates`);
-    return response.data;
-  } catch (err) {
-    if (err.response?.status === 403 || err.response?.status === 401) {
-      return []; // Free-tier — no stored aurora results available
-    }
-    throw err;
-  }
-}
-
-/**
  * Fetches the forecast aurora extent line: the camera-visibility rule drawn for the highest Kp NOAA
  * forecasts for the rest of tonight, read by the server on every request.
  * Returns null for free-tier users (403).

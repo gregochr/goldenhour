@@ -1,3 +1,5 @@
+import { act, fireEvent, screen } from '@testing-library/react';
+
 /** Served nights for tests, in the shape of GET /api/nights (night-nav-plan.md Contract 1). */
 export function darkSkyBlock({ scored = true, rating = 3, verdict = 'MAYBE', name = 'Kielder' } = {}) {
   return {
@@ -23,4 +25,15 @@ export function readyNights(nights, { currentNightEndsAt = null, stamp = 's1', r
   return {
     status: 'ready', data: { nights, currentNightEndsAt }, stamp, retry,
   };
+}
+
+/** The `nights` prop before the fetch has answered. */
+export const NIGHTS_PENDING = Object.freeze({
+  status: 'loading', data: null, stamp: '', retry: () => {},
+});
+
+/** Presses the Sun / Night switch of the map on screen. */
+export async function switchSequence(mode) {
+  const option = screen.getAllByTestId('sun-night-option').find((b) => b.dataset.option === mode);
+  await act(async () => { fireEvent.click(option); });
 }

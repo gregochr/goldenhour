@@ -38,6 +38,7 @@ vi.mock('../api/regionApi.js', () => ({
 }));
 vi.mock('../api/lightApi.js', () => ({ getTodaysLight: request('light') }));
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: request('subRegions') }));
+vi.mock('../api/nightsApi.js', () => ({ getNights: request('nights') }));
 
 let mockRole = 'PRO_USER';
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole, username: 'reader' }) }));
@@ -115,6 +116,7 @@ beforeEach(() => {
     matrix: { 3: { 7: 25 } },
     light: null,
     subRegions: null,
+    nights: { nights: [], currentNightEndsAt: null },
   });
 });
 
@@ -123,15 +125,16 @@ afterEach(() => {
 });
 
 describe('request order', () => {
-  it('asks for the briefing, ratings, travel days, reach and regions on mount, then the reach verdicts', async () => {
+  // The served nights are asked for last (their hook is the last fetch hook), and again once the briefing lands.
+  it('asks for the briefing, ratings, travel days, reach, regions and nights on mount, then the reach verdicts', async () => {
     await mount();
-    expect(taken()).toEqual([...MOUNT_PRO, 'reachVerdicts(null)']);
+    expect(taken()).toEqual([...MOUNT_PRO, 'nights(null)', 'nights(null)', 'reachVerdicts(null)']);
   });
 
   it('asks a Lite reader for no reach', async () => {
     mockRole = 'LITE_USER';
     await mount();
-    expect(taken()).toEqual(['briefing', 'scores', 'travel', 'regions', 'matrix']);
+    expect(taken()).toEqual(['briefing', 'scores', 'travel', 'regions', 'matrix', 'nights(null)', 'nights(null)']);
   });
 
   it('asks a shaped body\'s sub-region status before its own requests: a child\'s effect runs first', async () => {
@@ -139,7 +142,7 @@ describe('request order', () => {
     writeSwrCache('briefing:LITE_USER', { ...BRIEFING, allowedLocationIds: [] });
     answers.briefing = null;
     await mount();
-    expect(taken()).toEqual(['subRegions', 'briefing', 'scores', 'travel', 'regions', 'matrix']);
+    expect(taken()).toEqual(['subRegions', 'briefing', 'scores', 'travel', 'regions', 'matrix', 'nights(null)']);
   });
 
   it('asks for the briefing, ratings and reach, in that order, when the role is upgraded', async () => {
@@ -148,16 +151,17 @@ describe('request order', () => {
     taken();
     mockRole = 'PRO_USER';
     await settle(() => view.rerender(tree()));
-    expect(taken()).toEqual(['briefing', 'scores', 'reach', 'reachVerdicts(null)']);
+    expect(taken()).toEqual(['briefing', 'scores', 'reach', 'nights(null)', 'reachVerdicts(null)']);
   });
 
-  it('asks for the briefing and the ratings only, on a poll and on a focus', async () => {
+  it('asks for the briefing, the ratings and the nights, on a poll and on a focus', async () => {
     await mount();
     taken();
     await settle(() => { vi.advanceTimersByTime(POLL_INTERVAL_MS); });
-    expect(taken()).toEqual(['briefing', 'scores']);
+    // The nights poll every five minutes, so one of theirs falls before the briefing's and one with it.
+    expect(taken()).toEqual(['nights(null)', 'briefing', 'scores', 'nights(null)']);
     await settle(() => { focusPastGap(); });
-    expect(taken()).toEqual(['briefing', 'scores']);
+    expect(taken()).toEqual(['briefing', 'scores', 'nights(null)']);
     await settle(() => { window.dispatchEvent(new Event('focus')); });
     expect(taken()).toEqual([]);
   });
@@ -176,11 +180,11 @@ describe('request order', () => {
     expect(taken()).toEqual(['reach', 'reachVerdicts(null)']);
   });
 
-  it('asks for the reach verdicts after the base light on a change of origin, and nothing else', async () => {
+  it('asks for the base light, the nights and the reach verdicts on a change of origin, and nothing else', async () => {
     await mount();
     taken();
     await settle(() => seen.at(-1).setOrigin(REGION));
-    expect(taken()).toEqual(['light(3)', 'reachVerdicts(3)']);
+    expect(taken()).toEqual(['light(3)', 'nights(3)', 'reachVerdicts(3)']);
   });
 
   it('refetches the briefing and ratings before a failed base light, on a focus', async () => {
@@ -191,7 +195,7 @@ describe('request order', () => {
     await settle(() => seen.at(-1).setOrigin(REGION));
     taken();
     await settle(() => { vi.setSystemTime(new Date(Date.now() + PAST_POLL_GAP_MS)); window.dispatchEvent(new Event('focus')); });
-    expect(taken()).toEqual(['briefing', 'scores', 'light(3)']);
+    expect(taken()).toEqual(['briefing', 'scores', 'nights(3)', 'light(3)']);
   });
 
   it('paints the cached regions before its own reads answer, and asks for them once', async () => {

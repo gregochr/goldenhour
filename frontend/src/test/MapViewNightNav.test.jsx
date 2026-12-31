@@ -222,3 +222,54 @@ describe('LITE', () => {
     expect(onSelectDate).toHaveBeenLastCalledWith(TODAY, { isNight: true });
   });
 });
+
+describe('a night that is over', () => {
+  it('leaves the list at dawn while the held answer still names it', async () => {
+    vi.setSystemTime(new Date(`${TOMORROW}T09:00:00Z`));
+    const nights = readyNights([night(TODAY), night(TOMORROW)], { currentNightEndsAt: `${TOMORROW}T06:00:00Z` });
+    render(view({ nights, date: TOMORROW }));
+    await press(radio('night'));
+    expect(pill().textContent).toContain('Tonight');
+    expect(screen.getByTestId('wf-win-prev')).toBeDisabled();
+  });
+});
+
+describe('Night before the nights have arrived', () => {
+  it('lands on the first night when they do, with no empty note left behind', async () => {
+    const loading = { status: 'loading', data: null, stamp: '', retry: vi.fn() };
+    const { rerender } = render(view({ nights: loading }));
+    await press(radio('night'));
+    await act(async () => { rerender(view()); });
+    await waitFor(() => expect(pill().textContent).toContain('Tonight'));
+    expect(screen.queryByTestId('night-note-empty')).not.toBeInTheDocument();
+  });
+
+  it('drops a held door when the view closes', async () => {
+    const loading = { status: 'loading', data: null, stamp: '', retry: vi.fn() };
+    const stub = screenStub();
+    const planHandoff = { source: 'plan', nonce: 1, night: { date: TODAY, layer: 'ASTRO' } };
+    const { rerender } = render(view({ nights: loading, planHandoff }, stub));
+    await act(async () => { rerender(view({ nights: loading, planHandoff }, { ...stub, open: false })); });
+    await act(async () => { rerender(view({ planHandoff }, { ...stub, open: true })); });
+    expect(checked()).toBe('sun');
+  });
+});
+
+describe('the view closing late in the day', () => {
+  it('reopens on the next window, not the sunset that has passed', async () => {
+    const onSelectDate = vi.fn();
+    const stub = screenStub();
+    const { rerender } = render(view({ onSelectDate }, stub));
+    vi.setSystemTime(new Date(`${TODAY}T20:00:00Z`));
+    await act(async () => { rerender(view({ onSelectDate }, { ...stub, open: false })); });
+    expect(onSelectDate).toHaveBeenLastCalledWith(TOMORROW);
+  });
+});
+
+describe('the older-day arrow', () => {
+  it('is not offered in Night', async () => {
+    render(view({ canLoadOlder: true, olderDayDate: '2026-09-01', onLoadOlderDay: vi.fn() }));
+    await press(radio('night'));
+    expect(screen.getByTestId('wf-win-prev')).toBeDisabled();
+  });
+});

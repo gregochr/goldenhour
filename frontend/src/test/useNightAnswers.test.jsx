@@ -11,22 +11,20 @@ import { renderHook, act } from '@testing-library/react';
 vi.mock('../api/auroraApi.js', () => ({
   getAuroraLocations: vi.fn(),
   getAuroraForecastResults: vi.fn(),
-  getAuroraForecastAvailableDates: vi.fn(),
   getAuroraNights: vi.fn(),
 }));
 vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn(),
-  getAstroAvailableDates: vi.fn(),
 }));
 
 const {
-  getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates, getAuroraNights,
+  getAuroraLocations, getAuroraForecastResults, getAuroraNights,
 } = await import('../api/auroraApi.js');
-const { getAstroConditions, getAstroAvailableDates } = await import('../api/astroApi.js');
+const { getAstroConditions } = await import('../api/astroApi.js');
 const {
   ALERT_WORTHY_LEVELS, EMPTY_AURORA_SCORES, NO_NIGHT_ROWS, NIGHT_RETRY_STEADY_MS, AURORA_NIGHTS_POLL_MS,
   byLocationName, nightScoresFor, askNightUntilAnswered, mergePreviewRun, useLiveAuroraScores,
-  useNightAnswer, useAvailableNightDates, useAuroraNightsServed, useNightPreviewRuns, useNightAnswers,
+  useNightAnswer, useAuroraNightsServed, useNightPreviewRuns, useNightAnswers,
   useNightScores,
 } = await import('../hooks/useNightAnswers.js');
 
@@ -52,10 +50,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   getAuroraLocations.mockResolvedValue([]);
   getAuroraForecastResults.mockResolvedValue([]);
-  getAuroraForecastAvailableDates.mockResolvedValue([]);
   getAuroraNights.mockResolvedValue({ nights: [], currentNightEndsAt: null });
   getAstroConditions.mockResolvedValue([]);
-  getAstroAvailableDates.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -321,6 +317,21 @@ describe('useNightAnswer', () => {
     unmount();
   });
 
+  it('asks the same night again when its served revision moves, and not otherwise', async () => {
+    request.mockResolvedValue([]);
+    const { rerender } = renderHook(
+      ({ r }) => useNightAnswer({ active: true, nightDate: 'd1', request, revision: r }),
+      { initialProps: { r: 'a' } },
+    );
+    await flush();
+    rerender({ r: 'a' });
+    await flush();
+    expect(request).toHaveBeenCalledTimes(1);
+    rerender({ r: 'b' });
+    await flush();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it('clears the retry record when the reader leaves the mode', async () => {
     const request = vi.fn(() => Promise.reject(new Error('down')));
     const { result, rerender } = renderHook(
@@ -332,38 +343,6 @@ describe('useNightAnswer', () => {
     rerender({ a: false });
     await flush();
     expect(result.current.retry).toBeNull();
-  });
-});
-
-describe('useAvailableNightDates', () => {
-  it('reads both lists for a Pro reader and marks the aurora one loaded', async () => {
-    getAuroraForecastAvailableDates.mockResolvedValue(['2026-12-04']);
-    getAstroAvailableDates.mockResolvedValue(['2026-12-05']);
-    const { result } = renderHook(() => useAvailableNightDates('PRO_USER'));
-    expect(result.current.auroraDatesLoaded).toBe(false);
-    await flush();
-    expect(result.current).toEqual({
-      auroraAvailableDates: ['2026-12-04'], auroraDatesLoaded: true, astroAvailableDates: ['2026-12-05'],
-    });
-  });
-
-  it('a LITE reader skips the aurora list and never marks it loaded', async () => {
-    getAstroAvailableDates.mockResolvedValue(['2026-12-05']);
-    const { result } = renderHook(() => useAvailableNightDates('LITE_USER'));
-    await flush();
-    expect(getAuroraForecastAvailableDates).not.toHaveBeenCalled();
-    expect(result.current.auroraDatesLoaded).toBe(false);
-    expect(result.current.astroAvailableDates).toEqual(['2026-12-05']);
-  });
-
-  it('marks the aurora list loaded on failure too, and leaves the astro list empty on failure', async () => {
-    getAuroraForecastAvailableDates.mockRejectedValue(new Error('down'));
-    getAstroAvailableDates.mockRejectedValue(new Error('down'));
-    const { result } = renderHook(() => useAvailableNightDates('ADMIN'));
-    await flush();
-    expect(result.current.auroraDatesLoaded).toBe(true);
-    expect(result.current.auroraAvailableDates).toEqual([]);
-    expect(result.current.astroAvailableDates).toEqual([]);
   });
 });
 
@@ -484,8 +463,7 @@ describe('useNightAnswers and useNightScores', () => {
     await flush();
     expect(result.current.astroAnswer.byName).toEqual({ B: { locationName: 'B' } });
     expect(Object.keys(result.current)).toEqual(expect.arrayContaining([
-      'storedAuroraRetry', 'astroRetry', 'auroraAvailableDates', 'auroraDatesLoaded',
-      'astroAvailableDates', 'auroraNightsServed',
+      'storedAuroraRetry', 'astroRetry', 'auroraNightsServed',
     ]));
   });
 

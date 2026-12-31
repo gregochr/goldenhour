@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useClockBoundary } from './useClockBoundary.js';
+import { useAuroraStatus } from './useAuroraStatus.js';
+import { isNightOver, resolveRunningNight } from '../utils/mapDates.js';
 import {
   interestedNights, isNightType, nightRevision, nightRows, rowWithLayer, scoredNightDates, servedRunningNight,
   switchTarget,
 } from '../utils/mapSequences.js';
 import { hasNightInterest } from '../utils/nightInterests.js';
 import { isNightKind } from '../utils/mapEvents.js';
-import { formatEventTimeUk } from '../utils/conversions.js';
+import { computeAutoSelection, formatEventTimeUk } from '../utils/conversions.js';
+import { appNow } from '../utils/rewind.js';
 
 /**
  * The reader's choices about the Night sequence, component state only and never stored: the layer chosen per date,
@@ -42,7 +45,20 @@ export function useNightSequence({
   nights, interests, choices, eventType, nightDate, mapTodayStr, forecastDates,
 }) {
   const data = nights?.data ?? null;
-  const served = useMemo(() => data?.nights ?? [], [data]);
+  const running = servedRunningNight(data);
+  const { status: auroraStatus } = useAuroraStatus();
+  const runningDate = resolveRunningNight(running, auroraStatus);
+  // D-14: an ended night leaves the list at once, even while the held answer still has it. The dates still on are
+  // held as one string, so the list keeps its identity until one goes.
+  // (The template literal tells the React Compiler it is a string nothing changes later.)
+  const liveDates = `${(data?.nights ?? [])
+    .filter((n) => !isNightOver(n.date, { todayStr: mapTodayStr, nightDate: runningDate }))
+    .map((n) => n.date)
+    .join(',')}`;
+  const served = useMemo(
+    () => (data?.nights ?? []).filter((n) => liveDates.split(',').includes(n.date)),
+    [data, liveDates],
+  );
   const stamp = nights?.stamp ?? '';
   const onScreenLayer = isNightType(eventType) ? eventType : null;
   const { layerByDate, showDarkSkyVisit } = choices;
@@ -67,7 +83,6 @@ export function useNightSequence({
   const onScreen = served.find((n) => n.date === nightDate) ?? null;
   const revision = onScreen ? nightRevision(onScreen, stamp) : '';
 
-  const running = servedRunningNight(data);
   useClockBoundary(running.currentNightEndsAt ? Date.parse(running.currentNightEndsAt) : null);
   return {
     served, allNightRows, offered, astroPreviewDates, auroraPreviewDates, revision, onScreen,
@@ -137,6 +152,41 @@ function useCloseReset({ open, reset }) {
 }
 
 /**
+ * Night pressed with nothing to show (the nights still loading, or none yet worth offering): the first night that
+ * arrives is the one the reader asked for, so the empty note never outlives it.
+ */
+function useFirstNightArrival({
+  waiting, date, sun, nights, selectRow,
+}) {
+  const first = waiting ? nights[0]?.id ?? null : null;
+  useEffect(() => {
+    if (!first) return;
+    // There is a night offered, so there is always a target.
+    const target = switchTarget({
+      mode: 'night', date, lastSunRow: null, sun, nights,
+    });
+    void (async () => selectRow(target))();
+    // The first night arriving is the trigger; the rest are read when it fires.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first]);
+}
+
+/** What the map view forgets when it closes, and where it will open: Sun, on the next window. */
+function resetForReopen({
+  choices, onViewClosed, setUserHasOverriddenEvent, setLocalNightDate, setEventType, onSelectDate, locations,
+  autoEventType, todayStr,
+}) {
+  choices.clearChoices();
+  onViewClosed();
+  setUserHasOverriddenEvent(false);
+  setLocalNightDate(null);
+  // Read now, not at load: a page left open past a sunset must not reopen on the window that has gone.
+  const next = locations.length > 0 ? computeAutoSelection(locations, appNow()) : null;
+  setEventType(next?.eventType ?? autoEventType ?? 'SUNSET');
+  onSelectDate?.(next?.date && next.date !== todayStr ? next.date : null);
+}
+
+/**
  * The map's Sun / Night state behind one object, {@code nightNav}, with the two effects that move it on their own:
  * an ended (or never served) aurora layer falls back to dark sky on the same night, and closing the map view returns
  * it to Sun on the next window with the visit's choices forgotten.
@@ -154,20 +204,17 @@ function useCloseReset({ open, reset }) {
 export function useNightNav({
   allRows, modeRows, activeRow, activeIndex, eventType, nightDate, date, sequence, choices, interests,
   selectRow, setEventType, setLocalNightDate, setUserHasOverriddenEvent, onSelectDate, mapScreen, autoEventType,
-  pendingTopicAnnounceRef,
+  pendingTopicAnnounceRef, locations, todayStr, onViewClosed,
 }) {
   const mode = isNightType(eventType) ? 'night' : 'sun';
   const { onScreen, served, status } = sequence;
   useAuroraLayerFallback({ eventType, onScreen, setEventType, pendingTopicAnnounceRef });
   useCloseReset({
     open: mapScreen?.open ?? null,
-    reset: () => {
-      choices.clearChoices();
-      setUserHasOverriddenEvent(false);
-      setLocalNightDate(null);
-      setEventType(autoEventType ?? 'SUNSET');
-      onSelectDate?.(null);
-    },
+    reset: () => resetForReopen({
+      choices, onViewClosed, setUserHasOverriddenEvent, setLocalNightDate, setEventType, onSelectDate, locations,
+      autoEventType, todayStr,
+    }),
   });
 
   const sunRowsNow = allRows.filter((r) => !isNightKind(r.kind));
@@ -176,6 +223,10 @@ export function useNightNav({
   useEffect(() => {
     if (activeRow && !isNightKind(activeRow.kind)) lastSunRef.current = activeRow;
   }, [activeRow]);
+
+  useFirstNightArrival({
+    waiting: choices.emptySwitch, date, sun: sunRowsNow, nights: offeredRows, selectRow,
+  });
 
   function setMode(next) {
     if (next === mode) return;

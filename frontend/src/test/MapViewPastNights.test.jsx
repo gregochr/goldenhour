@@ -1,32 +1,17 @@
 /**
- * `MapView` — the window list offers no night that is over (map-tab-v2-plan.md §5 D-14).
+ * `MapView` — the Night sequence offers no night that is over (map-tab-v2-plan.md §5 D-14).
  *
- * <h2>The defect this pins</h2>
+ * <p>Night rows come from the served nights (`GET /api/nights`, night-nav-plan.md): the server names the UK today and
+ * the next three, plus the running night while it is before dawn. The history the map once listed (every night ever
+ * stored) is never asked for. The client's own part is that a night held from an earlier answer leaves the list once it
+ * is over, and that a night handed to `App` is moved off when it ends.
  *
- * <p>Both night lists come from endpoints that answer with every night ever stored —
- * `GET /api/astro/conditions/available-dates` and `GET /api/aurora/forecast/results/available-dates`
- * are each a `SELECT DISTINCT forecastDate`, and nothing prunes either table — and `buildMapEvents`
- * used to offer a row for every one of them. The dropdown opened on that history, each past night
- * under a bare weekday with no month ("Thursday night" under "THU 13"), the `‹` stepper walked back
- * into it, and the callout's "Every event here" strip carried a cell per night. Owner decision,
- * 2026-09-14: a night that is over does not appear.
- *
- * <p>The rules are `mapEvents.test.js`'s and `mapDates.test.js`'s. This file proves `MapView`'s half:
- * which night it names as in progress, which it names as on screen, that the past-dated rows it keeps
- * are in the preview fetch, and how a night ends when the reader is on it.
- *
- * <h2>Two parents, on purpose</h2>
- *
- * <p>Most cases render `MapView` alone with a fixed `date` — a parent that never re-clamps. The
- * night-ending cases need `App`'s real behaviour instead, because since D-14 every night the reader
- * picks is handed to `App` (`mapEvents.isForwardableRow`) and it is `App`'s clamp that moves the map
- * off it when it ends. {@link MapUnderAppClamp} is that clamp and nothing else: `App` itself mounts the
- * whole shell. One case keeps the fixed parent deliberately — the moment between the list noticing a
- * night has ended and `App` re-rendering, which is what D-14's on-screen exception bridges.
+ * <p>Most cases render `MapView` alone with a fixed `date` — a parent that never re-clamps. The night-ending cases need
+ * `App`'s real behaviour instead: every night the reader picks is handed to `App` (`mapEvents.isForwardableRow`) and
+ * it is `App`'s clamp that moves the map off it. {@link MapUnderAppClamp} is that clamp and nothing else.
  *
  * <p>⚠️ Every case pins the clock in BST, where the UK calendar and the runner's (UTC,
- * `src/test/setup.js`) name different days for an hour after UK midnight — the hour this change is
- * most exposed to.
+ * `src/test/setup.js`) name different days for an hour after UK midnight — the hour this is most exposed to.
  */
 import './mapViewLeafletMocks.jsx';
 import React, { useCallback, useState } from 'react';
@@ -65,10 +50,8 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 // Swapped per case, but ONE object for the length of a render — `MapView`'s effects key on its
 // identity, so a fresh literal per call would re-run them forever.
-const { auroraStatusRef, stored, served } = vi.hoisted(() => ({
+const { auroraStatusRef } = vi.hoisted(() => ({
   auroraStatusRef: { current: null },
-  stored: { astro: [], aurora: [] },
-  served: { astro: new Map(), aurora: new Map() },
 }));
 vi.mock('../hooks/useAuroraStatus.js', () => ({
   useAuroraStatus: () => ({ status: auroraStatusRef.current }),
@@ -77,12 +60,10 @@ vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ vi
 vi.mock('../api/auroraApi.js', () => ({
   getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn((date) => Promise.resolve(served.aurora.get(date) ?? [])),
-  getAuroraForecastAvailableDates: vi.fn(() => Promise.resolve(stored.aurora)),
+  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn((date) => Promise.resolve(served.astro.get(date) ?? [])),
-  getAstroAvailableDates: vi.fn(() => Promise.resolve(stored.astro)),
+  getAstroConditions: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/settingsApi.js', () => ({}));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
@@ -90,17 +71,15 @@ vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <di
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
-import { STANDOUT_WORD, VERDICT_WORDS } from '../utils/verdictWords.js';
+import { VERDICT_WORDS } from '../utils/verdictWords.js';
 import MapView from '../components/MapView.jsx';
 import { useAuroraStatus } from '../hooks/useAuroraStatus.js';
-import { resolveAuroraNight, resolveMapDate, ukDateStr } from '../utils/mapDates.js';
+import { resolveMapDate, resolveRunningNight, ukDateStr } from '../utils/mapDates.js';
+import { servedRunningNight } from '../utils/mapSequences.js';
+import { auroraBlock, night, readyNights, switchSequence } from './nightFixtures.js';
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
-/** Stored months ago and never pruned — the history the list used to open on. */
-const LONG_AGO = '2026-04-12';
-/** Two nights before FRIDAY. A status that still names it is stale: the backend never would. */
-const WEDNESDAY = '2026-08-12';
 /** A Thursday. At 02:00 on Friday this is still the night in progress; by midday it is over. */
 const THURSDAY = '2026-08-13';
 const FRIDAY = '2026-08-14';
@@ -149,6 +128,15 @@ const HEAT = {
   catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
 };
 
+/** The served nights: an aurora block each unless {@code aurora} is null, the first ending at dawn when it runs. */
+function servedNights(dates, { currentNightEndsAt = null, aurora = auroraBlock() } = {}) {
+  return readyNights(dates.map((d) => night(d, { aurora })), { currentNightEndsAt });
+}
+/** The answer of the small hours: Thursday's night is still running until dawn. */
+const RUNNING_THURSDAY = servedNights([THURSDAY, FRIDAY, SATURDAY], { currentNightEndsAt: FRIDAY_DAWN });
+/** The answer by day. */
+const FROM_FRIDAY = servedNights([FRIDAY, SATURDAY]);
+
 /**
  * `App`'s half of the date handoff and nothing more: it holds the reader's choice and whether it
  * named a night, and shows `resolveMapDate`'s answer, reading the same aurora status `App` reads —
@@ -165,7 +153,7 @@ function MapUnderAppClamp({ forecastDates, onSelectDate, ...rest }) {
     autoDate: null,
     allDates: forecastDates,
     todayStr: ukDateStr(),
-    nightDate: resolveAuroraNight(status),
+    nightDate: resolveRunningNight(servedRunningNight(rest.nights.data), status),
   });
   const select = useCallback((next, { isNight = false } = {}) => {
     onSelectDate(next, { isNight });
@@ -191,6 +179,9 @@ function baseProps(overrides = {}) {
     heat: HEAT,
     autoEventType: null,
     onSelectDate: vi.fn(),
+    nights: FROM_FRIDAY,
+    // A dark-sky reader, so every served night is offered.
+    interests: { nightSkyEvents: true, darkSkyNights: true },
     ...overrides,
   };
 }
@@ -212,7 +203,11 @@ async function openWindowList() {
 }
 
 const optionIds = (list) => list.getAllByRole('option').map((o) => o.getAttribute('data-ev-id'));
-const nightIdsOf = (ids) => ids.filter((id) => !id.startsWith('solar:'));
+/** The ids listed by the Night sequence, entering it first; the list is left open. */
+async function nightIds() {
+  await switchSequence('night');
+  return optionIds(await openWindowList());
+}
 const optionFor = (list, id) => list.getAllByRole('option').find((o) => o.getAttribute('data-ev-id') === id);
 
 async function pick(list, id) {
@@ -229,20 +224,16 @@ function expectPillNaming(pattern) {
   expect(screen.getByRole('button', { name: pattern })).toHaveAttribute('aria-haspopup', 'listbox');
 }
 
-/** What a PRO reader is offered at Friday midday: nothing dated before Friday, of either kind. */
+/** Every row there is at Friday midday, the two sequences merged: nothing dated before Friday. */
 const FRIDAY_MIDDAY_LIST = [
-  `solar:${FRIDAY}:SUNRISE`, `solar:${FRIDAY}:SUNSET`, `astro:${FRIDAY}:ASTRO`, `aur:${FRIDAY}:AURORA`,
-  `solar:${SATURDAY}:SUNRISE`, `solar:${SATURDAY}:SUNSET`, `astro:${SATURDAY}:ASTRO`,
+  `solar:${FRIDAY}:SUNRISE`, `solar:${FRIDAY}:SUNSET`, `night:${FRIDAY}`,
+  `solar:${SATURDAY}:SUNRISE`, `solar:${SATURDAY}:SUNSET`, `night:${SATURDAY}`,
 ];
 
 beforeEach(() => {
   localStorage.clear();
   mockUseAuth.mockReturnValue({ role: 'PRO_USER' });
   auroraStatusRef.current = { level: 'QUIET', currentNightDate: FRIDAY };
-  stored.astro = [LONG_AGO, THURSDAY, FRIDAY, SATURDAY];
-  stored.aurora = [LONG_AGO, THURSDAY, FRIDAY];
-  served.astro = new Map();
-  served.aurora = new Map();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(FRIDAY_MIDDAY));
 });
@@ -251,11 +242,14 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('MapView — D-14: the window list offers no night that is over', () => {
-  it('lists no night that is over, however long ago it was stored', async () => {
-    // Thursday's night ended at dawn and LONG_AGO's months back; both kinds were stored for both.
+describe('MapView — D-14: no night that is over is offered', () => {
+  it('lists the sun windows in Sun and the served nights, and nothing older, in Night', async () => {
     await renderMap(baseProps());
-    expect(optionIds(await openWindowList())).toEqual(FRIDAY_MIDDAY_LIST);
+    const sunList = await openWindowList();
+    expect(optionIds(sunList)).toEqual(FRIDAY_MIDDAY_LIST.filter((id) => id.startsWith('solar:')));
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+
+    expect(await nightIds()).toEqual([`night:${FRIDAY}`, `night:${SATURDAY}`]);
   });
 
   it('stops the ‹ stepper at today\'s first window instead of walking back into history', async () => {
@@ -268,7 +262,7 @@ describe('MapView — D-14: the window list offers no night that is over', () =>
     expect(screen.getByRole('button', { name: 'Previous event' })).toBeDisabled();
   });
 
-  it('hands the callout\'s every-event strip the same clipped list', async () => {
+  it('hands the callout\'s every-event strip both sequences, clipped the same way', async () => {
     await renderMap(baseProps());
     fireEvent.click(await screen.findByRole('button', { name: 'Select Kielder' }));
 
@@ -279,208 +273,109 @@ describe('MapView — D-14: the window list offers no night that is over', () =>
   it('offers the night in progress in the small hours — the one past date still on', async () => {
     vi.setSystemTime(new Date(FRIDAY_SMALL_HOURS));
     auroraStatusRef.current = { level: 'QUIET', currentNightDate: THURSDAY, currentNightEndsAt: FRIDAY_DAWN };
-    await renderMap(baseProps());
+    await renderMap(baseProps({ nights: RUNNING_THURSDAY }));
 
-    expect(nightIdsOf(optionIds(await openWindowList()))).toEqual([
-      `astro:${THURSDAY}:ASTRO`, `aur:${THURSDAY}:AURORA`,
-      `astro:${FRIDAY}:ASTRO`, `aur:${FRIDAY}:AURORA`, `astro:${SATURDAY}:ASTRO`,
-    ]);
+    expect(await nightIds()).toEqual([`night:${THURSDAY}`, `night:${FRIDAY}`, `night:${SATURDAY}`]);
   });
 
-  it('gives the night in progress its best and its time, both kinds — it is in the preview fetch', async () => {
-    // The preview is bounded to the solar horizon, which starts at today; D-14 adds the past-dated
-    // nights it still offers. Without that the row read "—" with no time even while selected. Both
-    // kinds, because each has its own preview memo to wire.
+  it('gives the night in progress its served best and its time', async () => {
     vi.setSystemTime(new Date(FRIDAY_SMALL_HOURS));
-    auroraStatusRef.current = { level: 'QUIET', currentNightDate: THURSDAY };
-    served.aurora.set(THURSDAY, [{ locationName: 'Kielder', stars: 3, nightStart: `${THURSDAY}T20:40:00` }]);
-    served.astro.set(THURSDAY, [{ locationName: 'Kielder', stars: 2, nightStart: `${THURSDAY}T20:55:00` }]);
-    await renderMap(baseProps());
+    const running = { ...night(THURSDAY, { aurora: auroraBlock({ rating: 3, verdict: 'MAYBE' }) }), nightStart: `${THURSDAY}T20:40:00` };
+    await renderMap(baseProps({ nights: readyNights([running], { currentNightEndsAt: FRIDAY_DAWN }) }));
 
-    const list = await openWindowList();
-    const aurora = optionFor(list, `aur:${THURSDAY}:AURORA`);
-    expect(aurora).toHaveTextContent(`best ${VERDICT_WORDS.MAYBE}`);
-    expect(aurora).toHaveTextContent('21:40'); // 20:40 UTC is 21:40 BST
-    expect(optionFor(list, `astro:${THURSDAY}:ASTRO`)).toHaveTextContent(`best ${VERDICT_WORDS.STAND_DOWN}`);
+    await switchSequence('night');
+    const row = optionFor(await openWindowList(), `night:${THURSDAY}`);
+    expect(row).toHaveTextContent(`best ${VERDICT_WORDS.MAYBE}`);
+    expect(row).toHaveTextContent('21:40'); // 20:40 UTC is 21:40 BST
   });
 
-  it('gives LITE the calendar, having no night in progress to go on — Thursday\'s night is gone from UK midnight', async () => {
-    // Aurora status is PRO/ADMIN-only and folds LITE's 403 to null, so `resolveAuroraNight` falls
-    // back to the UK date. A real loss against the unclipped list, accepted by the owner (D-14,
-    // exit §6 O-21) — and LITE sees no aurora rows at all.
+  it('keeps LITE on the running night past UK midnight, having the served nights to go on', async () => {
+    // Aurora status is PRO/ADMIN-only; the served nights name the running night for every role (closes O-21).
     mockUseAuth.mockReturnValue({ role: 'LITE_USER' });
     auroraStatusRef.current = null;
     vi.setSystemTime(new Date(FRIDAY_SMALL_HOURS));
-    await renderMap(baseProps());
+    await renderMap(baseProps({
+      nights: servedNights([THURSDAY, FRIDAY, SATURDAY], { currentNightEndsAt: FRIDAY_DAWN, aurora: null }),
+    }));
 
-    expect(nightIdsOf(optionIds(await openWindowList()))).toEqual([
-      `astro:${FRIDAY}:ASTRO`, `astro:${SATURDAY}:ASTRO`,
-    ]);
+    expect(await nightIds()).toEqual([`night:${THURSDAY}`, `night:${FRIDAY}`, `night:${SATURDAY}`]);
   });
 
-  it('does not let a stale aurora status bring an old night back', async () => {
-    // The status provider keeps the last status when a later fetch fails, so one can outlive its
-    // night by days. The backend only ever names today or yesterday, and so does the rule now.
-    stored.aurora = [WEDNESDAY, THURSDAY, FRIDAY];
-    auroraStatusRef.current = { level: 'QUIET', currentNightDate: WEDNESDAY };
-    await renderMap(baseProps());
-
-    expect(nightIdsOf(optionIds(await openWindowList()))).toEqual([
-      `astro:${FRIDAY}:ASTRO`, `aur:${FRIDAY}:AURORA`, `astro:${SATURDAY}:ASTRO`,
-    ]);
-  });
-
-  it('does not believe a status past the end of its own night — the polls failing across dawn', async () => {
-    // Codex, on #841: with every fetch since failing, the status in hand at 07:00 is the one taken at
-    // 02:00, still naming Thursday as the night in progress — and yesterday is the one date
-    // `isNightOver` believes that for, so Thursday stayed in the list all Friday. The status now
-    // carries the instant its night ends. The small-hours case above, on the same status before that
-    // instant, is the control: Thursday is offered there.
+  it('drops an ended night even while the held answer still carries it — the polls failing across dawn', async () => {
+    // Codex, on #841: with every fetch since failing, what is in hand at 07:00 is the 02:00 answer.
     auroraStatusRef.current = { level: 'QUIET', currentNightDate: THURSDAY, currentNightEndsAt: FRIDAY_DAWN };
     vi.setSystemTime(new Date(FRIDAY_AFTER_DAWN));
-    await renderMap(baseProps());
+    await renderMap(baseProps({ nights: RUNNING_THURSDAY }));
 
-    expect(nightIdsOf(optionIds(await openWindowList()))).toEqual([
-      `astro:${FRIDAY}:ASTRO`, `aur:${FRIDAY}:AURORA`, `astro:${SATURDAY}:ASTRO`,
-    ]);
+    expect(await nightIds()).toEqual([`night:${FRIDAY}`, `night:${SATURDAY}`]);
   });
 });
 
 describe('MapView — D-14: how a night ends while the reader is on it', () => {
+  /** The map under App's clamp, on {@code night:THURSDAY}, picked from the Night list. */
+  async function onThursdayNight(overrides = {}) {
+    const onSelectDate = vi.fn();
+    const props = baseProps({
+      forecastDates: [THURSDAY, FRIDAY, SATURDAY], onSelectDate, nights: RUNNING_THURSDAY, ...overrides,
+    });
+    delete props.date;
+    const result = await renderMap(props, MapUnderAppClamp);
+    await switchSequence('night');
+    await pick(await openWindowList(), `night:${THURSDAY}`);
+    expect(onSelectDate).toHaveBeenCalledWith(THURSDAY, { isNight: true });
+    return { props, result };
+  }
+
+  async function expectMovedOn() {
+    expectPillNaming(/Tonight/);
+    expect(optionIds(await openWindowList())).not.toContain(`night:${THURSDAY}`);
+  }
+
   it.each([
     ['at 23:30 on Thursday, as "Tonight"', THURSDAY_LATE, /Tonight/],
     ['at 02:00 on Friday, as "Thu 13 night"', FRIDAY_SMALL_HOURS, /Thu 13 night/],
   ])('a night picked %s is handed to App, and App moves the map on at dawn', async (_, pickedAt, pillBefore) => {
-    // One ending, whichever side of midnight the night was picked. Until D-14's forwarding change
-    // the 02:00 pick was kept local and stayed on screen, ended, while the 23:30 pick moved on.
     auroraStatusRef.current = { level: 'QUIET', currentNightDate: THURSDAY };
     vi.setSystemTime(new Date(pickedAt));
-    const onSelectDate = vi.fn();
-    const props = baseProps({ forecastDates: [THURSDAY, FRIDAY, SATURDAY], onSelectDate });
-    delete props.date;
-    const result = await renderMap(props, MapUnderAppClamp);
-    await pick(await openWindowList(), `aur:${THURSDAY}:AURORA`);
-
-    expect(onSelectDate).toHaveBeenCalledWith(THURSDAY, { isNight: true });
+    const { props, result } = await onThursdayNight();
     expectPillNaming(pillBefore);
 
     auroraStatusRef.current = { level: 'QUIET', currentNightDate: FRIDAY };
     vi.setSystemTime(new Date(FRIDAY_AFTER_DAWN));
     await rerenderMap(result, props, 1, MapUnderAppClamp);
 
-    // App refused the ended night and fell back to today, so the map is on Friday's aurora night.
-    expectPillNaming(/Tonight/);
-    expect(nightIdsOf(optionIds(await openWindowList()))).not.toContain(`aur:${THURSDAY}:AURORA`);
+    // App refused the ended night and fell back to today, so the map is on Friday's night.
+    await expectMovedOn();
   });
 
   it('moves the map on at dawn even when no status lands after it — the one from 02:00 is still in hand', async () => {
-    // The same ending with every fetch since 02:00 failing, so the status in hand at 07:00 still
-    // names Thursday. App used to take it at its word and hold the map on Thursday's night all
-    // Friday. The rerender stands in for the provider's own re-render at the night's end, which
-    // `AuroraStatusContext.test.jsx` pins; this file's status hook is a stub.
+    // Every fetch since 02:00 failing: the status at 07:00 still names Thursday, and so do the held nights. The
+    // served end has passed, which is enough. The rerender stands in for the clock boundary's own re-render.
     auroraStatusRef.current = { level: 'QUIET', currentNightDate: THURSDAY, currentNightEndsAt: FRIDAY_DAWN };
     vi.setSystemTime(new Date(FRIDAY_SMALL_HOURS));
-    const onSelectDate = vi.fn();
-    const props = baseProps({ forecastDates: [THURSDAY, FRIDAY, SATURDAY], onSelectDate });
-    delete props.date;
-    const result = await renderMap(props, MapUnderAppClamp);
-    await pick(await openWindowList(), `aur:${THURSDAY}:AURORA`);
-
-    expect(onSelectDate).toHaveBeenCalledWith(THURSDAY, { isNight: true });
+    const { props, result } = await onThursdayNight();
     expectPillNaming(/Thu 13 night/);
 
     vi.setSystemTime(new Date(FRIDAY_AFTER_DAWN));
     await rerenderMap(result, props, 1, MapUnderAppClamp);
 
-    expectPillNaming(/Tonight/);
-    expect(nightIdsOf(optionIds(await openWindowList()))).not.toContain(`aur:${THURSDAY}:AURORA`);
+    await expectMovedOn();
   });
 
-  it('moves LITE off the night at UK midnight, not dawn — the accepted loss', async () => {
-    // LITE's night in progress is the calendar date, so App's clamp refuses Thursday's night the
-    // first time it renders after midnight. D-14 cannot soften this: it is App's rule, and it
-    // predates D-14 (#803). What D-14 adds is that the row is then gone from the list as well.
+  it('keeps LITE on the night past UK midnight, and moves on at dawn', async () => {
     mockUseAuth.mockReturnValue({ role: 'LITE_USER' });
     auroraStatusRef.current = null;
     vi.setSystemTime(new Date(THURSDAY_LATE));
-    const onSelectDate = vi.fn();
-    const props = baseProps({ forecastDates: [THURSDAY, FRIDAY], onSelectDate });
-    delete props.date;
-    const result = await renderMap(props, MapUnderAppClamp);
-    await pick(await openWindowList(), `astro:${THURSDAY}:ASTRO`);
+    const { props, result } = await onThursdayNight();
     expectPillNaming(/Tonight/);
 
     vi.setSystemTime(new Date(FRIDAY_JUST_AFTER_MIDNIGHT));
     await rerenderMap(result, props, 1, MapUnderAppClamp);
-
-    expectPillNaming(/Tonight/); // Friday's night now
-    expect(nightIdsOf(optionIds(await openWindowList()))).toEqual([
-      `astro:${FRIDAY}:ASTRO`, `astro:${SATURDAY}:ASTRO`,
-    ]);
-  });
-
-  /**
-   * The bridge. LITE at 23:30 on Thursday picks "Tonight"; the parent holds Thursday. After UK
-   * midnight the list knows that night is over — but this parent never re-clamps, which is the state
-   * a real `App` is in until its next render (within about 30 seconds, while its health stream is
-   * connected). D-14's on-screen exception exists for exactly that window.
-   */
-  async function liteReaderOnThursdayNightAcrossMidnight() {
-    mockUseAuth.mockReturnValue({ role: 'LITE_USER' });
-    auroraStatusRef.current = null;
-    vi.setSystemTime(new Date(THURSDAY_LATE));
-    const props = baseProps({ date: THURSDAY, forecastDates: [THURSDAY] });
-    const result = await renderMap(props);
-    await pick(await openWindowList(), `astro:${THURSDAY}:ASTRO`);
-    expectPillNaming(/Tonight/);
-
-    vi.setSystemTime(new Date(FRIDAY_JUST_AFTER_MIDNIGHT));
-    await rerenderMap(result, props, 1);
-    return { props, result };
-  }
-
-  it('holds the pill on the night on screen until the parent re-clamps — never "No forecast"', async () => {
-    await liteReaderOnThursdayNightAcrossMidnight();
-
-    // Not "No forecast": the pill still names the night the map is painting, now by its weekday.
-    expect(screen.queryByTestId('wf-win-no-match')).toBeNull();
     expectPillNaming(/Thu 13 night/);
-  });
 
-  it('keeps that ended night in the preview, so its row keeps its best', async () => {
-    served.astro.set(THURSDAY, [{ locationName: 'Kielder', stars: 4, nightStart: `${THURSDAY}T20:10:00` }]);
-    await liteReaderOnThursdayNightAcrossMidnight();
-
-    expect(optionFor(await openWindowList(), `astro:${THURSDAY}:ASTRO`)).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}`);
-  });
-
-  it('keeps an ended AURORA night in the preview too — the bridge at dawn, for the kind LITE never sees', async () => {
-    // PRO, the parent holding Thursday's night, and dawn passing before it re-clamps: for PRO that
-    // gap is shorter still (the dawn status reaches App in the same render), but the aurora memo is
-    // its own wiring and nothing else would notice it going missing.
-    auroraStatusRef.current = { level: 'QUIET', currentNightDate: THURSDAY };
-    vi.setSystemTime(new Date(FRIDAY_SMALL_HOURS));
-    served.aurora.set(THURSDAY, [{ locationName: 'Kielder', stars: 5, nightStart: `${THURSDAY}T20:40:00` }]);
-    const props = baseProps({ date: THURSDAY, forecastDates: [THURSDAY, FRIDAY] });
-    const result = await renderMap(props);
-    await pick(await openWindowList(), `aur:${THURSDAY}:AURORA`);
-
-    auroraStatusRef.current = { level: 'QUIET', currentNightDate: FRIDAY };
     vi.setSystemTime(new Date(FRIDAY_AFTER_DAWN));
-    await rerenderMap(result, props, 1);
+    await rerenderMap(result, props, 2, MapUnderAppClamp);
 
-    expect(optionFor(await openWindowList(), `aur:${THURSDAY}:AURORA`)).toHaveTextContent(`best ${VERDICT_WORDS.WORTH_IT}, ${STANDOUT_WORD}`);
-  });
-
-  it('lets that night go once the reader steps off it, and never offers it back', async () => {
-    await liteReaderOnThursdayNightAcrossMidnight();
-    // Friday is outside this fixture's forecast dates, so the pick is kept local and the parent's
-    // date stays on Thursday — the night on screen changes all the same.
-    await pick(await openWindowList(), `astro:${FRIDAY}:ASTRO`);
-
-    expect(nightIdsOf(optionIds(await openWindowList()))).toEqual([
-      `astro:${FRIDAY}:ASTRO`, `astro:${SATURDAY}:ASTRO`,
-    ]);
-    expect(screen.getByRole('button', { name: 'Previous event' })).toBeDisabled();
+    await expectMovedOn();
   });
 });

@@ -157,7 +157,7 @@ function MapView(props) {
   const {
     locations, date, autoEventType, homeCoords,
     dateChoice, onSelectDate, forecastDates, pastSolarWindows,
-    canLoadOlder, olderDayDate, emptyOlderDayDate, olderDayLoading, onLoadOlderDay,
+    canLoadOlder: hasOlderDay, olderDayDate, emptyOlderDayDate, olderDayLoading, onLoadOlderDay,
     heat, briefingScores, scoreIndex, slotIndex, scoresKnown, regionGlossIndex, regionBestIndex, regionVerdictIndex,
     shapedLeadIndex, tideAlignmentIndex, eclipseIndex, windowCardsByKey, baseLight,
     seasonalFeatures, bigSeas, hotTopics,
@@ -571,7 +571,12 @@ function MapView(props) {
   const nightNav = useNightNav({
     allRows: mapEvents, modeRows, activeRow: activeMapEvent, activeIndex: activeEvIndex, eventType, nightDate, date,
     sequence, choices: nightChoices, interests, selectRow: selectEvRow, setEventType, setLocalNightDate,
-    setUserHasOverriddenEvent, onSelectDate, mapScreen, autoEventType, pendingTopicAnnounceRef,
+    setUserHasOverriddenEvent, onSelectDate, mapScreen, autoEventType, pendingTopicAnnounceRef, locations,
+    todayStr: mapTodayStr,
+    // A night door still waiting for its row is dropped with the view it asked for.
+    onViewClosed: () => {
+      if (planHandoff?.night) appliedPlanNightNonce.current = planHandoff.nonce;
+    },
   });
   /**
    * Ask's dock is beside this map and the map is on screen: a pick (its card in the dock, its numbered marker, the
@@ -651,7 +656,9 @@ function MapView(props) {
     },
   });
 
-  // The older-day fetch: its start (‹, ← and the Load rows) and the landing when the day arrives.
+  // The older-day fetch: its start (‹, ← and the Load rows) and the landing when the day arrives. An older day is a
+  // Sun window, so Night never offers one: it would drop the reader back into Sun.
+  const canLoadOlder = hasOlderDay && !isNightType(eventType);
   const { startOlderLoad, loadOlderFromPeek } = useOlderDayLanding({
     canLoadOlder, olderDayDate, olderDayLoading, onLoadOlderDay, activeMapEvent, mapEvents, applyEvRow, mapScreen,
     winPillRef, setOpenMapMenu,

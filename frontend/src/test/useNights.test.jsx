@@ -57,3 +57,15 @@ describe('useNights', () => {
     expect(apiClient.get).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('useNights and the origin', () => {
+  it('never shows one origin\'s nights as another\'s', async () => {
+    apiClient.get.mockResolvedValue(reply('2026-12-31'));
+    const { result, rerender } = renderHook((props) => useNights(props), { initialProps: { originId: null } });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    apiClient.get.mockRejectedValue(new Error('down'));
+    await act(async () => { rerender({ originId: 4 }); });
+    expect(result.current.data).toBeNull();
+    expect(result.current.status).toBe('failed');
+  });
+});

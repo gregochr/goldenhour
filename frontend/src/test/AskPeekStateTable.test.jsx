@@ -77,11 +77,9 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraLocations: vi.fn().mockResolvedValue([]),
   getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: () => null }));
@@ -89,8 +87,7 @@ vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
-import { getAstroAvailableDates } from '../api/astroApi.js';
-import { deferred } from './askFixtures.js';
+import { night, readyNights } from './nightFixtures.js';
 
 const TODAY = '2026-01-15';
 
@@ -820,16 +817,11 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
   describe('a DEFERRED night choice (its row has not arrived yet)', () => {
     const NIGHT_CARDS = CARDS.map((c) => ({ ...c, targetType: 'ASTRO' }));
     const OTHER = { ...NEAR, id: 2, name: 'Other' };
-    let gate;
-    beforeEach(() => {
-      gate = deferred();
-      getAstroAvailableDates.mockReturnValue(gate.promise);
+    /** The served nights answer, on top of the last draw: tonight's row now exists. */
+    const rowArrives = () => act(async () => {
+      pickOver = { ...pickOver, nights: readyNights([night(TODAY)]) };
+      view.rerender(<MapView {...props(pickOver)} />);
     });
-    afterEach(() => {
-      getAstroAvailableDates.mockReset();
-      getAstroAvailableDates.mockResolvedValue([]);
-    });
-    const rowArrives = () => act(async () => { gate.resolve([TODAY]); await gate.promise; });
 
     // The plan's headline reason for carrying the intent ON the choice.
     it('opens its callout when the row arrives, and the answer is still minimised', async () => {
