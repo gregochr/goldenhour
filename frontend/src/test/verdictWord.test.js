@@ -36,6 +36,8 @@ describe('scoreWord', () => {
   const { STRONG, MODERATE, WEAK } = SCORE_WORDS;
 
   // 4 on the colour scale is 72 for Red Sky and 73.75 for Golden Hour; 3 is 55 for both.
+  // The backend's twin of the 55 boundary is `WeakScoresCap.WEAK_BELOW` (service/evaluation): nothing
+  // fails across the two, so change them together.
   it.each([
     ['fiery', 0, WEAK], ['fiery', 54, WEAK], ['fiery', 55, MODERATE], ['fiery', 71, MODERATE], ['fiery', 72, STRONG],
     ['fiery', 73, STRONG], ['fiery', 100, STRONG],

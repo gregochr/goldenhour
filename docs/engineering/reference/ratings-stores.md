@@ -35,6 +35,16 @@ exact user message each batch SKY request sent, stored by `ForecastPromptStore` 
 `BatchRequestFactory.buildForecastRequestAndPrompt` (woodland and bluebell store nothing), for 30 days
 (`photocast.forecast-prompt.retention-days`) so a production prompt can be replayed; it is never serialised to an API response.
 
+⚠️ **The weak-scores cap (V252; `docs/engineering/weak-scores-cap-plan.md`).** When Claude's sky rating is 4 or 5 and
+`fiery_sky` and `golden_hour` are both present and both under 55 (the client's Weak, `scoreWord`), `WeakScoresCap` cuts it
+to 3 in `ForecastResultHandler.buildResult`, before the combine, so all three stores get the same star (a spring tide cannot
+lift it back) and the headline is dropped; the summary and scores stay. Not capped: `slot_atmosphere.inversion_score` of 7
+or more, or a sunrise at a `mist_prone` place with `mist_potential` LIKELY (the calculators' values, never Claude's echo); no
+row means no exemption, and a failed read leaves the star alone. `forecast_evaluation.sky_rating_uncapped` keeps Claude's
+own 4 or 5 on a capped row (null otherwise, rewritten on every result) and is never served. A result with no evaluation row
+is capped but not recorded. Woodland and bluebell results are not touched, so an open-fell bluebell 5 can still average a
+capped sky to 4. Switch: `photocast.weak-scores-cap.enabled` (default true).
+
 ⚠️ **Two additions from the outcome-rating series (V177, V178; `docs/engineering/outcome-rating-plan.md`).**
 `outcome_rating` is not a fourth store of FORECAST ratings: it is a reader's record of how a past sunrise or sunset looked
 (`rating` 1–5, NULL for "didn't see it"; and since V187 an optional `seen` tag, what they say they saw), one row per (user, location, date, type), upsert-only, never read by the Plan tab

@@ -176,7 +176,10 @@ class ClaudeResponseParseResilienceTest {
                 forecastEvaluationRepository,
                 supersedingDispositionService,
                 java.time.Clock.systemUTC(),
-                new AppBuild("v2.28.0"));
+                new AppBuild("v2.28.0"),
+                new com.gregochr.goldenhour.service.evaluation.WeakScoresCap(
+                        new com.gregochr.goldenhour.service.evaluation.WeakScoresCapProperties(),
+                        mock(com.gregochr.goldenhour.repository.SlotAtmosphereRepository.class)));
     }
 
     // ── (i) + (ii) + (iii), table-driven ─────────────────────────────────────
