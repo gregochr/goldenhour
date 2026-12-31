@@ -1,7 +1,8 @@
 # Seasons and highlights: what a place offers, and when — build plan
 
 Owner request, 2026-12-31. Status: **second design, awaiting the owner's approval. Nothing is built.** The first design (in this file's
-history, #2851) was rejected the same day by three separate architecture reviews (§2). Every place and line below is invented.
+history, #2851) was rejected the same day by three separate architecture reviews (§2). This one was then
+reviewed again, and its eleven findings are folded in. Every place and line below is invented.
 
 ## 1. The requirement
 
@@ -30,7 +31,7 @@ More guidebooks will bring more seasons. So the acceptance test for this whole s
 | # | Decision |
 |---|---|
 | D1 | **A season is a row, not code.** No season's name appears in `src/main` (§8 enforces it). |
-| D2 | **One answer to "is it on?"**: `SeasonCalendar`. The card, Further ahead, the map chip and bluebell scoring all ask it. |
+| D2 | **One answer to "is it on?"**: `SeasonCalendar`. The card, Further ahead, the map chip and its filter all ask it. |
 | D3 | **Bluebells are the first row**, linked to places like any other. |
 | D4 | **Seasons and weather are two things.** A season is a calendar and a place. Mist, frost and snow need a forecast detector, so they are never season rows. |
 | D5 | **`mist_prone` stays as it is.** It is a physical input to the forecast and the rating. Nothing here sets it. |
@@ -76,73 +77,74 @@ ALTER TABLE locations ADD COLUMN known_for VARCHAR(200);  -- words only: "An old
 
 ## 5. Phases
 
-One PR each, from the updated `main`.
+One PR each, from the updated `main`. **The bluebell lane goes first**, because moving it onto the list and then deleting it would be wasted work.
 
-**S0 — remove what nobody sees.** `BluebellGlossService` pays Claude for text that is replaced before it is served, and the front end never reads
-`expandedDetail`. Delete both, the `BLUEBELL_GLOSS` run type's use and its simulation copy. History rows and old migrations stay. ⚠️ Check
-that stored briefings and old run rows still read.
+**S0 — remove what nobody sees.** `BluebellGlossService` pays Claude for text that is replaced before it is served. Delete it and the bluebell parts of
+`expandedDetail`. ⚠️ **Keep the rest of `expandedDetail`**: `HotTopicEventEnricher.resolveTideEvent` reads its tide counts. Keep the `BLUEBELL_GLOSS` constant so old run
+rows load (as `BRIEFING_BEST_BET`); take it out of `CONFIGURABLE_RUN_TYPES` and delete its `model_selection` row.
 
-**S1 — the season list, with bluebells moved onto it. No reader sees a change and no rating moves.**
-- Tables above, the bluebell row, and a link for every place typed `BLUEBELL`.
-- Every reader of the type or the config window asks the link and `SeasonCalendar`: `BluebellVisitor`, `BluebellHotTopicStrategy`,
-  `ForecastDataAugmentor`, `ForecastBluebellLookup`, `BriefingService`, `CandidateLane`, `AsOfEventResolver`, `LocationRepository`, the map chip and the
-  client's three type lists.
-- Delete `SeasonProperties`, `SeasonConfig` and `LocationType.BLUEBELL`. Exposure is worked out (typed `WOODLAND` is a wood, otherwise a hillside).
-- ⚠️ The migration stops, changing nothing, if a bluebell place would be left with no type, or if its stored exposure disagrees with its type.
-  The owner runs a read-only query first, and confirms production's bluebell dates are the usual 18 April to 18 May.
-- A golden test: same lane, prompt and rating for every bluebell case before and after. The sky prompt is unchanged, so no Sky Eval.
-- Finished well before 18 April, or left until after 18 May.
+**S1 — check, then retire the bluebell rating** (§6). Delete the prompt, visitor, condition service, detector, batch lane, `RatingCombiner`'s exception and
+`recombineBluebell`. Out of season none of it runs, so nothing changes for a reader until 18 April. Keep the `BLUEBELL` forecast type and its rows for history. The
+location type, the config dates and the map chip stay until S2.
 
-**S2 — Operations and the card.**
+**S2 — the season list, with bluebells as its first row.** Tables above, and a link for every place typed `BLUEBELL`. Then delete `LocationType.BLUEBELL`,
+`bluebell_exposure`, `SeasonProperties` and `SeasonConfig`.
+- **The chip and its filter.** Both must work by season. ⚠️ Filtering and "find a place" compare location types only (`useMapPlacePools.js`, `mapDoorPlans.js`), so a chip
+  that only draws would hide every place. `buildLocations` in `useForecasts.js` must copy the season fields.
+- **Served live.** ⚠️ `seasonalFeatures` is a `List<String>` fixed when the briefing is built and held in saved briefings. Leave its type alone and add a separate
+  field filled when served, or a new season's chip waits for the next build.
+- **Loading.** `SeasonCalendar` holds one snapshot, refreshed after commit (with `ServedBriefingEpoch`) and on a short expiry, so rows added by SQL appear too.
+- **Dates** get a format check in the table. An unreadable row is skipped and logged.
+- ⚠️ The migration stops, changing nothing, if a place would be left with no type. The owner runs a read-only query first.
+- ⚠️ Local H2 files never run migrations and load types eagerly, so one leftover `BLUEBELL` row fails every location read. Add a local-only clean-up and seed.
+
+**S3 — Operations and the card.**
 - A **Seasons** list in Operations: add, edit, switch off, icon, dates, "out now" and "over". A season with places cannot be deleted.
 - The place form gains season ticks, each with an optional note, and *Known for*.
-- The card gains a **Highlights** block, in the full view only, before the light: seasons on at the window's date, then *Known for*. No block when
-  there is nothing to say, on a past window or on an aurora night. `useForecasts.js` `buildLocations` must copy the new fields.
-- The map's seasonal chip is drawn from the served list, for any season that is on.
-- **Adding snowdrops in the running app is this phase's acceptance check.** One guide sentence goes to the owner first.
+- The card gains a **Highlights** block, in the full view only, before the light: seasons on at the window's date, then *Known for*. No block when there is
+  nothing to say, on a past window or on an aurora night.
+- **Adding snowdrops in the running app is this phase's acceptance check**: card, chip and filter. One guide sentence goes to the owner first.
 
-**S3 — Further ahead.** `SeasonAlmanacSource`: one row per enabled season with places, bluebells included.
+**S4 — Further ahead.** `SeasonAlmanacSource`: one row per enabled season with places, bluebells included.
 - The true span, never clipped to the feed; the season's code is in the row's id, so two seasons starting together do not clash.
 - One shared wire type, `season`, with one scoring case below the announce edge. ⚠️ An unknown type is scored as rare, raises the NEW badge and is filed
   under *Night sky*. `markFirstOfType` gives the sentence to the first row of a type only, so seasons must be exempt or lose it.
 - "Usually at its best from…", or "Reported out on 4 August". Nothing claims a flower is out without a report.
 - Its own family, no fifth filter chip; not watchable; left out of Ask's list; the feed is evicted **after commit** when a season or link changes.
 
-**S4 — retire the bluebell rating, if the comparison supports it.** This is the owner's decision (§6).
+**Afterwards, as its own plan: "a good spot for it"**, matching mist, frost and snow topics to places that suit them. Each needs a detector, so it is a different
+mechanism from seasons (D4). Git history holds the reviewed rules (#2851, §5).
 
-**S5 — "a good spot for it".** A place that suits mist, frost or snow says so on its card when a hot topic names that place. A short list in code,
-because each needs a detector, and a link per place. The rules in the first design's §5 carry over: match on the detectors' own places before
-`eventEnricher.enrich`, in the live branch only; an inversion counts as mist; never suggest `mist_prone` on a coastal place. Planned in full when reached.
+## 6. Retiring the bluebell rating
 
-## 6. The bluebell rating
+It has never run in a season: it was added on 13 June 2026, after the 18 May close.
 
-The reviews split on this. The scoring has never run in a season: it was added on 13 June 2026, after the 18 May close.
+| Places (from the migrations) | From this spring |
+|---|---|
+| 22 plain woods | The woodland rating, which came later and already rewards mist, soft light and still air |
+| 3 woods with a view | The sky rating, as for the rest of the year. The owner may instead make them plain woods |
+| 4 hillsides | The sky rating alone. They lose the rule that wind spoils the flowers |
 
-- **For removing it:** it is most of the 64 files. 22 of the 29 places are plain woods, and the woodland rating, which came later, already rewards mist,
-  soft light and still air.
-- **For keeping it:** the four hillside places would lose the rule that wind spoils the flowers. Three mixed places (woods with a view) would be rated as
-  skies, which score soft overcast low.
+**What a reader loses:** the Bluebell conditions topic on This week, and bluebell wording in the summary. A season topic is not built: it would say "Heather" on every
+good evening for five weeks. **What they gain:** bluebells on the card and in Further ahead, and every other season beside them.
 
-**Recommendation: remove it, once checked.** Rate about 60 of last spring's mornings both ways, if their weather can be rebuilt. This is a small paid run and
-needs the owner's yes.
-- Agreed bar: 95% within one star, and the owner reads every larger gap.
-- Passed and merged by 1 April: bluebell woods use the woodland rating this spring. The hot topic becomes a generic one: a season that is on, at a linked
-  place rated 4 or more. That needs woodland and sky scores in `SlotSignalReader`, and amends D6 no further.
-- Otherwise the present rating runs this spring on the shared list, its results are compared afterwards, and it is decided in June. Never change it in
-  the opening weeks.
-- If wind on hillsides matters, it becomes one general rule for wind-shy subjects, not a bluebell one.
+**The check.** Last spring's mornings cannot be rebuilt: ratings from then were not kept with their weather, and the archive does not supply all the inputs. So about 40
+invented mornings (misty, still, windy, bright, wet) go through both prompts. A small paid run, on the owner's yes.
+- **Bar:** the two agree on whether a morning reaches 4, and are within one star, in at least 95%. The owner reads every other case.
+- **If it fails:** keep the lane this spring on its old wiring, with a test that its places and dates match the season list, and decide in June. S2 then keeps the type.
+- **Not merged by 1 April:** the same. Never change it in the opening weeks.
 
 ## 7. Seeded seasons
 
-Bluebells 18 April to 18 May (S1). The owner adds the rest in Operations or by SQL: daffodils 1 to 30 April, coastal wildflowers 1 to 30 June, heather
+Bluebells 18 April to 18 May (S2). The owner adds the rest in Operations or by SQL: daffodils 1 to 30 April, coastal wildflowers 1 to 30 June, heather
 10 August to 15 September, autumn colour 10 October to 10 November. Links and notes go in by SQL from the owner's chat, never through the repository.
 
 ## 8. How it stays this way
 
 - **A made-up season test**, against a real database: create "Example Bloom" and one link through the admin API, then find it in the place payload,
-  the served chips and Further ahead, in the right family with no NEW badge. A Vitest draws a code and icon the client has never seen.
-- **A drift test**: no season's code or name in `src/main` or `frontend/src`, except `BLUEBELL` in a short named list that may only shrink, and is empty
-  after S4.
+  the served chips, the chip's filter and Further ahead, in the right family with no NEW badge. A Vitest draws a code and icon the client has never seen.
+- No scan for season names in the source: the owner's seasons live in production, where CI cannot see them, and words like "autumn colour" are
+  legitimate prose. The test above is the guard, and it covers the chip's filter.
 
 ## 9. Left out on purpose
 
