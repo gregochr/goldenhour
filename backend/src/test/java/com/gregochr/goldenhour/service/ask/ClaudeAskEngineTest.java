@@ -2064,7 +2064,7 @@ class ClaudeAskEngineTest {
     void promptBeforeSunsetReadsTheSunset() {
         assertThat(promptSentAt("2026-10-05T12:00:00Z"))
                 .contains("means tonight's sunset (windowId " + WINDOW + ")")
-                .contains("they can ask about the night sky")
+                .contains("Leave the night sky out: a line about it is added for you.")
                 .doesNotContain("means tonight's night sky");
     }
 
@@ -2099,5 +2099,77 @@ class ClaudeAskEngineTest {
                 argThat(g -> g != null));
         assertThat(systemText(sent.getValue())).contains("means tonight's night sky")
                 .doesNotContain("means tonight's sunset");
+    }
+
+    private AskRun answeredAt(String instant, String text, String normalised, Map<String, Object> submitted) {
+        clock.set(Instant.parse(instant));
+        AskSnapshot withNight = AskNightFixtures.withNights(snapshot(null), null,
+                AskNightFixtures.astroNight(AskNightFixtures.TONIGHT,
+                        AskNightFixtures.astro(1L, "Bamburgh", "Northumberland", 5, 3)));
+        when(client.createAskMessage(argThat(p -> isAskTo(p, text, EvaluationModel.HAIKU)),
+                argThat(o -> isTheCallTimeout(o)), argThat(g -> g != null && g.mayCall())))
+                .thenReturn(toolTurn(tool("r", "rank_spots", Map.of("windowId", WINDOW))), submit(submitted));
+        return engine.run(new AskQuestion(text, normalised, null, AskScope.ALL, "plan"), withNight, USER,
+                AskRunOptions.none());
+    }
+
+    @Test
+    @DisplayName("a sunset answer to a plain \"tonight\" gains the night-sky line")
+    void sunsetAnswerGainsTheNightSkyLine() {
+        AskRun run = answeredAt("2026-10-05T12:00:00Z", "Best spot tonight?", "best spot tonight",
+                answer(pick(1, WINDOW)));
+
+        assertThat(run.outcome().answer().summary())
+                .isEqualTo("Bamburgh looks best tonight. Meant the stars? Ask about tonight's night sky.");
+    }
+
+    @Test
+    @DisplayName("after sunset no line is added")
+    void noLineAfterSunset() {
+        AskRun run = answeredAt("2026-10-05T18:10:00Z", "Best spot tonight?", "best spot tonight",
+                answer(pick(1, WINDOW)));
+
+        assertThat(run.outcome().answer().summary()).isEqualTo("Bamburgh looks best tonight.");
+    }
+
+    @Test
+    @DisplayName("an aurora question gets no line")
+    void noLineOnAnAuroraQuestion() {
+        AskRun run = answeredAt("2026-10-05T12:00:00Z", "Any aurora tonight?", "any aurora tonight",
+                answer(pick(1, WINDOW)));
+
+        assertThat(run.outcome().answer().summary()).isEqualTo("Bamburgh looks best tonight.");
+    }
+
+    @Test
+    @DisplayName("a pickless tide answer gets no line")
+    void noLineOnATideQuestion() {
+        String summary = "High water suits Bamburgh at tonight's sunset.";
+        AskRun run = answeredAt("2026-10-05T12:00:00Z", TIDE_QUESTION, "is tide right at seaham tonight",
+                Map.of("answerable", true, "summary", summary));
+
+        assertThat(run.outcome().answer().summary()).isEqualTo(summary);
+    }
+
+    @Test
+    @DisplayName("the line follows the prompt even when the sunset passes during the conversation")
+    void readingIsTakenOnceForTheConversation() {
+        clock.set(Instant.parse("2026-10-05T17:59:00Z"));
+        AskSnapshot withNight = AskNightFixtures.withNights(snapshot(null), null,
+                AskNightFixtures.astroNight(AskNightFixtures.TONIGHT,
+                        AskNightFixtures.astro(1L, "Bamburgh", "Northumberland", 5, 3)));
+        String text = "Best spot tonight?";
+        when(client.createAskMessage(argThat(p -> isAskTo(p, text, EvaluationModel.HAIKU)),
+                argThat(o -> isTheCallTimeout(o)), argThat(g -> g != null && g.mayCall())))
+                .thenAnswer(invocation -> toolTurn(tool("r", "rank_spots", Map.of("windowId", WINDOW))))
+                .thenAnswer(invocation -> {
+                    clock.set(Instant.parse("2026-10-05T18:01:00Z"));
+                    return submit(answer(pick(1, WINDOW)));
+                });
+
+        AskRun run = engine.run(new AskQuestion(text, "best spot tonight", null, AskScope.ALL, "plan"), withNight,
+                USER, AskRunOptions.none());
+
+        assertThat(run.outcome().answer().summary()).endsWith("Ask about tonight's night sky.");
     }
 }

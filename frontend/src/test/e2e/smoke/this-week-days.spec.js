@@ -5,7 +5,7 @@ import { pinnedUkToday } from './pinned-clock.js';
  * This week leads with the answer: a day's sunrise and sunset cards, then "Also tomorrow" (its Yellow warning first, then at
  * most three topics) and the night sky apart. An Amber warning stays above its day's cards. The seeded briefing carries no
  * hot topic, so they are injected into it, in the served shape (`family`, `familyLabel`, `night`, `glance.inFamily` as
- * `TopicFamilies` and the glance decorator write them); the warnings are the seeded ones (Yellow tomorrow, Amber the day
+ * `TopicType` and the glance decorator write them); the warnings are the seeded ones (Yellow tomorrow, Amber the day
  * after). The Best pick's place is renamed, so it differs from its card's own best place
  * (the pick is the forecast's, the card's is the reader's): the week line must follow the card. Only a browser can say
  * the first card is on screen clear of the Ask bar and nothing scrolls sideways.

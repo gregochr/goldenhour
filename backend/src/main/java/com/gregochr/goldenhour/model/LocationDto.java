@@ -70,6 +70,8 @@ import java.util.Set;
  * @param drivePointWalkMinutes      walk from the drive point in minutes, or {@code null} when not recorded
  * @param parkingSpots               other places to park, in order; empty, never {@code null}. Role-free facts
  *                                   (ETag-safe)
+ * @param seasons                    the seasons this place has, never null; a role-free fact (ETag-safe)
+ * @param knownFor                   what the place is known for, in words, or {@code null}
  */
 public record LocationDto(
         Long id,
@@ -113,5 +115,7 @@ public record LocationDto(
         Double drivePointLat,
         Double drivePointLon,
         Integer drivePointWalkMinutes,
-        List<ParkingSpot> parkingSpots) {
+        List<ParkingSpot> parkingSpots,
+        List<PlaceSeason> seasons,
+        String knownFor) {
 }

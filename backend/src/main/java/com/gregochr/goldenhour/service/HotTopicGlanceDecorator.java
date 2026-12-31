@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.SurgeRunDay;
 import com.gregochr.goldenhour.model.TideRunDay;
+import com.gregochr.goldenhour.model.TopicType;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -31,25 +32,6 @@ import java.util.Set;
 @Component
 public class HotTopicGlanceDecorator {
 
-    /**
-     * The topic types that are weather-driven — only knowable once they are in the forecast.
-     * Shared with the strategies that stamp their own glance.
-     */
-    public static final Set<String> WEATHER_TYPES = Set.of(
-            "STORM_SURGE", "MIST", "SEA_MIST", "FROST_MIST", "INVERSION", "DUST", "CLEARANCE",
-            "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "AURORA", "NLC");
-
-    private static final String SURGE = "STORM_SURGE";
-    private static final String SPRING_TIDE = "SPRING_TIDE";
-    private static final String KING_TIDE = "KING_TIDE";
-    private static final String SUPERMOON = "SUPERMOON";
-    private static final String DUST = "DUST";
-    private static final String SNOW_FRESH = "SNOW_FRESH";
-    private static final String SNOW_POSSIBLE = "SNOW_POSSIBLE";
-    private static final String SNOW_MIST = "SNOW_MIST";
-    private static final String SNOW_TOPS = "SNOW_TOPS";
-    private static final Set<String> SNOW_TYPES = Set.of(SNOW_FRESH, SNOW_POSSIBLE, SNOW_MIST, SNOW_TOPS);
-
     /** What marks a snow fact as a snowfall figure rather than a state word. */
     private static final String CENTIMETRES = " cm";
     private static final String FORECAST_SUFFIX = " forecast";
@@ -59,11 +41,6 @@ public class HotTopicGlanceDecorator {
     private static final String POSSIBLE = "possible";
     private static final String TOPS_PREFIX = "tops: ";
     private static final String CLAUSE_SEPARATOR = ", ";
-
-    /** Types whose chip prints the first served fact value. */
-    private static final Set<String> FIRST_FACT_TYPES = Set.of(
-            "CLEARANCE", "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "AURORA", "NLC",
-            "METEOR", "EQUINOX", "ECLIPSE", "LUNAR_ECLIPSE");
 
     private static final String RISES_KEY = "rises";
     private static final String AOD_KEY = "AOD";
@@ -90,26 +67,29 @@ public class HotTopicGlanceDecorator {
     }
 
     private HotTopic glanceFor(HotTopic topic, LocalDate surgePeakDate, SnowLines snowLines) {
-        String type = topic.type();
-        if (SURGE.equals(type)) {
+        TopicType type = TopicType.of(topic.type()).orElse(null);
+        if (type == null) {
+            return topic;
+        }
+        if (type == TopicType.STORM_SURGE) {
             boolean peakDate = topic.date() != null && topic.date().equals(surgePeakDate);
             return topic.withGlance(surgeGlance(topic.surgeRun(), peakDate));
         }
-        if (SPRING_TIDE.equals(type) || KING_TIDE.equals(type)) {
+        if (TopicType.isTide(topic.type())) {
             return topic.withGlance(tideGlance(topic.tideRun()));
         }
-        if (SUPERMOON.equals(type)) {
+        if (type == TopicType.SUPERMOON) {
             return topic.withGlance(supermoonGlance(topic));
         }
-        if (DUST.equals(type)) {
+        if (type == TopicType.DUST) {
             return topic.withGlance(dustGlance(topic));
         }
-        if (FIRST_FACT_TYPES.contains(type)) {
+        if (type.showsFirstFact()) {
             String first = firstFactValue(topic).orElse(null);
             return topic.withGlance(
-                    new GlanceLine(first, null, WEATHER_TYPES.contains(type), snowLines.partFor(topic)));
+                    new GlanceLine(first, null, type.isWeather(), snowLines.partFor(topic, type)));
         }
-        if (WEATHER_TYPES.contains(type)) {
+        if (type.isWeather()) {
             // A weather type no strategy stamped (e.g. a simulated one) is still marked WX.
             return topic.withGlance(new GlanceLine(null, null, true));
         }
@@ -121,7 +101,7 @@ public class HotTopicGlanceDecorator {
         LocalDate best = null;
         double bestMetres = Double.NEGATIVE_INFINITY;
         for (HotTopic t : topics) {
-            if (!SURGE.equals(t.type()) || t.date() == null) {
+            if (!TopicType.STORM_SURGE.is(t.type()) || t.date() == null) {
                 continue;
             }
             Optional<Double> max = maxSurge(t.surgeRun());
@@ -217,18 +197,17 @@ public class HotTopicGlanceDecorator {
         private final Set<String> figures = new HashSet<>();
 
         /** This topic's part, or null when it is not a snow topic or has nothing left to add. */
-        String partFor(HotTopic topic) {
-            String type = topic.type();
+        String partFor(HotTopic topic, TopicType type) {
             // Sunrise and sunset topics of one kind would say one thing twice, so only the first speaks.
-            if (!SNOW_TYPES.contains(type) || !typeDays.add(type + topic.date())) {
+            if (type.group() != TopicType.Group.SNOW || !typeDays.add(type.name() + topic.date())) {
                 return null;
             }
             String first = firstFactValue(topic).orElse(null);
-            if (SNOW_TOPS.equals(type)) {
+            if (type == TopicType.SNOW_TOPS) {
                 return first == null ? null : TOPS_PREFIX + first;
             }
             String figure = first != null && first.contains(CENTIMETRES) ? first : null;
-            return SNOW_POSSIBLE.equals(type) ? possiblePart(figure) : underfootPart(topic, figure);
+            return type == TopicType.SNOW_POSSIBLE ? possiblePart(figure) : underfootPart(topic, figure);
         }
 
         private static String possiblePart(String figure) {
@@ -241,7 +220,7 @@ public class HotTopicGlanceDecorator {
             if (!lyingDays.add(topic.date())) {
                 return newFigure ? figure : null;
             }
-            String lead = SNOW_MIST.equals(topic.type()) ? mistLead(topic) : LYING;
+            String lead = TopicType.SNOW_MIST.is(topic.type()) ? mistLead(topic) : LYING;
             return figure == null ? lead : lead + CLAUSE_SEPARATOR + figure;
         }
 

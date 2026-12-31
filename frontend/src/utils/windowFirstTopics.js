@@ -96,16 +96,14 @@ export const WHOLE_SKY_TOPIC_TYPES = new Set([
  * instead of to a colour.
  *
  * <p>⚠️ <b>Fail-open makes an INCOMPLETE list silent, so the two sets must together cover the
- * backend's whole roster</b> ({@code TopicRarity.RANK_BY_TYPE}, twenty types). An earlier cut
+ * backend's whole roster</b> ({@code TopicType}). An earlier cut
  * listed eight and omitted {@code SNOW_TOPS} — a live strategy whose {@code regions} is a genuine
  * eligibility roster ({@code PerDateHotTopicBuilder} dates each day's topic "carrying only its
  * regions") — so "Snow on the tops" was exempt from the intersection while its sibling
  * {@code SNOW_FRESH}, on the same window with the same regions, was filtered. Two members of one
  * phenomenon treated oppositely, from a set that had lost a name.
  *
- * <p>The mirror is checked by {@code windowFirstTopics.test.js}, which holds its own literal copy of
- * the twenty and asserts the union — so adding a name to one of these sets cannot satisfy the test
- * on its own, and neither can adding it to the test's list.
+ * <p>The mirror is checked by {@code topicTypeMirror.test.js}, which reads the backend's enum.
  */
 export const REGION_SCOPED_TOPIC_TYPES = new Set([
   'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'INVERSION', 'MIST', 'SEA_MIST', 'FROST_MIST', 'DUST',
@@ -119,7 +117,7 @@ const EVENT_NIGHT = 'NIGHT';
 
 /**
  * The topic types whose claim is about a DAY rather than about one window of it — mirroring
- * {@code PlanWindowProjector.isDayScoped}.
+ * {@code TopicType.Anchor.TIDE}.
  *
  * <p>A spring or king tide is a fact about the moon and the water, and neither cares which end of
  * the day you stand at, so its badge lands on both of the date's windows. Every other type names a

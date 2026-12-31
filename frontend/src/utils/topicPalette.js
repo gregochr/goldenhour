@@ -19,8 +19,7 @@
 // separation check in `topicPalette.test.js` (ΔE under 10 against the frost-mist swatch). That is F3's to resolve.
 
 /**
- * Full name for each of the backend's twenty types
- * ({@code TopicRarity.RANK_BY_TYPE}). {@code placeNoun} marks the types that live on the coast.
+ * Full name for each of the backend's types ({@code TopicType}). {@code placeNoun} marks the types that live on the coast.
  */
 const TOPIC_META = {
   KING_TIDE: { name: 'King tide', placeNoun: 'coastal' },

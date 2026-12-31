@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.gregochr.goldenhour.service.TopicFamilies;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -139,7 +138,7 @@ public record HotTopic(
     }
 
     /**
-     * The family this kind is said with on This week ({@link com.gregochr.goldenhour.service.TopicFamilies}).
+     * The family this kind is said with on This week ({@link TopicType.Group}).
      * Derived from the type rather than stored, so briefings already cached serve it without a rebuild; a stored
      * copy is ignored on read.
      *
@@ -148,7 +147,7 @@ public record HotTopic(
     @JsonProperty("family")
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public String family() {
-        return TopicFamilies.familyOf(type);
+        return TopicType.of(type).map(t -> t.group().key()).orElse(null);
     }
 
     /**
@@ -159,7 +158,7 @@ public record HotTopic(
     @JsonProperty("familyLabel")
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public String familyLabel() {
-        return TopicFamilies.familyLabelOf(type);
+        return TopicType.of(type).map(t -> t.group().label()).orElse(null);
     }
 
     /**
@@ -170,7 +169,7 @@ public record HotTopic(
     @JsonProperty("night")
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public boolean night() {
-        return TopicFamilies.isNight(type, eventType);
+        return TopicType.of(type).map(t -> t.isNightFor(eventType)).orElse(false);
     }
 
     /**
@@ -466,7 +465,7 @@ public record HotTopic(
      * @return the shaped copy, or this for a non-tide topic
      */
     public HotTopic forLite() {
-        if (!"SPRING_TIDE".equals(type) && !"KING_TIDE".equals(type)) {
+        if (!TopicType.isTide(type)) {
             return this;
         }
         ExpandedHotTopicDetail liteExpanded = expandedDetail == null ? null : expandedDetail.forLite();

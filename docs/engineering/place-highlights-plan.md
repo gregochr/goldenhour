@@ -154,6 +154,8 @@ invented mornings (misty, still, windy, bright, wet) go through both prompts. A 
 - **The 12 split cases:** the woodland rating read better for fog at 50 m, still bright overcast (3) and steady light rain; the
   bluebell rating read better for the 2 breezy bright overcast cases; 5 low-sun cases were a judgement call.
 - **Known weakness kept:** the woodland rating does not mark down a breeze for flowers.
+- **Production, 31 December 2026:** 0 saved `BLUEBELL` `forecast_score` rows, 0 `BLUEBELL_GLOSS` runs, and all 29 bluebell places
+  also carry `WOODLAND` or `LANDSCAPE`. So `ForecastType.BLUEBELL` and the run type can go entirely in the final clean-up.
 
 ## 7. Seeded seasons
 

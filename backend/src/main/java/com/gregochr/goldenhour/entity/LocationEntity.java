@@ -174,6 +174,13 @@ public class LocationEntity {
     @Column(name = "drive_point_walk_minutes", updatable = false)
     private Integer drivePointWalkMinutes;
 
+    /**
+     * What the place is known for, in words (place-highlights-plan), or null. Read by nothing but the card. Not
+     * updatable through the entity: written only by {@code LocationRepository.updateKnownFor} and the insert.
+     */
+    @Column(name = "known_for", length = 200, updatable = false)
+    private String knownFor;
+
     /** Number of consecutive forecast failures for this location. Used for auto-disabling. */
     @Column(name = "consecutive_failures", updatable = false)
     @Builder.Default

@@ -2,12 +2,14 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
+import com.gregochr.goldenhour.model.TopicType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -113,23 +115,8 @@ class HotTopicSimulationServiceTest {
     void getAllTypes_returnsEverySimulatableType() {
         List<HotTopicSimulationService.SimulatableType> types = service.getAllTypes();
 
-        assertThat(types).hasSize(20);
         assertThat(types).extracting(HotTopicSimulationService.SimulatableType::type)
-                .containsExactlyInAnyOrder(
-                        "ECLIPSE", "LUNAR_ECLIPSE", "KING_TIDE", "SPRING_TIDE",
-                        "STORM_SURGE", "AURORA", "DUST", "INVERSION", "MIST", "SEA_MIST", "FROST_MIST", "SUPERMOON",
-                        "SNOW_FRESH", "SNOW_POSSIBLE", "SNOW_MIST", "SNOW_TOPS", "NLC", "METEOR", "EQUINOX",
-                        "CLEARANCE");
-    }
-
-    @Test
-    @DisplayName("⚠️ the simulated LUNAR_ECLIPSE template's own type string agrees with "
-            + "LunarEclipseHotTopicStrategy.TYPE — EclipseSightAssembler's simulation-parity gate "
-            + "keys on that constant, not on this class's own literal, so the two must never drift")
-    void lunarEclipseTemplateType_agreesWithTheRealStrategysConstant() {
-        assertThat(service.getAllTypes())
-                .extracting(HotTopicSimulationService.SimulatableType::type)
-                .contains(LunarEclipseHotTopicStrategy.TYPE);
+                .containsExactlyInAnyOrderElementsOf(Stream.of(TopicType.values()).map(Enum::name).toList());
     }
 
     @Test

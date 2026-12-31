@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.model.EclipseCircumstances;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.evaluation.PromptUtils;
 import com.gregochr.goldenhour.util.EclipseCalculator;
@@ -180,7 +181,7 @@ public class EclipseHotTopicStrategy implements HotTopicStrategy {
                 .toList();
 
         HotTopic topic = new HotTopic(
-                "ECLIPSE",
+                TopicType.ECLIPSE.name(),
                 label(circumstances),
                 detail(circumstances),
                 eclipse.date(),

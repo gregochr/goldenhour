@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.LocationSubRegionRow;
 import com.gregochr.goldenhour.model.ParkingSpot;
+import com.gregochr.goldenhour.model.PlaceSeason;
 import com.gregochr.goldenhour.repository.LocationAccessNoteRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -127,6 +128,7 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 .drivePointLat(55.5834)
                 .drivePointLon(-1.6537)
                 .drivePointWalkMinutes(25)
+                .knownFor("An old wreck on the sand")
                 .build();
         LocationEntity minimal = LocationEntity.builder()
                 .id(2L).name("Minimal Spot").lat(1.0).lon(2.0)
@@ -140,6 +142,8 @@ class LocationJsonContractTest extends AbstractControllerTest {
 
         when(parkingSpotService.byLocation()).thenReturn(Map.of(1L,
                 List.of(new ParkingSpot("Example Bay", 55.59, -1.66, "At low water", 8))));
+        when(seasonCalendar.byLocation()).thenReturn(Map.of(1L,
+                List.of(new PlaceSeason("example-bloom", "Above Example Farm"), new PlaceSeason("other", null))));
 
         String expectedJson = "["
                 + "{\"id\":1,\"name\":\"Bamburgh Castle\",\"lat\":55.609,\"lon\":-1.7099,"
@@ -162,7 +166,10 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 + "\"tideLat\":55.39,\"tideLng\":-1.6,\"drivePointName\":\"Seahouses\","
                 + "\"drivePointLat\":55.5834,\"drivePointLon\":-1.6537,\"drivePointWalkMinutes\":25,"
                 + "\"parkingSpots\":[{\"name\":\"Example Bay\",\"lat\":55.59,\"lon\":-1.66,"
-                + "\"whenToUse\":\"At low water\",\"walkMinutes\":8}]},"
+                + "\"whenToUse\":\"At low water\",\"walkMinutes\":8}],"
+                + "\"seasons\":[{\"code\":\"example-bloom\",\"note\":\"Above Example Farm\"},"
+                + "{\"code\":\"other\",\"note\":null}],"
+                + "\"knownFor\":\"An old wreck on the sand\"},"
                 + "{\"id\":2,\"name\":\"Minimal Spot\",\"lat\":1.0,\"lon\":2.0,"
                 + "\"solarEventType\":[],\"tideType\":[],\"locationType\":[],\"region\":null,"
                 + "\"enabled\":true,\"createdAt\":\"2026-01-01T00:00:00\","
@@ -177,7 +184,7 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 + "\"subRegionName\":null,\"valleyFloorMetres\":null,\"valleyFloorLat\":null,"
                 + "\"valleyFloorLng\":null,\"tideLat\":null,\"tideLng\":null,\"drivePointName\":null,"
                 + "\"drivePointLat\":null,\"drivePointLon\":null,\"drivePointWalkMinutes\":null,"
-                + "\"parkingSpots\":[]}"
+                + "\"parkingSpots\":[],\"seasons\":[],\"knownFor\":null}"
                 + "]";
 
         mockMvc.perform(get("/api/locations"))

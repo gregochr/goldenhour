@@ -6,8 +6,6 @@ import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.ForecastType;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
-import com.gregochr.goldenhour.service.TopicFamilies;
-import com.gregochr.goldenhour.service.TopicRarity;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -78,10 +76,10 @@ class RetiredBluebellHistoryTest {
     }
 
     @Test
-    @DisplayName("a stored BLUEBELL topic is read as an unranked topic in its own day family")
+    @DisplayName("a stored BLUEBELL topic string has no kind: last rank, no family, no event")
     void storedBluebellTopicTypeIsUnlisted() {
-        assertThat(TopicRarity.rankOf("BLUEBELL")).isEqualTo(TopicRarity.UNKNOWN_RANK);
-        assertThat(TopicFamilies.familyOf("BLUEBELL")).isNull();
-        assertThat(TopicFamilies.isNight("BLUEBELL", null)).isFalse();
+        assertThat(TopicType.of("BLUEBELL")).isEmpty();
+        assertThat(TopicType.rankOf("BLUEBELL")).isEqualTo(TopicType.UNKNOWN_RANK);
+        assertThat(TopicType.isTide("BLUEBELL")).isFalse();
     }
 }
