@@ -20,6 +20,8 @@ lanes, then the day's topic lanes; 5. **"Tomorrow night"**: the night's topic la
   their grid placement (`--ls`, `--le`, `--lr`), and rows restart at 1 in each block. The night block follows the day
   block. New rows join the selector that grants the `--dc` tracks, and buttons take the lanes' `scroll-margin-top`. On a phone, labels and buttons sit
   inside `.wf-lanecell` (`.wf-day-body` is `display: contents`). Neither may break the sticky `.wf-dhrow` or the rails, each pinned over its own row.
+  (The desktop's three grids and the night band after the day block are superseded: one grid, each night under its own
+  day. See `days-ahead-lanes-plan.md`, "Nights under their own day".)
 - **Labels** (12/700 ink-2) come from one helper beside `dayNames.js`: "Also today", "Also tomorrow", "Also on Friday";
   "Tonight", "Tomorrow night", "Friday night". A label is drawn on a day **only when a lane of that block sits under
   that day** (a desktop column a multi-day lane covers counts). A day with neither draws nothing after its cards.

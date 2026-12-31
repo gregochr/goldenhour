@@ -72,7 +72,7 @@ describe('a topic lane on the desktop', () => {
     const list = screen.getByTestId('wf-glance-lanes');
     const item = within(list).getByRole('listitem');
     expect(item).toHaveClass('wf-lane-item');
-    expect(item).toHaveAttribute('style', '--ls: 2; --le: 4; --lr: 1;');
+    expect(item).toHaveAttribute('style', '--ls: 2; --le: 4; --lr: 2;');
   });
 
   it('prints the PEAK tag, the detail and the plan clause with its day name and arrow', () => {
@@ -315,11 +315,11 @@ describe('the source line and the watched lane', () => {
     expect(screen.getByTestId('warning-attribution')).toBeInTheDocument();
   });
 
-  it('draws a watched lane as plain text with its mark, plan line, spoken tail and first-row placement', () => {
+  it('draws a watched lane as plain text with its mark, plan line, spoken tail and first lane row', () => {
     render(<WindowGlanceLanes lanes={[]} watchedLanes={[watchedLane()]} onTap={() => {}} />);
     const item = screen.getByTestId('wf-watched-lane-item');
     expect(item).toHaveClass('wf-lane-item');
-    expect(item).toHaveAttribute('style', '--ls: 2; --le: 3; --lr: 1;');
+    expect(item).toHaveAttribute('style', '--ls: 2; --le: 3; --lr: 2;');
     const lane = within(item).getByTestId('wf-watched-lane');
     expect(lane).toHaveClass('wf-lane', 'wf-wtlane');
     expect(lane).toHaveAttribute('data-kind', 'window');
@@ -353,8 +353,8 @@ describe('the source line and the watched lane', () => {
         onTap={() => {}}
       />,
     );
-    expect(screen.getByTestId('wf-watched-lane-item')).toHaveAttribute('style', '--ls: 2; --le: 3; --lr: 2;');
-    expect(screen.getByTestId('wf-glance-lane').closest('li')).toHaveAttribute('style', '--ls: 2; --le: 4; --lr: 1;');
+    expect(screen.getByTestId('wf-watched-lane-item')).toHaveAttribute('style', '--ls: 2; --le: 3; --lr: 3;');
+    expect(screen.getByTestId('wf-glance-lane').closest('li')).toHaveAttribute('style', '--ls: 2; --le: 4; --lr: 2;');
   });
 });
 

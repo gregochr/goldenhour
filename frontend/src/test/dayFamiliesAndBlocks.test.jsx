@@ -132,6 +132,44 @@ describe('the night apart', () => {
   });
 });
 
+describe('the desktop grid: two named lists, each night a stack', () => {
+  const day = ['DUST', 'INVERSION', 'EQUINOX', 'BLUEBELL'].map((t) => topic(t, SUN, 'SUNSET'));
+  const nights = [night('AURORA'), night('NLC'), night('METEOR', MON)];
+  const testIds = (el) => [...el.children].map((child) => child.getAttribute('data-testid') ?? child.getAttribute('role'));
+
+  it('orders the grid: day labels, the day list, day buttons, then each night in date order', () => {
+    render(<Harness hotTopics={[...day, ...nights]} />);
+    expect(testIds(screen.getByTestId('wf-lane-grid')))
+      .toEqual(['wf-lane-label', 'wf-glance-lanes', 'wf-lane-more', 'wf-night-lanes']);
+    const stacks = screen.getAllByTestId('wf-night-stack');
+    expect(stacks.map((s) => within(s).getByTestId('wf-lane-label').textContent))
+      .toEqual(['Tomorrow night', 'Monday night']);
+    expect([...stacks[0].children].map((c) => c.tagName)).toEqual(['DIV', 'UL']);
+  });
+
+  it('keeps "At night" a list of its own items, the stacks presentational', () => {
+    render(<Harness hotTopics={[...day, ...nights]} />);
+    const list = screen.getByRole('list', { name: 'At night' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent.match(/^[A-Z]+/i)[0]))
+      .toEqual(['Aurora', 'NLC', 'Meteors']);
+    expect(within(screen.getByRole('list', { name: 'Also this week' })).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getAllByTestId('wf-night-stack').every((s) => s.getAttribute('role') === 'none')).toBe(true);
+  });
+
+  it('opens a night\'s "+N more" in place, a list item, pointing at the night list', () => {
+    render(<Harness hotTopics={['AURORA', 'NLC', 'METEOR'].map((t) => night(t))} />);
+    const list = screen.getByRole('list', { name: 'At night' });
+    const button = screen.getByRole('button', { name: '+1 more, Tomorrow night' });
+    expect(button).toHaveAttribute('aria-controls', list.id);
+    expect(button.parentElement).toHaveAttribute('role', 'listitem');
+    button.focus();
+    fireEvent.click(button);
+    expect(within(list).getAllByTestId('wf-glance-lane')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Show fewer, Tomorrow night' })).toBe(button);
+    expect(button).toHaveFocus();
+  });
+});
+
 describe('at most three, then "+N more"', () => {
   const five = ['DUST', 'INVERSION', 'EQUINOX', 'CLEARANCE', 'MIST'].map((t) => topic(t, SUN, 'SUNSET'));
 

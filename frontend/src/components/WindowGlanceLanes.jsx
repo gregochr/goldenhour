@@ -1,6 +1,8 @@
-import { Fragment, useId } from 'react';
+import { useId } from 'react';
 import PropTypes from 'prop-types';
-import { blockKey, creditLaneKey, layoutBlocks } from './windowGlanceLanesModel.js';
+import {
+  blockKey, creditLaneKey, desktopPlacement, layoutBlocks,
+} from './windowGlanceLanesModel.js';
 import { TopicLane, WarningLane, WatchedLane } from './WindowGlanceLanesParts.jsx';
 import Chevron from './shared/Chevron.jsx';
 import { blockLabel } from '../utils/dayBlockLabel.js';
@@ -18,15 +20,18 @@ const NO_WARNINGS = [];
 const NONE_OPEN = new Set();
 
 /** A day block's "+N more" button, or "Show fewer" once open; the hidden tail says which day it is about. */
-function MoreButton({ item, block, today, listId, placed, onToggle }) {
+function MoreButton({
+  item, block, today, listId, style, toEnd = false, onToggle,
+}) {
   return (
     <button
       type="button"
       className="wf-btn wf-btn--quiet wf-lanemore-btn"
-      style={placed ? { '--ls': item.col } : undefined}
+      style={style}
       data-testid="wf-lane-more"
       data-date={item.date}
       data-block={block}
+      data-to-end={toEnd ? 'true' : undefined}
       aria-expanded={item.open}
       aria-controls={listId}
       onClick={() => onToggle?.(blockKey(item.date, block))}
@@ -48,12 +53,16 @@ MoreButton.propTypes = {
   block: PropTypes.oneOf(['day', 'night']).isRequired,
   today: PropTypes.string,
   listId: PropTypes.string.isRequired,
-  placed: PropTypes.bool.isRequired,
+  style: PropTypes.object,
+  /** The desktop button runs from its row to the end of the grid, so it grows no row. */
+  toEnd: PropTypes.bool,
   onToggle: PropTypes.func,
 };
 
 /** One row of a block's list: a warning (with the group's credit on its last one), a watched date or a topic. */
-function BlockLane({ lane, phone, date, rowProps, creditKey }) {
+function BlockLane({
+  lane, phone, date = null, rowProps, creditKey, itemRole,
+}) {
   if (lane.warn) {
     return (
       <WarningLane
@@ -66,7 +75,7 @@ function BlockLane({ lane, phone, date, rowProps, creditKey }) {
     );
   }
   if (lane.mine) return <WatchedLane lane={lane} phone={phone} onTap={rowProps.onWatchedTap} />;
-  return <TopicLane lane={lane} date={date} canTap={rowProps.canTap} onTap={rowProps.onTap} />;
+  return <TopicLane lane={lane} date={date} canTap={rowProps.canTap} onTap={rowProps.onTap} itemRole={itemRole} />;
 }
 
 BlockLane.propTypes = {
@@ -75,91 +84,188 @@ BlockLane.propTypes = {
   date: PropTypes.string,
   rowProps: PropTypes.object.isRequired,
   creditKey: PropTypes.string,
+  itemRole: PropTypes.oneOf(['listitem']),
 };
 
-/**
- * The lanes of one block: its labels, its list and its "+N more" row. Desktop and tablet draw three grids on the
- * matrix's columns; a phone stacks them in its day's cell.
- */
-function Block({ block, listId, phone, date, today, rowProps }) {
+/** The warning lane that carries the source credit, or null where the credit is not to be drawn. */
+function creditOf(lanes, rowProps) {
+  return rowProps.warningFooter?.showAttribution ? creditLaneKey(lanes.filter((lane) => lane.warn)) : null;
+}
+
+/** A phone day's share of one block: its label, its named list and its "+N more" buttons, in its cell. */
+function PhoneBlock({ block, listId, date, today, rowProps }) {
   const { lanes, labels, more } = block;
-  const night = block.block === 'night';
-  const testId = night ? 'wf-night-lanes' : 'wf-glance-lanes';
   const labelId = `${listId}-label`;
-  // The list is named: by its own label on a phone (one day), across the week on the columns.
-  const naming = phone ? { 'aria-labelledby': labelId } : { 'aria-label': night ? 'At night' : 'Also this week' };
-  const labelNodes = labels.map((label) => (
-    <p
-      key={label.date}
-      id={phone ? labelId : undefined}
-      className="wf-lanelabel"
-      data-testid="wf-lane-label"
-      style={phone ? undefined : { '--ls': label.col }}
-    >
-      {blockLabel(label.date, today, block.block)}
-    </p>
-  ));
-  const buttons = more.map((item) => (
-    <MoreButton
-      key={item.date}
-      item={item}
-      block={block.block}
-      today={today}
-      listId={listId}
-      placed={!phone}
-      onToggle={rowProps.onToggle}
-    />
-  ));
-  const creditKey = rowProps.warningFooter?.showAttribution
-    ? creditLaneKey(lanes.filter((lane) => lane.warn)) : null;
-  const list = (
-    <ul id={listId} className="wf-lanes" data-testid={phone ? undefined : testId} data-block={block.block} {...naming}>
-      {lanes.map((lane) => (
-        <BlockLane
-          key={lane.key}
-          lane={lane}
-          phone={phone}
-          date={date}
-          rowProps={rowProps}
-          creditKey={creditKey}
-        />
-      ))}
-    </ul>
-  );
-  if (phone) return <>{labelNodes}{list}{buttons}</>;
+  const creditKey = creditOf(lanes, rowProps);
   return (
     <>
-      {labels.length > 0 && <div className="wf-lanelabels">{labelNodes}</div>}
-      {list}
-      {more.length > 0 && <div className="wf-lanemore">{buttons}</div>}
+      {labels.map((label) => (
+        <p key={label.date} id={labelId} className="wf-lanelabel" data-testid="wf-lane-label">
+          {blockLabel(label.date, today, block.block)}
+        </p>
+      ))}
+      <ul id={listId} className="wf-lanes" data-block={block.block} aria-labelledby={labelId}>
+        {lanes.map((lane) => (
+          <BlockLane key={lane.key} lane={lane} phone date={date} rowProps={rowProps} creditKey={creditKey} />
+        ))}
+      </ul>
+      {more.map((item) => (
+        <MoreButton
+          key={item.date}
+          item={item}
+          block={block.block}
+          today={today}
+          listId={listId}
+          onToggle={rowProps.onToggle}
+        />
+      ))}
     </>
   );
 }
 
-Block.propTypes = {
-  block: PropTypes.shape({
-    block: PropTypes.string.isRequired,
-    lanes: PropTypes.array.isRequired,
+const blockShape = PropTypes.shape({
+  block: PropTypes.string.isRequired,
+  lanes: PropTypes.array.isRequired,
+  labels: PropTypes.array.isRequired,
+  more: PropTypes.array.isRequired,
+});
+
+const rowPropsShape = PropTypes.shape({
+  onTap: PropTypes.func.isRequired,
+  canTap: PropTypes.func.isRequired,
+  onWatchedTap: PropTypes.func,
+  onToggle: PropTypes.func,
+  onWarningTap: PropTypes.func,
+  warningFooter: PropTypes.shape({
+    showAttribution: PropTypes.bool.isRequired,
+    stale: PropTypes.bool.isRequired,
+    attribution: PropTypes.string.isRequired,
+    href: PropTypes.string.isRequired,
+  }),
+});
+
+PhoneBlock.propTypes = {
+  block: blockShape.isRequired,
+  listId: PropTypes.string.isRequired,
+  date: PropTypes.string.isRequired,
+  today: PropTypes.string,
+  rowProps: rowPropsShape.isRequired,
+};
+
+/** A night stack: one column, or the columns a night run joins, with its labels, lanes and buttons under them. */
+function NightStack({ stack, listId, today, rowProps }) {
+  return (
+    <div
+      role="none"
+      className="wf-nightstack"
+      data-testid="wf-night-stack"
+      data-top={stack.row === 1 && !stack.underMore ? 'true' : undefined}
+      data-under-more={stack.underMore ? 'true' : undefined}
+      style={{ '--ls': stack.start, '--sc': stack.span, '--lr': stack.row }}
+    >
+      {stack.labels.map((label) => (
+        <div key={label.date} className="wf-lanelabel" data-testid="wf-lane-label" style={{ '--ls': label.col }}>
+          {blockLabel(label.date, today, 'night')}
+        </div>
+      ))}
+      <ul role="none" className="wf-lanes">
+        {stack.lanes.map((lane) => (
+          <BlockLane key={lane.key} lane={lane} phone={false} rowProps={rowProps} itemRole="listitem" />
+        ))}
+      </ul>
+      {stack.more.map((item) => (
+        <div key={item.date} role="listitem" className="wf-lanemore-item" style={{ '--ls': item.col, '--lr': item.row }}>
+          <MoreButton item={item} block="night" today={today} listId={listId} onToggle={rowProps.onToggle} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+NightStack.propTypes = {
+  stack: PropTypes.shape({
+    start: PropTypes.number.isRequired,
+    span: PropTypes.number.isRequired,
+    row: PropTypes.number.isRequired,
+    underMore: PropTypes.bool.isRequired,
     labels: PropTypes.array.isRequired,
+    lanes: PropTypes.array.isRequired,
     more: PropTypes.array.isRequired,
   }).isRequired,
   listId: PropTypes.string.isRequired,
-  phone: PropTypes.bool.isRequired,
-  date: PropTypes.string,
   today: PropTypes.string,
-  rowProps: PropTypes.shape({
-    onTap: PropTypes.func.isRequired,
-    canTap: PropTypes.func.isRequired,
-    onWatchedTap: PropTypes.func,
-    onToggle: PropTypes.func,
-    onWarningTap: PropTypes.func,
-    warningFooter: PropTypes.shape({
-      showAttribution: PropTypes.bool.isRequired,
-      stale: PropTypes.bool.isRequired,
-      attribution: PropTypes.string.isRequired,
-      href: PropTypes.string.isRequired,
-    }),
+  rowProps: rowPropsShape.isRequired,
+};
+
+/** The day block's part of the desktop grid: its labels, its named list and its buttons, placed on their rows. */
+function DayItems({ day, listId, today, rowProps }) {
+  const creditKey = creditOf(day.lanes, rowProps);
+  return (
+    <>
+      {day.labels.map((label) => (
+        <p key={label.date} className="wf-lanelabel" data-testid="wf-lane-label" style={{ '--ls': label.col }}>
+          {blockLabel(label.date, today, 'day')}
+        </p>
+      ))}
+      <ul id={listId} className="wf-lanes" data-testid="wf-glance-lanes" data-block="day" aria-label="Also this week">
+        {day.lanes.map((lane) => (
+          <BlockLane key={lane.key} lane={lane} phone={false} rowProps={rowProps} creditKey={creditKey} />
+        ))}
+      </ul>
+      {day.more.map((item) => (
+        <MoreButton
+          key={item.date}
+          item={item}
+          block="day"
+          today={today}
+          listId={listId}
+          style={{ '--ls': item.col, '--lr': item.row }}
+          toEnd={item.toEnd}
+          onToggle={rowProps.onToggle}
+        />
+      ))}
+    </>
+  );
+}
+
+DayItems.propTypes = {
+  day: PropTypes.shape({
+    labels: PropTypes.array.isRequired,
+    lanes: PropTypes.array.isRequired,
+    more: PropTypes.array.isRequired,
   }).isRequired,
+  listId: PropTypes.string.isRequired,
+  today: PropTypes.string,
+  rowProps: rowPropsShape.isRequired,
+};
+
+/**
+ * The desktop's and tablet's one grid on the matrix's columns. {@code desktopPlacement} puts the day block on rows and
+ * each night in a stack under its own day; the two lists are {@code display: contents}, so both lay out here.
+ */
+function LaneGrid({ blocks, baseId, today, rowProps }) {
+  const warnings = blocks[0].lanes.filter((lane) => lane.warn);
+  const { rows, day, stacks } = desktopPlacement(blocks, creditOf(warnings, rowProps));
+  const nightId = `${baseId}-night`;
+  return (
+    <div className="wf-lanegrid" data-testid="wf-lane-grid" style={{ '--lrows': rows }}>
+      {day && <DayItems day={day} listId={`${baseId}-day`} today={today} rowProps={rowProps} />}
+      {stacks.length > 0 && (
+        <div id={nightId} role="list" aria-label="At night" data-testid="wf-night-lanes" data-block="night">
+          {stacks.map((stack) => (
+            <NightStack key={stack.start} stack={stack} listId={nightId} today={today} rowProps={rowProps} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+LaneGrid.propTypes = {
+  blocks: PropTypes.arrayOf(blockShape).isRequired,
+  baseId: PropTypes.string.isRequired,
+  today: PropTypes.string,
+  rowProps: rowPropsShape.isRequired,
 };
 
 /**
@@ -173,11 +279,12 @@ Block.propTypes = {
  * <p><b>Two blocks</b>: the day's ("Also tomorrow": Yellow warnings, the reader's watched dates, then the topics)
  * and the night's ("Tomorrow night": aurora, noctilucent cloud and the rest the server marks {@code night}). A day
  * shows at most three topics, a night two, with "+N more" opening the rest in place. A label is drawn only over a day that has a lane in
- * that block; a day with neither draws nothing. A day with only a Yellow warning still draws its label.
+ * that block; a day with neither draws nothing. A day with only a Yellow warning still draws its label. On the desktop a
+ * night sits under its own day's last lane (or its "+N more"), not under the longest day.
  *
  * <p><b>Presentation only.</b> The lanes arrive built ({@code buildGlanceLanes} in {@code fourDayTiles.js});
  * {@code layoutBlocks} splits, caps and places them; nothing here derives a fact. With no lanes it renders nothing. The
- * phone has no day columns, so it passes a {@code date} and gets that day's cell.
+ * phone has no day columns, so it passes a {@code date} and gets that day's cell; the desktop gets one grid.
  *
  * <p><b>Each lane</b> is an {@code <li>} holding a {@code <button>} (the whole lane is the target). Its accessible
  * name is built from its CONTENT, with no {@code aria-label} (WCAG 2.5.3 "label in name": the name starts with the
@@ -291,19 +398,21 @@ export default function WindowGlanceLanes({
   const rowProps = {
     onTap, canTap, onWatchedTap, onToggle, onWarningTap, warningFooter,
   };
-  const drawn = blocks.map((block) => (
-    <Fragment key={block.block}>
-      <Block
-        block={block}
-        listId={`${baseId}-${block.block}`}
-        phone={phone}
-        date={date}
-        today={today}
-        rowProps={rowProps}
-      />
-    </Fragment>
-  ));
-  return phone ? <div className="wf-lanecell" data-testid="wf-glance-lanes-day">{drawn}</div> : <>{drawn}</>;
+  if (!phone) return <LaneGrid blocks={blocks} baseId={baseId} today={today} rowProps={rowProps} />;
+  return (
+    <div className="wf-lanecell" data-testid="wf-glance-lanes-day">
+      {blocks.map((block) => (
+        <PhoneBlock
+          key={block.block}
+          block={block}
+          listId={`${baseId}-${block.block}`}
+          date={date}
+          today={today}
+          rowProps={rowProps}
+        />
+      ))}
+    </div>
+  );
 }
 
 const laneShape = PropTypes.shape({
