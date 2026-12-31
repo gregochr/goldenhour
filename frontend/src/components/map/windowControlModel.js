@@ -1,4 +1,5 @@
 import { dayName } from '../../utils/dayNames.js';
+import { ukDateStr } from '../../utils/mapDates.js';
 import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import { VERDICT_LABEL, badgeChannel } from '../../utils/windowFirstCards.js';
@@ -20,9 +21,9 @@ export const MENU_BODY_MIN_PX = 144;
 /** The open menu box's own vertical padding (4px above and below), which the head and body share the rest of. */
 export const MENU_BOX_PAD_PX = 8;
 
-/** The words a row's event type is drawn with, in the kind chip and in a night pill's name. */
+/** The words a row's event type is drawn with, in a Sun row's chip and in a night pill's name. */
 export const KIND_TEXT = {
-  SUNRISE: 'Sunrise', SUNSET: 'Sunset', ASTRO: 'Astro', AURORA: 'Aurora', HIGH_WATER: 'High water',
+  SUNRISE: 'Sunrise', SUNSET: 'Sunset', ASTRO: 'Dark sky', AURORA: 'Aurora', HIGH_WATER: 'High water',
 };
 
 /** A handful of topic channels get a glyph in the dropdown; anything else is a plain dot. */
@@ -35,8 +36,8 @@ export const CHANNEL_ICON = {
   plain: '•',
 };
 
-/** The selector for the two doors inside the menu that own their own arrow keys. */
-const OWN_KEYS_SELECTOR = '.wf-win-aurora-door, .wf-win-guide, .wf-pulldown';
+/** The selector for what inside the control owns its own arrow keys: the switch and the menu's doors. */
+const OWN_KEYS_SELECTOR = '.wf-sun-night, .wf-win-guide, .wf-pulldown';
 
 /** The kind chip's words: the table's entry, or the raw event type for one it lacks. */
 export function kindText(row) {
@@ -44,13 +45,31 @@ export function kindText(row) {
 }
 
 /**
- * am / pm / night / aurora / hw — the CSS colour-class key. Astro is `night` (violet), Aurora its own green;
- * the daylight High-water row has its own, in the tide light (hot-topics-by-day-plan §3 M3).
+ * am / pm / hw — a Sun row chip's colour-class key; the daylight High-water row has its own, in the tide light
+ * (hot-topics-by-day-plan §3 M3).
  */
 export function kindClass(row) {
-  if (row.kind === 'solar') return row.eventType === 'SUNRISE' ? 'am' : 'pm';
   if (row.kind === 'hw') return 'hw';
-  return row.eventType === 'AURORA' ? 'aurora' : 'night';
+  return row.eventType === 'SUNRISE' ? 'am' : 'pm';
+}
+
+/**
+ * A night row's words in the list: "Tonight · Aurora · Maybe", "Sun 3 · Quadrantids · Worth it",
+ * "Sat 2 · Not scored yet". A meteor night is named by the served {@code showerName}, else "Meteors".
+ *
+ * @param {object} row a night row
+ * @param {?string} showerName the served shower of the row's date
+ * @param {?string} [todayStr] the map's clock; absent reads the app clock
+ * @returns {string}
+ */
+export function nightRowWords(row, showerName, todayStr = null) {
+  const today = todayStr ?? ukDateStr();
+  const day = row.date === today ? 'Tonight' : dayName(row.date, today).date;
+  if (!row.scored) return `${day} · Not scored yet`;
+  let layer = KIND_TEXT.ASTRO;
+  if (row.eventType === 'AURORA') layer = KIND_TEXT.AURORA;
+  else if (row.nightEvent?.kind === 'METEOR') layer = showerName || 'Meteors';
+  return [day, layer, VERDICT_LABEL[row.verdict]].filter(Boolean).join(' · ');
 }
 
 /**
@@ -190,7 +209,7 @@ export function stepTarget(activeIndex, delta, length) {
   return next < 0 || next >= length ? null : next;
 }
 
-/** True when {@code target} sits inside one of the menu's doors that own their own arrow keys. */
+/** True when {@code target} sits inside something that owns its own arrow keys. */
 export function isInsideOwnKeys(target) {
   return Boolean(target?.closest?.(OWN_KEYS_SELECTOR));
 }
@@ -351,12 +370,12 @@ export function drawsBigSeas(row) {
 }
 
 /**
- * What a window row's score cell holds: `'scored'` (a best rating), `'blank'` (a shaped body carries no served
- * best rating for a window that has a verdict, or for a night) or `'unscored'` (the dash).
+ * What a Sun row's score cell holds: `'scored'` (a best rating), `'blank'` (a shaped body carries no served best
+ * rating for a window that has a verdict) or `'unscored'` (the dash).
  */
 export function scoreCellKind(row, shaped, verdict) {
   if (row.scored) return 'scored';
-  return shaped && row.kind !== 'hw' && (row.kind !== 'solar' || verdict) ? 'blank' : 'unscored';
+  return shaped && row.kind !== 'hw' && verdict ? 'blank' : 'unscored';
 }
 
 /** The empty-older-day line ("No stored forecast for Fri 16"), or null when no day loaded empty. */
@@ -386,10 +405,8 @@ export function withPropDefaults(props) {
     thinCounts: null,
     todayStr: null,
     betterNext: null,
-    auroraDoor: null,
     shaped: false,
-    auroraAlertNight: null,
-    auroraAlertLevel: null,
+    nightNav: null,
     flashKey: 0,
     pulldown: null,
   };

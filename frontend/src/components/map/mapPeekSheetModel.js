@@ -38,8 +38,7 @@ export function windowsSectionDefaults() {
     verdicts: null, activeId: null, onOpenDrilldown: null, listDoor: null,
     canLoadOlder: false, olderDayLabel: null, olderDayLoadingLabel: null, onLoadOlderDay: null,
     emptyOlderDayLabel: null,
-    ratedCounts: null, topics: null, auroraDoor: null, shaped: false,
-    auroraAlertNight: null, auroraAlertLevel: null,
+    ratedCounts: null, topics: null,
   };
 }
 
@@ -226,19 +225,13 @@ export function laterRowView(row, verdicts) {
 }
 
 /**
- * Which cell a later row draws where its verdict goes.
+ * Which cell a later Sun row draws where its verdict goes.
  *
  * @param {object} row an event row
- * @param {boolean} night whether it is a night row
  * @param {?object} verdict its verdict
- * @param {boolean} shaped whether the body was shaped by the reader's picks
- * @returns {('best'|'none'|'dash'|'hw'|'verdict')} the cell kind
+ * @returns {('dash'|'hw'|'verdict')} the cell kind
  */
-export function laterCellKind(row, night, verdict, shaped) {
-  if (night) {
-    if (row.scored && row.bestRating != null) return 'best';
-    return shaped ? 'none' : 'dash';
-  }
+export function laterCellKind(row, verdict) {
   if (row.kind === EVENT_KIND.HW) return 'hw';
   return verdict ? 'verdict' : 'dash';
 }

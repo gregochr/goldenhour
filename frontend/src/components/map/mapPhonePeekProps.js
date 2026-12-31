@@ -1,4 +1,5 @@
 /** `MapPhonePeek`'s props, the phone's peek sheet and its sections, built from the Map's own state (M24). */
+import { isNightType } from '../../utils/mapSequences.js';
 
 /** The Ask row and the doors out of its "Plan this" view. */
 function peekAskProps({
@@ -44,16 +45,14 @@ function peekTideProps({
 
 /** The Windows section, with its button's other window. */
 function peekWindowsProps({
-  peekOtherWindow, peekOtherWindowVerdict, shaped, night, nextTwo, noSolarEvent, mapEvents, evVerdicts, selectEvRow,
+  peekOtherWindow, peekOtherWindowVerdict, eventType, nextTwo, noSolarEvent, mapEvents, evVerdicts, selectEvRow,
   openDrilldown, onOpenList, selectedCard, mapListSpotCount, pressMapList, canLoadOlder, olderDayNames,
-  loadOlderFromPeek, ratedCounts, auroraDoor,
+  loadOlderFromPeek, ratedCounts,
 }) {
   return {
     otherRow: peekOtherWindow,
     otherVerdict: peekOtherWindowVerdict,
-    shaped,
-    auroraAlertNight: night.auroraAlertNight,
-    auroraAlertLevel: night.auroraAlertLevel,
+    inNight: isNightType(eventType),
     nextTwo,
     noSolarEvent,
     rows: mapEvents,
@@ -70,7 +69,6 @@ function peekWindowsProps({
     olderDayLoadingLabel: olderDayNames.olderDayLoadingLabel,
     onLoadOlder: loadOlderFromPeek,
     ratedCounts,
-    auroraDoor,
   };
 }
 
