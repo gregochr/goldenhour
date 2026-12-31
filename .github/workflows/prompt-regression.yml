@@ -30,7 +30,7 @@ on:
       suite:
         description: Which suite to run
         type: choice
-        options: [sky, ask, both, bluebell]
+        options: [sky, ask, both, bluebell, bluebell-print]
         default: both
       sky_runs:
         description: Runs per sky fixture (1 is the quick check, 8 the full pass^k eval)
@@ -87,7 +87,7 @@ jobs:
             case "$INPUT_SUITE" in
               sky) sky=true ;;
               ask) ask=true ;;
-              bluebell) ;;
+              bluebell | bluebell-print) ;;
               *) sky=true; ask=true ;;
             esac
             echo "Manual run, suite=$INPUT_SUITE"
@@ -385,3 +385,29 @@ jobs:
             backend/target/prompt-regression-usage/
           retention-days: 90
           if-no-files-found: warn
+
+  # ── Print an earlier comparison's results into the log (no environment, no secrets, nothing paid) ───────────
+  bluebell-print:
+    name: Print the bluebell comparison
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'bluebell-print'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: bluebell-comparison-1
+          run-id: '53009619216'
+          github-token: ${{ github.token }}
+          path: comparison
+
+      - name: Print results.md
+        run: |
+          file=$(find comparison -name results.md -print -quit)
+          if [ -z "$file" ]; then
+            echo "::error::results.md not found in the artifact"
+            exit 1
+          fi
+          cat "$file"
