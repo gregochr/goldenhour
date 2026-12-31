@@ -90,7 +90,8 @@ class PipelineOrchestratorAstroTest {
 
     private static final Instant T0 = Instant.parse("2025-12-29T13:00:00Z");
     private static final LocalDate TONIGHT = LocalDate.of(2025, 12, 29);
-    private static final List<LocalDate> NIGHTS = List.of(TONIGHT, TONIGHT.plusDays(1));
+    private static final List<LocalDate> NIGHTS =
+            List.of(TONIGHT, TONIGHT.plusDays(1), TONIGHT.plusDays(2), TONIGHT.plusDays(3));
     private static final Instant DAY_START = Instant.parse("2025-12-29T00:00:00Z");
     private static final Long RUN_ID = 42L;
 
@@ -163,7 +164,7 @@ class PipelineOrchestratorAstroTest {
         stubCycle(CycleType.INTRADAY, IntradayCandidateCollectionStrategy.class, IntradayEligibilityPolicy.INSTANCE);
     }
 
-    /** What scoring both nights for the one place reads. */
+    /** What scoring the four nights for the one place reads. */
     private void stubScoring() {
         when(nightSelector.currentNightDate()).thenReturn(TONIGHT);
         when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(List.of(place));
@@ -176,13 +177,14 @@ class PipelineOrchestratorAstroTest {
         }
     }
 
-    /** One row for each of the two nights, for the one place. */
-    private void verifyBothNightsSaved(InOrder order) {
+    /** One row for each of the four nights, for the one place. */
+    private void verifyAllNightsSaved(InOrder order) {
         ArgumentCaptor<List<AstroConditionsEntity>> rows = ArgumentCaptor.captor();
         order.verify(astroRepository).saveAll(rows.capture());
         assertThat(rows.getValue())
                 .extracting(row -> row.getLocation().getId(), AstroConditionsEntity::getForecastDate)
-                .containsExactlyInAnyOrder(tuple(1L, TONIGHT), tuple(1L, TONIGHT.plusDays(1)));
+                .containsExactlyInAnyOrder(NIGHTS.stream().map(night -> tuple(1L, night))
+                        .toArray(org.assertj.core.groups.Tuple[]::new));
     }
 
     private static PipelineRunEntity run(CycleType type) {
@@ -230,12 +232,12 @@ class PipelineOrchestratorAstroTest {
         InOrder order = inOrder(briefingService, pipelineRunService, astroRepository, askReadyPrecompute);
         order.verify(briefingService).refreshBriefing(RUN_ID);
         order.verify(pipelineRunService).completeRun(RUN_ID);
-        verifyBothNightsSaved(order);
+        verifyAllNightsSaved(order);
         order.verify(askReadyPrecompute).precompute(RUN_ID);
 
         when(pipelineRunRepository.findLatestTriggerTime(CycleType.INTRADAY, DAY_START))
                 .thenReturn(Optional.of(T0));
-        when(astroRepository.countFresh(NIGHTS, T0)).thenReturn(2L);
+        when(astroRepository.countFresh(NIGHTS, T0)).thenReturn(4L);
         SchedulerFireOutcome.capture(() -> job.run(false));
 
         verifyNoInteractions(openMeteoClient);
@@ -264,7 +266,7 @@ class PipelineOrchestratorAstroTest {
 
         job.run(false);
 
-        verifyBothNightsSaved(inOrder(astroRepository));
+        verifyAllNightsSaved(inOrder(astroRepository));
     }
 
     private void stubEveningCycle() {
@@ -293,7 +295,7 @@ class PipelineOrchestratorAstroTest {
         InOrder order = inOrder(briefingService, pipelineRunService, astroRepository, askReadyPrecompute);
         order.verify(briefingService).refreshBriefing(RUN_ID);
         order.verify(pipelineRunService).completeRun(RUN_ID);
-        verifyBothNightsSaved(order);
+        verifyAllNightsSaved(order);
         order.verify(askReadyPrecompute).precompute(RUN_ID);
         verifyNoMoreInteractions(askReadyPrecompute);
         verifyNoInteractions(openMeteoClient);
