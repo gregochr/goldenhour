@@ -146,7 +146,11 @@ class BatchResultProcessorModelAttributionTest {
                 forecastDataAugmentor, forecastScoreWriter, parser, forecastEvaluationRepository,
                 supersedingDispositionService,
                 Clock.fixed(Instant.parse("2026-04-16T09:30:00Z"), ZoneOffset.UTC),
-                new AppBuild("test"));
+                new AppBuild("test"),
+                new com.gregochr.goldenhour.service.evaluation.WeakScoresCap(
+                        new com.gregochr.goldenhour.service.evaluation.WeakScoresCapProperties(),
+                        org.mockito.Mockito.mock(
+                                com.gregochr.goldenhour.repository.SlotAtmosphereRepository.class)));
         processor = new BatchResultProcessor(anthropicClient, batchRepository, locationRepository,
                 jobRunService, costCalculator, handler, auroraResultHandler,
                 evaluationAbandonmentService, pipelineRunRepository, new ServedBriefingEpoch());

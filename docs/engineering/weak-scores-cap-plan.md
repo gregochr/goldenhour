@@ -1,6 +1,6 @@
 # Plan: a sky with two Weak scores is not Worth it
 
-**Status: DRAFT v3, 2026-12-31, ON HOLD. Phase 0 was run (§9): line 3 of the rule applies, too early. Nothing built.**
+**Status: APPROVED and BUILT, 2026-12-31 (V252). The owner chose to build it on judgement, before the data could decide (§11).**
 Phase 0 is read-only: `weak-scores-cap.sql`, run on production by the owner.
 
 ## 1. The problem, as seen
@@ -200,3 +200,21 @@ event, the "clears" case, which costs Red Sky 15-25 points and leaves the star a
 it against 34%), yet their horizons came out no clearer (observed 25% against 27%). The prompt says the label is not a
 rating lever and that it marks the picture as trustworthy. The groups are not alike: the label needs mid or high cloud,
 and the unlabelled group includes bare blue skies held to 3. Only a comparison at equal mid and high cloud could tell.
+
+## 11. Owner decision, 2026-12-31: build now
+
+Phase 0 landed on line 3 of §3's rule, "too early", and the rule was **set aside, not met**. Ten dates would take a couple
+of months, and the owner seldom goes out to rate mornings, so waiting would mostly have meant never deciding. **Nothing
+here shows that the cap makes forecasts more accurate.** The grounds are:
+- the card contradicts itself, against the 2026-11-27 decision that the star and the scores agree;
+- a wrong Worth it costs a long drive, while a wrong Maybe leaves the place on the map with the same explanation;
+- it is small (about one Worth it sky in ten; 2 of 18 region windows lost some, none lost all) and has an off switch.
+
+D1, D2 and D3 are all yes: every both-Weak sky, except mist and inversion mornings.
+
+**As built, beyond §4:** a failed `slot_atmosphere` read leaves the star alone; `WeakScoresCap` is a component, because it
+reads that table, with the threshold rule as a pure static method.
+
+**Checking it later needs no ratings.** From V252 a capped row is `sky_rating_uncapped IS NOT NULL`. `weak-scores-cap.sql`
+reads Claude's own star through that column, so it can be re-run as it is. If capped skies
+prove as clear as sound 4s over ten dates, turn the cap off and look at the scores instead.

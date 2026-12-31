@@ -119,7 +119,7 @@ class SyncFailureApiCallLogTest {
                 briefingEvaluationService, jobRunService, objectMapper, ratingCombiner,
                 forecastDataAugmentor, forecastScoreWriter, parser, forecastEvaluationRepository,
                 supersedingDispositionService, java.time.Clock.systemUTC(),
-                new AppBuild("v2.28.0"));
+                new AppBuild("v2.28.0"), mock(WeakScoresCap.class));
         AuroraResultHandler auroraHandler = new AuroraResultHandler(
                 claudeAuroraInterpreter, auroraStateCache, weatherTriageService, locationRepository,
                 new AuroraProperties(), jobRunService);

@@ -121,6 +121,7 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
     private final SupersedingDispositionService supersedingDispositionService;
     private final Clock clock;
     private final AppBuild appBuild;
+    private final WeakScoresCap weakScoresCap;
 
     /**
      * Constructs the handler.
@@ -155,6 +156,8 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
      * @param appBuild                  the running build, stamped as
      *                                  {@code forecast_evaluation.app_build} (V182) with the same
      *                                  instant
+     * @param weakScoresCap             cuts a 4 or 5 star sky with both scores Weak to 3, before the
+     *                                  combine, so every sink gets the same star
      */
     public ForecastResultHandler(BriefingEvaluationService briefingEvaluationService,
             JobRunService jobRunService,
@@ -165,7 +168,7 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
             SunsetEvaluationParser parser,
             ForecastEvaluationRepository forecastEvaluationRepository,
             SupersedingDispositionService supersedingDispositionService,
-            Clock clock, AppBuild appBuild) {
+            Clock clock, AppBuild appBuild, WeakScoresCap weakScoresCap) {
         this.briefingEvaluationService = briefingEvaluationService;
         this.parser = parser;
         this.jobRunService = jobRunService;
@@ -177,6 +180,7 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
         this.supersedingDispositionService = supersedingDispositionService;
         this.clock = clock;
         this.appBuild = appBuild;
+        this.weakScoresCap = weakScoresCap;
     }
 
     @Override
@@ -557,8 +561,9 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
      *       no triage fields, and do NOT combine. Branching here, before the combine, also
      *       structurally prevents a coastal sky-empty location from being scored on tide alone —
      *       the tide is never averaged.</li>
-     *   <li><b>Sky scored:</b> re-derive the tide context (coastal only) and run the combiner over
-     *       the sky + tide visitors, then validate.</li>
+     *   <li><b>Sky scored:</b> apply {@link WeakScoresCap} (before the combine, so a spring tide
+     *       cannot lift a capped sky back), re-derive the tide context (coastal only), run the
+     *       combiner over the sky + tide visitors, then validate.</li>
      * </ul>
      *
      * @param slot          the shared slot context (location, date, event, region and model names
@@ -587,6 +592,7 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
         boolean forced = slot.forced();
         Instant submittedAt = slot.submittedAt();
         BriefingEvaluationResult result;
+        SunsetEvaluation scored = eval;
         if (eval.rating() == null) {
             // Sky not forecast: Claude omitted the rating. The combiner never runs, so there is
             // no genuine component score to record — no forecast_score dual-write here (Pass 2).
@@ -598,18 +604,19 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
                     eval.fierySkyPotential(), eval.goldenHourPotential(), SKY_NOT_FORECAST_SUMMARY,
                     null, null, null);
         } else {
+            scored = weakScoresCap.apply(location, date, targetType, eval);
             Set<TideType> tideTypes = location.getTideType();
             TideContext tide = (tideTypes != null && !tideTypes.isEmpty())
                     ? forecastDataAugmentor.deriveTideContext(location, date, targetType)
                             .orElse(null)
                     : null;
             RatingCombiner.CombinedRating combined =
-                    ratingCombiner.combine(location, new VisitorContext(eval, tide));
+                    ratingCombiner.combine(location, new VisitorContext(scored, tide));
             Integer safeRating = RatingValidator.validateRating(
                     combined.rating(), regionName, date, targetType, location.getName(), modelName);
 
             dualWriteForecastScore(
-                    location, date, targetType, eval, combined, pipelineRunId, submittedAt);
+                    location, date, targetType, scored, combined, pipelineRunId, submittedAt);
 
             // The sky visitor's own component, alongside the combined rating: what the map tab's
             // tide-fit block needs to say "wrong water, not wrong light" beside a tide-dimmed star
@@ -632,8 +639,8 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
 
             result = new BriefingEvaluationResult(
                     location.getName(), safeRating,
-                    eval.fierySkyPotential(), eval.goldenHourPotential(), eval.summary(),
-                    null, null, eval.headline(), null, skyRating);
+                    scored.fierySkyPotential(), scored.goldenHourPotential(), scored.summary(),
+                    null, null, scored.headline(), null, skyRating);
         }
         // The ONE place a result is ever stamped forced — see BriefingEvaluationResult#forced's
         // javadoc. `withForced` itself is a no-op on a null rating (the substituted
@@ -644,7 +651,9 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
             result = result.withForced(true);
         }
         if (evalRowId != null) {
-            scoreEvaluationRow(evalRowId, location, eval, result, resolvedModel);
+            // Claude's own star, kept only when the cap changed it.
+            Integer uncappedSkyRating = scored == eval ? null : eval.rating();
+            scoreEvaluationRow(evalRowId, location, scored, result, resolvedModel, uncappedSkyRating);
         }
         return result;
     }
@@ -677,9 +686,11 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
      *                      fields {@link BriefingEvaluationResult} does not carry
      * @param result        the validated result also being written to {@code cached_evaluation}
      * @param resolvedModel the model that produced the response
+     * @param uncappedSkyRating Claude's sky star when {@link WeakScoresCap} cut it, otherwise null;
+     *                      written every time, so a re-processed result leaves nothing stale
      */
     private void scoreEvaluationRow(Long evalRowId, LocationEntity location, SunsetEvaluation eval,
-            BriefingEvaluationResult result, EvaluationModel resolvedModel) {
+            BriefingEvaluationResult result, EvaluationModel resolvedModel, Integer uncappedSkyRating) {
         Optional<ForecastEvaluationEntity> row = forecastEvaluationRepository.findById(evalRowId);
         if (row.isEmpty()) {
             LOG.warn("R5: PENDING forecast_evaluation row {} not found at result time — "
@@ -689,6 +700,7 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
         ForecastEvaluationEntity entity = row.get();
         entity.setRating(result.rating());
         entity.setSkyRating(result.skyRating());
+        entity.setSkyRatingUncapped(uncappedSkyRating);
         entity.setFierySkyPotential(result.fierySkyPotential());
         entity.setGoldenHourPotential(result.goldenHourPotential());
         entity.setSummary(result.summary());

@@ -28,6 +28,7 @@ import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.entity.BatchState;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
+import com.gregochr.goldenhour.repository.SlotAtmosphereRepository;
 import com.gregochr.goldenhour.service.BriefingEvaluationService;
 import com.gregochr.goldenhour.service.ForecastDataAugmentor;
 import com.gregochr.goldenhour.service.JobRunService;
@@ -107,6 +108,10 @@ class ForecastResultHandlerTest {
     private ForecastEvaluationRepository forecastEvaluationRepository;
     @Mock
     private SupersedingDispositionService supersedingDispositionService;
+    @Mock
+    private SlotAtmosphereRepository slotAtmosphereRepository;
+
+    private final WeakScoresCapProperties weakScoresCapProperties = new WeakScoresCapProperties();
 
     private ForecastResultHandler handler;
 
@@ -120,7 +125,8 @@ class ForecastResultHandlerTest {
                         new WoodlandVisitor())),
                 forecastDataAugmentor, forecastScoreWriter, parser,
                 forecastEvaluationRepository, supersedingDispositionService, CLOCK,
-                new AppBuild(BUILD));
+                new AppBuild(BUILD),
+                new WeakScoresCap(weakScoresCapProperties, slotAtmosphereRepository));
     }
 
     @Test
@@ -1150,6 +1156,124 @@ class ForecastResultHandlerTest {
                         99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
 
         assertThat(result).isPresent();
+    }
+
+    // ── Weak-scores cap ──────────────────────────────────────────────────────
+
+    /** A 4/45/50 batch response for {@code location}, scored against pending row 900 when it exists. */
+    private BriefingEvaluationResult scoreWeak(LocationEntity location, int rating,
+            ForecastEvaluationEntity pendingRow) {
+        ForecastIdentity identity = new ForecastIdentity(location.getId(), DATE, SUNRISE, 900L);
+        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
+                "fc-weak", "weak", new TokenUsage(500, 200, 0, 1000), EvaluationModel.HAIKU);
+        when(parser.parseEvaluationWithMetadata("weak", objectMapper))
+                .thenReturn(new SunsetEvaluationParser.ParseResult(
+                        new SunsetEvaluation(rating, 45, 50, "sky summary", null, null,
+                                "Fire over the fells", null), false));
+        when(forecastEvaluationRepository.findById(900L)).thenReturn(Optional.ofNullable(pendingRow));
+        return handler.parseBatchResponse(location, identity, outcome,
+                ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED))
+                .orElseThrow().result();
+    }
+
+    private static ForecastEvaluationEntity pendingRow() {
+        return ForecastEvaluationEntity.builder()
+                .id(900L)
+                .forecastRunAt(LocalDateTime.of(2026, 4, 16, 3, 0))
+                .batchState(BatchState.PENDING)
+                .skyRatingUncapped(5)
+                .build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<ComponentScore> writtenComponents(SunsetEvaluation expected) {
+        ArgumentCaptor<List<ComponentScore>> components = ArgumentCaptor.forClass(List.class);
+        verify(forecastScoreWriter).write(any(), eq(DATE), eq(SUNRISE), eq(expected), components.capture(), any());
+        return components.getValue();
+    }
+
+    @Test
+    @DisplayName("cap: an inland 4 star sky with both scores Weak is 3 in the cache, the row and forecast_score, "
+            + "with no headline and Claude's 4 kept on the row")
+    void weakScoresCap_inland_allSinksCapped() {
+        ForecastEvaluationEntity row = pendingRow();
+
+        BriefingEvaluationResult result = scoreWeak(
+                locationWithRegion(42L, "Castlerigg", "Lake District"), 4, row);
+
+        assertThat(result.rating()).isEqualTo(3);
+        assertThat(result.skyRating()).isEqualTo(3);
+        assertThat(result.headline()).isNull();
+        assertThat(result.summary()).isEqualTo("sky summary");
+        assertThat(row.getRating()).isEqualTo(3);
+        assertThat(row.getSkyRating()).isEqualTo(3);
+        assertThat(row.getHeadline()).isNull();
+        assertThat(row.getSkyRatingUncapped()).isEqualTo(4);
+        assertThat(writtenComponents(new SunsetEvaluation(3, 45, 50, "sky summary")))
+                .extracting(ComponentScore::type, ComponentScore::score)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(ForecastType.SKY, 3));
+    }
+
+    @Test
+    @DisplayName("cap: a spring tide cannot lift a capped coastal sky back to Worth it")
+    void weakScoresCap_coastalSpringTide_stays3() {
+        LocationEntity location = coastalLocation(50L, "Berwick", "Northumberland");
+        when(forecastDataAugmentor.deriveTideContext(location, DATE, SUNRISE))
+                .thenReturn(Optional.of(tideContext(true, true, LunarTideType.SPRING_TIDE)));
+
+        BriefingEvaluationResult result = scoreWeak(location, 4, pendingRow());
+
+        assertThat(result.rating()).isEqualTo(3);
+        assertThat(result.skyRating()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("cap: an uncapped result clears a stale sky_rating_uncapped and keeps its headline")
+    void weakScoresCap_notCapped_clearsUncapped() {
+        ForecastEvaluationEntity row = pendingRow();
+
+        BriefingEvaluationResult result = scoreWeak(
+                locationWithRegion(42L, "Castlerigg", "Lake District"), 3, row);
+
+        assertThat(result.rating()).isEqualTo(3);
+        assertThat(result.headline()).isEqualTo("Fire over the fells");
+        assertThat(row.getSkyRatingUncapped()).isNull();
+    }
+
+    @Test
+    @DisplayName("cap: a result with no evaluation row is still capped")
+    void weakScoresCap_noEvaluationRow_stillCaps() {
+        BriefingEvaluationResult result = scoreWeak(
+                locationWithRegion(42L, "Castlerigg", "Lake District"), 5, null);
+
+        assertThat(result.rating()).isEqualTo(3);
+        verify(forecastEvaluationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("cap: switched off, Claude's star, headline and null uncapped are kept")
+    void weakScoresCap_switchedOff_changesNothing() {
+        weakScoresCapProperties.setEnabled(false);
+        ForecastEvaluationEntity row = pendingRow();
+
+        BriefingEvaluationResult result = scoreWeak(
+                locationWithRegion(42L, "Castlerigg", "Lake District"), 4, row);
+
+        assertThat(result.rating()).isEqualTo(4);
+        assertThat(result.headline()).isEqualTo("Fire over the fells");
+        assertThat(row.getRating()).isEqualTo(4);
+        assertThat(row.getSkyRatingUncapped()).isNull();
+        verifyNoInteractions(slotAtmosphereRepository);
+    }
+
+    @Test
+    @DisplayName("cap: an out-of-range raw rating is still rejected, never turned into 3")
+    void weakScoresCap_outOfRangeRating_stillRejected() {
+        BriefingEvaluationResult result = scoreWeak(
+                locationWithRegion(42L, "Castlerigg", "Lake District"), 7, null);
+
+        assertThat(result.rating()).isNull();
+        verifyNoInteractions(slotAtmosphereRepository);
     }
 
     // ── v2.13.2: sky-tide decomposition ──────────────────────────────────────

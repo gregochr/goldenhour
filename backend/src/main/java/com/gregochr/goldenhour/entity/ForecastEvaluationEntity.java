@@ -179,6 +179,13 @@ public class ForecastEvaluationEntity {
     @Column(name = "sky_rating")
     private Integer skyRating;
 
+    /**
+     * Claude's sky rating (4 or 5) when {@code WeakScoresCap} cut it to 3, otherwise null (V252). Never
+     * served: it exists so a capped 3 can be told from a real one and the cap measured.
+     */
+    @Column(name = "sky_rating_uncapped")
+    private Integer skyRatingUncapped;
+
     /** Dramatic colour potential score (0–100). Requires clouds to catch and reflect light. */
     @Column(name = "fiery_sky_potential")
     private Integer fierySkyPotential;

@@ -473,6 +473,25 @@ class BriefingEvaluationServiceTest {
         }
 
         @Test
+        @DisplayName("OPEN_FELL: a sky capped to 3 for two Weak scores still reads 4 beside a 5 star "
+                + "bluebell, as intended: the flowers earned it")
+        void openFell_cappedSkyAndStrongBluebell_readsFour() {
+            service.writeFromBatch(cacheKey, List.of(
+                    new BriefingEvaluationResult("Rannerdale", 3, 45, 50, "Thick canvas, muted colour")));
+
+            service.mergeBluebellFromBatch(cacheKey, List.of(
+                    new BriefingEvaluationResult("Rannerdale", 5, null, null, "Flowers at their best", null,
+                            null, "Bluebells in the light")),
+                    Map.of("Rannerdale", BluebellExposure.OPEN_FELL));
+
+            BriefingEvaluationResult merged =
+                    service.getCachedScores(REGION, DATE, TargetType.SUNSET).get("Rannerdale");
+            assertThat(merged.rating()).isEqualTo(4);
+            assertThat(merged.fierySkyPotential()).isEqualTo(45);
+            assertThat(merged.goldenHourPotential()).isEqualTo(50);
+        }
+
+        @Test
         @DisplayName("WOODLAND: no prior sky entry → the bluebell result stands alone")
         void woodland_standsAlone() {
             service.mergeBluebellFromBatch(cacheKey, List.of(

@@ -256,6 +256,11 @@ photocast:
   #                                 # 400 INVALID (the POST /api/ask body cap follows it: 8 KiB + 10 KiB each)
   #     log:
   #       retention-days: 90        # ask_log rows kept, 1-3650
+  # Weak-scores cap (docs/engineering/weak-scores-cap-plan.md). A 4 or 5 star sky whose Red Sky and
+  # Golden Hour scores are both under 55 is rated 3, except an inversion or a mist sunrise. ON BY DEFAULT:
+  # production needs no config. Rollback is `enabled: false` + a restart; it affects new results only.
+  #   weak-scores-cap:
+  #     enabled: true
   # Neighbour guard (docs/engineering/neighbour-guard-plan.md §4). A sky rating far above SEVERAL nearby
   # places that see the same sky is far more likely model noise than a real local difference, so the
   # guard marks such a slot and no surface NAMES it as the single best place (the Plan window pick,

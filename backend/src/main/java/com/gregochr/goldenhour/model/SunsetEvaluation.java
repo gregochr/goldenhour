@@ -66,4 +66,15 @@ public record SunsetEvaluation(
         return new SunsetEvaluation(newRating, fierySkyPotential, goldenHourPotential, summary,
                 inversionScore, inversionPotential, headline, mistPotential);
     }
+
+    /**
+     * Returns a copy of this evaluation with the headline replaced.
+     *
+     * @param newHeadline the headline to set (may be null)
+     * @return a new evaluation identical to this one but with {@code headline == newHeadline}
+     */
+    public SunsetEvaluation withHeadline(String newHeadline) {
+        return new SunsetEvaluation(rating, fierySkyPotential, goldenHourPotential, summary,
+                inversionScore, inversionPotential, newHeadline, mistPotential);
+    }
 }

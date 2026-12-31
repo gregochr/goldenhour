@@ -409,7 +409,10 @@ class CachePayloadGoldenMasterTest {
                 new RatingCombiner(List.of(new SkyVisitor(), new TideVisitor())),
                 forecastDataAugmentor, forecastScoreWriter, parser,
                 forecastEvaluationRepository, supersedingDispositionService,
-                java.time.Clock.systemUTC(), new AppBuild("v2.28.0"));
+                java.time.Clock.systemUTC(), new AppBuild("v2.28.0"),
+                new WeakScoresCap(new WeakScoresCapProperties(),
+                        org.mockito.Mockito.mock(
+                                com.gregochr.goldenhour.repository.SlotAtmosphereRepository.class)));
 
         String customId = "fc-" + location.getId() + "-2026-06-21-SUNSET" + (forced ? "-f" : "");
         String rawText = "{\"injected-by-stub\":true}";

@@ -1,6 +1,7 @@
 -- Measurement for docs/engineering/weak-scores-cap-plan.md, phase 0. Read-only apart from session temp tables.
 -- Run whole on production:  psql "$DATABASE_URL" -f weak-scores-cap.sql > weak-scores-cap.txt
 -- "Weak" is under 55 for both scores, the place card's own cut (frontend scoreWord).
+-- Reads Claude's own star (sky_rating_uncapped, V252, where the cap fired), so it still works after the cap.
 -- 30 days, because the skip records that retract a stale star are pruned after that.
 \set days 30
 
@@ -35,7 +36,7 @@ WITH newest AS (
     AND e.scored_at <= e.solar_event_time AT TIME ZONE 'UTC'
   ORDER BY e.location_id, e.target_date, e.target_type, e.forecast_run_at DESC, e.id DESC)
 SELECT n.id, n.location_id, n.place, n.region_id, n.target_date, n.target_type, n.evaluation_model AS model,
-       n.sky_rating, n.fiery_sky_potential AS fiery, n.golden_hour_potential AS golden,
+       COALESCE(n.sky_rating_uncapped, n.sky_rating) AS sky_rating, n.fiery_sky_potential AS fiery, n.golden_hour_potential AS golden,
        n.solar_low_cloud AS s_low, n.solar_mid_cloud AS s_mid, n.solar_trend_building AS building,
        n.upwind_current_low_cloud AS upwind_now, n.upwind_event_low_cloud AS upwind_event, n.headline, n.summary,
        (n.fiery_sky_potential < 55 AND n.golden_hour_potential < 55) AS both_weak,
