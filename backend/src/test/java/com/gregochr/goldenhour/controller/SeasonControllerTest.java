@@ -56,7 +56,8 @@ class SeasonControllerTest extends AbstractControllerTest {
 
     private static AdminSeasonDto row() {
         return new AdminSeasonDto("example-bloom", "Example Bloom", "flower", "Mid-August to mid-September",
-                "Began on 4 August this year", WINDOWS, "08-10", "09-15", LocalDate.of(2026, 8, 4), null, true, 3);
+                "Began on 4 August this year", WINDOWS, "08-10", "09-15", LocalDate.of(2026, 8, 4), null,
+                LocalDate.of(2026, 8, 4), null, true, 3);
     }
 
     @Test
@@ -87,7 +88,9 @@ class SeasonControllerTest extends AbstractControllerTest {
         mockMvc.perform(get("/api/admin/seasons"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[{" + PUBLIC_FIELDS + ",\"startDay\":\"08-10\",\"endDay\":\"09-15\","
-                        + "\"outOn\":\"2026-08-04\",\"overOn\":null,\"enabled\":true,\"placeCount\":3}]", true));
+                        + "\"outOn\":\"2026-08-04\",\"overOn\":null,"
+                        + "\"currentOutOn\":\"2026-08-04\","
+                        + "\"currentOverOn\":null,\"enabled\":true,\"placeCount\":3}]", true));
     }
 
     @Test

@@ -117,8 +117,10 @@ existing half-off data is left as is. The checks are check-then-write, not atomi
 ## Seasons (place-highlights-plan.md S2, S4)
 
 An "out" report belongs to the year whose usual first day is nearest it, "over" to the nearest usual last day, so one can
-cross New Year. More than 60 days from that day (`SeasonRules.MAX_REPORT_DAYS`) it is refused by `SeasonService` (400),
-and ignored if a row holds it anyway: move a season by changing its dates.
+cross New Year; a date inside the usual dates belongs to its own year. Outside them, more than 60 days from that day
+(`SeasonRules.MAX_REPORT_DAYS`) it is refused by `SeasonService` (400; on update only if that date or the usual dates
+changed), and ignored if a row holds it anyway: move a season by changing its dates. Operations reads which reports
+still count from the server (`currentOutOn`, `currentOverOn`).
 
 A season is a row (`season`), a place has it by a link (`location_season`), and `SeasonCalendar` is the one answer to
 "is it on?". It holds one in-memory snapshot, reloaded after a season, link, or location-switch write commits

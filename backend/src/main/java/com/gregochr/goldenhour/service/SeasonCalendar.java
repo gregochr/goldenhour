@@ -65,6 +65,15 @@ public class SeasonCalendar {
     }
 
     /**
+     * A season's reports that are still current.
+     *
+     * @param outOn  the "out" date, or null
+     * @param overOn the "over" date, or null
+     */
+    record CurrentReports(LocalDate outOn, LocalDate overOn) {
+    }
+
+    /**
      * Everything read at one moment.
      *
      * @param seasons      readable seasons, by start day then code
@@ -186,6 +195,18 @@ public class SeasonCalendar {
                 .orElseGet(() -> new SeasonDto(row.getCode(), row.getLabel(), row.getIcon(), "", null, List.of()));
     }
 
+    /**
+     * The reports Operations shows and offers to clear, by the same rule as the served wording.
+     *
+     * @param row the season
+     * @return the current dates, each null when there is none or the row's days cannot be read
+     */
+    CurrentReports currentReports(SeasonEntity row) {
+        return parse(row)
+                .map(s -> current(s, ForecastHorizon.today(clock)))
+                .orElseGet(() -> new CurrentReports(null, null));
+    }
+
     private static SeasonDto describe(Season season, LocalDate today) {
         SeasonEntity row = season.entity();
         List<SeasonWindow> windows = new ArrayList<>(3);
@@ -197,25 +218,33 @@ public class SeasonCalendar {
                 SeasonRules.when(season.start(), season.end()), reported(season, today), windows);
     }
 
-    /**
-     * The served report: from its day, until "over" is reached, for the rest of that calendar year and for as long
-     * as the window it opened lasts.
-     */
+    /** The served report in words: the current "out", from its day. */
     private static String reported(Season season, LocalDate today) {
+        LocalDate outOn = current(season, today).outOn();
+        return outOn == null || outOn.isAfter(today) ? null : SeasonRules.beganOn(outOn, today);
+    }
+
+    /**
+     * The reports that still say something. "Out" stands until "over" is reached for the same season, for the rest of
+     * its calendar year and for as long as the window it opened lasts; "over" stands for the rest of its calendar
+     * year. A date still to come counts; one too far from the usual dates never does.
+     */
+    private static CurrentReports current(Season season, LocalDate today) {
         LocalDate outOn = season.entity().getOutOn();
-        if (outOn == null || outOn.isAfter(today)) {
-            return null;
-        }
-        OptionalInt year = SeasonRules.reportYear(season.start(), outOn);
-        if (year.isEmpty()) {
-            return null;
-        }
         LocalDate overOn = season.entity().getOverOn();
-        boolean over = overOn != null && !overOn.isAfter(today)
-                && SeasonRules.reportYear(season.end(), overOn).equals(year);
-        boolean current = outOn.getYear() == today.getYear()
-                || window(season, year.getAsInt()).filter(w -> !w.end().isBefore(today)).isPresent();
-        return over || !current ? null : SeasonRules.beganOn(outOn, today);
+        OptionalInt outYear = year(season, season.start(), outOn);
+        OptionalInt overYear = year(season, season.end(), overOn);
+        boolean ended = overYear.isPresent() && !overOn.isAfter(today) && overYear.equals(outYear);
+        boolean out = outYear.isPresent() && !ended && (outOn.getYear() == today.getYear()
+                || window(season, outYear.getAsInt()).filter(w -> !w.end().isBefore(today)).isPresent());
+        boolean over = overYear.isPresent()
+                && (overOn.getYear() == today.getYear() || !overOn.isBefore(today));
+        return new CurrentReports(out ? outOn : null, over ? overOn : null);
+    }
+
+    private static OptionalInt year(Season season, MonthDay measured, LocalDate reported) {
+        return reported == null ? OptionalInt.empty()
+                : SeasonRules.reportYear(season.start(), season.end(), measured, reported);
     }
 
     private static Optional<SeasonWindow> window(Season season, int year) {

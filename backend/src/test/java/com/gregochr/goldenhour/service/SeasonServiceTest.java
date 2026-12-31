@@ -159,6 +159,29 @@ class SeasonServiceTest {
         assertThat(savedBy(() -> service.create(request)).getOverOn()).isEqualTo(LocalDate.of(2026, 11, 14));
     }
 
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+        "08-10,09-15,2026-03-01,null,false",
+        "08-10,09-15,2026-02-01,null,true",
+        "08-09,09-15,2026-03-01,null,true",
+        "08-10,09-16,2026-03-01,null,true",
+        "08-10,09-15,2026-03-01,2026-12-31,true",
+    })
+    @DisplayName("an untouched far report never blocks an edit; a changed one, or changed dates, is checked")
+    void storedFarReport(String start, String end, LocalDate out, LocalDate over, boolean refused) {
+        SeasonEntity season = stored();
+        season.setOutOn(LocalDate.of(2026, 3, 1));
+        when(seasons.findByCode("example-bloom")).thenReturn(Optional.of(season));
+        SeasonRequest request = new SeasonRequest("Example Bloom", "flower", start, end, out, over, true);
+        if (refused) {
+            assertThatThrownBy(() -> service.update("example-bloom", request))
+                    .hasMessageContaining("more than 60 days");
+        } else {
+            when(seasons.save(season)).thenReturn(season);
+            assertThat(service.update("example-bloom", request).enabled()).isTrue();
+        }
+    }
+
     @Test
     @DisplayName("a name already used is refused")
     void duplicateName() {

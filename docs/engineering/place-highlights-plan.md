@@ -56,7 +56,7 @@ CREATE TABLE season (
     icon       VARCHAR(20) NOT NULL,          -- a key from the shipped set
     start_day  CHAR(5)     NOT NULL,          -- MM-dd, usual dates
     end_day    CHAR(5)     NOT NULL,
-    out_on     DATE,                          -- a report; nearest usual start (out) or end (over), within 60 days
+    out_on     DATE,                          -- a report; inside the usual dates, else nearest start (out) or end (over) within 60 days
     over_on    DATE,
     enabled    BOOLEAN     NOT NULL DEFAULT TRUE,
     CHECK (start_day <= end_day)              -- no season crosses New Year until a real one does
@@ -72,8 +72,9 @@ ALTER TABLE locations ADD COLUMN known_for VARCHAR(200);  -- words only: "An old
 
 **Links drive behaviour; words never do.** `known_for` is shown on the card and read by nothing else.
 
-- **Reports** belong to the nearest usual start (out) or end (over). More than 60 days from it is refused on save (400, saying to
-  change the dates instead) and ignored if stored anyway.
+- **Reports** belong to the nearest usual start (out) or end (over). A date inside the usual dates belongs to its own year. Outside them, more than 60 days
+  from it is refused on save (400, saying to change the dates instead; on update only if it or the dates changed) and ignored
+  if stored anyway.
 - **`SeasonCalendar`**: `at(place, date)` and `window(season, year)`. It merges the usual dates with this year's report, in one place.
 - **Icons** are a small shipped set (flower, bell, sprig, leaf, berry). An unknown key draws the flower. Only new artwork needs a release.
 - **The client holds no season names.** It draws the served label, dates in words, and icon key.

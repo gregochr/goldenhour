@@ -119,22 +119,44 @@ class SeasonRulesTest {
 
     @ParameterizedTest
     @CsvSource({
-        "01-20,2026-12-28,2027",
-        "08-10,2026-08-04,2026",
-        "12-20,2027-01-03,2026",
-        "02-29,2027-12-31,2028",
-        "02-29,2028-02-29,2028",
+        "01-20,02-28,2026-12-28,2027",
+        "08-10,09-15,2026-08-04,2026",
+        "12-20,12-31,2027-01-03,2026",
+        "02-29,03-31,2027-12-31,2028",
+        "02-29,03-31,2028-02-29,2028",
     })
     @DisplayName("a report belongs to the year whose usual day is closest")
-    void reportYear(String usual, LocalDate reported, int year) {
-        assertThat(SeasonRules.reportYear(SeasonRules.parseDay(usual).orElseThrow(), reported)).hasValue(year);
+    void reportYear(String start, String end, LocalDate reported, int year) {
+        MonthDay first = SeasonRules.parseDay(start).orElseThrow();
+        assertThat(SeasonRules.reportYear(first, SeasonRules.parseDay(end).orElseThrow(), first, reported))
+                .hasValue(year);
     }
 
     @ParameterizedTest
     @CsvSource({"2026-06-11,true", "2026-06-10,false", "2026-10-09,true", "2026-10-10,false"})
     @DisplayName("a report 60 days from the usual day counts, and 61 does not")
     void reportLimit(LocalDate reported, boolean counts) {
-        assertThat(SeasonRules.reportYear(MonthDay.of(8, 10), reported).isPresent()).isEqualTo(counts);
+        assertThat(SeasonRules.reportYear(START, START, START, reported).isPresent()).isEqualTo(counts);
+    }
+
+    @Test
+    @DisplayName("a date inside the usual dates always counts, however far from the day measured from")
+    void insideTheSeasonAlwaysCounts() {
+        MonthDay start = MonthDay.of(6, 1);
+        MonthDay end = MonthDay.of(8, 31);
+
+        assertThat(SeasonRules.window(start, end, null, LocalDate.of(2026, 6, 10), 2026))
+                .contains(dates("2026-06-01", "2026-06-09"));
+        assertThat(SeasonRules.window(start, end, LocalDate.of(2026, 8, 20), null, 2026))
+                .contains(out("2026-08-20", "2026-08-31"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2026-04-02,06-01,true", "2026-04-01,06-01,false", "2026-10-30,08-31,true", "2026-10-31,08-31,false"})
+    @DisplayName("outside the usual dates, 60 days from the day measured from counts and 61 does not")
+    void outsideTheSeasonIsLimited(LocalDate reported, String measured, boolean counts) {
+        assertThat(SeasonRules.reportYear(MonthDay.of(6, 1), MonthDay.of(8, 31),
+                SeasonRules.parseDay(measured).orElseThrow(), reported).isPresent()).isEqualTo(counts);
     }
 
     @Test

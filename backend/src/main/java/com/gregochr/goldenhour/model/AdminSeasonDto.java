@@ -16,10 +16,12 @@ import java.util.List;
  * @param endDay     usual last day, {@code MM-dd}
  * @param outOn      the day it was reported out, or null
  * @param overOn     the day it was reported over, or null
+ * @param currentOutOn  {@code outOn} while it still counts, or null
+ * @param currentOverOn {@code overOn} while it still counts, or null
  * @param enabled    whether it is served
  * @param placeCount how many places have it, switched-off places included
  */
 public record AdminSeasonDto(String code, String label, String icon, String when, String reported,
         List<SeasonWindow> windows, String startDay, String endDay, LocalDate outOn, LocalDate overOn,
-        boolean enabled, long placeCount) {
+        LocalDate currentOutOn, LocalDate currentOverOn, boolean enabled, long placeCount) {
 }

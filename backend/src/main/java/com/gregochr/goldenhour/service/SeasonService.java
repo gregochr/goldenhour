@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -78,7 +79,7 @@ public class SeasonService {
     @Transactional
     public AdminSeasonDto create(SeasonRequest request) {
         SeasonEntity season = new SeasonEntity();
-        String label = requireValid(request);
+        String label = requireValid(request, null);
         requireFreeLabel(label);
         season.setCode(codeFor(label));
         apply(season, request, label);
@@ -100,7 +101,7 @@ public class SeasonService {
     @Transactional
     public AdminSeasonDto update(String code, SeasonRequest request) {
         SeasonEntity season = find(code);
-        String label = requireValid(request);
+        String label = requireValid(request, season);
         if (!label.equalsIgnoreCase(season.getLabel())) {
             requireFreeLabel(label);
         }
@@ -136,7 +137,7 @@ public class SeasonService {
                 .orElseThrow(() -> new NoSuchElementException("No season '" + code + "'"));
     }
 
-    private static String requireValid(SeasonRequest request) {
+    private static String requireValid(SeasonRequest request, SeasonEntity stored) {
         String label = request.label() == null ? "" : request.label().strip();
         if (label.isEmpty() || label.length() > MAX_LABEL) {
             throw new IllegalArgumentException("The name must be 1 to " + MAX_LABEL + " characters");
@@ -152,28 +153,36 @@ public class SeasonService {
             throw new IllegalArgumentException("The first day must not be after the last: a season cannot cross "
                     + "New Year");
         }
-        requireUsableReport(request, start, end);
+        requireUsableReport(request, stored, start, end);
         return label;
     }
 
-    private static void requireUsableReport(SeasonRequest request, MonthDay start, MonthDay end) {
-        OptionalInt outYear = reportYear(request.outOn(), start, "out", "first");
-        OptionalInt overYear = reportYear(request.overOn(), end, "over", "last");
-        if (outYear.isPresent() && outYear.equals(overYear) && request.overOn().isBefore(request.outOn())) {
+    /**
+     * Refuses a report this request puts, or leaves, somewhere new. One already stored and untouched, with the usual
+     * dates unchanged, never blocks another edit: {@link SeasonRules} ignores it if it is wrong.
+     */
+    private static void requireUsableReport(SeasonRequest request, SeasonEntity stored, MonthDay start,
+            MonthDay end) {
+        boolean moved = stored == null || !request.startDay().equals(stored.getStartDay())
+                || !request.endDay().equals(stored.getEndDay());
+        boolean out = moved || !Objects.equals(request.outOn(), stored.getOutOn());
+        boolean over = moved || !Objects.equals(request.overOn(), stored.getOverOn());
+        OptionalInt outYear = reportYear(start, end, start, request.outOn());
+        OptionalInt overYear = reportYear(start, end, end, request.overOn());
+        if (out && request.outOn() != null && outYear.isEmpty()) {
+            throw new IllegalArgumentException(tooFar("out", "first"));
+        }
+        if (over && request.overOn() != null && overYear.isEmpty()) {
+            throw new IllegalArgumentException(tooFar("over", "last"));
+        }
+        if ((out || over) && outYear.isPresent() && outYear.equals(overYear)
+                && request.overOn().isBefore(request.outOn())) {
             throw new IllegalArgumentException("It cannot be over before it was out");
         }
     }
 
-    /** The season a report belongs to, empty when there is none; a report too far from its usual day is refused. */
-    private static OptionalInt reportYear(LocalDate reported, MonthDay usual, String report, String day) {
-        if (reported == null) {
-            return OptionalInt.empty();
-        }
-        OptionalInt year = SeasonRules.reportYear(usual, reported);
-        if (year.isEmpty()) {
-            throw new IllegalArgumentException(tooFar(report, day));
-        }
-        return year;
+    private static OptionalInt reportYear(MonthDay start, MonthDay end, MonthDay measured, LocalDate reported) {
+        return reported == null ? OptionalInt.empty() : SeasonRules.reportYear(start, end, measured, reported);
     }
 
     private static String tooFar(String report, String day) {
@@ -229,8 +238,10 @@ public class SeasonService {
 
     private AdminSeasonDto toAdmin(SeasonEntity row) {
         SeasonDto served = calendar.describe(row);
+        SeasonCalendar.CurrentReports current = calendar.currentReports(row);
         return new AdminSeasonDto(served.code(), served.label(), served.icon(), served.when(), served.reported(),
-                served.windows(), row.getStartDay(), row.getEndDay(), row.getOutOn(), row.getOverOn(),
+                served.windows(), row.getStartDay(), row.getEndDay(), row.getOutOn(), row.getOverOn(), current.outOn(),
+                current.overOn(),
                 row.isEnabled(), linkRepository.countBySeason(row.getId()));
     }
 }

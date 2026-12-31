@@ -344,4 +344,30 @@ class SeasonCalendarTest {
         assertThat(calendar.at(7L, LocalDate.of(2027, 1, 4))).hasSize(1);
         assertThat(calendar.at(7L, LocalDate.of(2027, 1, 5))).isEmpty();
     }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+        "2027-01-03T12:00:00Z,2026-12-28,null,2026-12-28,null",
+        "2027-01-03T12:00:00Z,2026-12-28,2027-01-02,null,2027-01-02",
+        "2027-01-03T12:00:00Z,2026-12-28,2027-02-10,2026-12-28,2027-02-10",
+        "2027-03-01T12:00:00Z,2026-12-28,null,null,null",
+        "2027-01-03T12:00:00Z,2026-03-01,2026-03-02,null,null",
+    })
+    @DisplayName("the current reports are what Operations shows: across New Year, over, to come, and too far")
+    void currentReports(Instant day, LocalDate outOn, LocalDate overOn, LocalDate currentOut, LocalDate currentOver) {
+        clock.now = day;
+        SeasonEntity early = season(1, "early", "01-20", "02-28");
+        early.setOutOn(outOn);
+        early.setOverOn(overOn);
+
+        assertThat(calendar.currentReports(early))
+                .isEqualTo(new SeasonCalendar.CurrentReports(currentOut, currentOver));
+    }
+
+    @Test
+    @DisplayName("an unreadable row has no current report")
+    void unreadableRowHasNoCurrentReport() {
+        assertThat(calendar.currentReports(season(1, "bad", "13-01", "13-02")))
+                .isEqualTo(new SeasonCalendar.CurrentReports(null, null));
+    }
 }
