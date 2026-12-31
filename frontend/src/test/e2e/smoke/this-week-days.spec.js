@@ -48,14 +48,15 @@ async function serveTopics(page) {
 
 const PICK_PLACE = 'Pick Elsewhere Bay';
 
-/** The week line and the best card name the same place and stars, never the pick's own place. */
+/** The week line and the best card name the same place, with no rating, never the pick's own place. */
 async function expectOneBestPlace(page) {
   const card = page.getByTestId('wf-heat-card').filter({ has: page.getByRole('button', { name: /^Best this week/ }) });
   const printed = (await card.getByTestId('wf-heat-best').innerText()).replaceAll('\u00a0', ' ');
-  const [, place, stars] = /(?:Best|Standout): (.+?) (\d)★/.exec(printed);
+  const [, place] = /(?:Best|Standout): (.+)/.exec(printed.trim());
   const line = page.getByTestId('this-week-best');
   await expect(line).toContainText(place);
-  await expect(line).toContainText(`${stars}★`);
+  await expect(line).not.toContainText('★');
+  expect(printed, 'no rating beside the place').not.toContain('★');
   await expect(line).not.toContainText(PICK_PLACE);
 }
 

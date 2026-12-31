@@ -244,7 +244,8 @@ The behaviour is in `screen-spec.md`; older passages here that print `N★` for 
   shadow (no size change); forced colours draw it as an outline (dashed, thin, thick) with Standout solid. In stars, on a
   past window, it stays on the score ramp.
 - **The floor** is 1, 3 or 4. `normaliseFloor` runs on every read, set and door of the stored `mapFilterMinStars`.
-- **Format at the map's edge.** `bestReachLine` and `planSearch` also serve This week and still speak stars;
+- **Format at the map's edge.** `bestReachLine` also serves This week's card, which names the place with no rating
+  (`placeOnly`, 2026-12-31);
   `utils/mapHeader.js` builds the header's own line from the served parts: the name, then the word in brackets where it
   adds to the verdict's ("best: Bamburgh (Standout)"). Where the line is tight the reach goes first and then the name is
   cut (`useDropWhenTight`); the confidence stays on screen at every width.

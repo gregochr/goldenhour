@@ -58,6 +58,9 @@ instead of leaving him to translate a score. The app already has the three words
 **Revisited (owner, 2026-12-28, after this round):** nights move to words too, so R12 is replaced by `night-words-plan.md`.
 R13 stands: "How was it?", past windows and the history graph keep their stars.
 
+**This week (owner, 2026-12-31):** a place is named there with no rating at all, neither stars nor a word
+(`this-week-answer-first-plan.md` §8, amended).
+
 ### Throughout
 - **R14.** Every word lives in one frontend file, with the sentences built from it beside it (`utils/verdictSentences.js`,
   apart so that the first load does not carry them), so "Worth it" can become "Go" in one edit.

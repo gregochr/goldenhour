@@ -172,7 +172,7 @@ const GUIDE_PHRASES = {
     `Bamburgh Castle is also rated ${WORTH_IT}.`,
     `your Mary's is rated ${MAYBE}`,
   ],
-  'further-ahead': [`best Crimdon Beach 4★ · tide on the light →`],
+  'further-ahead': [`best Crimdon Beach · tide on the light →`],
   planning: [
     `today's sunrise and sunset cards, both ${WORTH_IT}, the sunset ringed in amber as Best this week`,
     `only the ones marked ${WORTH_IT} or ${MAYBE}`,
@@ -202,10 +202,10 @@ const GUIDE_PHRASES = {
     `${WORTH_IT}, ${MAYBE} or ${STAND_DOWN}, or a short note`,
     `A ${STAND_DOWN} sunrise can be a clear one, so when a ${STAND_DOWN} card's places`,
     `never appears on a ${MAYBE} or ${WORTH_IT} card`,
-    'Best: Fri sunrise · Crimdon Beach 4★ ›',
+    'Best: Fri sunrise · Crimdon Beach ›',
     `Wed 25 · ${NOTHING_BETTER} ›`,
     `how many places are worth it in the region that looks best, such as ${ui(worthItCount(23, 38, true, 'Northumberland'))}`,
-    `(or ${ui(`${STANDOUT_WORD}: Bamburgh 5★`)})`,
+    `(or ${ui(`${STANDOUT_WORD}: Bamburgh`)})`,
   ],
 };
 

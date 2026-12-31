@@ -17,7 +17,7 @@ const WindowGlanceLanes = (props) => <Lanes columns={COLUMNS} {...props} />;
 afterEach(cleanup);
 
 const PLAN = {
-  event: 'sunset 15:40', best: { name: 'Bamburgh', rating: 4 }, tideOnLight: true, dow: 'Mon',
+  event: 'sunset 15:40', best: { name: 'Bamburgh' }, tideOnLight: true, dow: 'Mon',
 };
 
 const topic = (over = {}) => ({
@@ -42,9 +42,9 @@ const watchedLane = (over = {}) => ({
   tappable: false, ...over,
 });
 
-const NAME_DESKTOP = 'Aurora Kp 5 Mon sunset 15:40, best Bamburgh 4 stars, tide on the light, peak Monday, on Monday, '
+const NAME_DESKTOP = 'Aurora Kp 5 Mon sunset 15:40, best Bamburgh, tide on the light, peak Monday, on Monday, '
   + 'Sunday to Monday, began earlier, watching, opens the Map that evening';
-const NAME_PHONE = 'Aurora Kp 5 sunset 15:40, best Bamburgh 4 stars, tide on the light, peak Monday, on Monday, '
+const NAME_PHONE = 'Aurora Kp 5 sunset 15:40, best Bamburgh, tide on the light, peak Monday, on Monday, '
   + 'Monday, continues from Sunday, watching, opens the Map that evening';
 
 describe('a topic lane on the desktop', () => {
@@ -79,13 +79,13 @@ describe('a topic lane on the desktop', () => {
     render(<WindowGlanceLanes lanes={[topic()]} onTap={() => {}} />);
     expect(screen.getByText('Peak')).toHaveClass('wf-lane-peak');
     expect(screen.getByText('Kp 5')).toHaveClass('wf-lane-val');
-    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^Mon sunset 15:40, best Bamburgh 4★4 stars, tide on the light ›$/);
+    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^Mon sunset 15:40, best Bamburgh, tide on the light ›$/);
   });
 
   it('names no day in the plan clause for a one-day lane', () => {
     render(<WindowGlanceLanes lanes={[topic({ dates: ['2026-12-06'], detailDate: '2026-12-06', peak: '2026-12-06', startsBefore: false })]} onTap={() => {}} />);
     expect(screen.getByRole('button', {
-      name: 'Aurora Kp 5 sunset 15:40, best Bamburgh 4 stars, tide on the light, peak Sunday, Sunday, watching, '
+      name: 'Aurora Kp 5 sunset 15:40, best Bamburgh, tide on the light, peak Sunday, Sunday, watching, '
         + 'opens the Map that evening',
     })).toBeInTheDocument();
     expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^sunset 15:40, /);
@@ -200,7 +200,7 @@ describe('a topic lane with no route or a different route', () => {
       />,
     );
     expect(screen.getByRole('button', {
-      name: 'Aurora Kp 5 Mon sunset 15:40, best Bamburgh 4 stars, tide on the light, peak Monday, on Monday, '
+      name: 'Aurora Kp 5 Mon sunset 15:40, best Bamburgh, tide on the light, peak Monday, on Monday, '
         + 'Sunday to Monday, began earlier, watching, opens the map on Tuesday sunset at Bamburgh',
     })).toBeInTheDocument();
   });
@@ -214,7 +214,7 @@ describe('a topic lane with no route or a different route', () => {
       />,
     );
     expect(screen.getByRole('button', {
-      name: 'Aurora Kp 5 Mon sunset 15:40, best Bamburgh 4 stars, tide on the light, on Monday, '
+      name: 'Aurora Kp 5 Mon sunset 15:40, best Bamburgh, tide on the light, on Monday, '
         + 'Sunday to Monday, began earlier, watching, opens that window on the map',
     })).toBeInTheDocument();
   });

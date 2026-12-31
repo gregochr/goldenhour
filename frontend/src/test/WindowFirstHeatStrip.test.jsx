@@ -18,6 +18,10 @@ import { stubHeightsByClass } from './stubHeightsByClass.js';
 import { readAppCss } from './appCss.js';
 import { VERDICT_WORDS } from '../utils/verdictWords.js';
 import { spokenPlaceLine } from './spokenPlaceLine.js';
+import ThisWeekBar from '../components/shell/ThisWeekBar.jsx';
+import YourPlacesRow from '../components/YourPlacesRow.jsx';
+import { weekBestOf } from '../utils/weekBest.js';
+import { buildScoreIndex } from '../utils/locationSheet.js';
 
 /**
  * The Plan pane's heat strip — six solar-window thumbnails, replacing the day rail (plan D1, §1.1).
@@ -62,6 +66,8 @@ vi.mock('../utils/heatThumbPaint.js', async (importOriginal) => {
 // convention, the `WindowRowFieldMap.test.jsx` precedent) so a test can flip it mid-run with
 // `rerender`, which a per-file matchMedia stub cannot do without flipping every other test in this
 // large file too (matrix-axis plan §6.4).
+vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
+vi.mock('../api/areasApi.js', () => ({ fetchAreaOutlook: vi.fn(() => Promise.resolve([])), fetchAreaDirectory: vi.fn() }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false) }));
 
 const TODAY = '2026-08-04';
@@ -421,7 +427,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, Northumberland & Tyneside, 40 min, leave 20:11',
     })).toBeInTheDocument();
   });
 
@@ -440,7 +446,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     ];
     await renderStrip({ cards: [ratedCard({ pool })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, Northumberland & Tyneside',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, Northumberland & Tyneside',
     })).toBeInTheDocument();
   });
 
@@ -458,7 +464,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, Northumberland & Tyneside, 40 min, leave 20:11',
     })).toBeInTheDocument();
   });
 
@@ -628,11 +634,11 @@ describe('WindowFirstHeatStrip — what a card says', () => {
  * on, the label's four tiers and its silences, the counts, and the sentence.
  */
 describe('WindowFirstHeatStrip — the best you could actually reach', () => {
-  it('names the pool head and prints no rating chip: the rating is the map\'s, and the name says its word', async () => {
+  it('names the pool head and prints no rating chip: the rating is the map\'s, and the name says no rating', async () => {
     await renderStrip({ cards: [ratedCard()] });
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh Beach');
     expect(screen.queryByTestId('wf-heat-best-rating')).toBeNull();
-    expect(screen.getByRole('button', { name: /best place Bamburgh Beach, 4 stars/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /best place Bamburgh Beach/ })).toBeInTheDocument();
   });
 
   it('carries region, drive and leave-by in the title, and only the parts it has', async () => {
@@ -694,7 +700,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
         'Northumberland & Tyneside, 40 min, leave 20:11, high water — the water it wants',
       );
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11, high water, right here',
       })).toBeInTheDocument();
     });
@@ -711,7 +717,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       expect(glyph).toHaveAttribute('data-wide', 'true');
       expect(glyph.querySelector('path[data-letter]')).toHaveAttribute('data-letter', 'M');
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11, mid tide, right here',
       })).toBeInTheDocument();
     });
@@ -738,7 +744,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       expect(screen.getByTestId('wf-heat-best'))
         .toHaveAttribute('title', 'Northumberland & Tyneside, 40 min, leave 20:11');
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11',
       })).toBeInTheDocument();
     });
@@ -918,7 +924,7 @@ describe('WindowFirstHeatStrip — topics on the card', () => {
         hotTopics: [LUNAR_ECLIPSE_TOPIC],
       });
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11, Lunar eclipse at 05:13',
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, Northumberland & Tyneside, 40 min, leave 20:11, Lunar eclipse at 05:13',
       })).toBeInTheDocument();
     });
   });
@@ -4350,6 +4356,35 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
 
   afterEach(() => { useIsMobile.mockReturnValue(false); });
 
+  it('This week prints no rating beside a place: top line, cards, watched lane and Your places hold no star', async () => {
+    const cards = CARDS.map((c, i) => (i === 1 ? { ...c, pickKind: 'best', pickRegion: 'North East' } : c));
+    await watching(['spring-tide:2026-08-04'], {
+      cards,
+      onOpenWatched: vi.fn(),
+      wrap: (node) => withFavourites(
+        <>
+          <ThisWeekBar isMobile={false} weekBest={weekBestOf(cards, null, TODAY)} openWeekBest={() => {}}
+            openFurtherAhead={() => {}} watchingCount={1} />
+          <YourPlacesRow spots={[{ id: 7, name: 'Crimdon Beach' }]}
+            windows={[{ key: `${D5}:SUNRISE`, date: D5, targetType: 'SUNRISE', label: 'Wed sunrise' }]}
+            scoreIndex={buildScoreIndex([{
+              locationId: 7, locationName: 'Crimdon Beach', date: D5, targetType: 'SUNRISE', rating: 4,
+            }])}
+            reachById={new Map()} allowedLocationIds={null} onOpenWindow={() => {}} onOpenPlace={() => {}}
+            onOpenArea={() => {}} />
+          {node}
+        </>,
+        { places: [7], dates: ['spring-tide:2026-08-04'] },
+      ),
+    });
+    expect(screen.getByTestId('this-week-best')).toHaveTextContent('Crimdon Beach');
+    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent('best Crimdon Beach');
+    expect(screen.getByTestId('your-places-chip')).toHaveTextContent('Crimdon Beach');
+    const attributes = [...document.querySelectorAll('[aria-label], [title]')]
+      .map((el) => `${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('title') ?? ''}`);
+    expect([document.body.textContent, ...attributes].join(' ')).not.toMatch(/★|\bstars?\b/i);
+  });
+
   it('with no topic lane carrying the entry, adds a watched lane of its own: mark, name and metric over the plan', async () => {
     const onLaneEntryIds = vi.fn();
     await watching(['spring-tide:2026-08-04'], { onLaneEntryIds, onOpenWatched: vi.fn() });
@@ -4358,8 +4393,8 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(lane).toHaveTextContent('Spring tide, 4.6 m');
     expect(within(lane).getByTestId('wf-watched-plan').textContent.replace(/\s+/g, ' '))
-      .toBe('sunrise 05:20, best Crimdon Beach 4★4 stars, tide on the light ›');
-    expect(lane).toHaveAccessibleName(/^Spring tide, 4.6 m sunrise 05:20, best Crimdon Beach 4 stars, tide on the light, watching, Wednesday, opens that window on the map$/);
+      .toBe('sunrise 05:20, best Crimdon Beach, tide on the light ›');
+    expect(lane).toHaveAccessibleName(/^Spring tide, 4.6 m sunrise 05:20, best Crimdon Beach, tide on the light, watching, Wednesday, opens that window on the map$/);
     // The entry is reported, so Further ahead and Watching do not list it a second time.
     expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
@@ -4406,7 +4441,7 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane).toHaveAttribute('data-watched', 'true');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(within(lane).getByTestId('wf-watched-plan').textContent.replace(/\s+/g, ' '))
-      .toBe('Wed sunrise 05:20, best Crimdon Beach 4★4 stars, tide on the light ›');
+      .toBe('Wed sunrise 05:20, best Crimdon Beach, tide on the light ›');
     expect(lane).toHaveAccessibleName(/, watching/);
     expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     // Its own route is unchanged: it still opens its own window.

@@ -139,6 +139,12 @@ the brief's own wording for this section.
 
 ## 8. Stars for places, words for areas; one best place
 
+**Amended 2026-12-31 (owner): no stars on This week.** No rating is printed beside a place, so a place's word can never
+contradict its card's verdict. The card reads `Best: Hasty Bank` or `Standout: Bamburgh` (behind its mark), the line
+`Best: tomorrow sunset · Hasty Bank ›` (phone: `Hasty Bank · tomorrow sunset ›`), a watched lane `best Craster Rocks`;
+spoken "best place Hasty Bank". Your places keeps its words. Read the stars below as history; the rest of this section and
+§9 stand.
+
 - The card's place line: "Best: Hasty Bank 4★"; a Standout: "Standout: Bamburgh 5★"; spoken "best place Hasty Bank, 4 stars". The
   muted, ruled-out, "Nearest:" and withheld lines are unchanged. A watched lane's plan also names its place in stars (P2).
   It is a card-only option of `bestReachLine`, passed by `heatStripModel`: the map keeps its words, spoken and shown (`mapHeader.js`).
@@ -186,7 +192,7 @@ captures still wanted are listed in `landing-screenshots-to-replace.md`.
 
 
 1. The map's topic pills: one per family too? It changes the pressed pill.
-2. Your places in words while the card's place is in stars: as the brief has it, but the two now differ.
+2. Answered (2026-12-31): no stars on This week, so Your places keeps its words and the card names a place with no rating.
 3. A plain tap on the best card still selects the forecast's own pick (`screen-spec.md`, "bestBetArrival"), which can differ from the
    place the card and the top line now name. Should the card open on the place it names?
 4. The map's phone warning chip keeps its level word ("Yellow rain"), as the style guide asks; only the card marker changes.

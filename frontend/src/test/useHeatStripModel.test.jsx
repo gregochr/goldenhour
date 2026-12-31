@@ -187,7 +187,7 @@ describe('useHeatStripModel: the lanes', () => {
     const m = model();
     const mark = {
       date: D5,
-      plan: { dow: 'Tue', event: 'sunrise 21:11', best: { id: 7, name: 'Crimdon', rating: 4 }, tideOnLight: true },
+      plan: { dow: 'Tue', event: 'sunrise 21:11', best: { id: 7, name: 'Crimdon' }, tideOnLight: true },
       window: { date: D5, eventType: 'SUNRISE' },
       bestSpot: { id: 7, name: 'Crimdon' },
     };
@@ -252,7 +252,7 @@ describe('useHeatStripModel: each card\'s own facts', () => {
     expect(derived.get(`${D4}:SUNSET`)).toMatchObject({
       sky: { sky: 'CLEAR', count: 1, total: 1 }, clearLine: false, topics: [],
     });
-    expect(derived.get(`${D5}:SUNRISE`).best).toMatchObject({ rating: 4, value: 'Crimdon', stars: 4, spoken: 'best place Crimdon, 4 stars' });
+    expect(derived.get(`${D5}:SUNRISE`).best).toMatchObject({ rating: 4, value: 'Crimdon', named: true, spoken: 'best place Crimdon' });
     expect(derived.get(`${D5}:SUNRISE`).sky).toBeNull();
   });
 

@@ -245,7 +245,7 @@ function planFor(entry, watch, windows, hotTopics) {
  * @param {?Array<object>} args.hotTopics the served {@code briefing.hotTopics}
  * @param {string} args.todayStr the reader's UK today
  * @returns {Array<{key: string, entryId: string, date: string, kind: 'window'|'static', title: string,
- *   name: string, plan: ?{event: string, best: ?{id: number, name: string, rating: number}, tideOnLight: boolean},
+ *   name: string, plan: ?{event: string, best: ?{id: number, name: string}, tideOnLight: boolean},
  *   window: ?{date: string, eventType: string}, bestSpot: ?{id: number, name: string}}>}
  */
 export function buildWatchedLanes({ dates, entries, windows, hotTopics, todayStr }) {
@@ -273,7 +273,7 @@ export function buildWatchedLanes({ dates, entries, windows, hotTopics, todayStr
       plan: {
         dow: card.dow,
         event: card.time ? `${event} ${card.time}` : event,
-        best: best ? { id: best.locationId, name: best.locationName, rating: best.rating } : null,
+        best: best ? { id: best.locationId, name: best.locationName } : null,
         tideOnLight: plan.tideOnLight,
       },
       window: { date: card.date, eventType: card.targetType },

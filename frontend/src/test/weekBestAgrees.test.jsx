@@ -92,11 +92,13 @@ const line = () => screen.getByTestId('this-week-best').textContent.replace(/\s+
 const place = () => screen.getByTestId('wf-heat-best').textContent.replace(/\s+/g, ' ');
 
 describe('the This week line and its card name one place', () => {
-  it('both say Hasty Bank 4★', async () => {
+  it('both say Hasty Bank, with no rating', async () => {
     await renderBoth(card());
-    expect(line()).toContain('Best: tonight sunset · Hasty Bank 4★');
-    expect(place()).toContain('Best: Hasty Bank 4★');
-    expect(screen.getByTestId('wf-heat-card-button')).toHaveAccessibleName(/best place Hasty Bank, 4 stars/);
+    expect(line()).toContain('Best: tonight sunset · Hasty Bank');
+    expect(place()).toContain('Best: Hasty Bank');
+    expect(screen.getByTestId('wf-heat-card-button')).toHaveAccessibleName(/best place Hasty Bank/);
+    const shown = `${line()} ${place()} ${screen.getByTestId('wf-heat-card-button').textContent}`;
+    expect(shown).not.toMatch(/★|\bstars?\b/);
   });
 
   it('a Maybe best keeps its quiet "Best this week" and no amber ring', async () => {

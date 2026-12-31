@@ -10,7 +10,9 @@ attributes and alt text accurate, then tick it off here. When a home-page captur
 `this-week-phone` (also the home page's hero), `this-week-days`, `this-week-warning`, `quiet-days` and `your-places-row`
 were retaken from a local build with `capture.mjs`, with illustrative ratings and topics, and captioned "Example forecast."
 (`this-week-top` and `menu` are unchanged). New sizes: `this-week-phone` 860 x 1658 (a 430 px wide phone, so the week line reads whole), `this-week-days` 1600 x 2570,
-`quiet-days` 780 x 340, `your-places-row` 1600 x 102. Retake from production:
+`quiet-days` 780 x 340, `your-places-row` 1600 x 102. Later the same day This week stopped printing stars beside places
+(owner), and `this-week-phone`, `this-week-days`, `this-week-warning` and `quiet-days` were retaken the same way at the
+same sizes. Retake from production:
 
 - [ ] `guide/shots/this-week-phone.webp` (also on the home page), with `map-phone.webp` as a pair, when a Worth it or
   Standout sunrise or sunset is forecast; drop "Example forecast." from both captions then
