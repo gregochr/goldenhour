@@ -65,6 +65,8 @@ describe('RegisterPage HOME step (R4b)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     SettingsApi.markPostcodePromptDismissed.mockResolvedValue({});
+    SettingsApi.markInterestsDismissed.mockResolvedValue({});
+    SettingsApi.saveInterests.mockResolvedValue({});
   });
 
   afterEach(() => {
@@ -163,7 +165,8 @@ describe('RegisterPage HOME step (R4b)', () => {
 
     await user.click(screen.getByTestId('home-primary'));
 
-    expect(await screen.findByTestId('home-save-error')).toHaveTextContent("Couldn't save. Try again.");
+    expect(await screen.findByTestId('home-save-error'))
+      .toHaveTextContent("Couldn't save your home postcode. Try again.");
     expect(screen.getByTestId('home-step')).toBeInTheDocument();
     expect(screen.queryByTestId('success-step')).toBeNull();
   });
@@ -180,6 +183,47 @@ describe('RegisterPage HOME step (R4b)', () => {
     expect(SettingsApi.saveHome).not.toHaveBeenCalled();
     expect(SettingsApi.lookupPostcode).not.toHaveBeenCalled();
     expect(screen.getByTestId('probe-suppressed')).toHaveTextContent('true');
+  });
+
+  it('Skip for now records the interests dismissal too, saving no interests, even with a box changed', async () => {
+    const user = userEvent.setup();
+    await toHome(user);
+    await user.click(screen.getByRole('checkbox', { name: /Dark-sky nights/ }));
+
+    await user.click(screen.getByTestId('home-secondary'));
+
+    expect(await screen.findByTestId('success-step')).toBeInTheDocument();
+    expect(SettingsApi.markInterestsDismissed).toHaveBeenCalledTimes(1);
+    expect(SettingsApi.saveInterests).not.toHaveBeenCalled();
+  });
+
+  it('Skip still records the postcode dismissal when the interests one fails, and the other way round', async () => {
+    const user = userEvent.setup();
+    SettingsApi.markInterestsDismissed.mockRejectedValue(new Error('503'));
+    await toHome(user);
+
+    await user.click(screen.getByTestId('home-secondary'));
+
+    expect(await screen.findByTestId('success-step')).toBeInTheDocument();
+    expect(SettingsApi.markPostcodePromptDismissed).toHaveBeenCalledTimes(1);
+    expect(SettingsApi.markInterestsDismissed).toHaveBeenCalledTimes(1);
+  });
+
+  it('Save writes the interests as chosen, before the home', async () => {
+    const user = userEvent.setup();
+    const order = [];
+    SettingsApi.lookupPostcode.mockResolvedValue(MORPETH);
+    SettingsApi.saveInterests.mockImplementation(async () => { order.push('interests'); return {}; });
+    SettingsApi.saveHome.mockImplementation(async () => { order.push('home'); return {}; });
+    await toHome(user);
+    await lookUp(user);
+    await user.click(screen.getByRole('checkbox', { name: /Night-sky events/ }));
+
+    await user.click(screen.getByTestId('home-primary'));
+
+    expect(await screen.findByTestId('success-step')).toBeInTheDocument();
+    expect(SettingsApi.saveInterests).toHaveBeenCalledWith({ nightSkyEvents: false, darkSkyNights: false });
+    expect(order).toEqual(['interests', 'home']);
   });
 
   it('Skip suppresses the prompt even when the dismissal FAILS, and still shows the Welcome', async () => {

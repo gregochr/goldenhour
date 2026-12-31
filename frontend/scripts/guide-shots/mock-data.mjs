@@ -252,11 +252,11 @@ export function auroraLocations() {
 }
 
 /** One stored aurora night's rows, for the same three places (`GET /api/aurora/forecast/results`). */
-export function auroraResults() {
+export function auroraResults(day = 0) {
   return auroraLocations().map(({ location, stars }) => ({
     locationId: location.id, locationName: location.name, lat: location.lat, lon: location.lon, bortleClass: 3, stars,
     summary: 'Clear northern horizon in a dark sky.', detail: null, triaged: false, triageReason: null,
-    alertLevel: 'MODERATE', maxKp: 5, nightStart: `${TODAY}T17:30:00`, nightEnd: `${dayIso(1)}T06:45:00`,
+    alertLevel: 'MODERATE', maxKp: 5, nightStart: `${dayIso(day)}T17:30:00`, nightEnd: `${dayIso(day + 1)}T06:45:00`,
   }));
 }
 
@@ -350,4 +350,54 @@ export function patchBriefingRatings(b, force) {
     }
   }
   return b;
+}
+
+// ---- the served nights (`GET /api/nights`) behind This week's night cards and the Night map ----
+/** The dark-sky places of the night pictures, best first, with their stars. */
+const DARK_SKY_PLACES = [
+  [4, 'Cheviot Edge', 55.478, -2.145, 4], [5, 'Simonside Ridge', 55.33, -2.15, 4], [6, 'Housesteads Crags', 55.01, -2.33, 4],
+  [18, 'Cautley Spout', 54.38, -2.52, 3], [16, 'Buckden Pike', 54.206, -2.061, 3], [7, 'Blencathra', 54.643, -3.05, 2],
+  [12, 'Kentmere Pike', 54.38, -2.85, 2],
+];
+const DARK_ORDER = DARK_SKY_PLACES.map(([id]) => id);
+
+/** `GET /api/locations` with a sky-darkness class on the dark-sky places (the seed carries none). */
+export const darkSkyRoster = (locations) => locations.map((l) => (DARK_ORDER.includes(l.id) ? { ...l, bortleClass: 3 } : l));
+
+/** `GET /api/astro/conditions`: the same illustrative rows for whichever night is asked. */
+export function darkSkyRows(day = 0) {
+  return DARK_SKY_PLACES.map(([locationId, locationName, lat, lon, stars]) => ({
+    locationId, locationName, lat, lon, bortleClass: 3, stars, summary: 'Clear and dark, with the moon low.',
+    cloudExplanation: 'Little cloud forecast.', visibilityExplanation: 'Good visibility.', moonExplanation: 'A thin moon, set early.',
+    forecastDate: dayIso(day), moonPhase: 'Waning crescent', moonIlluminationPct: 14,
+    nightStart: `${dayIso(day)}T18:00:00`, nightEnd: `${dayIso(day + 1)}T06:45:00`,
+  }));
+}
+
+const best = (locationId, name, rating) => ({ locationId, name, rating });
+const blockOf = (top, verdict, order) => ({ scored: true, verdict, best: top, byTier: {}, order });
+const darkBlock = (name, rating, verdict) => blockOf(
+  best(DARK_SKY_PLACES.find(([, n]) => n === name)[0], name, rating), verdict, DARK_ORDER,
+);
+
+/** Night 0 is a dark-sky night worth it, night 1 has an aurora, night 3 a meteor shower. All made up. */
+export function patchNights(n) {
+  const nights = n.nights.map((night, i) => {
+    if (i === 0) return { ...night, darkSky: darkBlock('Cheviot Edge', 4, 'WORTH_IT') };
+    if (i === 1) {
+      return {
+        ...night, nightEvent: { kind: 'AURORA', label: 'Aurora', topicId: `AURORA:${night.date}` },
+        darkSky: darkBlock('Simonside Ridge', 3, 'MAYBE'),
+        aurora: { ...blockOf(best(4, 'Cheviot Edge', 4), 'WORTH_IT', [4, 5, 6]), cloudAssumed: false },
+      };
+    }
+    if (i === 3) {
+      return {
+        ...night, nightEvent: { kind: 'METEOR', label: 'Meteors', topicId: `METEOR:${night.date}` },
+        darkSky: darkBlock('Simonside Ridge', 4, 'WORTH_IT'),
+      };
+    }
+    return night;
+  });
+  return { ...n, nights };
 }

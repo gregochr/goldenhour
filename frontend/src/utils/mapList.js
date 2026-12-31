@@ -71,6 +71,8 @@ function pressMapList(args) {
   if (foreignModalOver(mapPaneRef.current)) return;
   const opened = onOpenList({
     key: selectedCard.key,
+    // A night's card is the map's own: the shell has no window card for it.
+    card: selectedCard.isNight ? selectedCard : null,
     spotKeys: mapListScopeKeys(args),
     // The places inside the picked-out warning, so the list can put them first under their own heading.
     warnIds: warnApplies ? (warnCoverage?.ids ?? null) : null,

@@ -19,8 +19,7 @@
 // separation check in `topicPalette.test.js` (ΔE under 10 against the frost-mist swatch). That is F3's to resolve.
 
 /**
- * Full name for each of the backend's twenty-one types
- * ({@code TopicRarity.RANK_BY_TYPE}). {@code placeNoun} marks the types that live on the coast.
+ * Full name for each of the backend's types ({@code TopicType}). {@code placeNoun} marks the types that live on the coast.
  */
 const TOPIC_META = {
   KING_TIDE: { name: 'King tide', placeNoun: 'coastal' },
@@ -44,6 +43,8 @@ const TOPIC_META = {
   AURORA: { name: 'Aurora' },
   NLC: { name: 'NLC' },
   METEOR: { name: 'Meteors' },
+  // Client-only: This week's card for a night whose best place is Worth it.
+  DARK_SKY: { name: 'Dark sky' },
   SUPERMOON: { name: 'Supermoon' },
   EQUINOX: { name: 'Equinox' },
   ECLIPSE: { name: 'Eclipse' },

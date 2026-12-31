@@ -6,8 +6,8 @@ import { ukDateStr } from './mapDates.js';
  *
  * <p>{@code Yesterday} (a past window only), {@code Today} and {@code Tomorrow}, each followed by the date in a
  * quieter weight ("Tomorrow  Wed 16"); every other day is its short weekday and date ("Thu 17"). An event reads
- * "Tomorrow sunrise" or "Thu 17 sunset". A screen reader hears "Tomorrow, Wed 16". Never the full weekday in display
- * text, never lower case mid-label.
+ * "Tomorrow sunrise" or "Thu 17 sunset". A screen reader hears "Tomorrow, Wed 16". The full weekday is printed
+ * only in a night's title ("Sunday night"); never lower case mid-label.
  *
  * <p>Calendar arithmetic only: the dates are ISO strings read at noon UTC with {@code timeZone: 'UTC'}, so neither the
  * reader's zone nor a clock-change night can move a date, and "today" is the UK civil date, which defaults to
@@ -16,10 +16,11 @@ import { ukDateStr } from './mapDates.js';
  *
  * <p>Not here, by decision: Further ahead (it spans ninety days and keeps the month), the outcome-rating copy and
  * Operations. Ask has its own wording except the night word, which it shares with the map pill ({@code nightLabel},
- * so "Mon 5 night" there too).
+ * so "Monday night" there too).
  */
 
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
+const LONG_WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' });
 const MS_PER_DAY = 86400000;
 
 /** The day-relative words, by whole days from today. */
@@ -82,6 +83,12 @@ export function dayName(dateStr, today = null) {
   };
 }
 
+/** The weekday in full ({@code 'Sunday'}), or the empty string for a date that is missing or malformed. */
+export function fullWeekday(dateStr) {
+  const d = noonUtc(dateStr);
+  return !dateStr || Number.isNaN(d.getTime()) ? '' : LONG_WEEKDAY.format(d);
+}
+
 /**
  * An event on a day: {@code 'Tomorrow sunrise'}, {@code 'Thu 17 sunset'}, {@code 'Today sunrise'}.
  *
@@ -97,8 +104,8 @@ export function eventName(dateStr, event, today = null) {
 
 /**
  * The date a map title leaves unsaid: the quieter "Wed 16" after "Tomorrow sunrise". Null for a title that already
- * carries its date ("Thu 17 sunset"), for no window, and for a night still running before dawn, which is dated
- * yesterday but is not a past window and so is titled by its date ("Tue 15 night"), never "Yesterday".
+ * carries its date ("Thu 17 sunset"), for no window, and for a window dated yesterday that is not past. A night's
+ * header takes its date elsewhere ({@code mapHeader}).
  *
  * @param {?{date: ?string, past?: boolean}} row the active map row
  * @param {?string} today the UK civil today

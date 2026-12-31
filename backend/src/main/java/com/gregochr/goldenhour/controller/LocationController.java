@@ -12,6 +12,7 @@ import com.gregochr.goldenhour.service.DriveRoutabilityGuard;
 import com.gregochr.goldenhour.service.LocationEnrichmentService;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ParkingSpotService;
+import com.gregochr.goldenhour.service.SeasonCalendar;
 import com.gregochr.goldenhour.service.SubRegionMembershipService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,6 +42,7 @@ public class LocationController {
     private final SubRegionMembershipService subRegionMembership;
     private final ParkingSpotService parkingSpotService;
     private final DriveRoutabilityGuard routabilityGuard;
+    private final SeasonCalendar seasonCalendar;
 
     /**
      * Constructs a {@code LocationController}.
@@ -52,13 +54,16 @@ public class LocationController {
      * @param parkingSpotService        reads every location's other parking spots for the roster, in one query
      * @param routabilityGuard          refuses (422) a create, move or clear that leaves no road route, before the
      *                                  service's transaction opens
+     * @param seasonCalendar            reads every location's seasons for the roster
      */
     public LocationController(LocationService locationService,
             LocationEnrichmentService locationEnrichmentService,
             LocationDtoMapper locationDtoMapper,
             SubRegionMembershipService subRegionMembership,
             ParkingSpotService parkingSpotService,
-            DriveRoutabilityGuard routabilityGuard) {
+            DriveRoutabilityGuard routabilityGuard,
+            SeasonCalendar seasonCalendar) {
+        this.seasonCalendar = seasonCalendar;
         this.locationService = locationService;
         this.locationEnrichmentService = locationEnrichmentService;
         this.locationDtoMapper = locationDtoMapper;
@@ -77,7 +82,8 @@ public class LocationController {
     @GetMapping
     public List<LocationDto> getLocations() {
         return locationDtoMapper.toDtoList(locationService.findAll(),
-                subRegionMembership.subRegionsByLocation(), parkingSpotService.byLocation());
+                subRegionMembership.subRegionsByLocation(), parkingSpotService.byLocation(),
+                seasonCalendar.byLocation());
     }
 
     /**

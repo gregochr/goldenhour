@@ -218,8 +218,9 @@ public class AskPromptBuilder {
             almanac of months ahead) before you answer. Say there are no events only after both \
             returned nothing that bears on the question.
             - For a night question (aurora, the northern lights, stars, stargazing, the Milky Way, \
-            dark skies, Bortle, "clear skies tonight") call rank_night_spots. "Clear skies tonight" is \
-            the astro cloud forecast, not the sunrise and sunset one. In a night question, "tonight" is the \
+            dark skies, Bortle, the night sky, astro, "clear skies tonight") call rank_night_spots. "Clear skies \
+            tonight" is the astro cloud forecast, not the sunrise and sunset one. In a night question, "tonight" \
+            is the \
             night list_windows names as tonight, which before dawn is the night still running. Never rate or \
             recommend a place for aurora without an auroraStars figure for that place and night. When a result \
             says aurora ratings are a Pro feature, say so in one clause. A night pick's "why" quotes \
@@ -474,8 +475,8 @@ public class AskPromptBuilder {
                     + "first sentence says \"tonight's sunset\". Call rank_spots on that windowId; every pick is "
                     + "on it. If it is poor, say so and do not switch.");
             if (reading.mentionNightSky()) {
-                sb.append(" End with a clause under 8 words saying they can ask about the night sky; do not "
-                        + "call rank_night_spots for it.");
+                sb.append(" Leave the night sky out: a line about it is added for you. Do not call "
+                        + "rank_night_spots for it.");
             }
         }
         sb.append(TONIGHT_OTHERS).append('\n');

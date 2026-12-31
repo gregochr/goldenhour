@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
  * The frame every engine's conversation shares: what happens before the first tool call and after
@@ -89,10 +90,12 @@ final class AskConversation {
     private final AskAnswerValidator validator;
     private final AskThreadContext thread;
     private final boolean canSeeAurora;
+    private final UnaryOperator<AskAnswer> serverLine;
 
     private AskConversation(AskSnapshot snapshot, AskScope scope, AskRunOptions options, AskTools tools,
             ReadyQuestion eventsQuestion, AskAnswerValidator validator, AskThreadContext thread,
-            boolean canSeeAurora) {
+            boolean canSeeAurora, UnaryOperator<AskAnswer> serverLine) {
+        this.serverLine = serverLine;
         this.canSeeAurora = canSeeAurora;
         this.snapshot = snapshot;
         this.scope = scope;
@@ -144,7 +147,19 @@ final class AskConversation {
         AskThreadContext thread = AskThreadContext.of(opts.thread(), snapshot, scope, tools, places,
                 ReadyIntentRules.turnsDownEarlierPlaces(question), canSeeAurora);
         return new Opening.Open(new AskConversation(snapshot, scope, opts, tools, eventsQuestion,
-                deps.validator(), thread, canSeeAurora));
+                deps.validator(), thread, canSeeAurora, UnaryOperator.identity()));
+    }
+
+    /**
+     * This conversation adding a sentence of the server's to an answer the forecast can give, after the companion
+     * sentence (the night-sky line, see {@link AskNightSkyLine}). None until this is called.
+     *
+     * @param line returns the answer with the sentence, or the answer as it is
+     * @return a copy sharing the tools and the thread
+     */
+    AskConversation adding(UnaryOperator<AskAnswer> line) {
+        return new AskConversation(snapshot, scope, options, tools, eventsQuestion, validator, thread,
+                canSeeAurora, line);
     }
 
     /**
@@ -225,6 +240,7 @@ final class AskConversation {
                 answer = new AskAnswer(answer.answerable(), named, answer.picks(), answer.events(),
                         answer.missing(), answer.windows(), answer.warnings());
             }
+            answer = serverLine.apply(answer);
         }
         return new AskRun(new AskOutcome(status, answer, tools.personal(), turns, tools.uncacheable(),
                 tools.nightsConsulted()), full, null);

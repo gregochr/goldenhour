@@ -6,15 +6,14 @@ import { isNightRow } from '../../utils/mapPeek.js';
 import { verdictScopeSpoken } from '../../utils/reachLens.js';
 import { meridiemOf } from '../../utils/askModel.js';
 import {
-  PeekAuroraDoor, PeekDrilldownRow, PeekEarlierHeader, PeekLaterRow, PeekLayersButton, PeekListDoorRow,
+  PeekDrilldownRow, PeekEarlierHeader, PeekLaterRow, PeekLayersButton, PeekListDoorRow,
   PeekLoadRow, PeekNoStoredLine, PeekPastDay, PeekScopeLine, PeekTideButton, PeekWindowsButton,
 } from './MapPeekSheetParts.jsx';
 import {
   applyDefaults, askShown, buttonsShown, loadRowState, noStoredLineFor, peekSheetDefaults, sheetClass,
   showEarlierHeader, splitWindowRows, tideButtonGate, verdictScopeLines, windowsSectionDefaults,
 } from './mapPeekSheetModel.js';
-import BestWord from './BestWord.jsx';
-import { kindText } from './windowControlModel.js';
+import { useShowerNames } from './useShowerNames.js';
 
 /**
  * The Map tab's phone peek sheet — map-mobile-sheet-plan.md §3 M2,
@@ -83,7 +82,7 @@ import { kindText } from './windowControlModel.js';
  *        class can be removed once it has played (never removed by a timer, which could race a
  *        SECOND transition arriving mid-animation).
  * @param {React.ReactNode} [props.otherWindowContent] the "Other windows" button's value line.
- * @param {?string} [props.otherWindowName] a night row's name, printed as that button's caption.
+ * @param {string} [props.otherWindowLabel] that button's caption: "Other nights" in Night.
  * @param {React.ReactNode} [props.tideButtonContent] the Tide button's value line
  *        (`utils/mapPeek.js#tideSummary`, after the `TideWave` glyph).
  * @param {React.ReactNode} [props.windowsBody] the Windows section's body, rendered while
@@ -122,7 +121,7 @@ import { kindText } from './windowControlModel.js';
 export default function MapPeekSheet(props) {
   const {
     section, onPressWindows, onPressLayers, onPressTide, tideVisible, tidePulse, onTidePulseEnd,
-    otherWindowContent, otherWindowName, tideButtonContent, windowsBody, tideBody, layersBody,
+    otherWindowContent, otherWindowLabel, tideButtonContent, windowsBody, tideBody, layersBody,
     layersButtonRef, windowsButtonRef, tideButtonRef, onTideButtonFocus, onTideButtonBlur,
     askMode, askButton, ask, fallbackFocusRef,
   } = applyDefaults(props, peekSheetDefaults());
@@ -152,7 +151,7 @@ export default function MapPeekSheet(props) {
             section={section}
             onPress={onPressWindows}
             content={otherWindowContent}
-            nightName={otherWindowName}
+            label={otherWindowLabel}
           />
           {tideButtonGate(tideVisible, onPressTide) && (
             <PeekTideButton
@@ -268,7 +267,7 @@ MapPeekSheet.propTypes = {
   tidePulse: PropTypes.bool,
   onTidePulseEnd: PropTypes.func,
   otherWindowContent: PropTypes.node,
-  otherWindowName: PropTypes.string,
+  otherWindowLabel: PropTypes.string,
   tideButtonContent: PropTypes.node,
   windowsBody: PropTypes.node,
   tideBody: PropTypes.node,
@@ -296,22 +295,8 @@ MapPeekSheet.propTypes = {
 };
 
 /**
- * The name a rated night row's "Other windows" button prints as its caption (`{kind} {dayLabel}`), or null where the
- * button keeps "Other windows". The value line has no room for the kind beside the mark and the word at 320px.
- *
- * @param {?object} row from {@link module:utils/mapPeek.otherWindow}, or null
- * @returns {?string}
- */
-export function otherWindowNightName(row) {
-  if (!row || !isNightRow(row) || !row.scored || row.bestRating == null) return null;
-  return `${kindText(row)} ${row.dayLabel ?? row.label}`;
-}
-
-/**
- * The peek row's "Other windows" value — `{dayLabel} {AM|PM}` plus the verdict word for a solar
- * row, or the licensed `bestOfNight` place's mark and word for a night row (plan §4 #3: a night carries no per-region
- * rollup, so this is the best place's own rating, never a window verdict). A night with such a rating is named by the
- * button's caption instead ({@link otherWindowNightName}); one without keeps `{kind} {dayLabel}` here.
+ * The "Other windows" value — `{dayLabel} {AM|PM}` plus the verdict word for a solar row, or the night's day and its
+ * served verdict word for a night.
  *
  * <p>The day text truncates (`min-width: 0`, CSS); the verdict clause never does
  * (`flex: none`, CSS) — README Verify 5, "the verdict never cuts".
@@ -323,36 +308,24 @@ export function otherWindowNightName(row) {
 export function OtherWindowValue({ row, verdict = null }) {
   if (!row) return <span className="wf-map-peek-v-empty" data-testid="wf-map-peek-other-empty">&mdash;</span>;
   const night = isNightRow(row);
-  // A rated night's mark and word take the whole line: its name is the caption's (`otherWindowNightName`), and "best"
-  // is spoken only.
-  if (otherWindowNightName(row)) {
-    return (
-      <b className="wf-map-peek-v-verdict" data-testid="wf-map-peek-other-best">
-        <BestWord rating={row.bestRating} eventType={row.eventType} quiet />
-      </b>
-    );
-  }
+  // A night's verdict is served on its row, and says nothing for an unscored night.
+  const tier = night ? (row.scored ? row.verdict : null) : (verdict?.tier ?? null);
   return (
     <>
       <span className="wf-map-peek-v-day">
-        {/* A night names its kind ahead of the day: "Tonight" alone reads as tonight's sunset. First, so the day is
-            what the ellipsis cuts. */}
-        {night && `${kindText(row)} `}
         {row.dayLabel ?? row.label}
         {!night && ` ${meridiemOf(row.eventType)}`}
       </span>
-      {!night && (
-        verdict && (
-          // ⚠️ The SHORT form for UNRATED (unrated-verdict-plan.md U2, review F4): this cell is
-          // `flex: none` ("the verdict never cuts"), so the full word took the room the day label
-          // needs and crushed it to 12px at 320px. The full word is spoken (`VerdictWord`).
-          <b className="wf-map-peek-v-verdict" data-tier={verdict.tier} data-testid="wf-map-peek-other-verdict">
-            <VerdictWord tier={verdict.tier} />
-            {/* The drive tier the word is true within, spoken only: this cell never cuts, and the sheet's
-                Windows section and the pill carry the visible words (reach-scoped-card-plan R3, D6). */}
-            {verdictScopeSpoken(verdict.scope) && <span className="sr-only">{`, ${verdictScopeSpoken(verdict.scope)}`}</span>}
-          </b>
-        )
+      {tier && (
+        // ⚠️ The SHORT form for UNRATED (unrated-verdict-plan.md U2, review F4): this cell is
+        // `flex: none` ("the verdict never cuts"), so the full word took the room the day label
+        // needs and crushed it to 12px at 320px. The full word is spoken (`VerdictWord`).
+        <b className="wf-map-peek-v-verdict" data-tier={tier} data-testid="wf-map-peek-other-verdict">
+          <VerdictWord tier={tier} />
+          {/* The drive tier the word is true within, spoken only: this cell never cuts, and the sheet's
+              Windows section and the pill carry the visible words (reach-scoped-card-plan R3, D6). */}
+          {!night && verdictScopeSpoken(verdict.scope) && <span className="sr-only">{`, ${verdictScopeSpoken(verdict.scope)}`}</span>}
+        </b>
       )}
     </>
   );
@@ -364,8 +337,8 @@ OtherWindowValue.propTypes = {
     dayLabel: PropTypes.string,
     eventType: PropTypes.string,
     kind: PropTypes.string,
-    bestRating: PropTypes.number,
     scored: PropTypes.bool,
+    verdict: PropTypes.string,
   }),
   verdict: PropTypes.shape({ tier: PropTypes.string }),
 };
@@ -392,8 +365,6 @@ OtherWindowValue.propTypes = {
  * @param {?string} [props.olderDayLoadingLabel] the day being fetched now; the Load row is disabled
  * @param {?Function} [props.onLoadOlderDay] the Load row's press; the caller closes the sheet and
  *        moves focus to the pill before it starts the fetch
- * @param {?{label: string}} [props.auroraDoor] the Lite aurora Pro door, drawn after the list and its
- *        drilldown row; null (Pro, Admin) draws nothing
  * @param {?Map<string, number>} [props.ratedCounts] row id to the reader's rated-location count for
  *        that PAST window (outcome-rating-plan.md §2 #6, O4b) — the dropdown's own {@code {n} rated} /
  *        {@code Not rated}. An id it lacks is unknown (not read yet, a failed read) and the row keeps
@@ -403,7 +374,7 @@ export function MapPeekWindowsSection(props) {
   const {
     heading, rows, verdicts, activeId, onSelect, onOpenDrilldown, listDoor,
     canLoadOlder, olderDayLabel, olderDayLoadingLabel, onLoadOlderDay, emptyOlderDayLabel,
-    ratedCounts, auroraDoor, shaped, auroraAlertNight, auroraAlertLevel,
+    ratedCounts,
   } = applyDefaults(props, windowsSectionDefaults());
   // The same EARLIER group the dropdown draws (WindowControl): every PAST row under a sub-header per
   // day, the Load row first. ⚠️ The Load row and the header sit OUTSIDE the listbox (it chooses no
@@ -416,8 +387,8 @@ export function MapPeekWindowsSection(props) {
   const noStoredLine = noStoredLineFor(emptyOlderDayLabel);
   const failedLine = useOlderDayFailureLine({ loadable, loading, olderDayLabel });
   const scopeLines = verdictScopeLines(verdicts);
-  const alert = { auroraAlertNight, auroraAlertLevel };
-  const pastRowProps = { activeId, onSelect, ratedCounts, ...alert };
+  const showerNames = useShowerNames();
+  const pastRowProps = { activeId, onSelect, ratedCounts };
   return (
     <div data-testid="wf-map-peek-windows" className="wf-map-peek-pane">
       <h3 className="wf-map-peek-h3">{heading}</h3>
@@ -438,24 +409,17 @@ export function MapPeekWindowsSection(props) {
             verdicts={verdicts}
             activeId={activeId}
             onSelect={onSelect}
-            shaped={shaped}
-            {...alert}
+            showerNames={showerNames}
           />
         ))}
       </div>
       {onOpenDrilldown && <PeekDrilldownRow onOpen={onOpenDrilldown} />}
       {listDoor && <PeekListDoorRow listDoor={listDoor} />}
-      {auroraDoor && <PeekAuroraDoor auroraDoor={auroraDoor} />}
     </div>
   );
 }
 
 MapPeekWindowsSection.propTypes = {
-  /** The night the aurora alert describes, and its level (see `WindowControl`). */
-  auroraAlertNight: PropTypes.string,
-  auroraAlertLevel: PropTypes.string,
-  /** The body was shaped by the reader's picks (S5a-2): an unscored night row draws no dash. */
-  shaped: PropTypes.bool,
   heading: PropTypes.string.isRequired,
   rows: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.string.isRequired,
@@ -482,6 +446,4 @@ MapPeekWindowsSection.propTypes = {
   onLoadOlderDay: PropTypes.func,
   /** Row id to the reader's rated-location count for a PAST window; an absent id is unknown. */
   ratedCounts: PropTypes.instanceOf(Map),
-  /** The Lite reader's aurora Pro door (aurora-pro-door-plan.md §2.2); null draws nothing. */
-  auroraDoor: PropTypes.shape({ label: PropTypes.string.isRequired }),
 };

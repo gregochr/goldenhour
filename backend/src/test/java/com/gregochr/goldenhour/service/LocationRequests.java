@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AddLocationRequest;
 import com.gregochr.goldenhour.model.ParkingSpot;
+import com.gregochr.goldenhour.model.PlaceSeason;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
 
 import java.util.List;
@@ -38,6 +39,10 @@ final class LocationRequests {
         private Double driveLat;
         private Double driveLon;
         private Integer elevation;
+        private List<ParkingSpot> spots;
+        private Integer walk;
+        private List<PlaceSeason> seasons;
+        private String knownFor;
 
         private Add(String name, double lat, double lon) {
             this.name = name;
@@ -82,9 +87,29 @@ final class LocationRequests {
             return this;
         }
 
+        Add spots(List<ParkingSpot> value) {
+            spots = value;
+            return this;
+        }
+
+        Add walk(Integer value) {
+            walk = value;
+            return this;
+        }
+
+        Add seasons(List<PlaceSeason> value) {
+            seasons = value;
+            return this;
+        }
+
+        Add knownFor(String value) {
+            knownFor = value;
+            return this;
+        }
+
         AddLocationRequest build() {
             return new AddLocationRequest(name, lat, lon, solar, types, tides, regionId, null, null, elevation, null,
-                    null, null, null, null, subRegionId, driveName, driveLat, driveLon);
+                    null, null, null, null, subRegionId, driveName, driveLat, driveLon, walk, spots, seasons, knownFor);
         }
     }
 
@@ -114,6 +139,8 @@ final class LocationRequests {
         private Integer walk;
         private Boolean clearWalk;
         private List<ParkingSpot> spots;
+        private List<PlaceSeason> seasons;
+        private String knownFor;
 
         private Update() {
         }
@@ -213,6 +240,16 @@ final class LocationRequests {
             return this;
         }
 
+        Update seasons(List<PlaceSeason> value) {
+            seasons = value;
+            return this;
+        }
+
+        Update knownFor(String value) {
+            knownFor = value;
+            return this;
+        }
+
         Update spots(List<ParkingSpot> value) {
             spots = value;
             return this;
@@ -221,7 +258,7 @@ final class LocationRequests {
         UpdateLocationRequest build() {
             return new UpdateLocationRequest(name, lat, lon, solar, types, tides, regionId, mistProne, subRegionId,
                     elevation, floorMetres, floorLat, floorLng, clearFloor, tideLat, tideLng, clearTide, driveName,
-                    driveLat, driveLon, clearDrive, walk, clearWalk, spots);
+                    driveLat, driveLon, clearDrive, walk, clearWalk, spots, seasons, knownFor);
         }
     }
 }

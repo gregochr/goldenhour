@@ -39,6 +39,7 @@ vi.mock('../api/regionApi.js', async () => ({
 }));
 vi.mock('../api/lightApi.js', async () => ({ getTodaysLight: answer('light') }));
 vi.mock('../api/subRegionApi.js', async () => ({ getSubRegions: answer('subRegions') }));
+vi.mock('../api/nightsApi.js', async () => ({ getNights: answer('nights') }));
 vi.mock('../context/AuthContext.jsx', async () => ({ useAuth: () => net.auth }));
 // With `dayPerRead` set, every read of the clock lands a day after the one before: the widest straddle of midnight.
 vi.mock('../utils/rewind.js', async (original) => {
@@ -153,6 +154,7 @@ beforeEach(() => {
     matrix: {},
     light: null,
     subRegions: null,
+    nights: { nights: [], currentNightEndsAt: null },
   };
 });
 
@@ -381,7 +383,7 @@ describe('a change of session with a request out', () => {
     net.log.length = 0;
     net.auth = { role: null, username: null };
     await settle(() => view.rerender(tree()));
-    expect(net.log).toEqual(['briefing', 'scores']);
+    expect(net.log).toEqual(['briefing', 'scores', 'nights']);
     expect(PRO_ROW_FIELDS.filter((f) => f in last().scoreRows[0])).toEqual([]);
   });
 });

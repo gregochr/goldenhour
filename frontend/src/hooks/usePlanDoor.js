@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { computeAutoSelection } from '../utils/conversions.js';
 import { fitBoundsKey } from '../utils/fitBoundsKey.js';
 import { appNow } from '../utils/rewind.js';
-import { findEvIndex } from '../utils/mapEvents.js';
+import { findWindowRow } from '../utils/mapSequences.js';
 import {
   doorLensScope, doorPlaceFraming, withOutsideRegion,
 } from '../utils/mapDoorPlans.js';
@@ -283,7 +283,7 @@ export function usePlanDoor(args) {
    *       because a scope reset refits the camera and would race the points' fit.</li>
    *   <li><b>focusPoints</b> — fit the camera to those pins through {@code FitBoundsController}
    *       (key {@code door:<nonce>}).</li>
-   *   <li><b>Night</b> — {@code night: {kind, date}} sets NO event here and does not mark the window
+   *   <li><b>Night</b> — {@code night: {date, layer}} sets NO event here and does not mark the window
    *       the reader's own: {@code useNightDoor}'s effect applies it ({@code followWindowRow}) once the
    *       night's row exists, and only then is the choice explicit.</li>
    *   <li><b>Lens</b> — {@code focusNames} (a named spot set, an intersection with the reader's
@@ -337,40 +337,52 @@ export function usePlanDoor(args) {
 }
 
 /**
- * A door that names a night, followed once its row is listed. The call sits where the effect sat in `MapView`.
+ * Follows a door that names a night ({@code planHandoff.night}, {@code {date, layer}}; an older caller's
+ * {@code {date, kind}} too): enter Night on that date, under that layer. The night is matched by date alone against
+ * every served night, whatever the reader's interests, and an aurora request falls back to dark sky where the night
+ * has none (`utils/mapSequences.findWindowRow`).
  *
- * @param {object} args the handoff, the windows listed, `useMapRowWriters`' row follower and the nonce last followed
+ * @param {object} args the handoff, all rows, the row writers, what builds a row, and the nights' load state
  */
-export function useNightDoor({ planHandoff, mapEvents, followWindowRow, appliedPlanNightNonceRef }) {
+export function useNightDoor({
+  planHandoff, mapEvents, followWindowRow, appliedPlanNightNonceRef, rowEnv, nightsStatus, openNightUnloaded,
+  isLite = false,
+}) {
+  const door = planHandoff?.night ?? null;
+  const layer = door ? (door.layer ?? 'ASTRO').toUpperCase() : null;
+  const eventType = layer === 'AURORA' ? 'AURORA' : 'ASTRO';
   /**
-   * Whether the EV list holds the night row a door named - by (date, kind), the `askRowFound` rule.
-   * A plain value read at render so the night-follow effect below can WAIT for the row and run the
-   * moment it arrives.
+   * Whether the list holds the night the door named. A plain value read at render so the effect below can WAIT for
+   * the row and run the moment it arrives.
    */
-  const planNightType = planHandoff?.night ? planHandoff.night.kind.toUpperCase() : null;
-  const planNightRowFound = planNightType != null
-    && findEvIndex(mapEvents, planNightType, planHandoff.night.date) >= 0;
+  const planNightRowFound = door != null && findWindowRow(mapEvents, eventType, door.date, rowEnv) != null;
 
   /**
-   * A door that names a NIGHT (`planHandoff.night`, overlay convergence C1): select its row, the way
-   * `followAskChoice` does. ⚠️ Not spent until the row exists - the astro and aurora rows come
-   * from fetches of their own, so on a Map that has only just mounted (a door is exactly that) the
-   * row is not there when the handoff fires; marking the nonce applied first consumed the door with
-   * nothing to apply it to. Re-runs on `planNightRowFound`, the moment the row appears. A night the
-   * list never carries stays pending until the next handoff supersedes it (the nonce moves) or the
-   * reader chooses a window of their own ({@code selectEvRow} spends it), so a late-arriving row can
-   * never yank a reader away from the window they picked. The door moves no date of its own:
-   * {@code followWindowRow} does, as a night, once the row is here.
+   * ⚠️ Not spent until the row exists: the served nights come from a fetch of their own, so on a Map that has only
+   * just mounted the row is not there when the handoff fires, and marking the nonce applied first consumed the door
+   * with nothing to apply it to. While the nights load the door is held; if they failed, the night opens anyway with
+   * the retry note, and the door stays unspent so the retry's row is followed. Once they are ready, a date they do
+   * not carry is spent. The door moves no date of its own: {@code followWindowRow} does, as a night,
+   * once the row is here.
    */
   useEffect(() => {
     // A map-sourced handoff may name a night too: the aurora banner pressed on the Map tab itself (C4).
-    if (!planHandoff?.night) return;
-    if (appliedPlanNightNonceRef.current === planHandoff.nonce || !planNightRowFound) return;
+    if (!door || appliedPlanNightNonceRef.current === planHandoff.nonce) return;
+    if (!planNightRowFound) {
+      // LITE has no aurora answer to ask for: the unloaded night opens on dark sky.
+      if (nightsStatus === 'failed') {
+        void (async () => openNightUnloaded(door.date, isLite ? 'ASTRO' : eventType))();
+      } else if (nightsStatus === 'ready') {
+        // The nights have answered and none is that date: spent, so it cannot pull the reader out of Sun later.
+        appliedPlanNightNonceRef.current = planHandoff.nonce;
+      }
+      return;
+    }
     appliedPlanNightNonceRef.current = planHandoff.nonce;
     void (async () => {
-      followWindowRow(mapEvents[findEvIndex(mapEvents, planNightType, planHandoff.night.date)]);
+      followWindowRow(findWindowRow(mapEvents, eventType, door.date, rowEnv));
     })();
-    // The nonce IS the trigger and the row's arrival the other; the rest are read when it fires.
+    // The nonce IS the trigger, the row's arrival and a failed load the others; the rest are read when it fires.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planHandoff?.nonce, planNightRowFound]);
+  }, [planHandoff?.nonce, planNightRowFound, nightsStatus]);
 }

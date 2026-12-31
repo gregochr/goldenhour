@@ -21,7 +21,7 @@ import useMarketingConsent, { useMarketingRefocus } from '../hooks/useMarketingC
 export default function UserSettingsModal({
   onClose, onDriveTimesRefreshed, startSettingsRead, onHomeSaved, onDriveTimesRecalculated,
   focusField = null, restoreFocusFallback = null,
-  onSignOut = undefined, onSubRegionsSaved = undefined,
+  onSignOut = undefined, onSubRegionsSaved = undefined, interests = undefined, onChooseInterests = undefined,
 }) {
   // True while a sub-region dialog (the phone picker sheet, or the save confirmation) is over this one:
   // `Modal`'s `stacked` then makes this layer inert so only one dialog is ever THE modal.
@@ -162,6 +162,8 @@ export default function UserSettingsModal({
           focusField={focusField}
           onStackedChange={setSubRegionsStacked}
           onSubRegionsSaved={onSubRegionsSaved}
+          interests={interests}
+          onChooseInterests={onChooseInterests}
         />
       </div>
     </Modal>
@@ -208,4 +210,10 @@ UserSettingsModal.propTypes = {
   onSignOut: PropTypes.func,
   /** Called after a sub-region save lands, so the app refetches the briefing and forecasts (S4). */
   onSubRegionsSaved: PropTypes.func,
+  /** What the reader shoots, as the page holds it; the section is drawn only with it. */
+  interests: PropTypes.shape({
+    nightSkyEvents: PropTypes.bool.isRequired,
+    darkSkyNights: PropTypes.bool.isRequired,
+  }),
+  onChooseInterests: PropTypes.func,
 };

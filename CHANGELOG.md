@@ -5,6 +5,135 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.47.8] - 2026-12-31
+
+### Changed — Yellow weather warnings now sit under the day's cards
+
+A Yellow Met Office warning on This week now comes after the day's sunrise and sunset cards, as the first line under
+"Also today" or "Also tomorrow", so you reach the forecast sooner. Amber and Red warnings stay above the cards, and the
+cards still carry their warning markers.
+
+### Fixed — a failed woodland rating is retried in the same cycle
+
+A woodland request that came back unusable was dropped from the retry step, so that wood had no
+fresh rating until the next cycle. It is now retried once, in the same retry batch as failed sky
+requests and under the same cap of 5. Bluebell failures are still not retried.
+
+### Removed — the bluebell gloss nobody could see
+
+Each in-season briefing build paid Claude for a short headline on every bluebell region, and the text was
+replaced by the live hot topics before it was served. The gloss service is gone, along with the bluebell
+per-place figures in the hot topic's expanded detail and the bluebell row on the Models screen (V254).
+Tide topics are unchanged, briefings saved with the old fields still load, and old run rows keep their type.
+
+### Added — your interests are kept on your account
+
+The server can now remember whether you want night sky events and dark sky nights, and whether you have been
+asked. Night sky events start on and dark sky nights start off. Nothing on screen uses this yet.
+
+### Docs — A build plan for seasons and place highlights
+
+`docs/engineering/place-highlights-plan.md` plans one list of seasons, edited in Operations, so that adding snowdrops takes a row
+and no code. Bluebells move onto it first. Nothing in the app changes yet.
+
+### Added — a best place for each night, and named meteor showers
+
+Dark-sky forecasts now cover the next four nights, and each night names its best place, choosing the darkest sky when several are equally good. Meteor showers are named.
+
+### Changed — one statement of the night's nautical dawn
+
+The night answers now read nautical dawn at Durham from the same place as the rest of the aurora
+pipeline, instead of a second copy of the rule. An internal tidy-up: nothing changes for readers.
+
+### Changed — a meteor shower stays in Further ahead until its best hours end
+
+- A shower is stored under its evening date, so one best before dawn left the list at midnight, hours before it was
+  worth watching. It now stays until the end of its best hours (a clock time, or civil dawn), reading `now`, with
+  no map button once its date has passed. Watched showers keep their mark and count. Ask still drops it at midnight.
+- Every shower's entry now states the moon: `moon 14% lit — dark enough` under 25%, `moon 40% lit` above that, and
+  the washed-out line as before.
+- The shower sentence now reads `Quadrantids peak, around 80 meteors an hour…`, not `peaks`.
+
+### Docs — a plan to test more weather models in the low-cloud blend
+
+`docs/engineering/low-cloud-more-models-plan.md`: would DMI HARMONIE, ECMWF's AI model or ECMWF's full 9 km
+detail make fewer wrong low-cloud calls than the four-model blend? Candidates and pass marks are fixed before
+anything is scored, judged by airport cloud reports and proved on fresh days in 2027. Measurement only: nothing
+in the app changes, and January's marks for the four-model blend are untouched.
+
+### Added — Forecasts collected for testing more weather models
+
+Saved what four more weather models forecast for low cloud at the 55 airports used in the blend test, and what every
+model forecast at Dublin and Casement, before the public archive deletes the oldest days. Nothing has been scored yet,
+and the app does not change.
+
+### Fixed — A newly served location field is no longer dropped by the app
+
+The app rebuilt each place from `/api/locations` field by field, so a field the server added was silently
+lost until the list was updated too. Each served row is now carried whole, with only the derived and
+defaulted values written over it. Nothing a reader sees changes.
+
+### Changed — the public pages show live map pictures
+
+The map and weather warning pictures on the home page and in the guide are now captures of the live app rather
+than sample data or older versions, and their descriptions and captions match them.
+
+### Fixed — stray inversion scores are no longer stored for places that cannot have one
+
+Claude is offered an inversion score field at every place, so a place too low or not overlooking
+water could return one and have it saved to `forecast_score`. That row is now written only for
+eligible places. You should see no change: the calculator's own reading normally overrides this
+row. Rows already stored are left as they are.
+
+### Changed — Further ahead keeps the dates This week also shows
+
+Further ahead now lists every dated event the server serves, including meteor showers, supermoons and eclipses that This
+week also shows as a lane, so the row's details (best hours, direction, rate, the moon when it matters, Watch this date)
+are there. The Night sky filter chip no longer disappears with them, the new-arrival badge counts them, and a
+watched one starts open on a phone and can be the default detail on a computer. Lanes and watched marks are unchanged.
+This replaces the "graduation" rule; see `docs/engineering/further-ahead-keep-dates-plan.md`.
+
+### Fixed — Further ahead dust and eclipse figures are back to their usual colours in dark mode
+
+The dust and eclipse figures in Further ahead are drawn in their family colours again in dark mode. Light mode is unchanged.
+
+### Docs — the aurora refresh before dark is planned, and on hold
+
+Phase 2 of `docs/engineering/aurora-dark-hours-cloud-plan.md` is rewritten after a review against the code. It now re-reads
+the cloud for free before dark and pays for a new scoring only if enough places changed, at most once per alert night. The
+earlier outline's rule of scoring at the eased level is dropped. The build waits for measured costs and one real alert.
+
+### Fixed — Aurora cloud is judged over the night, not the hours just after scoring
+
+Aurora scoring looked at cloud for the current hour and the next six, whenever it ran. A heads-up scored in the
+morning therefore judged tonight on daytime cloud, which decided which places were stood down as overcast and the
+cloud figure the ratings were made from. It now reads the dark hours of the night being scored: from dusk (or from
+now, if the night has started) to dawn. A live "conditions now" alert still looks about six hours ahead, but stops
+at dawn. A longer December night gives places more chances of a clear hour, so fewer are stood down and more are
+rated.
+
+Not included: scores made earlier in the day are not refreshed before dark, so they still rest on the forecast as it
+stood when they were made.
+
+### Changed — dark-sky forecasts now cover the next four nights
+
+Stargazing conditions are scored for tonight and the next three nights, to match This week. Until
+the afternoon forecast has run, the fourth night is not scored yet. Ask PhotoCast still answers about
+tonight and tomorrow night only, as before.
+
+### Changed — Ask PhotoCast reads "tonight" as sunset first
+
+Ask "Best near home tonight" while tonight's sunset is still to come and you now get an answer about that sunset,
+and the answer says so. Once the sunset has passed, "tonight"
+means the night sky. Say "sunset" or ask about stars or aurora and you get exactly that, and while the map is on
+tonight's night row "tonight" means the night sky.
+
+### Added — Ask PhotoCast always points you to the night sky
+
+When Ask answers "tonight" with tonight's sunset and there is a night-sky forecast for your area, the answer now
+ends with "Meant the stars? Ask about tonight's night sky." every time, in the same words. Asking about tonight's
+night sky, stars or aurora now gets you the night answer, even before the sun has set.
+
 ## [v2.47.7] - 2026-12-31
 
 ### Changed — a Worth it sky with two Weak scores now reads Maybe

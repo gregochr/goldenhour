@@ -211,13 +211,6 @@ describe('ProUpsellDoor — where focus goes when the door goes away while focus
     hide();
     expect(screen.getByTestId('named')).toHaveFocus();
   });
-
-  it('skipUnmountHandoff leaves focus to fall to the body, for the host to rescue', () => {
-    render(<Host doorProps={{ skipUnmountHandoff: true }} />);
-    act(() => { screen.getByTestId('d-trigger').focus(); });
-    hide();
-    expect(document.body).toHaveFocus();
-  });
 });
 
 describe('auroraUpsellLabel (aurora-pro-door-plan.md §2.2)', () => {

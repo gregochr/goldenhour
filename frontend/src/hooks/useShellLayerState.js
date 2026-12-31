@@ -64,7 +64,7 @@ export default function useShellLayerState() {
    */
   const [askUpsellFor, setAskUpsellFor] = useState(null);
   const {
-    sheetKey, setSheetKey, sheetScope, setSheetScope, openSheetLayer,
+    sheetKey, setSheetKey, sheetScope, setSheetScope, openSheetLayer, refreshSheetCard,
   } = useSheetLayers();
   /**
    * Takes every dialog this shell owns down: the Map's spot list, the area sheet, search, Ask's
@@ -112,6 +112,6 @@ export default function useShellLayerState() {
   return {
     searchSeed, setSearchSeed, areaSheet, setAreaSheet, mastMenuOpen, setMastMenuOpen, lightPopOpen, setLightPopOpen,
     lensSheetOpen, setLensSheetOpen, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
-    openSheetLayer, closeShellLayers, planPage, setPlanPage,
+    openSheetLayer, refreshSheetCard, closeShellLayers, planPage, setPlanPage,
   };
 }

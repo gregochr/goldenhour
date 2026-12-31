@@ -1,4 +1,4 @@
-import { hotTopics, mapTopics, moreTopics, WINDOWS, tomorrowTide } from './mock-topics.mjs';
+import { hotTopics, mapTopics, moreTopics, nightTopics, WINDOWS, tomorrowTide } from './mock-topics.mjs';
 // One function per screenshot. Each opens its own signed-in page (session.mjs), shapes the screen, and calls save().
 // Sizes are the originals' pixel sizes (CSS px x 2), so the pages' width/height attributes still hold.
 
@@ -206,15 +206,15 @@ export const SHOTS = {
     const top = 26;
     const below = total.h * 0.76;
     const mid = (b) => b.x + b.width / 2;
+    const modes = await bx(page.getByTestId('sun-night-switch'));
     const prev = await bx(page.getByTestId('wf-win-prev'));
     const next = await bx(page.getByTestId('wf-win-next'));
-    const kind = await pillBox('Sunset');
     const when = await bx(page.getByTestId('wf-win-pill').getByText(/^(Tonight|Today)$/).first());
     const pick = await bx(page.getByTestId('wf-win-pick-words'));
     const verdict = await bx(page.getByTestId('wf-win-pill').getByText('Worth it').first());
     const region = await bx(page.getByTestId('wf-win-verdict-region'));
-    cls(1, mid(prev), top);
-    cls(2, mid(kind), top);
+    cls(1, mid(modes), top);
+    cls(2, mid(prev), top);
     cls(3, mid(when), top);
     cls(4, mid(pick), top);
     cls(5, mid(verdict), top);
@@ -223,6 +223,49 @@ export const SHOTS = {
     cls(8, mid(next), top);
     console.log(`map-window: image ${total.w} x ${total.h} css`);
     await ctx.save(page, 'map-window', clip, { pad });
+  },
+  /** The first-visit question on its own card, as a reader with a home saved and nothing answered sees it. */
+  async 'shoot-question'(ctx) {
+    const page = await std(ctx, {
+      w: 640, h: 900,
+      extra: {
+        '/user/settings': (s) => ctx.M.settingsWithHome(
+          { ...s, interestsAsked: false, nightSkyEvents: true, darkSkyNights: false }, {},
+        ),
+      },
+    });
+    const card = page.getByTestId('postcode-prompt').locator('.card');
+    await card.waitFor();
+    await ctx.save(page, 'shoot-question', await pageBox(card));
+  },
+  /** This week's night cards: an aurora, a meteor shower and a dark-sky night worth it (all made up). */
+  async 'night-cards'(ctx) {
+    const page = await std(ctx, {
+      w: 800, briefing: { hotTopics: nightTopics(ctx.M) },
+      extra: {
+        '/user/settings': (s) => ctx.M.settingsWithHome({ ...s, darkSkyNights: true, nightSkyEvents: true }, {}),
+        '/nights': ctx.M.patchNights,
+      },
+    });
+    // The lanes under the day cards only: the night cards are what this picture shows.
+    const lanes = await page.locator('[data-testid="wf-night-lanes"], [data-testid="wf-lane-more"], [data-testid="wf-glance-lanes"]')
+      .evaluateAll((els) => els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+      }));
+    if (!lanes.length) throw new Error('no lanes under the cards');
+    const top = Math.floor(Math.min(...lanes.map((l) => l.top)) - 10);
+    await ctx.save(page, 'night-cards', { x: 0, y: top, width: 800, height: Math.ceil(Math.max(...lanes.map((l) => l.bottom)) + 14 - top) });
+  },
+  /** The Night map: a dark-sky night, an aurora night and a meteor shower night (all made up). */
+  async 'night-map'(ctx) {
+    await nightMap(ctx, 'night-map', 0, 'night');
+  },
+  async 'night-aurora'(ctx) {
+    await nightMap(ctx, 'night-aurora', 1, 'aurora');
+  },
+  async 'night-meteor'(ctx) {
+    await nightMap(ctx, 'night-meteor', 3, 'night');
   },
   async 'map-tide'(ctx) {
     const page = await std(ctx, { w: 1280, h: 720, briefing: { windows: { [`${ctx.M.dayIso(1)}:SUNSET`]: { tide: tomorrowTide() } } } });
@@ -511,6 +554,29 @@ const COAST_SUNRISE = {
 };
 
 /** A Moderate aurora night: the alert, the live places, the stored nights and the small map's line. */
+/** Opens the Night map of day `day` by its address and saves it whole. */
+async function nightMap(ctx, name, day, view) {
+  const page = await std(ctx, {
+    w: 1280, h: 720, noHome: true, briefing: { hotTopics: nightTopics(ctx.M) },
+    extra: {
+      '/user/settings': (s) => ({ ...s, darkSkyNights: true, nightSkyEvents: true, interestsAsked: true, postcodePromptDue: false }),
+      '/nights': ctx.M.patchNights,
+      '/locations': ctx.M.darkSkyRoster,
+    },
+    extraReplace: {
+      ...auroraMocks(ctx.M),
+      '/aurora/forecast/results': () => ctx.M.auroraResults(day),
+      '/astro/conditions': () => ctx.M.darkSkyRows(day),
+      '/astro/conditions/available-dates': () => [0, 1, 2, 3].map((n) => ctx.M.dayIso(n)),
+    },
+  });
+  await page.evaluate((hash) => { window.location.hash = hash; }, `#map/${ctx.M.dayIso(day)}/${view}`);
+  await page.reload();
+  await page.getByTestId('map-screen').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(6000);
+  await ctx.save(page, name, { x: 0, y: 0, width: 1280, height: 720 }, { size: [1600, 900] });
+}
+
 function auroraMocks(M) {
   return {
     '/aurora/status': () => M.auroraStatus(),

@@ -142,7 +142,8 @@ function Pane({
       locations={locations}
       // `heldDate` stands for a parent that has not adopted the pane's own date yet.
       date={heldDate ?? date}
-      onSelectDate={setDate}
+      // As `App` does: a null (the view closed) drops the reader's choice and falls back to the automatic date.
+      onSelectDate={(next) => setDate(next ?? initial)}
       forecastDates={[TODAY, NEXT]}
       autoEventType="SUNSET"
       heat={heat}

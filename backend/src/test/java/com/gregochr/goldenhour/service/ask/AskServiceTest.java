@@ -1826,4 +1826,46 @@ class AskServiceTest {
                 .isEqualTo("own");
         verify(matcher).match(eq(plain), same(snapshot));
     }
+
+    @Test
+    @DisplayName("a typed \"Best spot tonight?\" answered by the Ready row gains the night-sky line before "
+            + "sunset, on the response only")
+    void readyMatchGainsTheNightSkyLine() {
+        withTonightsAstro();
+        AskQuestion question = asked("Best spot tonight?", null, "plan");
+        AskReadyResponse.Answer stored = new AskReadyResponse.Answer(true, "ready", "Bamburgh tonight.",
+                List.of(new AskReadyResponse.Pick(1, 1L, "Bamburgh", "Northumberland",
+                        LocalDate.of(2026, 10, 5), AskWindowKind.SUNSET, "2026-10-05_sunset", "why")),
+                List.of(), null, List.of());
+        AskReadyResponse.Question row = new AskReadyResponse.Question("BEST_NEXT", "Best spot tonight?",
+                List.of("plan"), java.time.LocalDateTime.of(2026, 10, 5, 4, 0), "05:00", stored);
+        when(matcher.match(eq(question), same(snapshot))).thenReturn(Optional.of(row));
+
+        assertThat(ask("Best spot tonight?").summary())
+                .isEqualTo("Bamburgh tonight. Meant the stars? Ask about tonight's night sky.");
+        assertThat(row.answer().summary()).isEqualTo("Bamburgh tonight.");
+    }
+
+    @Test
+    @DisplayName("a Ready answer gains no line with no astro spot, or once the sunset has passed")
+    void readyMatchWithoutTheLine() {
+        AskQuestion question = asked("Best spot tonight?", null, "plan");
+        AskReadyResponse.Answer stored = new AskReadyResponse.Answer(true, "ready", "Sunset is poor.", List.of(),
+                List.of(), null, List.of());
+        AskReadyResponse.Question row = new AskReadyResponse.Question("BEST_NEXT", "Best spot tonight?",
+                List.of("plan"), java.time.LocalDateTime.of(2026, 10, 5, 4, 0), "05:00", stored);
+        when(matcher.match(eq(question), same(snapshot))).thenReturn(Optional.of(row));
+        assertThat(ask("Best spot tonight?").summary()).isEqualTo("Sunset is poor.");
+
+        withTonightsAstro();
+        when(matcher.match(eq(question), same(snapshot))).thenReturn(Optional.of(row));
+        assertThat(ask("Best spot tonight?").summary()).endsWith("Ask about tonight's night sky.");
+
+        // With no night forecast, "tonight" after sunset has no reading and the Ready answer is still served.
+        snapshot = AskNightFixtures.withNights(snapshot, null);
+        when(snapshotBuilder.current()).thenReturn(Optional.of(snapshot));
+        when(matcher.match(eq(question), same(snapshot))).thenReturn(Optional.of(row));
+        clock.set(Instant.parse("2026-10-05T18:10:00Z"));
+        assertThat(ask("Best spot tonight?").summary()).isEqualTo("Sunset is poor.");
+    }
 }

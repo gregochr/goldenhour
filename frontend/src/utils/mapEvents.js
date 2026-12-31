@@ -1,5 +1,5 @@
 import { eventWord } from './windowFirstCards.js';
-import { dayName, eventName } from './dayNames.js';
+import { dayName, eventName, fullWeekday } from './dayNames.js';
 import { resolveConfidence, daysOut } from './confidenceUtils.js';
 import { isNightOver, nextUkMidnightMs } from './mapDates.js';
 import { windowKey } from './windowKeys.js';
@@ -11,99 +11,26 @@ import {
   indexServedSolar, makeLendFor, pastDayEntries, pastWindowFlipInstants, pastWindowKeys,
   servedSolarKeys, sortPastWindows, tideFlipInstants,
 } from './mapEventSteps.js';
-import { compareText } from './compareText.js';
 
 /**
- * The Map tab's single chronological event list ("EV") — map-tab-v2-plan.md §3 P6.
+ * The Map tab's Sun list — map-tab-v2-plan.md §3 P6, split by night-nav-plan.md "Client model (B0)".
  *
- * <p>Replaces three controls that used to say the same thing in different words: the date strip,
- * the Sunrise/Sunset/Astro/Aurora pills, and the in-map window select. One list, one act.
+ * <p>Every date is asked for its sunrise, its daylight High-water row and its sunset, and only the ones with
+ * something to say produce a row. Night rows are not built here: they are the served nights
+ * ({@code utils/mapSequences.js}: tonight and the next three, plus last night until its dawn), and this list only holds
+ * the rules both share.
  *
- * <h2>Solar-first, with honest gaps (§2, §4.6)</h2>
+ * <h2>Served figures win</h2>
  *
- * <p>Every date is asked four questions in order — solar sunrise, solar sunset, that night's astro,
- * that night's aurora — and only the ones with something to say produce a row. A night event sorts
- * <b>after</b> its day's sunset, because that is when it happens (README "The window control").
- *
- * <h2>Served figures win; a client max is licensed only where nothing is served</h2>
- *
- * <p>A solar row's best score is the window's own served {@code bestRating} — <b>never</b>
- * recomputed here, because the served figure already exists and a client argmax risks disagreeing
- * with it (plan §2.12's ban on re-deriving a server-owned verdict). Astro and aurora carry no served
- * roster best at all, so their row takes a client {@code Math.max} over that night's served stars —
- * the one named member of the licensed per-payload map/filter class (plan §4.6, decision D-3).
+ * <p>A solar row's best score is the window's own served {@code bestRating} — <b>never</b> recomputed here, because
+ * the served figure already exists and a client argmax risks disagreeing with it (plan §2.12's ban on re-deriving a
+ * server-owned verdict).
  *
  * <h2>D-13 — the browsable horizon outruns the briefing</h2>
  *
  * <p>The briefing renders at most eight events (whole days, today to T+3); the map's own domain is the forecast
- * endpoint's full date range. Dates beyond the briefing's horizon still produce solar rows —
- * unscored, {@code scored: false} — rather than silently shrinking how far the control can browse
- * (the pane's retired {@code DateStrip} javadoc defended exactly this ground).
- *
- * <h2>D-14 — a night that is over is not a row</h2>
- *
- * <p>The astro and aurora available-date endpoints answer with every night ever stored, and nothing
- * prunes either table. Unclipped, the list opened on that whole history: each past night labelled
- * with a bare weekday ("Sunday night" under "SUN 12", with no month to tell April from next week),
- * reading "—" because the preview fetch never covered it, and reachable by walking {@code ‹} back
- * into it. So a night row is offered only while its night is not over ({@code mapDates.isNightOver}):
- * tonight and later, plus the night in progress — yesterday's date, between UK midnight and dawn.
- * {@code resolveMapDate} judges a night the reader chose by the same answer, and so does
- * {@link isForwardableRow}. Owner decision, 2026-09-14 (map-tab-v2-plan.md §5 D-14); the comments
- * that used to call the unclipped list deliberate were describing the code, not citing a decision.
- *
- * <p>The past-dated rows this keeps — the night in progress, and the exception below — are in
- * {@code MapView}'s preview fetch as well, so they carry a best and a time like any other night row.
- *
- * <p>⚠️ <b>What it costs.</b> LITE cannot read the night in progress (aurora status is PRO/ADMIN
- * only), so for LITE yesterday's astro night is over from UK midnight, not dawn, and a LITE reader can
- * no longer reach the night still running over them — accepted by the owner, exit recorded as §6
- * O-21. Astro rows are written by the afternoon and evening cycles, with a fallback job
- * ({@code AstroConditionsRefreshJob}), for tonight and the next three nights; a night past what the last
- * run scored has no astro row (§6 O-22).
- *
- * <p>⚠️ <b>One exception: the night the map is already showing</b> keeps its row after it ends,
- * until the map leaves it, so the pill never says "No forecast" over stars still painted for it —
- * #803's shape. It is a bridge rather than a hold. A night the pane handed to {@code App} (every
- * night it will take, {@link isForwardableRow}) is moved on by {@code App}'s own clamp: in the very
- * render that clips the row at dawn for PRO/ADMIN, and at {@code App}'s next render after UK midnight
- * for LITE — within about 30 seconds while the health stream is connected, since every push re-renders
- * {@code App}. The
- * row outlasts that only for a night kept local because {@code App} would refuse it: one beyond the
- * forecast's own dates, or an ended night picked again from this list. That stays until the reader
- * leaves it or something chooses another date for {@code App} (a door or Ask). The
- * clock moving {@code App}'s date is not a choice: a kept night that is not over stays on screen
- * through midnight and dawn, and one that has ended goes with the move. An ended row can be stepped
- * away from, never back to.
- *
- * <h2>Past windows — the outcome-rating series (docs/engineering/outcome-rating-plan.md §2 #2)</h2>
- *
- * <p>The forecast list serves today−2 onward, and until O3a this list refused every solar window
- * that had gone: the briefing withdraws an elapsed window, and the filler branch is gated on
- * {@code date >= todayStr}. A solar window is now a <b>past row</b> ({@code row.past === true})
- * when it has no served window, is in the forecast domain, has forecast rows ({@code
- * pastSolarWindows}) and its roster-earliest event time has elapsed by the afterglow rule
- * ({@link isPastSolarWindow}) — the same instant and thirty minutes the briefing withdraws it on, so
- * the Map and the Plan tab retire a window at the same minute. A past row is {@code served: false},
- * {@code scored: false}, forwarded to {@code App} with a provenance flag ({@link isForwardableRow}),
- * and rated from the forecast rows alone (the briefing score index serves the latest result, which
- * for a passed slot may postdate the event). {@code pastSolarWindows}, {@code pastDayLabel} and the
- * {@code past} filter are the already-licensed filter/map/select class over served facts: they
- * compute no rating and no verdict.
- *
- * <p>The heat field paints a past window too (O3c): the pane lists it in {@code heat.windows} flagged
- * {@code past: true} — which {@link buildMapEvents} and {@link solarRowPredicate} read as "not served"
- * — with a {@link pastWindowBest} client max as its {@code bestRating}, the one rating derivation this
- * adds (a new named member of the licensed client-max class, beside {@link bestOfNight}).
- *
- * <h2>Aurora is absent, not greyed, for LITE (cross-vendor review on #723)</h2>
- *
- * <p>An earlier revision of the plan promised a greyed row; it is not implemented, because
- * {@code AuroraForecastController} is role-gated at class level and the available-dates endpoint
- * folds a LITE 403 to {@code []} — so a LITE client cannot even learn a night exists to grey it out.
- * {@code isLite} therefore omits aurora rows entirely rather than rendering a disabled one.
- * The Lite reader's way in is the Pro door under the window list (`GET /api/aurora/nights`, drawn by
- * `WindowControl`/`MapPeekWindowsSection`, never an entry here): docs/engineering/aurora-pro-door-plan.md.
+ * endpoint's full date range. Dates beyond the briefing's horizon still produce solar rows — unscored,
+ * {@code scored: false} — rather than silently shrinking how far the control can browse.
  */
 
 /** The kind literals a row's {@code kind} field takes — also the CSS/colour class key. */
@@ -139,25 +66,9 @@ function numOrNull(v) {
 }
 
 /**
- * The client max over a night's served stars — the one licensed re-derivation this module
- * performs, and only because astro/aurora carry no served roster best at all.
- *
- * <p><b>The menu-best population (plan §4.14, stated in code as that section requires):</b> this
- * is the max over the FULL served roster for the night — every location the astro/aurora fetch
- * returned a result for — never narrowed to the reader's active filters (star floor, subject,
- * drive time, dark-sky) or to the map's area/scope segment (My area vs Whole catalogue). Kept
- * deliberately consistent with the solar rule below rather than independently scope-filtered: a
- * dropdown column that showed a filtered figure for some rows and an unfiltered one for others
- * would be mixing two different populations under one "best" heading with nothing telling the
- * reader so.
- *
- * <p><b>Exported so the Regions jump list (map-tab-v2-plan.md §3 P11) can reuse the SAME licence
- * at a finer key.</b> `utils/regionsJump.js`'s `buildNightRegionBest` groups these identical served
- * rows by region (via the location-name→region-name join `heat.spots` already carries) and calls
- * this function once per group — no server-owned per-region figure exists for a night window, so
- * grouping the served rows more finely is the same licensed client max, not a new re-derivation.
- * The window dropdown and the jump list must therefore never disagree about a night's best per
- * region, since both ultimately reduce to this one function over the same rows.
+ * The highest star in one group of a night's served rows. A night row's own best is served ({@code /api/nights}); this
+ * is only for the Regions jump list's per-region figure, which no served field states
+ * ({@code utils/regionsJump.js}'s {@code buildNightRegionBest}).
  *
  * @param {Array<{stars: ?number}>} rows
  * @returns {?number} the highest star value, or null when nothing is scored
@@ -209,16 +120,14 @@ export function pastWindowBest(spots, windowIndex) {
 
 
 /**
- * A night row's pill/dropdown label — "Tonight", "Tomorrow night", "Thu 17 night" — mirroring
- * the design bundle's {@code evLabel} night branch, built from {@code dayNames.js} (never a fresh
- * spelling of "Today"/"Tomorrow"; the night still running before dawn is dated yesterday and keeps its date) rather than the bundle's own day-of-month compare.
+ * A night row's title and pill label: "Tonight", "Tomorrow night", else the weekday in full ("Sunday night"), with
+ * the short date drawn beside it by the header. The night still running before dawn is dated yesterday and is not a
+ * PAST window (the word is for those), so it takes its weekday too.
  */
 export function nightLabel(date, todayStr) {
   if (date === todayStr) return 'Tonight';
-  const day = dayName(date, todayStr);
-  // The night in progress before dawn is dated yesterday and is not a PAST window (the word is for those), so it
-  // keeps the date: "Wed 14 night", never "Yesterday night".
-  return `${day.word === 'Yesterday' ? day.date : day.label} night`;
+  if (dayName(date, todayStr).word === 'Tomorrow') return 'Tomorrow night';
+  return `${fullWeekday(date)} night`;
 }
 
 /**
@@ -484,136 +393,6 @@ function pastSolarRow(date, targetType, pastWindow, todayStr, formatTimeUk) {
 }
 
 /**
- * Builds one night (astro or aurora) EV row.
- *
- * @param {'astro'|'aur'} kind
- * @param {string} date
- * @param {Array<{locationName: string, stars: ?number, nightStart: ?string}>} rows the night's
- *        served results — astro conditions or aurora forecast results, whichever this row is for
- * @param {object} env
- * @param {string} env.todayStr
- * @param {boolean} env.inForecastDomain whether `date` is one of the forecast endpoint's own dates —
- *        the EV-ownership forwarding rule (plan §3 P6) reads this directly
- */
-function nightRow(kind, date, rows, { todayStr, inForecastDomain }) {
-  const eventType = kind === EVENT_KIND.ASTRO ? 'ASTRO' : 'AURORA';
-  const first = (Array.isArray(rows) ? rows : []).find((r) => r?.nightStart);
-  const best = bestOfNight(rows);
-  const label = nightLabel(date, todayStr);
-  return {
-    id: `${kind}:${date}:${eventType}`,
-    kind,
-    eventType,
-    date,
-    label,
-    // A night row carries no event word to repeat ("Tonight", "Saturday night") — the two fields
-    // are always the same string, unlike a solar row's day-only stripped form.
-    dayLabel: label,
-    // P5's served night window — never re-derived client-side (map-tab-v2-plan.md §3 P5's own
-    // warning against recomputing a solar instant the score was not actually taken over). Left
-    // blank rather than guessed when no row carries one.
-    nightStart: first?.nightStart ?? null,
-    confidence: resolveConfidence(null, daysOut(date, todayStr)),
-    bestRating: best,
-    scored: best != null,
-    // Neither night kind carries served topics yet (§6 O-10) — an invented one would be a
-    // narrative this module has no evidence for.
-    badges: [],
-    // The astro roster is bortle-enriched by construction (`AstroConditionsService` scores only
-    // dark-sky locations), so every astro row's "best" answers a narrower question than a solar
-    // row's — never the whole catalogue. Aurora carries the equivalent caveat for its own reason:
-    // it is Kp/latitude-led, not a place property, but the flag exists so a caller can annotate
-    // either kind rather than let the roster's scope go unstated (README OPEN 1's caveat).
-    rosterNote: kind === EVENT_KIND.ASTRO ? 'dark-sky locations only' : null,
-    inForecastDomain,
-  };
-}
-
-/**
- * Formats a served UTC-naive night instant (e.g. {@code nightStart}) as a UK clock time, via the
- * caller-supplied formatter — kept as an injected function rather than an import so this module
- * stays free of any DOM/`Intl` assumption a pure-logic unit test would otherwise have to satisfy.
- *
- * @param {?string} instant
- * @param {(v: ?string) => ?string} formatTimeUk
- * @returns {string} 'HH:MM', or '' when absent/unparseable
- */
-function formatNightTime(instant, formatTimeUk) {
-  if (!instant || typeof formatTimeUk !== 'function') return '';
-  return formatTimeUk(instant) || '';
-}
-
-/**
- * The Map tab's own SOLAR horizon — briefing dates (served `heat.windows`) plus forecast dates
- * (`forecastDates`), clipped to the UK civil today-forward (D-13's own rule; browser-pass finding
- * against the same clipping this function now shares). Exported so a caller can bound something
- * ELSE against the identical domain {@link buildMapEvents} derives its D-13 filler rows from,
- * rather than defining a second, possibly-diverging notion of "the horizon".
- *
- * <p><b>Why this exists (PR #731 review):</b> `MapView.jsx`'s astro/aurora multi-date fetch — the
- * dropdown's best preview — used to fetch every date the astro/aurora available-dates
- * endpoints returned, with no cap. Those endpoints answer with every distinct date EVER
- * persisted (writers replace a rerun date's row rather than pruning it), so a long-lived database
- * fans a single Map-tab mount out to hundreds of concurrent requests. The dropdown only ever
- * states a "best" for rows the current EV list actually carries, and the astro/aurora night rows
- * that matter for that preview are the ones sitting near the solar horizon — so intersecting the
- * available-dates lists against THIS function's result, before fetching, bounds the fan-out to
- * the horizon's own size (naturally ≤ about a week) with no new backend endpoint needed. A night
- * outside the horizon that is not over — one beyond its far end, or the night in progress just
- * before its near end — still gets a real EV row (`buildMapEvents` does not consult this function
- * at all; its own clip is D-14's, in the module doc) and, once actually SELECTED, still gets its own
- * dedicated single-date fetch regardless of range (`MapView.jsx`'s `nightDate`-keyed effects) —
- * only the PREVIEW fetch is capped.
- *
- * @param {object} args
- * @param {Array<{date: string}>} [args.solarWindows] served solar windows (`heat.windows`)
- * @param {string[]} [args.forecastDates] every date with a sunrise or sunset row (`colourForecastDates`)
- * @param {string} args.todayStr the UK civil today — dates before it are excluded
- * @returns {string[]} sorted, deduplicated dates, `>= todayStr`
- */
-export function solarHorizonDates({ solarWindows = [], forecastDates = [], todayStr }) {
-  const set = new Set();
-  for (const w of solarWindows) {
-    if (w?.date && w.date >= todayStr) set.add(w.date);
-  }
-  for (const d of forecastDates) {
-    if (d >= todayStr) set.add(d);
-  }
-  return Array.from(set).sort(compareText);
-}
-
-/**
- * The nights of one kind {@code MapView}'s preview fetch covers — every stored night on the
- * {@link solarHorizonDates} horizon, plus the past-dated nights D-14 still offers as rows, which
- * that horizon cannot hold because it starts at today: the night in progress (yesterday's date
- * until dawn), and the night on screen once it has ended. Both are decided by
- * {@link isNightOffered}, the list's own rule, so the preview covers exactly the past rows the list
- * offers. Left out, those rows read "—" with no time even while selected: a selected night's own
- * fetch feeds the map's paint and the callout headline, never the list, the callout strip or the
- * Regions jump, which all read the preview.
- *
- * <p>At most one date per kind is added to the horizon's own, so PR #731's fan-out bound holds.
- *
- * @param {'ASTRO'|'AURORA'} eventType the kind these dates are for
- * @param {string[]} availableDates every night of that kind ever stored
- * @param {object} args
- * @param {string[]} args.horizonDates {@link solarHorizonDates}' result
- * @param {string} args.todayStr the UK civil today
- * @param {?string} [args.currentNightDate] the night in progress (`mapDates.resolveAuroraNight`)
- * @param {?string} [args.endedNightOnScreen] the date of the night of THIS kind the map is showing,
- *   only while that night is over — a derived key rather than the raw night on screen, because the
- *   caller memoises on it and a raw one would change on every step between two current nights
- * @returns {string[]} the dates to fetch, in `availableDates`' order
- */
-export function nightPreviewDates(eventType, availableDates, {
-  horizonDates, todayStr, currentNightDate = null, endedNightOnScreen = null,
-}) {
-  const nightOnScreen = endedNightOnScreen ? { eventType, date: endedNightOnScreen } : null;
-  return availableDates.filter((d) => horizonDates.includes(d)
-    || (d < todayStr && isNightOffered(eventType, d, { todayStr, currentNightDate, nightOnScreen })));
-}
-
-/**
  * Whether the EV list carries a SOLAR row for one (date, targetType) — <b>the</b> rule, called
  * once by {@link buildMapEvents} for each of a date's two solar events and once per lookup by
  * {@link solarRowPredicate}, so the two can never answer differently.
@@ -781,24 +560,6 @@ export function anySolarRow({ solarRowExists, forecastDates = [], solarWindows =
 }
 
 /**
- * Whether a stored night becomes an EV row — D-14's clip and its one exception (module doc), in one
- * place, because two things must agree on it: {@link buildMapEvents}, which offers the rows, and
- * {@code MapView}'s preview fetch, which must cover every past-dated one or that row reads "—".
- *
- * @param {'ASTRO'|'AURORA'} eventType the night's kind
- * @param {string} date the night, named by the date its dusk falls on
- * @param {object} args
- * @param {string} args.todayStr the UK civil today
- * @param {?string} [args.currentNightDate] the night in progress (`mapDates.resolveAuroraNight`)
- * @param {?{eventType: string, date: string}} [args.nightOnScreen] the night the map is showing
- * @returns {boolean}
- */
-export function isNightOffered(eventType, date, { todayStr, currentNightDate = null, nightOnScreen = null }) {
-  return !isNightOver(date, { todayStr, nightDate: currentNightDate })
-    || (nightOnScreen?.eventType === eventType && nightOnScreen?.date === date);
-}
-
-/**
  * Builds the Map tab's single chronological EV list.
  *
  * @param {object} args
@@ -808,17 +569,6 @@ export function isNightOffered(eventType, date, { todayStr, currentNightDate = n
  * @param {string[]} args.forecastDates every date with a sunrise or sunset row (`colourForecastDates`) (`allDates`),
  *   sorted — the map's own full browsable domain (D-13) and the EV-ownership forwarding test
  * @param {string} args.todayStr today's UK calendar date
- * @param {?string} [args.currentNightDate] the night in progress (`mapDates.resolveAuroraNight`),
- *   which keeps yesterday's night a row until dawn. Omitted or null, a night is judged by the
- *   calendar alone — D-14's degrade, in the module doc
- * @param {?{eventType: string, date: string}} [args.nightOnScreen] the night the map is showing, if
- *   it is showing one — offered as a row even once it is over (D-14's one exception)
- * @param {string[]} [args.astroAvailableDates] dates with stored astro conditions — EVERY night
- *   ever stored; the ones that are over are dropped here
- * @param {Map<string, Array>} [args.astroConditionsByDate] date → that night's astro condition rows
- * @param {string[]} [args.auroraAvailableDates] dates with stored aurora forecast results
- * @param {Map<string, Array>} [args.auroraResultsByDate] date → that night's aurora result rows
- * @param {boolean} [args.isLite] true for a LITE account — aurora rows are omitted outright
  * @param {?Map<string, {tide: object, eventTime: ?string, time: ?string}>} [args.tideByWindow]
  *   the briefing's served tide (with the window's event instant and its formatted clock time) per
  *   {@link windowKey}, lent to a D-13 filler row — a window the briefing carries but the
@@ -849,8 +599,6 @@ export function buildMapEvents({
   solarWindows = [],
   forecastDates = [],
   todayStr,
-  currentNightDate = null,
-  nightOnScreen = null,
   pastSolarWindows = [],
   bigSeas = null,
   now = appNow(),
@@ -858,13 +606,7 @@ export function buildMapEvents({
 }) {
   const forecastDateSet = new Set(forecastDates);
   const solarByDate = indexServedSolar(solarWindows);
-  const nights = storedNights(rest, { todayStr, currentNightDate, nightOnScreen });
-  const orderedDates = Array.from(new Set([
-    ...forecastDates,
-    ...solarByDate.keys(),
-    ...nights.astroDates,
-    ...nights.auroraDates,
-  ])).sort(byCodeUnit);
+  const orderedDates = Array.from(new Set([...forecastDates, ...solarByDate.keys()])).sort(byCodeUnit);
   const env = rowEnv(rest, { todayStr, pastSolarWindows, bigSeas, now });
 
   const rows = [];
@@ -872,38 +614,9 @@ export function buildMapEvents({
     const served = solarByDate.get(date) || {};
     const inForecastDomain = forecastDateSet.has(date);
     rows.push(...solarRowsForDate(date, served, inForecastDomain, env));
-    // Night — after that day's sunset (README "The window control").
-    rows.push(...nightRowsForDate(date, inForecastDomain, nights, env));
   }
   stampBigSeasAligned(rows, bigSeas, now);
   return rows;
-}
-
-/**
- * The stored astro and aurora nights {@link buildMapEvents} offers, with their rows by date.
- *
- * <p>D-14: both date lists are every night ever stored, so this is where the history is dropped —
- * before the date set is built, so a past date contributes nothing at all rather than an empty day
- * group. A LITE account's aurora list is read as empty.
- *
- * @param {object} args the night-related arguments of {@link buildMapEvents}
- * @param {object} offered {@link isNightOffered}'s third argument
- * @returns {{astroDates: Set<string>, auroraDates: Set<string>, astroConditionsByDate: Map<string, Array>,
- *   auroraResultsByDate: Map<string, Array>}}
- */
-function storedNights({
-  astroAvailableDates = [],
-  astroConditionsByDate = new Map(),
-  auroraAvailableDates = [],
-  auroraResultsByDate = new Map(),
-  isLite = false,
-}, offered) {
-  return {
-    astroDates: offeredNights('ASTRO', astroAvailableDates, offered),
-    auroraDates: offeredNights('AURORA', isLite ? [] : auroraAvailableDates, offered),
-    astroConditionsByDate,
-    auroraResultsByDate,
-  };
 }
 
 /**
@@ -933,60 +646,6 @@ function rowEnv({
     // line's own test, `bigSeasWindowAhead`). One per date.
     hwDayByDate: indexHighWaterDays(bigSeas, now),
   };
-}
-
-/**
- * One date's night EV rows: the astro night, then the aurora night, each when stored and offered.
- *
- * @param {string} date
- * @param {boolean} inForecastDomain
- * @param {object} nights {@link storedNights}' result
- * @param {object} env {@link rowEnv}'s result
- * @returns {Array<object>} the EV rows
- */
-function nightRowsForDate(date, inForecastDomain, nights, env) {
-  const out = [];
-  if (nights.astroDates.has(date)) {
-    out.push(nightEvRow(
-      EVENT_KIND.ASTRO, date, nights.astroConditionsByDate.get(date) || [], inForecastDomain, env,
-    ));
-  }
-  if (nights.auroraDates.has(date)) {
-    out.push(nightEvRow(
-      EVENT_KIND.AURORA, date, nights.auroraResultsByDate.get(date) || [], inForecastDomain, env,
-    ));
-  }
-  return out;
-}
-
-/**
- * The stored nights of one kind that become EV rows ({@link isNightOffered}), as a Set.
- *
- * @param {'ASTRO'|'AURORA'} kind
- * @param {string[]} availableDates every night of that kind ever stored
- * @param {object} offered {@link isNightOffered}'s third argument
- * @returns {Set<string>}
- */
-function offeredNights(kind, availableDates, offered) {
-  return new Set(availableDates.filter((d) => isNightOffered(kind, d, offered)));
-}
-
-/**
- * One night (astro or aurora) EV row with its clock time filled in from {@code nightStart}.
- *
- * @param {'astro'|'aur'} kind
- * @param {string} date
- * @param {Array<object>} nightRows the night's served results
- * @param {boolean} inForecastDomain
- * @param {{todayStr: string, formatTimeUk: Function}} env
- * @returns {object} the EV row
- */
-function nightEvRow(kind, date, nightRows, inForecastDomain, env) {
-  const row = nightRow(kind, date, nightRows, {
-    todayStr: env.todayStr, inForecastDomain,
-  });
-  row.time = formatNightTime(row.nightStart, env.formatTimeUk);
-  return row;
 }
 
 /**
@@ -1126,7 +785,7 @@ function stampBigSeasAligned(rows, bigSeas, now) {
  * local although {@code App} would take it, so one night ended two ways: picked at 23:59 it was
  * forwarded and {@code App} moved the map on at dawn; picked at 00:01 it stayed on screen, ended,
  * until the reader left it. Forwarded, it ends at dawn like any other night, through {@code App}'s
- * clamp — the route the aurora banner and the auto-jump already took.
+ * clamp — the route the aurora banner already takes.
  *
  * @param {object} row an EV row built by {@link buildMapEvents}
  * @param {object} args

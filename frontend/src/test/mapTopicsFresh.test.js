@@ -120,12 +120,12 @@ describe('mapTopics module tables', () => {
   });
 
   it('lists a night row\'s own NIGHT topics, for an astro night as for an aurora one', () => {
-    const night = topic({ type: 'AURORA', label: 'Aurora', eventType: 'NIGHT' });
+    const night = topic({ type: 'NLC', label: 'NLC', eventType: 'NIGHT' });
     const args = { topicIndex: null, hotTopics: [night], scopeNames: [] };
 
     for (const kind of ['astro', 'aur']) {
       const chips = mod.topicsOnRow({ palette: DARK_PALETTE, row: { id: `${kind}:${FRI}`, kind, date: FRI }, ...args });
-      expect(chips.map((c) => c.type)).toEqual(['AURORA']);
+      expect(chips.map((c) => c.type)).toEqual(['NLC']);
     }
   });
 });

@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.LunarEclipseSight;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.service.LunarEclipseCatalog.LunarEclipse;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import com.gregochr.goldenhour.util.LunarEclipseCalculator;
@@ -73,14 +74,6 @@ import java.util.Optional;
  */
 @Component
 public class EclipseSightAssembler {
-
-    /**
-     * The type string carried on every {@link BriefingSlot.EclipseSight} and read as the key
-     * {@link HotTopicSimulationService#getActiveTypes()} is tested against for simulation parity —
-     * {@link LunarEclipseHotTopicStrategy}'s own constant, not a second independent literal, so a
-     * rename there fails this class's compile rather than silently breaking either use here.
-     */
-    static final String TYPE = LunarEclipseHotTopicStrategy.TYPE;
 
     private static final String SUNRISE = "SUNRISE";
     private static final String SUNSET = "SUNSET";
@@ -152,7 +145,8 @@ public class EclipseSightAssembler {
      * @return true when {@code LUNAR_ECLIPSE} simulation is currently active
      */
     public boolean isSimulationActiveForLunarEclipse() {
-        return simulationService.isEnabled() && simulationService.getActiveTypes().contains(TYPE);
+        return simulationService.isEnabled()
+                && simulationService.getActiveTypes().contains(TopicType.LUNAR_ECLIPSE.name());
     }
 
     /**
@@ -205,7 +199,7 @@ public class EclipseSightAssembler {
             race = race(DUSK, umbraStart.isBefore(stops.get(3).time().plusMinutes(RACE_WINDOW_MINUTES)));
         }
 
-        return new BriefingSlot.EclipseSight(TYPE, sight.moonAltAtMax(), sight.moonAzAtMax(),
+        return new BriefingSlot.EclipseSight(TopicType.LUNAR_ECLIPSE.name(), sight.moonAltAtMax(), sight.moonAzAtMax(),
                 sight.moonAzCardinal(), maximum, umbraStart, umbraEnd, sight.moonset(),
                 sight.moonrise(), sight.setsInShadow(), sight.risesInShadow(), race, stops);
     }
@@ -256,7 +250,7 @@ public class EclipseSightAssembler {
         List<BriefingSlot.LightStop> stops = dawnStops(SIMULATED_LAT, SIMULATED_LON, date);
         String race = race(DAWN, umbraEnd.isAfter(stops.get(0).time().minusMinutes(RACE_WINDOW_MINUTES)));
 
-        return new BriefingSlot.EclipseSight(TYPE, sight.moonAltAtMax(), sight.moonAzAtMax(),
+        return new BriefingSlot.EclipseSight(TopicType.LUNAR_ECLIPSE.name(), sight.moonAltAtMax(), sight.moonAzAtMax(),
                 sight.moonAzCardinal(), maximum, umbraStart, umbraEnd, moonset, moonrise,
                 sight.setsInShadow(), sight.risesInShadow(), race, stops);
     }

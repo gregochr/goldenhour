@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react';
  * is derived in the shell.
  *
  * @returns {{sheetKey: ?string, setSheetKey: function, sheetScope: ?object, setSheetScope: function,
- *   openSheetLayer: function}} {@code openSheetLayer} is stable
+ *   openSheetLayer: function, refreshSheetCard: function}} the two functions are stable
  */
 export default function useSheetLayers() {
   /**
@@ -37,7 +37,15 @@ export default function useSheetLayers() {
     setSheetKey(next?.sheetKey ?? null);
     setSheetScope(next?.sheetScope ?? null);
   }, []);
+  /**
+   * A night's card is a snapshot the shell cannot look up again (the briefing serves no night), so the Map hands it
+   * over whenever it changes. Only an open list of that night takes it, and only when something differs.
+   */
+  const refreshSheetCard = useCallback((card) => {
+    setSheetScope((scope) => (scope?.card?.key === card.key && JSON.stringify(scope.card) !== JSON.stringify(card)
+      ? { ...scope, card } : scope));
+  }, []);
   return {
-    sheetKey, setSheetKey, sheetScope, setSheetScope, openSheetLayer,
+    sheetKey, setSheetKey, sheetScope, setSheetScope, openSheetLayer, refreshSheetCard,
   };
 }

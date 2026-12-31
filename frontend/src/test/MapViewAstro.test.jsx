@@ -9,9 +9,9 @@
  * ⚠️ Rewritten for map-tab-v2-plan.md §3 P6, which removed `ForecastTypeSelector` from the Map
  * TAB mount (it survives unchanged on the Plan-tab overlay). The mode switches this file used to
  * drive by clicking the selector's mocked buttons (`type-astro`, `type-aurora`, `type-sunset`) now
- * go through the real `components/map/WindowControl.jsx` dropdown instead — opening the pill and
- * clicking the row for the wanted event type. Every pin this file held before P6 is preserved
- * exactly; only the mechanism for entering a mode changed.
+ * go through the real controls instead. Since night-nav (B0) a night is entered through the Sun / Night
+ * switch, whose night rows come from the served `nights` prop: the night shows its aurora layer where it
+ * has one, else dark sky. Every pin this file held is preserved; only the mechanism for entering a mode changed.
  */
 import './mapViewLeafletMocks.jsx';
 import { rosterHeat } from './rosterHeat.js';
@@ -52,12 +52,8 @@ vi.mock('../hooks/useAuroraViewline.js', () => ({
 const { TODAY } = vi.hoisted(() => ({ TODAY: '2026-09-02' }));
 
 vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraLocations: vi.fn().mockResolvedValue([]),
   getAuroraForecastResults: vi.fn().mockResolvedValue([{ locationName: 'DarkSite', stars: 3, nightStart: `${TODAY}T21:00:00` }]),
-  // A date so auroraAvailable=true (prevents the auto-reset from AURORA to SUNSET) AND so the
-  // window control's dropdown carries an AURORA row for `dark sky chip is hidden in AURORA mode`.
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([TODAY]),
 }));
 
 // Astro scores ≥ 3 for the two Bortle-classed locations so they survive the
@@ -69,7 +65,6 @@ vi.mock('../api/astroApi.js', () => ({
     { locationName: 'DarkSite', stars: 4, nightStart: `${TODAY}T21:00:00` },
     { locationName: 'ModerateSky', stars: 3, nightStart: `${TODAY}T21:00:00` },
   ]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([TODAY]),
 }));
 
 // Stub heavy child components
@@ -89,6 +84,10 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div data-tes
 // ── Import under test ────────────────────────────────────────────────────────
 
 import MapView from '../components/MapView.jsx';
+import { auroraBlock, night, readyNights, switchSequence } from './nightFixtures.js';
+
+const DARK_SKY_NIGHTS = readyNights([night(TODAY)]);
+const AURORA_NIGHTS = readyNights([night(TODAY, { aurora: auroraBlock() })]);
 
 // ── Test helpers ─────────────────────────────────────────────────────────────
 // `TODAY` is declared above (`vi.hoisted`), before the API mocks that need it.
@@ -124,36 +123,19 @@ function renderMap(overrides = {}) {
     date: TODAY,
     forecastDates: [TODAY],
     autoEventType: null,
+    nights: DARK_SKY_NIGHTS,
+    // A dark-sky reader, so every served night is offered by the Sun / Night switch.
+    interests: { nightSkyEvents: true, darkSkyNights: true },
     ...overrides,
   };
   return render(<MapView {...props} />);
 }
 
 /**
- * Switches the map to the given event type through the real window control — opens the pill's
- * dropdown and clicks the row whose id names that type. Replaces the old mocked
- * `ForecastTypeSelector`'s `type-astro`/`type-aurora`/`type-sunset` buttons, which no longer exist
- * on the tab (map-tab-v2-plan.md §3 P6).
- */
-async function enterMode(eventType) {
-  await act(async () => {
-    fireEvent.click(screen.getByTestId('wf-win-pill'));
-  });
-  const row = screen.getAllByTestId('wf-win-row')
-    .find((r) => r.getAttribute('data-ev-id')?.endsWith(`:${eventType}`));
-  expect(row).toBeTruthy();
-  await act(async () => {
-    fireEvent.click(row);
-  });
-}
-
-/**
  * Opens the Map tab's filters popover — map-tab-v2-plan.md §3 P7 moved the dark-sky chip (and
  * everything else the old drawer held) off the tab's always-rendered drawer and into
  * `FiltersPopover`, which mounts its rows only while open. ⚠️ Also the reason every "hidden in
- * ASTRO/AURORA mode" test below re-opens it AFTER `enterMode`: the window control and the filters
- * popover share one exclusivity switch (opening either closes the other), so `enterMode`'s own
- * `wf-win-pill` click already closed a popover that was open — re-opening it here is what makes
+ * ASTRO/AURORA mode" test below re-opens it AFTER the switch: re-opening it here is what makes
  * "the chip is gone" a real assertion about mode gating rather than an accident of it being closed
  * for an unrelated reason.
  */
@@ -197,22 +179,21 @@ describe('MapView dark sky chip', () => {
     // Initially in SUNRISE or SUNSET mode (whichever `getNextEventType` picks for "now"), chip
     // visible either way.
     expect(screen.getByTestId('dark-sky-filter-toggle')).toBeInTheDocument();
-    await enterMode('ASTRO');
-    // `enterMode` closed the popover via the window control's own opening (the two share one
-    // exclusivity switch) — re-open it so the absence below is about mode gating, not that.
-    openFilters();
+    await switchSequence('night');
+    // Re-open the popover if the switch closed it, so the absence below is about mode gating.
+    if (!screen.queryByRole('dialog', { name: 'Map filters' })) openFilters();
     expect(screen.queryByTestId('dark-sky-filter-toggle')).not.toBeInTheDocument();
   });
 
   it('dark sky chip is hidden in AURORA mode', async () => {
-    // Wrap render in act so async useEffects (aurora/astro dates fetch) settle before assertions.
     await act(async () => {
-      renderMap();
+      renderMap({ nights: AURORA_NIGHTS });
     });
     openFilters();
     expect(screen.getByTestId('dark-sky-filter-toggle')).toBeInTheDocument();
-    await enterMode('AURORA');
-    openFilters();
+    await switchSequence('night');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Aurora');
+    if (!screen.queryByRole('dialog', { name: 'Map filters' })) openFilters();
     expect(screen.queryByTestId('dark-sky-filter-toggle')).not.toBeInTheDocument();
   });
 
@@ -260,7 +241,7 @@ describe('MapView astro mode filtering', () => {
     // All 3 locations visible in default SUNRISE/SUNSET mode
     expect(visibleCount()).toBe(3);
     // Switch to ASTRO mode
-    await enterMode('ASTRO');
+    await switchSequence('night');
     // In ASTRO mode, only locations with bortleClass != null are rendered.
     // DarkSite (bortle 3, astro 4★) and ModerateSky (bortle 5, astro 3★) survive
     // both the astro bortle filter and the default 3★+ threshold; LightPolluted

@@ -98,10 +98,10 @@ describe('topicsOnRow: tolerance and defaults', () => {
 
   it('reads a night row\'s topics past a null served topic', () => {
     const night = { id: `aur:${FRI}`, kind: 'aur', date: FRI, eventType: 'AURORA' };
-    const aurora = topic({ type: 'AURORA', label: 'Aurora', eventType: 'NIGHT' });
+    const aurora = topic({ type: 'NLC', label: 'NLC', eventType: 'NIGHT' });
     const chips = topicsOnRow({ row: night, topicIndex: null, hotTopics: [null, aurora], scopeNames: [] });
 
-    expect(chips.map((c) => c.type)).toEqual(['AURORA']);
+    expect(chips.map((c) => c.type)).toEqual(['NLC']);
   });
 
   it('draws the tide-at-the-light clause only when asked (off by default)', () => {

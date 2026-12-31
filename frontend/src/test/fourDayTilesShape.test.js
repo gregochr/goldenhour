@@ -24,7 +24,8 @@ describe('a chip with several records', () => {
       topic('MIST', SUN, 'SUNSET', { glance: { weather: true, value: 'v' } })]);
     expect(chip.mapDoor).toStrictEqual({ date: SUN, eventType: 'SUNSET' });
     expect(Object.keys(chip)).toEqual(['key', 'type', 'name', 'colour', 'value', 'badge', 'night',
-      'order', 'memberNames', 'tapType', 'eventId', 'runStart', 'runEnd', 'coversDay', 'events', 'jump', 'mapDoor',
+      'order', 'memberNames', 'tapType', 'eventId', 'topicDate',
+      'showerName', 'runStart', 'runEnd', 'coversDay', 'events', 'jump', 'mapDoor',
       'target']);
   });
 
@@ -52,7 +53,8 @@ describe('lanes', () => {
     const { days } = buildFourDayTiles({ todayStr: TODAY, hotTopics: [topic('MIST', SUN, 'SUNSET')] });
     const columns = days.map((d) => ({ date: d.date, live: true }));
     const [lane] = buildGlanceLanes(days, columns, [topic('MIST', SUN, 'SUNSET')]);
-    expect(Object.keys(lane)).toEqual(['key', 'type', 'tapType', 'memberNames', 'night', 'name', 'colour', 'startCol',
+    expect(Object.keys(lane)).toEqual(['key', 'type', 'tapType', 'topicDate', 'showerName',
+      'memberNames', 'night', 'name', 'colour', 'startCol',
       'endCol', 'detail', 'detailDate', 'peak', 'startsBefore', 'endsAfter', 'dates', 'jump', 'mapDoor', 'target',
       'order', 'row']);
     expect(lane.row).toBe(0);
