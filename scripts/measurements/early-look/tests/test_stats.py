@@ -75,7 +75,9 @@ class Lift(unittest.TestCase):
 
     def test_deterministic(self):
         rows = synth(lambda rng, cls, p: rng.randrange(3))
-        self.assertEqual(score.analyse(rows, draws=20), score.analyse(rows, draws=20))
+        first = score.analyse(rows, draws=20)
+        second = score.analyse(rows, draws=20)
+        self.assertEqual(first, second)
 
 
 def metrics(**kw):
