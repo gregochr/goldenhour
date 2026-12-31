@@ -1,12 +1,12 @@
 /**
  * The week's best, as This week's line names it (docs/engineering/screen-spec.md D3): "Best: tomorrow sunset · Hasty
- * Bank 4★" (the day named by `dayNames.js`). The window is the served Best bet; the place is that card's own.
+ * Bank" (the day named by `dayNames.js`). The window is the served Best bet; the place is that card's own.
  *
  * <p>Nothing here ranks. The window is the card whose served {@code pick.kind} is {@code best} (the server serves
  * at most one, and withholds it from a Lite reader and from an origin that has scoped its region away), found by that
- * flag. The place and its stars are the card's {@code bestReach}, so the line and the card name one place. With none
- * (withheld, or nothing in reach) no place is named: the line carries the pick's region and the verdict word the card
- * itself prints, since a place's rating is stars and a word only ever describes a window or an area.
+ * flag. The place is the card's {@code bestReach}, so the line and the card name one place. No rating is printed beside
+ * a place, so its word can never contradict the card's verdict. With no place (withheld, or nothing in reach) the line
+ * carries the pick's region and the verdict word the card itself prints.
  */
 
 import { eventName } from './dayNames.js';
@@ -24,8 +24,8 @@ const RELATIVE_LEAD = /^(Today|Tomorrow|Tonight)\b/;
  * @param {Array<object>} cards the strip's descriptors (`buildHeatStripCards`)
  * @param {?Array<string>} forecastDates the days the screen shows; null leaves every card eligible
  * @param {?string} todayStr the UK civil today, for the day name
- * @returns {?{date: string, eventType: string, locationId: ?number, place: ?string, rating: ?number,
- *   region: ?string, word: ?string, name: string}} {@code place} with its {@code rating}, else {@code region} with the
+ * @returns {?{date: string, eventType: string, locationId: ?number, place: ?string,
+ *   region: ?string, word: ?string, name: string}} {@code place}, else {@code region} with the
  *   card's {@code word}; null when no served Best pick sits in the four days (Lite, scoped away, none served) or there is
  *   neither a place nor a region to name
  */
@@ -51,24 +51,21 @@ export function weekBestOf(cards, forecastDates, todayStr = null) {
 }
 
 /**
- * What the line names on that card: its own best place with its stars, else the pick's region with the word the card
+ * What the line names on that card: its own best place, else the pick's region with the word the card
  * prints, else nothing.
  *
  * @param {object} card the served Best bet's card
- * @returns {?{locationId: ?number, place: ?string, rating: ?number, region: ?string, word: ?string}}
+ * @returns {?{locationId: ?number, place: ?string, region: ?string, word: ?string}}
  */
 function subjectOf(card) {
   const spot = card.bestReach;
   if (spot) {
-    return {
-      locationId: spot.locationId ?? null, place: spot.locationName, rating: spot.rating, region: null, word: null,
-    };
+    return { locationId: spot.locationId ?? null, place: spot.locationName, region: null, word: null };
   }
   if (!card.pickRegion) return null;
   return {
     locationId: null,
     place: null,
-    rating: null,
     region: card.pickRegion,
     word: shortVerdictLabel(card.verdict, card.verdictLabel) ?? null,
   };

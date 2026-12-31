@@ -20,7 +20,7 @@ async function routeBriefing(page, { slot: editSlot }) {
   });
 }
 
-/** The line's stars (or area word) sit inside the clipped line, never merely inside the button. */
+/** The line's place name (or area word) sits inside the clipped line, never merely inside the button. */
 async function expectMarkWhole(page, mark) {
   const best = page.getByTestId('this-week-best');
   const line = await best.locator('.wf-sec-best-t').boundingBox();
@@ -76,7 +76,7 @@ for (const W of [320, 360, 375, 390]) {
         sheet.insertRule('[data-testid="window-first-pane"] * { letter-spacing: 0.9px !important; }', sheet.cssRules.length);
       });
       await expect(page.getByTestId('this-week-best')).toContainText('Extraordinarily Long');
-      await expectMarkWhole(page, '.wf-sec-best-r');
+      await expectMarkWhole(page, '.wf-sec-best-n');
       await expect(page.getByTestId('your-places-hint')).toBeVisible();
       await expect(page.getByTestId('wf-quiet-fold').first()).toBeVisible();
 
@@ -89,12 +89,12 @@ for (const W of [320, 360, 375, 390]) {
       expect(fold.x + fold.width, 'fold right edge').toBeLessThanOrEqual(W + 0.5);
     });
 
-    test('the week\'s best keeps a normal place name and its stars whole', async ({ page }) => {
+    test('the week\'s best keeps a normal place name whole', async ({ page }) => {
       await routeBriefing(page, { slot: (slot) => { slot.locationName = 'Craster Rocks'; } });
       await loginAndWaitForForecast(page, 'pro');
 
       await expect(page.getByTestId('this-week-best')).toContainText('Craster Rocks');
-      await expectMarkWhole(page, '.wf-sec-best-r');
+      await expectMarkWhole(page, '.wf-sec-best-n');
       if (W >= 360) {
         expect(await truncated(page), 'the place is not truncated').toBe(false);
         if ((await eventWord(page)).shown) {
@@ -122,7 +122,7 @@ for (const W of [320, 360, 375, 390]) {
 
         const word = await eventWord(page);
         if (word.shown) expect(word.room, 'at least three letters of it').toBeGreaterThanOrEqual(-0.5);
-        await expectMarkWhole(page, '.wf-sec-best-r');
+        await expectMarkWhole(page, '.wf-sec-best-n');
         await expectNoSidewaysScroll(page, W);
       });
     }

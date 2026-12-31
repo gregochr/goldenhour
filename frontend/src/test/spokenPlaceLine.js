@@ -1,6 +1,5 @@
 /**
- * The card's place line prints "Best: Whitby 4★" (or "Standout: Whitby 5★") and is heard as "best place Whitby, 4
- * stars": the star glyph is said as a word and "place" tells a place's stars from an area's verdict word. This turns
+ * The card's place line prints "Best: Whitby" (or "Standout: Whitby") and is heard as "best place Whitby". This turns
  * the visible words into the heard ones for that one phrase, so a label-in-name check can still hold them to each
  * other. Any other text comes back untouched.
  *
@@ -8,8 +7,5 @@
  * @returns {string}
  */
 export function spokenPlaceLine(visible) {
-  return visible.replace(
-    /^(best|standout):\s+(\S.*)\s(\d)★$/i,
-    (_all, lead, place, stars) => `${lead} place ${place.trimEnd()}, ${stars} ${stars === '1' ? 'star' : 'stars'}`,
-  );
+  return visible.replace(/^(best|standout):\s+(\S.*)$/i, (_all, lead, place) => `${lead} place ${place.trimEnd()}`);
 }

@@ -7,29 +7,28 @@ import VerdictMark from '../shared/VerdictMark.jsx';
 import { standoutLead } from '../../utils/verdictWords.js';
 
 /**
- * The row's words: a place with its stars is led by "Best:", a Standout by "Standout:" behind its mark. A muted or
- * ruled-out row carries no stars and prints as it is. The stars are held to the name by a non-breaking space.
+ * The row's words: a named place is led by "Best:", a Standout by "Standout:" behind its mark. A muted or ruled-out
+ * row names no place and prints as it is.
  */
 function PlaceName({ best }) {
-  const name = best.stars == null ? best.value : `${best.value}\u00a0${best.stars}\u2605`;
-  if (!best.standout) return best.stars == null ? name : `Best: ${name}`;
+  if (!best.standout) return best.named ? `Best: ${best.value}` : best.value;
   return (
     <>
       <VerdictMark rating={best.rating} />
       {' '}
-      {standoutLead(name)}
+      {standoutLead(best.value)}
     </>
   );
 }
 
 PlaceName.propTypes = {
   best: PropTypes.shape({
-    standout: PropTypes.bool, rating: PropTypes.number, stars: PropTypes.number, value: PropTypes.node,
+    named: PropTypes.bool, standout: PropTypes.bool, rating: PropTypes.number, value: PropTypes.node,
   }).isRequired,
 };
 
 /**
- * The place line (strip-back-plan.md SB1): "Best: <place> 4★" for the best place this reader could drive to, or the
+ * The place line (strip-back-plan.md SB1): "Best: <place>" for the best place this reader could drive to, or the
  * nearest region when nothing is in reach. The star chip, the Spread row and the `N rated` counts
  * left the card; the map the card opens carries them. A muted state ("nothing in reach") keeps its
  * label word, so the words on screen are in the accessible name.
@@ -87,7 +86,7 @@ HeatBestRow.propTypes = {
     value: PropTypes.node,
     standout: PropTypes.bool,
     rating: PropTypes.number,
-    stars: PropTypes.number,
+    named: PropTypes.bool,
   }).isRequired,
   bestStood: PropTypes.bool,
   bestStarred: PropTypes.bool,

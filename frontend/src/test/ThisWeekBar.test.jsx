@@ -6,7 +6,7 @@ import { mockOpenGuide } from './guideContextMock.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
-const BEST = { name: 'tomorrow sunset', place: 'Hasty Bank', rating: 4 };
+const BEST = { name: 'tomorrow sunset', place: 'Hasty Bank' };
 
 const renderBar = (over = {}) => render(
   <ThisWeekBar
@@ -76,36 +76,24 @@ describe('ThisWeekBar', () => {
     );
   });
 
-  it('names the week\'s best by its visible words, the star read as "stars", and a spoken tail', () => {
+  it('names the week\'s best by its visible words, with no rating, and a spoken tail', () => {
     renderBar({ weekBest: BEST });
-    expect(screen.getByRole('button', { name: 'Best: tomorrow sunset · Hasty Bank 4 stars, opens the map' }))
-      .toHaveAttribute('data-testid', 'this-week-best');
+    const button = screen.getByRole('button', { name: 'Best: tomorrow sunset · Hasty Bank, opens the map' });
+    expect(button).toHaveAttribute('data-testid', 'this-week-best');
+    expect(button.textContent).not.toContain('★');
   });
 
-  it('says "1 star" for a single star', () => {
-    renderBar({ weekBest: { ...BEST, rating: 1 } });
-    expect(screen.getByRole('button', { name: 'Best: tomorrow sunset · Hasty Bank 1 star, opens the map' }))
-      .toBeInTheDocument();
-  });
-
-  it('prints the stars as a glyph hidden from the name', () => {
-    renderBar({ weekBest: BEST });
-    const glyph = screen.getByTestId('this-week-best').querySelector('.wf-sec-best-r [aria-hidden="true"]');
-    expect(glyph).toHaveTextContent('4★');
-  });
-
-  it('gives way in order: the window, then the place, never the stars', () => {
+  it('gives way in order: the window, then the place', () => {
     renderBar({ weekBest: BEST });
     const line = screen.getByTestId('this-week-best').querySelector('.wf-sec-best-t');
 
     expect(line.querySelector('.wf-sec-best-w').textContent).toBe('Best: tomorrow sunset');
     expect(line.querySelector('.wf-sec-best-n').textContent).toBe('Hasty Bank');
-    expect(line.querySelector('.wf-sec-best-r [aria-hidden="true"]').textContent).toBe(' 4★');
   });
 
-  it('names an area with the card\'s verdict word and no stars where there is no place', () => {
+  it('names an area with the card\'s verdict word where there is no place', () => {
     renderBar({
-      weekBest: { name: 'tomorrow sunset', place: null, rating: null, region: 'Northumberland & Tyneside', word: 'Maybe' },
+      weekBest: { name: 'tomorrow sunset', place: null, region: 'Northumberland & Tyneside', word: 'Maybe' },
     });
     const button = screen.getByRole('button', {
       name: 'Best: tomorrow sunset · Northumberland & Tyneside, Maybe, opens the map',
@@ -182,27 +170,27 @@ describe('ThisWeekBar', () => {
 
 describe('ThisWeekBar, the week\'s best on a phone', () => {
   const REGION = {
-    name: 'tomorrow sunset', place: null, rating: null, region: 'Northumberland & Tyneside', word: 'Worth it',
+    name: 'tomorrow sunset', place: null, region: 'Northumberland & Tyneside', word: 'Worth it',
   };
   const line = () => screen.getByTestId('this-week-best').querySelector('.wf-sec-best-t');
   const shown = () => [...line().querySelectorAll('.wf-sec-best-n, .wf-sec-best-r')].map((el) => el.textContent);
 
   it('puts the subject first and drops the visible "Best: "', () => {
     renderBar({ isMobile: true, weekBest: BEST });
-    expect(shown()).toEqual(['Hasty Bank', ' 4★4 stars', ' · tomorrow', ' sunset']);
+    expect(shown()).toEqual(['Hasty Bank', ' · tomorrow', ' sunset']);
     expect(line()).not.toHaveTextContent('Best:');
   });
 
   it('is named by its visible words, then what the line is and what the press does', () => {
     renderBar({ isMobile: true, weekBest: BEST });
     expect(screen.getByRole('button', {
-      name: 'Hasty Bank 4 stars · tomorrow sunset, the week’s best, opens the map',
+      name: 'Hasty Bank · tomorrow sunset, the week’s best, opens the map',
     })).toBeInTheDocument();
   });
 
   it('keeps a date whole with its weekday in the part that goes last', () => {
     renderBar({ isMobile: true, weekBest: { ...BEST, name: 'Thu 31 sunrise' } });
-    expect(shown().slice(2)).toEqual([' · Thu 31', ' sunrise']);
+    expect(shown().slice(1)).toEqual([' · Thu 31', ' sunrise']);
   });
 
   it('names an area by its short name with the card\'s word', () => {

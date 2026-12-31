@@ -196,7 +196,7 @@ describe('WCAG 2.5.3, by the words (the rule is inapplicable in a browser, so th
     const name = nameOf(control);
     // The colon in "Nearest: X, beyond 45 min" is punctuation, not speech: the name says "nearest X, beyond 45 min".
     // The place line's one phrase is heard differently from how it is printed (see `spokenPlaceLine`).
-    const words = (el) => spokenPlaceLine(el.textContent.trim()).toLowerCase().replace(/[.]$/, '').replace(/★/g, '').replace(/\s+/g, ' ').trim();
+    const words = (el) => spokenPlaceLine(el.textContent.trim()).toLowerCase().replace(/[.]$/, '').replace(/\s+/g, ' ').trim();
     const visible = ['wf-heat-time', 'wf-heat-verdict', 'wf-heat-sun', 'wf-heat-legend', 'wf-heat-blanked', 'wf-heat-ask-rank',
       'wf-heat-sky-word', 'wf-heat-sky-share', 'wf-heat-clear-line', 'wf-heat-count', 'wf-heat-best']
       .map((id) => [id, screen.queryByTestId(id)])
@@ -230,7 +230,7 @@ describe('the wording variants really draw the words they are meant to check', (
   it.each([
     ['beyond the tier', 'a card whose places are beyond the tier', 'Nearest: Northumberland, beyond 45 min'],
     ['no route', 'a card whose places have no route', 'Nearest: Northumberland, no route from home'],
-    ['the best place', 'a card naming its best place', 'Best: Whitby 4★'],
+    ['the best place', 'a card naming its best place', 'Best: Whitby'],
   ])('the %s variant draws its own place line, so the guard checks the colon and the comma', async (_n, label, text) => {
     const [, cards, props] = VARIANTS.find(([name]) => name.startsWith(label));
     await renderStrip(cards, props);

@@ -11,33 +11,15 @@ import {
   isDecorated, laneEdges, longWeekday, showsPeak, spokenTail, warningSpan,
 } from './windowGlanceLanesModel.js';
 
-/** A place's rating in stars, read out as "4 stars": a place never takes the verdict words an area does. */
-function PlaceStars({ rating }) {
-  return (
-    <span className="whitespace-nowrap" data-rating={rating}>
-      <span aria-hidden="true">{`${rating}★`}</span>
-      <span className="sr-only">{`${rating} ${rating === 1 ? 'star' : 'stars'}`}</span>
-    </span>
-  );
-}
-
-PlaceStars.propTypes = { rating: PropTypes.number.isRequired };
-
 /**
- * A watched date's plan clause: {@code sunrise 07:54, best Crimdon Beach 4★, tide on the light ›}. The arrow
+ * A watched date's plan clause: {@code sunrise 07:54, best Crimdon Beach, tide on the light ›}. The arrow
  * is decoration. A plan-less (meteor) date reads {@code clear-sky check on the night}.
  */
 export function WatchedPlan({ plan, arrow = true, showDay = false }) {
   if (!plan) return <>{WATCH_NO_WINDOW_LINE}</>;
   const items = [
     `${showDay && plan.dow ? `${plan.dow} ` : ''}${plan.event}`,
-    plan.best && (
-      <>
-        {`best ${plan.best.name}`}
-        {' '}
-        <PlaceStars rating={plan.best.rating} />
-      </>
-    ),
+    plan.best && `best ${plan.best.name}`,
     plan.tideOnLight && 'tide on the light',
   ].filter(Boolean);
   if (arrow) {
@@ -58,7 +40,7 @@ WatchedPlan.propTypes = {
   plan: PropTypes.shape({
     dow: PropTypes.string,
     event: PropTypes.string.isRequired,
-    best: PropTypes.shape({ name: PropTypes.string.isRequired, rating: PropTypes.number.isRequired }),
+    best: PropTypes.shape({ name: PropTypes.string.isRequired }),
     tideOnLight: PropTypes.bool,
   }),
 };

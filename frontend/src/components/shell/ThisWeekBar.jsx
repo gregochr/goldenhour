@@ -5,18 +5,11 @@ import BookmarkMark from '../shared/BookmarkMark.jsx';
 import { areaLabel } from '../../utils/heatAreaLabel.js';
 import { THIS_WEEK_HEADING, THIS_WEEK_HEADING_ID } from '../../utils/screenSections.js';
 
-/** The place with its stars ("4★", said "4 stars"), or the area with its verdict word. Neither mark is ever cut. */
-function Subject({ name, rating, word }) {
+/** The place, or the area with its verdict word. The word is never cut. */
+function Subject({ name, word }) {
   return (
     <>
       <span className="wf-sec-best-n">{name}</span>
-      {rating != null && ' '}
-      {rating != null && (
-        <span className="wf-sec-best-r">
-          <span aria-hidden="true">{` ${rating}★`}</span>
-          <span className="sr-only">{rating === 1 ? '1 star' : `${rating} stars`}</span>
-        </span>
-      )}
       {word && <span className="wf-sec-best-r">{`, ${word}`}</span>}
     </>
   );
@@ -24,13 +17,12 @@ function Subject({ name, rating, word }) {
 
 Subject.propTypes = {
   name: PropTypes.string.isRequired,
-  rating: PropTypes.number,
   word: PropTypes.string,
 };
 
-/** Desktop and tablet: "Best: tomorrow sunset · Hasty Bank 4★". The window gives way first, then the place. */
+/** Desktop and tablet: "Best: tomorrow sunset · Hasty Bank". The window gives way first, then the place. */
 function WideLine({ weekBest }) {
-  const { name, place, rating, region, word } = weekBest;
+  const { name, place, region, word } = weekBest;
   return (
     <span className="wf-sec-best-t">
       <span className="wf-sec-best-w">{`Best: ${name}`}</span>
@@ -38,23 +30,23 @@ function WideLine({ weekBest }) {
       {' '}
       <span className="wf-sec-best-r">{' · '}</span>
       {' '}
-      <Subject name={place ?? region} rating={rating} word={word} />
+      <Subject name={place ?? region} word={word} />
     </span>
   );
 }
 
 /**
- * The phone: "Hasty Bank 4★ · tomorrow sunset", the subject first and an area by its short name. The window is the
+ * The phone: "Hasty Bank · tomorrow sunset", the subject first and an area by its short name. The window is the
  * only part that shrinks: the event word down to a readable "sun…", else it goes; so does the day, separator and all.
  * Each goes by wrapping onto a second line the box clips, and only then may the place shrink.
  */
 function PhoneLine({ weekBest }) {
-  const { name, place, rating, region, word } = weekBest;
+  const { name, place, region, word } = weekBest;
   const cut = name.lastIndexOf(' ');
   return (
     <span className="wf-sec-best-t wf-sec-best-ph">
       <span className="wf-sec-best-s">
-        <Subject name={place ?? areaLabel(region, true)} rating={rating} word={word} />
+        <Subject name={place ?? areaLabel(region, true)} word={word} />
       </span>
       {' '}
       <span className="wf-sec-best-r wf-sec-best-day">{` · ${name.slice(0, cut)}`}</span>
@@ -67,7 +59,6 @@ function PhoneLine({ weekBest }) {
 const weekBestShape = PropTypes.shape({
   name: PropTypes.string.isRequired,
   place: PropTypes.string,
-  rating: PropTypes.number,
   region: PropTypes.string,
   word: PropTypes.string,
 });
@@ -77,8 +68,8 @@ PhoneLine.propTypes = { weekBest: weekBestShape.isRequired };
 
 /**
  * The week's best as one button. The accessible name STARTS with the visible words (WCAG 2.5.3), so there is no
- * aria-label: "4★" is hidden and said as "4 stars", and a screen-reader tail says what the press does (and, on a phone,
- * what the line is, its visible "Best: " being gone).
+ * aria-label: a screen-reader tail says what the press does (and, on a phone, what the line is, its visible "Best: "
+ * being gone).
  */
 function WeekBestButton({ weekBest, isMobile, onClick }) {
   const Line = isMobile ? PhoneLine : WideLine;

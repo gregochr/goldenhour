@@ -2221,8 +2221,8 @@
   .wf-quiet-fold:focus-visible { outline: 2px solid Highlight; }
 }
 
-/* The week's best, a sibling of the This week heading (screen-spec.md D3): `Best: tomorrow sunset · Hasty Bank 4★ ›`. It
-   gives way before the Further ahead jump does (ellipses on the window then the place; the stars and the arrow stay), and
+/* The week's best, a sibling of the This week heading (screen-spec.md D3): `Best: tomorrow sunset · Hasty Bank ›`. It
+   gives way before the Further ahead jump does (ellipses on the window then the place; an area's word and the arrow stay), and
    its accessible name carries the full text. */
 .wf-sec-bar-week > .wf-guide-link { margin: 0 2px 0 -4px; }
 .wf-sec-best {
@@ -2239,7 +2239,7 @@
   color: var(--color-ink);
   cursor: pointer;
 }
-/* A row: the window (`-w`) and place (`-n`) take the ellipsis, the stars (`-r`) are never cut. `clip` on the inline axis
+/* A row: the window (`-w`) and place (`-n`) take the ellipsis, the word and arrow (`-r`) are never cut. `clip` on the inline axis
    only. */
 .wf-sec-best-t { display: inline-flex; min-width: 0; overflow-x: clip; white-space: nowrap; }
 /* The window gives way first (a far larger shrink), the place only once the window has nothing left to give. */

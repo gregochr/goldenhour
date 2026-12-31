@@ -39,6 +39,7 @@ describe('bestReachLine — a served best place', () => {
     expect(line).toEqual({
       rating: 4,
       standout: false,
+      named: false,
       label: null,
       locationId: 42,
       value: 'Buttermere',
@@ -541,23 +542,22 @@ describe('bestReachLine — the rest line (rest-line-plan.md)', () => {
   });
 });
 
-describe('bestReachLine — This week\'s card says a place in stars (placeStars)', () => {
+describe('bestReachLine — This week\'s card names a place with no rating (placeOnly)', () => {
   const card = (rating) => ({ bestReach: { locationName: 'Hasty Bank', regionName: 'North York Moors', rating } });
 
   it.each([
-    [4, 'best place Hasty Bank, 4 stars, North York Moors'],
-    [1, 'best place Hasty Bank, 1 star, North York Moors'],
-    [5, 'standout place Hasty Bank, 5 stars, North York Moors'],
-  ])('carries %i and says it in stars', (rating, spoken) => {
-    const line = bestReachLine(card(rating), undefined, { placeStars: true });
-    expect(line.stars).toBe(rating);
+    [4, 'best place Hasty Bank, North York Moors'],
+    [1, 'best place Hasty Bank, North York Moors'],
+    [5, 'standout place Hasty Bank, North York Moors'],
+  ])('says a %i with no rating', (rating, spoken) => {
+    const line = bestReachLine(card(rating), undefined, { placeOnly: true });
+    expect(line.named).toBe(true);
     expect(line.spoken).toBe(spoken);
   });
 
-  it('leaves the map\'s line in words, with no stars carried', () => {
+  it('leaves the map\'s line in words', () => {
     const line = bestReachLine(card(4));
-    expect(line).not.toHaveProperty('stars');
+    expect(line.named).toBe(false);
     expect(line.spoken).toBe('best Hasty Bank, Worth it, North York Moors');
   });
 });
-

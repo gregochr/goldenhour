@@ -143,13 +143,13 @@ describe('This week\'s bar: the heading and the help ?', () => {
 });
 
 describe('This week\'s bar: the week\'s best (screen-spec.md D3)', () => {
-  it('shows the served Best bet\'s window and place in stars, and names it fully', async () => {
+  it('shows the served Best bet\'s window and place with no rating, and names it fully', async () => {
     await renderShell([stripCard(), BEST]);
     const best = screen.getByTestId('this-week-best');
-    expect(best.textContent.replace(/\s+/g, ' ')).toBe('Best: Mon 10 sunrise · Crimdon Beach 4★4 stars ›, opens the map');
+    expect(best.textContent.replace(/\s+/g, ' ')).toBe('Best: Mon 10 sunrise · Crimdon Beach ›, opens the map');
     // The accessible name STARTS with the visible words (WCAG 2.5.3), and says what the button does.
     expect(best).not.toHaveAttribute('aria-label');
-    expect(best).toHaveAccessibleName(/^Best: Mon 10 sunrise · Crimdon Beach 4 stars ?, opens the map$/);
+    expect(best).toHaveAccessibleName(/^Best: Mon 10 sunrise · Crimdon Beach ?, opens the map$/);
     // A sibling of the heading, never inside it.
     expect(screen.getByTestId('this-week-heading')).not.toContainElement(best);
     expect(screen.getByTestId('this-week-heading')).toHaveAccessibleName('This week');

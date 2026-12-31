@@ -36,7 +36,6 @@ describe('weekBestOf (screen-spec.md D3)', () => {
       eventType: 'SUNRISE',
       locationId: 12,
       place: 'Crimdon Beach',
-      rating: 4,
       region: null,
       word: null,
       name: 'Fri 27 sunrise',
@@ -50,7 +49,7 @@ describe('weekBestOf (screen-spec.md D3)', () => {
     });
 
     expect(weekBestOf([bare], null)).toEqual(expect.objectContaining({
-      place: null, rating: null, locationId: null, region: 'Northumberland & Tyneside', word: 'Maybe',
+      place: null, locationId: null, region: 'Northumberland & Tyneside', word: 'Maybe',
     }));
   });
 
