@@ -11,7 +11,7 @@ import { returnTideButtonFocus } from './mapViewHelpers.js';
 export function buildEscapeLadder({
   panelRegionRow, setPanelReturnTo, setPanelRegion, warningShown, closeWarning, bestBetShown, closeBestBet,
   openMapMenu, setOpenMapMenu, returnTideUpsellFocus, mapPaneRef, selectedLocationName, setSelectedLocationName,
-  arrivalOpenNameRef, placeOpenerRef, clearSelectionKeepingFocus, spendTopicDoor, selectedTopicTypes, topicSel,
+  placeOpenerRef, clearSelectionKeepingFocus, spendTopicDoor, selectedTopicTypes, topicSel,
   lensWarning, clearWarnLens,
 }) {
   /**
@@ -132,7 +132,7 @@ export function buildEscapeLadder({
       setOpenMapMenu(null);
       return true;
     }
-    if (selectedLocationName != null && arrivalOpenNameRef.current?.name !== selectedLocationName) {
+    if (selectedLocationName != null) {
       // Escape closes the card the way its ✕ does: focus to the marker. But only when focus was inside the map pane:
       // an Escape pressed on the map view's own header (`publishEscape`) must keep the focus it has.
       placeOpenerRef.current = null;

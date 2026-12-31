@@ -149,7 +149,6 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         onProgrammaticMove={camera.stampOwnCameraMove}
         placePanelOpen={placePanelOpen}
         onTakeView={camera.stampViewTaken}
-        panelWouldDock={camera.panelWouldDock}
         chromeNonce={camera.chromeTlNonce}
         placeSelected={camera.placeSelected}
       />
@@ -168,7 +167,7 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         onOwnMove={camera.stampAskMove}
         onTakeView={camera.stampViewTaken}
         doorNonce={camera.doorNonce}
-        panelRoom={camera.askPanelRoom}
+        placePanelOpen={placePanelOpen}
         overtakenAnswerId={camera.overtakenAnswerId}
       />
     </>
@@ -181,8 +180,6 @@ CameraControllers.propTypes = {
     stampOwnCameraMove: PropTypes.func,
     setFlyInFlight: PropTypes.func,
     stampViewTaken: PropTypes.func,
-    panelWouldDock: PropTypes.bool,
-    askPanelRoom: PropTypes.func,
     fitBoundsTarget: PropTypes.any,
     chromeTlNonce: PropTypes.any,
     placeSelected: PropTypes.bool,

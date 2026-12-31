@@ -461,6 +461,32 @@ export async function openMapView(page, index = 2, { plain = false } = {}) {
 }
 
 /**
+ * Opens This week's best from its line: the map view on that window with that place selected in the place panel. The
+ * door for a spec that needs a place open, since a card selects none.
+ */
+export async function openWeekBest(page) {
+  await page.getByTestId('this-week-best').click();
+  await expect(page.getByTestId('map-screen')).toBeVisible();
+  await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByTestId('map-callout')).toBeVisible();
+}
+
+/** The basemap zoom the map is showing: the `z` of the front tile level plus its CSS scale. */
+export async function mapZoom(page) {
+  return page.evaluate(() => {
+    const levels = [...document.querySelectorAll('.leaflet-tile-container')]
+      .filter((l) => l.querySelector('img'))
+      .sort((a, b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0));
+    const front = levels[0];
+    if (!front) return null;
+    const z = Number(front.querySelector('img').src.match(/\/tile\/(\d+)\//)[1]);
+    const m = (front.style.transform || '').match(/scale\(([\d.]+)\)/);
+    return z + Math.log2(m ? Number(m[1]) : 1);
+  });
+}
+
+/**
  * Closes the map view with its close button and waits for it to be gone.
  *
  * @param {import('@playwright/test').Page} page

@@ -11,18 +11,18 @@ import { createCoverStore } from '../context/AskPlaceSlotContext.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { mapViewState } from './mapViewMocks.jsx';
 import {
-  TODAY, TOMORROW, CARD, cardsByKey, heatProp,
+  TODAY, heatProp,
 } from './mapViewGlanceFixtures.js';
 
 const told = vi.hoisted(() => ({
-  screen: null, slot: null, panelRoom: null, area: null,
+  screen: null, slot: null, panelOpen: null, area: null,
 }));
 vi.mock('../context/MapScreenContext.jsx', () => ({ useMapScreen: () => told.screen }));
 vi.mock('../context/AskPlaceSlotContext.jsx', async (importOriginal) => ({
   ...(await importOriginal()), useAskPlaceSlot: () => told.slot,
 }));
 vi.mock('../components/map/AskCameraController.jsx', () => ({
-  default: (props) => { told.panelRoom = props.panelRoom; return null; },
+  default: (props) => { told.panelOpen = props.placePanelOpen; return null; },
 }));
 vi.mock('../components/map/camera/HeatBoundsController.jsx', () => ({
   default: (props) => { told.area = props; return null; },
@@ -33,8 +33,6 @@ const { renderMap } = installGlanceHooks();
 /** A plain window door, naming no place or subject of its own. */
 const DOOR = Object.freeze({ source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET' });
 const selected = () => screen.queryByTestId('probe-callout-name')?.textContent ?? null;
-/** The door's window is not the one on screen yet, so its best bet waits. */
-const WAITING = { autoEventType: 'SUNRISE', date: TOMORROW };
 
 beforeEach(() => {
   told.screen = {
@@ -47,51 +45,30 @@ afterEach(() => {
 });
 
 describe('what Ask\'s fit is told about the docked panel', () => {
-  const room = () => told.panelRoom();
-
   it('leaves room for a panel that is up', async () => {
-    await renderMap({ planHandoff: DOOR });
+    await renderMap({ planHandoff: { ...DOOR, locationName: 'Wastwater' } });
     expect(selected()).toBe('Wastwater');
-    expect(room()).toBe(true);
+    expect(told.panelOpen).toBe(true);
   });
 
   it('leaves none on a phone with a place up, which has no docked panel', async () => {
     mapViewState.isMobile = true;
     await renderMap({ planHandoff: { ...DOOR, locationName: 'Wastwater' } });
     expect(selected()).toBe('Wastwater');
-    expect(room()).toBe(false);
+    expect(told.panelOpen).toBe(false);
   });
 
-  it('leaves none on a phone for a plain door, whose best bet never opens there', async () => {
-    mapViewState.isMobile = true;
-    await renderMap({ planHandoff: DOOR, ...WAITING });
-    expect(room()).toBe(false);
+  it('leaves none for a door that names no place', async () => {
+    await renderMap({ planHandoff: DOOR });
+    expect(told.panelOpen).toBe(false);
   });
 
-  it('leaves room for a best bet still waiting for its window', async () => {
-    await renderMap({ planHandoff: DOOR, ...WAITING });
-    expect(selected()).toBeNull();
-    expect(room()).toBe(true);
-  });
-
-  it('leaves none for a best bet that would stack over Ask', async () => {
+  it('leaves none for a panel that stacks over Ask', async () => {
     const ref = (current) => ({ current });
     const node = document.body.appendChild(document.createElement('div'));
     told.slot = { band: 'desktop', node, cover: createCoverStore(), pickRef: ref(null), backRef: ref(null), placeOpenRef: ref(false) };
-    await renderMap({ planHandoff: DOOR, ...WAITING });
-    expect(room()).toBe(false);
-  });
-
-  it('leaves none once the arrival is spent, even for a pick that lands afterwards', async () => {
-    const view = await renderMap({ planHandoff: DOOR, windowCardsByKey: cardsByKey({ ...CARD, pick: null }) });
-    await view.again({ windowCardsByKey: cardsByKey() });
-    expect(selected()).toBeNull();
-    expect(room()).toBe(false);
-  });
-
-  it('leaves none when no place will open', async () => {
-    await renderMap({ planHandoff: DOOR, windowCardsByKey: cardsByKey({ ...CARD, pick: null }) });
-    expect(room()).toBe(false);
+    await renderMap({ planHandoff: { ...DOOR, locationName: 'Wastwater' } });
+    expect(told.panelOpen).toBe(false);
   });
 });
 
@@ -118,9 +95,9 @@ describe('what the area fit is told', () => {
     expect(told.area.doorNonce).toBeNull();
   });
 
-  // The best bet on arrival is the door's, not a tap: a door with no frame of its own is still completed by late data.
-  it('moves the tap mark for each place the reader taps, and not for the best bet', async () => {
-    await renderMap({ planHandoff: DOOR });
+  // A place a door names is not a tap: a door with no frame of its own is still completed by late data.
+  it('moves the tap mark for each place the reader taps, and not for the door\'s place', async () => {
+    await renderMap({ planHandoff: { ...DOOR, locationName: 'Wastwater' } });
     expect(selected()).toBe('Wastwater');
     expect(told.area.tappedMark).toBe(0);
 

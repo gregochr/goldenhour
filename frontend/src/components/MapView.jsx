@@ -64,7 +64,6 @@ import MapDrilldown from './map/MapDrilldown.jsx';
 import { useMapCamera } from '../hooks/useMapCamera.js';
 import { useMapScope } from '../hooks/useMapScope.js';
 import { useMapDialogs, useMapDialogRescues, useMapSheetReleases } from '../hooks/useMapDialogs.js';
-import { useBestBetArrival } from '../hooks/useBestBetArrival.js';
 import { useWarningLensState, useWarningLensFacts, useWarningLens } from '../hooks/useWarningLens.js';
 import { useMapAsk, followAskChoice, mapAskHandlers } from '../hooks/useMapAsk.js';
 import { useMapSelectionState, mapSelectionActions } from '../hooks/useMapSelection.js';
@@ -241,18 +240,13 @@ function MapView(props) {
    * effect. {@link spendTopicDoor} is the one writer besides that effect.
    */
   const appliedTopicNonce = useRef(null);
-  /**
-   * The selection the last placeless door cleared, with that door's nonce. Declared here, above the door landing that
-   * writes it, and handed to `useBestBetArrival`, which is called below the camera's slot and reads it.
-   */
-  const droppedSelectionRef = useRef(null);
   /** Spends the standing topic door, if any: the reader has acted, so the door must not fire later. */
   function spendTopicDoor() {
     if (planHandoff) appliedTopicNonce.current = planHandoff.nonce;
   }
-  const camera = useMapCamera(selectedLocationName, planHandoff?.nonce ?? null);
+  const camera = useMapCamera(selectedLocationName);
   const {
-    setFlyTarget, setFitBoundsTarget, heatFitNonce, bumpHeatFit, forgetReaderFit, markLateArrival, nextJumpFitNonce,
+    setFlyTarget, setFitBoundsTarget, heatFitNonce, bumpHeatFit, forgetReaderFit, nextJumpFitNonce,
     ownCameraMoveRef,
   } = camera;
   /** The door already waiting when this map first mounted: its fit jumps (see `FitBoundsController`'s `instant`). */
@@ -348,8 +342,8 @@ function MapView(props) {
   usePlanDoor({
     planHandoff, locations, heat, origin, homeCoords, eventType, setEventType, setLocalNightDate,
     setUserHasOverriddenEvent, autoEventType, activeWindowPast, date, mapTodayStr, onSelectDate, filters, jumpToRegion,
-    resetToMyArea, dropRegionJumpInPlace, forgetReaderFit, setWarnFilter, setFitBoundsTarget, setFlyTarget,
-    mountDoorNonce, windowCardsByKey, selectedLocationName, setSelectedLocationName, droppedSelectionRef, isMobile,
+    resetToMyArea, fitToSpots, dropRegionJumpInPlace, forgetReaderFit, setWarnFilter, setFitBoundsTarget, setFlyTarget,
+    mountDoorNonce, setSelectedLocationName, isMobile,
     mapPaneRef, placeSheetHeight, applyDoorFilterLens,
   });
 
@@ -570,11 +564,6 @@ function MapView(props) {
   const { headerLight, viewOpen } = useMapHeader({
     mapScreen, activeMapEvent, windowCardsByKey, mapTodayStr, selectedLoc, scoreIndex, selectedLocationName, locations,
   });
-  // Best bet on arrival (Fell F5g): `hooks/useBestBetArrival.js`.
-  const { arrivalSpentNonceRef, arrivalOpenNameRef } = useBestBetArrival({
-    isMobile, planHandoff, droppedSelectionRef, selectedLocationName, setSelectedLocationName, activeMapEvent,
-    windowCardsByKey, locations, markLateArrival, mapPaneRef,
-  });
   // The warning lens's lifetime, entry, camera and actions (`hooks/useWarningLens.js`).
   const { pickOutWarning, toggleWarnLens, clearWarnLens } = useWarningLens({
     warnFilter, setWarnFilter, warnFocusRef, warnStripRef, lensWarning, warnCoverage, warnApplies, viewOpen, mapServed,
@@ -621,7 +610,6 @@ function MapView(props) {
     focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
     setActiveTypeFilters, darkSkyFilter, passesDrive, setDriveRelaxedFor,
     getRatingForLocation, isRuledOutLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
-    arrivalOpenNameRef,
     ratingWords,
   });
 
@@ -878,10 +866,9 @@ function MapView(props) {
   });
 
   const {
-    placePanelAny, stackNode, placePanelOpen, placeWouldStack, panelWouldDock, askPanelRoom,
+    placePanelAny, stackNode, placePanelOpen, placeWouldStack,
   } = buildPlacePlacement({
-    isMobile, selectedLoc, activeMapEvent, hideDayCard, placeBeside, mapScreen, panelShown, placeSlot, planHandoff,
-    arrivalSpentNonce: arrivalSpentNonceRef, windowCardsByKey, locations, selectedLocationName,
+    isMobile, selectedLoc, activeMapEvent, hideDayCard, placeBeside, mapScreen, panelShown, placeSlot,
   });
 
   const {
@@ -1022,7 +1009,7 @@ function MapView(props) {
   const { closeInnerLayer, handleMapPaneKeyDown } = buildEscapeLadder({
     panelRegionRow, setPanelReturnTo, setPanelRegion, warningShown, closeWarning, bestBetShown, closeBestBet,
     openMapMenu, setOpenMapMenu, returnTideUpsellFocus, mapPaneRef, selectedLocationName, setSelectedLocationName,
-    arrivalOpenNameRef, placeOpenerRef, clearSelectionKeepingFocus, spendTopicDoor, selectedTopicTypes, topicSel,
+    placeOpenerRef, clearSelectionKeepingFocus, spendTopicDoor, selectedTopicTypes, topicSel,
     lensWarning, clearWarnLens,
   });
   escapeCloseRef.current = closeInnerLayer;
@@ -1040,8 +1027,8 @@ function MapView(props) {
     // A faded scored toast is no longer an obstacle: the labels are placed again when it goes.
     chromeBlNonce: `${chromeBlNonce}${toastFaded ? 'f' : ''}`,
     openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget, plannedNames,
-    paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove, panelWouldDock,
-    askPanelRoom, mapScreen, setZoom, homeCoords, origin, resetToMyArea, onOpenSettings, handleTideBounds,
+    paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove,
+    mapScreen, setZoom, homeCoords, origin, resetToMyArea, onOpenSettings, handleTideBounds,
     sheetSection, askMode, askPhase, setOpenMapMenu, askMoveClockRef, setSelectedLocationName, resizeNonce,
     selectedLoc, activeMapEvent, hideDayCard, sunriseAzimuth, sunsetAzimuth, eventType,
     card: buildPlaceCardProps({

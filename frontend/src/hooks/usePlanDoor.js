@@ -4,7 +4,7 @@ import { fitBoundsKey } from '../utils/fitBoundsKey.js';
 import { appNow } from '../utils/rewind.js';
 import { findEvIndex } from '../utils/mapEvents.js';
 import {
-  doorLensScope, doorOpensPlace, doorPlaceFraming, withOutsideRegion,
+  doorLensScope, doorPlaceFraming, withOutsideRegion,
 } from '../utils/mapDoorPlans.js';
 import {
   HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding, showAllFrame,
@@ -90,6 +90,34 @@ function doorWindowWriter({
   return applyDoorWindow;
 }
 
+/**
+ * The one pin a door would fit with nothing selected to explain it (a sunrise or sunset with a single rated place), or
+ * null: fitting it would slam the camera to the zoom cap on that spot. A named lens, a region, a warning and "See on
+ * the map" frame for their own reasons.
+ */
+const lonePin = (door) => (
+  door.focusPoints?.length === 1 && !door.focusNames && !door.region && !door.warnFilter && !door.showAll
+    ? door.focusPoints[0] : null);
+
+/**
+ * Where a door's camera goes. {@code points} are fitted; {@code spots} are framed by {@code fitToSpots}, widening the
+ * scope so they are drawn; neither leaves the area's own frame. A lone pin takes the area's frame where that holds it,
+ * else home and the pin (the whole catalogue with no home). With no heat roster its own fit is capped.
+ *
+ * @returns {{points?: number[][], cap?: object, spots?: object[]}}
+ */
+function doorCamera(door, heat, home) {
+  const points = door.focusPoints?.length ? door.focusPoints : null;
+  const pin = lonePin(door);
+  if (!pin) return { points };
+  if (!heat?.areaBounds) return { points, cap: { maxZoom: HOME_AND_PLACE_MAX_ZOOM } };
+  const [lat, lng] = pin;
+  if (heat.areaSpots.some((s) => s.lat === lat && s.lng === lng)) return {};
+  return {
+    spots: home?.lat != null && home?.lon != null ? [{ lat: home.lat, lng: home.lon }, { lat, lng }] : heat.spots,
+  };
+}
+
 /** The map frame's height, 0 while unmeasured. */
 const mapHeight = (mapPaneRef) => mapPaneRef.current
   ?.querySelector('[data-testid="map-container"]')?.offsetHeight ?? 0;
@@ -97,12 +125,12 @@ const mapHeight = (mapPaneRef) => mapPaneRef.current
 /**
  * What a door does to the floor, the scope, the warning filter and the camera fit over its points.
  *
- * @param {object} args the filters, the scope's calls, the camera's fit and what says whether it opens a place
+ * @param {object} args the filters, the scope's calls and the camera's fit
  * @returns {function(object): void} `applyDoorScope(door)`
  */
 function doorScopeWriter({
   filters, jumpToRegion, resetToMyArea, dropRegionJumpInPlace, forgetReaderFit, setWarnFilter, setFitBoundsTarget,
-  mountDoorNonce, windowCardsByKey, locations, selectedLocationName, isMobile, mapPaneRef,
+  mountDoorNonce, isMobile, mapPaneRef, heat, origin, homeCoords, fitToSpots,
 }) {
   /**
    * A door's floor, scope and camera (a map-sourced handoff takes none of it).
@@ -125,9 +153,10 @@ function doorScopeWriter({
     // Every named place must be seen (a plan's "See on the map"): the floor drops in memory, the saved one is untouched.
     if (door.showAll) filters.setMinStarsInMemory(1);
     else if (door.minRating != null || !door.locationName) filters.setMinStarsPersisted(door.minRating ?? 1);
-    const fitsPoints = door.focusPoints?.length > 0;
+    const camera = doorCamera(door, heat, origin ? null : homeCoords);
     if (door.region) jumpToRegion(door.region, false);
-    else if (fitsPoints || door.warnFilter) {
+    else if (camera.spots) fitToSpots(camera.spots, null, false, false);
+    else if (camera.points || door.warnFilter) {
       dropRegionJumpInPlace();
       forgetReaderFit();
     } else resetToMyArea(false);
@@ -138,14 +167,12 @@ function doorScopeWriter({
         pending: true,
         doorNonce: door.nonce,
       } : null);
-    if (fitsPoints) {
+    if (camera.points) {
       setFitBoundsTarget({
         // Every named place must be seen, on a short screen too.
         ...(door.showAll ? { ...showAllFrame(isMobile, mapHeight(mapPaneRef)), clearChrome: isMobile } : {}),
-        points: door.focusPoints, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
-        opensPlace: doorOpensPlace(door, {
-          windowCardsByKey, locations, selectedName: doorDropsSelection(door) ? null : selectedLocationName,
-        }),
+        ...camera.cap,
+        points: camera.points, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
       });
     }
   }
@@ -159,7 +186,7 @@ function doorScopeWriter({
  * @returns {function(object): void} `applyDoorPlace(door)`
  */
 function doorPlaceWriter({
-  locations, heat, origin, homeCoords, selectedLocationName, setSelectedLocationName, droppedSelectionRef,
+  locations, heat, origin, homeCoords, setSelectedLocationName,
   setFitBoundsTarget, setFlyTarget, mountDoorNonce, isMobile, mapPaneRef, placeSheetHeight,
 }) {
   /**
@@ -167,19 +194,15 @@ function doorPlaceWriter({
    * visible pool still gets its callout, because this is a direct state write, not a filtered lookup). A REGION door
    * frames the region (`applyDoorScope`'s `jumpToRegion`, which also switches an away region's scope) AND selects its spot, so the
    * camera is the region's fit, not a fly to the one place: the two would race, and the callout needs the spot in the
-   * frame either way. A WINDOW door (`frame: 'home-and-place'`, set only by the Glance card, lane and Your places
-   * chip) frames the reader's home and its best place together, so the map is not left zoomed in on one spot away
+   * frame either way. A WINDOW door (`frame: 'home-and-place'`, used only where the door names a place: Your places,
+   * the week line) frames the reader's home and that place together, so the map is not left zoomed in on one spot away
    * from home; without a home coordinate it flies to the place as every other door does.
    *
    * @param {object} door the plan handoff
    */
   function applyDoorPlace(door) {
     if (!door.locationName) {
-      if (doorDropsSelection(door)) {
-        // `useBestBetArrival`'s effect runs in this same commit and still reads the old name: this tells it to disregard it.
-        droppedSelectionRef.current = { nonce: door.nonce, name: selectedLocationName };
-        setSelectedLocationName(null);
-      }
+      if (doorDropsSelection(door)) setSelectedLocationName(null);
       return;
     }
     const loc = locations.find((l) => l.name === door.locationName && l.enabled !== false);

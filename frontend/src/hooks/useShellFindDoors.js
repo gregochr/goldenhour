@@ -2,7 +2,6 @@ import useFindKeys from './useFindKeys.js';
 import useFindPicks from './useFindPicks.js';
 import { mapFindWindowsOf } from '../utils/shellDerivations.js';
 import { topWindowFor } from '../utils/planSearch.js';
-import { HOME_AND_PLACE } from '../utils/shellTables.js';
 
 /**
  * `WindowFirstShell`'s doors onto the map that Find uses: a window, a place, Find itself (`useFindKeys`, whose three
@@ -35,7 +34,7 @@ export default function useShellFindDoors({
     const [date, eventType] = String(key).split(':');
     if (!date || !eventType) return;
     showOnMap({
-      kind: 'event', date, eventType, frame: HOME_AND_PLACE,
+      kind: 'event', date, eventType,
       ...(topicType ? { topicType: String(topicType).toUpperCase() } : {}),
     });
   };

@@ -1,5 +1,5 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapView, activeWindowId, SOLAR_ID, visibleChips,
+  test, expect, loginAndWaitForForecast, openMapView, openWeekBest, activeWindowId, SOLAR_ID, visibleChips,
   installDialogDepthObserver, dialogDepth,
 } from './fixture.js';
 import { pinnedUkToday } from './pinned-clock.js';
@@ -300,7 +300,7 @@ for (const W of [768, 1024, 1440]) {
         test.setTimeout(90_000);
         if (injected) await injectTopics(page);
         await loginAndWaitForForecast(page, 'pro');
-        await openMapView(page, 0, { plain: true });
+        await openWeekBest(page);
 
         const toolbar = page.getByTestId('wf-map-toolbar');
         await expect(toolbar).toBeVisible();

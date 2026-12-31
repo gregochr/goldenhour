@@ -92,7 +92,6 @@ export default function useMapDoors({
    * @param {boolean} [request.loadTime] the open came from the page's own address, not a press
    * @param {?string} [request.note] a line the view shows under its header
    * @param {?string} [request.frame] `'home-and-place'` for a window door: the camera frames home and its best place
-   * @param {boolean} [request.noBestBet] the press named no place, so no best bet opens on arrival
    */
   const openMap = (request = {}) => {
     // The element the open was pressed on, read NOW: the body below may run a frame later, inside a view transition.
@@ -111,11 +110,11 @@ export default function useMapDoors({
   /** The whole open: the layers, the door, the route and the note. */
   const openMapBody = (request) => {
     const {
-      win, focus, from, trigger, loadTime, note, frame, noBestBet,
+      win, focus, from, trigger, loadTime, note, frame,
     } = withDefaults(request);
     // Read at the moment the body runs (a morph defers it): a press that finds the view already open re-targets it.
     const inPlace = mapOpen || mapOpenRef.current;
-    const door = decorateDoor(doorFromRequest({ win, focus, trigger }, locations), outlierKeys, frame, noBestBet);
+    const door = decorateDoor(doorFromRequest({ win, focus, trigger }, locations), outlierKeys, frame);
     if (door && onOpenMapTab) {
       openMapDoor({
         // Every map door takes the layers under it down too, the area sheet included (it can sit under a place sheet).

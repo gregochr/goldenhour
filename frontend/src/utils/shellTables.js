@@ -86,7 +86,7 @@ export const SHELL_DEFAULTS = Object.freeze({
   placesPending: false,
 });
 
-/** The camera a window door asks of the map: frame the reader's home and the window's best place together. */
+/** The camera a door that names a place in a window asks of the map: the reader's home and that place together. */
 export const HOME_AND_PLACE = 'home-and-place';
 
 /**

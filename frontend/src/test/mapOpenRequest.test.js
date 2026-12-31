@@ -8,19 +8,18 @@ const WIN = { date: DATE, eventType: 'SUNSET' };
 const ROSTER = [{ id: 11, name: 'Whitby' }, { id: 12, name: 'Saltburn' }];
 
 describe('withDefaults', () => {
-  it('fills all eight fields for an empty request', () => {
+  it('fills all seven fields for an empty request', () => {
     expect(withDefaults({})).toEqual({
       win: null, focus: null, from: null, trigger: null, loadTime: false, note: null, frame: null,
-      noBestBet: false,
     });
   });
 
   it('renames window to win and passes every given value through', () => {
     const from = { id: 'el' };
     expect(withDefaults({
-      window: WIN, focus: { kind: 'aurora' }, from, trigger: { kind: 'event' }, loadTime: true, note: 'n', frame: 'f', noBestBet: true,
+      window: WIN, focus: { kind: 'aurora' }, from, trigger: { kind: 'event' }, loadTime: true, note: 'n', frame: 'f',
     })).toEqual({
-      win: WIN, focus: { kind: 'aurora' }, from, trigger: { kind: 'event' }, loadTime: true, note: 'n', frame: 'f', noBestBet: true,
+      win: WIN, focus: { kind: 'aurora' }, from, trigger: { kind: 'event' }, loadTime: true, note: 'n', frame: 'f',
     });
   });
 
@@ -34,8 +33,8 @@ describe('withDefaults', () => {
     expect(withDefaults({ loadTime: null }).loadTime).toBeNull();
   });
 
-  it('always has all eight own keys', () => {
-    expect(Object.keys(withDefaults({}))).toEqual(['win', 'focus', 'from', 'trigger', 'loadTime', 'note', 'frame', 'noBestBet']);
+  it('always has all seven own keys', () => {
+    expect(Object.keys(withDefaults({}))).toEqual(['win', 'focus', 'from', 'trigger', 'loadTime', 'note', 'frame']);
   });
 });
 
@@ -206,13 +205,6 @@ describe('decorateDoor', () => {
     const got = decorateDoor({ kind: 'event' }, keys, null);
     expect(Object.keys(got)).toEqual(['kind', 'outlierKeys']);
     expect(Object.keys(decorateDoor({ kind: 'event' }, keys, ''))).toEqual(['kind', 'outlierKeys']);
-  });
-
-  it('marks a door that must open no best bet, and adds no key otherwise', () => {
-    expect(decorateDoor({ kind: 'event' }, keys, 'f', true)).toEqual({
-      kind: 'event', outlierKeys: keys, frame: 'f', noBestBet: true,
-    });
-    expect(Object.keys(decorateDoor({ kind: 'event' }, keys, 'f', false))).toEqual(['kind', 'outlierKeys', 'frame']);
   });
 
   it('returns a new object and never touches the one it was given', () => {

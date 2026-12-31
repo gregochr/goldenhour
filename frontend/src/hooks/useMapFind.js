@@ -18,7 +18,7 @@ export function useMapFind({
   findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
   focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
   setActiveTypeFilters, darkSkyFilter, passesDrive, setDriveRelaxedFor,
-  getRatingForLocation, isRuledOutLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
+  getRatingForLocation, isRuledOutLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
   ratingWords,
 }) {
   /**
@@ -125,8 +125,6 @@ export function useMapFind({
       if (plan.outsideArea) jumpToRegion(loc.regionName, false);
       else setFlyTarget({ lat: loc.lat, lon: loc.lon });
       const { relaxed } = plan;
-      // The reader chose this place, even if the arrival had opened it already: Escape closes it before the view.
-      arrivalOpenNameRef.current = null;
       setSelectedLocationName(loc.name);
       if (relaxed.length > 0) {
         const text = `Showing ${loc.name}: ${relaxed.join(', ')} relaxed for it.`;

@@ -51,7 +51,7 @@ export default function useShellWeekDoors({
   );
   /**
    * The bar's best button: the map view on that window, framing home and the place the line names, focus returning to
-   * it. A line that names an area names no place, so the map opens none either (no best bet on arrival).
+   * it. A line that names an area names no place, so the map opens none.
    */
   const openWeekBest = (event) => {
     if (!weekBest) return;
@@ -61,8 +61,7 @@ export default function useShellWeekDoors({
         ? null
         : { kind: 'location', id: weekBest.locationId, name: weekBest.place },
       from: event.currentTarget,
-      frame: HOME_AND_PLACE,
-      noBestBet: weekBest.place == null,
+      ...(weekBest.place == null ? {} : { frame: HOME_AND_PLACE }),
     });
   };
   /** The area sheet's foot: the Map on the area's best window, with the area's spots as the named-spot lens. */

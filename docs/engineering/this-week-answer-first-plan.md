@@ -193,6 +193,6 @@ captures still wanted are listed in `landing-screenshots-to-replace.md`.
 
 1. The map's topic pills: one per family too? It changes the pressed pill.
 2. Answered (2026-12-31): no stars on This week, so Your places keeps its words and the card names a place with no rating.
-3. A plain tap on the best card still selects the forecast's own pick (`screen-spec.md`, "bestBetArrival"), which can differ from the
-   place the card and the top line now name. Should the card open on the place it names?
+3. *Answered (owner, 2026-12-31): a card tap opens the map with nothing selected.* (Before, on a computer or tablet, it selected the
+   forecast's own pick, which could differ from the place the card and the top line name.)
 4. The map's phone warning chip keeps its level word ("Yellow rain"), as the style guide asks; only the card marker changes.
