@@ -154,7 +154,7 @@ class NightsServiceTest {
         return new NightsService(locations, astro, astroService, shaper,
                 new NightHorizon(run, new AuroraNightsService(run, state), clock),
                 new NightReachResolver(reach, regions, matrix),
-                new NightAuroraReader(aurora, state, properties, new NightDawn(solar)), namer);
+                new NightAuroraReader(aurora, state, properties, TestNightWindows.over(solar)), namer);
     }
 
     private LocationEntity add(long id, String name, RegionEntity region, Double sqm, Integer bortle) {
@@ -388,6 +388,20 @@ class NightsServiceTest {
     }
 
     @Test
+    @DisplayName("cloudAssumed flips at the night's own nautical dawn, 05:24:21 UTC on 10 March")
+    void cloudAssumed_eitherSideOfDawn() {
+        LocationEntity a = add(1, "A", dales, 21.0, 3);
+        auroraRow(TODAY, a, 4, false, Instant.parse("2027-03-10T05:24:20Z"));
+
+        assertThat(night(service().nights(PRO, null), TODAY).aurora().cloudAssumed()).isTrue();
+
+        auroraRows.clear();
+        auroraRow(TODAY, a, 4, false, Instant.parse("2027-03-10T05:24:21Z"));
+
+        assertThat(night(service().nights(PRO, null), TODAY).aurora().cloudAssumed()).isFalse();
+    }
+
+    @Test
     @DisplayName("a stored night whose best is under 3 stars with no alert has no aurora block")
     void quietStoredNight_noAurora() {
         auroraRow(TODAY, add(1, "A", dales, 21.0, 3), 2, false, now);
@@ -577,7 +591,8 @@ class NightsServiceTest {
         NightsService service = new NightsService(locations, astro, astroService, shaper,
                 new NightHorizon(run, offeredNights, Clock.fixed(now, ZoneOffset.UTC)),
                 new NightReachResolver(reach, regions, matrix),
-                new NightAuroraReader(aurora, state, new AuroraProperties(), new NightDawn(new SolarCalculator())),
+                new NightAuroraReader(aurora, state, new AuroraProperties(),
+                        TestNightWindows.over(new SolarCalculator())),
                 new NightEventNamer(briefing, simulation, meteorStrategy, nlc, travel));
 
         NightsResponse response = service.nights(PRO, null);

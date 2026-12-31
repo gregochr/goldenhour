@@ -20,6 +20,7 @@ import com.gregochr.goldenhour.service.RegionService;
 import com.gregochr.goldenhour.service.aurora.AuroraForecastRunService;
 import com.gregochr.goldenhour.service.aurora.AuroraNightsService;
 import com.gregochr.goldenhour.service.aurora.AuroraStateCache;
+import com.gregochr.goldenhour.service.aurora.TestNightWindows;
 import com.gregochr.solarutils.SolarCalculator;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -115,7 +116,7 @@ class NightsStatementCountTest {
                 new NightReachResolver(mock(ReachService.class), mock(RegionService.class),
                         mock(RegionDriveDurationService.class)),
                 new NightAuroraReader(aurora, new AuroraStateCache(), new AuroraProperties(),
-                        new NightDawn(new SolarCalculator())), namer);
+                        TestNightWindows.over(new SolarCalculator())), namer);
         Statistics stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         stats.clear();
 

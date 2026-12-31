@@ -7,10 +7,12 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.AuroraForecastScore;
 import com.gregochr.goldenhour.model.NightAurora;
 import com.gregochr.goldenhour.repository.AuroraForecastResultRepository;
+import com.gregochr.goldenhour.service.aurora.AuroraNightWindows;
 import com.gregochr.goldenhour.service.aurora.AuroraStateCache;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,14 +26,14 @@ class NightAuroraReader {
     private final AuroraForecastResultRepository auroraRepository;
     private final AuroraStateCache auroraStateCache;
     private final AuroraProperties auroraProperties;
-    private final NightDawn nightDawn;
+    private final AuroraNightWindows nightWindows;
 
     NightAuroraReader(AuroraForecastResultRepository auroraRepository, AuroraStateCache auroraStateCache,
-            AuroraProperties auroraProperties, NightDawn nightDawn) {
+            AuroraProperties auroraProperties, AuroraNightWindows nightWindows) {
         this.auroraRepository = auroraRepository;
         this.auroraStateCache = auroraStateCache;
         this.auroraProperties = auroraProperties;
-        this.nightDawn = nightDawn;
+        this.nightWindows = nightWindows;
     }
 
     /**
@@ -56,8 +58,11 @@ class NightAuroraReader {
                 .toList();
         NightAnswerer.Answer answer = answerer.answer(date, scorable, ratings);
         NightRating bestRating = answer.best() == null ? null : ratings.get(answer.best().locationId());
+        // Nautical dawn on the morning of `date` ended the night before: it is when the night named `date`
+        // became the current one.
         boolean cloudAssumed = bestRating != null && bestRating.runTimestamp() != null
-                && bestRating.runTimestamp().isBefore(nightDawn.of(date));
+                && bestRating.runTimestamp()
+                        .isBefore(nightWindows.nauticalDawn(date).toInstant(ZoneOffset.UTC));
         return new NightAurora(true, cloudAssumed, answer.verdict(), answer.best(), answer.byTier(),
                 answer.order());
     }
