@@ -181,6 +181,13 @@ class HttpCachingConfigTest {
     }
 
     @Test
+    @DisplayName("The shared season list is revalidatable; the admin season list is not")
+    void seasonListIsRevalidatableButNotTheAdminOne() {
+        assertThat(filter.shouldNotFilter(get("/api/seasons"))).isFalse();
+        assertThat(filter.shouldNotFilter(get("/api/admin/seasons"))).isTrue();
+    }
+
+    @Test
     @DisplayName("Only the region drive-time matrix is revalidatable under /api/regions")
     void regionWhitelistIsTheMatrixAlone() {
         // Exact match, so the matrix's entry cannot pull the region list or a write path in with

@@ -74,6 +74,12 @@ class LocationServiceTest {
     private ParkingSpotService parkingSpotService;
 
     @Mock
+    private PlaceSeasonService placeSeasonService;
+
+    @Mock
+    private SeasonCalendar seasonCalendar;
+
+    @Mock
     private RegionDriveTimeWriter regionDriveTimeWriter;
 
     private LocationService locationService;
@@ -83,7 +89,7 @@ class LocationServiceTest {
     void setUp() {
         locationService = new LocationService(locationRepository, regionRepository,
                 tideService, locationEnrichmentService, nameGuard, subRegionMembership, epoch,
-                userDriveTimeWriter, regionDriveTimeWriter, parkingSpotService);
+                userDriveTimeWriter, regionDriveTimeWriter, parkingSpotService, placeSeasonService, seasonCalendar);
     }
 
     @Test

@@ -1,5 +1,11 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.entity.SeasonEntity;
+import com.gregochr.goldenhour.model.PlaceSeason;
+import com.gregochr.goldenhour.repository.LocationSeasonRepository;
+import com.gregochr.goldenhour.repository.SeasonRepository;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RegionEntity;
@@ -19,6 +25,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.Instant;
+import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 
@@ -37,10 +46,26 @@ import static org.mockito.Mockito.verifyNoInteractions;
  */
 @DataJpaTest
 @Import({LocationService.class, ParkingSpotService.class, NameNamespaceGuard.class, SubRegionMembershipService.class,
-        ServedBriefingEpoch.class})
+        ServedBriefingEpoch.class, PlaceSeasonService.class, SeasonCalendar.class,
+        LocationServiceScopedWritePersistenceTest.FixedClock.class})
 class LocationServiceScopedWritePersistenceTest {
 
     private static final LocalDateTime OLD = LocalDateTime.of(2026, 2, 22, 12, 0);
+
+    @TestConfiguration
+    static class FixedClock {
+
+        @Bean
+        Clock clock() {
+            return Clock.fixed(Instant.parse("2026-04-20T12:00:00Z"), ZoneOffset.UTC);
+        }
+    }
+
+    @Autowired
+    private SeasonRepository seasonRepository;
+
+    @Autowired
+    private LocationSeasonRepository seasonLinks;
 
     @Autowired
     private LocationService service;
@@ -437,5 +462,71 @@ class LocationServiceScopedWritePersistenceTest {
         assertThat(spots.forLocation(saved.getId())).containsExactly(
                 new ParkingSpot("Example Farm shore", 55.47, -1.59, null, 8),
                 new ParkingSpot("Example Bay", 55.46, -1.59, "Summer", null));
+    }
+
+    @Test
+    @DisplayName("known for and seasons are written on add and update, kept when absent and cleared when blank")
+    void knownForAndSeasonsAreWrittenKeptAndCleared() {
+        seasonRepository.save(SeasonEntity.builder().code("example-bloom")
+                .label("Example Bloom").icon("flower").startDay("04-01").endDay("05-01").build());
+        Long id = plant(true, null);
+
+        service.update(id, update().knownFor("  An old wreck on the sand  ")
+                .seasons(List.of(new PlaceSeason("example-bloom", " Above Example Farm "))).build());
+        entityManager.clear();
+
+        assertThat(reload(id).getKnownFor()).isEqualTo("An old wreck on the sand");
+        assertThat(seasonLinks.findByLocation(id)).singleElement()
+                .satisfies(link -> assertThat(link.getNote()).isEqualTo("Above Example Farm"));
+
+        service.update(id, update().name("Example Renamed").build());
+        entityManager.clear();
+
+        assertThat(reload(id).getKnownFor()).isEqualTo("An old wreck on the sand");
+        assertThat(seasonLinks.findByLocation(id)).hasSize(1);
+
+        service.update(id, update().knownFor("").seasons(List.of()).build());
+        entityManager.clear();
+
+        assertThat(reload(id).getKnownFor()).isNull();
+        assertThat(seasonLinks.findByLocation(id)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an unknown season code refuses the add by name and saves no location")
+    void unknownSeasonOnAddSavesNothing() {
+        AddLocationRequest request = new AddLocationRequest("Example Moor", 55.0, -1.5, null, null, null,
+                region.getId(), null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                List.of(new PlaceSeason("example-snow", null)), null);
+
+        assertThatThrownBy(() -> service.add(request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Unknown season 'example-snow'");
+        assertThat(entityManager.getEntityManager()
+                .createQuery("select count(l) from LocationEntity l", Long.class).getSingleResult()).isZero();
+    }
+
+    @Test
+    @DisplayName("a new location keeps its seasons and trimmed known for; 201 characters is refused")
+    void addWritesSeasonsAndKnownFor() {
+        seasonRepository.save(SeasonEntity.builder().code("example-bloom").label("Example Bloom").icon("flower")
+                .startDay("04-01").endDay("05-01").build());
+
+        Long id = service.add(addWith("Example Moor", " An old wreck ",
+                List.of(new PlaceSeason("example-bloom", null)))).getId();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(reload(id).getKnownFor()).isEqualTo("An old wreck");
+        assertThat(seasonLinks.findByLocation(id)).hasSize(1);
+        assertThatThrownBy(() -> service.add(addWith("Example Farm", "x".repeat(201), null)))
+                .hasMessage("'Known for' must be at most 200 characters");
+        assertThatThrownBy(() -> service.update(id, update().knownFor("x".repeat(201)).build()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private AddLocationRequest addWith(String name, String knownFor, List<PlaceSeason> seasons) {
+        return new AddLocationRequest(name, 55.0, -1.5, null, null, null, region.getId(), null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, seasons, knownFor);
     }
 }

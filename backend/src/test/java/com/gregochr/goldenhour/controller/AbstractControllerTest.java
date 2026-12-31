@@ -173,6 +173,12 @@ abstract class AbstractControllerTest {
     @MockitoBean
     protected com.gregochr.goldenhour.service.ParkingSpotService parkingSpotService;
 
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.SeasonCalendar seasonCalendar;
+
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.SeasonService seasonService;
+
     /** Backs {@code AreaController}. */
     @MockitoBean
     protected com.gregochr.goldenhour.service.AreaService areaService;
