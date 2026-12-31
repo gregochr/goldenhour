@@ -16,7 +16,7 @@ import java.util.List;
  * the season's own, so a new season needs no code.
  *
  * <p>The span is the season's true one, never clipped to the feed, with this year's report applied by the calendar.
- * Nothing claims a season is out without a report: without one the words say when it is usually at its best.
+ * The words always say when it is usually at its best; only the calendar's served report says it has begun.
  */
 @Component
 public class SeasonAlmanacSource implements AlmanacSource {
@@ -63,14 +63,12 @@ public class SeasonAlmanacSource implements AlmanacSource {
         return calendar.served();
     }
 
-    /** This year's report where there is one, else when the season is usually at its best. */
+    /** When the season is usually at its best, always, led by this year's served report where there is one. */
     private static String words(SeasonDto season, boolean thisYear) {
-        if (thisYear && season.reported() != null) {
-            return season.reported() + ".";
-        }
         String when = season.when();
         boolean part = when.startsWith("Early ") || when.startsWith("Mid-") || when.startsWith("Late ");
         String said = part ? Character.toLowerCase(when.charAt(0)) + when.substring(1) : when;
-        return "Usually at its best " + (said.contains(" to ") ? "from " : "in ") + said + ".";
+        String usually = "Usually at its best " + (said.contains(" to ") ? "from " : "in ") + said + ".";
+        return thisYear && season.reported() != null ? season.reported() + ". " + usually : usually;
     }
 }

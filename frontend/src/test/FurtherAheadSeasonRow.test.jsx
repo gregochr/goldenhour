@@ -17,8 +17,8 @@ const season = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'season',
   title: 'Example Bloom',
-  detail: 'Reported out on 4 August.',
-  prose: 'Reported out on 4 August.',
+  detail: 'Began on 4 August this year.',
+  prose: 'Began on 4 August this year.',
   meta: { icon: 'sprig', season: 'example-bloom' },
   facts: [],
   action: null,
@@ -40,7 +40,7 @@ describe("a season's row in Further ahead", () => {
   it('draws the served name, words and icon, in the season family', () => {
     draw();
     expect(screen.getByTestId('coming-up-title')).toHaveTextContent('Example Bloom');
-    expect(screen.getByTestId('coming-up-prose')).toHaveTextContent('Reported out on 4 August.');
+    expect(screen.getByTestId('coming-up-prose')).toHaveTextContent('Began on 4 August this year.');
     const tile = screen.getByTestId('coming-up-tile');
     expect(tile).toHaveAttribute('data-family', 'season');
     expect(tile.querySelector('svg')).toHaveAttribute('data-icon', 'sprig');

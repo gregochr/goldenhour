@@ -105,14 +105,14 @@ class SeasonAlmanacSourceTest {
     }
 
     @Test
-    @DisplayName("reported out: the span starts on the day reported and the row says so; next year does not")
+    @DisplayName("reported out: the span starts on the day reported and the row says so, with the usual dates; next year does not")
     void reportedOut() {
         row(1, "example-bloom", "Example Bloom", "09-10", "09-30").setOutOn(LocalDate.of(2026, 8, 18));
 
         List<AlmanacEvent> year = source().events(TODAY, TODAY.plusDays(400));
 
         assertThat(year).extracting(AlmanacEvent::startDate, AlmanacEvent::detail).containsExactly(
-                org.assertj.core.groups.Tuple.tuple(LocalDate.of(2026, 8, 18), "Reported out on 18 August."),
+                org.assertj.core.groups.Tuple.tuple(LocalDate.of(2026, 8, 18), "Began on 18 August this year. Usually at its best from mid-September to late September."),
                 org.assertj.core.groups.Tuple.tuple(LocalDate.of(2027, 9, 10),
                         "Usually at its best from mid-September to late September."));
     }
