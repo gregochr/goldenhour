@@ -185,3 +185,18 @@ event, the "clears" case, which costs Red Sky 15-25 points and leaves the star a
   the hours between, and no test covers a rebound. How often this happens, and whether it moves the star, is not measured.
 - **Low cloud was 64% at 226 km**, which no rule uses when the 113 km horizon is clear. That question was closed on
   2026-11-28 (`far-shut-canvas-plan.md`) and is not reopened here.
+
+## 10. The `[CLEARING]` rebound, measured 2026-12-31 (`clearing-rebound.sql`, owner-run)
+
+**Decision: no fix for the rebound.** §9 suspected the label because low cloud was coming back by sunrise.
+
+- It happens: 142 of 847 labelled slots (17%) had low cloud back by 10 points or more; 52 of 376 on Haiku 5.5 (thinking).
+- It does not raise the star. Against labelled skies that stayed clear, at the same forecast low cloud, the stars are
+  level (Haiku, 0-19%: 3.77 on 2 dates against 3.66 on 5; 20-39%: 3.09 against 3.07).
+- It does not predict a cloudier horizon. Under 40% forecast low cloud, observed cloud beat the forecast for rebounds
+  (−2 to −11 points, 3 to 6 dates) and fell short of it for skies that stayed clear (+9 to +16, 10 to 11 dates).
+
+**Open, not shown:** labelled skies rate higher than unlabelled ones at the same forecast low cloud (Haiku, 0-19%: 67% Worth
+it against 34%), yet their horizons came out no clearer (observed 25% against 27%). The prompt says the label is not a
+rating lever and that it marks the picture as trustworthy. The groups are not alike: the label needs mid or high cloud,
+and the unlabelled group includes bare blue skies held to 3. Only a comparison at equal mid and high cloud could tell.
