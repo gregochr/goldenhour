@@ -53,7 +53,7 @@ import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
 import { getDailyBriefing } from '../api/briefingApi.js';
 import {
   getSettings, getReach, lookupPostcode, saveHome,
-  refreshDriveTimes, markComingUpSeen, markPostcodePromptDismissed,
+  refreshDriveTimes, markComingUpSeen, markPostcodePromptDismissed, saveInterests, markInterestsDismissed,
 } from '../api/settingsApi.js';
 import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
 import { FIRST_CHOICE, FLAG_OFF, FREE_WEEK } from './subRegionFixtures.js';
@@ -1639,6 +1639,8 @@ describe('App — registration stays on RegisterPage through HOME and the Welcom
     verifyEmail.mockReset().mockResolvedValue({ userId: 7, verified: true, setupToken: 'setup-tok' });
     setPasswordForNewUser.mockReset().mockResolvedValue(RESET_SESSION);
     markPostcodePromptDismissed.mockReset().mockResolvedValue({ postcodePromptDue: false });
+    saveInterests.mockReset().mockResolvedValue({ interestsAsked: true });
+    markInterestsDismissed.mockReset().mockResolvedValue({ interestsAsked: true });
   });
 
   afterEach(() => {
@@ -1711,6 +1713,7 @@ describe('App — registration stays on RegisterPage through HOME and the Welcom
     await user.click(await screen.findByTestId('home-primary'));
 
     expect(await screen.findByTestId('success-step')).toBeInTheDocument();
+    expect(saveInterests).toHaveBeenCalledWith({ nightSkyEvents: true, darkSkyNights: false });
     expect(saveHome).toHaveBeenCalledWith('NE61 1AA', 55.17, -1.69, null);
     expect(markPostcodePromptDismissed).not.toHaveBeenCalled();
     expect(fireWelcomeTimer(timers)).toBe(true);

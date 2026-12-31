@@ -47,7 +47,7 @@ class SeasonControllerTest extends AbstractControllerTest {
 
     private static final String PUBLIC_FIELDS = "\"code\":\"example-bloom\",\"label\":\"Example Bloom\","
             + "\"icon\":\"flower\",\"when\":\"Mid-August to mid-September\","
-            + "\"reported\":\"Reported out on 4 August\",\"windows\":["
+            + "\"reported\":\"Began on 4 August this year\",\"windows\":["
             + "{\"start\":\"2026-08-04\",\"end\":\"2026-09-15\"},{\"start\":\"2027-08-10\",\"end\":\"2027-09-15\"}]";
 
     @Autowired
@@ -55,7 +55,7 @@ class SeasonControllerTest extends AbstractControllerTest {
 
     private static AdminSeasonDto row() {
         return new AdminSeasonDto("example-bloom", "Example Bloom", "flower", "Mid-August to mid-September",
-                "Reported out on 4 August", WINDOWS, "08-10", "09-15", LocalDate.of(2026, 8, 4), null, true, 3);
+                "Began on 4 August this year", WINDOWS, "08-10", "09-15", LocalDate.of(2026, 8, 4), null, true, 3);
     }
 
     @Test
@@ -63,7 +63,7 @@ class SeasonControllerTest extends AbstractControllerTest {
     @DisplayName("GET /api/seasons renders the exact pinned contract for a LITE reader")
     void seasonsContract() throws Exception {
         when(seasonCalendar.served()).thenReturn(List.of(new SeasonDto("example-bloom", "Example Bloom", "flower",
-                "Mid-August to mid-September", "Reported out on 4 August", WINDOWS)));
+                "Mid-August to mid-September", "Began on 4 August this year", WINDOWS)));
 
         mockMvc.perform(get("/api/seasons"))
                 .andExpect(status().isOk())

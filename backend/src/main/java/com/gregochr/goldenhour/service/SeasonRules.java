@@ -107,10 +107,10 @@ final class SeasonRules {
      * This year's report in words.
      *
      * @param outOn the day reported
-     * @return e.g. "Reported out on 4 August"
+     * @return e.g. "Began on 4 August this year"
      */
-    static String reportedOut(LocalDate outOn) {
-        return "Reported out on " + DAY_AND_MONTH.format(outOn);
+    static String beganOn(LocalDate outOn) {
+        return "Began on " + DAY_AND_MONTH.format(outOn) + " this year";
     }
 
     private static String month(MonthDay day) {

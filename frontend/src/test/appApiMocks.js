@@ -25,13 +25,14 @@ vi.mock('../api/settingsApi.js', () => ({
   markComingUpSeen: vi.fn(),
   reverseLookupPostcode: vi.fn(),
   markPostcodePromptDismissed: vi.fn(),
+  saveInterests: vi.fn(),
+  markInterestsDismissed: vi.fn(),
 }));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 // The banner asks for per-location scores whenever a real alert is up (aurora-banner-plan.md B2);
 // empty answers keep it on its pending slot.
 vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraStatus: vi.fn(),
   getAuroraAlert: vi.fn().mockResolvedValue(null),
   getAuroraLocations: vi.fn(() => Promise.resolve([])),

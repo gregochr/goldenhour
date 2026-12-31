@@ -1,10 +1,12 @@
 /** What the map view's header says about the window on screen (mapview-split-plan.md M4). Served figures only. */
 import { ratingFace, saysBest, speaksWords } from './ratingFace.js';
 import { EVENT_KIND } from './mapEvents.js';
-import { titleDateOf } from './dayNames.js';
+import { dayName, titleDateOf } from './dayNames.js';
 import { lightWindows, lookupForWindow } from './locationSheet.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { bestReachLine } from './bestReachLine.js';
+import { isNightKind } from './mapEvents.js';
+import { nightHeadline } from './nightCard.js';
 
 /** Whose light the header prints: the selected place, else the header card's best reachable place, else nobody's. */
 function lightPlaceFor(selectedLoc, headerCard) {
@@ -62,13 +64,13 @@ function lightFacts({ activeMapEvent, headerCard, selectedLoc, scoreIndex }) {
  *
  * <p>Built here, at the map's edge: {@code bestReachLine} also serves This week, which words its line its own way.
  */
-function bestHead({ rating, value, spoken, spokenRest }, words, rowWord) {
+function bestHead({ rating, value, spoken, spokenRest }, words, rowWord, eventType) {
   // No rating is the withheld pick, whose value says as much.
   if (rating == null) return { bestText: `best: ${value}`, bestSpoken: spoken };
   if (!words) return { bestText: `best ${ratingFace(rating, false).text} ${value}`, bestSpoken: spoken };
-  const face = ratingFace(rating, true);
+  const face = ratingFace(rating, true, eventType);
   const head = `best: ${value}`;
-  const told = saysBest(rating, rowWord);
+  const told = saysBest(rating, rowWord, eventType);
   return {
     bestText: told ? `${head} (${face.text})` : head,
     bestSpoken: [head, told ? face.spoken : null, ...spokenRest].filter(Boolean).join(', '),
@@ -94,16 +96,51 @@ function bestFacts(headerCard, words) {
   return { bestWithheld, bestWithin, ...head };
 }
 
+/** A night without a scored layer: what the header says in place of a best. */
+const UNSCORED_BEST = 'dark-sky places shown unrated';
+
+/** A tier's limit in the header's words, or null. */
+const withinWords = (minutes) => (minutes == null ? null : formatDriveDuration(minutes));
+
+/**
+ * A night row's verdict and best (served; night-nav-plan.md "Night view (B3)"), in the header's own shape. No night
+ * has a served confidence, and none has light.
+ */
+function nightHeaderFacts(row, tierId) {
+  const {
+    verdictLabel, best, unscored, withinMinutes,
+  } = nightHeadline(row, tierId);
+  let head = { bestText: null, bestSpoken: null };
+  // An aurora layer not rated yet has live ratings arriving on the map, so it claims nothing about them.
+  const unrated = unscored && row.eventType === 'AURORA';
+  if (unscored && !unrated) head = { bestText: UNSCORED_BEST, bestSpoken: UNSCORED_BEST };
+  else if (best) {
+    head = bestHead({
+      rating: best.rating, value: best.name, spoken: `best: ${best.name}`, spokenRest: [],
+    }, true, verdictLabel, row.eventType);
+  }
+  return {
+    headerVerdict: verdictLabel, headerConfidence: null, bestWithheld: unscored && !unrated,
+    bestWithin: best ? withinWords(withinMinutes) : null, ...head,
+  };
+}
+
+/** A night's title never carries its date ("Sunday night"), so the header always shows it beside. */
+function headerDate(event, todayStr) {
+  return isNightKind(event?.kind) ? dayName(event.date, todayStr).date || null : titleDateOf(event, todayStr);
+}
+
 /**
  * Every value the header hook memoises or publishes, read off this render.
  *
  * @returns {object} the title, verdict and confidence, the best fact's parts, and the light's parts
  */
 export function buildHeaderFacts({
-  activeMapEvent, headerCard, mapTodayStr, selectedLoc, scoreIndex,
+  activeMapEvent, headerCard, mapTodayStr, selectedLoc, scoreIndex, tierId = null, nightEmpty = false,
 }) {
-  const headerTitle = activeMapEvent?.label ?? null;
-  const headerTitleDate = titleDateOf(activeMapEvent, mapTodayStr);
+  // A Night with nothing to show has no row, so it names itself.
+  const headerTitle = activeMapEvent?.label ?? (nightEmpty ? 'Night' : null);
+  const headerTitleDate = headerDate(activeMapEvent, mapTodayStr);
   const headerVerdict = headerCard?.verdictLabel ?? null;
   const headerConfidence = headerCard?.confidence ?? null;
   return {
@@ -115,5 +152,6 @@ export function buildHeaderFacts({
       activeMapEvent, headerCard, selectedLoc, scoreIndex,
     }),
     ...bestFacts(headerCard, speaksWords({ eventType: activeMapEvent?.eventType, past: activeMapEvent?.past })),
+    ...(isNightKind(activeMapEvent?.kind) && activeMapEvent.night ? nightHeaderFacts(activeMapEvent, tierId) : null),
   };
 }

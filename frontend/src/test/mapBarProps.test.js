@@ -146,7 +146,6 @@ describe('buildWindowControlProps', () => {
       openDrilldown: vi.fn(),
       stepControlRef: { current: null },
       isMobile: false,
-      auroraDoor: { id: 'door' },
       handlePeekPress: vi.fn(),
       sheetSection: 'win',
       ...over,
@@ -191,15 +190,15 @@ describe('buildWindowControlProps', () => {
     expect(args.stepControlRef.current).toBe(step);
   });
 
-  it('gives the desktop menu the aurora door', () => {
-    const { props } = control();
-    expect([props.auroraDoor, props.pillOverride]).toEqual([{ id: 'door' }, null]);
+  it('leaves the desktop pill as the dropdown toggle and hands the night state on', () => {
+    const { props } = control({ nightNav: { mode: 'sun' } });
+    expect([props.nightNav, props.pillOverride]).toEqual([{ mode: 'sun' }, null]);
   });
 
   it('turns the phone pill into the Windows section toggle', () => {
     const { args, props } = control({ isMobile: true });
     props.pillOverride.onPress();
     expect(args.handlePeekPress).toHaveBeenCalledWith('win');
-    expect([props.auroraDoor, props.pillOverride.expanded]).toEqual([null, true]);
+    expect(props.pillOverride.expanded).toBe(true);
   });
 });

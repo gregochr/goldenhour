@@ -11,7 +11,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * @param value      desktop second line, e.g. {@code "HW 16:02 · +0.72 m"}; null = name and badge only
  * @param badge      {@code "PEAK"}, {@code "FULL"} or null
  * @param weather    true when the topic is weather-driven (only knowable from the forecast)
- * @param inFamily   the topic's part of its family's one line (see {@code TopicFamilies}), e.g.
+ * @param inFamily   the topic's part of its family's one line (see {@code TopicType.Group}), e.g.
  *                   {@code "lying, fresh ~5 cm"}; null when the topic has no family or has nothing left to add
  */
 @JsonIgnoreProperties(ignoreUnknown = true)

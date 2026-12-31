@@ -40,15 +40,11 @@ import { windowsOf } from './windowKeys.js';
  * {@code BriefingRegion} record never carries (its own field is {@code regionName}) — that mistake is
  * not repeated here.
  *
- * <h2>A night window's best is the SAME licensed client max, grouped more finely</h2>
+ * <h2>A night window's best is a licensed client max</h2>
  *
- * <p>Adjudicated ruling (map-tab-v2-plan.md §3 P11, recorded for P13's licensed-member ledger):
- * {@link buildNightRegionBest} reduces to {@code mapEvents.bestOfNight} — the ALREADY-licensed client
- * max the window dropdown's own best column takes over a night's served per-location stars,
- * because no server-owned per-region figure exists for a night at all. Grouping those same served
- * rows by region before taking the max is a finer KEY on an operation already licensed, not a new
- * re-derivation — so a night row is no longer a bare em dash the way an unscored solar row is; it
- * carries the grouped max, and only a region with no served night rows at all keeps the honest dash.
+ * <p>No served field aggregates a night's ratings per region, so {@link buildNightRegionBest} takes the highest of
+ * the night's served per-location stars in each region ({@code mapEvents.bestOfNight}); only the Regions jump list
+ * reads it. A region with no served night rows keeps the honest dash.
  */
 
 /**
@@ -92,11 +88,7 @@ export function regionBestRatingFor(index, date, targetType, regionName) {
 }
 
 /**
- * A night window's best score, grouped by region — the licensed client max
- * ({@code mapEvents.bestOfNight}) at a finer key, over the SAME served rows the window dropdown
- * already reduces with it (see the module doc's "A night window's best" section for the full
- * adjudicated ruling). No server-owned per-region figure exists for a night, so grouping the served
- * rows by region before taking the max is the same licensed operation, not a new re-derivation.
+ * A night window's best score, grouped by region (the module doc's "A night window's best").
  *
  * <p>The region key comes from {@code heat.spots}' own location-name → region-name pairing — the
  * SAME catalogue {@link buildJumpRows} is called with — so a served row naming a location absent

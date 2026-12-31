@@ -4,6 +4,7 @@ import React, {
 import PropTypes from 'prop-types';
 import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
 import { useHeatStripModel } from '../hooks/useHeatStripModel.js';
+import './weekNight.css';
 import { useDayTileHeight } from '../hooks/useDayTileHeight.js';
 import { useHeatStripPaint } from '../hooks/useHeatStripPaint.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';

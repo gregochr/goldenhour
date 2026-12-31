@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import org.springframework.stereotype.Component;
 
@@ -181,7 +182,7 @@ public class MeteorHotTopicStrategy implements HotTopicStrategy {
         addClearSkyFact(facts, peak);
 
         return new HotTopic(
-                "METEOR",
+                TopicType.METEOR.name(),
                 "Meteor shower",
                 shower.name() + " peak — " + viewingCue,
                 peak,

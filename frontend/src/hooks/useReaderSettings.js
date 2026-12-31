@@ -2,6 +2,8 @@ import {
   useCallback, useEffect, useMemo, useReducer, useRef, useState,
 } from 'react';
 import { getSettings, markPlacesHintDismissed, saveMapTideMode } from '../api/settingsApi.js';
+import useReaderInterests, { useShownInterests } from './useReaderInterests.js';
+import { interestsRecordOf, mergeAnswer, patchInterests } from '../utils/interests.js';
 import { createSettingSaveQueue, keepSettingSaveLineOpen, saveSettingInTurn } from '../utils/settingSaveQueue.js';
 
 /** Nothing on record yet: the home is not known, and neither counter has moved. */
@@ -20,8 +22,13 @@ function homeFieldsOf(settings) {
     postcodePromptDue: settings?.postcodePromptDue === true,
     // STRICT, like the prompt's: only a literal `true` shows the one-time Bookmark hint (screen-spec.md D8).
     placesHintDue: settings?.placesHintDue === true,
+    // What the reader shoots (night-nav-plan.md contract 3).
+    ...interestsRecordOf(settings),
   };
 }
+
+/** The fields that make no counter move, but whose change must still make a new record. */
+const PROMPT_FIELDS = ['postcodePromptDue', 'placesHintDue', 'nightSkyEvents', 'darkSkyNights', 'interestsAsked'];
 
 /** The server's own "has the home moved" test (`UserSettingsService.originMoved`): exact equality. */
 function sameHome(a, b) {
@@ -70,7 +77,8 @@ function recalculatedRecord(record, calculatedAt) {
 export function recordReducer(record, action) {
   const prev = record.settings;
   if (action.type === 'recalculated') return recalculatedRecord(record, action.calculatedAt);
-  const next = homeFieldsOf(action.settings);
+  if (action.type === 'interests') return patchInterests(record, action.settings);
+  const next = mergeAnswer(homeFieldsOf(action.settings), prev, action.keepInterests);
   if (action.type === 'read') return { ...record, settings: next };
   // An answer while nothing is on record — the mount read unanswered or failed — counts as a
   // change, so the reads keyed on the counters are asked again rather than left as they were.
@@ -82,8 +90,7 @@ export function recordReducer(record, action) {
     || !sameStamp(prev.driveTimesCalculatedAt, next.driveTimesCalculatedAt);
   // The prompt flag is part of the record too: a dismissal's answer changes nothing else (same home,
   // same stamp, no place name), so without this test the early return would drop it.
-  const promptChanged = prev !== undefined
-    && (prev.postcodePromptDue !== next.postcodePromptDue || prev.placesHintDue !== next.placesHintDue);
+  const promptChanged = prev !== undefined && PROMPT_FIELDS.some((field) => prev[field] !== next[field]);
   if (!moved && !drivesChanged && !promptChanged && prev.homePlaceName === next.homePlaceName) {
     return record;
   }
@@ -181,6 +188,47 @@ function useMapTideMode() {
 }
 
 /**
+ * The home as the page reads it, from the record's settings (see "Three states for the home" on
+ * {@link useReaderSettings}).
+ *
+ * @param {object|undefined} settings the record's settings
+ */
+function useHomeValues(settings) {
+  const known = settings !== undefined;
+  const lat = settings?.homeLatitude;
+  const lon = settings?.homeLongitude;
+  // Memoised on the coordinates, so an answer that leaves them alone keeps the object — the map
+  // is `React.memo`'d and its label and pin layers repaint on this object's identity.
+  const homeCoords = useMemo(() => {
+    if (!known) return undefined;
+    return lat != null && lon != null ? { lat, lon } : null;
+  }, [known, lat, lon]);
+  const homePlace = known ? (settings.homePlaceName || settings.homePostcode || null) : undefined;
+  return { homeCoords, homePlace };
+}
+
+/**
+ * The one-time "Your places appear here" hint (screen-spec.md D8): due while the server says so, and hidden at once by
+ * a dismissal here (the write follows). Unknown is false, as the postcode prompt's is.
+ *
+ * @param {boolean} serverDue whether the record says it is due
+ */
+function usePlacesHint(serverDue) {
+  const [gone, setGone] = useState(false);
+  /** The hint's ✕: hide it at once, then write the flag. A failed write leaves it hidden for this session only. */
+  const dismissPlacesHint = useCallback(() => {
+    setGone(true);
+    markPlacesHintDismissed().catch(() => {});
+  }, []);
+  /**
+   * The reader saved a favourite while the hint was due: the server has stamped the flag (the first favourite of any
+   * kind does), so patch it down here with no write, and a remount of the shell can never bring the hint back.
+   */
+  const settlePlacesHint = useCallback(() => setGone(true), []);
+  return { placesHintDue: serverDue && !gone, dismissPlacesHint, settlePlacesHint };
+}
+
+/**
  * The reader's own settings as this page knows them — the home, the Coming up last-seen date and
  * the map's tide mode — and the two counters the reads derived from the home key on.
  *
@@ -246,6 +294,11 @@ function useMapTideMode() {
  * can only ever mean the LATEST choice failed; the line still guarantees the newest queued choice
  * is the one sent.
  *
+ * <p><b>What the reader shoots</b> ({@code interests}, {@code interestsDue}) rides the record too. A save's answer
+ * ({@code interestsSaved}, from the first-visit prompt or {@code chooseInterests}) changes only those fields and takes
+ * no part in the answers' order; an answer numbered before the newest such save keeps the pair on record, and a saved
+ * home's never changes it. {@code interestsDue} is true only while the server says it has not asked.
+ *
  * <p><b>The postcode prompt's flag</b> ({@code postcodePromptDue}, the server's own computation:
  * no postcode AND no dismissal) rides the same record and the same answer path, strictly
  * ({@code === true}). The page's mount read raises it; the prompt's Save ({@code homeSaved}) and Not
@@ -258,7 +311,9 @@ function useMapTideMode() {
  *           homeSettingsVersion: number, driveTimesVersion: number,
  *           startSettingsRead: function, homeSaved: function,
  *           driveTimesRecalculated: function,
- *           mapTideMode: ('auto'|'always'|'off'), saveTideMode: function, settingsPending: boolean}}
+ *           mapTideMode: ('auto'|'always'|'off'), saveTideMode: function, settingsPending: boolean,
+ *           interests: {nightSkyEvents: boolean, darkSkyNights: boolean}, interestsDue: boolean,
+ *           interestsSaved: function, chooseInterests: function}}
  */
 export default function useReaderSettings() {
   const [record, dispatch] = useReducer(recordReducer, INITIAL_RECORD);
@@ -274,6 +329,9 @@ export default function useReaderSettings() {
     order.current.numbered += 1;
     return order.current.numbered;
   }, []);
+  const {
+    pending, saidAfter, saved: interestsSaved, choose: chooseInterests,
+  } = useReaderInterests(number, dispatch);
 
   /** Applies an answer numbered {@code n}, unless a newer one has been applied: whether it may. */
   const claim = useCallback((n) => {
@@ -287,13 +345,13 @@ export default function useReaderSettings() {
     getSettings()
       .then((settings) => {
         if (!claim(n)) return;
-        dispatch({ type: 'read', settings });
+        dispatch({ type: 'read', settings, keepInterests: saidAfter(n) });
         setComingUpLastSeenDate(settings?.comingUpLastSeenDate ?? null);
         applyReadTideMode(settings);
       })
       // Nothing is written: the home and the date stay unknown until the dialog answers.
       .catch(() => setMountReadFailed(true));
-  }, [number, claim, applyReadTideMode]);
+  }, [number, claim, applyReadTideMode, saidAfter]);
 
   /**
    * The settings dialog starts its read on opening: numbered now, and applied — the home, the date
@@ -304,17 +362,18 @@ export default function useReaderSettings() {
     const n = number();
     return (settings) => {
       if (!claim(n)) return;
-      dispatch({ type: 'answer', settings });
+      dispatch({ type: 'answer', settings, keepInterests: saidAfter(n) });
       setComingUpLastSeenDate((prev) => (
         prev === undefined ? (settings?.comingUpLastSeenDate ?? null) : prev));
     };
-  }, [number, claim]);
+  }, [number, claim, saidAfter]);
 
   /** A saved home's response, named from the dialog's lookup. */
   const homeSaved = useCallback((settings) => {
     claim(number());
-    dispatch({ type: 'answer', settings });
+    dispatch({ type: 'answer', settings, keepInterests: true });
   }, [number, claim]);
+
 
   /**
    * A recalculation's new stamp, for the home on record. Numbered as it lands, like a save. No read
@@ -328,33 +387,15 @@ export default function useReaderSettings() {
 
   const { settings } = record;
   const known = settings !== undefined;
-  const lat = settings?.homeLatitude;
-  const lon = settings?.homeLongitude;
-  // Memoised on the coordinates, so an answer that leaves them alone keeps the object — the map
-  // is `React.memo`'d and its label and pin layers repaint on this object's identity.
-  const homeCoords = useMemo(() => {
-    if (!known) return undefined;
-    return lat != null && lon != null ? { lat, lon } : null;
-  }, [known, lat, lon]);
-  const homePlace = known ? (settings.homePlaceName || settings.homePostcode || null) : undefined;
+  const interests = useShownInterests(pending, settings);
+  const { homeCoords, homePlace } = useHomeValues(settings);
   // True only while the server says this reader has neither a postcode nor a dismissal on record.
   // Unknown (the mount read unanswered or failed) is false: a prompt is raised on an answer, never
   // on silence.
   const postcodePromptDue = known && settings.postcodePromptDue === true;
-  // The one-time "Your places appear here" hint (screen-spec.md D8): due while the server says so, and hidden at
-  // once by a dismissal here (the write follows). Unknown is false, as the prompt's is.
-  const [placesHintGone, setPlacesHintGone] = useState(false);
-  const placesHintDue = known && settings.placesHintDue === true && !placesHintGone;
-  /** The hint's ✕: hide it at once, then write the flag. A failed write leaves it hidden for this session only. */
-  const dismissPlacesHint = useCallback(() => {
-    setPlacesHintGone(true);
-    markPlacesHintDismissed().catch(() => {});
-  }, []);
-  /**
-   * The reader saved a favourite while the hint was due: the server has stamped the flag (the first favourite of any kind
-   * does), so patch it down here with no write, and a remount of the shell can never bring the hint back.
-   */
-  const settlePlacesHint = useCallback(() => setPlacesHintGone(true), []);
+  const { placesHintDue, dismissPlacesHint, settlePlacesHint } = usePlacesHint(
+    known && settings.placesHintDue === true,
+  );
 
   return {
     homePlace,
@@ -373,5 +414,9 @@ export default function useReaderSettings() {
     mapTideMode,
     saveTideMode,
     settingsPending: !known && !mountReadFailed,
+    interests,
+    interestsDue: known && settings.interestsAsked === false,
+    interestsSaved,
+    chooseInterests,
   };
 }

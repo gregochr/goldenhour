@@ -17,7 +17,7 @@ import { installViewport, resetViewport } from './askViewport.js';
  * survives. Also the order of an Ask choice against a door onto the map. Only Leaflet, the heat canvas and the network
  * are replaced.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -86,7 +86,7 @@ let pressDoor;
 let setPaneThere;
 /** What `App` does: its own hook hands the pane each door the shell's "Show on map" (or a test's press) makes. */
 function Host({ onOpenSettings }) {
-  const [date, setDate] = useState(TODAY);
+  const [date, setDate] = useAppDate();
   const { openMapTabFromPlan, mapTabHandoff } = useMapHandoffs({
     rewind: null, selectDate: setDate, visibleLocations: LOCATIONS, briefingScores: new Map(), todayStr: TODAY, tomorrowStr: TOMORROW,
   });
@@ -280,12 +280,19 @@ describe('an Ask choice and a door onto the map, in press order, through the rea
   });
 });
 
+/** `App`'s date: a cleared choice (the map view closing sends null) resolves back to its own default. */
+function useAppDate() {
+  const [date, setDate] = useState(TODAY);
+  const selectDate = useCallback((next) => setDate(next ?? TODAY), []);
+  return [date, selectDate];
+}
+
 /**
  * The reader's latest press decides: an Ask choice made while the map was closed must not fire over the door that
  * opens it afterwards. The host hands the pane each door the way `App` does (`planMapHandoff`, a new nonce).
  */
 function DoorHost({ Pane = WindowFirstMapPane }) {
-  const [date, setDate] = useState(TODAY);
+  const [date, setDate] = useAppDate();
   // `App`'s own hook, so each door is handed to the pane exactly as the app hands it.
   const { openMapTabFromPlan, mapTabHandoff } = useMapHandoffs({
     rewind: null, selectDate: setDate, visibleLocations: LOCATIONS, briefingScores: new Map(), todayStr: TODAY, tomorrowStr: TOMORROW,

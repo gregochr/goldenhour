@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.model.GlanceLine;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.SlotSignals;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.service.evaluation.PromptBuilder;
 import org.springframework.stereotype.Component;
 
@@ -102,9 +103,6 @@ import java.util.stream.Collectors;
 @Component
 public class InversionHotTopicStrategy implements HotTopicStrategy {
 
-    /** The {@link HotTopic#type()} this strategy emits. */
-    public static final String TYPE = "INVERSION";
-
     private static final String INVERSION_DESCRIPTION =
             "A temperature inversion traps cloud below elevated viewpoints, creating a"
                     + " 'sea of clouds' effect. Best seen from high ground overlooking"
@@ -190,7 +188,7 @@ public class InversionHotTopicStrategy implements HotTopicStrategy {
 
         return PerDateHotTopicBuilder.perDate(
                 keepStrongTierWhereAny(alerting),
-                TYPE,
+                TopicType.INVERSION.name(),
                 "Cloud inversion",
                 STRONG_DETAIL,
                 PRIORITY,
@@ -258,7 +256,7 @@ public class InversionHotTopicStrategy implements HotTopicStrategy {
         String value = reported + "/10 · " + bandLabel(reported);
         GlanceLine glance = new GlanceLine(
                 GLANCE_PREFIX + reported + GLANCE_DENOMINATOR, null,
-                HotTopicGlanceDecorator.WEATHER_TYPES.contains(TYPE));
+                TopicType.INVERSION.isWeather());
         String detail = reported >= STRONG_SCORE_INCLUSIVE ? STRONG_DETAIL : POSSIBLE_DETAIL;
         return topic.withDetail(detail)
                 .withScience(List.of(HotTopicFact.metric("inversion", value)), INVERSION_NOTE)

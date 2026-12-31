@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.TideRunDay;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -230,7 +231,7 @@ public class SpringTideHotTopicStrategy implements HotTopicStrategy {
                 TideTopicSupport.rosterCounts(run.get(date), nonExpired));
 
         HotTopic topic = new HotTopic(
-                "SPRING_TIDE",
+                TopicType.SPRING_TIDE.name(),
                 "Spring tide",
                 TideTopicSupport.detailLine(alignmentInfo, coastalLocations.size()),
                 date,

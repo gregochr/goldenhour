@@ -5,7 +5,7 @@ import { pinnedUkToday } from './pinned-clock.js';
  * This week leads with the answer: a day's sunrise and sunset cards, then "Also tomorrow" (its Yellow warning first, then at
  * most three topics) and the night sky apart. An Amber warning stays above its day's cards. The seeded briefing carries no
  * hot topic, so they are injected into it, in the served shape (`family`, `familyLabel`, `night`, `glance.inFamily` as
- * `TopicFamilies` and the glance decorator write them); the warnings are the seeded ones (Yellow tomorrow, Amber the day
+ * `TopicType` and the glance decorator write them); the warnings are the seeded ones (Yellow tomorrow, Amber the day
  * after). The Best pick's place is renamed, so it differs from its card's own best place
  * (the pick is the forecast's, the card's is the reader's): the week line must follow the card. Only a browser can say
  * the first card is on screen clear of the Ask bar and nothing scrolls sideways.
@@ -143,6 +143,41 @@ for (const scheme of ['dark', 'light']) {
     });
   });
 }
+
+/** Tomorrow's night as `GET /api/nights` serves it, scored for both layers. */
+async function serveNights(page, date) {
+  const block = (name, rating) => ({
+    scored: true, verdict: 'WORTH_IT', best: { locationId: 1, name, rating }, byTier: {}, order: [1],
+  });
+  await page.route('**/api/nights*', (route) => route.fulfill({
+    json: {
+      currentNightEndsAt: null,
+      nights: [{
+        date, nightStart: `${date}T18:00:00`, nightEnd: `${date}T23:00:00`,
+        nightEvent: { kind: 'AURORA', label: 'Aurora', topicId: `AURORA:${date}` },
+        darkSky: block('Blackhall Rocks', 4),
+        aurora: { ...block('Copt Hill', 3), verdict: 'MAYBE', cloudAssumed: false },
+      }],
+    },
+  }));
+}
+
+test.describe('the night cards', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('the aurora card names the best place and opens the map on that night', async ({ page }) => {
+    await serveTopics(page);
+    await serveNights(page, tomorrow());
+    await loginAndWaitForForecast(page, 'pro');
+    const card = page.getByTestId('wf-night-lanes').getByTestId('wf-glance-lane');
+    await expect(card).toContainText('Best: Copt Hill, Maybe');
+    const best = await card.getByTestId('wf-lane-note').boundingBox();
+    const name = await card.locator('.wf-lane-name').boundingBox();
+    expect(best.y, 'the best place is on its own line').toBeGreaterThan(name.y + name.height - 1);
+    await card.click();
+    await expect(page).toHaveURL(new RegExp(`#map/${tomorrow()}/aurora`));
+  });
+});
 
 test.describe('phone at 320 with 200% text', () => {
   test.use({ viewport: { width: 320, height: 700 } });

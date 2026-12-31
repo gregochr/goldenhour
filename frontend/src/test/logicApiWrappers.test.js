@@ -10,7 +10,7 @@ import { getNlcSighting } from '../api/nlcApi.js';
 import { getSimulationState, toggleSimulation, toggleTopicType } from '../api/hotTopicSimulationApi.js';
 import { getSubRegionPolicy, saveSubRegionPolicy } from '../api/subRegionPolicyApi.js';
 import { fetchTravelDays, fetchTravelDayRanges, addTravelDay, deleteTravelDay } from '../api/travelDayApi.js';
-import { getAstroConditions, getAstroAvailableDates } from '../api/astroApi.js';
+import { getAstroConditions } from '../api/astroApi.js';
 import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
 import { getDailyBriefing, runBriefing } from '../api/briefingApi.js';
 import { fetchPipelineRunDetail } from '../api/pipelineRunApi.js';
@@ -126,12 +126,6 @@ describe('astroApi', () => {
     apiClient.get.mockResolvedValue({ data: { date: '2026-11-04' } });
     expect(await getAstroConditions('2026-11-04')).toEqual({ date: '2026-11-04' });
     expect(apiClient.get).toHaveBeenCalledWith('/api/astro/conditions', { params: { date: '2026-11-04' } });
-  });
-
-  it('lists the available dates', async () => {
-    apiClient.get.mockResolvedValue({ data: ['2026-11-04', '2026-11-05'] });
-    expect(await getAstroAvailableDates()).toEqual(['2026-11-04', '2026-11-05']);
-    expect(apiClient.get).toHaveBeenCalledWith('/api/astro/conditions/available-dates');
   });
 });
 

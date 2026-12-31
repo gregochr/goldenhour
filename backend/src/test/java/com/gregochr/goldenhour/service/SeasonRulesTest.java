@@ -108,6 +108,6 @@ class SeasonRulesTest {
     @Test
     @DisplayName("the report is worded with the day and month")
     void reportedWording() {
-        assertThat(SeasonRules.reportedOut(LocalDate.of(2026, 8, 4))).isEqualTo("Reported out on 4 August");
+        assertThat(SeasonRules.beganOn(LocalDate.of(2026, 8, 4))).isEqualTo("Began on 4 August this year");
     }
 }

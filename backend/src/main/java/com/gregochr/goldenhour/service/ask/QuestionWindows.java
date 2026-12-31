@@ -24,6 +24,11 @@ final class QuestionWindows {
     /** A window is a stay-home one when fewer than this percent of its rated places are game-on (B9). */
     static final int STAY_HOME_GAME_ON_PCT = 5;
 
+    /** Words and phrases that name the night sky, so a question holding one is left to the night tool. */
+    private static final String[] NIGHT_SUBJECTS = {"night sky", "night skies", "star", "stars", "stargazing",
+        "star gazing", "milky way", "dark sky", "dark skies", "clear sky", "clear skies", "bortle", "aurora",
+        "northern lights", "astro", "astrophotography"};
+
     private QuestionWindows() {
     }
 
@@ -90,8 +95,8 @@ final class QuestionWindows {
         return hasWord(question, "sunset", "sunsets", "sunrise", "sunrises");
     }
 
-    /** Whether the normalised question holds any of these as a whole word. */
-    private static boolean hasWord(AskQuestion question, String... words) {
+    /** Whether the normalised question holds any of these as a whole word or phrase. */
+    static boolean hasWord(AskQuestion question, String... words) {
         if (question.normalised() == null) {
             return false;
         }
@@ -125,7 +130,7 @@ final class QuestionWindows {
      * night sky, with an astro spot in scope; before dawn (the night in progress began yesterday) with an astro
      * spot in scope it is the night sky; today's sunset, ahead and in scope, is the sunset; else tonight's astro
      * night, with a spot in scope, is the night sky; else nothing. A question without the word "tonight" (or
-     * "tonight's") has no reading, and nor has one that names a sunrise or a sunset itself.
+     * "tonight's") has no reading, and nor has one that names a sunrise, a sunset or a night subject itself.
      *
      * @param question     the question
      * @param snapshot     the snapshot read
@@ -137,7 +142,7 @@ final class QuestionWindows {
      */
     static TonightReading tonightReading(AskQuestion question, AskSnapshot snapshot, AskScope scope,
             AskSnapshot.Night contextNight, AskThread thread, Clock clock) {
-        if (!saysTonight(question) || namesSolarEvent(question)) {
+        if (!saysTonight(question) || namesSolarEvent(question) || hasWord(question, NIGHT_SUBJECTS)) {
             return TonightReading.NONE;
         }
         boolean astroInScope = snapshot.nights().tonightAstro()

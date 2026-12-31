@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   dayHeadingClass, drawsBigSeas, fitKeyOf, fitSignature, flashPhaseOf, groupByDate, isInsideOwnKeys,
-  keyAction, kindClass, kindText, menuFitMode, menuScrollTarget, nightPillName, noStoredLineOf, overflows, pillPopupProps,
+  keyAction, kindClass, kindText, menuFitMode, menuScrollTarget, nightPillName, nightRowWords, noStoredLineOf, overflows, pillPopupProps,
   prevDescribedBy, prevLabel, rowAt, rowTopicIcons, scoreCellKind, showEarlierGroup, splitDayGroups, statusText,
   stepLabel, stepName, stepTarget, topicSlotCount, verdictAt, verdictOfRow, windowPosition, withPropDefaults,
 } from '../components/map/windowControlModel.js';
@@ -28,7 +28,7 @@ describe('fresh-load tables', () => {
     expect(Object.keys(fresh.KIND_TEXT)).toEqual(['SUNRISE', 'SUNSET', 'ASTRO', 'AURORA', 'HIGH_WATER']);
     expect(fresh.KIND_TEXT.SUNRISE).toBe('Sunrise');
     expect(fresh.KIND_TEXT.SUNSET).toBe('Sunset');
-    expect(fresh.KIND_TEXT.ASTRO).toBe('Astro');
+    expect(fresh.KIND_TEXT.ASTRO).toBe('Dark sky');
     expect(fresh.KIND_TEXT.AURORA).toBe('Aurora');
     expect(fresh.KIND_TEXT.HIGH_WATER).toBe('High water');
   });
@@ -74,8 +74,6 @@ describe('kindClass', () => {
     [{ kind: 'solar', eventType: 'SUNRISE' }, 'am'],
     [{ kind: 'solar', eventType: 'SUNSET' }, 'pm'],
     [{ kind: 'hw', eventType: 'HIGH_WATER' }, 'hw'],
-    [{ kind: 'night', eventType: 'AURORA' }, 'aurora'],
-    [{ kind: 'night', eventType: 'ASTRO' }, 'night'],
   ])('maps %j to %s', (row, expected) => {
     expect(kindClass(row)).toBe(expected);
   });
@@ -153,37 +151,37 @@ describe('flashPhaseOf', () => {
 
 describe('nightPillName', () => {
   it('names a night row with kind, day, time and its best rating’s word', () => {
-    expect(nightPillName(ASTRO, false)).toBe(`Astro, Tue 3, 23:10, best ${MAYBE}`);
+    expect(nightPillName(ASTRO, false)).toBe(`Dark sky, Tue 3, 23:10, best ${MAYBE}`);
   });
 
   it('says Poor for a one', () => {
-    expect(nightPillName({ ...ASTRO, bestRating: 1 }, false)).toBe(`Astro, Tue 3, 23:10, best ${STAND_DOWN}`);
+    expect(nightPillName({ ...ASTRO, bestRating: 1 }, false)).toBe(`Dark sky, Tue 3, 23:10, best ${STAND_DOWN}`);
   });
 
   it('says a 5 on an aurora night is a Standout, and on an astro night is not (N10)', () => {
     expect(nightPillName({ ...ASTRO, eventType: 'AURORA', bestRating: 5 }, false))
       .toBe(`Aurora, Tue 3, 23:10, best ${WORTH_IT}, ${STANDOUT_WORD}`);
-    expect(nightPillName({ ...ASTRO, bestRating: 5 }, false)).toBe(`Astro, Tue 3, 23:10, best ${WORTH_IT}`);
+    expect(nightPillName({ ...ASTRO, bestRating: 5 }, false)).toBe(`Dark sky, Tue 3, 23:10, best ${WORTH_IT}`);
   });
 
   it('says a night with no best rating is not scored yet', () => {
-    expect(nightPillName({ ...ASTRO, bestRating: undefined }, false)).toBe('Astro, Tue 3, 23:10, not scored yet');
+    expect(nightPillName({ ...ASTRO, bestRating: undefined }, false)).toBe('Dark sky, Tue 3, 23:10, not scored yet');
   });
 
   it('leaves the not-scored words out of a shaped body', () => {
-    expect(nightPillName({ ...ASTRO, bestRating: null }, true)).toBe('Astro, Tue 3, 23:10');
+    expect(nightPillName({ ...ASTRO, bestRating: null }, true)).toBe('Dark sky, Tue 3, 23:10');
   });
 
   it('keeps the best word on a shaped body', () => {
-    expect(nightPillName({ ...ASTRO, bestRating: 2 }, true)).toBe(`Astro, Tue 3, 23:10, best ${STAND_DOWN}`);
+    expect(nightPillName({ ...ASTRO, bestRating: 2 }, true)).toBe(`Dark sky, Tue 3, 23:10, best ${STAND_DOWN}`);
   });
 
   it('falls back to the label when there is no day label, and omits an empty time', () => {
-    expect(nightPillName({ ...ASTRO, dayLabel: undefined, time: '', bestRating: 4 }, false)).toBe(`Astro, Tomorrow, best ${WORTH_IT}`);
+    expect(nightPillName({ ...ASTRO, dayLabel: undefined, time: '', bestRating: 4 }, false)).toBe(`Dark sky, Tomorrow, best ${WORTH_IT}`);
   });
 
   it('keeps an empty-string day label as its own value, not the label', () => {
-    expect(nightPillName({ ...ASTRO, dayLabel: '', time: undefined, bestRating: 4 }, false)).toBe(`Astro, best ${WORTH_IT}`);
+    expect(nightPillName({ ...ASTRO, dayLabel: '', time: undefined, bestRating: 4 }, false)).toBe(`Dark sky, best ${WORTH_IT}`);
   });
 
   it('names the aurora kind, and an unknown event type by itself', () => {
@@ -199,11 +197,11 @@ describe('nightPillName', () => {
   });
 
   it('names a night row whose past flag is merely truthy but not true', () => {
-    expect(nightPillName({ ...ASTRO, past: 1 }, false)).toBe(`Astro, Tue 3, 23:10, best ${MAYBE}`);
+    expect(nightPillName({ ...ASTRO, past: 1 }, false)).toBe(`Dark sky, Tue 3, 23:10, best ${MAYBE}`);
   });
 
   it('treats a zero best rating as a figure, not as unscored', () => {
-    expect(nightPillName({ ...ASTRO, bestRating: 0 }, false)).toBe(`Astro, Tue 3, 23:10, best ${STAND_DOWN}`);
+    expect(nightPillName({ ...ASTRO, bestRating: 0 }, false)).toBe(`Dark sky, Tue 3, 23:10, best ${STAND_DOWN}`);
   });
 });
 
@@ -338,7 +336,7 @@ describe('isInsideOwnKeys and keyAction', () => {
   it('is inside a door when closest finds one, asking for all the door classes', () => {
     inDoor.closest.mockClear();
     expect(isInsideOwnKeys(inDoor)).toBe(true);
-    expect(inDoor.closest).toHaveBeenCalledWith('.wf-win-aurora-door, .wf-win-guide, .wf-pulldown');
+    expect(inDoor.closest).toHaveBeenCalledWith('.wf-sun-night, .wf-win-guide, .wf-pulldown');
   });
 
   it('is not inside a door when closest finds none, or the target cannot ask', () => {
@@ -704,9 +702,8 @@ describe('drawsBigSeas and scoreCellKind', () => {
     expect(scoreCellKind({ scored: false, kind: 'solar' }, false, { tier: 'MAYBE' })).toBe('unscored');
   });
 
-  it('draws nothing on a shaped body for a solar window that has a verdict, or for a night', () => {
+  it('draws nothing on a shaped body for a solar window that has a verdict', () => {
     expect(scoreCellKind({ scored: false, kind: 'solar' }, true, { tier: 'MAYBE' })).toBe('blank');
-    expect(scoreCellKind({ scored: false, kind: 'night' }, true, null)).toBe('blank');
   });
 
   it('keeps the dash on a shaped body for a solar window with no verdict, and for the High-water row', () => {
@@ -748,11 +745,9 @@ describe('withPropDefaults', () => {
       ratedCounts: null,
       thinCounts: null,
       todayStr: null,
+      nightNav: null,
       betterNext: null,
-      auroraDoor: null,
       shaped: false,
-      auroraAlertNight: null,
-      auroraAlertLevel: null,
       flashKey: 0,
       pulldown: null,
     });
@@ -783,5 +778,24 @@ describe('withPropDefaults', () => {
     const props = { ...required };
     withPropDefaults(props);
     expect(Object.keys(props)).toEqual(['events', 'activeIndex', 'onSelect']);
+  });
+});
+
+describe('nightRowWords', () => {
+  const row = { date: '2026-09-03', scored: true, verdict: 'WORTH_IT', eventType: 'AURORA' };
+
+  it('says Tonight for today, the layer and the served verdict', () => {
+    expect(nightRowWords(row, null, '2026-09-03')).toBe('Tonight · Aurora · Worth it');
+  });
+
+  it('says the weekday and date later, with the shower name the server gave', () => {
+    const shower = { ...row, eventType: 'ASTRO', nightEvent: { kind: 'METEOR' }, verdict: 'MAYBE' };
+    expect(nightRowWords({ ...shower, date: '2026-09-06' }, 'Perseids', '2026-09-03')).toBe('Sun 6 · Perseids · Maybe');
+    expect(nightRowWords({ ...shower, date: '2026-09-06' }, null, '2026-09-03')).toBe('Sun 6 · Meteors · Maybe');
+  });
+
+  it('says an unscored night is not scored yet, and nothing else about it', () => {
+    expect(nightRowWords({ ...row, date: '2026-09-05', eventType: 'ASTRO', scored: false }, null, '2026-09-03'))
+      .toBe('Sat 5 · Not scored yet');
   });
 });

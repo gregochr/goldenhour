@@ -349,10 +349,10 @@ describe('the pill and menu markup', () => {
   it('speaks one place for a count of one, and places for any other', () => {
     const verdicts = new Map([[FIRST.id, { tier: 'WORTH_IT', regionName: 'The Lakes' }]]);
     const { unmount } = render(controlElement({ verdicts, thinCounts: new Map([[FIRST.id, 1]]) }));
-    expect(pill().querySelector('.sr-only')).toHaveTextContent(', 1 place rated');
+    expect(pill()).toHaveTextContent(', 1 place rated');
     unmount();
     render(controlElement({ verdicts, thinCounts: new Map([[FIRST.id, 6]]) }));
-    expect(pill().querySelector('.sr-only')).toHaveTextContent(', 6 places rated');
+    expect(pill()).toHaveTextContent(', 6 places rated');
   });
 
   it('draws the scope separator only beside a region name', () => {
@@ -404,22 +404,19 @@ describe('the pill and menu markup', () => {
 
 describe('WindowRow on its own', () => {
   const night = {
-    id: 'n', kind: 'night', eventType: 'ASTRO', date: '2026-09-03', label: 'Tomorrow', scored: false, badges: [],
+    id: 'n', kind: 'astro', eventType: 'ASTRO', date: '2026-09-03', label: 'Tomorrow', scored: false, badges: [],
   };
 
-  it('draws the unscored dash for an unscored night when `shaped` is left out', () => {
-    render(<WindowRow row={night} active={false} onSelect={() => {}} />);
-    expect(screen.getByRole('option').querySelector('.wf-win-row-unscored')).toHaveTextContent('—');
-  });
-
-  it('draws nothing in the score cell for an unscored night on a shaped body', () => {
-    render(<WindowRow row={night} active={false} onSelect={() => {}} shaped />);
-    expect(screen.getByRole('option').querySelector('.wf-win-row-score')).toBeEmptyDOMElement();
+  it('says an unscored night is not scored yet, with no score or topic cell', () => {
+    render(<WindowRow row={night} active={false} onSelect={() => {}} todayStr="2026-09-02" />);
+    const option = screen.getByRole('option');
+    expect(option).toHaveTextContent(/^Thu 3 · Not scored yet$/);
+    expect(option.querySelector('.wf-win-row-score')).toBeNull();
   });
 
   it('redraws its topic icons when the badges change', () => {
-    const tide = { ...night, badges: [{ type: 'KING_TIDE' }] };
-    const aurora = { ...night, badges: [{ type: 'AURORA' }] };
+    const tide = { ...night, kind: 'solar', eventType: 'SUNSET', badges: [{ type: 'KING_TIDE' }] };
+    const aurora = { ...tide, badges: [{ type: 'AURORA' }] };
     const { rerender } = render(<WindowRow row={tide} active={false} onSelect={() => {}} />);
     expect(screen.getByRole('option').querySelector('.wf-win-row-topics')).toHaveTextContent('\u{1F30A}');
     rerender(<WindowRow row={aurora} active={false} onSelect={() => {}} />);

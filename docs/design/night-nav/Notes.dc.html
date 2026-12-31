@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night navigation: interaction, wording, removals and open questions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>body{margin:0} p,h2,h3,ul,ol{margin:0} ul,ol{padding-left:18px} li{margin-bottom:7px}
+.box{background:#FFFFFF;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px;font-size:13.5px;line-height:1.5;color:#2B3A4C}
+.box h2{font-size:20px;font-weight:800;color:#132030}
+.q{font-weight:700;color:#132030}</style>
+</helmet>
+<div style="width: 2720px; min-height: 820px; box-sizing: border-box; padding: 48px 56px; background: #F2F5F8; color: #132030; font-family: Figtree, system-ui, sans-serif; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; align-items: start">
+
+  <div class="box">
+    <h2>5 · What each control does</h2>
+    <ul>
+      <li><span class="q">Sun | Night switch.</span> A radio group; arrow keys move between the two. It keeps the date: from Friday's sunrise or sunset, Night opens Friday night. Back to Sun returns to the window you left if the date hasn't changed, otherwise that date's sunset.</li>
+      <li><span class="q">Arrows in Sun.</span> Sunrise and sunset on every day, as far as the forecast goes. Never a night.</li>
+      <li><span class="q">Arrows in Night.</span> Dark-sky readers: every night, tonight to the fourth night. Event-only readers: only nights with an event. Nothing in four nights: Night opens on the quiet-week note.</li>
+      <li><span class="q">First and last.</span> ‹ is disabled on the first upcoming window, as today. In Night, › is disabled on the fourth night and its description says "Nights are forecast four days ahead".</li>
+      <li><span class="q">Window pill and dropdown.</span> Lists the current mode only. Night rows read: "Tonight · Aurora · Maybe", "Fri 1 · Dark sky · Maybe", "Sat 2 · Not scored yet", "Sun 3 · Meteors · Not scored yet".</li>
+      <li><span class="q">Aurora | Dark sky chips.</span> Only on a night with aurora forecast. Night opens on Aurora; the choice lasts for that night.</li>
+      <li><span class="q">Cards.</span> Sunrise and sunset cards open Sun on their window. Aurora opens Night on its date, Aurora map. Meteors opens Night on its date, Dark sky map. Day topics (Snow, Mist) are unchanged.</li>
+      <li><span class="q">Back.</span> The switch and arrows replace the history entry; they don't add one. So Back always returns to where you came from, usually This week.</li>
+      <li><span class="q">Opening the map.</span> From the Map tab: Sun, on the next window. Night only when a card sends you there.</li>
+      <li><span class="q">Keyboard and screen reader.</span> The switch's name includes the event ("Night, aurora forecast tonight"); the arrows say what's next ("Next night, Friday"); unscored nights are announced, not just greyed.</li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <h2>6 · Wording</h2>
+    <ul>
+      <li><span class="q">Switch:</span> "Sun", "Night", "Night · Aurora", "Night · Meteors", "Night · Noctilucent cloud". At 320 wide, the icon and "Night" only; the event is still spoken.</li>
+      <li><span class="q">Night chips:</span> "Aurora", "Dark sky".</li>
+      <li><span class="q">Night header:</span> "Tonight Thu 31" · "Maybe · best: The Duke of Portland Boathouse, Worth it".</li>
+      <li><span class="q">Meteors line:</span> "Quadrantids · ~80 at peak": the served shower name and topic, never composed.</li>
+      <li><span class="q">Not scored:</span> "Sunday night isn't scored yet" / "Dark-sky scores arrive each afternoon for the next four nights. This night isn't in yet." Header: "Not scored yet · dark-sky places shown unrated".</li>
+      <li><span class="q">Aurora beyond tonight:</span> "Kp 4 forecast · cloud not forecast yet, rated as half cloud".</li>
+      <li><span class="q">Quiet week (events only):</span> "No night-sky events in the next four nights." Link: "Show dark-sky forecast".</li>
+      <li><span class="q">Last night:</span> "Nights are forecast four days ahead."</li>
+      <li><span class="q">Bottom bar:</span> "Other windows" in Sun, "Other nights" in Night.</li>
+      <li><span class="q">Dark sky card (This week):</span> "Dark sky · Worth it" / "Best: Blackhall Rocks, Worth it".</li>
+    </ul>
+    <div style="border: 1px solid #D6DDE6; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px; margin-top: 4px">
+      <p style="font-size: 12px; font-weight: 700; color: #5A697B">In the first-visit prompt, beside the home postcode</p>
+      <p style="font-size: 17px; font-weight: 800; color: #132030">What do you shoot?</p>
+      <label style="display: flex; gap: 10px; align-items: flex-start"><input type="checkbox" checked disabled style="width: 18px; height: 18px; margin: 2px 0 0"><span><b style="color: #132030">Sunrise and sunset</b><br>Always on</span></label>
+      <label style="display: flex; gap: 10px; align-items: flex-start"><input type="checkbox" checked style="width: 18px; height: 18px; margin: 2px 0 0"><span><b style="color: #132030">Night-sky events</b><br>Aurora, meteor showers, noctilucent cloud</span></label>
+      <label style="display: flex; gap: 10px; align-items: flex-start"><input type="checkbox" style="width: 18px; height: 18px; margin: 2px 0 0"><span><b style="color: #132030">Dark-sky nights</b><br>Milky Way, star trails: any clear, moonless night</span></label>
+      <p style="font-size: 12.5px; color: #5A697B">You can change this in Settings.</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <h2>7 · What this lets us delete</h2>
+    <ul>
+      <li>Astro and aurora rows in the window sequence: the "four questions per date" in <code>mapEvents.js</code> become two sequences.</li>
+      <li>The kind chip in the window pill (Sunrise / Astro / Aurora): the switch says it.</li>
+      <li>The Aurora chip and its "Aurora · Kp 5" caption on sunrise and sunset maps.</li>
+      <li>The separate aurora map step and its own dark map: aurora becomes Night's other chip.</li>
+      <li>The light base map for astro, and with it the solid coral sea.</li>
+      <li>The night exceptions in the header: no best, no confidence, List disabled (N3's code paths), if you reverse N3.</li>
+      <li>The card routing that sent Aurora and Meteors to a sunset.</li>
+      <li>The disabled List button on nights.</li>
+    </ul>
+    <p>New, against that: the switch (replacing the chip), the Aurora | Dark sky chips (replacing the Aurora chip), the not-scored and quiet-week notes, and one setting with two choices.</p>
+  </div>
+
+  <div class="box">
+    <h2>8 · Decided, 31 Dec</h2>
+    <ol>
+      <li><span class="q">Night header: reverse N3.</span> Nights get the verdict, best place, confidence and a working List, like sunrise and sunset.</li>
+      <li><span class="q">Best on a clear night: darkest sky first.</span> The server breaks ties among Worth it places by Bortle class, then distance from home.</li>
+      <li><span class="q">Score dark sky four nights ahead,</span> matching This week. "Not scored yet" stays for a night the afternoon run hasn't reached or a failed run.</li>
+      <li><span class="q">Existing readers are asked once,</span> on their next visit, in the same dismissable prompt as the postcode.</li>
+      <li><span class="q">Defaults:</span> night-sky events on, dark-sky nights off.</li>
+      <li><span class="q">The map always opens in Sun,</span> unless a card sends you to Night.</li>
+      <li><span class="q">Name the shower:</span> the server sends it, so it reads "Quadrantids · ~80 at peak".</li>
+      <li><span class="q">LITE:</span> Night shows Dark sky, with today's aurora Pro door in place of the Aurora chip.</li>
+      <li><span class="q">Noctilucent cloud: both.</span> It stays a day topic on the sunset or sunrise it's near, and also counts as a night-sky event that names the switch (after aurora and meteors).</li>
+    </ol>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2720,"height":820}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

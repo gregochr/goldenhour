@@ -16,6 +16,7 @@ export const StepButtonPropTypes = {
   testId: PropTypes.string.isRequired,
   label: PropTypes.string,
   describedBy: PropTypes.string,
+  title: PropTypes.string,
   disabled: PropTypes.bool.isRequired,
   onPress: PropTypes.func.isRequired,
   glyph: PropTypes.string.isRequired,
@@ -30,8 +31,6 @@ export const PillBodyPropTypes = {
   activeVerdict: PropTypes.object,
   scopeIsArea: PropTypes.bool,
   thinCounts: PropTypes.instanceOf(Map),
-  auroraAlertNight: PropTypes.string,
-  auroraAlertLevel: PropTypes.string,
 };
 
 /** PropTypes of `ActivePillContent` (`WindowControl.jsx`). */
@@ -40,8 +39,6 @@ export const ActivePillContentPropTypes = {
   activeVerdict: PropTypes.object,
   scopeIsArea: PropTypes.bool,
   thinCounts: PropTypes.instanceOf(Map),
-  auroraAlertNight: PropTypes.string,
-  auroraAlertLevel: PropTypes.string,
 };
 
 /** PropTypes of `PillVerdictSlot` (`WindowControl.jsx`). */
@@ -76,9 +73,6 @@ export const BetterLinePropTypes = {
 
 /** PropTypes of `WindowControl` (`WindowControl.jsx`). */
 export const WindowControlPropTypes = {
-  /** The night the aurora alert describes, and its level: that night's aurora chip follows the level. */
-  auroraAlertNight: PropTypes.string,
-  auroraAlertLevel: PropTypes.string,
   /** Changes on each day-dot jump from the Hot topics row; the control flashes for {@link FLASH_MS}. */
   flashKey: PropTypes.number,
   events: PropTypes.arrayOf(PropTypes.shape({
@@ -139,10 +133,16 @@ export const WindowControlPropTypes = {
     tier: PropTypes.string.isRequired,
   }),
   /**
-   * The Lite reader's aurora Pro door (aurora-pro-door-plan.md §2.2): the trigger's label, drawn as a footer
-   * of the open menu. Null (the default, and what Pro and Admin pass) draws nothing.
+   * The Sun / Night state (`hooks/useNightNav.js`): the switch in the control, and in Night the last-night
+   * description. Null draws no switch (and the control behaves as in Sun).
    */
-  auroraDoor: PropTypes.shape({ label: PropTypes.string.isRequired }),
+  nightNav: PropTypes.shape({
+    mode: PropTypes.oneOf(['sun', 'night']),
+    nightOffered: PropTypes.bool,
+    nights: PropTypes.arrayOf(PropTypes.object),
+    activeRow: PropTypes.shape({ date: PropTypes.string }),
+    setMode: PropTypes.func,
+  }),
   /**
    * The body was shaped by the reader's picks (sub-regions S5a-2): a window row with no served best star
    * draws nothing in place of the dash, and a night pill's name leaves out "not scored yet". Default false.
@@ -247,12 +247,27 @@ export const StepTickPropTypes = {
 
 /** PropTypes of `KindChip` (`WindowControlParts.jsx`). */
 export const KindChipPropTypes = {
-  auroraAlertNight: PropTypes.string,
-  auroraAlertLevel: PropTypes.string,
   row: PropTypes.shape({
     kind: PropTypes.string,
     eventType: PropTypes.string,
   }).isRequired,
+};
+
+/** PropTypes of `NightWindowRow` (`WindowControlParts.jsx`). */
+export const NightWindowRowPropTypes = {
+  row: PropTypes.shape({
+    id: PropTypes.string.isRequired,
+    date: PropTypes.string.isRequired,
+    eventType: PropTypes.string,
+    scored: PropTypes.bool,
+    verdict: PropTypes.string,
+    nightEvent: PropTypes.shape({ kind: PropTypes.string }),
+    rosterNote: PropTypes.string,
+  }).isRequired,
+  active: PropTypes.bool.isRequired,
+  onSelect: PropTypes.func.isRequired,
+  showerName: PropTypes.string,
+  todayStr: PropTypes.string,
 };
 
 /** PropTypes of `WindowRowMain` (`WindowControlParts.jsx`). */
@@ -283,8 +298,6 @@ export const RatedCellPropTypes = { ratedCount: PropTypes.number };
 
 /** PropTypes of `PastWindowRow` (`WindowControlParts.jsx`). */
 export const PastWindowRowPropTypes = {
-  auroraAlertNight: PropTypes.string,
-  auroraAlertLevel: PropTypes.string,
   row: PropTypes.shape({
     id: PropTypes.string.isRequired,
     label: PropTypes.string.isRequired,
@@ -298,8 +311,8 @@ export const PastWindowRowPropTypes = {
 
 /** PropTypes of `WindowRow` (`WindowControlParts.jsx`). */
 export const WindowRowPropTypes = {
-  auroraAlertNight: PropTypes.string,
-  auroraAlertLevel: PropTypes.string,
+  showerName: PropTypes.string,
+  todayStr: PropTypes.string,
   shaped: PropTypes.bool,
   verdict: PropTypes.shape({ tier: PropTypes.string }),
   row: PropTypes.shape({
@@ -364,12 +377,6 @@ export const MoreRowPropTypes = {
   pillRef: PropTypes.object.isRequired,
 };
 
-/** PropTypes of `AuroraDoorFooter` (`WindowControlMenu.jsx`). */
-export const AuroraDoorFooterPropTypes = {
-  auroraDoor: PropTypes.shape({ label: PropTypes.string.isRequired }).isRequired,
-  pillRef: PropTypes.object.isRequired,
-};
-
 /** PropTypes of `WindowMenu` (`WindowControlMenu.jsx`). */
 export const WindowMenuPropTypes = {
   menuRef: PropTypes.object.isRequired,
@@ -390,7 +397,6 @@ export const WindowMenuPropTypes = {
   }).isRequired,
   ratedCounts: PropTypes.instanceOf(Map),
   onOpenWindowPanel: PropTypes.func,
-  auroraDoor: PropTypes.shape({ label: PropTypes.string.isRequired }),
   setOpen: PropTypes.func.isRequired,
   pillRef: PropTypes.object.isRequired,
 };
