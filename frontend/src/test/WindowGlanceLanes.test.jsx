@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
-import WindowGlanceLanes from '../components/WindowGlanceLanes.jsx';
+import Lanes from '../components/WindowGlanceLanes.jsx';
 import { buildGlanceLanes } from '../utils/fourDayTiles.js';
 import { buildFourDayTiles } from './topicHost.js';
 
@@ -20,6 +20,7 @@ const MON = '2026-10-26';
 const TUE = '2026-10-27';
 const WED = '2026-10-28';
 const DATES = [TODAY, SUN, MON, TUE];
+const WindowGlanceLanes = (props) => <Lanes columns={DATES} {...props} />;
 
 const run = (date, n, count, glance = {}) => ({
   type: 'SPRING_TIDE', label: 'Spring tide', date, eventType: null,
@@ -230,7 +231,7 @@ describe('WindowGlanceLanes — a press hands the lane to onTap', () => {
     fireEvent.click(lane('DUST'));
     expect(onTap).toHaveBeenCalledTimes(1);
     expect(onTap).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'DUST', key: `DUST:${MON}@${MON}`, startCol: 3, endCol: 3,
+      type: 'DUST', key: `DUST:${MON}@${MON}/${MON}`, startCol: 3, endCol: 3,
     }), expect.any(HTMLElement), null);
   });
 });
@@ -301,7 +302,7 @@ describe('WindowGlanceLanes — the phone\'s per-day cells', () => {
     const onTap = vi.fn();
     renderLanes(RUN, { date: TUE, away: [TODAY], onTap });
     fireEvent.click(lane('SPRING_TIDE'));
-    expect(onTap).toHaveBeenCalledWith(expect.objectContaining({ type: 'SPRING_TIDE', startCol: 2, endCol: 4 }), expect.any(HTMLElement), TUE);
+    expect(onTap).toHaveBeenCalledWith(expect.objectContaining({ type: 'SPRING_TIDE', key: expect.stringContaining('SPRING RUN'), startCol: 1, endCol: 1 }), expect.any(HTMLElement), TUE);
   });
 });
 

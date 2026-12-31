@@ -113,7 +113,7 @@ describe('the warning lane', () => {
   it('draws one lane over the columns the warning covers, with the level word and the Updated label', async () => {
     await mount(response([SNOW]));
     const lane = screen.getByTestId('wf-warning-lane');
-    expect(lane).toHaveTextContent('Amber Warning of snow');
+    expect(lane).toHaveTextContent('Amber Warning: snow');
     expect(within(lane).getByTestId('wf-warning-lane-updated')).toBeInTheDocument();
     const item = lane.closest('li');
     expect(item.style.getPropertyValue('--ls')).toBe('1');
@@ -164,7 +164,7 @@ describe('the warning lane', () => {
   it('takes a warning the briefing already named on the window', async () => {
     const named = CARDS.map((c) => (c.key === `${TODAY}:SUNSET` ? { ...c, warningIds: ['snow'], placeIds: [] } : c));
     await mount(response([SNOW]), { cards: named });
-    expect(within(cardFor(`${TODAY}:SUNSET`)).getByTestId('wf-heat-warning')).toHaveTextContent('Amber snow');
+    expect(within(cardFor(`${TODAY}:SUNSET`)).getByTestId('wf-heat-warning')).toHaveTextContent('Warning: snow');
   });
 
   it('drops the lane and the marker when the poll no longer holds the warning', async () => {
@@ -204,7 +204,7 @@ describe('the card marker', () => {
   it('is text in the level colour on exactly the covered cards, with no icon', async () => {
     await mount(response([WIND]));
     const marker = within(cardFor(`${TOMORROW}:SUNRISE`)).getByTestId('wf-heat-warning');
-    expect(marker).toHaveTextContent('Yellow wind');
+    expect(marker).toHaveTextContent('Warning: wind');
     expect(marker.className).toContain('bg-[#ffe923]');
     expect(marker.querySelector('svg, img')).toBeNull();
     expect(marker).toHaveAttribute('aria-hidden', 'true');
@@ -214,7 +214,7 @@ describe('the card marker', () => {
   it('counts the others and keeps every name in its title', async () => {
     await mount(response([WIND, SNOW]));
     const marker = within(cardFor(`${TOMORROW}:SUNRISE`)).getByTestId('wf-heat-warning');
-    expect(marker).toHaveTextContent('Amber snow+1');
+    expect(marker).toHaveTextContent('Warning: snow+1');
     expect(within(marker).getByText('+1')).toBeInTheDocument();
     expect(marker).toHaveAttribute('title', 'Amber warning of snow, updated; Yellow warning of wind');
   });
@@ -232,7 +232,7 @@ describe('the card marker', () => {
       warningId: 'p', level: 'PURPLE', weatherTypes: [], locationIds: [1], validFrom: `${TODAY}T00:00:00Z`, validTo: `${TOMORROW}T23:00:00Z`,
     })]));
     const marker = within(cardFor(`${TODAY}:SUNSET`)).getByTestId('wf-heat-warning');
-    expect(marker).toHaveTextContent('Purple warning');
+    expect(marker).toHaveTextContent(/^Warning$/);
     expect(marker.className).toContain('bg-chip');
   });
 
@@ -258,11 +258,11 @@ describe('the phone', () => {
   it('draws each day\'s warning lane in its own day cell, and the stale line on the first day only', async () => {
     vi.mocked(useIsMobile).mockReturnValue(true);
     await mount(response([WIND], { stale: true }));
-    const cells = screen.getAllByTestId('wf-glance-lanes-day');
+    const cells = screen.getAllByTestId('wf-warning-lanes-day');
     expect(cells).toHaveLength(2);
     expect(within(cells[0]).getByTestId('warning-stale')).toBeInTheDocument();
     expect(within(cells[0]).queryByTestId('wf-warning-lane')).toBeNull();
-    expect(within(cells[1]).getByTestId('wf-warning-lane')).toHaveTextContent('Yellow Warning of wind');
+    expect(within(cells[1]).getByTestId('wf-warning-lane')).toHaveTextContent('Yellow Warning: wind');
     expect(within(cells[1]).queryByTestId('warning-stale')).toBeNull();
     expect(screen.getAllByTestId('warning-stale')).toHaveLength(1);
   });

@@ -239,7 +239,7 @@ export default function WindowFirstShell(props) {
   const {
     favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel, graduatedIds,
     setGraduatedIds, markSeen, handleFurtherAheadSeen, comingUpFocus, handleComingUpFocusHandled, openQuietDays,
-    toggleQuietDay, goToPlan, openFurtherAhead, holding, phase, onStripDrawn, furtherAheadHidden,
+    toggleQuietDay, laneBlocks, goToPlan, openFurtherAhead, holding, phase, onStripDrawn, furtherAheadHidden,
   } = useShellFurtherAhead({
     todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers, paneItems, settingsPending, loading,
     heatStripCards, heatSpots, placesPending });
@@ -529,7 +529,7 @@ export default function WindowFirstShell(props) {
         hotTopics={briefing?.hotTopics} comingUpEntries={comingUp.events?.entries}
         comingUpEntryIds={comingUpEntryIds} planWindowKeys={planWindowKeys} showOnMap={showOnMap}
         forecastDates={forecastDates} setGraduatedIds={setGraduatedIds} openQuietDays={openQuietDays}
-        toggleQuietDay={toggleQuietDay} openWindowOnMap={openWindowOnMap} openYourPlace={openYourPlace}
+        toggleQuietDay={toggleQuietDay} laneBlocks={laneBlocks} openWindowOnMap={openWindowOnMap} openYourPlace={openYourPlace}
         askHighlight={askHighlight} todayStr={todayStr} light={light} origin={origin} homeCoords={homeCoords}
         picksLocked={picksLocked} searchHeld={stackedOverLayer || guideModal} setSearchSeed={setSearchSeed}
         loading={loading} empty={paneItems.length === 0} holding={holding} phase={phase} onStripDrawn={onStripDrawn}

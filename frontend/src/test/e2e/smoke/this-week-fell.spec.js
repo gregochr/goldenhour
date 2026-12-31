@@ -66,7 +66,7 @@ test.describe('Phone, 390', () => {
     await expect(chip).toHaveText(/^(Yellow|Amber|Red)$/);
     const colour = await chip.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(colour, 'an official level colour').toMatch(/^rgb\((255, 233, 35|255, 153, 0|202, 10, 55)\)$/);
-    await expect(lane.locator('.wf-wlane-text')).toHaveText(/^Warning of /);
+    await expect(lane.locator('.wf-wlane-text')).toHaveText(/^Warning: /);
     expect(await lane.evaluate((el) => getComputedStyle(el).backgroundColor), 'the lane itself carries no fill').toBe('rgba(0, 0, 0, 0)');
     expect((await lane.boundingBox()).height).toBeLessThanOrEqual(28.5);
     await lane.click();

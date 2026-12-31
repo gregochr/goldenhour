@@ -18,6 +18,7 @@ function stripDefaults() {
     openableKeys: null,
     forecastDates: null,
     quietOpen: NO_QUIET_OPEN,
+    lanesOpen: NO_QUIET_OPEN,
     light: null,
   };
 }

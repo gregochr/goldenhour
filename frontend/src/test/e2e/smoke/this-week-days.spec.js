@@ -1,0 +1,113 @@
+import { test, expect, loginAndWaitForForecast } from './fixture.js';
+import { pinnedUkToday } from './pinned-clock.js';
+
+/**
+ * This week leads with the answer: a day's warning, its sunrise and sunset cards, then its topics ("Also tomorrow", at
+ * most three) and the night sky apart. The seeded briefing carries no hot topic, so they are injected into it, in the
+ * served shape (`family`, `familyLabel`, `night`, `glance.inFamily` as `TopicFamilies` and the glance decorator write them);
+ * the warning is the seeded one. Only a browser can say the first card is on screen and nothing scrolls sideways.
+ */
+const tomorrow = () => new Date(Date.parse(`${pinnedUkToday()}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+const topic = (type, label, date, extra = {}) => ({
+  type, label, detail: '', date, priority: 1, filterAction: type, regions: [], description: '', night: false, ...extra,
+});
+
+function topics(date) {
+  const snow = (type, inFamily) => topic(type, type, date, {
+    family: 'SNOW', familyLabel: 'Snow', eventType: 'SUNRISE',
+    glance: { weather: true, value: 'on the tops', inFamily },
+  });
+  return [
+    snow('SNOW_FRESH', 'lying, fresh ~5 cm'),
+    snow('SNOW_TOPS', 'tops: Helvellyn'),
+    topic('MIST', 'Mist', date, {
+      family: 'MIST', familyLabel: 'Mist', eventType: 'SUNRISE', glance: { weather: true, value: 'valley mist', inFamily: 'valley mist' },
+    }),
+    topic('DUST', 'Dust', date, { eventType: 'SUNSET', glance: { weather: true, value: 'Saharan dust' } }),
+    topic('INVERSION', 'Inversion', date, { eventType: 'SUNRISE', glance: { weather: true, value: 'cloud below the tops' } }),
+    topic('EQUINOX', 'Equinox', date, { glance: { weather: false, value: 'sun due east' } }),
+    topic('AURORA', 'Aurora', date, { night: true, eventType: 'NIGHT', glance: { weather: false, value: 'Kp 6' } }),
+  ];
+}
+
+async function serveTopics(page) {
+  await page.route('**/api/briefing', async (route) => {
+    const headers = { ...route.request().headers() };
+    delete headers['if-none-match'];
+    const response = await route.fetch({ headers });
+    const body = await response.json();
+    return route.fulfill({ response, json: { ...body, hotTopics: topics(tomorrow()) } });
+  });
+}
+
+const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+for (const scheme of ['dark', 'light']) {
+  test.describe(`phone, ${scheme}`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, colorScheme: scheme });
+
+    test('a day reads warning, cards, then its topics, capped, with the night apart', async ({ page }) => {
+      await serveTopics(page);
+      await loginAndWaitForForecast(page, 'pro');
+      const first = await page.getByTestId('wf-heat-card').first().boundingBox();
+      expect(first.y, 'the first card is on screen without scrolling').toBeLessThan(844);
+
+      const day = page.getByTestId('wf-glance-lanes-day').filter({ hasText: 'Also tomorrow' });
+      // Tomorrow reads warning, then its cards, then its topics.
+      const top = async (locator) => (await locator.boundingBox()).y;
+      const warning = page.getByTestId('wf-warning-lanes-day').first();
+      await expect(warning).toContainText('Warning:');
+      const [warningAt, topicsAt] = [await top(warning), await top(day)];
+      const between = async (testId) => (await page.getByTestId(testId)
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top)))
+        .filter((y) => y > warningAt && y < topicsAt).length;
+      expect(await between('wf-heat-card'), 'tomorrow\'s cards sit between its warning and its topics').toBe(2);
+      expect(await between('wf-heat-day'), 'all in one day').toBe(0);
+      await expect(day.getByTestId('wf-lane-label')).toHaveText(['Also tomorrow', 'Tomorrow night']);
+      await expect(day.getByTestId('wf-glance-lane')).toHaveCount(4); // three day lanes and the aurora
+      await expect(day.getByTestId('wf-glance-lane').first()).toContainText('Snow');
+      await expect(day.getByTestId('wf-glance-lane').first()).toContainText('lying, fresh ~5 cm · tops: Helvellyn');
+      const more = day.getByTestId('wf-lane-more');
+      await expect(more).toHaveText(/^\+2 more/);
+      expect((await more.boundingBox()).height).toBeGreaterThanOrEqual(43.5);
+      await more.click();
+      await expect(more).toBeFocused();
+      await expect(day.getByTestId('wf-glance-lane')).toHaveCount(6);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    });
+  });
+
+  test.describe(`desktop, ${scheme}`, () => {
+    test.use({ viewport: { width: 1280, height: 800 }, colorScheme: scheme });
+
+    test('the lanes follow the card rows, in their own day column', async ({ page }) => {
+      await serveTopics(page);
+      await loginAndWaitForForecast(page, 'pro');
+      const lanes = page.getByTestId('wf-glance-lanes');
+      await expect(lanes.getByTestId('wf-glance-lane')).toHaveCount(3);
+      const lastCard = await page.getByTestId('wf-heat-card').last().boundingBox();
+      expect((await lanes.boundingBox()).y).toBeGreaterThan(lastCard.y + lastCard.height - 1);
+      await expect(page.getByTestId('wf-night-lanes').getByTestId('wf-glance-lane')).toHaveCount(1);
+      await page.getByTestId('wf-lane-more').click();
+      await expect(lanes.getByTestId('wf-glance-lane')).toHaveCount(5);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    });
+  });
+}
+
+test.describe('phone at 320 with 200% text', () => {
+  test.use({ viewport: { width: 320, height: 700 } });
+
+  test('the lanes, the buttons and the warning line do not scroll sideways', async ({ page }) => {
+    await serveTopics(page);
+    await loginAndWaitForForecast(page, 'pro');
+    await expect(page.getByTestId('wf-lane-more').first()).toBeAttached();
+    await page.evaluate(() => {
+      const sizes = [...document.querySelectorAll('*')].filter((el) => el.style)
+        .map((el) => [el, Number.parseFloat(window.getComputedStyle(el).fontSize)]);
+      sizes.forEach(([el, px]) => el.style.setProperty('font-size', `${px * 2}px`, 'important'));
+    });
+    await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
+  });
+});

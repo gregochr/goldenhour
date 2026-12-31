@@ -51,7 +51,8 @@ const outsidePhone = lanesCss.replace(phone, '').replace(/\/\*[\s\S]*?\*\//g, ''
 describe('the days-ahead lanes stylesheet', () => {
   it('lays the lanes out in the same grid as the day and card rows, never sticky, never on the --c column rule', () => {
     const grid = css.indexOf(
-      '.wf-hstrip.wf-hstrip-rows .wf-dhrow,\n.wf-hstrip.wf-hstrip-rows .wf-lanes,\n.wf-hstrip.wf-hstrip-rows .wf-hcards {',
+      '.wf-hstrip.wf-hstrip-rows .wf-dhrow,\n.wf-hstrip.wf-hstrip-rows .wf-lanelabels,\n.wf-hstrip.wf-hstrip-rows .wf-lanes,\n'
+        + '.wf-hstrip.wf-hstrip-rows .wf-lanemore,\n.wf-hstrip.wf-hstrip-rows .wf-hcards {',
     );
     expect(grid, 'the rows-mode grid rule must name .wf-lanes').toBeGreaterThan(-1);
     const body = css.slice(grid, css.indexOf('\n}', grid));

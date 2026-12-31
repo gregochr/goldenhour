@@ -23,8 +23,9 @@ describe('a chip with several records', () => {
     const [chip] = chipsOn([topic('MIST', SUN, 'SUNRISE'),
       topic('MIST', SUN, 'SUNSET', { glance: { weather: true, value: 'v' } })]);
     expect(chip.mapDoor).toStrictEqual({ date: SUN, eventType: 'SUNSET' });
-    expect(Object.keys(chip)).toEqual(['key', 'type', 'name', 'colour', 'value', 'badge', 'weather', 'eventId',
-      'runStart', 'runEnd', 'coversDay', 'events', 'jump', 'mapDoor', 'target']);
+    expect(Object.keys(chip)).toEqual(['key', 'type', 'name', 'colour', 'value', 'badge', 'night',
+      'order', 'memberNames', 'tapType', 'eventId', 'runStart', 'runEnd', 'coversDay', 'events', 'jump', 'mapDoor',
+      'target']);
   });
 
   it('has no Map door for a weather chip when the date has no forecast, or there is no door', () => {
@@ -36,23 +37,24 @@ describe('a chip with several records', () => {
 });
 
 describe('order across a day', () => {
-  it('keeps served first-seen type order, weather chips last, each topic counted once', () => {
+  it('keeps served first-seen type order, each topic counted once', () => {
     const chips = chipsOn([
       topic('DUST', SUN, 'SUNSET', { glance: { weather: true } }),
       topic('METEOR', SUN, 'SUNSET'), topic('MIST', SUN, 'SUNSET'), topic('METEOR', SUN, 'SUNRISE'),
     ]);
-    expect(chips.map((c) => c.type)).toEqual(['METEOR', 'MIST', 'DUST']);
-    expect(chips[0].events).toEqual(['SUNRISE', 'SUNSET']);
+    expect(chips.map((c) => c.type)).toEqual(['DUST', 'METEOR', 'MIST']);
+    expect(chips[1].events).toEqual(['SUNRISE', 'SUNSET']);
   });
 });
 
 describe('lanes', () => {
-  it('builds a lane with its keys in order, one row each for overlapping lanes', () => {
+  it('builds a lane with its keys in order, not yet on a row', () => {
     const { days } = buildFourDayTiles({ todayStr: TODAY, hotTopics: [topic('MIST', SUN, 'SUNSET')] });
     const columns = days.map((d) => ({ date: d.date, live: true }));
     const [lane] = buildGlanceLanes(days, columns, [topic('MIST', SUN, 'SUNSET')]);
-    expect(Object.keys(lane)).toEqual(['key', 'type', 'name', 'colour', 'startCol', 'endCol', 'detail', 'detailDate',
-      'peak', 'startsBefore', 'endsAfter', 'dates', 'jump', 'mapDoor', 'target', 'order', 'row']);
-    expect(lane.row).toBe(1);
+    expect(Object.keys(lane)).toEqual(['key', 'type', 'tapType', 'memberNames', 'night', 'name', 'colour', 'startCol',
+      'endCol', 'detail', 'detailDate', 'peak', 'startsBefore', 'endsAfter', 'dates', 'jump', 'mapDoor', 'target',
+      'order', 'row']);
+    expect(lane.row).toBe(0);
   });
 });

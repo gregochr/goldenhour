@@ -265,7 +265,7 @@ feature is off and never read a role.
 | Piece | Role |
 |---|---|
 | `utils/warnings.js` | `warningsForCard(served, card)` (which warnings belong to a window), `buildWarningLanes(days, warningsOfCard)`, the matrix (`MATRIX_GRID`, `MATRIX_COLOURS`, `matrixCell`, `matrixValue`, `matrixText`), `validityText` (UK time), `cardMarker`. |
-| `components/WindowGlanceLanes.jsx` | The warning lanes, **first in the lanes grid** (rows 1 to k, then the source line, then the topic lanes shifted down by k + 1; topic rows are untouched when no warning applies), plus the phone's per-day cell. |
+| `components/WindowWarningLanes.jsx` | The warning lanes, a grid of their own between the date row and the sunrise and sunset cards (the phone's per-day cell, above that day's cards), with the credit beside the last lane. |
 | `components/WarningChip.jsx` `WarningCardMarker` | The text marker in a Plan window card's top row. |
 | `components/WarningWhere.jsx`, `utils/warningWhere.js` | The Where, in PhotoCast section and its pure helpers (WW2). |
 | `components/WindowWarningsBody.jsx` | The shared full-warning body (`WindowWarningsBody`, `WarningDetail`, `WarningAdviceLink`) the Map chip's expand and Coming up's entries draw. |
@@ -287,19 +287,21 @@ window's places; it is display matching over served facts, not a verdict or coun
 in the style-guide order (level, impact, likelihood, `validFrom`), first fit **below every more severe lane it shares a column with**
 (a lane's row search starts under the lowest overlapping lane already placed), so a Red takes the top row before span is
 considered and a milder warning is never drawn above a severer one in the same column; DOM and Tab order follow the rows. The
-phone sorts each day's lanes with `compareWarnings`. A filled level chip in the official colour (level word always printed; Fell F5d, replacing the lane's former all-colour fill) followed by plain ink text "Warning of rain" (`warningHazardPhrase`), "Updated" for the served flag, no icon, triangle or
+phone sorts each day's lanes with `compareWarnings`. A filled level chip in the official colour (level word always printed; Fell F5d, replacing the lane's former all-colour fill) followed by plain ink text "Warning: rain" (`warningHazardPhrase`; days-ahead-lanes-plan.md amendment, 2026-12-30), "Updated" for the served flag, no icon, triangle or
 glyph. A lane is a button opening the first covered window on the Map (`openWindowOnMap(key)`) when the strip can
-open it, else plain text; its name is built from its content. The source line (attribution plus Met Office link) sits under the
-lanes; the stale admission replaces any "none" state (the surfaces never say "no warnings"). On the phone each day's cell gets that
+open it, else plain text; its name is built from its content. The served attribution, in full and itself the link, sits on the same line as the lane
+(a sibling of the lane's button, never nested in it), followed by the guide `?`, and is printed once: the last warning lane on
+desktop, the day's last warning on a phone. A stale list keeps its own row, which still shows with no warning, and still
+prints one credit in all; the stale admission replaces any "none" state (the surfaces never say "no warnings"). On the phone each day's cell gets that
 day's lanes first and the stale line is printed on the first day only.
 
 **The card marker.** The plan's "card triangle" is **text** because the style guide forbids a Met Office icon or triangle without
-agreement: the most severe warning's level word and **first weather type** ("Amber snow"), a separate never-clipped "+N" count of the other
-warnings, in the level colour, one line (the type ellipsises, the count does not), `aria-hidden`. The marker cannot carry "Updated" or the
-full phrase in a 137px card without changing the card's height, so the **lane above the cards is the first-access place for "Updated" and
+agreement: the word "Warning" and the most severe warning's **first weather type** ("Warning: snow", or "Warning" with no type; the level is the fill and is spoken in full, and the day's lane prints it), a separate never-clipped "+N" count of the other
+warnings, in the level colour, wrapping and never cut (a 320px card, or 200% text, is narrower than "Warning: thunderstorm"), `aria-hidden`. The marker does not carry "Updated" or the
+full phrase (a 137px card has no room for them), so the **lane above the cards is the first-access place for "Updated" and
 the full "<Level> warning of <types>" phrase**, the title and the card's spoken sentence carry every warning in full, and the Map's expanded
 warning holds the rest. It is a filled level-colour block in bold 9.5px; whether it is as prominent as the verdict word was not measured, and
-it cannot be enlarged without growing the top row, so that is not guaranteed (a Red or Amber lane above the cards is the prominent signal). The
+it is not enlarged, so that is not guaranteed (a Red or Amber lane above the cards is the prominent signal). The
 card's one spoken sentence names every warning in full ("Amber warning of snow, updated"), after the forecast's claims and before
 the pick words. Not drawn on an away cell.
 

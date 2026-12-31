@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildGlanceLanes, ALMANAC_TYPES_BY_TOPIC } from '../utils/fourDayTiles.js';
+import { assignRows, buildGlanceLanes, ALMANAC_TYPES_BY_TOPIC } from '../utils/fourDayTiles.js';
 import { buildFourDayTiles } from './topicHost.js';
 
 /**
@@ -129,7 +129,6 @@ describe('buildFourDayTiles — one chip per type per day', () => {
     const [chip] = chipsOf(result, SUN);
     expect(chip.value).toBe('HW 16:02 · +0.4 m');
     expect(chip.badge).toBe('PEAK');
-    expect(chip.weather).toBe(false);
   });
 
   it('prints the surge PEAK whichever event carries it', () => {
@@ -144,11 +143,11 @@ describe('buildFourDayTiles — one chip per type per day', () => {
     }
   });
 
-  it('makes a topic with no glance a name-only chip that is not weather', () => {
+  it('makes a topic with no glance a name-only chip with no door', () => {
     const [chip] = chipsOf(tiles({ hotTopics: [topic('DUST', SUN, 'SUNSET')] }), SUN);
     expect(chip).toMatchObject({
       type: 'DUST', name: 'Dust', value: null, badge: null,
-      weather: false, mapDoor: null, jump: null,
+      mapDoor: null, jump: null,
     });
   });
 
@@ -161,14 +160,14 @@ describe('buildFourDayTiles — one chip per type per day', () => {
     expect(chip).toMatchObject({ value: 'rise 16:34', badge: 'FULL' });
   });
 
-  it('puts non-weather chips first, then weather chips, each group in served order', () => {
+  it('keeps the served list\'s own order, weather or not', () => {
     const result = tiles({
       hotTopics: [
         wx('MIST', SUN), tide(SUN), wx('INVERSION', SUN), topic('DUST', SUN, 'SUNSET'),
       ],
     });
     expect(chipsOf(result, SUN).map((c) => c.type))
-      .toEqual(['SPRING_TIDE', 'DUST', 'MIST', 'INVERSION']);
+      .toEqual(['MIST', 'SPRING_TIDE', 'INVERSION', 'DUST']);
   });
 
   it('gives a chip the identity of its event: the topic itself, or the tide run it is a day of', () => {
@@ -463,7 +462,6 @@ describe('buildFourDayTiles — the Map door', () => {
   it('builds no door at all when the caller has no Map door (hasMapDoor false)', () => {
     const result = tiles({ hotTopics: [wx('MIST', SUN)], hasMapDoor: false });
     expect(chipsOf(result, SUN)[0].mapDoor).toBeNull();
-    expect(chipsOf(result, SUN)[0].weather).toBe(true);
   });
 
   it('lists a chip\'s events in morning-then-evening order', () => {
@@ -500,7 +498,7 @@ describe('buildGlanceLanes — the four days as lanes (days-ahead-lanes-plan.md 
   };
 
   it('makes a single-day topic a one-column lane under its day', () => {
-    const [lane] = lanesOf([topic('DUST', MON, 'SUNSET')]);
+    const [lane] = assignRows(lanesOf([topic('DUST', MON, 'SUNSET')]));
     expect(lane).toMatchObject({
       type: 'DUST', name: 'Dust', startCol: 3, endCol: 3, row: 1, dates: [MON],
       detail: null, detailDate: null, peak: null, startsBefore: false, endsAfter: false,
@@ -537,13 +535,13 @@ describe('buildGlanceLanes — the four days as lanes (days-ahead-lanes-plan.md 
     expect(lane).toMatchObject({ detail: 'day 1', detailDate: SUN, peak: MON });
   });
 
-  it('puts two types sharing a day on two rows, the non-weather one first', () => {
-    const lanes = lanesOf([wx('MIST', SUN), topic('DUST', SUN, 'SUNSET')]);
-    expect(lanes.map((l) => [l.type, l.row, l.startCol])).toEqual([['DUST', 1, 2], ['MIST', 2, 2]]);
+  it('puts two types sharing a day on two rows, in served order', () => {
+    const lanes = assignRows(lanesOf([wx('MIST', SUN), topic('DUST', SUN, 'SUNSET')]));
+    expect(lanes.map((l) => [l.type, l.row, l.startCol])).toEqual([['MIST', 1, 2], ['DUST', 2, 2]]);
   });
 
   it('lets single-day topics on different days share a row', () => {
-    const lanes = lanesOf([topic('DUST', TODAY, 'SUNSET'), wx('MIST', MON)]);
+    const lanes = assignRows(lanesOf([topic('DUST', TODAY, 'SUNSET'), wx('MIST', MON)]));
     expect(lanes.map((l) => [l.type, l.row, l.startCol])).toEqual([['DUST', 1, 1], ['MIST', 1, 3]]);
   });
 
@@ -666,10 +664,10 @@ describe('buildGlanceLanes — the four days as lanes (days-ahead-lanes-plan.md 
   });
 
   it('assigns rows first-fit, longest span first, and orders the output by (row, startCol)', () => {
-    const lanes = lanesOf([
+    const lanes = assignRows(lanesOf([
       wx('MIST', SUN), wx('INVERSION', MON), topic('DUST', TODAY, 'SUNSET'),
       tideRun(SUN, 1), tideRun(MON, 2), tideRun(TUE, 3),
-    ]);
+    ]));
     expect(lanes.map((l) => [l.type, l.row, l.startCol, l.endCol])).toEqual([
       ['DUST', 1, 1, 1],
       ['SPRING_TIDE', 1, 2, 4],

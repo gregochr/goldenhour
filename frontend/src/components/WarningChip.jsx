@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import GuideLink from './guide/GuideLink.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import {
-  cardMarker, levelClasses, staleLine, warningLabel,
+  cardMarker, levelClasses, levelTypeText, staleLine, warningLabel,
 } from '../utils/warnings.js';
 
 /**
@@ -22,13 +22,13 @@ import {
  * @param {object} props
  * @param {object} props.warning a served {@code WarningDto}
  * @param {?string} [props.href] the Met Office page the chip links to
- * @param {boolean} [props.compact] print the card marker's short words ({@code Yellow rain}) instead of the full label
+ * @param {boolean} [props.compact] print the short words ({@code Yellow rain}) instead of the full label
  *        ({@code Yellow warning of rain}); the full label stays in the spoken name (the phone's map row, PT1)
  */
 export default function WarningChip({ warning, href = null, compact = false }) {
   const label = warningLabel(warning);
   if (label == null) return null;
-  const short = compact ? cardMarker([warning])?.text : null;
+  const short = compact ? levelTypeText(warning) : null;
   const updated = warning.updated === true;
   const classes = `inline-flex flex-wrap items-baseline gap-x-1.5 rounded px-1.5 py-0.5 tabular-nums text-meta `
     + `font-semibold leading-tight no-underline ${levelClasses(warning.level)}`;
@@ -145,23 +145,12 @@ const NBSP_ARROW = '\u00a0\u2197';
  * @param {string} props.href the Met Office page
  * @param {string} [props.className] extra classes
  * @param {boolean} [props.guideAtEnd] pin the {@code ?} to the far right of a full-width footer
+ * @param {boolean} [props.creditElsewhere] the credit is printed beside a warning lane, so only the stale line is here
  */
 export function WarningFooter({
-  showAttribution, stale, lastCheckedAt, attribution, href, className = '', guideAtEnd = false,
+  showAttribution, stale, lastCheckedAt, attribution, href, className = '', guideAtEnd = false, creditElsewhere = false,
 }) {
   if (!showAttribution && !stale) return null;
-  const guide = (
-    <GuideLink
-      section={stale ? 'warningsFresh' : 'warnings'}
-      label={stale ? 'How fresh Met Office weather warnings are' : 'About Met Office weather warnings'}
-      size="compact"
-      className="wf-warning-guide"
-      testId="warning-guide-link"
-    />
-  );
-  const cut = attribution.lastIndexOf(' ');
-  const head = cut > 0 ? attribution.slice(0, cut + 1) : '';
-  const last = cut > 0 ? attribution.slice(cut + 1) : attribution;
   return (
     <div
       data-testid="warning-footer"
@@ -172,34 +161,68 @@ export function WarningFooter({
           {staleLine(lastCheckedAt)}
         </p>
       )}
-      {(showAttribution || stale) && (
+      {!creditElsewhere && (
         <p
           data-testid="warning-attribution-line"
           className={guideAtEnd ? 'flex items-baseline justify-between gap-2' : undefined}
         >
-          <span data-testid="warning-attribution">
-            <a
-              data-testid="warning-source-link"
-              className="hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2"
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {head}
-              <span className="whitespace-nowrap">
-                {last}
-                <span aria-hidden="true">{NBSP_ARROW}</span>
-              </span>
-              <span className="sr-only">, Met Office warnings page, opens in a new tab</span>
-            </a>
-            {!guideAtEnd && WORD_JOINER}
-          </span>
-          {guide}
+          <WarningCredit stale={stale} attribution={attribution} href={href} guideAtEnd={guideAtEnd} />
         </p>
       )}
     </div>
   );
 }
+
+/**
+ * The attribution the licence requires, printed in full and itself the link to the Met Office warnings page, then the
+ * guide's {@code ?} door (the freshness section when the feed is stale).
+ *
+ * @param {object} props
+ * @param {boolean} props.stale whether the feed is stale
+ * @param {string} props.attribution the served attribution line
+ * @param {string} props.href the Met Office page
+ * @param {boolean} [props.guideAtEnd] whether the {@code ?} is pinned away from the link
+ */
+export function WarningCredit({ stale, attribution, href, guideAtEnd = false }) {
+  const cut = attribution.lastIndexOf(' ');
+  const head = cut > 0 ? attribution.slice(0, cut + 1) : '';
+  const last = cut > 0 ? attribution.slice(cut + 1) : attribution;
+  return (
+    <>
+      <span data-testid="warning-attribution">
+        <a
+          data-testid="warning-source-link"
+          className="hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2"
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {head}
+          <span className="whitespace-nowrap">
+            {last}
+            <span aria-hidden="true">{NBSP_ARROW}</span>
+          </span>
+          <span className="sr-only">, Met Office warnings page, opens in a new tab</span>
+        </a>
+        {!guideAtEnd && WORD_JOINER}
+      </span>
+      <GuideLink
+        section={stale ? 'warningsFresh' : 'warnings'}
+        label={stale ? 'How fresh Met Office weather warnings are' : 'About Met Office weather warnings'}
+        size="compact"
+        className="wf-warning-guide"
+        testId="warning-guide-link"
+      />
+    </>
+  );
+}
+
+WarningCredit.propTypes = {
+  stale: PropTypes.bool.isRequired,
+  attribution: PropTypes.string.isRequired,
+  href: PropTypes.string.isRequired,
+  guideAtEnd: PropTypes.bool,
+};
 
 /**
  * {@link WarningFooter} over the served feed's own source line: the attribution, the Met Office link and the stale
@@ -237,12 +260,13 @@ WarningFooter.propTypes = {
   href: PropTypes.string.isRequired,
   className: PropTypes.string,
   guideAtEnd: PropTypes.bool,
+  creditElsewhere: PropTypes.bool,
 };
 
 /**
  * The text marker on a Plan window card (weather-warnings-plan.md W3; the plan's "card triangle" is text because the
- * style guide forbids a Met Office icon or triangle without agreement): the most severe level word in its official
- * colour, "+N" for more. It is purely visual: the card's one spoken sentence carries every warning's full phrase, so
+ * style guide forbids a Met Office icon or triangle without agreement): "Warning: snow" filled in the most severe
+ * level's official colour, "+N" for more. It is purely visual: the card's one spoken sentence carries every warning's full phrase, so
  * the marker is {@code aria-hidden}, a link to nothing and never inside a rating.
  *
  * @param {object} props

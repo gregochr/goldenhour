@@ -101,7 +101,7 @@ export function warningLabel(warning) {
 }
 
 /**
- * The words that follow the level chip in the This week lane (Fell F5d): "Warning of rain", "Warning of wind and
+ * The words that follow the level chip in the This week lane (Fell F5d): "Warning: rain", "Warning: wind and
  * rain"; with no type, just "Warning". The level word is the chip's, so it is not repeated here. Null when the warning
  * has no level (nothing to print).
  *
@@ -111,7 +111,7 @@ export function warningLabel(warning) {
 export function warningHazardPhrase(warning) {
   if (levelWord(warning?.level) == null) return null;
   const types = typeWords(warning.weatherTypes);
-  return types.length > 0 ? `Warning of ${joinWords(types)}` : 'Warning';
+  return types.length > 0 ? `Warning: ${joinWords(types)}` : 'Warning';
 }
 
 /**
@@ -506,8 +506,9 @@ export function validityCompact(warning) {
 }
 
 /**
- * The text marker on a Plan window card: the most severe warning's level word and first weather type, and a
- * count of the others, never a glyph. {@code name} carries every warning's full phrase.
+ * The text marker on a Plan window card: "Warning: snow" (the most severe warning's first weather type, "Warning"
+ * with none) and a count of the others, never a glyph. The level is the marker's fill, so the word is not printed;
+ * {@code name} carries every warning's full phrase, level included.
  *
  * @param {object[]} warnings the card's warnings in the style guide's order
  * @returns {?{text: string, count: ?string, name: string, level: string}} text printed, the "+N" count, the full phrase, top level
@@ -520,9 +521,23 @@ export function cardMarker(warnings) {
   const type = typeWords(top.weatherTypes)[0];
   const extra = warnings.length - 1;
   return {
-    text: type ? `${word} ${type}` : `${word} warning`,
+    text: type ? `Warning: ${type}` : 'Warning',
     count: extra > 0 ? `+${extra}` : null,
     name: warnings.map(warningName).filter(Boolean).join('; '),
     level: top.level,
   };
+}
+
+/**
+ * The map's phone chip: the level word and the first weather type ("Yellow rain"), or "Yellow warning" with no type.
+ * That chip is the only place on screen there that says the level in words, which the style guide requires.
+ *
+ * @param {?object} warning a served {@code WarningDto}
+ * @returns {?string} null when the warning has no level
+ */
+export function levelTypeText(warning) {
+  const word = levelWord(warning?.level);
+  if (word == null) return null;
+  const type = typeWords(warning.weatherTypes)[0];
+  return type ? `${word} ${type}` : `${word} warning`;
 }
