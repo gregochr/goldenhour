@@ -73,7 +73,6 @@ export const BetterLinePropTypes = {
 
 /** PropTypes of `WindowControl` (`WindowControl.jsx`). */
 export const WindowControlPropTypes = {
-  /** The night the aurora alert describes, and its level: that night's aurora chip follows the level. */
   /** Changes on each day-dot jump from the Hot topics row; the control flashes for {@link FLASH_MS}. */
   flashKey: PropTypes.number,
   events: PropTypes.arrayOf(PropTypes.shape({

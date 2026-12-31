@@ -1,9 +1,8 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  getAuroraLocations, getAuroraForecastResults, getAuroraNights,
+  getAuroraLocations, getAuroraForecastResults,
 } from '../api/auroraApi.js';
 import { getAstroConditions } from '../api/astroApi.js';
-import { useVisiblePoll } from './useVisiblePoll.js';
 import { rankedAstroRows } from '../utils/nightCard.js';
 
 /**
@@ -80,8 +79,6 @@ export function nightScoresFor(night, answer, preview) {
  */
 export const NIGHT_RETRY_DELAYS_MS = [2000, 10000, 60000];
 export const NIGHT_RETRY_STEADY_MS = 10 * 60 * 1000;
-/** How often a Lite reader's served aurora nights are re-read: the aurora status poll's cadence. */
-export const AURORA_NIGHTS_POLL_MS = 5 * 60 * 1000;
 
 /**
  * Asks for one night's own served rows, and asks again after each failure on the
@@ -281,44 +278,6 @@ export function useNightAnswer({ active, nightDate, request, revision = '' }) {
 }
 
 /**
- * The aurora nights a Lite reader is served, polled while the page is visible.
- *
- * @param {string} role the reader's role
- * @returns {{nights: string[], currentNightEndsAt: ?string}}
- */
-export function useAuroraNightsServed(role) {
-  // The nights a Pro reader would get an aurora row for, served to every role (docs/engineering/
-  // aurora-pro-door-plan.md §2.2). Fetched for LITE ONLY — Pro and Admin have their own rows and never call
-  // it — on mount, on a role change and every 5 minutes (the aurora status poll's cadence; the ETag makes an
-  // unchanged answer a 304). It feeds the Pro door under the window list, never `buildMapEvents`.
-  const [auroraNightsServed, setAuroraNightsServed] = useState({ nights: [], currentNightEndsAt: null });
-  const isLiteReader = role === 'LITE_USER';
-  // Which role the poll was last (re)started under: a request from a superseded run drops its answer. Declared
-  // BEFORE the poll so its effect runs first.
-  const nightsRunRef = useRef(0);
-  useEffect(() => {
-    nightsRunRef.current += 1;
-    return () => { nightsRunRef.current += 1; };
-  }, [isLiteReader]);
-  const loadAuroraNights = useCallback(() => {
-    const run = nightsRunRef.current;
-    getAuroraNights()
-      .then((answer) => {
-        if (run !== nightsRunRef.current) return;
-        // Same nights and same end: keep the held object, so an unchanged poll re-renders nothing.
-        setAuroraNightsServed((prev) => (
-          prev.currentNightEndsAt === answer.currentNightEndsAt
-          && prev.nights.length === answer.nights.length
-          && prev.nights.every((n, i) => n === answer.nights[i]) ? prev : answer));
-      })
-      .catch(() => {});
-  }, []);
-  // Polled while visible; a stale answer never draws because the door below is role-gated too.
-  useVisiblePoll(loadAuroraNights, AURORA_NIGHTS_POLL_MS, { enabled: isLiteReader });
-  return auroraNightsServed;
-}
-
-/**
  * One preview map (date to that night's served rows), re-run whenever its date list changes.
  *
  * @param {string[]} dates the nights the preview is responsible for
@@ -370,12 +329,11 @@ export function useNightPreviewRuns({ astroPreviewDates, auroraPreviewDates }) {
  * astro answers for `nightDate` (each with its retry record) and the Lite reader's served nights. The preview runs are {@link useNightPreviewRuns}, called where their
  * inputs are computed.
  *
- * @param {{role: string, eventType: string, nightDate: ?string, auroraStatus: ?object, revision: string}} args
- * @returns {object} the answers, retry records and served nights
+ * @param {{eventType: string, nightDate: ?string, auroraStatus: ?object, revision: string}} args
+ * @returns {object} the answers and retry records
  */
-export function useNightAnswers({ role, eventType, nightDate, auroraStatus, revision }) {
+export function useNightAnswers({ eventType, nightDate, auroraStatus, revision }) {
   const auroraScores = useLiveAuroraScores(auroraStatus);
-  const auroraNightsServed = useAuroraNightsServed(role);
   // Fetch stored aurora results when in Aurora mode and the selected NIGHT changes — `nightDate`,
   // not `date`: they diverge only when the window control's EV-ownership rule has kept a night
   // row local because its date is not in `forecastDates` (map-tab-v2-plan.md §3 P6).
@@ -425,7 +383,7 @@ export function useNightAnswers({ role, eventType, nightDate, auroraStatus, revi
     active: eventType === 'ASTRO', nightDate, request: requestAstro, revision,
   });
   return {
-    auroraScores, storedAuroraAnswer, storedAuroraRetry, astroAnswer, astroRetry, auroraNightsServed,
+    auroraScores, storedAuroraAnswer, storedAuroraRetry, astroAnswer, astroRetry,
   };
 }
 

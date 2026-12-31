@@ -142,12 +142,12 @@ final class TideTopicSupport {
                                 && !loc.getTideType().isEmpty()
                                 ? loc.getTideType().iterator().next().name() : null;
                         return new LocationEntry(
-                                loc.getName(), "Coastal", null, null,
+                                loc.getName(), "Coastal",
                                 new TideLocationMetrics(tidePreference));
                     })
                     .toList();
             regionGroups.add(new RegionGroup(
-                    entry.getKey(), null, null, null, locations));
+                    entry.getKey(), null, locations));
         }
 
         int sunriseCount = alignmentCounts
@@ -156,7 +156,7 @@ final class TideTopicSupport {
                 .getOrDefault(TargetType.SUNSET, 0L).intValue();
 
         return new ExpandedHotTopicDetail(
-                regionGroups, null,
+                regionGroups,
                 new TideMetrics(tidalClassification, lunarPhase,
                         sunriseCount, sunsetCount));
     }

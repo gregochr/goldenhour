@@ -32,7 +32,6 @@ vi.mock('../api/settingsApi.js', () => ({
 }));
 vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn(() => Promise.resolve({ nights: [], currentNightEndsAt: null })),
   getAuroraStatus: vi.fn(() => Promise.resolve(null)),
   getAuroraAlert: vi.fn(() => Promise.resolve(null)),
 }));

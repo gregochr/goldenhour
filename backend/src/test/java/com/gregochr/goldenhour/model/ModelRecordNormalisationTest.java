@@ -323,10 +323,10 @@ class ModelRecordNormalisationTest {
     @Test
     @DisplayName("ExpandedHotTopicDetail.forLite() is a no-op without tide metrics and strips the counts with them")
     void expandedHotTopicDetail_forLite() {
-        ExpandedHotTopicDetail noTide = new ExpandedHotTopicDetail(List.of(), null, null);
+        ExpandedHotTopicDetail noTide = new ExpandedHotTopicDetail(List.of(), null);
         assertThat(noTide.forLite()).isSameAs(noTide);
 
-        ExpandedHotTopicDetail tide = new ExpandedHotTopicDetail(List.of(), null,
+        ExpandedHotTopicDetail tide = new ExpandedHotTopicDetail(List.of(),
                 new ExpandedHotTopicDetail.TideMetrics("KING", "FULL", 2, 3));
         ExpandedHotTopicDetail lite = tide.forLite();
         assertThat(lite.tideMetrics()).isEqualTo(new ExpandedHotTopicDetail.TideMetrics("KING", "FULL", null, null));

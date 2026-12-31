@@ -16,11 +16,8 @@ import { nightFactsFor, nightListCard } from '../utils/nightCard.js';
 import { auroraTabOffered } from '../utils/auroraTab.js';
 import NightChrome from './map/NightChrome.jsx';
 import { formatEventTimeUk } from '../utils/conversions.js';
-import { auroraUpsellLabel } from './shared/ProUpsell.jsx';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { buildBriefingScoreIndex } from '../utils/briefingScoreIndex.js';
-import { isStillCurrent } from '../utils/mapDates.js';
-import { appNow } from '../utils/rewind.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { paletteFor } from '../utils/palette.js';
 import { useTheme } from '../hooks/useTheme.js';
@@ -57,7 +54,7 @@ import MapToolbar from './map/MapToolbar.jsx';
 import MapTopicChips from './map/MapTopicChips.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
 import {
-  isHighWaterRow, nightLabel,
+  isHighWaterRow,
 } from '../utils/mapEvents.js';
 import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
 import {
@@ -335,8 +332,8 @@ function MapView(props) {
     role, eventType, nightDate, served, revision: sequence.revision,
   });
   const {
-    auroraNight, auroraAlertNight, auroraAlertLevel, liveAuroraOnScreen, auroraScores, storedAuroraAnswer,
-    storedAuroraRetry, astroAnswer, astroRetry, auroraNightsServed,
+    auroraNight, liveAuroraOnScreen, auroraScores, storedAuroraAnswer,
+    storedAuroraRetry, astroAnswer, astroRetry,
   } = night;
 
   useMapWindowResets({
@@ -459,20 +456,6 @@ function MapView(props) {
     locations,
   });
   const { noForecastAtAll } = eventRows;
-  /**
-   * The Lite aurora Pro door: the soonest served night, labelled the way the Pro row for it is. D-14's rule
-   * (`isNightOffered`): while the served current night has not ended every served night stays (last night
-   * until dawn); once `currentNightEndsAt` has passed, nights before today go. A null end never ends it.
-   * A filter and a select over a served list; nothing is rated here.
-   */
-  const auroraDoor = (() => {
-    if (role !== 'LITE_USER') return null;
-    const { nights, currentNightEndsAt } = auroraNightsServed;
-    const ended = !isStillCurrent(currentNightEndsAt, appNow());
-    const soonest = nights.find((served) => !ended || served >= mapTodayStr);
-    if (!soonest) return null;
-    return { label: auroraUpsellLabel(nightLabel(soonest, mapTodayStr)) };
-  })();
   const scopedEvents = useScopedMapEvents({
     eventRows, scopePool, locations, baseLight, selectedLoc, slotIndex, scoreIndex,
   });
@@ -1049,9 +1032,9 @@ function MapView(props) {
     ratingWords, eventType,
   });
   const windowControlProps = buildWindowControlProps({
-    shaped, auroraAlertNight, auroraAlertLevel, mapEvents: modeRows, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
+    shaped, mapEvents: modeRows, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
     evVerdicts, heatArea, heat, activeMapEvent, openDrilldown, winPillRef, stepControlRef, startOlderLoad,
-    ratedCounts, mapTodayStr, thinCounts, betterNext, isMobile, auroraDoor, handlePeekPress, sheetSection, nightNav,
+    ratedCounts, mapTodayStr, thinCounts, betterNext, isMobile, handlePeekPress, sheetSection, nightNav,
   });
 
   // The Escape ladder and the pane's key handler (`utils/mapEscapeLadder.js`): plain functions, new on every render.
@@ -1108,7 +1091,7 @@ function MapView(props) {
     setSelectedLocationName, tidePeekShown, tidePulse, clearTidePulse, handleTideButtonFocus, handleTideButtonBlur,
     tideStrip, tideLocked, selectEvRow, mapTideMode, handleTideModePress, peekOtherWindow, peekOtherWindowVerdict,
     shaped, night, nextTwo, noSolarEvent, mapEvents: modeRows, evVerdicts, openDrilldown, onOpenList, selectedCard: listCard,
-    mapListSpotCount, pressMapList, canLoadOlder, olderDayNames, loadOlderFromPeek, ratedCounts, auroraDoor,
+    mapListSpotCount, pressMapList, canLoadOlder, olderDayNames, loadOlderFromPeek, ratedCounts,
     filterActiveCountWithDoor, field, unscoredLineShown, unscoredLineText, bigSeasShown, legendPicks, isAuroraMode,
     isAstroMode, ratingWords, eventType, nightFacts,
   }) : null;

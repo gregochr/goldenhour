@@ -485,7 +485,7 @@ class BriefingControllerTest extends AbstractControllerTest {
         LocalDate day = LocalDate.of(2026, 10, 11);
         HotTopic king = new HotTopic(
                 "KING_TIDE", "King tide", ALIGNED_SENTENCE, day, 1, null, List.of("North East"), "d",
-                new ExpandedHotTopicDetail(List.of(), null,
+                new ExpandedHotTopicDetail(List.of(),
                         new ExpandedHotTopicDetail.TideMetrics("King tide", "Full Moon", 47, 3)),
                 "SUNRISE", "06:41", null, null, null, null, null,
                 new TideRunDay("KING RUN", 1, 3, "SUN 11", "Whitby", "4.2 m",

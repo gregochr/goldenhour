@@ -18,7 +18,6 @@ import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
-import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
 import com.gregochr.goldenhour.util.CapturedLog;
 import org.junit.jupiter.api.AfterEach;
@@ -146,7 +145,7 @@ class BriefingServiceServingPinTest {
     private BriefingService newService() {
         return new BriefingService(locationService, mock(BriefingWeatherLoader.class), jobRunService, repository,
                 new ObjectMapper().findAndRegisterModules(), mock(BriefingHeadlineGenerator.class),
-                mock(BriefingGlossService.class), mock(BluebellGlossService.class), auroraSummaryBuilder,
+                mock(BriefingGlossService.class), auroraSummaryBuilder,
                 hierarchyBuilder, slotBuilder, mock(ApplicationEventPublisher.class), hotTopicAggregator,
                 evaluationViewService, mock(SeasonalWindow.class), mock(NlcClarityService.class),
                 mock(MeteorClarityService.class), mock(SurgeCurveService.class), clock,

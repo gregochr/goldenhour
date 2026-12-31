@@ -299,7 +299,7 @@ class TideHotTopicGoldenTest {
 
         assertThat(king.detect(D0, D0)).containsExactly(new HotTopic("KING_TIDE", "King tide",
                 "tide aligned with sunrise \u00b7 0 coastal locations", D0, 1, null, List.of(),
-                KING_DESCRIPTION, new ExpandedHotTopicDetail(List.of(), null,
+                KING_DESCRIPTION, new ExpandedHotTopicDetail(List.of(),
                         new TideMetrics("King tide", "New Moon", 3, 5)))
                 .withLiteDetail("0 coastal locations").withTideRun(sunrise));
         verifyNoInteractions(freshness);
@@ -324,7 +324,7 @@ class TideHotTopicGoldenTest {
 
         assertThat(topics).extracting(HotTopic::detail).containsExactly("1 coastal location");
         assertThat(topics.get(0).expandedDetail().regionGroups()).containsExactly(
-                new RegionGroup("Yorkshire", null, null, null, List.of(entry("Alnmouth", null))));
+                new RegionGroup("Yorkshire", null, List.of(entry("Alnmouth", null))));
     }
 
     @Test
@@ -654,20 +654,20 @@ class TideHotTopicGoldenTest {
         boolean isKing = "KING_TIDE".equals(type);
         String label = isKing ? "King tide" : "Spring tide";
         List<RegionGroup> groups = List.of(
-                new RegionGroup("Northumberland", null, null, null,
+                new RegionGroup("Northumberland", null,
                         List.of(entry("Bamburgh", null))),
-                new RegionGroup("Yorkshire", null, null, null,
+                new RegionGroup("Yorkshire", null,
                         List.of(entry("Alnmouth", null), entry("Zennor", "LOW"))));
         return new HotTopic(type, label, detail, date, isKing ? 1 : 2, null,
                 List.of("Yorkshire", "Northumberland"),
                 isKing ? KING_DESCRIPTION : SPRING_DESCRIPTION,
-                new ExpandedHotTopicDetail(groups, null, new TideMetrics(label, phase,
+                new ExpandedHotTopicDetail(groups, new TideMetrics(label, phase,
                         sunrise == null ? 0 : sunrise, sunset == null ? 0 : sunset)))
                 .withLiteDetail("4 coastal locations");
     }
 
     private static LocationEntry entry(String name, String preference) {
-        return new LocationEntry(name, "Coastal", null, null, new TideLocationMetrics(preference));
+        return new LocationEntry(name, "Coastal", new TideLocationMetrics(preference));
     }
 
     private static TideRunDay row(String alignedEvent, int sunrise, int sunset) {

@@ -105,7 +105,6 @@ const kit = vi.hoisted(() => {
     auroraViewline: () => ({ useAuroraViewline: () => ({ viewline: null }) }),
     auroraApi: () => ({
       getAuroraLocations: settled([]),
-      getAuroraNights: settled({ nights: [], currentNightEndsAt: null }),
       getAuroraForecastAvailableDates: settled([]),
       getAuroraForecastResults: settled([]),
     }),
