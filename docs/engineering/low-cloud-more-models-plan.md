@@ -1,6 +1,6 @@
 # Would more weather models improve the low-cloud blend?
 
-**Status:** plan, 2026-12-31, revised after one adversarial review (§10). Nothing extracted, nothing scored. **Measurement only:** no production code, no Claude spend, no "How was it?" ratings needed, and no calls on production's
+**Status:** M1 (forecast collection) done on 2026-12-31 (§11); nothing scored. Plan of 2026-12-31, revised after one adversarial review (§10). **Measurement only:** no production code, no Claude spend, no "How was it?" ratings needed, and no calls on production's
 Open-Meteo allowance. Follows `low-cloud-blend-at-our-places-plan.md` (Part A, passed). It changes nothing in `low-cloud-blend-fresh-days-plan.md` or `low-cloud-blend-rescue-plan.md`: their models, table,
 marks and dates stand.
 
@@ -138,3 +138,22 @@ Until then the four-model blend goes ahead as planned.
 One read-only reviewer, barred from comparing any forecast with a report. Changed: judged in the form that ships; the merge moved before anyone opens a 2027 report; which models can drop a unit; the choosing rule made
 step by step; chances of passing given for both stages; five models shown to break the free allowance; publishing times measured, not sampled; whole-file downloads of the 9 km model ruled out; the API's in-between values
 checked for AIFS; Dublin's distance corrected. Confirmed: the quoted Part A figures, the dates, and that no needed run of the new models is missing since 2 October. Not checked by the reviewer: the KNMI and DMI match.
+
+## 11. M1 result (2026-12-31)
+
+Forecasts only; no forecast was compared with any airport report. Counts are of units (station, date, event, look) with all of a model's four points. Runs needed for 6 October to 27 December start on 5 October.
+
+| | Units | Model | Afternoon | Evening | Overnight |
+|---|---|---|---|---|---|
+| 55 airports | 22,825 | DMI, AIFS, ECMWF 9 km, AIGFS (each) | 4,565 of 4,565 | 9,130 of 9,130 | 9,130 of 9,130 |
+| Irish airports | 830 | every model except ICON-EU | 166 of 166 | 332 of 332 | 332 of 332 |
+| Irish airports | 830 | ICON-EU | 166 of 166 | 328 of 332 | 328 of 332 |
+
+- The 8 missing ICON-EU units are 6 October, with no run available: the same gap as Part A.
+- Every run a unit chose was fetched: none failed, none is left.
+- Irish stations meeting the rule: **2 of 7** with airport reports (Dublin and Casement, about 18 km apart, so in effect one place; hours counted to 27 December, as in `data/obs_stats.json`).
+- No point of any model is off its grid.
+- Grids: ECMWF 9 km and DMI (and AIFS, AIGFS) agree with a second source on temperature and pressure, and better than every shifted or flipped control except small DMI shifts on pressure, which is too smooth to separate 6 km. Figures in `data-more/grid_proofs.json`.
+- Part A's own values for the four current models, at 40 sampled units, are reproduced exactly by the new read path (636 of 636 values).
+
+**For M2.** The replay takes the nearest cell. Open-Meteo's source (`GaussianGrid.swift`) can instead pick a neighbour by terrain height or for the sea, and measures distance in plain degrees (copied here; it differs from great-circle nearest at 5 of 200 sampled points).

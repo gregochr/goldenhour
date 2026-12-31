@@ -78,7 +78,7 @@ test.describe('Pro reader rates a past window', () => {
  * <p>Like the rating above it WRITES shared state (the `pro` reader's own list), so it lives in this serial project and
  * takes the watch straight back, even when an assertion fails, so a re-run (`--repeat-each`) finds the list as it began.
  * It does not depend on which dates the seeded almanac holds: it takes the LAST row, the one furthest beyond the forecast,
- * so it has no lane in This week to graduate to.
+ * so it has no lane in This week.
  */
 test.describe('Pro reader watches a date', () => {
   test('the watched row stays in its month, marked and open, and un-watching keeps it open', async ({ page }) => {

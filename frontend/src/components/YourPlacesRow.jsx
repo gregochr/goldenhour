@@ -233,7 +233,8 @@ PlaceNotes.propTypes = {
  * sibling of This week's section (not inside it), ruled off beneath. Each place is its name then its status, with no box;
  * the list wraps (hanging under the first place, never under the label) and never scrolls sideways. Each place is a
  * 28 px-tall text button (a named exception to the 34/44 px control heights, screen-spec.md section 3 C4). Places and
- * areas only: a watched date is never here (it is its day's lane in This week, or a marked row in Further ahead).
+ * areas only: a watched date is never here (it is a marked row in Further ahead, and also its day's lane once
+ * forecast).
  *
  * <p><b>The order</b> (a licensed client derivation, architecture-decisions.md "Backend-heavy"): best served rating
  * first, the figure the entry prints; ties by drive minutes, then by name (an area has no drive, so it sorts with a

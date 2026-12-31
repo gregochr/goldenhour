@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.controller;
 import com.gregochr.goldenhour.client.PostcodeLookupException;
 import com.gregochr.goldenhour.client.PostcodeLookupUnavailableException;
 import com.gregochr.goldenhour.model.DriveTimeRefreshResponse;
+import com.gregochr.goldenhour.model.InterestsRequest;
 import com.gregochr.goldenhour.model.PostcodeLookupResult;
 import com.gregochr.goldenhour.model.DriveStatus;
 import com.gregochr.goldenhour.model.ReachEntry;
@@ -57,7 +58,8 @@ class UserSettingsControllerTest extends AbstractControllerTest {
         when(settingsService.getSettings(any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
                         "DH1 3LE", 54.7761, -1.5733, "Durham, County Durham",
-                        null, Instant.parse("2026-04-01T10:00:00Z"), null, null, false, true, false));
+                        null, Instant.parse("2026-04-01T10:00:00Z"), null, null, false, true, false,
+                        true, false, false));
 
         mockMvc.perform(get("/api/user/settings"))
                 .andExpect(status().isOk())
@@ -72,7 +74,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void getSettings_servesMarketingEmailOptInTrue() throws Exception {
         when(settingsService.getSettings(argThat(auth -> auth != null && "user".equals(auth.getName())))).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        null, null, null, null, null, null, null, null, false, true, true));
+                        null, null, null, null, null, null, null, null, false, true, true, true, false, false));
 
         mockMvc.perform(get("/api/user/settings"))
                 .andExpect(status().isOk())
@@ -108,7 +110,8 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void saveHome_returnsUpdatedSettings() throws Exception {
         when(settingsService.saveHome(any(), any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        "DH1 3LE", 54.7761, -1.5733, null, null, null, null, null, false, true, false));
+                        "DH1 3LE", 54.7761, -1.5733, null, null, null, null, null, false, true, false,
+                        true, false, false));
 
         mockMvc.perform(put("/api/user/settings/home")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -134,7 +137,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void saveMapTideMode_returnsUpdatedSettings() throws Exception {
         when(settingsService.saveMapTideMode(any(), any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        null, null, null, null, null, null, null, "always", false, true, false));
+                        null, null, null, null, null, null, null, "always", false, true, false, true, false, false));
 
         mockMvc.perform(put("/api/user/settings/map-tide-mode")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -172,7 +175,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
         when(settingsService.markComingUpSeen(any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
                         null, null, null, null, null, null,
-                        java.time.LocalDate.of(2026, 8, 29), null, false, true, false));
+                        java.time.LocalDate.of(2026, 8, 29), null, false, true, false, true, false, false));
 
         mockMvc.perform(put("/api/user/settings/coming-up-seen"))
                 .andExpect(status().isOk())
@@ -307,7 +310,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void getSettings_liteAllowed() throws Exception {
         when(settingsService.getSettings(any(Authentication.class))).thenReturn(
                 new UserSettingsResponse("lite", "lite@example.com", "LITE_USER", null, null, null, null,
-                        null, null, null, null, false, true, false));
+                        null, null, null, null, false, true, false, true, false, false));
 
         mockMvc.perform(get("/api/user/settings")).andExpect(status().isOk());
     }
@@ -596,7 +599,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
         when(settingsService.markPostcodePromptDismissed(any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
                         null, null, null, null, null, null, null, null,
-                        false, true, false));
+                        false, true, false, true, false, false));
 
         mockMvc.perform(put("/api/user/settings/postcode-prompt-dismissed"))
                 .andExpect(status().isOk())
@@ -610,10 +613,80 @@ class UserSettingsControllerTest extends AbstractControllerTest {
         when(settingsService.markPostcodePromptDismissed(any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "LITE_USER",
                         null, null, null, null, null, null, null, null,
-                        false, true, false));
+                        false, true, false, true, false, false));
 
         mockMvc.perform(put("/api/user/settings/postcode-prompt-dismissed"))
                 .andExpect(status().isOk());
+    }
+
+    // ---- PUT /interests and /interests-dismissed (night-nav plan Contract 3) ----
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LITE_USER", "PRO_USER", "ADMIN"})
+    @DisplayName("PUT /interests hands both values to the service and answers the settings, for every role")
+    void saveInterests_everyRoleAllowed(String role) throws Exception {
+        when(settingsService.saveInterests(argThat(auth -> "reader".equals(auth.getName())),
+                eq(new InterestsRequest(false, true))))
+                .thenReturn(new UserSettingsResponse("reader", "test@example.com", role,
+                        null, null, null, null, null, null, null, null,
+                        false, true, false, false, true, true));
+
+        mockMvc.perform(put("/api/user/settings/interests")
+                        .with(user("reader").roles(role))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nightSkyEvents\": false, \"darkSkyNights\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nightSkyEvents").value(false))
+                .andExpect(jsonPath("$.darkSkyNights").value(true))
+                .andExpect(jsonPath("$.interestsAsked").value(true));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{\"darkSkyNights\": true}",
+        "{\"nightSkyEvents\": true}",
+        "{\"nightSkyEvents\": null, \"darkSkyNights\": true}",
+        "{}"})
+    @WithMockUser
+    @DisplayName("PUT /interests answers 400 when either field is missing, and saves nothing")
+    void saveInterests_missingField_returns400(String body) throws Exception {
+        mockMvc.perform(put("/api/user/settings/interests")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(settingsService);
+    }
+
+    @Test
+    @DisplayName("PUT /interests returns 401 without authentication")
+    void saveInterests_unauthenticated_returns401() throws Exception {
+        mockMvc.perform(put("/api/user/settings/interests")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nightSkyEvents\": true, \"darkSkyNights\": true}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LITE_USER", "PRO_USER", "ADMIN"})
+    @DisplayName("PUT /interests-dismissed takes no body and is open to every role")
+    void markInterestsDismissed_everyRoleAllowed(String role) throws Exception {
+        when(settingsService.markInterestsDismissed(argThat(auth -> "reader".equals(auth.getName()))))
+                .thenReturn(new UserSettingsResponse("reader", "test@example.com", role,
+                        null, null, null, null, null, null, null, null,
+                        false, true, false, true, false, true));
+
+        mockMvc.perform(put("/api/user/settings/interests-dismissed")
+                        .with(user("reader").roles(role)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.interestsAsked").value(true));
+    }
+
+    @Test
+    @DisplayName("PUT /interests-dismissed returns 401 without authentication")
+    void markInterestsDismissed_unauthenticated_returns401() throws Exception {
+        mockMvc.perform(put("/api/user/settings/interests-dismissed"))
+                .andExpect(status().isUnauthorized());
     }
 
     // ---- PUT /places-hint-dismissed (screen-spec D8) ----
@@ -626,7 +699,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
         when(settingsService.markPlacesHintDismissed(argThat(auth -> "reader".equals(auth.getName()))))
                 .thenReturn(new UserSettingsResponse("reader", "test@example.com", role,
                         null, null, null, null, null, null, null, null,
-                        false, false, false));
+                        false, false, false, true, false, false));
 
         mockMvc.perform(put("/api/user/settings/places-hint-dismissed")
                         .with(user("reader").roles(role)))
@@ -655,7 +728,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void getSettings_carriesThePromptFlag() throws Exception {
         when(settingsService.getSettings(any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        null, null, null, null, null, null, null, null, true, true, false));
+                        null, null, null, null, null, null, null, null, true, true, false, true, false, false));
 
         mockMvc.perform(get("/api/user/settings"))
                 .andExpect(status().isOk())

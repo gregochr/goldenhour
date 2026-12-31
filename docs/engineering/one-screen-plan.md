@@ -107,7 +107,7 @@ Paths are under `frontend/src` unless they say otherwise.
 - **No personal data in the URL.** No origin, postcode, drive limit or lens.
 - **`#manage` is never parsed here.** Opening Operations while the map is open closes the map and waits for the engine to settle before setting the hash (D9). The engine exposes `whenSettled()`, or the open is held until `data-back-depth` is 0.
 
-**D5. Further ahead lists what This week doesn't already carry.**
+**D5. Further ahead lists what This week doesn't already carry.** *(Superseded 2026-12-31 by `further-ahead-keep-dates-plan.md`: Further ahead lists every served entry until it has passed, and a date with a lane also keeps its row. Graduation and its run exception are deleted; lanes, their routes and the warning reconcile are unchanged. The rest of D5 is kept as history.)*
 - **The rule.** An entry is hidden from Further ahead only when This week renders a lane that carries its jump (the existing `jumpFor`, read from served hot topics and served entries). In-forecast entries with no lane stay, in date order. Everything past `lastPlanDateStr` is listed.
 - **Runs never graduate** *(amended 2026-12-20, owner)*. An entry of a run type (served `type` `spring-tide`, `king-tide`, `equinox`, `solstice` or `nlc-season`; `utils/comingUpFeed.js` `NEVER_GRADUATES`) stays listed even when a lane carries it, watched or not, whatever its length. A lane shows one day of it and opens the map; only the row holds the span, its sparkline, its day strip and its threshold line, so hiding it left a run in progress with no way to its details. The test is the type, not `startDate !== endDate`: tide runs and supermoons can be one day or several, and the rule must not flip within a family. Meteor peaks, supermoons and both eclipses still graduate. The run then shows twice, as a lane on its days and as its row in its month (reading `now` once it has started), on purpose: the lane answers "what is on this day", the row "what is this run".
 - **Why not a cut by date.** A date cut alone would make lane-less entries, such as an equinox or a dusk moonrise, vanish from both sections.
@@ -301,12 +301,12 @@ Paths are under `frontend/src` unless they say otherwise.
   - `WindowFirstComingUp` is renamed `FurtherAhead` and rendered as `<section aria-labelledby={h2 id}>` at the bottom of the screen, under a sticky "Further ahead · dates known in advance" `<h2>`.
   - This week gets a sticky "This week · forecast" `<h2>` carrying the jump and the badge (D6).
   - The sticky offsets come from a CSS custom property set from the lens' measured height, through a `ResizeObserver`.
-- **Moved in:** the chips and remembered filter (D7), graduation (D5), the lane jumps (D5), `YourPlacesRow` (D15), the since-line and warning footer, and the D8 backend `ReadyQuestion` change.
+- **Moved in:** the chips and remembered filter (D7), graduation (D5, since removed), the lane jumps (D5), `YourPlacesRow` (D15), the since-line and warning footer, and the D8 backend `ReadyQuestion` change.
 - **Repointed:** the Coming up tab still exists, but nothing links to it. Find's coming-up branch, the lane jumps and the masthead door all point at the section.
 - **Unit tests:**
   - The section.
   - Filter persistence, including a bad stored value.
-  - Graduation, with and without a lane.
+  - Graduation, with and without a lane. *(Superseded with D5; `further-ahead-keep-dates-plan.md`.)*
   - The badge on the jump and the heading, plus the bootstrap-on-intersect.
   - `YourPlacesRow` for Pro, Lite and empty.
   - `ReadyQuestionTest` and `AskServiceTest`.

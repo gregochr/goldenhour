@@ -29,10 +29,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntSupplier;
+import java.util.stream.IntStream;
 
 /**
- * Keeps the {@code astro_conditions} table fresh: it scores tonight and tomorrow night for every enabled
- * Bortle-enriched location.
+ * Keeps the {@code astro_conditions} table fresh: it scores tonight and the next three nights for every
+ * enabled Bortle-enriched location.
  *
  * <p><b>Who runs it (open-meteo-savings-plan S2, design A).</b> On a normal day the afternoon forecast cycle
  * does, through {@link #runForCycle}, after its briefing and before its Ask precompute, reading the forecasts
@@ -41,16 +42,18 @@ import java.util.function.IntSupplier;
  * can only partly score ({@link AstroConditionsService#evaluateAndPersistEvening}). The overnight cycle does not
  * score. The scheduled job
  * is the fallback: it fires a little before sunset (V251) and reports {@code SKIPPED} when the cycle has already
- * refreshed every place for both nights ({@link AstroCycleCoverage}); otherwise it fetches and scores as before,
- * so a cycle that failed, aborted or was skipped does not lose the night. "Run now" always fetches fresh and
- * always runs. {@code running} is held by whichever is scoring, so two never overlap: the button skips, the
- * cycle waits, and a scheduled fire skips another fire but waits (10 minutes at most) for the cycle's scoring.
+ * refreshed every place for all four nights ({@link AstroCycleCoverage}). When tonight and tomorrow night are
+ * covered but a later night is not, it fetches and scores only the later nights that are missing. Otherwise it
+ * fetches and scores all four, so a cycle that failed, aborted or was skipped does not lose a night. "Run now"
+ * always fetches fresh and always runs. {@code running} is held by whichever is scoring, so two never overlap:
+ * the button skips, the cycle waits, and a scheduled fire skips another fire but waits (10 minutes at most) for
+ * the cycle's scoring.
  *
  * <p>The class makes no Claude call of its own.
  *
- * <p><b>Which nights.</b> {@code max(AuroraForecastRunService.currentNightDate(), today)} and the day
- * after, where {@code today} is the UK civil date. After nautical dawn that is simply tonight and
- * tomorrow night. ⚠️ Between midnight and nautical dawn it deliberately <em>skips the night in
+ * <p><b>Which nights.</b> {@code max(AuroraForecastRunService.currentNightDate(), today)} and the three
+ * days after, where {@code today} is the UK civil date. After nautical dawn that is simply tonight and
+ * the next three nights. ⚠️ Between midnight and nautical dawn it deliberately <em>skips the night in
  * progress</em>, which {@code currentNightDate()} alone would pick (the night named yesterday; a
  * night named {@code D} runs from {@code D}'s dusk to {@code D+1}'s dawn, so no calendar date names
  * it — see {@code docs/engineering/aurora-night-selection.md}). The reason is the data, not the
@@ -59,7 +62,7 @@ import java.util.function.IntSupplier;
  * the array's last hour reaches the dawn <em>date</em>, never that it starts at dusk. Scoring the
  * running night before dawn would therefore use its post-midnight hours alone and overwrite the
  * complete row the afternoon run wrote with a partial one. So a pre-dawn run (a manual "Run now")
- * rescores today's and tomorrow's nights and leaves the running one as the afternoon run scored it.
+ * rescores the four nights from today's and leaves the running one as the afternoon run scored it.
  * The afternoon cycle and the fallback run in daylight, where both terms agree, and all take "today" from the
  * same clock, so they key the same nights. The evening cycle can run after dusk (in winter tonight is then the
  * running night, and the forecast still holds its hours since dusk) or past UK midnight (then the running night
@@ -87,7 +90,8 @@ import java.util.function.IntSupplier;
  * <p><b>Ask PhotoCast's night answer</b> is versioned on the night's astro generation, which a run changes. A
  * cycle's run dispatches nothing: the cycle's own Ready precompute follows it and answers the night question
  * once. A fallback or "Run now" run that scored something dispatches a precompute of {@link #NIGHT_ONLY}, after
- * the job run is complete, on a background executor ({@link #dispatchReady}). The one exception: a fallback run
+ * the job run is complete, on a background executor ({@link #dispatchReady}). A fallback that scored only later
+ * nights dispatches none: Ask reads tonight and tomorrow night alone. The one other exception: a fallback run
  * while today's afternoon or evening cycle, or its precompute, is still to finish leaves the answer to that cycle
  * ({@link AfternoonNightAnswer}),
  * rather than pay twice and risk the two refusing each other. A scheduled run's precompute counts against
@@ -110,6 +114,9 @@ public class AstroConditionsRefreshJob {
 
     /** Longest failure message kept in the job run's {@code notes} column (length 500). */
     private static final int MAX_NOTE_LENGTH = 400;
+
+    /** Tonight and the next three, as far as This week reaches. */
+    private static final int NIGHTS_SCORED = 4;
 
     private final AstroConditionsService astroConditionsService;
     private final AuroraForecastRunService nightSelector;
@@ -295,9 +302,9 @@ public class AstroConditionsRefreshJob {
 
     /** One scheduled or manual fire: the fallback stands down when the cycle has done the work. */
     private void fireRun(boolean manual) {
-        List<LocalDate> dates = nights();
+        List<LocalDate> all = nights();
         if (!manual) {
-            Optional<Integer> done = coverage.refreshedByCycle(dates);
+            Optional<Integer> done = coverage.refreshedByCycle(all);
             if (done.isPresent()) {
                 String reason = "Already scored by the afternoon cycle ("
                         + SchedulerFireOutcome.count(done.get(), "location-night", "location-nights") + ")";
@@ -306,8 +313,11 @@ public class AstroConditionsRefreshJob {
                 return;
             }
         }
+        List<LocalDate> dates = manual ? all : unscoredNights(all);
+        // False when only nights after tomorrow are being scored: Ask never reads them.
+        boolean askReadsThese = dates.contains(all.getFirst());
         JobRunEntity jobRun = jobRunService.startRun(RunType.WEATHER, manual, null);
-        if (score(dates, jobRun, () -> astroConditionsService.evaluateAndPersist(dates)) > 0) {
+        if (score(dates, jobRun, () -> astroConditionsService.evaluateAndPersist(dates)) > 0 && askReadsThese) {
             if (!manual && nightAnswer.deferToCycle()) {
                 LOG.info("Astro conditions refresh: a forecast cycle has not finished; its Ask precompute"
                         + " will answer the night question");
@@ -318,12 +328,26 @@ public class AstroConditionsRefreshJob {
     }
 
     /**
+     * What a scheduled fire still has to score: only the later nights that are missing when the cycle has
+     * covered tonight and tomorrow night, else every night.
+     */
+    private List<LocalDate> unscoredNights(List<LocalDate> all) {
+        List<LocalDate> near = all.subList(0, AstroConditionsService.NEAR_NIGHTS);
+        if (coverage.refreshedByCycle(near).isEmpty()) {
+            return all;
+        }
+        return all.subList(AstroConditionsService.NEAR_NIGHTS, all.size()).stream()
+                .filter(night -> coverage.refreshedByCycle(List.of(night)).isEmpty())
+                .toList();
+    }
+
+    /**
      * Never the running night: the batch forecast starts at UTC today, so before dawn that night would be
      * scored on its post-midnight hours alone (see the class Javadoc).
      */
     private List<LocalDate> nights() {
         LocalDate night = max(nightSelector.currentNightDate(), ForecastHorizon.today(clock));
-        return List.of(night, night.plusDays(1));
+        return IntStream.range(0, NIGHTS_SCORED).mapToObj(night::plusDays).toList();
     }
 
     /**
@@ -364,8 +388,7 @@ public class AstroConditionsRefreshJob {
         try {
             int scored = evaluate.getAsInt();
             jobRunService.completeRun(jobRun, scored, 0, dates);
-            LOG.info("Astro conditions refresh complete — {} location-date(s) scored for {} and {}",
-                    scored, dates.get(0), dates.get(1));
+            LOG.info("Astro conditions refresh complete — {} location-date(s) scored for {}", scored, dates);
             if (scored == 0) {
                 LOG.warn("Astro conditions refresh scored nothing for {} — no dark-sky locations, or the"
                         + " forecast was missing or incomplete and the previous rows were kept", dates);

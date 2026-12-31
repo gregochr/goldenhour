@@ -1434,7 +1434,10 @@ class AstroConditionsServiceTest {
                         loc.getLat(), loc.getLon()))
                         .thenReturn(lunarPosition(-10, 20, LunarPhase.WAXING_CRESCENT));
             }
-            storedAfternoon(two);
+            when(astroConditionsRepository.findByForecastDateIn(two)).thenReturn(List.of(
+                    storedRow(101L, first, night, afternoon), storedRow(102L, sameCell, night, afternoon),
+                    storedRow(103L, otherCell, night, afternoon), storedRow(104L, first, next, afternoon),
+                    storedRow(105L, sameCell, next, afternoon)));
             cache.put(RecentForecastCache.cellKey(first), uniform(night.atStartOfDay(), 72, 90));
             when(openMeteoClient.fetchForecastBatch(at(otherAt))).thenThrow(new IllegalStateException("429"));
 
@@ -1473,6 +1476,111 @@ class AstroConditionsServiceTest {
             verify(astroConditionsRepository, never()).saveAll(argThat(rows -> rows != null));
             // Neither forecast got as far as being scored.
             verifyNoInteractions(lunarCalculator);
+        }
+
+        /** The four nights from {@link #night}, with their twilight stubbed beyond the first. */
+        private List<LocalDate> fourNights() {
+            List<LocalDate> four = List.of(night, night.plusDays(1), night.plusDays(2), night.plusDays(3));
+            for (LocalDate date : four.subList(1, 4)) {
+                when(solarService.nauticalDuskUtc(54.776, -1.575, date)).thenReturn(date.atTime(17, 20));
+                when(solarService.nauticalDawnUtc(54.776, -1.575, date.plusDays(1)))
+                        .thenReturn(date.plusDays(1).atTime(7, 10));
+            }
+            return four;
+        }
+
+        private void stubMoonOn(List<LocalDate> dates, LocationEntity... scored) {
+            for (LocalDate date : dates) {
+                for (LocationEntity loc : scored) {
+                    when(lunarCalculator.calculate(date.plusDays(1).atTime(0, 15).atZone(ZoneOffset.UTC),
+                            loc.getLat(), loc.getLon()))
+                            .thenReturn(lunarPosition(-10, 20, LunarPhase.WAXING_CRESCENT));
+                }
+            }
+        }
+
+        /** Five days of forecast, with one visibility reading missing at {@code hour}. */
+        private OpenMeteoForecastResponse fiveDaysLacking(int hour) {
+            OpenMeteoForecastResponse forecast = uniform(night.atStartOfDay(), 120, 10);
+            List<Double> visibility = new ArrayList<>(forecast.getHourly().getVisibility());
+            visibility.set(hour, null);
+            forecast.getHourly().setVisibility(visibility);
+            return forecast;
+        }
+
+        private void hold(OpenMeteoForecastResponse forecast) {
+            cache.put(RecentForecastCache.cellKey(first), forecast);
+            cache.put(RecentForecastCache.cellKey(otherCell), forecast);
+        }
+
+        /** Hour index of 20:00 on the fourth night, counted from the start of {@link #night}. */
+        private static final int FOURTH_NIGHT_HOUR = 92;
+
+        @Test
+        @DisplayName("a null hour on the fourth night causes no fetch, and every night is still scored")
+        void nullOnNightFour_noFetch() {
+            List<LocalDate> four = fourNights();
+            stubMoonOn(four, first, sameCell, otherCell);
+            hold(fiveDaysLacking(FOURTH_NIGHT_HOUR));
+
+            assertThat(reusing.evaluateAndPersistReusingCycle(four)).isEqualTo(12);
+
+            verifyNoInteractions(openMeteoClient);
+        }
+
+        @Test
+        @DisplayName("a forecast stopping before the fourth dawn is reused and the fourth night is not written")
+        void heldShortOfNightFour_fourthNotWritten() {
+            List<LocalDate> four = fourNights();
+            stubMoonOn(four.subList(0, 3), first, sameCell, otherCell);
+            hold(uniform(night.atStartOfDay(), 96, 10));
+
+            assertThat(reusing.evaluateAndPersistReusingCycle(four)).isEqualTo(9);
+
+            verifyNoInteractions(openMeteoClient);
+            assertThat(saved()).extracting(AstroConditionsEntity::getForecastDate)
+                    .containsOnly(night, night.plusDays(1), night.plusDays(2));
+        }
+
+        @Test
+        @DisplayName("a null hour on the second night still fetches that cell again")
+        void nullOnNightTwo_fetches() {
+            List<LocalDate> four = fourNights();
+            stubMoonOn(four, first, sameCell, otherCell);
+            cache.put(RecentForecastCache.cellKey(first), fiveDaysLacking(44));
+            cache.put(RecentForecastCache.cellKey(otherCell), uniform(night.atStartOfDay(), 120, 10));
+            when(openMeteoClient.fetchForecastBatch(at(firstAt)))
+                    .thenReturn(List.of(uniform(night.atStartOfDay(), 120, 10)));
+
+            assertThat(reusing.evaluateAndPersistReusingCycle(four)).isEqualTo(12);
+
+            assertThat(requested()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("evening: all four nights are written when every place is scored for each")
+        void eveningWritesFourNights() {
+            List<LocalDate> four = fourNights();
+            stubMoonOn(four, first, sameCell, otherCell);
+            hold(uniform(night.atStartOfDay(), 120, 10));
+
+            assertThat(reusing.evaluateAndPersistEvening(four)).isEqualTo(12);
+        }
+
+        @Test
+        @DisplayName("evening: a partly covered fourth night with nothing stored is not written")
+        void eveningPartialFourthNightNotWritten() {
+            List<LocalDate> four = fourNights();
+            stubMoonOn(four.subList(0, 3), first, sameCell, otherCell);
+            stubMoonOn(four.subList(3, 4), otherCell);
+            cache.put(RecentForecastCache.cellKey(first), fiveDaysLacking(FOURTH_NIGHT_HOUR));
+            cache.put(RecentForecastCache.cellKey(otherCell), uniform(night.atStartOfDay(), 120, 10));
+
+            assertThat(reusing.evaluateAndPersistEvening(four)).isEqualTo(9);
+
+            verifyNoInteractions(openMeteoClient);
+            assertThat(saved()).extracting(AstroConditionsEntity::getForecastDate)
+                    .containsOnly(night, night.plusDays(1), night.plusDays(2));
         }
 
         /** A forecast with no cloud reading in any hour. */

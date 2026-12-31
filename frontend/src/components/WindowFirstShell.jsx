@@ -237,8 +237,8 @@ export default function WindowFirstShell(props) {
   } = useShellScreenState({ mapPane, operationsOpen, operationsPane, onScreenChange });
   // The Further ahead feed, the screen's state around it and its two jumps (`useShellFurtherAhead`, F6).
   const {
-    favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel, graduatedIds,
-    setGraduatedIds, markSeen, handleFurtherAheadSeen, comingUpFocus, handleComingUpFocusHandled, openQuietDays,
+    favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel,
+    markSeen, handleFurtherAheadSeen, comingUpFocus, handleComingUpFocusHandled, openQuietDays,
     toggleQuietDay, laneBlocks, goToPlan, openFurtherAhead, holding, phase, onStripDrawn, furtherAheadHidden,
   } = useShellFurtherAhead({
     todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers, paneItems, settingsPending, loading,
@@ -528,20 +528,19 @@ export default function WindowFirstShell(props) {
         picksFacts={picksFacts} heatSpots={heatSpots} reachById={reachById} effectiveReachById={effectiveReachById}
         hotTopics={briefing?.hotTopics} comingUpEntries={comingUp.events?.entries}
         comingUpEntryIds={comingUpEntryIds} planWindowKeys={planWindowKeys} showOnMap={showOnMap}
-        forecastDates={forecastDates} setGraduatedIds={setGraduatedIds} openQuietDays={openQuietDays}
+        forecastDates={forecastDates} openQuietDays={openQuietDays}
         toggleQuietDay={toggleQuietDay} laneBlocks={laneBlocks} openWindowOnMap={openWindowOnMap} openYourPlace={openYourPlace}
         askHighlight={askHighlight} todayStr={todayStr} light={light} origin={origin} homeCoords={homeCoords}
         picksLocked={picksLocked} searchHeld={stackedOverLayer || guideModal} setSearchSeed={setSearchSeed}
         loading={loading} empty={paneItems.length === 0} holding={holding} phase={phase} onStripDrawn={onStripDrawn}
       />
 
-      {/* FURTHER AHEAD (D5): Coming up's almanac, as the bottom section of the screen. It lists what This week does not
-          already draw as a lane (`graduatedIds`, reported by the heat strip; runs stay listed), and the one-off NEW-badge bootstrap fires
-          when its heading first reaches the viewport (D6). */}
+      {/* FURTHER AHEAD: Coming up's almanac, as the bottom section of the screen. It lists every served date, whether
+          or not This week also draws it as a lane, and the one-off NEW-badge bootstrap fires when its heading first
+          reaches the viewport (one-screen-plan.md D6). */}
       <FurtherAhead
         id={FURTHER_AHEAD_ID}
         headingId={FURTHER_AHEAD_HEADING_ID}
-        graduatedIds={graduatedIds}
         onHeadingSeen={handleFurtherAheadSeen}
         status={comingUp.status}
         events={comingUp.events}

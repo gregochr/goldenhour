@@ -15,12 +15,3 @@ export function useWatchHome({
     return dow ? { dow } : null;
   }), [registerWatchHome, lanesDrawn, comingUpEntries, cards, hotTopics, todayStr, matrix]);
 }
-
-/** Tells the shell which almanac entries the drawn lanes carry; a strip that goes leaves none behind. */
-export function useLaneEntryIds(laneEntryKey, onLaneEntryIds) {
-  useEffect(() => {
-    onLaneEntryIds?.(new Set(laneEntryKey === '' ? [] : laneEntryKey.split('\n')));
-    // A strip that goes (a viewport flip, the Plan pane unmounting) leaves no lanes behind.
-    return () => onLaneEntryIds?.(new Set());
-  }, [laneEntryKey, onLaneEntryIds]);
-}

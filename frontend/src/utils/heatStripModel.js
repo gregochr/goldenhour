@@ -101,9 +101,8 @@ export function glanceLanesFor({
 /**
  * The reader's watched dates that have reached the forecast (screen-spec.md D2). Each is its day's lane here: a topic
  * lane that already carries the entry's jump that day is DECORATED with the mark and the plan (a topic or warning lane
- * is never removed, the two-question rule), otherwise a watched lane of its own is added in that day's column. Either
- * way the entry is reported, so Further ahead does not list it a second time, except a run (the NEVER_GRADUATES
- * types), which stays listed there as well.
+ * is never removed, the two-question rule), otherwise a watched lane of its own is added in that day's column. The
+ * entry keeps its marked row in Further ahead as well.
  *
  * @param {object} inputs
  * @param {{status: string, dates: Array<object>}} inputs.favourites the favourites context value
@@ -114,30 +113,28 @@ export function glanceLanesFor({
  * @param {{days: Array<object>}} inputs.matrix the window matrix
  * @param {Array<object>} inputs.glanceLanes the topic lanes
  * @param {?Function} inputs.onOpenWatched the watched-lane handler; a window lane is tappable only with one
- * @returns {{decorations: Map<string, object>, added: Array<object>, entryIds: Array<string>}} the marks on topic
- *          lanes (by lane key), the lanes of their own, and the almanac entries the lanes here carry
+ * @returns {{decorations: Map<string, object>, added: Array<object>}} the marks on topic lanes (by lane key) and the
+ *          lanes of their own
  */
 export function watchedPlacement({
   favourites, comingUpEntries, cards, hotTopics, todayStr, matrix, glanceLanes, onOpenWatched,
 }) {
   const decorations = new Map();
   const added = [];
-  if (favourites.status !== 'ready') return { decorations, added, entryIds: [] };
+  if (favourites.status !== 'ready') return { decorations, added };
   const columnOf = new Map(matrix.days.map((day, index) => [day.date, index + 1]));
-  const entryIds = [];
   const args = {
     dates: favourites.dates, entries: comingUpEntries, windows: cards, hotTopics, todayStr,
   };
   buildWatchedLanes(args).forEach((lane) => {
     const column = columnOf.get(lane.date);
     if (column === undefined) {
-      // The plan's day has no column here: the topic lane that graduates the entry still wears the mark (no plan), so
-      // the date still shows; an entry no lane carries is not graduated and stays listed in Further ahead.
+      // The plan's day has no column here: a topic lane that carries the entry still wears the mark (no plan), so the
+      // date still shows.
       glanceLanes.filter((topic) => topic.jump?.entryId === lane.entryId && !decorations.has(topic.key))
         .forEach((topic) => decorations.set(topic.key, { date: null, plan: null, window: null, bestSpot: null }));
       return;
     }
-    entryIds.push(lane.entryId);
     const host = glanceLanes.find((topic) => topic.jump?.entryId === lane.entryId && topic.dates.includes(lane.date));
     if (host) {
       decorations.set(host.key, {
@@ -150,13 +147,12 @@ export function watchedPlacement({
       tappable: lane.kind === 'window' && typeof onOpenWatched === 'function',
     });
   });
-  // A watched entry with no plan window that a topic lane carries still shows: the mark on that lane, no plan, so the date
-  // still shows (an entry no lane carries stays listed in Further ahead).
+  // A watched entry with no plan window that a topic lane carries still shows: the mark on that lane, no plan.
   watchedWithoutPlan(args).forEach(({ entryId }) => {
     glanceLanes.filter((topic) => topic.jump?.entryId === entryId && !decorations.has(topic.key))
       .forEach((topic) => decorations.set(topic.key, { date: null, plan: null, window: null, bestSpot: null }));
   });
-  return { decorations, added, entryIds };
+  return { decorations, added };
 }
 
 /**
@@ -221,24 +217,6 @@ export function quietDatesOf(matrix, warningLanes, watched, topicLanes) {
       warningLanes, watchedLanes: watched.added, topicLanes,
     }))
     .map((day) => day.date));
-}
-
-/**
- * The almanac entries the lanes carry the jump of (one-screen-plan.md D5), as one sorted key, so a re-render that draws
- * the same lanes reports nothing new upstream. Further ahead drops these, except runs (the NEVER_GRADUATES types),
- * which stay listed: otherwise a date shows once, here as a lane, or there as an entry. Only lanes that are DRAWN carry an entry: the strip withdraws entirely with no cards or no
- * spots, and then nothing shows the entry, so Further ahead must keep listing it.
- *
- * @param {boolean} lanesDrawn whether the strip draws at all
- * @param {Array<object>} glanceLanes the topic lanes
- * @param {{entryIds: Array<string>}} watched {@link watchedPlacement}'s answer
- * @returns {string} the entry ids, de-duplicated, sorted and newline-joined; empty when none
- */
-export function laneEntryKeyOf(lanesDrawn, glanceLanes, watched) {
-  if (!lanesDrawn) return '';
-  return [...new Set([
-    ...glanceLanes.filter((lane) => lane.jump).map((lane) => lane.jump.entryId), ...watched.entryIds,
-  ])].sort((a, b) => a.localeCompare(b)).join('\n');
 }
 
 /**
@@ -400,10 +378,9 @@ export function quietBodyId(foldBase, date, slot = null) {
 /**
  * What the lanes' presses do, as closures over the handlers the strip was given.
  *
- * <p>{@code laneRoute} is where a lane's press goes: the Map door, else this strip's own window, else nowhere. Nothing
- * opens Coming up any more (the tab folded into Further ahead, and a lane's entry is, by the graduation rule, not listed
- * there unless it is a run), so a lane with neither route is plain text and its spoken name says no destination (D5: "openMap on its
- * window, or nothing when it has none").
+ * <p>{@code laneRoute} is where a lane's press goes: the Map door, else this strip's own window, else nowhere. No lane
+ * opens Further ahead, so a lane with neither route is plain text and its spoken name says no destination (D5: "openMap
+ * on its window, or nothing when it has none").
  *
  * @param {object} handlers
  * @param {?Function} handlers.onOpenWatched `({window, focus, from})` a watched lane's press

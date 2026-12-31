@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { registerBackLayer, __resetForTests } from '../utils/dialogHistory.js';
-import { isGraduated } from '../utils/comingUpFeed.js';
 import { createFakeBrowser, tick } from './fakeBrowserHistory.js';
 
 // Behaviour the mutation run found unpinned in the second shard.
@@ -62,13 +61,6 @@ describe('the address a layer leaves behind', () => {
   });
 });
 
-describe('a Coming up entry that is not there', () => {
-  it('is never graduated, with or without lane ids', () => {
-    expect(isGraduated(null, new Set(['a']))).toBe(false);
-    expect(isGraduated({ id: 'a', type: 'supermoon' }, null)).toBe(false);
-  });
-});
-
 describe('tables built when the module loads', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -85,11 +77,5 @@ describe('tables built when the module loads', () => {
     expect(dayName('not-a-date', today)).toEqual({
       word: null, date: '', weekday: '', dayOfMonth: '', label: '', spoken: '',
     });
-  });
-
-  it('never hides a tide, equinox, solstice or cloud season behind its lane', async () => {
-    const { NEVER_GRADUATES, isGraduated: graduated } = await import('../utils/comingUpFeed.js');
-    expect([...NEVER_GRADUATES]).toEqual(['spring-tide', 'king-tide', 'equinox', 'solstice', 'nlc-season']);
-    expect(graduated({ id: 'e', type: 'equinox' }, new Set(['e']))).toBe(false);
   });
 });
