@@ -9,8 +9,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Says a place has a season. Plain ids and no setters, like {@link LocationParkingSpotEntity}: a changed set of links
- * is rewritten (delete by location, insert), so no save of a location can touch them.
+ * Says a place has a season. Plain ids and no setters, like {@link LocationParkingSpotEntity}, so no save of a location
+ * can touch them. A link that stays is never deleted and re-inserted: its key would still be held by the persistence
+ * context, and the insert would be lost.
  */
 @Entity
 @Table(name = "location_season")

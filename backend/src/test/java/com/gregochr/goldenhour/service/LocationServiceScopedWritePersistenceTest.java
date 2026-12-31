@@ -6,6 +6,11 @@ import com.gregochr.goldenhour.repository.LocationSeasonRepository;
 import com.gregochr.goldenhour.repository.SeasonRepository;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import com.gregochr.goldenhour.entity.LocationSeasonEntity;
+import org.assertj.core.groups.Tuple;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RegionEntity;
@@ -28,6 +33,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.Instant;
 import java.time.Clock;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.stream.Stream;
 import java.util.List;
 import java.util.Set;
 
@@ -35,6 +43,7 @@ import static com.gregochr.goldenhour.service.LocationRequests.update;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -527,5 +536,48 @@ class LocationServiceScopedWritePersistenceTest {
     private AddLocationRequest addWith(String name, String knownFor, List<PlaceSeason> seasons) {
         return LocationRequests.add(name, 55.0, -1.5).region(region.getId()).seasons(seasons).knownFor(knownFor)
                 .build();
+    }
+
+    private static final String NOTE = "Above Example Farm";
+
+    static Stream<Arguments> seasonChanges() {
+        PlaceSeason a = new PlaceSeason("example-a", NOTE);
+        PlaceSeason b = new PlaceSeason("example-b", null);
+        PlaceSeason c = new PlaceSeason("example-c", "By the gate");
+        PlaceSeason changed = new PlaceSeason("example-a", "Below Example Farm");
+        PlaceSeason bare = new PlaceSeason("example-a", null);
+        return Stream.of(
+                Arguments.of("one kept, one added", List.of(a), List.of(a, b)),
+                Arguments.of("one kept with a changed note, one added", List.of(a), List.of(changed, b)),
+                Arguments.of("a note changed alone", List.of(a, b), List.of(changed, b)),
+                Arguments.of("a note cleared", List.of(a), List.of(bare)),
+                Arguments.of("one of two removed", List.of(a, c), List.of(a)),
+                Arguments.of("one swapped for another", List.of(a, b), List.of(a, c)),
+                Arguments.of("reorder only", List.of(a, c), List.of(c, a)),
+                Arguments.of("all removed", List.of(a, c), List.of()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("seasonChanges")
+    @DisplayName("update() leaves exactly the seasons and notes it was given")
+    void updateLeavesExactlyTheSeasonsGiven(String name, List<PlaceSeason> before, List<PlaceSeason> after) {
+        Map<String, Long> ids = new HashMap<>();
+        for (String code : List.of("example-a", "example-b", "example-c")) {
+            ids.put(code, seasonRepository.save(SeasonEntity.builder().code(code).label(code).icon("flower")
+                    .startDay("04-01").endDay("05-01").build()).getId());
+        }
+        Long id = plant(true, null);
+        service.update(id, update().seasons(before).build());
+        entityManager.flush();
+        entityManager.clear();
+
+        service.update(id, update().seasons(after).build());
+        entityManager.flush();
+        entityManager.clear();
+
+        Tuple[] expected = after.stream().map(s -> tuple(ids.get(s.code()), s.note())).toArray(Tuple[]::new);
+        assertThat(seasonLinks.findByLocation(id))
+                .extracting(link -> link.getId().getSeasonId(), LocationSeasonEntity::getNote)
+                .containsExactlyInAnyOrder(expected);
     }
 }

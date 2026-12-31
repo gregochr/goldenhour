@@ -100,35 +100,54 @@ class PlaceSeasonServiceTest {
 
         service.replace(7L, Map.of(1L, "n"));
 
-        verify(links, never()).deleteByLocation(7L);
+        verify(links, never()).updateNote(7L, 1L, "n");
+        verify(links, never()).deleteAll(org.mockito.ArgumentMatchers.anyList());
+        verify(links, never()).saveAll(org.mockito.ArgumentMatchers.anyList());
         verifyNoInteractions(calendar);
     }
 
     @Test
-    @DisplayName("a changed note, season or size rewrites the set and tells the calendar")
-    void changed() {
+    @DisplayName("a changed note is updated in place, with nothing deleted or inserted")
+    void changedNote() {
         when(links.findByLocation(7L)).thenReturn(List.of(link(1, "old")));
-        ArgumentCaptor<List<LocationSeasonEntity>> saved = ArgumentCaptor.captor();
 
         service.replace(7L, Map.of(1L, "new"));
 
-        verify(links).deleteByLocation(7L);
-        verify(links).saveAll(saved.capture());
-        assertThat(saved.getValue()).singleElement().satisfies(row -> {
-            assertThat(row.getId()).isEqualTo(new LocationSeasonId(7L, 1L));
-            assertThat(row.getNote()).isEqualTo("new");
-        });
+        verify(links).updateNote(7L, 1L, "new");
+        verify(links).deleteAll(List.of());
+        verify(links).saveAll(List.of());
         verify(calendar).invalidate();
     }
 
     @Test
-    @DisplayName("another season of the same size, or an empty set, is a change")
-    void changedSeasonOrEmptied() {
-        when(links.findByLocation(7L)).thenReturn(List.of(link(1, "n")));
+    @DisplayName("a swapped season deletes only the old link and inserts only the new one")
+    void swapped() {
+        LocationSeasonEntity kept = link(1, "n");
+        LocationSeasonEntity gone = link(2, null);
+        when(links.findByLocation(7L)).thenReturn(List.of(kept, gone));
+        ArgumentCaptor<List<LocationSeasonEntity>> saved = ArgumentCaptor.captor();
 
-        service.replace(7L, Map.of(2L, "n"));
+        service.replace(7L, Map.of(1L, "n", 3L, "m"));
+
+        verify(links).deleteAll(List.of(gone));
+        verify(links).saveAll(saved.capture());
+        assertThat(saved.getValue()).singleElement().satisfies(row -> {
+            assertThat(row.getId()).isEqualTo(new LocationSeasonId(7L, 3L));
+            assertThat(row.getNote()).isEqualTo("m");
+        });
+        verify(links, never()).updateNote(7L, 1L, "n");
+        verify(calendar).invalidate();
+    }
+
+    @Test
+    @DisplayName("an emptied set deletes every link and tells the calendar")
+    void emptied() {
+        LocationSeasonEntity gone = link(1, "n");
+        when(links.findByLocation(7L)).thenReturn(List.of(gone));
+
         service.replace(7L, Map.of());
 
-        verify(links, org.mockito.Mockito.times(2)).deleteByLocation(7L);
+        verify(links).deleteAll(List.of(gone));
+        verify(calendar).invalidate();
     }
 }
