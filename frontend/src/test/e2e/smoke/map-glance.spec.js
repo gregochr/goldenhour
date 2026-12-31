@@ -248,7 +248,7 @@ test.describe('Glance to Map', () => {
 
     // The Lake District's region label carries the warning (best effort, below zoom 11.2): a text chip and "N of M places".
     const chip = page.getByTestId('map-label-region-chip').first();
-    await expect(chip).toHaveText(/^Yellow rain$/);
+    await expect(chip).toHaveText(/^Warning: rain$/);
     await expect(page.getByTestId('map-label-region-count').first()).toHaveText(/^\d+ of \d+ places$/);
 
     // The Where row is the guaranteed carrier: names, count, and a pressed-state toggle.
@@ -328,7 +328,7 @@ for (const W of [768, 1024, 1440]) {
         );
         expect(order.slice(0, controls.length), 'every topic chip comes after Filters').toEqual(controls);
         if (injected) {
-          expect(order.slice(controls.length).sort()).toEqual(['wf-topic-chip-MIST', 'wf-topic-chip-SNOW_FRESH']);
+          expect(order.slice(controls.length).sort()).toEqual(['wf-topic-chip-MIST', 'wf-topic-chip-SNOW']);
         }
 
         const check = async (label) => {

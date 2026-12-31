@@ -522,3 +522,13 @@ hatch over the same regions is the only shape on the map, so it reads as the war
 ### 17.5 Built (WG1 and WG2, one PR)
 
 Built as §17.4 amends it. Two deliberate readings: the Where row's "N hidden" is the whole warning's `hiddenByFilters` count (so a region-narrowed lens, whose strip counts only that region, can read a different number from the row), and `MapView` passes only `lensWarningId` to the row (a region-narrowed lens counts as pressed, so `lensRegionId` is not needed). The count line reads "9 of 31 places" for one warning and "9 of 31" when a region carries two or more; "9 places" when an older payload has no `totalPlaces`. The label-obstacle instrument (`scripts/measurements/label-obstacle/`) no longer builds on `main` (its harness imports the deleted `MapLandingCard`), so the chrome and placement were measured on the real app instead: the warning box grows the top-left group by about 34 px on a laptop and 45 px on a phone. Reference: `reference/weather-warnings.md`, "What is under a warning, at a glance".
+
+### Amendment (owner, 2026-12-31): the map's chips say "Warning: rain"
+
+The map's phone chip and the region label chip no longer print the level word ("Yellow rain" read oddly, and with snow
+it read "Yellow snow"). They print the card marker's words: the phone chip `Warning: rain` (`shortWarningText`, shared
+with `cardMarker`), the region chip `Warning: rain, wind` (every type), and `Warning` with no type. This supersedes §17.4
+item 3's "level word plus every type" and the "Map chip keeps 'Yellow rain'" note above. The fill still shows the level,
+every spoken name keeps the level (the phone row is named "Warning: rain, yellow": the printed words first, for WCAG 2.5.3,
+every type, then the level; other names read "Yellow warning of rain"), and the full rows, the opened warning and This week's lane are
+unchanged.

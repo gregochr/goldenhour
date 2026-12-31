@@ -297,6 +297,20 @@ function servedDetail(chip) {
 }
 
 /**
+ * One chip's mark on one place. A family chip's mark carries the kinds that apply AT THIS PLACE (a place with snow on
+ * the tops only is not told of fresh snow), each with its own served line, and the chip's one icon.
+ */
+function markOf(chip, place) {
+  if (!chip.kinds) return { type: chip.type, name: chip.name, detail: servedDetail(chip) };
+  const kinds = chip.kinds
+    .filter((kind) => (kind.places ?? []).some((p) => p.name === place.name))
+    .map(({ type, name, detail }) => ({ type, name, detail }));
+  return {
+    type: chip.type, name: chip.name, detail: null, icon: chip.icon, kinds,
+  };
+}
+
+/**
  * The places the selected topics mark, with the topics that mark each (map-topics-back-plan.md T2). From the chips
  * whose type is in {@code selectedTypes} (in selection order), skipping whole-sky chips and chips with no places, it
  * returns a Map from a place's key to the ordered list of {@code {type, name, detail}} marking it. Each place gets ONE
@@ -320,7 +334,7 @@ export function topicMarksFor(chips, selectedTypes, locations = []) {
       if (key == null) continue;
       const list = marks.get(key) ?? [];
       if (list.some((mark) => mark.type === chip.type)) continue;
-      list.push({ type: chip.type, name: chip.name, detail: servedDetail(chip) });
+      list.push(markOf(chip, place));
       marks.set(key, list);
     }
   }

@@ -22,7 +22,7 @@ export default function MapTopicSymbols({ marks, size = 'chip' }) {
     <>
       {marks.map((mark) => (
         <span key={mark.type} className="wf-topic-badge" data-size={size} data-topic={mark.type}>
-          <TopicIcon type={mark.type} className="wf-topic-badge-icon" />
+          <TopicIcon type={mark.icon ?? mark.type} className="wf-topic-badge-icon" />
         </span>
       ))}
     </>
@@ -33,6 +33,7 @@ MapTopicSymbols.propTypes = {
   marks: PropTypes.arrayOf(PropTypes.shape({
     type: PropTypes.string.isRequired,
     name: PropTypes.string,
+    icon: PropTypes.string,
   })).isRequired,
   size: PropTypes.oneOf(['chip', 'alone']),
 };

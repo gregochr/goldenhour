@@ -107,8 +107,8 @@ lying" would become "Snow"), which the brief reserves for the owner. A Snow lane
   button, never inside it, printed once: on a phone day's last warning, on the desktop's last warning lane. The stale line keeps
   its own row and still shows with no warning; with one, there is still one credit. `?` opens the freshness section as now.
 - **Card marker** (`cardMarker`): "Warning: snow" ("Warning" with no type); level by fill, full name spoken as now, "+N" kept.
-- **The map's phone chip** (`WarningChip compact`) keeps "Yellow rain": there the level word is on screen nowhere else, and
-  the style guide requires it in text. weather-warnings-plan.md's "level word always printed" is amended for the card: the day's lane prints it.
+- **The map's chips** say "Warning: rain" too *(amended 2026-12-31, owner; until then the phone chip kept "Yellow rain")*: the
+  phone chip through the same `shortWarningText`, the region label chips with every type. The spoken names keep the level.
 
 ## 6. The phone's filters
 
@@ -191,8 +191,10 @@ smoke, guide text, pictures and this status). The new guide pictures are local c
 captures still wanted are listed in `landing-screenshots-to-replace.md`.
 
 
-1. The map's topic pills: one per family too? It changes the pressed pill.
+1. The map's topic pills: one per family too? It changes the pressed pill. *Answered yes (2026-12-31): one Snow pill and one Mist
+   pill, grouped by the served family.*
 2. Answered (2026-12-31): no stars on This week, so Your places keeps its words and the card names a place with no rating.
 3. *Answered (owner, 2026-12-31): a card tap opens the map with nothing selected.* (Before, on a computer or tablet, it selected the
    forecast's own pick, which could differ from the place the card and the top line name.)
 4. The map's phone warning chip keeps its level word ("Yellow rain"), as the style guide asks; only the card marker changes.
+   *Answered (2026-12-31): no. It says "Warning: rain", as do the region label chips.*

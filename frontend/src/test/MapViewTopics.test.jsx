@@ -521,6 +521,35 @@ describe('MapView: a second sentence', () => {
   });
 });
 
+describe('MapView: chips grouped by served family', () => {
+  const snow = (type, date) => topic({
+    type, label: type, family: 'SNOW', familyLabel: 'Snow', date, eventType: 'SUNSET',
+  });
+  const HOT = [snow('SNOW_TOPS', TODAY), snow('SNOW_POSSIBLE', SAT)];
+
+  it('a selection survives a step to a window with another kind of snow', async () => {
+    await renderMap({ hotTopics: HOT });
+    await press('SNOW');
+    await act(async () => { fireEvent.click(screen.getByTestId('go-sat')); });
+    expect(chip('SNOW')).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('SNOW')).toHaveAttribute('aria-label', 'Snow, 1 place');
+    expect(status()).not.toContain('not on this window');
+  });
+
+  it('a door naming a member type presses the family chip', async () => {
+    const result = await renderMap({ hotTopics: HOT });
+    result.rerender(ui({
+      hotTopics: HOT,
+      planHandoff: {
+        source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 11, topicType: 'SNOW_TOPS',
+      },
+    }));
+    await act(async () => {});
+    expect(chip('SNOW')).toHaveAttribute('aria-pressed', 'true');
+    expect(status()).toContain('Snow on.');
+  });
+});
+
 describe('MapView: the symbols', () => {
   it('marks each place of a located topic, in Heat', async () => {
     await renderMap();

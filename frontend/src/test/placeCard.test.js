@@ -249,6 +249,42 @@ describe('the words around a window', () => {
     expect(merged.entries).toEqual([{ type: 'KING_TIDE', label: 'King tide', detail: 'HW on the light' }]);
     expect(merged.extraMarks.map((m) => m.type)).toEqual(['MIST']);
   });
+
+  const kind = (type, detail = null) => ({ type, name: type, detail });
+  const family = (type, kinds) => ({
+    type, name: type, detail: null, icon: kinds[0].type, kinds,
+  });
+  const badge = (type) => ({ type, label: `${type} badge` });
+  const snow = () => family('SNOW', [kind('SNOW_FRESH', '4 cm lying'), kind('SNOW_TOPS', 'above 600 m')]);
+
+  it('a family mark gives a named kind\'s detail to its badge and keeps the other kinds only', () => {
+    const merged = mergeTopics([badge('SNOW_FRESH')], [snow()]);
+    expect(merged.entries).toEqual([{ type: 'SNOW_FRESH', label: 'SNOW_FRESH badge', detail: '4 cm lying' }]);
+    expect(merged.extraMarks).toEqual([family('SNOW', [kind('SNOW_FRESH', '4 cm lying'), kind('SNOW_TOPS', 'above 600 m')])]
+      .map((m) => ({ ...m, kinds: [kind('SNOW_TOPS', 'above 600 m')] })));
+  });
+
+  it('a family mark whose every kind a badge names adds nothing of its own (the tops)', () => {
+    const merged = mergeTopics([badge('SNOW_TOPS')], [family('SNOW', [kind('SNOW_TOPS', 'above 600 m')])]);
+    expect(merged.entries).toEqual([{ type: 'SNOW_TOPS', label: 'SNOW_TOPS badge', detail: 'above 600 m' }]);
+    expect(merged.extraMarks).toEqual([]);
+  });
+
+  it('a MIST badge takes the mist kind\'s detail, not the family mark that shares its name', () => {
+    const merged = mergeTopics([badge('MIST')], [family('MIST', [kind('MIST', 'valley mist')])]);
+    expect(merged.entries).toEqual([{ type: 'MIST', label: 'MIST badge', detail: 'valley mist' }]);
+    expect(merged.extraMarks).toEqual([]);
+  });
+
+  it('a MIST badge leaves an unnamed SEA_MIST kind under the family mark', () => {
+    const merged = mergeTopics([badge('MIST')], [family('MIST', [kind('MIST', 'valley mist'), kind('SEA_MIST', 'haar')])]);
+    expect(merged.entries[0].detail).toBe('valley mist');
+    expect(merged.extraMarks.map((m) => m.kinds)).toEqual([[kind('SEA_MIST', 'haar')]]);
+  });
+
+  it('with no badge the family mark is kept whole', () => {
+    expect(mergeTopics([], [snow()])).toEqual({ entries: [], extraMarks: [snow()] });
+  });
 });
 
 describe('hasProWords', () => {

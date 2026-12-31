@@ -3,16 +3,17 @@ import PropTypes from 'prop-types';
 import GuideLink from './guide/GuideLink.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import {
-  cardMarker, levelClasses, levelTypeText, staleLine, warningLabel,
+  cardMarker, levelClasses, shortWarningName, shortWarningText, staleLine, warningLabel,
 } from '../utils/warnings.js';
 
 /**
  * One Met Office weather warning as a text chip (weather-warnings-plan.md §12, §13).
  *
- * <p>Style guide v1.4: the official level colour with the guide's ink, the level word always printed (never colour
- * alone), no Met Office logo, no triangle or weather glyph. An ISSUED warning at version 2.0 or later carries the
- * server's {@code updated} flag and is labelled "Updated" in a small outlined tag of its own beside the chip (outside
- * its colour and its link, never in the level colour; the chip's spoken name still ends ", Updated"). The chip is a link to the Met Office warnings page and
+ * <p>Style guide v1.4: the official level colour with the guide's ink, never colour alone. The full chip prints the
+ * level word; the short one (the map's phone row) prints "Warning: rain" and speaks the level. No Met Office logo, no
+ * triangle or weather glyph. An ISSUED warning at version 2.0 or later carries the server's {@code updated} flag and is
+ * labelled "Updated" in a small outlined tag of its own beside the chip (outside its colour and its link, never in the
+ * level colour; the chip's spoken name still ends ", Updated"). The chip is a link to the Met Office warnings page and
  * opens nothing of ours (the detail popup is a later phase); with no URL it is plain text.
  *
  * <p>⚠️ It is never drawn in the language of a rating: no stars, no verdict colours, no ramp. A warning never changes
@@ -22,13 +23,14 @@ import {
  * @param {object} props
  * @param {object} props.warning a served {@code WarningDto}
  * @param {?string} [props.href] the Met Office page the chip links to
- * @param {boolean} [props.compact] print the short words ({@code Yellow rain}) instead of the full label
- *        ({@code Yellow warning of rain}); the full label stays in the spoken name (the phone's map row, PT1)
+ * @param {boolean} [props.compact] print the short words ({@code Warning: rain}) instead of the full label
+ *        ({@code Yellow warning of rain}); the spoken name starts with those words and says the level
+ *        ({@code Warning: rain, yellow}) (the phone's map row, PT1)
  */
 export default function WarningChip({ warning, href = null, compact = false }) {
   const label = warningLabel(warning);
   if (label == null) return null;
-  const short = compact ? levelTypeText(warning) : null;
+  const short = compact ? shortWarningText(warning) : null;
   const updated = warning.updated === true;
   const classes = `inline-flex flex-wrap items-baseline gap-x-1.5 rounded px-1.5 py-0.5 tabular-nums text-meta `
     + `font-semibold leading-tight no-underline ${levelClasses(warning.level)}`;
@@ -37,7 +39,7 @@ export default function WarningChip({ warning, href = null, compact = false }) {
       {short ? (
         <>
           <span aria-hidden="true">{short}</span>
-          <span className="sr-only">{label}</span>
+          <span className="sr-only">{shortWarningName(warning)}</span>
         </>
       ) : <span>{label}</span>}
       {updated && <span className="sr-only">, Updated</span>}

@@ -63,10 +63,10 @@ export function useMapTopics({
     if (step === 'skip') return;
     appliedTopicNonceRef.current = planHandoff.nonce;
     // A LITE reader's tide door lands the Map with NO topic selected and opens nothing (the nonce is spent).
-    if (step === 'decide' && !lockedTopicTypes.includes(planHandoff.topicType)
-      && topicChips.some((chip) => chip.type === planHandoff.topicType)) {
-      pickTopicFromDoor(planHandoff.topicType);
-    }
+    if (step !== 'decide') return;
+    // A door names a topic type; a family chip answers for each of its members (SNOW_TOPS presses Snow).
+    const chip = topicChips.find((c) => (c.members ?? [c.type]).includes(planHandoff.topicType));
+    if (chip && !lockedTopicTypes.includes(chip.type)) pickTopicFromDoor(chip.type);
     // `pickTopicFromDoor` is re-made each render; the nonce, the landed row and the chips are the triggers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planHandoff?.nonce, activeMapEvent, topicChips, eventType, hotTopics, topicRoster]);
