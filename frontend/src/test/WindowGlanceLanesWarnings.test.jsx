@@ -247,36 +247,27 @@ describe('warning lanes and the credit under the cards', () => {
     const items = [...screen.getByTestId('wf-glance-lanes').children];
     expect(items.map((li) => li.textContent.match(/Yellow|Meteors|Spring tide/)?.[0]))
       .toEqual(['Yellow', 'Meteors', 'Spring tide']);
-    expect(items.map((li) => li.dataset.besideWarning)).toEqual([undefined, undefined, undefined]);
     expect(within(items[0]).getByTestId('wf-warning-lane-credit')).toBeInTheDocument();
   });
 
-  it('marks a lane sharing the warning\'s row, so it keeps its own height', () => {
+  it('spans the warning over the absorber row, so a lane beside it is not stretched and the next row starts after it', () => {
     render(<WindowGlanceLanes
       lanes={[{
         key: 'tide', type: 'SPRING_TIDE', name: 'Spring tide', colour: '#000', startCol: 2, endCol: 2,
         dates: ['2026-10-25'], startsBefore: false, endsAfter: false,
+      }]}
+      watchedLanes={[{
+        key: 'w', name: 'Meteors', kind: 'static', date: '2026-10-24', dates: ['2026-10-24'], startCol: 1, endCol: 1,
       }]}
       columns={['2026-10-24', '2026-10-25']}
       warningLanes={[wLane({ startCol: 1, endCol: 1, dates: ['2026-10-24'] })]}
       onTap={() => {}}
       canTap={() => null}
     />);
-    const items = [...screen.getByTestId('wf-glance-lanes').children];
-    expect(items.map((li) => li.dataset.besideWarning)).toEqual([undefined, 'true']);
+    const rows = [...screen.getByTestId('wf-glance-lanes').children]
+      .map((li) => [li.style.getPropertyValue('--lr'), li.style.getPropertyValue('--lrs')]);
+    // The warning on row 2 takes rows 2 and 3, the tide beside it row 2 alone, the watched date under it row 4.
+    expect(rows).toEqual([['2', '2'], ['2', ''], ['4', '']]);
     expect(screen.queryByTestId('wf-warning-lane-credit')).toBeNull();
-  });
-
-  it('marks a watched lane sharing the warning\'s row too', () => {
-    render(<WindowGlanceLanes
-      lanes={[]}
-      watchedLanes={[{
-        key: 'w', name: 'Meteors', kind: 'static', date: '2026-10-25', dates: ['2026-10-25'], startCol: 2, endCol: 2,
-      }]}
-      columns={['2026-10-24', '2026-10-25']}
-      warningLanes={[wLane({ startCol: 1, endCol: 1, dates: ['2026-10-24'] })]}
-      onTap={() => {}}
-    />);
-    expect(screen.getByTestId('wf-watched-lane-item')).toHaveAttribute('data-beside-warning', 'true');
   });
 });

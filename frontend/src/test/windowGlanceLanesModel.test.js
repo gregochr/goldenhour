@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   activeFooter, blockKey, cappedLanes, destination, footerLayout, isDecorated, laneEdges, layoutBlocks, longWeekday,
-  creditLaneKey, shownWarningLanes, showsPeak, spokenTail, warningSpan, TOPIC_CAPS,
+  creditLaneKey, desktopPlacement, shownWarningLanes, showsPeak, spokenTail, warningSpan, TOPIC_CAPS,
 } from '../components/windowGlanceLanesModel.js';
 
 const lane = (over = {}) => ({
@@ -474,13 +474,6 @@ describe('layoutBlocks with Yellow warnings', () => {
     expect(block.more).toEqual([{ date: 'd1', col: 1, hidden: 1, open: false }]);
   });
 
-  it('marks only the lanes that share a warning row', () => {
-    const [block] = day({ warnings: [warn('w1', 1, 1, 1)], lanes: [one(1, 'd2'), one(2, 'd1')] });
-    expect(block.lanes.map((l) => [l.key, Boolean(l.besideWarning)])).toEqual([
-      ['w1', false], ['t1/d2', true], ['t2/d1', false],
-    ]);
-  });
-
   it('stacks a phone day\'s warnings from row one in severity order, in one column, keeping the whole run', () => {
     // Desktop rows and columns that must not reach the phone's one column.
     const warnings = [
@@ -497,5 +490,119 @@ describe('layoutBlocks with Yellow warnings', () => {
   it('gives the credit to the last lane by row, then column', () => {
     expect(creditLaneKey([])).toBeNull();
     expect(creditLaneKey([warn('a', 3, 3, 1), warn('b', 1, 1, 2), warn('c', 2, 2, 2)])).toBe('c');
+  });
+});
+
+describe('desktopPlacement: nights under their own day', () => {
+  const COLS3 = ['d1', 'd2', 'd3'];
+  const warn = (key, startCol, endCol, row) => ({
+    key, startCol, endCol, row, dates: COLS3.slice(startCol - 1, endCol), warning: { warningId: key, level: 'YELLOW' },
+  });
+  const night = (n, date = 'd1') => one(n, date, { key: `n${n}`, night: true });
+  const place = ({ lanes = [], warnings = [], open = [], creditKey = null, watched = [] }) => desktopPlacement(
+    layoutBlocks({
+      lanes, watched, warnings, columns: COLS3, openKeys: new Set(open),
+    }),
+    creditKey,
+  );
+  const rows = (items) => items.map((l) => [l.key, l.row, l.rowSpan]);
+
+  it('puts the labels on row 1 and the day lanes from row 2', () => {
+    const { day, rows: total } = place({ lanes: [one(1), one(2), one(3, 'd2')] });
+    expect(rows(day.lanes)).toEqual([['t1/d1', 2, 1], ['t3/d2', 2, 1], ['t2/d1', 3, 1]]);
+    expect(total).toBe(3);
+  });
+
+  it('leaves an absorber row after a warned row, which the warning spans', () => {
+    const { day, rows: total } = place({ warnings: [warn('w1', 1, 1, 1)], lanes: [one(1), one(2, 'd2'), one(3, 'd2')] });
+    // d2: its second lane is block row 2, one row lower for the absorber under row 1.
+    expect(rows(day.lanes)).toEqual([['w1', 2, 2], ['t2/d2', 2, 1], ['t1/d1', 4, 1], ['t3/d2', 4, 1]]);
+    expect(total).toBe(4);
+  });
+
+  it('spans one warning per warned row: the credited one where it is on that row, else the first', () => {
+    const warnings = [warn('a', 1, 1, 1), warn('b', 3, 3, 1)];
+    expect(rows(place({ warnings }).day.lanes)).toEqual([['a', 2, 2], ['b', 2, 1]]);
+    expect(rows(place({ warnings, creditKey: 'b' }).day.lanes)).toEqual([['a', 2, 1], ['b', 2, 2]]);
+    expect(rows(place({ warnings, creditKey: 'elsewhere' }).day.lanes)).toEqual([['a', 2, 2], ['b', 2, 1]]);
+  });
+
+  it('gives each "+N more" the row after its own column, not after the longest', () => {
+    const lanes = [1, 2, 3, 4].map((n) => one(n)).concat([5, 6, 7, 8].map((n) => one(n, 'd2')), [one(9, 'd3')]);
+    const watched = [{ key: 'w', date: 'd1', dates: ['d1'] }];
+    const { day, rows: total } = place({ lanes, watched });
+    // d1 has a watched lane and three topics (rows 2 to 5), d2 three topics (rows 2 to 4).
+    expect(day.more.map((m) => [m.col, m.row, m.toEnd])).toEqual([[1, 6, true], [2, 5, true]]);
+    // Neither button makes an auto row: they run to the end of the grid.
+    expect(total).toBe(5);
+  });
+
+  it('starts each night on the row after its own column, however long the others are', () => {
+    const lanes = [one(1), one(2), one(3), one(4, 'd2'), night(1, 'd1'), night(2, 'd2')];
+    const { stacks } = place({ lanes });
+    expect(stacks.map((s) => [s.start, s.span, s.row])).toEqual([[1, 1, 5], [2, 1, 3]]);
+  });
+
+  it('starts a night on row 1 where its column has no day content, and only columns with a night get a stack', () => {
+    const { stacks, rows: total } = place({ lanes: [one(1), one(2), night(1, 'd3')] });
+    expect(stacks.map((s) => [s.start, s.row])).toEqual([[3, 1]]);
+    expect(total).toBe(3);
+    expect(place({ lanes: [night(1, 'd2')] })).toMatchObject({ rows: 1, day: null, stacks: [{ start: 2, row: 1 }] });
+    expect(place({ lanes: [one(1)] }).stacks).toEqual([]);
+  });
+
+  it('counts the "+N more", and the absorber only for the warning that spans it', () => {
+    const lanes = [1, 2, 3, 4].map((n) => one(n)).concat([night(1, 'd1'), night(2, 'd2'), night(3, 'd3')]);
+    const { stacks } = place({
+      lanes, warnings: [warn('a', 2, 2, 1), warn('b', 3, 3, 1)], creditKey: 'a',
+    });
+    // d1: three lanes on rows 2, 4 and 5 (the absorber row is between), its button on 6, where the night starts too.
+    // d2 (the spanning warning, rows 2 and 3): row 4. d3 (a single-row warning): it ends at row 2, so row 3.
+    expect(stacks.map((s) => [s.start, s.row, s.underMore])).toEqual([[1, 6, true], [2, 4, false], [3, 3, false]]);
+  });
+
+  it('runs an unjoined column\'s button to the end and starts its night on the same row, under it', () => {
+    const lanes = [1, 2, 3, 4].map((n) => one(n, 'd1')).concat([night(1, 'd1'), night(2, 'd2')]);
+    const { day, stacks, rows: total } = place({ lanes });
+    expect(day.more.map((m) => [m.col, m.row, m.toEnd])).toEqual([[1, 5, true]]);
+    expect(stacks.map((s) => [s.start, s.row, s.underMore])).toEqual([[1, 5, true], [2, 1, false]]);
+    expect(total).toBe(4);
+  });
+
+  it('runs the button to the end in a column with no night', () => {
+    const { day, stacks, rows: total } = place({ lanes: [1, 2, 3, 4].map((n) => one(n, 'd2')).concat([night(1, 'd1')]) });
+    expect(day.more.map((m) => [m.col, m.row, m.toEnd])).toEqual([[2, 5, true]]);
+    expect(stacks.map((s) => [s.start, s.underMore])).toEqual([[1, false]]);
+    expect(total).toBe(4);
+  });
+
+  it('keeps a row of its own for a button in a column a night run joins, with the stack after it', () => {
+    const lanes = [1, 2, 3, 4].map((n) => one(n, 'd2')).concat([{ ...run('n1', ['d2', 'd3']), night: true }]);
+    const { day, stacks, rows: total } = place({ lanes });
+    expect(day.more.map((m) => [m.col, m.row, m.toEnd])).toEqual([[2, 5, false]]);
+    expect(stacks.map((s) => [s.start, s.span, s.row, s.underMore])).toEqual([[2, 2, 6, false]]);
+    expect(total).toBe(5);
+  });
+
+  it('joins the columns a night run spans into one stack under the longest of them, columns relative to it', () => {
+    const lanes = [
+      one(1, 'd3'), one(2, 'd3'),
+      run('n1', ['d2', 'd3']), night(2, 'd3'), night(3, 'd3'), night(4, 'd3'),
+    ].map((l) => (l.key === 'n1' ? { ...l, night: true } : l));
+    const { stacks } = place({ lanes, open: [] });
+    expect(stacks).toHaveLength(1);
+    const [stack] = stacks;
+    expect([stack.start, stack.span, stack.row]).toEqual([2, 2, 4]);
+    expect(stack.labels.map((l) => [l.date, l.col])).toEqual([['d2', 1], ['d3', 2]]);
+    expect(stack.lanes.map((l) => [l.key, l.row, l.startCol, l.endCol])).toEqual([
+      ['n1/d2', 2, 1, 2], ['n2/d3', 3, 2, 2],
+    ]);
+    // d3's button follows its own second lane.
+    expect(stack.more.map((m) => [m.col, m.row, m.hidden])).toEqual([[2, 4, 2]]);
+  });
+
+  it('gives neighbouring nights that no run joins a stack each', () => {
+    const { stacks } = place({ lanes: [night(1, 'd1'), night(2, 'd2')] });
+    expect(stacks.map((s) => [s.start, s.span])).toEqual([[1, 1], [2, 1]]);
   });
 });

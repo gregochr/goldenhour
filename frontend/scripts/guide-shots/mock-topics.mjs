@@ -78,7 +78,7 @@ export function moreTopics(date) {
 export function nightTopics(M) {
   const night = (type, label, detail, day, extra = {}) => ({
     type, label, detail, date: M.dayIso(day), priority: 3, filterAction: null, regions: [], description: detail,
-    eventType: 'NIGHT', eventTime: null, facts: [], ...extra,
+    eventType: 'NIGHT', eventTime: null, night: true, facts: [], ...extra,
   });
   return [
     night('AURORA', 'Aurora', 'Kp 5 forecast, visible from northern England', 1, { glance: { value: 'Kp 5' } }),

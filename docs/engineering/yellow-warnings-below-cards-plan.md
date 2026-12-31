@@ -39,7 +39,8 @@ whether to travel at all, so they keep the top of the day.
    covers, so a warning that misses every sunrise and sunset has no lane on This week, exactly as before.
 9. Every width behaves the same way; there is no phone-only branch.
 10. **CSS.** In the day list, a topic or watched lane sharing a row with a warning keeps its own height (the credit can
-    wrap and make that row taller). `button.wf-wlane` and the links in `.wf-wcredit` join the `scroll-margin-top` rule
+    wrap and make that row taller; on the desktop one warning on the row also spans an absorber row below it,
+    `days-ahead-lanes-plan.md` "Nights under their own day"). `button.wf-wlane` and the links in `.wf-wcredit` join the `scroll-margin-top` rule
     that keeps a focused lane clear of the sticky date row (WCAG 2.4.11).
 11. **Accepted:** a warning whose level changes between Yellow and Amber in a poll moves lists, so focus on it is lost,
     as it already is when a warning is withdrawn.
