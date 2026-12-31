@@ -18,10 +18,8 @@ import com.anthropic.models.messages.ThinkingConfigDisabled;
 import com.anthropic.models.messages.Usage;
 import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.service.EvaluationFailure;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.exception.ClaudeEvaluationFailedException;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
@@ -63,17 +61,14 @@ class ModelRequestShapeTest {
     private AnthropicApiClient anthropicApiClient;
 
     private PromptBuilder inlandBuilder;
-    private BluebellPromptBuilder bluebellBuilder;
     private WoodlandPromptBuilder woodlandBuilder;
     private BatchRequestFactory factory;
 
     @BeforeEach
     void setUp() {
         inlandBuilder = new PromptBuilder();
-        bluebellBuilder = new BluebellPromptBuilder();
         woodlandBuilder = new WoodlandPromptBuilder(new WoodlandVerdictEvaluator());
-        factory = new BatchRequestFactory(inlandBuilder, new CoastalPromptBuilder(),
-                bluebellBuilder, woodlandBuilder);
+        factory = new BatchRequestFactory(inlandBuilder, new CoastalPromptBuilder(), woodlandBuilder);
     }
 
     // ── Batch request shape ──
@@ -81,8 +76,7 @@ class ModelRequestShapeTest {
     @Test
     @DisplayName("sky batch request for Sonnet 5.5: id, effort low with the format kept, no thinking, 4096")
     void skyBatch_sonnet55() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
+        AtmosphericData data = TestAtmosphericData.builder().build();
 
         BatchCreateParams.Request.Params params = factory.buildForecastRequest(
                 "fc-1-2026-04-16-SUNRISE", EvaluationModel.SONNET_55, data,
@@ -99,25 +93,9 @@ class ModelRequestShapeTest {
     }
 
     @Test
-    @DisplayName("bluebell batch request for Sonnet 5.5 carries effort low and the bluebell format")
-    void bluebellBatch_sonnet55() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
-
-        BatchCreateParams.Request.Params params = factory.buildBluebellRequest(
-                "bb-1-2026-04-16-SUNRISE", EvaluationModel.SONNET_55, data, 4096).params();
-
-        OutputConfig config = params.outputConfig().orElseThrow();
-        assertThat(config.effort()).contains(OutputConfig.Effort.LOW);
-        assertThat(config.format()).isEqualTo(bluebellBuilder.buildOutputConfig().format());
-        assertThat(params.thinking()).isEmpty();
-    }
-
-    @Test
     @DisplayName("woodland batch request for Sonnet 5.5 carries effort low and the woodland format")
     void woodlandBatch_sonnet55() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
+        AtmosphericData data = TestAtmosphericData.builder().build();
 
         BatchCreateParams.Request.Params params = factory.buildWoodlandRequest(
                 "wd-1-2026-11-16-SUNRISE", EvaluationModel.SONNET_55, data, 4096).params();
@@ -131,8 +109,7 @@ class ModelRequestShapeTest {
     @Test
     @DisplayName("sky batch request for Haiku 5.5: effort low, thinking disabled, format kept, 512 tokens")
     void skyBatch_haiku55() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
+        AtmosphericData data = TestAtmosphericData.builder().build();
 
         BatchCreateParams.Request.Params params = factory.buildForecastRequest(
                 "fc-1-2026-04-16-SUNRISE", EvaluationModel.HAIKU_55, data,
@@ -149,21 +126,13 @@ class ModelRequestShapeTest {
     }
 
     @Test
-    @DisplayName("bluebell, woodland and primer batch requests for Haiku 5.5 disable thinking, keep format")
+    @DisplayName("woodland and primer batch requests for Haiku 5.5 disable thinking, keep format")
     void otherBatchLanes_haiku55() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
-
-        BatchCreateParams.Request.Params bluebell = factory.buildBluebellRequest(
-                "bb-1-2026-04-16-SUNRISE", EvaluationModel.HAIKU_55, data, 512).params();
+        AtmosphericData data = TestAtmosphericData.builder().build();
         BatchCreateParams.Request.Params woodland = factory.buildWoodlandRequest(
                 "wd-1-2026-11-16-SUNRISE", EvaluationModel.HAIKU_55, data, 512).params();
         BatchCreateParams.Request.Params primer = factory.buildCachePrimerRequest(
                 "primer-0", EvaluationModel.HAIKU_55, data, 512).params();
-
-        assertThat(bluebell.thinking().orElseThrow().isDisabled()).isTrue();
-        assertThat(bluebell.outputConfig().orElseThrow().format())
-                .isEqualTo(bluebellBuilder.buildOutputConfig().format());
         assertThat(woodland.thinking().orElseThrow().isDisabled()).isTrue();
         assertThat(woodland.outputConfig().orElseThrow().format())
                 .isEqualTo(woodlandBuilder.buildOutputConfig().format());
@@ -175,8 +144,7 @@ class ModelRequestShapeTest {
     @Test
     @DisplayName("cache primer request for Sonnet 5.5 carries the same output config as the real request")
     void primerBatch_matchesRealRequestOutputConfig() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
+        AtmosphericData data = TestAtmosphericData.builder().build();
 
         OutputConfig primer = factory.buildCachePrimerRequest(
                 "primer-0", EvaluationModel.SONNET_55, data, 4096).params().outputConfig().orElseThrow();
@@ -190,8 +158,7 @@ class ModelRequestShapeTest {
     @Test
     @DisplayName("every other model's batch request carries the prompt builder's output config untouched")
     void batch_otherModels_unchanged() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
+        AtmosphericData data = TestAtmosphericData.builder().build();
         for (EvaluationModel model : List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET,
                 EvaluationModel.SONNET_ET, EvaluationModel.OPUS, EvaluationModel.OPUS_ET)) {
             BatchCreateParams.Request.Params sky = factory.buildForecastRequest(
@@ -200,9 +167,6 @@ class ModelRequestShapeTest {
             assertThat(sky.outputConfig().orElseThrow().effort()).isEmpty();
             assertThat(sky.maxTokens()).isEqualTo((long) model.getMaxTokens());
             assertThat(sky.thinking()).isEmpty();
-
-            assertThat(factory.buildBluebellRequest("bb-1-2026-04-16-SUNRISE", model, data, 512)
-                    .params().outputConfig()).contains(bluebellBuilder.buildOutputConfig());
             assertThat(factory.buildWoodlandRequest("wd-1-2026-11-16-SUNRISE", model, data, 512)
                     .params().outputConfig()).contains(woodlandBuilder.buildOutputConfig());
         }
@@ -235,8 +199,7 @@ class ModelRequestShapeTest {
     void shapeTable_everyClaudeModel() {
         assertThat(SHAPES).containsOnlyKeys(Arrays.stream(EvaluationModel.values())
                 .filter(m -> m != EvaluationModel.WILDLIFE).toList());
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
+        AtmosphericData data = TestAtmosphericData.builder().build();
 
         SHAPES.forEach((model, shape) -> {
             BatchCreateParams.Request.Params params = factory.buildForecastRequest(
@@ -321,20 +284,17 @@ class ModelRequestShapeTest {
     @Test
     @DisplayName("every batch lane and the primer send Haiku 5.5 (thinking) effort medium, no thinking field")
     void batch_haiku55Thinking() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
+        AtmosphericData data = TestAtmosphericData.builder().build();
         EvaluationModel model = EvaluationModel.HAIKU_55_T;
 
         BatchCreateParams.Request.Params sky = factory.buildForecastRequest(
                 "fc-1-2026-04-16-SUNRISE", model, data, model.getMaxTokens()).params();
-        BatchCreateParams.Request.Params bluebell = factory.buildBluebellRequest(
-                "bb-1-2026-04-16-SUNRISE", model, data, 4096).params();
         BatchCreateParams.Request.Params woodland = factory.buildWoodlandRequest(
                 "wd-1-2026-11-16-SUNRISE", model, data, 4096).params();
         BatchCreateParams.Request.Params primer = factory.buildCachePrimerRequest(
                 "primer-0", model, data, model.getMaxTokens()).params();
 
-        for (BatchCreateParams.Request.Params params : List.of(sky, bluebell, woodland, primer)) {
+        for (BatchCreateParams.Request.Params params : List.of(sky, woodland, primer)) {
             assertThat(params.model().asString()).isEqualTo("claude-haiku-5-5");
             assertThat(params.maxTokens()).isEqualTo(4096L);
             assertThat(params.thinking()).isEmpty();
@@ -343,7 +303,6 @@ class ModelRequestShapeTest {
         assertThat(primer.outputConfig()).isEqualTo(sky.outputConfig());
         assertPrompt(sky, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
         assertPrompt(primer, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
-        assertPrompt(bluebell, bluebellBuilder.getSystemPrompt(), bluebellBuilder.buildUserMessage(data));
         assertPrompt(woodland, woodlandBuilder.getSystemPrompt(), woodlandBuilder.buildUserMessage(data));
     }
 
@@ -449,20 +408,17 @@ class ModelRequestShapeTest {
     @Test
     @DisplayName("every batch lane and the primer send Sonnet 5.6 effort low, no thinking field")
     void batch_sonnet56() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
+        AtmosphericData data = TestAtmosphericData.builder().build();
         EvaluationModel model = EvaluationModel.SONNET_56;
 
         BatchCreateParams.Request.Params sky = factory.buildForecastRequest(
                 "fc-1-2026-04-16-SUNRISE", model, data, model.getMaxTokens()).params();
-        BatchCreateParams.Request.Params bluebell = factory.buildBluebellRequest(
-                "bb-1-2026-04-16-SUNRISE", model, data, 4096).params();
         BatchCreateParams.Request.Params woodland = factory.buildWoodlandRequest(
                 "wd-1-2026-11-16-SUNRISE", model, data, 4096).params();
         BatchCreateParams.Request.Params primer = factory.buildCachePrimerRequest(
                 "primer-0", model, data, model.getMaxTokens()).params();
 
-        for (BatchCreateParams.Request.Params params : List.of(sky, bluebell, woodland, primer)) {
+        for (BatchCreateParams.Request.Params params : List.of(sky, woodland, primer)) {
             assertThat(params.model().asString()).isEqualTo("claude-sonnet-5-6");
             assertThat(params.maxTokens()).isEqualTo(4096L);
             assertThat(params.thinking()).isEmpty();
@@ -471,7 +427,6 @@ class ModelRequestShapeTest {
         assertThat(primer.outputConfig()).isEqualTo(sky.outputConfig());
         assertPrompt(sky, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
         assertPrompt(primer, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
-        assertPrompt(bluebell, bluebellBuilder.getSystemPrompt(), bluebellBuilder.buildUserMessage(data));
         assertPrompt(woodland, woodlandBuilder.getSystemPrompt(), woodlandBuilder.buildUserMessage(data));
     }
 
@@ -661,11 +616,5 @@ class ModelRequestShapeTest {
                                 .build())
                         .build())
                 .build();
-    }
-
-    private static BluebellConditionScore woodlandConditions() {
-        return new BluebellConditionScore(
-                7, true, true, true, false, false, true,
-                BluebellExposure.WOODLAND, "Bright still overcast under the canopy.");
     }
 }

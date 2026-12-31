@@ -578,29 +578,6 @@ describe('WindowFirstShell — the strip it hosts', () => {
     });
   });
 
-  it('lifts the seasonal features too, so the Map tab\'s Bluebell chip reflects the briefing', () => {
-    // The sibling lift nine lines up. Pinned here because the prop is optional and
-    // optional-called, so deleting it from App would drop the chip with the whole suite still
-    // green.
-    const onSeasonalFeaturesChange = vi.fn();
-    const briefing = briefingWith('2026-08-04T12:00:00');
-    renderWithBriefing(
-      { ...briefing, briefing: { generatedAt: '2026-08-04T12:00:00', seasonalFeatures: ['BLUEBELL'] } },
-      { onSeasonalFeaturesChange },
-    );
-
-    expect(onSeasonalFeaturesChange).toHaveBeenCalledWith(['BLUEBELL']);
-  });
-
-  it('lifts an empty list when the briefing names no season, rather than nothing at all', () => {
-    // The negative half, and it is not cosmetic: never calling would leave a stale value from an
-    // earlier briefing standing, which is the exact staleness this lift exists to remove.
-    const onSeasonalFeaturesChange = vi.fn();
-    renderWithBriefing(briefingWith('2026-08-04T12:00:00'), { onSeasonalFeaturesChange });
-
-    expect(onSeasonalFeaturesChange).toHaveBeenCalledWith([]);
-  });
-
   describe('the reach lens bar', () => {
     it('sits between the masthead and the pane, where the design puts it', () => {
       renderWithBriefing(briefingWith('2026-08-04T12:00:00'));

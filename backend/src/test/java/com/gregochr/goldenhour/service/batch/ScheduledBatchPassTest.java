@@ -1,7 +1,6 @@
 package com.gregochr.goldenhour.service.batch;
 
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.DispositionCategory;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastStability;
@@ -10,7 +9,6 @@ import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.CandidateDisposition;
 import com.gregochr.goldenhour.model.CloudPointCache;
@@ -21,7 +19,6 @@ import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.service.TideExtremeSnapshot;
 import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.model.ForecastPreEvalResult;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.TideSnapshot;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.service.EvaluationViewService;
@@ -30,18 +27,21 @@ import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.evaluation.CacheKeyFactory;
 import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -59,8 +59,6 @@ class ScheduledBatchPassTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 6, 1);
     private static final LocalDate FAR = TODAY.plusDays(3);
     private static final LocalDateTime EVENT = LocalDateTime.of(2026, 6, 1, 4, 45);
-    private static final SeasonalWindow SEASON =
-            new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL");
     private static final EvaluationModel NEAR = EvaluationModel.SONNET;
     private static final EvaluationModel FAR_MODEL = EvaluationModel.HAIKU;
 
@@ -121,14 +119,6 @@ class ScheduledBatchPassTest {
                 .targetType(TargetType.SUNRISE).tide(tide).build();
     }
 
-    private static AtmosphericData bluebellScored(LocationEntity loc, BluebellExposure exposure) {
-        return TestAtmosphericData.builder().locationName(loc.getName()).solarEventTime(EVENT)
-                .targetType(TargetType.SUNRISE)
-                .bluebellConditionScore(new BluebellConditionScore(
-                        7, true, true, true, false, false, true, exposure, "ok"))
-                .build();
-    }
-
     private static ForecastCandidate candidate(LocationEntity loc, LocalDate date) {
         return new ForecastCandidate(loc, date, TargetType.SUNRISE);
     }
@@ -136,7 +126,7 @@ class ScheduledBatchPassTest {
     private ScheduledBatchPass pass(List<ForecastCandidate> candidates, CandidateCollectionStrategy strategy,
             EligibilityPolicy policy, int forceEvalCap) {
         ScheduledPassDeps deps = new ScheduledPassDeps(triage, forecastService, gridCells, selector,
-                forceEvalCap, clock, SEASON, locationService, viewService);
+                forceEvalCap, clock, locationService, viewService);
         PassContext context = new PassContext(NEAR, FAR_MODEL, strategy, policy, false);
         when(gridCells.classifyGridCellsAndPublishSnapshot(eq(candidates), eq(WEATHER), eq(false)))
                 .thenReturn(CELLS);
@@ -344,39 +334,45 @@ class ScheduledBatchPassTest {
         assertThat(result.totalSize()).isEqualTo(1);
     }
 
-    @Test
-    void place_aWoodlandBluebellSiteInSeasonGoesToTheBluebellBucketAlone() {
-        LocationEntity loc = location(1L, "Bluebell Wood",
-                Set.of(LocationType.WOODLAND, LocationType.BLUEBELL));
-        loc.setBluebellExposure(BluebellExposure.WOODLAND);
-        LocalDate date = LocalDate.of(2026, 5, 1);
+    /**
+     * The five places of the bluebell retirement, inside the old 18 April to 18 May season and outside it:
+     * each makes exactly one task, in the lane its other types give it.
+     */
+    @ParameterizedTest(name = "{0} on {2} -> {3} in {4}")
+    @CsvSource({
+        "wood,        WOODLAND BLUEBELL,           2026-05-01, WOODLAND, woodland",
+        "wood,        WOODLAND BLUEBELL,           2026-08-01, WOODLAND, woodland",
+        "mixed wood,  WOODLAND LANDSCAPE BLUEBELL, 2026-05-01, SKY,      inland",
+        "mixed wood,  WOODLAND LANDSCAPE BLUEBELL, 2026-08-01, SKY,      inland",
+        "hillside,    LANDSCAPE BLUEBELL,          2026-05-01, SKY,      inland",
+        "hillside,    LANDSCAPE BLUEBELL,          2026-08-01, SKY,      inland",
+        "coast,       SEASCAPE,                    2026-05-01, SKY,      coastal",
+        "coast,       SEASCAPE,                    2026-08-01, SKY,      coastal",
+        "inland,      LANDSCAPE,                   2026-05-01, SKY,      inland",
+        "inland,      LANDSCAPE,                   2026-08-01, SKY,      inland"
+    })
+    void place_everyPlaceTakesItsLaneInAndOutOfTheOldBluebellSeason(String name, String types, LocalDate date,
+            EvaluationTask.Forecast.PromptKind kind, String bucket) {
+        Set<LocationType> set = Arrays.stream(types.trim().split(" "))
+                .map(LocationType::valueOf)
+                .collect(Collectors.toSet());
+        LocationEntity loc = location(1L, name, set);
         ForecastCandidate c = candidate(loc, date);
-        triageReturns(c, preEval(loc, date, bluebellScored(loc, BluebellExposure.WOODLAND), false));
+        triageReturns(c, preEval(loc, date, "coastal".equals(bucket) ? coastal(loc) : sky(loc), false));
         ScheduledBatchPass pass = pass(List.of(c), NightlyCandidateCollectionStrategy.INSTANCE,
                 (days, type, stability, near, far) -> EligibilityDecision.include(near), 0);
 
         pass.place(c);
         ScheduledBatchTasks result = pass.finish(null);
 
-        assertThat(result.bluebell()).hasSize(1);
-        assertThat(result.nearInland()).isEmpty();
-    }
-
-    @Test
-    void place_anOpenFellBluebellSiteInSeasonGetsASkyTaskAndAPairedBluebellTask() {
-        LocationEntity loc = location(1L, "Fell", Set.of(LocationType.LANDSCAPE, LocationType.BLUEBELL));
-        loc.setBluebellExposure(BluebellExposure.OPEN_FELL);
-        LocalDate date = LocalDate.of(2026, 5, 1);
-        ForecastCandidate c = candidate(loc, date);
-        triageReturns(c, preEval(loc, date, bluebellScored(loc, BluebellExposure.OPEN_FELL), false));
-        ScheduledBatchPass pass = pass(List.of(c), NightlyCandidateCollectionStrategy.INSTANCE,
-                (days, type, stability, near, far) -> EligibilityDecision.include(near), 0);
-
-        pass.place(c);
-        ScheduledBatchTasks result = pass.finish(null);
-
-        assertThat(result.nearInland()).hasSize(1);
-        assertThat(result.bluebell()).hasSize(1);
+        List<EvaluationTask.Forecast> expected = switch (bucket) {
+            case "woodland" -> result.woodland();
+            case "coastal" -> date.isAfter(TODAY.plusDays(3)) ? result.farCoastal() : result.nearCoastal();
+            default -> date.isAfter(TODAY.plusDays(3)) ? result.farInland() : result.nearInland();
+        };
+        assertThat(expected).singleElement()
+                .satisfies(task -> assertThat(task.promptKind()).isEqualTo(kind));
+        assertThat(result.totalSize()).isEqualTo(1);
     }
 
     @Test

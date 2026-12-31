@@ -134,7 +134,7 @@ class InversionHotTopicStrategyTest {
         }
         SlotSignals.Scores scores = echoScore == null
                 ? SlotSignals.Scores.EMPTY
-                : new SlotSignals.Scores(echoScore, "STRONG", null, null);
+                : new SlotSignals.Scores(echoScore, "STRONG");
         SlotSignals.Readings readings = new SlotSignals.Readings(
                 null, null, null, null, null, null, null, null, null, null, null,
                 readingScore, scored);

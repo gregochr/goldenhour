@@ -2,8 +2,6 @@ package com.gregochr.goldenhour.service.evaluation;
 
 import com.gregochr.goldenhour.BrathayValleyMistFixture;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.SeasonalWindow;
-import com.gregochr.goldenhour.service.BluebellConditionService;
 import com.gregochr.goldenhour.service.ForecastDataAugmentor;
 import com.gregochr.goldenhour.service.OpenMeteoService;
 import com.gregochr.goldenhour.service.SolarService;
@@ -18,7 +16,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.time.MonthDay;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,9 +48,7 @@ class PromptBuilderMistInversionIsolationTest {
     void setUp() {
         augmentor = new ForecastDataAugmentor(mock(OpenMeteoService.class), mock(SolarService.class),
                 mock(TideService.class), mock(TideFactDeriver.class),
-                mock(WeatherAugmentedTideService.class), mock(SurgeCalibrationLogger.class),
-                mock(BluebellConditionService.class),
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));
+                mock(WeatherAugmentedTideService.class), mock(SurgeCalibrationLogger.class));
     }
 
     /** The user message for the eligible, mist-prone fixture site with the given inversion inputs. */

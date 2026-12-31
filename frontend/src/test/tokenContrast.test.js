@@ -71,7 +71,7 @@ describe('the light theme\'s text roles clear 4.5:1 on bg, surface and chip', ()
   it.each(['topic-aurora', 'topic-air', 'topic-night-sky', 'nudge', 'nudge-2', 'away', 'away-2', 'dawn', 'home',
     'close-to-home', 'close-to-home-light', 'outside-ink',
     'picks-label', 'skyeval-version', 'snow', 'tide-pale', 'astro-bright', 'badge-rare', 'badge-nlc', 'badge-snow',
-    'badge-eclipse', 'eclipse-ink', 'tone-amber', 'tone-violet', 'tone-violet-deep', 'tone-blue', 'tone-indigo',
+    'badge-eclipse', 'eclipse-ink', 'tone-amber', 'tone-violet', 'tone-violet-deep', 'tone-blue',
     'aurora-bright', 'aurora-strong-bright', 'test-sky', 'test-ask', 'test-smoke', 'tide-light', 'topic-marker', 'star'])('%s', (name) => {
     for (const surface of SURFACES) {
       expect(contrast(token(name, 'light'), token(surface, 'light')), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);

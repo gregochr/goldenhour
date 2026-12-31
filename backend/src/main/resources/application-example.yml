@@ -461,8 +461,8 @@ photocast:
   season:
     bluebell:
       start: "04-18"               # bluebell season first active day (MM-dd, inclusive).
-                                   # Gates the dedicated bluebell prompt, hot topic, and DTO
-                                   # surfacing. Tunable without a redeploy to track an early or
+                                   # Gates the bluebell season features (seasonal filter chip and
+                                   # wood candidacy). Tunable without a redeploy to track an early or
                                    # late spring.
       end: "05-18"                 # bluebell season last active day (MM-dd, inclusive)
 

@@ -47,7 +47,7 @@ public enum ForecastType {
     /** Deterministic tide-alignment score from TideVisitor — no Claude call. */
     TIDAL(4L, "Tidal Forecast", 5),
 
-    /** Bluebell conditions score — own prompt from Pass 3, seasonal. */
+    /** Retired bluebell conditions score: nothing writes it; kept so stored rows still load. */
     BLUEBELL(5L, "Bluebell Forecast", 5),
 
     /**
@@ -60,7 +60,7 @@ public enum ForecastType {
     /**
      * Woodland conditions score — own prompt, year-round, for locations under canopy.
      *
-     * <p>A combiner peer like {@link #SKY} and {@link #BLUEBELL}, and for a woodland-only
+     * <p>A combiner peer like {@link #SKY}, and for a woodland-only
      * location it is usually the <em>only</em> peer present: such a site produces no sky score
      * by design, because {@code LocationEntity.hasColourTypes()} excludes WOODLAND from the
      * sky-prompt gate. The combined rating is then simply the woodland rating.

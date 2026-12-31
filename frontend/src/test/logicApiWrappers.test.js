@@ -67,10 +67,10 @@ describe('hotTopicSimulationApi', () => {
   });
 
   it('toggles one type through its own path', async () => {
-    apiClient.post.mockResolvedValue({ data: { enabled: true, types: [{ type: 'BLUEBELL', active: true }] } });
-    const state = await toggleTopicType('BLUEBELL');
-    expect(state.types[0]).toEqual({ type: 'BLUEBELL', active: true });
-    expect(apiClient.post).toHaveBeenCalledWith('/api/admin/hot-topics/simulation/type/BLUEBELL/toggle');
+    apiClient.post.mockResolvedValue({ data: { enabled: true, types: [{ type: 'SPRING_TIDE', active: true }] } });
+    const state = await toggleTopicType('SPRING_TIDE');
+    expect(state.types[0]).toEqual({ type: 'SPRING_TIDE', active: true });
+    expect(apiClient.post).toHaveBeenCalledWith('/api/admin/hot-topics/simulation/type/SPRING_TIDE/toggle');
   });
 });
 

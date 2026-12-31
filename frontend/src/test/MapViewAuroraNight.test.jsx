@@ -596,7 +596,7 @@ describe('the count of date choices, from App’s date domain through the map pa
     const dateDomain = useMapDateDomain({ locations: ROSTER, rewind: null, role: 'ADMIN', streamsReady: false });
     domainRef.current = dateDomain;
     return buildMapPane({
-      dateDomain, handoffs: {}, forecasts: {}, reader: {}, briefingScores: new Map(), seasonalFeatures: [],
+      dateDomain, handoffs: {}, forecasts: {}, reader: {}, briefingScores: new Map(),
       onOpenSettings: () => {},
     });
   }

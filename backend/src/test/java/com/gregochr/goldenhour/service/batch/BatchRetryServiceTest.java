@@ -943,7 +943,7 @@ class BatchRetryServiceTest {
         givenFailedCustomIds(
                 CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 555L),
                 CustomIdFactory.forWoodland(51L, DATE, TargetType.SUNRISE),
-                CustomIdFactory.forBluebell(60L, DATE, TargetType.SUNRISE));
+                "bb-60-" + DATE + "-SUNRISE");
         givenFarTermFetch(coast, false);
         givenFarTermFetch(wood, false);
         when(forecastService.persistPendingEvaluation(any())).thenReturn(999L);

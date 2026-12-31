@@ -162,7 +162,7 @@ public class BatchCachePrimer {
      * {@code wait-seconds}) for the primers to end. Never throws.
      *
      * @param skyBuckets the cycle's SKY buckets (near/far, inland/coastal), empty or null ones
-     *                   included; woodland and bluebell buckets must not be passed
+     *                   included; woodland buckets must not be passed
      * @return the warmed prefixes and per-prefix outcomes; empty when disabled or nothing to prime
      */
     public PrimeResult prime(List<List<EvaluationTask.Forecast>> skyBuckets) {

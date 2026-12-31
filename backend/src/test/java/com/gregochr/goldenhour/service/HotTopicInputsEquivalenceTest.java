@@ -13,7 +13,6 @@ import com.gregochr.goldenhour.model.CurrentNight;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.LunarEclipseSight;
 import com.gregochr.goldenhour.model.MeteorClarity;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.repository.ForecastScoreRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.SlotAtmosphereRepository;
@@ -33,7 +32,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -75,7 +73,6 @@ class HotTopicInputsEquivalenceTest {
     private static final String READ_ROSTER_ENABLED = "findAllByEnabledTrueOrderByNameAsc";
     private static final String READ_ROSTER_COASTAL = "findCoastalLocations";
     private static final String READ_ROSTER_DARK_SKY = "findByBortleClassIsNotNullAndEnabledTrue";
-    private static final String READ_ROSTER_BLUEBELL = "findBluebellLocations";
 
     /** One fixture world: the repositories and the strategies built over them. */
     private static final class World {
@@ -98,9 +95,8 @@ class HotTopicInputsEquivalenceTest {
             when(locations.findCoastalLocations()).thenReturn(List.of(coast));
             when(locations.findAllByEnabledTrueOrderByNameAsc()).thenReturn(List.of(coast, fell, wood));
             when(locations.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(List.of(fell));
-            when(locations.findBluebellLocations()).thenReturn(List.of(wood));
 
-            for (ForecastType type : List.of(ForecastType.INVERSION, ForecastType.BLUEBELL, ForecastType.MIST)) {
+            for (ForecastType type : List.of(ForecastType.INVERSION, ForecastType.MIST)) {
                 when(scores.findComponentsByType(type.getId(), from, to)).thenReturn(List.of());
             }
             List<SlotAtmosphereEntity> rows = new ArrayList<>();
@@ -155,8 +151,6 @@ class HotTopicInputsEquivalenceTest {
             when(meteorClarity.getCached()).thenReturn(MeteorClarity.EMPTY);
 
             strategies = List.of(
-                    new BluebellHotTopicStrategy(reader,
-                            new SeasonalWindow(MonthDay.of(1, 1), MonthDay.of(12, 31), "test"), freshness),
                     new StormSurgeHotTopicStrategy(reader, surgeFacts),
                     new MistHotTopicStrategy(reader, freshness),
                     new FrostMistHotTopicStrategy(reader, freshness),
@@ -227,7 +221,7 @@ class HotTopicInputsEquivalenceTest {
 
         /** Each of the four slot queries ran exactly once, with this exact id (where typed) and range. */
         void verifySlotReadsOnce(LocalDate from, LocalDate to) {
-            for (ForecastType type : List.of(ForecastType.INVERSION, ForecastType.BLUEBELL, ForecastType.MIST)) {
+            for (ForecastType type : List.of(ForecastType.INVERSION, ForecastType.MIST)) {
                 Mockito.verify(scores, Mockito.times(1)).findComponentsByType(type.getId(), from, to);
             }
             Mockito.verify(atmosphere, Mockito.times(1)).findInDateRange(from, to);
@@ -236,7 +230,7 @@ class HotTopicInputsEquivalenceTest {
 
         int rosterStatements() {
             return calls(locations, READ_ROSTER_ENABLED) + calls(locations, READ_ROSTER_COASTAL)
-                    + calls(locations, READ_ROSTER_DARK_SKY) + calls(locations, READ_ROSTER_BLUEBELL);
+                    + calls(locations, READ_ROSTER_DARK_SKY);
         }
     }
 
@@ -287,12 +281,11 @@ class HotTopicInputsEquivalenceTest {
                 .contains("ECLIPSE", "AURORA", "INVERSION", "DUST", "STORM_SURGE", "SNOW_FRESH", "SNOW_TOPS");
         assertThat(newWorld.calls(newWorld.snowRepository, "findByEvaluationDateBetween")).isEqualTo(1);
         assertThat(oldWorld.slotStatements()).isGreaterThan(newWorld.slotStatements());
-        assertThat(newWorld.slotStatements()).isEqualTo(4);
+        assertThat(newWorld.slotStatements()).isEqualTo(3);
         newWorld.verifySlotReadsOnce(AUGUST_FROM, AUGUST_TO);
         assertThat(newWorld.calls(newWorld.locations, READ_ROSTER_ENABLED)).isEqualTo(1);
         assertThat(newWorld.calls(newWorld.locations, READ_ROSTER_COASTAL)).isLessThanOrEqualTo(1);
         assertThat(newWorld.calls(newWorld.locations, READ_ROSTER_DARK_SKY)).isEqualTo(1);
-        assertThat(newWorld.calls(newWorld.locations, READ_ROSTER_BLUEBELL)).isEqualTo(1);
         assertThat(newWorld.rosterStatements()).isLessThan(oldWorld.rosterStatements());
     }
 
@@ -310,13 +303,13 @@ class HotTopicInputsEquivalenceTest {
 
         assertThat(after).isNotEmpty().isEqualTo(before);
         assertThat(after).extracting(HotTopic::type).contains("EQUINOX");
-        assertThat(newWorld.slotStatements()).isEqualTo(4);
+        assertThat(newWorld.slotStatements()).isEqualTo(3);
         newWorld.verifySlotReadsOnce(EQUINOX_FROM, EQUINOX_TO);
         assertThat(newWorld.rosterStatements()).isLessThanOrEqualTo(4);
     }
 
     @Test
-    @DisplayName("simulation branch — output is identical and the enricher's four rosters are read once each")
+    @DisplayName("simulation branch — output is identical and the enricher's three rosters are read once each")
     void simulationBranch_identicalAndRostersReadOnce() {
         World oldWorld = new World(AUGUST_FROM, AUGUST_TO);
         oldWorld.simulation.setEnabled(true);
@@ -332,7 +325,7 @@ class HotTopicInputsEquivalenceTest {
 
         assertThat(after).isNotEmpty().isEqualTo(before);
         assertThat(newWorld.slotStatements()).isZero();
-        assertThat(newWorld.rosterStatements()).isEqualTo(4);
+        assertThat(newWorld.rosterStatements()).isEqualTo(3);
         assertThat(newWorld.calls(newWorld.locations, READ_ROSTER_ENABLED)).isEqualTo(1);
     }
 

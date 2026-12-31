@@ -388,7 +388,7 @@ public class ForecastController {
     /**
      * Returns the full forecast evaluation for one persisted row, fetched lazily when a map popup
      * opens. This carries the heavy popup-only fields (the Claude {@code summary}, atmospherics,
-     * directional cloud, tide/surge/inversion detail, bluebell, golden/blue-hour windows) that the
+     * directional cloud, tide/surge/inversion detail, golden/blue-hour windows) that the
      * slim {@link #getForecasts} list omits.
      *
      * <p>Shaped for the role identically to the list: LITE users get null potentials, summary and
@@ -397,7 +397,7 @@ public class ForecastController {
      *
      * <p>With {@code photocast.sub-regions.enforce} on, an id whose location is outside a non-Pro reader's
      * sub-region picks is served the gated evaluation, never the full one (ids are enumerable): no star, no
-     * potentials, no summary or headline, no bluebell score or summary, no stand-down reason, and
+     * potentials, no summary or headline, no stand-down reason, and
      * {@code gated: true}; the weather and tide facts stay. The response is sent {@code no-store}.
      *
      * @param id   the forecast_evaluation id (only persisted rich rows have one; sparse cached-only

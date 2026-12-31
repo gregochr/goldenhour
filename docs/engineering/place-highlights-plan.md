@@ -1,6 +1,7 @@
 # Seasons and highlights: what a place offers, and when — build plan
 
-Owner request, 2026-12-31. Status: **second design, approved by the owner (2026-12-31), S0 to S4.** The first design (in this file's
+Owner request, 2026-12-31. Status: **second design, approved by the owner (2026-12-31), S0 to S4.** S1: the owner decided on 31 December 2026 to retire
+the bluebell rating although its comparison did not meet the bar (§6). The first design (in this file's
 history, #2851) was rejected the same day by three separate architecture reviews (§2). This one was then
 reviewed again, and its eleven findings are folded in. Every place and line below is invented.
 
@@ -148,8 +149,14 @@ good evening for five weeks. **What they gain:** bluebells on the card and in Fu
 **The check.** Last spring's mornings cannot be rebuilt: ratings from then were not kept with their weather, and the archive does not supply all the inputs. So about 40
 invented mornings (misty, still, windy, bright, wet) go through both prompts. A small paid run, on the owner's yes.
 - **Bar:** the two agree on whether a morning reaches 4, and are within one star, in at least 95%. The owner reads every other case.
-- **If it fails:** keep the lane this spring on its old wiring, with a test that its places and dates match the season list, and decide in June. S2 then keeps the type.
-- **Not merged by 1 April:** the same. Never change it in the opening weeks.
+- **Result (31 December 2026):** 40 invented mornings, Haiku 5.5 (thinking), one call per prompt. The two ratings were within one
+  star in 39 of 40, but on the same side of 4 in only 28 of 40 (70%), so **the 95% bar was not met**. The owner read the cases
+  and chose to retire the lane anyway.
+- **The 12 split cases:** the woodland rating read better for fog at 50 m, still bright overcast (3) and steady light rain; the
+  bluebell rating read better for the 2 breezy bright overcast cases; 5 low-sun cases were a judgement call.
+- **Known weakness kept:** the woodland rating does not mark down a breeze for flowers.
+- **Production, 31 December 2026:** 0 saved `BLUEBELL` `forecast_score` rows, 0 `BLUEBELL_GLOSS` runs, and all 29 bluebell places
+  also carry `WOODLAND` or `LANDSCAPE`. So `ForecastType.BLUEBELL` and the run type can go entirely in the final clean-up.
 
 ## 7. Seeded seasons
 

@@ -39,7 +39,6 @@ const TOPIC_META = {
   // Snow still to fall (snow-possible-plan).
   SNOW_POSSIBLE: { name: 'Snow possible' },
   CLEARANCE: { name: 'Clearance' },
-  BLUEBELL: { name: 'Bluebells' },
   AURORA: { name: 'Aurora' },
   NLC: { name: 'NLC' },
   METEOR: { name: 'Meteors' },

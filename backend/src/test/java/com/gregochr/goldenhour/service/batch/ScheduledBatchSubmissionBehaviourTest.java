@@ -94,7 +94,7 @@ class ScheduledBatchSubmissionBehaviourTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-04-14T12:00:00Z"), ZoneOffset.UTC);
     private static final String FORCED = "Force-evaluated best-bet headline candidate";
     private static final List<String> LABELS = List.of("near-term inland", "near-term coastal",
-            "far-term inland", "far-term coastal", "bluebell", "woodland");
+            "far-term inland", "far-term coastal", "woodland");
     private static final String ORPHAN_NOTE = " batch not submitted: an earlier bucket's batch was orphaned";
 
     @Mock
@@ -196,12 +196,12 @@ class ScheduledBatchSubmissionBehaviourTest {
 
     private static ScheduledBatchTasks tasksOf(List<List<EvaluationTask.Forecast>> buckets,
             List<CandidateDisposition> dispositions, WeatherPrefetchReport report) {
-        return new ScheduledBatchTasks(buckets.get(0), buckets.get(1), buckets.get(2), buckets.get(3),
-                buckets.get(4), buckets.get(5), dispositions, report);
+        return new ScheduledBatchTasks(buckets.get(0), buckets.get(1), buckets.get(2), buckets.get(3), buckets.get(4),
+                dispositions, report);
     }
 
     private static List<List<EvaluationTask.Forecast>> oneTaskPerBucket() {
-        return IntStream.range(0, 6).mapToObj(i -> List.of(task(100 + i))).toList();
+        return IntStream.range(0, 5).mapToObj(i -> List.of(task(100 + i))).toList();
     }
 
     private void collects(ScheduledBatchTasks tasks) {
@@ -247,7 +247,7 @@ class ScheduledBatchSubmissionBehaviourTest {
     // ── which buckets fail ───────────────────────────────────────────────────
 
     static Stream<Arguments> everyFailureMix() {
-        return IntStream.range(0, 64).boxed()
+        return IntStream.range(0, 32).boxed()
                 .flatMap(mask -> Stream.of(Arguments.of(mask, false), Arguments.of(mask, true)));
     }
 
@@ -256,13 +256,13 @@ class ScheduledBatchSubmissionBehaviourTest {
     @DisplayName("every mix of failing buckets stores, submits and reports exactly its own outcome")
     void everyFailureMixIsRecorded(int mask, boolean byException) {
         List<List<EvaluationTask.Forecast>> buckets = oneTaskPerBucket();
-        List<CandidateDisposition> collected = IntStream.range(0, 6)
+        List<CandidateDisposition> collected = IntStream.range(0, 5)
                 .mapToObj(i -> evaluated(100 + i)).toList();
         collects(tasksOf(buckets, collected, WeatherPrefetchReport.none()));
         List<CandidateDisposition> stored = new ArrayList<>();
         List<BatchSubmissionSummary.FailedBucket> lost = new ArrayList<>();
         Long firstRunId = null;
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 5; i++) {
             boolean fails = (mask & 1 << i) != 0;
             if (fails && byException) {
                 bucketThrows(buckets.get(i), new IllegalStateException("build " + i));
@@ -278,14 +278,14 @@ class ScheduledBatchSubmissionBehaviourTest {
             }
         }
         if (firstRunId == null) {
-            when(jobRunService.startDispositionAnchorRun(6)).thenReturn(900L);
+            when(jobRunService.startDispositionAnchorRun(5)).thenReturn(900L);
             firstRunId = 900L;
         }
 
         ForecastBatchSubmissionOutcome outcome = submit();
 
         assertThat(outcome.submitted()).isTrue();
-        assertThat(outcome.summary()).isEqualTo(new BatchSubmissionSummary(6, 6 - lost.size(), lost));
+        assertThat(outcome.summary()).isEqualTo(new BatchSubmissionSummary(5, 5 - lost.size(), lost));
         InOrder order = inOrder(evaluationService, dispositionService);
         for (List<EvaluationTask.Forecast> bucket : buckets) {
             order.verify(evaluationService).submit(bucket, BatchTriggerSource.SCHEDULED, RUN_ID);
@@ -309,7 +309,7 @@ class ScheduledBatchSubmissionBehaviourTest {
                 "WARN [BATCH DIAG] Submitted 1 near-term inland requests (batchId=batch-0) — by date: "
                         + "[T+0=1] | by event: [SUNRISE=1] | by region: [North East=1]",
                 "INFO [DISPOSITION] Persisting 1 dispositions for cycle jobRunId=500 (batch job_run)",
-                "INFO Forecast batch split: near-term 1 (1i + 0c), far-term 0 (0i + 0c), bluebell 0, "
+                "INFO Forecast batch split: near-term 1 (1i + 0c), far-term 0 (0i + 0c), "
                         + "woodland 0, total 1 requests, submitted 1/1 buckets, pipelineRunId=7");
         assertThat(appender.list).extracting(ILoggingEvent::getLoggerName)
                 .containsOnly(ScheduledBatchEvaluationService.class.getName());
@@ -325,14 +325,12 @@ class ScheduledBatchSubmissionBehaviourTest {
                 task(4, TODAY.plusDays(2), TargetType.SUNRISE),
                 task(5, TODAY.plusDays(10), TargetType.SUNRISE),
                 task(6, TODAY.minusDays(1), TargetType.SUNRISE));
-        List<EvaluationTask.Forecast> bluebell = List.of(task(7), task(8));
         List<EvaluationTask.Forecast> woodland = List.of(new EvaluationTask.Forecast(location(9, null), TODAY,
                 TargetType.SUNRISE, EvaluationModel.HAIKU, task(9).data()));
-        collects(tasksOf(List.of(nearInland, List.of(), List.of(), farCoastal, bluebell, woodland),
+        collects(tasksOf(List.of(nearInland, List.of(), List.of(), farCoastal, woodland),
                 List.of(), WeatherPrefetchReport.none()));
         bucketAnswers(nearInland, accepted(0));
         bucketThrows(farCoastal, new IllegalStateException("no"));
-        bucketAnswers(bluebell, accepted(4));
         bucketAnswers(woodland, EvaluationHandle.empty());
 
         submit();
@@ -346,13 +344,11 @@ class ScheduledBatchSubmissionBehaviourTest {
                         + "failed and continuing with the rest of the cycle: no",
                 "ERROR [BATCH DIAG] NOT submitted 3 far-term coastal requests (submission failed) — by date: "
                         + "[T+-1=1, T+10=1, T+2=1] | by event: [SUNRISE=3] | by region: [North East=3]",
-                "WARN [BATCH DIAG] Submitted 2 bluebell requests (batchId=batch-4) — by date: [T+0=2] "
-                        + "| by event: [SUNRISE=2] | by region: [North East=2]",
                 "ERROR [BATCH DIAG] NOT submitted 1 woodland requests (submission failed) — by date: "
                         + "[T+0=1] | by event: [SUNRISE=1] | by region: [Place 9=1]",
                 "INFO [DISPOSITION] No candidates considered this cycle — nothing to persist",
-                "INFO Forecast batch split: near-term 3 (3i + 0c), far-term 3 (0i + 3c), bluebell 2, "
-                        + "woodland 1, total 9 requests, submitted 2/4 buckets, pipelineRunId=7");
+                "INFO Forecast batch split: near-term 3 (3i + 0c), far-term 3 (0i + 3c), "
+                        + "woodland 1, total 7 requests, submitted 1/3 buckets, pipelineRunId=7");
     }
 
     @Test
@@ -383,45 +379,45 @@ class ScheduledBatchSubmissionBehaviourTest {
         verifyNoInteractions(evaluationService, dispositionService, jobRunService);
     }
 
-    // ── the sky + bluebell pairing ───────────────────────────────────────────
+    // ── the sky + woodland pairing ───────────────────────────────────────────
 
-    @ParameterizedTest(name = "sky {0}, bluebell {1}, {2} [{3}]")
+    @ParameterizedTest(name = "sky {0}, woodland {1}, {2} [{3}]")
     @CsvSource(delimiter = '|', nullValues = "null", value = {
         "false|true|EVALUATED|null|near-term inland batch submission failed for part of this candidate's "
                 + "pairing — the rest was evaluated normally",
-        "true|false|EVALUATED|'   '|bluebell batch submission failed for part of this candidate's pairing — "
+        "true|false|EVALUATED|'   '|woodland batch submission failed for part of this candidate's pairing — "
                 + "the rest was evaluated normally",
         "false|true|FORCE_EVALUATED|Force-evaluated best-bet headline candidate|Force-evaluated best-bet "
                 + "headline candidate; near-term inland batch submission failed for part of this "
                 + "candidate's pairing — the rest was evaluated normally",
     })
     @DisplayName("a pairing with one failed side keeps its category and appends the note")
-    void partialPairing(boolean skyOk, boolean bluebellOk, DispositionCategory category, String detail,
+    void partialPairing(boolean skyOk, boolean woodlandOk, DispositionCategory category, String detail,
             String expected) {
-        pairing(skyOk, bluebellOk, disposition(1, category, detail),
+        pairing(skyOk, woodlandOk, disposition(1, category, detail),
                 disposition(1, category, expected));
     }
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', nullValues = "null", value = {
-        "EVALUATED|near-term inland+bluebell batch submission failed",
-        "FORCE_EVALUATED|near-term inland+bluebell batch submission failed (forced)",
+        "EVALUATED|near-term inland+woodland batch submission failed",
+        "FORCE_EVALUATED|near-term inland+woodland batch submission failed (forced)",
     })
     @DisplayName("a pairing with both sides failed is SUBMISSION_FAILED, naming both buckets")
     void bothSidesFail(DispositionCategory category, String expected) {
         pairing(false, false, disposition(1, category, "x"), failed(1, expected));
     }
 
-    private void pairing(boolean skyOk, boolean bluebellOk, CandidateDisposition collected,
+    private void pairing(boolean skyOk, boolean woodlandOk, CandidateDisposition collected,
             CandidateDisposition stored) {
         List<EvaluationTask.Forecast> sky = List.of(task(1));
-        List<EvaluationTask.Forecast> bluebell = List.of(task(1), task(2));
-        collects(tasksOf(List.of(sky, List.of(), List.of(), List.of(), bluebell, List.of()),
+        List<EvaluationTask.Forecast> woodland = List.of(task(1), task(2));
+        collects(tasksOf(List.of(sky, List.of(), List.of(), List.of(), woodland),
                 List.of(collected), WeatherPrefetchReport.none()));
         bucketAnswers(sky, skyOk ? accepted(0) : EvaluationHandle.empty());
-        bucketAnswers(bluebell, bluebellOk ? accepted(4) : EvaluationHandle.empty());
+        bucketAnswers(woodland, woodlandOk ? accepted(4) : EvaluationHandle.empty());
         Long runId = skyOk ? 500L : 504L;
-        if (!skyOk && !bluebellOk) {
+        if (!skyOk && !woodlandOk) {
             runId = 900L;
             when(jobRunService.startDispositionAnchorRun(1)).thenReturn(runId);
         }
@@ -484,7 +480,7 @@ class ScheduledBatchSubmissionBehaviourTest {
     }
 
     @Test
-    @DisplayName("warmed prefixes reach all four sky buckets and neither canopy bucket")
+    @DisplayName("warmed prefixes reach all four sky buckets and not the canopy bucket")
     void warmedPrefixesPerBucket() {
         List<List<EvaluationTask.Forecast>> buckets = oneTaskPerBucket();
         collects(tasksOf(buckets, List.of(), WeatherPrefetchReport.none()));
@@ -495,9 +491,8 @@ class ScheduledBatchSubmissionBehaviourTest {
                     Set.of("p"))).thenReturn(accepted(i));
         }
         bucketAnswers(buckets.get(4), accepted(4));
-        bucketAnswers(buckets.get(5), accepted(5));
 
-        assertThat(submit().summary().bucketsSubmitted()).isEqualTo(6);
+        assertThat(submit().summary().bucketsSubmitted()).isEqualTo(5);
     }
 
     @Test
@@ -517,13 +512,13 @@ class ScheduledBatchSubmissionBehaviourTest {
     void pairingUntouchedByAnotherBucket() {
         List<EvaluationTask.Forecast> sky = List.of(task(1));
         List<EvaluationTask.Forecast> other = List.of(task(2));
-        List<EvaluationTask.Forecast> bluebell = List.of(task(1), task(3));
+        List<EvaluationTask.Forecast> woodland = List.of(task(1), task(3));
         CandidateDisposition paired = disposition(1, DispositionCategory.FORCE_EVALUATED, FORCED);
-        collects(tasksOf(List.of(sky, other, List.of(), List.of(), bluebell, List.of()),
+        collects(tasksOf(List.of(sky, other, List.of(), List.of(), woodland),
                 List.of(paired), WeatherPrefetchReport.none()));
         bucketAnswers(sky, accepted(0));
         bucketAnswers(other, EvaluationHandle.empty());
-        bucketAnswers(bluebell, accepted(4));
+        bucketAnswers(woodland, accepted(4));
 
         submit();
 
@@ -537,7 +532,7 @@ class ScheduledBatchSubmissionBehaviourTest {
         List<EvaluationTask.Forecast> failedSide = List.of(task(1), task(2));
         List<EvaluationTask.Forecast> orphaned = List.of(task(3));
         List<EvaluationTask.Forecast> neverAttempted = List.of(task(1), task(4));
-        collects(tasksOf(List.of(landed, failedSide, orphaned, List.of(), neverAttempted, List.of()),
+        collects(tasksOf(List.of(landed, failedSide, orphaned, List.of(), neverAttempted),
                 List.of(evaluated(1)), WeatherPrefetchReport.none()));
         bucketAnswers(landed, accepted(0));
         bucketAnswers(failedSide, EvaluationHandle.empty());
@@ -546,14 +541,14 @@ class ScheduledBatchSubmissionBehaviourTest {
         assertThatThrownBy(this::submit).isInstanceOf(OrphanedBatchException.class);
 
         verify(dispositionService).persist(RUN_ID, 500L, List.of(disposition(1, DispositionCategory.EVALUATED,
-                "near-term coastal+bluebell batch submission failed for part of this candidate's pairing — "
+                "near-term coastal+woodland batch submission failed for part of this candidate's pairing — "
                         + "the rest was evaluated normally")));
     }
 
     // ── orphaned batches ─────────────────────────────────────────────────────
 
     static Stream<Arguments> everyOrphan() {
-        return IntStream.range(0, 6).boxed().flatMap(at -> IntStream.range(0, 1 << at)
+        return IntStream.range(0, 5).boxed().flatMap(at -> IntStream.range(0, 1 << at)
                 .mapToObj(earlierFailures -> Arguments.of(at, earlierFailures)));
     }
 
@@ -562,7 +557,7 @@ class ScheduledBatchSubmissionBehaviourTest {
     @DisplayName("an orphan stores what happened so far, names what was never attempted, and rethrows")
     void everyOrphanPosition(int orphanAt, int earlierFailures) {
         List<List<EvaluationTask.Forecast>> buckets = oneTaskPerBucket();
-        collects(tasksOf(buckets, IntStream.range(0, 6).mapToObj(i -> evaluated(100 + i)).toList(),
+        collects(tasksOf(buckets, IntStream.range(0, 5).mapToObj(i -> evaluated(100 + i)).toList(),
                 WeatherPrefetchReport.none()));
         List<CandidateDisposition> stored = new ArrayList<>();
         Long runId = null;
@@ -578,12 +573,12 @@ class ScheduledBatchSubmissionBehaviourTest {
         OrphanedBatchException orphan = new OrphanedBatchException("orphan-id", new IllegalStateException());
         bucketThrows(buckets.get(orphanAt), orphan);
         stored.add(evaluated(100 + orphanAt));
-        for (int i = orphanAt + 1; i < 6; i++) {
+        for (int i = orphanAt + 1; i < 5; i++) {
             stored.add(failed(100 + i, LABELS.get(i) + ORPHAN_NOTE));
         }
         if (runId == null) {
             runId = 900L;
-            when(jobRunService.startDispositionAnchorRun(6)).thenReturn(runId);
+            when(jobRunService.startDispositionAnchorRun(5)).thenReturn(runId);
         }
 
         assertThatThrownBy(this::submit).isSameAs(orphan);
@@ -614,7 +609,7 @@ class ScheduledBatchSubmissionBehaviourTest {
         assertThat(logLines()).contains("ERROR [BATCH DIAG] far-term coastal bucket's batch "
                 + "(batchId=orphan-id) was created at Anthropic but its tracking row could not be persisted "
                 + "locally — its 1 candidate(s) stay EVALUATED (a real request reached Claude for them); "
-                + "2 bucket(s) after it were never attempted at all (bluebell, woodland) and their "
+                + "1 bucket(s) after it were never attempted at all (woodland) and their "
                 + "candidate(s) become SUBMISSION_FAILED; persisting the cycle's dispositions collected so "
                 + "far before this failure takes down the whole run");
         assertThat(appender.list).filteredOn(event -> event.getFormattedMessage().contains("orphan-id"))
@@ -625,8 +620,8 @@ class ScheduledBatchSubmissionBehaviourTest {
 
     @ParameterizedTest(name = "{0}: {1}")
     @CsvSource(delimiter = '|', value = {
-        "EVALUATED|near-term inland+bluebell batch submission failed",
-        "FORCE_EVALUATED|near-term inland+bluebell batch submission failed (forced)",
+        "EVALUATED|near-term inland+woodland batch submission failed",
+        "FORCE_EVALUATED|near-term inland+woodland batch submission failed (forced)",
     })
     @DisplayName("a pairing with one side failed and the other never attempted says submission failed")
     void failedThenNeverAttempted(DispositionCategory category, String expected) {
@@ -643,7 +638,7 @@ class ScheduledBatchSubmissionBehaviourTest {
         List<EvaluationTask.Forecast> first = List.of(task(9));
         List<EvaluationTask.Forecast> sky = List.of(task(1));
         List<EvaluationTask.Forecast> wood = List.of(task(1), task(2));
-        collects(tasksOf(List.of(first, sky, List.of(), List.of(), List.of(), wood),
+        collects(tasksOf(List.of(first, sky, List.of(), List.of(), wood),
                 List.of(disposition(1, category, "x")), WeatherPrefetchReport.none()));
         bucketThrows(first, new OrphanedBatchException("orphan-id", new IllegalStateException()));
         when(jobRunService.startDispositionAnchorRun(1)).thenReturn(900L);
@@ -654,23 +649,23 @@ class ScheduledBatchSubmissionBehaviourTest {
     }
 
     @Test
-    @DisplayName("an orphaned sky bucket's pairing keeps a note when its bluebell side never ran")
+    @DisplayName("an orphaned sky bucket's pairing keeps a note when its woodland side never ran")
     void orphanedSkyPairing() {
         orphanedPairing(false, evaluated(1), disposition(1, DispositionCategory.EVALUATED,
-                "bluebell batch not submitted for part of this candidate's pairing — an earlier bucket's "
+                "woodland batch not submitted for part of this candidate's pairing — an earlier bucket's "
                         + "batch was orphaned; the rest was evaluated normally"));
     }
 
     /**
      * Sky in near-term inland (failed normally when {@code skyFails}, else orphaned); the orphan of a
-     * failed sky comes from near-term coastal; bluebell is never attempted.
+     * failed sky comes from near-term coastal; woodland is never attempted.
      */
     private void orphanedPairing(boolean skyFails, CandidateDisposition collected,
             CandidateDisposition stored) {
         List<EvaluationTask.Forecast> sky = List.of(task(1));
         List<EvaluationTask.Forecast> between = skyFails ? List.of(task(9)) : List.of();
-        List<EvaluationTask.Forecast> bluebell = List.of(task(1), task(2));
-        collects(tasksOf(List.of(sky, between, List.of(), List.of(), bluebell, List.of()),
+        List<EvaluationTask.Forecast> woodland = List.of(task(1), task(2));
+        collects(tasksOf(List.of(sky, between, List.of(), List.of(), woodland),
                 List.of(collected), WeatherPrefetchReport.none()));
         OrphanedBatchException orphan = new OrphanedBatchException("orphan-id", new IllegalStateException());
         if (skyFails) {

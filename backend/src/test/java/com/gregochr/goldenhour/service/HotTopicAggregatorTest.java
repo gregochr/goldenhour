@@ -349,7 +349,7 @@ class HotTopicAggregatorTest {
     @DisplayName("simulation enabled — returns simulated topics instead of running detectors")
     void getHotTopics_simulationEnabled_bypassesDetectors() {
         simulationService.setEnabled(true);
-        simulationService.setTypeActive("BLUEBELL", true);
+        simulationService.setTypeActive("INVERSION", true);
 
         HotTopicStrategy neverCalledStrategy = (from, to) -> {
             throw new IllegalStateException("strategy should not be called during simulation");
@@ -362,13 +362,13 @@ class HotTopicAggregatorTest {
         List<HotTopic> topics = aggregator.getHotTopics(FROM, TO);
 
         assertThat(topics).hasSize(1);
-        assertThat(topics.get(0).type()).isEqualTo("BLUEBELL");
+        assertThat(topics.get(0).type()).isEqualTo("INVERSION");
     }
 
     @Test
     @DisplayName("simulation disabled — runs real detectors")
     void getHotTopics_simulationDisabled_usesRealDetectors() {
-        simulationService.setTypeActive("BLUEBELL", true); // won't be used because disabled
+        simulationService.setTypeActive("INVERSION", true); // won't be used because disabled
 
         HotTopic realTopic = new HotTopic("SPRING_TIDE", "Spring tide", "real", FROM, 1, null, List.of(), null, null);
         HotTopicStrategy strategy = (from, to) -> List.of(realTopic);
@@ -412,7 +412,7 @@ class HotTopicAggregatorTest {
     @DisplayName("simulation enabled — strategies are never invoked")
     void getHotTopics_simulationEnabled_strategiesNotInvoked() {
         simulationService.setEnabled(true);
-        simulationService.setTypeActive("BLUEBELL", true);
+        simulationService.setTypeActive("INVERSION", true);
         HotTopicAggregator aggregator = new HotTopicAggregator(
                 List.of(mockStrategy1), simulationService, travelDayService, eventEnricher, glanceDecorator,
                 slotSignalReader, locationRepository, snowStateReader);
@@ -465,9 +465,6 @@ class HotTopicAggregatorTest {
         strongInversion.setEvaluatedAt(Instant.parse("2026-04-25T05:00:00Z"));
         lenient().when(forecastScoreRepository.findComponentsByType(
                         ForecastType.INVERSION.getId(), FROM, TO))
-                .thenReturn(List.of());
-        lenient().when(forecastScoreRepository.findComponentsByType(
-                        ForecastType.BLUEBELL.getId(), FROM, TO))
                 .thenReturn(List.of());
         lenient().when(slotAtmosphereRepository.findInDateRange(FROM, TO))
                 .thenReturn(List.of(strongInversion));

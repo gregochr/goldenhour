@@ -21,12 +21,11 @@ import java.util.regex.Pattern;
  *       the carrier for, and optionally a further trailing {@code -f} segment marking the task
  *       as a {@code ForceEvalHeadlineSelector} force-evaluation (verdict-minimum-sample rule's
  *       force-evaluation exemption — see {@link EvaluationTask.Forecast#forced}'s javadoc)</li>
- *   <li>Bluebell (scheduled): {@code bb-{locationId}-{date}-{targetType}}, optionally with the
- *       same trailing {@code -f} marker — a WOODLAND-exposure or OPEN_FELL-paired bluebell
- *       candidate can be force-evaluated exactly like a sky one, since {@code
- *       ForecastTaskCollector} decides eligibility before it routes to a lane</li>
+ *   <li>Bluebell (retired, parsed only): {@code bb-{locationId}-{date}-{targetType}}, optionally
+ *       with a trailing {@code -f}. Nothing builds one any more; stored {@code api_call_log}
+ *       rows and old batches still carry them, so {@link #parse} keeps reading them</li>
  *   <li>Woodland (scheduled): {@code wd-{locationId}-{date}-{targetType}}, optionally with the
- *       same trailing {@code -f} marker, for the identical reason</li>
+ *       same trailing {@code -f} marker</li>
  *   <li>JFDI: {@code jfdi-{locationId}-{date}-{targetType}}</li>
  *   <li>Force-submit: {@code force-{sanitisedRegion}-{locationId}-{date}-{targetType}}</li>
  *   <li>Aurora: {@code au-{alertLevel}-{date}}</li>
@@ -166,52 +165,10 @@ public final class CustomIdFactory {
     }
 
     /**
-     * Builds a bluebell custom ID for the scheduled bluebell mini-batch path.
-     *
-     * <p>Distinct from the {@code fc-} forecast prefix so the result side knows the response
-     * was produced by the dedicated bluebell prompt and must be parsed/combined via the
-     * bluebell path rather than the colour path.
-     *
-     * @param locationId database ID of the location
-     * @param date       forecast date
-     * @param targetType SUNRISE, SUNSET, or HOURLY
-     * @return an ID of the form {@code "bb-{locationId}-{date}-{targetType}"}
-     * @throws IllegalArgumentException if the resulting ID exceeds the Anthropic 64-char
-     *                                  limit or contains invalid characters
-     */
-    public static String forBluebell(Long locationId, LocalDate date, TargetType targetType) {
-        return forBluebell(locationId, date, targetType, false);
-    }
-
-    /**
-     * Builds a bluebell custom ID, optionally carrying the {@code ForceEvalHeadlineSelector}
-     * force-evaluation marker — a bluebell-only (WOODLAND exposure) or OPEN_FELL-paired candidate
-     * can be force-evaluated exactly like a sky one, since {@code ForecastTaskCollector} decides
-     * eligibility before it routes to a lane (see {@code EvaluationTask.Forecast#forced}'s
-     * javadoc).
-     *
-     * @param locationId database ID of the location
-     * @param date       forecast date
-     * @param targetType SUNRISE, SUNSET, or HOURLY
-     * @param forced     whether to append the {@code -f} force-evaluation marker
-     * @return an ID of the form {@code "bb-{locationId}-{date}-{targetType}[-f]"}
-     * @throws IllegalArgumentException if the resulting ID exceeds the Anthropic 64-char
-     *                                  limit or contains invalid characters
-     */
-    public static String forBluebell(Long locationId, LocalDate date, TargetType targetType,
-            boolean forced) {
-        Objects.requireNonNull(locationId, "locationId");
-        Objects.requireNonNull(date, "date");
-        Objects.requireNonNull(targetType, "targetType");
-        String base = PREFIX_BLUEBELL + locationId + "-" + date + "-" + targetType.name();
-        return validate(forced ? base + "-f" : base);
-    }
-
-    /**
      * Builds a woodland custom ID, signalling that the response was produced by the year-round
      * woodland prompt and must be parsed/combined via the woodland path rather than the colour
-     * path. Same length class as the bluebell prefix, so the 64-char Anthropic limit is no
-     * tighter here than it already was.
+     * path. The prefix is three characters, so the 64-char Anthropic limit is no tighter here than
+     * for a forecast id.
      *
      * @param locationId database ID of the location
      * @param date       forecast date
@@ -226,8 +183,8 @@ public final class CustomIdFactory {
 
     /**
      * Builds a woodland custom ID, optionally carrying the {@code ForceEvalHeadlineSelector}
-     * force-evaluation marker — see {@link #forBluebell(Long, LocalDate, TargetType, boolean)}'s
-     * javadoc for why a canopy candidate needs the identical treatment.
+     * force-evaluation marker: a canopy candidate can be force-evaluated exactly like a sky one,
+     * since {@code ForecastTaskCollector} decides eligibility before it routes to a lane.
      *
      * @param locationId database ID of the location
      * @param date       forecast date

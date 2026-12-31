@@ -3,6 +3,8 @@ import { FLOORS, floorLabel } from '../../utils/ratingFace.js';
 import PropTypes from 'prop-types';
 import GuideLink, { GuideWhy } from '../guide/GuideLink.jsx';
 import InfoTip from '../InfoTip.jsx';
+import SeasonIcon from '../shared/SeasonIcon.jsx';
+import { seasonKey } from '../../utils/seasons.js';
 import { DRIVE_TIME_TIERS } from '../../utils/driveTimeTiers.js';
 
 /**
@@ -107,9 +109,39 @@ AdminStates.propTypes = {
   hasUnrated: PropTypes.bool,
 };
 
-/** Subject chips, with the season's Bluebell chip, which a Lite reader sees locked. */
+/** One chip per season on for the window's date: a Pro filter, so a Lite reader sees it locked. */
+function SeasonChips({ seasons, activeTypeFilters, onToggleType, locked }) {
+  return seasons.map((season) => {
+    const key = seasonKey(season.code);
+    const on = activeTypeFilters.has(key);
+    return (
+      <button
+        key={key}
+        type="button"
+        data-testid={`season-filter-${season.code}`}
+        aria-pressed={on}
+        onClick={() => (locked ? undefined : onToggleType(key))}
+        disabled={locked}
+        className={`wf-filters-chip-btn${on ? ' on' : ''}${locked ? ' disabled' : ''}`}
+        title={locked ? `The ${season.label} filter is part of Pro` : undefined}
+      >
+        <SeasonIcon icon={season.icon} className="wf-season-ic" />
+        {season.label}
+      </button>
+    );
+  });
+}
+
+SeasonChips.propTypes = {
+  seasons: PropTypes.arrayOf(PropTypes.object).isRequired,
+  activeTypeFilters: PropTypes.instanceOf(Set).isRequired,
+  onToggleType: PropTypes.func.isRequired,
+  locked: PropTypes.bool.isRequired,
+};
+
+/** Subject chips, then the seasons'. */
 function SubjectRow({
-  subjectChips, activeTypeFilters, onToggleType, seasonalFeatures, role,
+  subjectChips, activeTypeFilters, onToggleType, seasons, role,
 }) {
   const locked = role === 'LITE_USER';
   return (
@@ -127,22 +159,13 @@ function SubjectRow({
             <span aria-hidden="true">{emoji}</span> {label}
           </button>
         ))}
-        {seasonalFeatures.includes('BLUEBELL') && (
-          <button
-            key="BLUEBELL"
-            type="button"
-            data-testid="location-type-filter-BLUEBELL"
-            onClick={() => (locked ? undefined : onToggleType('BLUEBELL'))}
-            disabled={locked}
-            className={`wf-filters-chip-btn${activeTypeFilters.has('BLUEBELL') ? ' on' : ''}${locked ? ' disabled' : ''}`}
-            title={locked ? 'Bluebell filter is part of Pro' : undefined}
-          >
-            🌸 Bluebell
-          </button>
-        )}
-        {seasonalFeatures.includes('BLUEBELL') && locked && (
-          <GuideWhy section="mapFilters" testId="guide-why-bluebell" />
-        )}
+        <SeasonChips
+          seasons={seasons}
+          activeTypeFilters={activeTypeFilters}
+          onToggleType={onToggleType}
+          locked={locked}
+        />
+        {seasons.length > 0 && locked && <GuideWhy section="mapFilters" testId="guide-why-season" />}
       </div>
     </div>
   );
@@ -152,7 +175,7 @@ SubjectRow.propTypes = {
   subjectChips: PropTypes.arrayOf(PropTypes.array).isRequired,
   activeTypeFilters: PropTypes.instanceOf(Set).isRequired,
   onToggleType: PropTypes.func.isRequired,
-  seasonalFeatures: PropTypes.arrayOf(PropTypes.string),
+  seasons: PropTypes.arrayOf(PropTypes.object).isRequired,
   role: PropTypes.string,
 };
 
@@ -414,7 +437,7 @@ export default function FiltersRows({
           subjectChips={rows.subjectChips}
           activeTypeFilters={rows.activeTypeFilters}
           onToggleType={rows.onToggleType}
-          seasonalFeatures={rows.seasonalFeatures}
+          seasons={rows.seasons ?? []}
           role={rows.role}
         />
       )}

@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.evaluation.visitor;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.ForecastType;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import org.springframework.stereotype.Component;
@@ -31,9 +30,7 @@ import java.util.OptionalInt;
  * {@code sky + 1} only when the sky is already {@link #GOOD_SKY_FOR_TIDE_LIFT} or better and the
  * tide scores {@link #SPRING_OR_KING_TIDE_SCORE} (spring or king tide timed to the light),
  * otherwise {@code sky} (the tide never raises the star). The clamp does not apply to any other
- * peer set (woodland or open-fell bluebell, tide with bluebell and no sky, inland sky-only), and
- * it does not apply to {@code BriefingEvaluationService.recombineBluebell}, where bluebell is a
- * peer by design.
+ * peer set (woodland, inland sky-only).
  *
  * <p><b>No gate, no weakest-link, no message/state.</b> Apart from that clamp the combiner is plain
  * arithmetic. The result handler — not this class — owns the sky-not-forecast substitution and
@@ -95,9 +92,8 @@ public class RatingCombiner {
      * Combines the applicable visitors' scores for a location into a star rating, exposing the
      * component scores it averaged.
      *
-     * <p>The {@code rating} is the half-up rounded mean of the selected peer scores, except that
-     * a sky + tide pair is clamped by the tide rule in the class Javadoc. The
-     * {@link CombinedRating#components()} list records every applied component regardless.
+     * <p>The {@code rating} is the half-up rounded mean of the applied scores, except that
+     * a sky + tide pair is clamped by the tide rule in the class Javadoc.
      *
      * @param location the location under evaluation
      * @param context  the inputs the visitors read (sky evaluation + re-derived tide context)
@@ -113,15 +109,12 @@ public class RatingCombiner {
         if (components.isEmpty()) {
             return new CombinedRating(null, List.of());
         }
-        // All applied components are always RECORDED (the dual-write persists every one). Only the
-        // RATING is computed from a selected peer subset — for the bluebell exposure rule below.
-        List<ComponentScore> peers = selectRatingPeers(location, components);
-        double average = peers.stream()
+        double average = components.stream()
                 .mapToInt(ComponentScore::score)
                 .average()
                 .orElseThrow();
         int rating = (int) Math.round(average);
-        return new CombinedRating(clampTideEffect(peers, rating), components);
+        return new CombinedRating(clampTideEffect(components, rating), components);
     }
 
     /**
@@ -153,39 +146,6 @@ public class RatingCombiner {
                 .filter(c -> c.type() == type)
                 .mapToInt(ComponentScore::score)
                 .findFirst();
-    }
-
-    /**
-     * Selects which component scores feed the headline rating (the OQ3 exposure-differentiated
-     * bluebell rule). The {@code components} list itself is unaffected — every applied component
-     * is still recorded; this only governs the average.
-     *
-     * <ul>
-     *   <li><b>In-season WOODLAND bluebell site</b> (a BLUEBELL component is present and the
-     *       location's exposure is {@link BluebellExposure#WOODLAND}): the bluebell score IS the
-     *       rating — the sky is NOT a peer. Perfect woodland bluebell light is calm bright
-     *       overcast, which scores ~2-3 as a sky; averaging would cap woodland sites at ~4 on
-     *       their best mornings.</li>
-     *   <li><b>Everything else</b> — inland sky-only, coastal sky+tide, and OPEN_FELL bluebell
-     *       (where bluebell is a peer averaged with the sky, because golden light flatters fell
-     *       and flowers alike): every applied component is a peer. This is the unchanged
-     *       pre-Pass-3 behaviour, so no existing rating moves.</li>
-     * </ul>
-     *
-     * @param location   the location under evaluation
-     * @param components the applied component scores (non-empty)
-     * @return the subset of components that determine the rating
-     */
-    private List<ComponentScore> selectRatingPeers(LocationEntity location,
-            List<ComponentScore> components) {
-        boolean hasBluebell = components.stream()
-                .anyMatch(c -> c.type() == ForecastType.BLUEBELL);
-        if (hasBluebell && location.getBluebellExposure() == BluebellExposure.WOODLAND) {
-            return components.stream()
-                    .filter(c -> c.type() == ForecastType.BLUEBELL)
-                    .toList();
-        }
-        return components;
     }
 
     /**

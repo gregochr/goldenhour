@@ -30,9 +30,8 @@ import java.util.Optional;
  * <p>⚠️ <b>{@code forecast_score} is read in production — this is no longer a proving surface.</b>
  * This javadoc said "nothing reads {@code forecast_score} yet" until 2026-08-27, and that sentence
  * was load-bearing: it is what justified the caller swallowing a write failure as harmless. Two
- * live readers have since appeared. {@link com.gregochr.goldenhour.model.ForecastDtoMapper} takes
- * the Claude BLUEBELL rating for the API DTO straight from this table, and
- * {@code SlotSignalReader} reads components for the hot-topic surfaces. A lost write is
+ * live readers appeared; the one that remains is
+ * {@code SlotSignalReader}, which reads components for the hot-topic surfaces. A lost write is
  * therefore user-visible, not merely an unproven record.
  *
  * <p><b>What it writes</b>, per scored evaluation (location, date, SUNRISE/SUNSET):
@@ -80,7 +79,7 @@ import java.util.Optional;
  * find-or-create-then-overwrite {@link #upsert} shared the identical unordered-write weakness
  * round 12 fixed on {@code cached_evaluation} — a batch delayed past a later cycle's own
  * evaluation of the same slot could overwrite the newer component with a stale one, so
- * {@code ForecastDtoMapper}'s BLUEBELL rating and {@code SlotSignalReader}'s hot-topic
+ * {@code SlotSignalReader}'s hot-topic
  * components could disagree with the cache the Plan card and map already serve for the identical
  * cycle. The fix compares the stored row's {@code pipelineRunId} against the incoming one: since
  * {@link com.gregochr.goldenhour.entity.PipelineRunEntity#getId()} is an autoincrement primary key
@@ -193,18 +192,18 @@ public class ForecastScoreWriter {
     }
 
     /**
-     * Dual-writes the component rows for a bluebell-prompt evaluation, which has no sky sub-scores.
+     * Dual-writes the component rows for an evaluation that has no sky sub-scores (the woodland one).
      *
-     * <p>Unlike {@link #write}, this writes ONLY the supplied components (the BLUEBELL row, and any
-     * applicable TIDAL row) — it does NOT write {@link ForecastType#FIERY_SKY} or
-     * {@link ForecastType#GOLDEN_HOUR}, because an in-season WOODLAND bluebell site is evaluated by
-     * the bluebell prompt alone (no sky call, so no 0–100 potentials exist). Same no-op flag, same
-     * HOURLY guard, same {@link Propagation#REQUIRES_NEW} isolation as {@link #write}.
+     * <p>Unlike {@link #write}, this writes ONLY the supplied components — it does NOT write
+     * {@link ForecastType#FIERY_SKY} or {@link ForecastType#GOLDEN_HOUR}, because a wood is
+     * evaluated by the woodland prompt alone (no sky call, so no 0–100 potentials exist). Same
+     * no-op flag, same HOURLY guard, same {@link Propagation#REQUIRES_NEW} isolation as
+     * {@link #write}.
      *
      * @param location      the evaluated location (must have an id)
      * @param date          the forecast date
      * @param eventType     SUNRISE or SUNSET
-     * @param components    the combiner's exposed component scores (BLUEBELL and, if applicable, TIDAL)
+     * @param components    the combiner's exposed component scores (WOODLAND and, if applicable, TIDAL)
      * @param pipelineRunId the orchestrated cycle that produced this evaluation, or {@code null}
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)

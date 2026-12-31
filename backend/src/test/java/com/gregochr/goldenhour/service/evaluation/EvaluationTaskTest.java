@@ -76,19 +76,6 @@ class EvaluationTaskTest {
     }
 
     @Test
-    void bluebellTaskKeyCarriesSuffixAndPromptKind() {
-        EvaluationTask.Forecast task = new EvaluationTask.Forecast(
-                persistedLocation(7L, "Bluebell Wood"),
-                DATE, TargetType.SUNRISE,
-                EvaluationModel.HAIKU, ATMOSPHERIC,
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
-
-        assertThat(task.promptKind()).isEqualTo(EvaluationTask.Forecast.PromptKind.BLUEBELL);
-        // The bluebell task is disambiguated from a same-slot sky task by the key suffix.
-        assertThat(task.taskKey()).isEqualTo("7/2026-04-16/SUNRISE/BLUEBELL");
-    }
-
-    @Test
     void woodlandTaskKeyCarriesSuffixAndPromptKind() {
         EvaluationTask.Forecast task = new EvaluationTask.Forecast(
                 persistedLocation(7L, "Bluebell Wood"),

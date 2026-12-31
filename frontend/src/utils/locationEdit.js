@@ -10,6 +10,9 @@ import { UNANSWERED_SAVE } from './placeSentences.js';
 import {
   NO_PASTE, parkingPayload, parseWalk, PASTE_PENDING_ERROR, pastePending, spotRowsError, spotsFromRows, storedParkingFields, WALK_ERROR,
 } from './parkingSpots.js';
+import {
+  newSeasonPayload, savedSeasonBaselines, seasonPayload, storedSeasonFields,
+} from './seasonFields.js';
 
 /** Assignable types, derived so a new backend constant needs no edit here. */
 export const LOCATION_TYPES = DISPLAY_TYPES.map((value) => ({ value, ...LOCATION_TYPE_META[value] }));
@@ -228,6 +231,7 @@ export function buildEditValues(loc, { subRegions, areasLoaded, aliasesByLocatio
     drivePointRequired: false,
     paste: NO_PASTE,
     ...storedParkingFields(loc),
+    ...storedSeasonFields(loc),
     floorCandidates: null,
     floorCell: null,
     floorStatus: '',
@@ -434,7 +438,9 @@ export function planEditSave(values) {
   const parking = parkingPayload(values);
   if (parking.error) return parking;
   return {
-    payload: editPayload(values, coastal, [heights.fields, tidePoint.fields, drivePoint.fields, parking.fields]),
+    payload: editPayload(values, coastal, [
+      heights.fields, tidePoint.fields, drivePoint.fields, parking.fields, seasonPayload(values),
+    ]),
   };
 }
 
@@ -476,12 +482,14 @@ export function subRegionChange(values) {
  *
  * @param {object} values the form values
  * @param {boolean} coastal whether the location is a seascape
- * @param {Array<object>} changedFields the height, tide-point, drive-point and parking fields, in that order
+ * @param {Array<object>} changedFields the height, tide-point, drive-point, parking and season fields, in that order
  * @returns {object} the body
  *
  * @internal Exported for tests; callers use planEditSave.
  */
-export function editPayload(values, coastal, [heightFields, tideFields, driveFields, parkingFields = {}]) {
+export function editPayload(values, coastal, [
+  heightFields, tideFields, driveFields, parkingFields = {}, seasonFields = {},
+]) {
   return {
     name: values.name.trim(),
     lat: Number.parseFloat(values.lat),
@@ -496,6 +504,7 @@ export function editPayload(values, coastal, [heightFields, tideFields, driveFie
     ...tideFields,
     ...driveFields,
     ...parkingFields,
+    ...seasonFields,
   };
 }
 
@@ -527,6 +536,7 @@ export function withSavedBaselines(prev, sent = prev) {
     parkingSpotsBaseline: spotsFromRows(sent.parkingSpots ?? []),
     latBaseline: Number.parseFloat(sent.lat),
     lonBaseline: Number.parseFloat(sent.lon),
+    ...savedSeasonBaselines(sent),
   };
 }
 
@@ -605,6 +615,9 @@ export function emptyAddForm() {
     // The walk from the drive point and the other places to park (parking-spots-plan).
     drivePointWalk: '',
     parkingSpots: [],
+    // Season ticks and "Known for" (place-highlights-plan).
+    seasons: [],
+    knownFor: '',
   };
 }
 
@@ -663,6 +676,7 @@ export function addCommonFields(form, coastal) {
     ...(form.subRegionId ? { subRegionId: Number(form.subRegionId) } : {}),
     ...drivePointFields(form.drivePoint),
     ...addParkingFields(form),
+    ...newSeasonPayload(form),
   };
 }
 

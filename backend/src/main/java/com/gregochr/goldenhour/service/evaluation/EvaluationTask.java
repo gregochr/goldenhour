@@ -62,7 +62,7 @@ public sealed interface EvaluationTask
      * @param model       Claude model to use
      * @param data        fully prepared atmospheric data (weather + cloud + tide + surge etc.)
      * @param promptKind  which prompt evaluates this task — {@link PromptKind#SKY} (the
-     *                    colour rubric) or {@link PromptKind#BLUEBELL} (the dedicated bluebell
+     *                    colour rubric) or {@link PromptKind#WOODLAND} (the woodland
      *                    rubric). Selects both the prompt builder at submit time and the
      *                    parser/visitor path at result time; carried on the custom id so the
      *                    async batch round-trip knows which produced a response
@@ -101,22 +101,17 @@ public sealed interface EvaluationTask
     ) implements EvaluationTask {
 
         /**
-         * Which prompt evaluates a forecast task. A bluebell site in season is evaluated by the
-         * dedicated bluebell prompt ({@link #BLUEBELL}); everything else uses the colour
-         * {@link #SKY} prompt. Open-fell sites in season produce one task of each kind.
+         * Which prompt evaluates a forecast task. A canopy site is evaluated by the woodland
+         * prompt ({@link #WOODLAND}); everything else uses the colour {@link #SKY} prompt.
          */
         public enum PromptKind {
             /** The standard colour (red-sky / golden-hour) evaluation. */
             SKY,
-            /** The dedicated bluebell-conditions evaluation. */
-            BLUEBELL,
             /**
              * The year-round woodland-conditions evaluation, for locations under canopy.
              *
-             * <p>Mutually exclusive with {@link #BLUEBELL} for a given slot: a canopy site in
-             * bluebell season is evaluated by the bluebell prompt, out of season by the woodland
-             * prompt, never both. Keeping them exclusive is what keeps each batch bucket
-             * homogeneous, which is what lets the system prompt stay cached.
+             * <p>Its own batch bucket keeps each bucket homogeneous, which is what lets the
+             * system prompt stay cached.
              */
             WOODLAND
         }
@@ -148,8 +143,8 @@ public sealed interface EvaluationTask
 
         /**
          * Convenience constructor for the common {@link PromptKind#SKY} case with no pending
-         * row — the six-arg shape every pre-Pass-3 caller uses. Bluebell/woodland tasks pass
-         * {@link PromptKind#BLUEBELL}/{@link PromptKind#WOODLAND} explicitly via the seven-arg
+         * row — the six-arg shape every pre-Pass-3 caller uses. Woodland tasks pass
+         * {@link PromptKind#WOODLAND} explicitly via the seven-arg
          * constructor; a sky-lane batch submission that persisted a pending row (R4) uses the
          * eight-arg constructor directly to carry its {@code evalRowId}; the nine-arg canonical
          * constructor is reserved for {@code ForecastTaskCollector}'s scheduled loop, the only
@@ -168,7 +163,7 @@ public sealed interface EvaluationTask
 
         /**
          * Convenience constructor for an explicit {@link PromptKind} with no pending row — used
-         * by the bluebell and woodland task builders (R8: pending rows are sky-lane only).
+         * by the woodland task builder (R8: pending rows are sky-lane only).
          *
          * @param location    target location entity
          * @param date        evaluation date
@@ -208,10 +203,9 @@ public sealed interface EvaluationTask
         @Override
         public String taskKey() {
             // SKY keeps the historic id (no suffix) so existing keys are byte-identical; a
-            // BLUEBELL task for the same slot is disambiguated by its suffix.
+            // WOODLAND task for the same slot is disambiguated by its suffix.
             String suffix = switch (promptKind) {
                 case SKY -> "";
-                case BLUEBELL -> "/BLUEBELL";
                 case WOODLAND -> "/WOODLAND";
             };
             return location.getId() + "/" + date + "/" + targetType.name() + suffix;

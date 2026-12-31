@@ -92,11 +92,4 @@ class SystemPromptTokenCountTest {
         long tokens = report("woodland", builder.getSystemPrompt(), builder.buildOutputConfig());
         assertThat(tokens).isPositive();
     }
-
-    @Test
-    void bluebellPrompt_isMeasured() {
-        BluebellPromptBuilder builder = new BluebellPromptBuilder();
-        long tokens = report("bluebell", builder.getSystemPrompt(), builder.buildOutputConfig());
-        assertThat(tokens).isPositive();
-    }
 }

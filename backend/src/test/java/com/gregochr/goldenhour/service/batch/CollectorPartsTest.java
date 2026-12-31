@@ -1,7 +1,6 @@
 package com.gregochr.goldenhour.service.batch;
 
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.service.AirQualityModelRuns;
 import com.gregochr.goldenhour.service.BriefingEvaluationService;
 import com.gregochr.goldenhour.service.BriefingService;
@@ -23,7 +22,6 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.MonthDay;
 import java.time.ZoneOffset;
 import java.util.Optional;
 
@@ -52,7 +50,6 @@ class CollectorPartsTest {
                 mock(FreshnessResolver.class), mock(StabilitySnapshotProvider.class),
                 mock(TravelDayService.class), 0.5, 0,
                 Clock.fixed(Instant.parse("2026-06-01T05:00:00Z"), ZoneOffset.UTC),
-                new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL"),
                 new RecentForecastCache(), new RecentCloudCache(),
                 new RecentAirQualityCache(Clock.fixed(Instant.parse("2026-06-01T05:00:00Z"), ZoneOffset.UTC),
                         mock(AirQualityModelRuns.class)));

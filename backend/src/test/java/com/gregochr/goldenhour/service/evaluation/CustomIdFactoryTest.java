@@ -23,13 +23,7 @@ class CustomIdFactoryTest {
     }
 
     @Test
-    void forBluebellProducesExpectedFormat() {
-        assertThat(CustomIdFactory.forBluebell(42L, DATE, TargetType.SUNRISE))
-                .isEqualTo("bb-42-2026-04-16-SUNRISE");
-    }
-
-    @Test
-    void parseBluebellReturnsStructuredRecord() {
+    void parseRetiredBluebellIdReturnsStructuredRecord() {
         ParsedCustomId parsed = CustomIdFactory.parse("bb-42-2026-04-16-SUNRISE");
         assertThat(parsed).isInstanceOf(ParsedCustomId.Bluebell.class);
         ParsedCustomId.Bluebell b = (ParsedCustomId.Bluebell) parsed;
@@ -39,11 +33,9 @@ class CustomIdFactoryTest {
     }
 
     @Test
-    void forBluebellRoundTripsThroughParse() {
-        String id = CustomIdFactory.forBluebell(7L, DATE, TargetType.SUNSET);
-        ParsedCustomId parsed = CustomIdFactory.parse(id);
-        assertThat(parsed).isInstanceOf(ParsedCustomId.Bluebell.class);
-        assertThat(((ParsedCustomId.Bluebell) parsed).locationId()).isEqualTo(7L);
+    void parseRetiredForcedBluebellId() {
+        assertThat(CustomIdFactory.parse("bb-7-2026-04-16-SUNSET-f"))
+                .isEqualTo(new ParsedCustomId.Bluebell(7L, DATE, TargetType.SUNSET, true));
     }
 
     @Test
@@ -75,29 +67,9 @@ class CustomIdFactoryTest {
     }
 
     @Test
-    void woodlandAndBluebellIdsAreDistinguishable() {
-        // Both are canopy lanes for the same site on different dates; if their prefixes collided
-        // a bluebell response would be parsed as woodland and land under the wrong ForecastType.
-        assertThat(CustomIdFactory.parse(CustomIdFactory.forWoodland(1L, DATE, TargetType.SUNRISE)))
-                .isNotInstanceOf(ParsedCustomId.Bluebell.class);
-        assertThat(CustomIdFactory.parse(CustomIdFactory.forBluebell(1L, DATE, TargetType.SUNRISE)))
-                .isNotInstanceOf(ParsedCustomId.Woodland.class);
-    }
-
-    @Test
     void forWoodlandRejectsNullArguments() {
         assertThatNullPointerException()
                 .isThrownBy(() -> CustomIdFactory.forWoodland(null, DATE, TargetType.SUNRISE));
-    }
-
-    @Test
-    void forBluebellRejectsNullArguments() {
-        assertThatNullPointerException()
-                .isThrownBy(() -> CustomIdFactory.forBluebell(null, DATE, TargetType.SUNRISE));
-        assertThatNullPointerException()
-                .isThrownBy(() -> CustomIdFactory.forBluebell(42L, null, TargetType.SUNRISE));
-        assertThatNullPointerException()
-                .isThrownBy(() -> CustomIdFactory.forBluebell(42L, DATE, null));
     }
 
     @Test
@@ -289,18 +261,6 @@ class CustomIdFactoryTest {
         // (non-force-evaluated) batch tasks.
         assertThat(CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 12345L, false))
                 .isEqualTo(CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 12345L));
-    }
-
-    @Test
-    void forBluebellWithForcedMarkerRoundTripsThroughParse() {
-        // A WOODLAND-exposure or OPEN_FELL-paired bluebell candidate can be force-evaluated
-        // exactly like a sky one (ForecastTaskCollector decides eligibility before routing to a
-        // lane) — the bluebell custom id needs the identical marker.
-        String id = CustomIdFactory.forBluebell(7L, DATE, TargetType.SUNSET, true);
-        assertThat(id).isEqualTo("bb-7-2026-04-16-SUNSET-f");
-        ParsedCustomId parsed = CustomIdFactory.parse(id);
-        assertThat(parsed).isInstanceOf(ParsedCustomId.Bluebell.class);
-        assertThat(((ParsedCustomId.Bluebell) parsed).forced()).isTrue();
     }
 
     @Test
