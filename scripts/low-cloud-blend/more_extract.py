@@ -336,6 +336,16 @@ def bucket_path(init, hour):
     return cache("bucket", f"{extract.stamp(init)}_{extract.stamp(hour)}.npz")
 
 
+def check_bucket_field(x, y, valid, reference, init, hour):
+    """Raise ValueError unless a Met Office file is the run and hour asked for, on the expected grid."""
+    if valid != int((hour - extract.EPOCH).total_seconds()):
+        raise ValueError(f"wrong valid time {valid} for {extract.stamp(hour)}")
+    if reference != int((init - extract.EPOCH).total_seconds()):
+        raise ValueError(f"wrong reference time {reference} for run {extract.stamp(init)}")
+    if not (x[0] == -1158000 and y[0] == -1036000 and x[1] > x[0] and y[1] > y[0]):
+        raise ValueError(f"unexpected grid origin or axis direction: x {x[0]}, {x[1]}; y {y[0]}, {y[1]}")
+
+
 def cmd_bucket(a):
     os.makedirs(cache("bucket"), exist_ok=True)
     os.makedirs(os.path.join(cc.CACHE_CONE, "bucket"), exist_ok=True)  # bucket_jobs keeps its listings there
@@ -354,9 +364,7 @@ def cmd_bucket(a):
             return
         try:
             field, x, y, valid, reference = omio.fetch_bucket_field(omio.bucket_key(init, hour))
-            assert valid == int((hour - extract.EPOCH).total_seconds())
-            assert reference == int((init - extract.EPOCH).total_seconds())
-            assert x[0] == -1158000 and y[0] == -1036000 and x[1] > x[0] and y[1] > y[0]
+            check_bucket_field(x, y, valid, reference, init, hour)
             extract.save_npz(bucket_path(init, hour), cells=wanted, values=field.ravel()[wanted].astype("float32"))
         except Exception as err:  # reported and retried on the next run of this command
             print("FAILED", extract.stamp(init), extract.stamp(hour), type(err).__name__, str(err)[:100])

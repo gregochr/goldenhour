@@ -105,6 +105,28 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(3, cached.requests)
 
 
+class BucketFieldTest(unittest.TestCase):
+    INIT, HOUR = at(8, 6), at(8, 12)
+
+    def check(self, x=(-1158000, -1156000), y=(-1036000, -1034000), valid=None, reference=None):
+        valid = int(self.HOUR.timestamp()) if valid is None else valid
+        reference = int(self.INIT.timestamp()) if reference is None else reference
+        me.check_bucket_field(np.array(x), np.array(y), valid, reference, self.INIT, self.HOUR)
+
+    def test_a_good_field_passes(self):
+        self.check()
+
+    def test_each_bad_field_raises(self):
+        for message, bad in [("valid time", {"valid": int(self.INIT.timestamp())}),
+                             ("reference time", {"reference": int(self.HOUR.timestamp())}),
+                             ("grid origin", {"x": (-1156000, -1154000)}),
+                             ("grid origin", {"y": (-1034000, -1032000)}),
+                             ("axis direction", {"x": (-1158000, -1160000)}),
+                             ("axis direction", {"y": (-1036000, -1038000)})]:
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, message):
+                self.check(**bad)
+
+
 class ChoiceAndValueTest(unittest.TestCase):
     def test_six_hourly_values_are_interpolated_and_rounded_half_up(self):
         times = [at(10, 6), at(10, 12)]
