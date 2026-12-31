@@ -651,6 +651,7 @@ re-derive them from the strip's appearance.
   widen it is the same failure as a header counting a set that was never filtered — §6 bans both,
   and §2.5's rule ("the word *reach* arrives with the filter") applies one level down. **P8 ships
   the tier and the `far` variant together.**
+  *Superseded 2026-12-30 (owner): the drive filter starts at Any every day, being away does not narrow it, and the far mark is fixed at 90 minutes from the active origin (`reference/architecture-decisions.md`).*
 - **Click-to-map was pulled forward from P10′.** §5 lists it there, but the spot card is drawn as a
   button, lifts on hover and ends in `◍ Open on map →`; shipping that inert for a phase is exactly
   the demo control §6 bans. It reuses the positional `onShowOnMap(date, targetType, locationName)`
@@ -966,6 +967,7 @@ beside P6's and P7's.
   greyed control describes its own true state, and the "Pro" pill offers the ability to *narrow*.
   It also keeps the override signals honest: `overridden` is false for a locked bar however far Any
   sits from the default, because "today only" and the reset mark a choice the user made.
+  *Superseded 2026-12-30 (owner): the drive filter starts at Any every day, being away does not narrow it, and the far mark is fixed at 90 minutes from the active origin (`reference/architecture-decisions.md`).*
 - **The upsell sits OUTSIDE the greyed box.** Found in the browser, not by a test: with the "Pro"
   pill inside the `opacity: 0.45` wrapper it composited to **3.68:1** against AA's 4.5:1, and
   12.59:1 outside it. WCAG 1.4.3 exempts an *inactive* component, which is what licenses the greyed
@@ -2407,6 +2409,8 @@ is inert in v2 but load-bearing in v1, and P15b already recorded the split at `:
   browser at 105.313px either way, bar height 53.5px and no overflow at 1440px or across the
   640–781px band — and §5i's phone measurement (this caption is what buys the second row; `Drive` on
   the phone is untouched) stands without re-measuring.
+
+  *Superseded 2026-12-30 (owner): the drive filter starts at Any every day, being away does not narrow it, and the far mark is fixed at 90 minutes from the active origin (`reference/architecture-decisions.md`).*
 
   ⚠️ **The home arm is a literal where the away arm is data-driven, and a third arm keyed on
   `reachMeasured` was considered and rejected.** A reader with no saved postcode sees `DRIVE FROM

@@ -46,6 +46,7 @@ function Direct({ todayStr, locked = false }) {
   return (
     <div>
       <span data-testid="tier">{lens.tierId}</span>
+      <span data-testid="overridden">{String(lens.overridden)}</span>
       <button type="button" onClick={() => lens.selectTier('150')}>widen</button>
       <button type="button" onClick={() => lens.selectTier('nonsense')}>bogus</button>
       <button type="button" onClick={lens.resetToDefault}>reset</button>
@@ -103,6 +104,13 @@ describe('useReachLens — persistence', () => {
     localStorage.setItem(PLAN_REACH_KEY, JSON.stringify({ reach: '90', reachDay: TUESDAY }));
     render(<Lens todayStr={TUESDAY} />);
     expect(pressed()).toEqual(['1h 30min']);
+  });
+
+  it('mounts at Any, not overridden, from a stored Any for today', () => {
+    localStorage.setItem(PLAN_REACH_KEY, JSON.stringify({ reach: 'any', reachDay: TUESDAY }));
+    render(<Direct todayStr={TUESDAY} />);
+    expect(screen.getByTestId('tier')).toHaveTextContent('any');
+    expect(screen.getByTestId('overridden')).toHaveTextContent('false');
   });
 
   it('ignores a choice made yesterday, which is the whole expiry policy', () => {

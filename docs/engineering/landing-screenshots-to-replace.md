@@ -12,6 +12,7 @@ together), keep the file name and size, and rewrite the alt text if needed:
 
 - [ ] `guide/shots/this-week-phone.webp` (also on the home page): its reset button reads "Back to 45 min", which the app
   no longer offers
+- [ ] `map-phone.webp` (home page): retake with it, as a pair
 
 ## Screenshots that show the old map labels (`golden-labels-plan.md`, 2026-12-30)
 
