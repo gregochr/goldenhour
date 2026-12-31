@@ -172,7 +172,8 @@ public final class AskQuestionSanitiser {
      * refused classes as a question), refused when it is blank or its RAW text is longer than
      * {@value #MAX_THREAD_SUMMARY_LENGTH} code points, counted before any collapse (the validator's own cap
      * counts words, so one very long "word" would pass it, and a padded summary would otherwise be accepted
-     * at several times that size), and then given the validator's cleaning: URL-like strings removed,
+     * at several times that size), then stripped of a trailing {@link AskNightSkyLine#LINE} (the server's words, not
+     * the model's) and given the validator's cleaning: URL-like strings removed,
      * the model's brand names replaced and a cap of {@value AskAnswerValidator#SUMMARY_WORDS} words.
      *
      * <p>Unlike a question it is <em>not</em> held to the letters-and-punctuation allow-list: the
@@ -210,7 +211,9 @@ public final class AskQuestionSanitiser {
                 return new Result(null, THREAD_SUMMARY_UNUSABLE);
             }
         }
-        String cleaned = AskAnswerValidator.clean(collapsed.toString(), AskAnswerValidator.SUMMARY_WORDS);
+        // The server's own night-sky line goes first, so the word cap cannot keep a fragment of it.
+        String cleaned = AskAnswerValidator.clean(AskNightSkyLine.strip(collapsed.toString()),
+                AskAnswerValidator.SUMMARY_WORDS);
         if (cleaned == null || cleaned.isBlank()) {
             return new Result(null, THREAD_SUMMARY_UNUSABLE);
         }
