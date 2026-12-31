@@ -165,7 +165,17 @@ test.describe('Your places line, a group on a phone', () => {
     expect(lower.length, 'five names wrap under the lead').toBeGreaterThan(0);
     for (const r of lower) expect(r.left, 'a wrapped line hangs in from the lead').toBeGreaterThan(lead.x + 6);
 
-    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    // Every computed size doubled, so the literal px sizes grow too. Through the CSSOM, never `addStyleTag`: the
+    // production CSP is `style-src 'self'`. All are read before any is written, or a child would scale twice.
+    const chip = page.getByTestId('your-places-chip').first();
+    const fontSize = () => chip.evaluate((el) => Number.parseFloat(window.getComputedStyle(el).fontSize));
+    const before = await fontSize();
+    await page.evaluate(() => {
+      const sizes = [...document.querySelectorAll('*')].filter((el) => el.style)
+        .map((el) => [el, Number.parseFloat(window.getComputedStyle(el).fontSize)]);
+      sizes.forEach(([el, px]) => el.style.setProperty('font-size', `${px * 2}px`, 'important'));
+    });
+    expect(await fontSize(), 'the text really doubled').toBeCloseTo(before * 2, 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll').toBeLessThanOrEqual(320);
   });
 });
