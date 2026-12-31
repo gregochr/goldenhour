@@ -38,6 +38,8 @@ export async function goAway(page, baseName, regionName = 'Lake District') {
     if (response && response.ok()) return route.fulfill({ response });
     return route.fulfill({ json: { origin: null, measured: false, tiers: {}, briefingVersion: null } });
   });
+  // The server refuses a region with no base (400), and the base given above exists only in this page.
+  await page.route(/\/api\/nights\?origin=/, (route) => route.fulfill({ json: { currentNightEndsAt: null, nights: [] } }));
 }
 
 /** Chooses {@code regionName} in Find, which moves the origin. */

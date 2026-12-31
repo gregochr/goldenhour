@@ -63,7 +63,7 @@ export function useMapAsk({
     && askWindow.nonce <= mapScreen.askOvertaken;
   /**
    * Whether the EV list holds the row a chosen pick names — by (date, kind), never by the row's id (the Map's
-   * night ids, `astro:DATE:ASTRO`, are not Ask's, and no door ever converts one to the other). A plain value
+   * night ids, `night:DATE`, are not Ask's, and no door ever converts one to the other). A plain value
    * read at render so the effect that runs {@link followAskChoice} can WAIT for a night row and run again the moment it
    * arrives: a freshly mounted Map's astro/aurora rows come from two fetches still in flight when a "Show on
    * map ›" from the Plan tab fires its handoff (`docs/engineering/ask-night-plan.md` §2.1).

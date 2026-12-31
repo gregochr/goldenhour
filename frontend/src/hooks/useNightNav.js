@@ -3,7 +3,7 @@ import { useClockBoundary } from './useClockBoundary.js';
 import { useAuroraStatus } from './useAuroraStatus.js';
 import { isNightOver, resolveRunningNight } from '../utils/mapDates.js';
 import {
-  interestedNights, isNightType, nightRevision, nightRows, rowWithLayer, scoredNightDates, servedRunningNight,
+  interestedNights, isNightType, nightRevision, nightRows, rowWithLayer, scoredNightDates, servedRunningNight, sunRows,
   switchTarget,
 } from '../utils/mapSequences.js';
 import { hasNightInterest } from '../utils/nightInterests.js';
@@ -22,7 +22,9 @@ export function useNightChoices() {
   /** A night row was chosen: remember its layer, and the switch is no longer empty. */
   const rememberRow = useCallback((row) => {
     setEmptySwitch(false);
-    if (!isNightKind(row.kind)) return;
+    // Only a night that had an aurora block had a layer to choose: dark sky on any other was no choice, and an aurora
+    // that arrives later must still be what Night opens on.
+    if (!isNightKind(row.kind) || !row.night?.aurora) return;
     setLayerByDate((prev) => (prev[row.date] === row.eventType ? prev : { ...prev, [row.date]: row.eventType }));
   }, []);
   const clearChoices = useCallback(() => {
@@ -110,7 +112,7 @@ export function useModeRows({
   const mode = isNightType(eventType) ? 'night' : 'sun';
   const { offered } = sequence;
   return useMemo(() => {
-    if (mode === 'sun') return allRows.filter((r) => !isNightKind(r.kind));
+    if (mode === 'sun') return sunRows(allRows);
     if (emptySwitch) return [];
     return allRows.filter((r) => isNightKind(r.kind) && (offered.has(r.date) || r.date === nightDate));
   }, [allRows, mode, offered, nightDate, emptySwitch]);
@@ -153,14 +155,18 @@ function useCloseReset({ open, reset }) {
 
 /**
  * Night pressed with nothing to show (the nights still loading, or none yet worth offering): the first night that
- * arrives is the one the reader asked for, so the empty note never outlives it.
+ * arrives is the one the reader asked for, so the empty note never outlives it. A landing on a Sun window by any
+ * other route (a door, Ask) ends the wait, and a night door still waiting for its row wins over it.
  */
 function useFirstNightArrival({
-  waiting, date, sun, nights, selectRow,
+  inNight, emptySwitch, setEmptySwitch, isDoorPending, date, sun, nights, selectRow,
 }) {
-  const first = waiting ? nights[0]?.id ?? null : null;
   useEffect(() => {
-    if (!first) return;
+    if (!inNight && emptySwitch) void (async () => setEmptySwitch(false))();
+  }, [inNight, emptySwitch, setEmptySwitch]);
+  const first = inNight && emptySwitch ? nights[0]?.id ?? null : null;
+  useEffect(() => {
+    if (!first || isDoorPending(nights)) return;
     // There is a night offered, so there is always a target.
     const target = switchTarget({
       mode: 'night', date, lastSunRow: null, sun, nights,
@@ -171,6 +177,34 @@ function useFirstNightArrival({
   }, [first]);
 }
 
+/**
+ * A night that ended under an events reader, with App's date moving on to a night they are not offered: go to the next
+ * one they are, or say there is none. A night a door or Ask named is left alone, since nothing before it ended.
+ */
+function useAfterDawn({
+  inNight, onScreen, served, offered, nights, followRow, setEmptySwitch,
+}) {
+  const lastRef = useRef(null);
+  useEffect(() => {
+    if (!inNight) {
+      lastRef.current = null;
+      return;
+    }
+    if (!onScreen) return;
+    const last = lastRef.current;
+    lastRef.current = onScreen.date;
+    if (!last || last === onScreen.date || offered.has(onScreen.date)) return;
+    if (served.some((n) => n.date === last)) return;
+    const next = nights.find((r) => r.date > onScreen.date);
+    void (async () => {
+      if (next) followRow(next);
+      else setEmptySwitch(true);
+    })();
+    // The night on screen changing is the trigger; the rest are read when it does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inNight, onScreen]);
+}
+
 /** What the map view forgets when it closes, and where it will open: Sun, on the next window. */
 function resetForReopen({
   choices, onViewClosed, setUserHasOverriddenEvent, setLocalNightDate, setEventType, onSelectDate, locations,
@@ -178,11 +212,13 @@ function resetForReopen({
 }) {
   choices.clearChoices();
   onViewClosed();
-  setUserHasOverriddenEvent(false);
   setLocalNightDate(null);
   // Read now, not at load: a page left open past a sunset must not reopen on the window that has gone.
   const next = locations.length > 0 ? computeAutoSelection(locations, appNow()) : null;
   setEventType(next?.eventType ?? autoEventType ?? 'SUNSET');
+  // Where the next window is not the one the page loaded on, say the reader chose it, or the follow of the load-time
+  // event writes the old one straight back (as `usePlanDoor.leaveStaleWindow` does).
+  setUserHasOverriddenEvent(Boolean(next) && next.eventType !== autoEventType);
   onSelectDate?.(next?.date && next.date !== todayStr ? next.date : null);
 }
 
@@ -204,7 +240,7 @@ function resetForReopen({
 export function useNightNav({
   allRows, modeRows, activeRow, activeIndex, eventType, nightDate, date, sequence, choices, interests,
   selectRow, setEventType, setLocalNightDate, setUserHasOverriddenEvent, onSelectDate, mapScreen, autoEventType,
-  pendingTopicAnnounceRef, locations, todayStr, onViewClosed,
+  pendingTopicAnnounceRef, locations, todayStr, onViewClosed, followRow, isDoorPending,
 }) {
   const mode = isNightType(eventType) ? 'night' : 'sun';
   const { onScreen, served, status } = sequence;
@@ -217,7 +253,7 @@ export function useNightNav({
     }),
   });
 
-  const sunRowsNow = allRows.filter((r) => !isNightKind(r.kind));
+  const sunRowsNow = sunRows(allRows);
   const offeredRows = allRows.filter((r) => isNightKind(r.kind) && sequence.offered.has(r.date));
   const lastSunRef = useRef(null);
   useEffect(() => {
@@ -225,7 +261,12 @@ export function useNightNav({
   }, [activeRow]);
 
   useFirstNightArrival({
-    waiting: choices.emptySwitch, date, sun: sunRowsNow, nights: offeredRows, selectRow,
+    inNight: mode === 'night', emptySwitch: choices.emptySwitch, setEmptySwitch: choices.setEmptySwitch,
+    isDoorPending, date, sun: sunRowsNow, nights: offeredRows, selectRow,
+  });
+  useAfterDawn({
+    inNight: mode === 'night', onScreen, served, offered: sequence.offered, nights: offeredRows, followRow,
+    setEmptySwitch: choices.setEmptySwitch,
   });
 
   function setMode(next) {
@@ -257,11 +298,9 @@ export function useNightNav({
   }
   function showDarkSky() {
     choices.setShowDarkSkyVisit(true);
-    const all = allRows.filter((r) => isNightKind(r.kind));
-    const target = switchTarget({
-      mode: 'night', date, lastSunRow: null, sun: sunRowsNow, nights: all,
-    });
-    if (target) selectRow(target);
+    // Tonight, whatever date was on screen (the first served night is tonight, or last night until its dawn).
+    const tonight = allRows.find((r) => isNightKind(r.kind));
+    if (tonight) selectRow(tonight);
   }
 
   return {

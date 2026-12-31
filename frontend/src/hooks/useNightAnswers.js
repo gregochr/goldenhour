@@ -7,9 +7,8 @@ import { rankedAstroRows } from '../utils/nightCard.js';
 
 /**
  * The map view's night-answer fetch layer: the live aurora scores, the stored-aurora and astro
- * answers for the night on screen (with their retry records), the available-dates lists, the Lite
- * reader's served nights and the window control's multi-night preview runs. Moved out of
- * `MapView.jsx` unchanged (code-quality-plan.md, Phase 2e).
+ * answers for the night on screen (with their retry records) and the window control's multi-night
+ * preview runs. Moved out of `MapView.jsx` (code-quality-plan.md, Phase 2e).
  *
  * <p>Related, not shared: `useAskNights.js` is Ask's own night fetch, which does not retry, and
  * `useAuroraScores.js` is the live/stored chooser Ask reads. {@link askNightUntilAnswered} could

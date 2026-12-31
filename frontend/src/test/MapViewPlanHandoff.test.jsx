@@ -1241,7 +1241,7 @@ describe('MapView — night: select the night\'s row, but not until the row exis
     expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent(kept);
   });
 
-  it('a night door whose night comes late then wins over the kept night', async () => {
+  it('a night door for a date the ready nights do not carry is spent: one turning up later pulls nothing', async () => {
     const onSelectDate = vi.fn();
     const { rerender, props } = await keepFarNight({ onSelectDate });
     await rerenderWith(rerender, { ...props, planHandoff: auroraDoor() });
@@ -1249,8 +1249,8 @@ describe('MapView — night: select the night\'s row, but not until the row exis
 
     await rerenderWith(rerender, { ...props, planHandoff: auroraDoor(), nights: BOTH });
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/aurora/i);
-    expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
+    expect(onSelectDate).not.toHaveBeenCalled();
   });
 
   it('a solar door after a night door wins, though the night lands late', async () => {

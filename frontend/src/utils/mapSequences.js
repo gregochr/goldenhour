@@ -183,9 +183,17 @@ export function nightSegment(nights, date, todayStr) {
   return { label: `Night · ${word}`, name: `Night, ${word.toLowerCase()} forecast ${when}`, kind };
 }
 
-/** A night's revision: moves when its served entry or the briefing's build does. */
+/** What of a layer's block moves the rows a night fetch returns: not the best, verdict or tiers, which are the reader's. */
+function runFacts(block) {
+  return block ? [block.scored, block.cloudAssumed ?? null, [...(block.order ?? [])].sort((a, b) => a - b)] : null;
+}
+
+/**
+ * A night's revision: moves when its scored places or the {@code stamp} (the briefing's build, plus the runs
+ * `hooks/useNights.js` has seen) does, never when only the reader's own origin or drive tiers do.
+ */
 export function nightRevision(night, stamp = '') {
-  return JSON.stringify([stamp, night]);
+  return JSON.stringify([stamp, night.date, runFacts(night.darkSky), runFacts(night.aurora)]);
 }
 
 /** The dates the dark-sky (or aurora) reads can ask about: the served nights that have scores for that layer. */

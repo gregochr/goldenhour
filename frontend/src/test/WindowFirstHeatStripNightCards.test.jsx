@@ -77,7 +77,7 @@ describe('This week night cards', () => {
     expect(lanes().map((l) => l.getAttribute('data-topic'))).toEqual(['AURORA', 'DARK_SKY']);
     expect(lanes()[0].textContent).toContain('Best: Boathouse, Maybe');
     expect(lanes()[1].textContent).toContain('Dark sky');
-    expect(lanes()[1].textContent).toContain('Best: Blackhall Rocks, Worth it');
+    expect(lanes()[1].textContent).toContain('Best: Blackhall Rocks, Worth\u00a0it');
     expect(lanes()[1].textContent).toContain('opens the Map that night');
   });
 
@@ -116,7 +116,7 @@ describe('This week night cards', () => {
       nights: { data: { nights: [{ date: TODAY, darkSky: tiered, aurora: null }] } },
     };
     await renderStrip();
-    expect(lanes()[1].textContent).toContain('Best: Near Point, Worth it');
+    expect(lanes()[1].textContent).toContain('Best: Near Point, Worth\u00a0it');
   });
 
   it.each([
@@ -125,7 +125,7 @@ describe('This week night cards', () => {
   ])('reads the top level when %s', async (_, lens) => {
     mockBriefing.value = { ...mockBriefing.value, ...lens };
     await renderStrip();
-    expect(lanes()[1].textContent).toContain('Best: Blackhall Rocks, Worth it');
+    expect(lanes()[1].textContent).toContain('Best: Blackhall Rocks, Worth\u00a0it');
   });
 
   it('draws the aurora card with no second line while the nights load', async () => {
