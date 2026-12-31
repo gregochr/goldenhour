@@ -12,7 +12,7 @@ import java.time.format.DateTimeParseException;
  * Produces the configured {@link SeasonalWindow} beans from {@link SeasonProperties}.
  *
  * <p>Centralising the parse here means the five call sites that gate on bluebell season —
- * {@code ForecastDtoMapper}, {@code BluebellHotTopicStrategy}, {@code ForecastDataAugmentor}
+ * {@code ForecastDtoMapper}, {@code ForecastDataAugmentor}
  * and {@code BriefingService} — all inject the identical, single-source window rather than
  * each re-reading a hardcoded constant.
  */

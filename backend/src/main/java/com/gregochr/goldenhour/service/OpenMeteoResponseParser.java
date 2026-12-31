@@ -144,8 +144,8 @@ public final class OpenMeteoResponseParser {
      * Sums precipitation over the {@value #PRECEDING_PRECIP_HOURS} hours before the event slot.
      *
      * <p>Answers a different question from the event-slot {@code precipitation} reading: "did it
-     * rain in the run-up?" rather than "is it raining now?". Bluebell scoring wants both — rain
-     * earlier freshens the flowers and ground cover, dry at event time makes it shootable — and
+     * rain in the run-up?" rather than "is it raining now?". Woodland scoring wants both — rain earlier freshens the
+     * leaves and ground cover, dry at event time makes it shootable — and
      * a single instantaneous value cannot express that combination, since a slot cannot be both
      * wet and dry. The event hour itself is excluded so the two readings stay independent.
      *

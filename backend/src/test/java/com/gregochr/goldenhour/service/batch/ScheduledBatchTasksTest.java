@@ -14,7 +14,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Unit tests for {@link ScheduledBatchTasks}: emptiness and size across all six buckets, and
+ * Unit tests for {@link ScheduledBatchTasks}: emptiness and size across all five buckets, and
  * the weather-prefetch defaulting.
  */
 class ScheduledBatchTasksTest {
@@ -33,10 +33,10 @@ class ScheduledBatchTasksTest {
 
     private static ScheduledBatchTasks withOnlyBucket(int bucket) {
         List<List<EvaluationTask.Forecast>> b = new ArrayList<>();
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 5; i++) {
             b.add(i == bucket ? List.of(task("t" + i)) : List.of());
         }
-        return new ScheduledBatchTasks(b.get(0), b.get(1), b.get(2), b.get(3), b.get(4), b.get(5),
+        return new ScheduledBatchTasks(b.get(0), b.get(1), b.get(2), b.get(3), b.get(4),
                 List.of());
     }
 
@@ -52,9 +52,9 @@ class ScheduledBatchTasksTest {
     }
 
     @Test
-    @DisplayName("a task in any single one of the six buckets makes the set non-empty, size one")
+    @DisplayName("a task in any single one of the five buckets makes the set non-empty, size one")
     void anyBucketMakesNonEmpty() {
-        for (int bucket = 0; bucket < 6; bucket++) {
+        for (int bucket = 0; bucket < 5; bucket++) {
             ScheduledBatchTasks tasks = withOnlyBucket(bucket);
             assertThat(tasks.isEmpty()).as("bucket %d", bucket).isFalse();
             assertThat(tasks.totalSize()).as("bucket %d", bucket).isEqualTo(1);
@@ -65,10 +65,10 @@ class ScheduledBatchTasksTest {
     @DisplayName("totalSize sums every bucket")
     void totalSizeSumsBuckets() {
         ScheduledBatchTasks tasks = new ScheduledBatchTasks(
-                List.of(task("a"), task("b")), List.of(task("c")), List.of(), List.of(task("d")),
-                List.of(task("e")), List.of(task("f"), task("g")), List.of());
+                List.of(task("a"), task("b")), List.of(task("c")), List.of(), List.of(task("d")), List.of(task("f"),
+                        task("g")), List.of());
 
-        assertThat(tasks.totalSize()).isEqualTo(7);
+        assertThat(tasks.totalSize()).isEqualTo(6);
     }
 
     @Test
@@ -76,7 +76,7 @@ class ScheduledBatchTasksTest {
     void explicitPrefetchKept() {
         WeatherPrefetchReport none = WeatherPrefetchReport.none();
         ScheduledBatchTasks tasks = new ScheduledBatchTasks(List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), none);
+                List.of(), List.of(), List.of(), none);
 
         assertThat(tasks.weatherPrefetch()).isSameAs(none);
     }
@@ -85,7 +85,7 @@ class ScheduledBatchTasksTest {
     @DisplayName("a null weather prefetch report is replaced by none()")
     void nullPrefetchDefaulted() {
         ScheduledBatchTasks tasks = new ScheduledBatchTasks(List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), null);
+                List.of(), List.of(), List.of(), null);
 
         assertThat(tasks.weatherPrefetch()).isEqualTo(WeatherPrefetchReport.none());
     }

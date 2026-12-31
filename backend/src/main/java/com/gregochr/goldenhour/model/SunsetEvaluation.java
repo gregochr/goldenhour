@@ -9,10 +9,6 @@ package com.gregochr.goldenhour.model;
  * "basic" (observer-point) tier is no longer requested
  * ({@code docs/engineering/basic-tier-removal-plan.md}).
  *
- * <p>Bluebell is no longer a field here: Pass 3 extracted it into its own prompt
- * ({@code BluebellEvaluation} / {@code BluebellVisitor}), so the colour evaluation
- * carries no bluebell score.
- *
  * @param rating              1-5 rating (overall potential)
  * @param fierySkyPotential   dramatic colour potential (0-100)
  * @param goldenHourPotential overall light quality (0-100)

@@ -3,7 +3,6 @@ package com.gregochr.goldenhour;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.AerosolData;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.entity.ForecastStability;
 import com.gregochr.goldenhour.model.CloudApproachData;
 import com.gregochr.goldenhour.model.CloudData;
@@ -61,7 +60,6 @@ public final class TestAtmosphericData {
     private MistTrend mistTrend = null;
     private String locationOrientation = null;
     private Double inversionScore = null;
-    private BluebellConditionScore bluebellConditionScore = null;
     private ForecastStability stability = null;
     private String stabilityReason = null;
     private PressureTrend pressureTrend = null;
@@ -247,11 +245,6 @@ public final class TestAtmosphericData {
         return this;
     }
 
-    public TestAtmosphericData bluebellConditionScore(BluebellConditionScore val) {
-        this.bluebellConditionScore = val;
-        return this;
-    }
-
     public TestAtmosphericData stability(ForecastStability val) {
         this.stability = val;
         return this;
@@ -309,8 +302,7 @@ public final class TestAtmosphericData {
                 new ComfortData(temperature, apparentTemperature, precipProbability),
                 directionalCloud, tide, cloudApproach, mistTrend,
                 locationOrientation, surge, adjustedRangeMetres, astronomicalRangeMetres,
-                inversionScore,
-                bluebellConditionScore, stability, stabilityReason, pressureTrend,
+                inversionScore, stability, stabilityReason, pressureTrend,
                 mistScore, mistPotential);
     }
 }

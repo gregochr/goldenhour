@@ -70,7 +70,7 @@ public class RunCostProfileService {
     /** Days in the month a projection covers, the same length as the window it is measured over. */
     private static final int DAYS_PER_MONTH = WINDOW_DAYS;
 
-    /** The custom id prefix of a sky (colour) rating request; bluebell and woodland ones differ. */
+    /** The custom id prefix of a sky (colour) rating request; woodland ones differ. */
     private static final String SKY_BATCH_PREFIX = "fc-";
 
     /**

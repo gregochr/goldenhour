@@ -163,7 +163,7 @@ class OrchestratedDispositionWriteIntegrationTest extends IntegrationTestBase {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(), List.of(), List.of(),
-                        List.of(), List.of(), List.of(),
+                        List.of(), List.of(),
                         dispositions));
 
         // Drive the REAL orchestrator cycle synchronously. Zero batches → the
@@ -226,7 +226,7 @@ class OrchestratedDispositionWriteIntegrationTest extends IntegrationTestBase {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(task), List.of(), List.of(),
-                        List.of(), List.of(), List.of(), dispositions));
+                        List.of(), List.of(), dispositions));
 
         String batchId = "msgbatch_orchestrated";
         WIRE_MOCK.stubFor(stubBatchCreate(batchId));
@@ -286,7 +286,7 @@ class OrchestratedDispositionWriteIntegrationTest extends IntegrationTestBase {
                 org.mockito.ArgumentMatchers.eq(true)))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(), List.of(), List.of(),
-                        List.of(), List.of(), List.of(),
+                        List.of(), List.of(),
                         dispositions));
 
         // Exercise the real orchestrated submit entry directly with intraday's

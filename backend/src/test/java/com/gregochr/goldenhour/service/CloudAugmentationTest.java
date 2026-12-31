@@ -114,7 +114,7 @@ class CloudAugmentationTest {
     @DisplayName("approach with no weather returns the data untouched and calls nothing")
     void approachNoWeatherIsUntouched() {
         AtmosphericData noWeather = new AtmosphericData("X", EVENT, TargetType.SUNSET, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
 
         assertThat(augmentation().withCloudApproach(noWeather, point(), NOW, jobRun, null)).isSameAs(noWeather);
         verifyNoInteractions(openMeteoService);
@@ -176,7 +176,7 @@ class CloudAugmentationTest {
                 w.freezingLevelMetres(), w.temperature925hPaCelsius(), w.temperature850hPaCelsius(),
                 w.precedingPrecipitationMm());
         AtmosphericData noSpeed = new AtmosphericData("X", EVENT, TargetType.SUNSET, null, noSpeedWeather, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> augmentation().withCloudApproach(noSpeed, point(), NOW, jobRun, null))
                 .isInstanceOf(NullPointerException.class);

@@ -83,8 +83,8 @@ public class BriefingController {
      * <p><b>Enforcement (docs/engineering/sub-regions-plan.md S3).</b> With
      * {@code photocast.sub-regions.enforce} on, a caller who is not positively PRO_USER or ADMIN is also
      * shaped by their sub-region picks by {@link LitePickShaper}, after the live overlays: every slot outside
-     * the picks is {@code gated} and loses its ratings, the region and window best and mean stars go, the
-     * bluebell hot topic loses its ratings, and {@code allowedLocationIds} is served. That body is sent
+     * the picks is {@code gated} and loses its ratings, the region and window best and mean stars go, and {@code
+     * allowedLocationIds} is served. That body is sent
      * {@code Cache-Control: no-store} (no ETag): it reveals the reader's picks. Unshaped bodies are unchanged.
      *
      * @param auth the caller's authentication

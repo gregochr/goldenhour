@@ -13,8 +13,6 @@ import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.ForecastEvaluationDto;
 import com.gregochr.goldenhour.model.ForecastListDto;
-import com.gregochr.goldenhour.model.GlanceLine;
-import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.LocationEvaluationView;
 import com.gregochr.goldenhour.util.Authorities;
 import jakarta.servlet.http.HttpServletResponse;
@@ -64,9 +62,6 @@ import java.util.List;
 public class LitePickShaper {
 
     private static final Logger LOG = LoggerFactory.getLogger(LitePickShaper.class);
-
-    /** The hot-topic type whose summary line, facts and glance are derived from the best-rated location. */
-    static final String BLUEBELL = "BLUEBELL";
 
     /** Best first: the verdict tiers in the order the Plan tab ranks them. */
     private static final List<DisplayVerdict> TIER_ORDER = List.of(DisplayVerdict.WORTH_IT, DisplayVerdict.MAYBE,
@@ -169,9 +164,8 @@ public class LitePickShaper {
     // ------------------------------------------------------------------ the briefing
 
     /**
-     * Shapes the briefing (already shaped for the role): every slot outside the picks is gated, every
-     * unregioned slot is gated, the region and window best and mean stars go, the bluebell hot topic loses
-     * its ratings, and the served {@code allowedLocationIds} is set.
+     * Shapes the briefing (already shaped for the role): every slot outside the picks is gated, every unregioned slot
+     * is gated, the region and window best and mean stars go, and the served {@code allowedLocationIds} is set.
      *
      * @param response the briefing, or null
      * @param scope    the request's scope
@@ -182,9 +176,7 @@ public class LitePickShaper {
             return response;
         }
         List<BriefingDay> days = response.days().stream().map(day -> shapeDay(day, scope)).toList();
-        List<HotTopic> topics = response.hotTopics().stream()
-                .map(LitePickShaper::shapeTopic).toList();
-        return response.withDays(days).withPickScope(topics, scope.sortedIds());
+        return response.withDays(days).withPickScope(response.hotTopics(), scope.sortedIds());
     }
 
     private static BriefingDay shapeDay(BriefingDay day, PickScope scope) {
@@ -226,15 +218,7 @@ public class LitePickShaper {
     }
 
     private static BriefingWindow shapeWindow(BriefingWindow window) {
-        BriefingWindow shaped = window.withBestRating(null);
-        // PlanWindowProjector copies a topic's detail and facts into the window's badge, so the bluebell
-        // badge carries the same best-site summary and "N/5" chips the topic itself loses below.
-        if (window.badges().stream().anyMatch(b -> BLUEBELL.equals(b.type()))) {
-            shaped = shaped.withBadges(window.badges().stream()
-                    .map(b -> BLUEBELL.equals(b.type()) ? b.withoutFacts(dayLabelOnly(b.detail())) : b)
-                    .toList());
-        }
-        return shaped;
+        return window.withBestRating(null);
     }
 
     private static BriefingRegion shapeRegion(BriefingRegion region, PickScope scope) {
@@ -285,44 +269,6 @@ public class LitePickShaper {
         }
         int index = TIER_ORDER.indexOf(verdict);
         return index < 0 ? TIER_ORDER.size() : index;
-    }
-
-    // ------------------------------------------------------------------ hot topics
-
-    private static HotTopic shapeTopic(HotTopic topic) {
-        return BLUEBELL.equals(topic.type()) ? withoutBluebellAggregates(topic) : topic;
-    }
-
-    /**
-     * The bluebell topic's own line is derived from the best-rated location of the day, wherever it is: the
-     * summary that opens {@code detail}, the "N/5 · label" and "N sites scoring 4+/5" facts, and the glance
-     * chip that prints the first fact. They go from every shaped response. {@code detail} is the best summary, a
-     * space, then a one-word day label (see {@link #dayLabelOnly}).
-     */
-    private static HotTopic withoutBluebellAggregates(HotTopic topic) {
-        HotTopic shaped = topic.withScience(null, topic.note());
-        shaped = shaped.withDetail(dayLabelOnly(topic.detail()));
-        GlanceLine glance = topic.glance();
-        if (glance != null) {
-            shaped = shaped.withGlance(new GlanceLine(null, glance.badge(), glance.weather()));
-        }
-        return shaped;
-    }
-
-    /**
-     * The day label alone. A bluebell {@code detail} is the best site's summary, a space, then a one-word day
-     * label ({@code BluebellHotTopicStrategy#isDayLabel}). Only a last word that really is a day label is
-     * kept; a detail of any other shape yields an empty string, never the original text.
-     *
-     * @param detail the topic's or badge's detail (may be null)
-     * @return the day label, or an empty string
-     */
-    static String dayLabelOnly(String detail) {
-        if (detail == null) {
-            return "";
-        }
-        String last = detail.substring(detail.lastIndexOf(' ') + 1);
-        return BluebellHotTopicStrategy.isDayLabel(last) ? last : "";
     }
 
     // ------------------------------------------------------------------ the other endpoints

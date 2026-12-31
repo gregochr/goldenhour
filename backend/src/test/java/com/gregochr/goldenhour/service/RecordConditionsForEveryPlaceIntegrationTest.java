@@ -82,8 +82,6 @@ class RecordConditionsForEveryPlaceIntegrationTest {
     private void stubEmptyForecastScores() {
         when(forecastScoreRepository.findComponentsByType(
                 ForecastType.INVERSION.getId(), DATE, WINDOW_END)).thenReturn(List.of());
-        when(forecastScoreRepository.findComponentsByType(
-                ForecastType.BLUEBELL.getId(), DATE, WINDOW_END)).thenReturn(List.of());
     }
 
     @Test
@@ -185,8 +183,6 @@ class RecordConditionsForEveryPlaceIntegrationTest {
 
         when(forecastScoreRepository.findComponentsByType(
                 ForecastType.INVERSION.getId(), DATE, WINDOW_END)).thenReturn(List.of(score));
-        when(forecastScoreRepository.findComponentsByType(
-                ForecastType.BLUEBELL.getId(), DATE, WINDOW_END)).thenReturn(List.of());
         when(slotAtmosphereRepository.findInDateRange(DATE, WINDOW_END))
                 .thenReturn(List.of(reading));
         when(freshness.isAhead(any(), any(), any())).thenReturn(true);

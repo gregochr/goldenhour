@@ -56,16 +56,13 @@ class SlotSignalReaderPartialScoresTest {
     }
 
     @Test
-    @DisplayName("text-only inversion, bluebell and mist rows each keep their text; a slot with none stays empty")
+    @DisplayName("text-only inversion and mist rows each keep their text; a slot with none stays empty")
     void read_textOnlyRows_keepTheirText() {
         LocationEntity inversion = location(1L);
-        LocationEntity bluebell = location(2L);
         LocationEntity mist = location(3L);
         LocationEntity none = location(4L);
         when(forecastScoreRepository.findComponentsByType(ForecastType.INVERSION.getId(), FROM, TO))
                 .thenReturn(List.of(row(ForecastType.INVERSION, inversion, null, "MODERATE")));
-        when(forecastScoreRepository.findComponentsByType(ForecastType.BLUEBELL.getId(), FROM, TO))
-                .thenReturn(List.of(row(ForecastType.BLUEBELL, bluebell, null, "Carpet in bloom")));
         when(forecastScoreRepository.findComponentsByType(ForecastType.MIST.getId(), FROM, TO))
                 .thenReturn(List.of(row(ForecastType.MIST, mist, null, "DENSE"),
                         row(ForecastType.MIST, none, null, null)));
@@ -74,13 +71,10 @@ class SlotSignalReaderPartialScoresTest {
         List<SlotSignals> signals = new SlotSignalReader(forecastScoreRepository, slotAtmosphereRepository)
                 .read(FROM, TO);
 
-        assertThat(signals).hasSize(4);
+        assertThat(signals).hasSize(3);
         SlotSignals.Scores inversionScores = only(signals, inversion).scores();
         assertThat(inversionScores.inversion()).isNull();
         assertThat(inversionScores.inversionBand()).isEqualTo("MODERATE");
-        SlotSignals.Scores bluebellScores = only(signals, bluebell).scores();
-        assertThat(bluebellScores.bluebell()).isNull();
-        assertThat(bluebellScores.bluebellSummary()).isEqualTo("Carpet in bloom");
         assertThat(only(signals, mist).scores().mistBand()).isEqualTo("DENSE");
         assertThat(only(signals, none).scores()).isSameAs(SlotSignals.Scores.EMPTY);
     }

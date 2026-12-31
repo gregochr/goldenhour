@@ -5,7 +5,6 @@ import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.Usage;
 import com.anthropic.models.messages.batches.MessageBatchIndividualResponse;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
@@ -69,16 +68,6 @@ final class ForecastBatchPass {
     private final ForecastBatchEntity batch;
     private final ResultContext context;
     private final Map<String, List<BriefingEvaluationResult>> byKey = new HashMap<>();
-    // Bluebell responses (bb- custom ids) are kept separate and always MERGED into the
-    // region cache entry, never replaced — a bluebell mini-batch carries only the bluebell
-    // sites of a region, so a replace would wipe that region's sky locations.
-    private final Map<String, List<BriefingEvaluationResult>> bluebellByKey = new HashMap<>();
-    // The recombination decision (average onto a prior sky entry, or stand alone) must key on
-    // the location's ACTUAL exposure, not on the shape of whatever is sitting in the cache —
-    // BriefingEvaluationResult carries no exposure field, so it is captured here, at the one
-    // point in the pipeline where the LocationEntity is still in hand, and carried alongside
-    // bluebellByKey rather than being re-derived (or guessed) downstream.
-    private final Map<String, BluebellExposure> bluebellExposureByLocation = new HashMap<>();
     private final Map<String, List<BriefingEvaluationResult>> woodlandByKey = new HashMap<>();
     private final UsageTotals totals = new UsageTotals();
     private final Map<String, Integer> errorTypeCounts = new HashMap<>();
@@ -134,8 +123,8 @@ final class ForecastBatchPass {
         //
         // The cache key is per REGION (region|date|event) but buckets are per BATCH, and a single
         // region's slots routinely land in more than one batch: coastal and inland are split
-        // per-location (isCoastal is a per-slot tide test), and bluebell and woodland are their own
-        // buckets. writeFromBatch rebuilds the entry from ONLY the incoming batch's results and
+        // per-location (isCoastal is a per-slot tide test), and woodland is its own bucket.
+        // writeFromBatch rebuilds the entry from ONLY the incoming batch's results and
         // replaces both the cache and cached_evaluation.results_json wholesale, so whichever batch
         // finished second silently deleted the first's locations from the region.
         //
@@ -148,7 +137,7 @@ final class ForecastBatchPass {
         // Merging costs a stale location lingering in a region entry until that key ages out;
         // replacing costs a paid-for evaluation. The retry path has merged for exactly this reason
         // since it was written.
-        flushAccumulated(byKey, bluebellByKey, bluebellExposureByLocation, woodlandByKey);
+        flushAccumulated(byKey, woodlandByKey);
 
         complete();
     }
@@ -314,13 +303,9 @@ final class ForecastBatchPass {
     private void parseAndSink(BatchResultRouter.Routing routing, LocationEntity location,
             ClaudeBatchOutcome outcome) {
         ForecastIdentity identity = routing.identity();
-        boolean isBluebell = routing.bluebell();
         boolean isWoodland = routing.woodland();
         Optional<BatchSuccess> success;
-        if (isBluebell) {
-            success = forecastResultHandler.parseBluebellBatchResponse(
-                    location, identity, outcome, context);
-        } else if (isWoodland) {
+        if (isWoodland) {
             success = forecastResultHandler.parseWoodlandBatchResponse(
                     location, identity, outcome, context);
         } else {
@@ -330,11 +315,7 @@ final class ForecastBatchPass {
         if (success.isPresent()) {
             BatchSuccess hit = success.get();
             Map<String, List<BriefingEvaluationResult>> sink;
-            if (isBluebell) {
-                sink = bluebellByKey;
-                bluebellExposureByLocation.put(
-                        location.getName(), location.getBluebellExposure());
-            } else if (isWoodland) {
+            if (isWoodland) {
                 sink = woodlandByKey;
             } else {
                 sink = byKey;
@@ -353,16 +334,15 @@ final class ForecastBatchPass {
      * @param e the stream failure
      */
     private void failStream(Exception e) {
-        // ⚠️ FLUSH BEFORE FAILING. Everything parsed so far is sitting in the three sinks,
+        // ⚠️ FLUSH BEFORE FAILING. Everything parsed so far is sitting in the sinks,
         // and every one of those responses was paid for. Returning straight to markFailed
         // threw them away: a stream that reset after 80 of 200 responses discarded all 80,
         // never read the other 120, and marked the batch terminal so nothing polled it again.
         //
         // Flushing here is safe precisely because these writes MERGE rather than replace —
-        // the same property that lets coastal, inland, bluebell and woodland buckets share a
+        // the same property that lets coastal, inland and woodland buckets share a
         // region key. A partial flush therefore adds what it has and disturbs nothing else.
-        int flushed = flushAccumulated(
-                byKey, bluebellByKey, bluebellExposureByLocation, woodlandByKey);
+        int flushed = flushAccumulated(byKey, woodlandByKey);
         LOG.error("Forecast batch: failed to stream results for {} after {} succeeded — "
                         + "flushed {} cache key(s) before failing: {}",
                 batch.getAnthropicBatchId(), succeeded, flushed, e.getMessage(), e);
@@ -394,10 +374,10 @@ final class ForecastBatchPass {
     /** Logs the outcome, stamps and saves the batch, completes its job run and closes out pending rows. */
     private void complete() {
         LOG.info("Forecast batch complete: batchId={}, {} succeeded, {} errored, {} cache keys written "
-                        + "({} sky + {} bluebell + {} woodland)",
+                        + "({} sky + {} woodland)",
                 batch.getAnthropicBatchId(), succeeded, errored,
-                byKey.size() + bluebellByKey.size() + woodlandByKey.size(),
-                byKey.size(), bluebellByKey.size(), woodlandByKey.size());
+                byKey.size() + woodlandByKey.size(),
+                byKey.size(), woodlandByKey.size());
 
         batch.setSucceededCount(succeeded);
         batch.setErroredCount(errored);
@@ -426,35 +406,24 @@ final class ForecastBatchPass {
      * <p>Called from <b>both</b> the normal completion path and the stream-failure path, which is
      * the entire point of it being a method: results are accumulated in memory and only become
      * durable here, so a path that skips it silently discards work Anthropic has already billed
-     * for. It is safe to call with partial contents because all three writes <b>merge</b> rather
+     * for. It is safe to call with partial contents because both writes <b>merge</b> rather
      * than replace — see the caller's comment for why that property exists.
      *
-     * @param byKey                     sky results, keyed region|date|event
-     * @param bluebellByKey             bluebell results; the merge additionally recombines the
-     *                                  rating with a prior sky result for non-WOODLAND sites (C3b)
-     * @param bluebellExposureByLocation each bluebell location's actual {@code BluebellExposure},
-     *                                  captured at parse time so the recombination decision never
-     *                                  has to infer it from the cache
-     * @param woodlandByKey             woodland results; merging preserves the region's sky
-     *                                  locations, since the mini-batch holds only its canopy sites
-     * @return the number of cache keys written across all three sinks
+     * @param byKey         sky results, keyed region|date|event
+     * @param woodlandByKey woodland results; merging preserves the region's sky locations,
+     *                      since the mini-batch holds only its canopy sites
+     * @return the number of cache keys written across both sinks
      */
     private int flushAccumulated(
             Map<String, List<BriefingEvaluationResult>> byKey,
-            Map<String, List<BriefingEvaluationResult>> bluebellByKey,
-            Map<String, BluebellExposure> bluebellExposureByLocation,
             Map<String, List<BriefingEvaluationResult>> woodlandByKey) {
         for (Map.Entry<String, List<BriefingEvaluationResult>> entry : byKey.entrySet()) {
             forecastResultHandler.mergeCacheKey(entry.getKey(), entry.getValue());
         }
-        for (Map.Entry<String, List<BriefingEvaluationResult>> entry : bluebellByKey.entrySet()) {
-            forecastResultHandler.mergeBluebellCacheKey(
-                    entry.getKey(), entry.getValue(), bluebellExposureByLocation);
-        }
         for (Map.Entry<String, List<BriefingEvaluationResult>> entry : woodlandByKey.entrySet()) {
             forecastResultHandler.mergeWoodlandCacheKey(entry.getKey(), entry.getValue());
         }
-        return byKey.size() + bluebellByKey.size() + woodlandByKey.size();
+        return byKey.size() + woodlandByKey.size();
     }
 
     /** The batch's token tallies and the first model id seen. */

@@ -3880,7 +3880,7 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
 
   it('opens the blocks the shell holds, and reports a press with the day and block', async () => {
     const onLanesToggle = vi.fn();
-    const four = ['DUST', 'INVERSION', 'EQUINOX', 'BLUEBELL'].map((type) => ({
+    const four = ['DUST', 'INVERSION', 'EQUINOX', 'CLEARANCE'].map((type) => ({
       type, label: type, date: D5, eventType: 'SUNSET', regions: [],
     }));
     await renderStrip({ cards: COLUMNS, hotTopics: four, onLanesToggle });

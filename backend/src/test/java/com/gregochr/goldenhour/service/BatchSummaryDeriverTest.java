@@ -344,12 +344,12 @@ class BatchSummaryDeriverTest {
     }
 
     @Test
-    @DisplayName("Bluebell, woodland, JFDI and force-submit ids count their locations' regions; aurora ids add none")
+    @DisplayName("Retired bb-, woodland, JFDI and force-submit ids count their locations' regions; aurora ids add none")
     void everyCustomIdKind_resolvesItsLocation() {
         JobRunEntity run = batchRun(RunType.SCHEDULED_BATCH);
         LocalDate date = RUN_DATE.plusDays(1);
         when(apiCallLogRepository.findBatchSummaryCallsByJobRunId(1L)).thenReturn(List.of(
-                call(CustomIdFactory.forBluebell(10L, date, TargetType.SUNRISE), date,
+                call("bb-10-2026-05-19-SUNRISE", date,
                         TargetType.SUNRISE, EvaluationModel.HAIKU),
                 call(CustomIdFactory.forWoodland(20L, date, TargetType.SUNRISE), date,
                         TargetType.SUNRISE, EvaluationModel.HAIKU),

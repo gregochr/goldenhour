@@ -55,7 +55,7 @@ class EvaluationServiceImplWarmedPrefixTest {
     void setUp() {
         batchSubmissionService = mock(BatchSubmissionService.class);
         BatchRequestFactory factory = new BatchRequestFactory(inlandBuilder, coastalBuilder,
-                new BluebellPromptBuilder(), new WoodlandPromptBuilder(new WoodlandVerdictEvaluator()));
+                new WoodlandPromptBuilder(new WoodlandVerdictEvaluator()));
         service = new EvaluationServiceImpl(batchSubmissionService, factory,
                 mock(AnthropicApiClient.class), mock(ClaudeAuroraInterpreter.class),
                 mock(JobRunService.class), List.of(),

@@ -112,7 +112,7 @@ class SlotAtmosphereWriterColumnsTest {
             InversionV2Result v2, CoastalMistResult coastal) {
         return new AtmosphericData("Cat Bells", LocalDateTime.of(2026, 6, 21, 20, 30), TargetType.SUNSET,
                 null, weather, aerosol, comfort, null, null, null, null, null, surge, null, null,
-                inversion, null, null, null, null, mist, potential, v2, coastal);
+                inversion, null, null, null, mist, potential, v2, coastal);
     }
 
     private static BigDecimal dec(int value) {

@@ -53,32 +53,20 @@ class SystemPromptCacheabilityTest {
     }
 
     @Test
-    @DisplayName("bluebell and woodland prompts are below the HAIKU floor — inert on the far-term path")
-    void nichePromptsAreKnownToBeUncacheableOnHaiku() {
-        // Scoped to Haiku on purpose, and the scope is the point. These two buckets are NOT
-        // Haiku-only: ForecastTaskCollector builds them with the same decision.model() as the sky
-        // path, so T+0/T+1 runs them on BATCH_NEAR_TERM — Sonnet by default (V92), whose floor is
-        // 1,024 tokens, a quarter of Haiku's. Woodland is comfortably over that and does cache
-        // there; bluebell is close enough to the line to be unknowable without measuring. So
-        // "their caching is inert" is true of the far-term path only, and an earlier version of
-        // this comment said it flatly — which would have invited someone to delete a live
-        // cache_control block as dead weight.
+    @DisplayName("woodland prompt is below the HAIKU floor — inert on the far-term path")
+    void woodlandPromptIsKnownToBeUncacheableOnHaiku() {
+        // Scoped to Haiku on purpose. This bucket is NOT Haiku-only: ForecastTaskCollector builds it
+        // with the same decision.model() as the sky path, so T+0/T+1 runs it on BATCH_NEAR_TERM,
+        // whose cache floor can be a quarter of Haiku's. So "its caching is inert" is true of the
+        // far-term path only; do not delete the cache_control block as dead weight.
         //
-        // Not a defect to fix, and deliberately not an aspiration. Padding them to 4,096 tokens to
-        // win the far-term path would cost more input than caching could ever recover.
+        // Not a defect to fix: padding the prompt to 4,096 tokens to win the far-term path would
+        // cost more input than caching could ever recover.
         //
-        // This test exists so the state is visible rather than surprising: if either prompt grows
-        // past the Haiku floor, caching quietly starts working there and this assertion fails to
-        // tell you.
-        int bluebell = new BluebellPromptBuilder().getSystemPrompt().length();
+        // This test exists so the state is visible rather than surprising.
         int woodland = new WoodlandPromptBuilder(new WoodlandVerdictEvaluator())
                 .getSystemPrompt().length();
 
-        assertThat(bluebell)
-                .as("Bluebell prompt has grown past the Haiku cache floor — caching now works on "
-                        + "the far-term path too. Update this test and the note in "
-                        + "BatchRequestFactory.")
-                .isLessThan(PromptBuilder.MIN_CACHEABLE_SYSTEM_PROMPT_CHARS);
         assertThat(woodland)
                 .as("Woodland prompt has grown past the Haiku cache floor — caching now works on "
                         + "the far-term path too. Update this test and the note in "

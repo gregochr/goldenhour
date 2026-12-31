@@ -16,21 +16,17 @@ import java.util.Map;
  * Builds the year-round woodland prompt — the evaluator for a location under a canopy, where the
  * sky is not in the frame.
  *
- * <p><b>Why a sibling of {@link BluebellPromptBuilder} rather than a branch inside it.</b> The two
- * overlap on light and diverge on everything else. Bluebell asks one question inside a six-week
- * window and must hedge <em>bloom</em>; woodland runs all twelve months and must hedge <em>leaf
- * state</em>, which changes what the wood even is — translucent spring green, flat summer dark,
- * autumn colour, bare winter graphics. Folding both into one conditional system prompt would put
- * two unrelated phenological caveats and two seasonal rubrics in one string, and buy nothing:
- * Anthropic caches each distinct system prompt separately, so sharing a builder does not share a
- * cache entry. Two constants, two cache entries, one sign per file.
+ * <p><b>Why its own builder rather than a branch in the sky prompt.</b> Woodland runs all twelve
+ * months and must hedge <em>leaf state</em>, which changes what the wood even is — translucent
+ * spring green, flat summer dark, autumn colour, bare winter graphics. Anthropic caches each
+ * distinct system prompt separately, so sharing a builder would not share a cache entry. Two
+ * constants, two cache entries, one sign per file.
  *
  * <p><b>Leaf-state honesty (the load-bearing caveat).</b> The date is known, so the <em>season</em>
  * is known. What is not known is the wood's actual state on the day — whether the beeches have
  * turned, whether a gale has already stripped them, whether the spring flush is early. That is
  * phenology and it is not in Open-Meteo. This prompt therefore scores <em>conditions given the
- * season's typical state</em>, and is told to hedge specifics it cannot see, exactly as the
- * bluebell prompt hedges bloom.
+ * season's typical state</em>, and is told to hedge specifics it cannot see.
  *
  * <p><b>Recent rain is an input, and its window is bounded.</b> Rain that has recently stopped
  * saturates bark and foliage and is one of the strongest predictors of a vivid wood, so
@@ -42,10 +38,10 @@ import java.util.Map;
  *
  * <p><b>Relationship to {@link WoodlandVerdictEvaluator}.</b> That class stays the deterministic,
  * free, always-available verdict. Its verdict and flags are passed here as a hint block — input,
- * not answer — mirroring how the bluebell prompt consumes {@code BluebellConditionService}. Note
+ * not answer. Note
  * its own Javadoc argues a Claude-rated woodland subject should wait for recorded outcomes; that
- * evidence cannot arrive while the outcome-recording chain is unwired, and the project already
- * ships one Claude-rated non-sky subject (bluebell) on the same footing.
+ * evidence cannot arrive while the outcome-recording chain is unwired, and this prompt
+ * ships ahead of it.
  */
 @Component("woodlandPromptBuilder")
 public class WoodlandPromptBuilder {
@@ -171,7 +167,7 @@ public class WoodlandPromptBuilder {
      * Builds the woodland user message: location, event, date (so the model can reason about
      * season), the woodland-relevant weather facts, and the deterministic hint block.
      *
-     * <p>Unlike the bluebell builder this requires no precomputed condition score — the
+     * <p>No precomputed condition score is required — the
      * deterministic verdict is derived here from the same {@link AtmosphericData} the message
      * already reports, so there is no augmentor precondition for a caller to violate.
      *
@@ -255,9 +251,6 @@ public class WoodlandPromptBuilder {
      * Builds the structured-output configuration constraining the response to {@code rating}
      * (1-5), {@code summary}, and an optional {@code headline}. The property order is fixed (in
      * that order) because Claude writes its fields in schema order.
-     *
-     * <p>Deliberately identical in shape to the bluebell config, so the result path (parser,
-     * visitor, gloss) needs no woodland-specific response handling.
      *
      * @return the output configuration
      */

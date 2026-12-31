@@ -49,12 +49,8 @@ final class ScheduledBuckets {
         addIfNonEmpty(buckets, "near-term coastal", tasks.nearCoastal(), true);
         addIfNonEmpty(buckets, "far-term inland", tasks.farInland(), true);
         addIfNonEmpty(buckets, "far-term coastal", tasks.farCoastal(), true);
-        // Bluebell mini-batch: homogeneous bluebell-prompt tasks submitted as their own batch
-        // so the bluebell system prompt caches across requests. Empty out of season.
-        addIfNonEmpty(buckets, "bluebell", tasks.bluebell(), false);
-        // Woodland mini-batch: same homogeneity argument as bluebell, but year-round. A canopy
-        // site is in exactly one of these two buckets on any given date, never both, so neither
-        // batch is ever diluted by the other's system prompt.
+        // Woodland mini-batch: homogeneous woodland-prompt tasks submitted as their own batch, so
+        // the woodland system prompt caches across requests.
         addIfNonEmpty(buckets, "woodland", tasks.woodland(), false);
         return buckets;
     }
@@ -67,14 +63,14 @@ final class ScheduledBuckets {
     }
 
     /**
-     * One of the six possible submission buckets and its tasks, independent of whether it was
+     * One of the five possible submission buckets and its tasks, independent of whether it was
      * ever actually submitted. Built once per cycle by {@link #buildNonEmptyBuckets}; the service's
      * submission loop walks it, and {@link SubmissionDispositions#persistOnOrphan} uses it to find
      * every bucket queued after an orphaned one.
      *
      * @param skyPrompt {@code true} for the four sky buckets, whose requests may carry the
-     *                  primer-warmed cache lifetime; {@code false} for bluebell and woodland,
-     *                  which are never primed
+     *                  primer-warmed cache lifetime; {@code false} for woodland,
+     *                  which is never primed
      */
     record LabeledBucket(String label, List<EvaluationTask.Forecast> tasks,
             boolean skyPrompt) {
@@ -139,13 +135,13 @@ final class ScheduledBuckets {
             return;
         }
         LOG.info("Forecast batch split: near-term {} ({}i + {}c), far-term {} ({}i + {}c), "
-                        + "bluebell {}, woodland {}, total {} requests, submitted {}/{} buckets, "
+                        + "woodland {}, total {} requests, submitted {}/{} buckets, "
                         + "pipelineRunId={}",
                 tasks.nearInland().size() + tasks.nearCoastal().size(),
                 tasks.nearInland().size(), tasks.nearCoastal().size(),
                 tasks.farInland().size() + tasks.farCoastal().size(),
                 tasks.farInland().size(), tasks.farCoastal().size(),
-                tasks.bluebell().size(), tasks.woodland().size(),
+                tasks.woodland().size(),
                 tasks.totalSize(), bucketsSubmitted, bucketsAttempted, pipelineRunId);
     }
 

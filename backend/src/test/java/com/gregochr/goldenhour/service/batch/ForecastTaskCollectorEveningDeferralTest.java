@@ -20,7 +20,6 @@ import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.model.GridCellStabilityResult;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.TriageReason;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
@@ -50,7 +49,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -100,8 +98,6 @@ class ForecastTaskCollectorEveningDeferralTest {
 
     private ForecastTaskCollector collector;
     private ForecastPreEvalResult preEval;
-    private boolean withBluebellScore;
-
     @BeforeEach
     void setUp() {
         collector = new ForecastTaskCollector(
@@ -110,7 +106,6 @@ class ForecastTaskCollectorEveningDeferralTest {
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
                 0.5, 0, CLOCK,
-                new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL"),
                 new com.gregochr.goldenhour.service.RecentForecastCache(),
                 new com.gregochr.goldenhour.service.RecentCloudCache(),
                 new com.gregochr.goldenhour.service.RecentAirQualityCache(CLOCK,
@@ -309,8 +304,8 @@ class ForecastTaskCollectorEveningDeferralTest {
     }
 
     @Test
-    @DisplayName("a woodland site in bluebell season (bluebell lane) is not deferred either")
-    void bluebellWoodInSeasonSunset_isNotDeferred() {
+    @DisplayName("a WOODLAND + BLUEBELL wood (woodland lane) is not deferred either")
+    void bluebellTypedWoodSunset_isNotDeferred() {
         // Season is 10 April to 20 May; use the 10th/11th so the candidate date is in season.
         Clock springClock = Clock.fixed(Instant.parse("2026-05-10T14:00:00Z"), ZoneOffset.UTC);
         LocalDate day = LocalDate.of(2026, 5, 11);
@@ -320,7 +315,6 @@ class ForecastTaskCollectorEveningDeferralTest {
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
                 0.5, 0, springClock,
-                new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL"),
                 new com.gregochr.goldenhour.service.RecentForecastCache(),
                 new com.gregochr.goldenhour.service.RecentCloudCache(),
                 new com.gregochr.goldenhour.service.RecentAirQualityCache(springClock,
@@ -328,15 +322,13 @@ class ForecastTaskCollectorEveningDeferralTest {
         LocationEntity wood = location();
         wood.setLocationType(Set.of(com.gregochr.goldenhour.entity.LocationType.WOODLAND,
                 com.gregochr.goldenhour.entity.LocationType.BLUEBELL));
-        wood.setBluebellExposure(com.gregochr.goldenhour.entity.BluebellExposure.WOODLAND);
-        withBluebellScore = true;
         stub(day, TargetType.SUNSET, false, 1, ForecastStability.UNSETTLED, wood);
 
         ScheduledBatchTasks result = springCollector.collectScheduledBatches(
                 new IntradayCandidateCollectionStrategy(springClock, true),
                 IntradayEligibilityPolicy.INSTANCE);
 
-        assertThat(result.bluebell()).hasSize(1);
+        assertThat(result.woodland()).hasSize(1);
         assertThat(onlyRow(result).category()).isEqualTo(DispositionCategory.EVALUATED);
         verify(evaluationViewService, never()).getLiveScoresForEnrichmentBulk(
                 day, day, BOTH_EVENTS);
@@ -440,11 +432,6 @@ class ForecastTaskCollectorEveningDeferralTest {
                 .locationName(loc.getName())
                 .solarEventTime(eventTime)
                 .targetType(type);
-        if (withBluebellScore) {
-            builder.bluebellConditionScore(new com.gregochr.goldenhour.model.BluebellConditionScore(
-                    7, true, true, true, false, false, true,
-                    com.gregochr.goldenhour.entity.BluebellExposure.WOODLAND, "Bright still light."));
-        }
         AtmosphericData data = builder.build();
         return new ForecastPreEvalResult(triaged, triaged ? "heavy cloud" : null,
                 triaged ? TriageReason.HIGH_CLOUD : null, data, loc, date, type, eventTime, 90,

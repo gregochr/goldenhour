@@ -95,7 +95,6 @@ describe('detailBadges', () => {
       aerosolOpticalDepth: 0.5,
       inversionPotential: 'STRONG',
       mistPotential: 'LIKELY',
-      bluebellScore: 4,
       solarEventTime: '2026-08-14T19:41:00',
       nextHighTideTime: '2026-08-14T20:30:00',
       seaState: 'Slight',
@@ -104,11 +103,10 @@ describe('detailBadges', () => {
       surgeRiskLevel: 'HIGH',
     };
     const byKey = Object.fromEntries(detailBadges(detail, PRO).map((b) => [b.key, b]));
-    expect(Object.keys(byKey)).toEqual(['dust', 'inversion', 'mist', 'bluebell', 'rising-tide', 'sea-state', 'surge']);
+    expect(Object.keys(byKey)).toEqual(['dust', 'inversion', 'mist', 'rising-tide', 'sea-state', 'surge']);
     expect(byKey.dust.icon).toBe('DUST');
     expect(byKey.inversion.icon).toBe('INVERSION');
     expect(byKey.mist.icon).toBe('MIST');
-    expect(byKey.bluebell.icon).toBe('BLUEBELL');
     expect(byKey['sea-state'].icon).toBe('BIG_SEAS');
     expect(byKey.surge.icon).toBe('STORM_SURGE');
     expect(byKey['rising-tide']).toMatchObject({ glyph: '⚠️' });
@@ -118,28 +116,13 @@ describe('detailBadges', () => {
     }
   });
 
-  it('draws dust as DUST for a LITE reader too, and the locked bluebell as BLUEBELL', () => {
-    const byKey = Object.fromEntries(
-      detailBadges({ aerosolOpticalDepth: 0.5, bluebellScore: 3 }, LITE).map((b) => [b.key, b]),
-    );
-    expect(byKey.dust.icon).toBe('DUST');
-    expect(byKey.bluebell).toMatchObject({ icon: 'BLUEBELL', locked: true });
+  it('draws dust as DUST for a LITE reader too', () => {
+    expect(detailBadges({ aerosolOpticalDepth: 0.5 }, LITE)[0].icon).toBe('DUST');
   });
 
   it('mistBadgeOf is null for a missing detail', () => {
     expect(mistBadgeOf(null)).toBeNull();
     expect(mistBadgeOf(undefined)).toBeNull();
-  });
-
-  it('shows bluebell from 2, with its summary for PRO and a locked upsell for LITE', () => {
-    expect(detailBadges({ bluebellScore: 1 }, PRO)).toEqual([]);
-    expect(detailBadges({ bluebellScore: 3, bluebellSummary: 'Carpets in the glen' }, PRO)[0])
-      .toMatchObject({ text: 'Bluebell: Carpets in the glen', tone: 'indigo' });
-    expect(detailBadges({ bluebellScore: 4 }, PRO)[0])
-      .toMatchObject({ text: 'Bluebell: 4/5', tone: 'indigo-strong' });
-    expect(detailBadges({ bluebellScore: 4, bluebellSummary: 'Peak' }, LITE)[0]).toMatchObject({
-      text: 'Bluebell conditions — Upgrade to Pro', locked: true,
-    });
   });
 
   it('words the rising tide against the row\'s own event', () => {
@@ -171,7 +154,6 @@ describe('detailBadges', () => {
       aerosolOpticalDepth: 0.5,
       inversionPotential: 'STRONG',
       mistPotential: 'LIKELY',
-      bluebellScore: 3,
       solarEventTime: '2026-08-14T19:41:00',
       nextHighTideTime: '2026-08-14T19:50:00',
       seaState: 'Slight',
@@ -180,7 +162,7 @@ describe('detailBadges', () => {
       surgeRiskLevel: 'HIGH',
     };
     expect(keys(detailBadges(detail, PRO))).toEqual([
-      'dust', 'inversion', 'mist', 'bluebell', 'rising-tide', 'sea-state', 'surge',
+      'dust', 'inversion', 'mist', 'rising-tide', 'sea-state', 'surge',
     ]);
   });
 });

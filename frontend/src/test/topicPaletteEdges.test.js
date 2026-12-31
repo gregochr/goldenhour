@@ -17,7 +17,6 @@ const EXPECTED = {
   SNOW_FRESH: { colour: '#e0f2fe', name: 'Snow lying' },
   SNOW_POSSIBLE: { colour: '#8890C0', name: 'Snow possible' },
   CLEARANCE: { colour: '#fb923c', name: 'Clearance' },
-  BLUEBELL: { colour: '#8b5cf6', name: 'Bluebells' },
   AURORA: { colour: VIOLET, name: 'Aurora' },
   NLC: { colour: VIOLET, name: 'NLC' },
   METEOR: { colour: VIOLET, name: 'Meteors' },
@@ -41,7 +40,7 @@ describe('topicPalette tables', () => {
     const { topicStyle: styleOf } = await import('../utils/topicPalette.js');
     const { paletteFor } = await import('../utils/palette.js');
     const topicStyle = (type, label) => styleOf(type, label, paletteFor('dark'));
-    expect(Object.keys(EXPECTED)).toHaveLength(22);
+    expect(Object.keys(EXPECTED)).toHaveLength(21);
     for (const [type, style] of Object.entries(EXPECTED)) {
       expect(topicStyle(type, 'ignored label')).toEqual(style);
     }

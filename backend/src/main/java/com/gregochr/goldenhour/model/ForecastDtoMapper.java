@@ -5,13 +5,9 @@ import com.gregochr.goldenhour.entity.TriageDetails;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.TargetType;
-import com.gregochr.goldenhour.model.ForecastBluebellLookup.BluebellInfo;
 import com.gregochr.goldenhour.model.ForecastEvaluationDtoAssembler.LightWindows;
-import com.gregochr.goldenhour.model.ForecastWaveLookup.DateRange;
 import com.gregochr.goldenhour.model.ForecastWaveLookup.WaveInfo;
-import com.gregochr.goldenhour.repository.ForecastScoreRepository;
 import com.gregochr.goldenhour.repository.MarineWaveRepository;
-import com.gregochr.goldenhour.service.EvaluationViewService;
 import com.gregochr.goldenhour.service.LunarPhaseService;
 import com.gregochr.goldenhour.service.SolarService;
 import static com.gregochr.goldenhour.model.ForecastEvaluationDtoAssembler.proOnly;
@@ -19,14 +15,12 @@ import static com.gregochr.goldenhour.model.ForecastEvaluationDtoAssembler.proOn
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Maps {@link ForecastEvaluationEntity} to {@link ForecastEvaluationDto} with role-based
@@ -43,31 +37,20 @@ public class ForecastDtoMapper {
 
     private final LunarPhaseService lunarPhaseService;
     private final SolarService solarService;
-    private final ForecastBluebellLookup bluebells;
     private final ForecastWaveLookup waves;
-    private final EvaluationViewService evaluationViewService;
 
     /**
      * Constructs a {@code ForecastDtoMapper}.
      *
      * @param lunarPhaseService       service for lunar phase and tide classification
      * @param solarService            service for solar window calculations
-     * @param bluebellSeason          the configured bluebell season window
-     * @param forecastScoreRepository source of the Claude BLUEBELL rating (1–5) for the DTO
      * @param marineWaveRepository    source of coastal sea-state (Hs) for the DTO
-     * @param evaluationViewService   source of the stability-skip lookup that retracts a BLUEBELL
-     *                                rating a nightly Gate 4 skip has superseded (see
-     *                                {@code SlotSignalReader}'s javadoc for the same rule
-     *                                applied to the hot-topic read path)
      */
     public ForecastDtoMapper(LunarPhaseService lunarPhaseService, SolarService solarService,
-            SeasonalWindow bluebellSeason, ForecastScoreRepository forecastScoreRepository,
-            MarineWaveRepository marineWaveRepository, EvaluationViewService evaluationViewService) {
+            MarineWaveRepository marineWaveRepository) {
         this.lunarPhaseService = lunarPhaseService;
         this.solarService = solarService;
-        this.bluebells = new ForecastBluebellLookup(bluebellSeason, forecastScoreRepository);
         this.waves = new ForecastWaveLookup(marineWaveRepository);
-        this.evaluationViewService = evaluationViewService;
     }
 
     /**
@@ -81,13 +64,11 @@ public class ForecastDtoMapper {
             boolean isLiteUser) {
         // Preload the whole window's coastal sea-state in one query (avoids a marine_wave SELECT
         // per coastal row), and memoise the per-date lunar classification (identical for every row
-        // on a given date) instead of recomputing it for all rows. The stability-skip map is the
-        // same shape of preload, one query for the whole list rather than one per BLUEBELL row.
+        // on a given date) instead of recomputing it for all rows.
         Map<String, WaveInfo> waveByKey = waves.preloadWaves(entities);
-        Map<String, Instant> stabilitySkips = preloadStabilitySkips(entities);
         Map<LocalDate, LunarInfo> lunarByDate = new HashMap<>();
         return entities.stream()
-                .map(e -> toDto(e, isLiteUser, waveByKey, lunarByDate, stabilitySkips))
+                .map(e -> toDto(e, isLiteUser, waveByKey, lunarByDate))
                 .toList();
     }
 
@@ -225,24 +206,6 @@ public class ForecastDtoMapper {
     }
 
     /**
-     * Loads the whole window's stability-skip instants in one query, mirroring
-     * {@code ForecastWaveLookup.preloadWaves}'s shape — so {@link #toDto} can retract a stale BLUEBELL component with
-     * a map lookup instead of a per-row query, exactly as {@code SlotSignalReader} does for the
-     * hot-topic read path (see that class's javadoc for why a component score is evidence like a
-     * rating, and is retracted by the same nightly Gate 4 skip the same way).
-     *
-     * @param entities the entities about to be mapped
-     * @return {@code "locationName|date|targetType"} to that slot's most recent stability-skip instant
-     */
-    private Map<String, Instant> preloadStabilitySkips(List<ForecastEvaluationEntity> entities) {
-        Optional<DateRange> range = DateRange.of(entities);
-        if (range.isEmpty()) {
-            return Map.of();
-        }
-        return evaluationViewService.loadStabilitySkips(range.get().min(), range.get().max());
-    }
-
-    /**
      * Maps a single entity to a DTO, shaping the Pro-only fields by user tier.
      *
      * <p>For LITE users, {@code fierySkyPotential}, {@code goldenHourPotential}, {@code summary}
@@ -259,23 +222,18 @@ public class ForecastDtoMapper {
         // Single-row path: no preloaded wave map (falls back to a per-row query) and a fresh
         // one-entry lunar memo. The bulk path (toDtoList) shares preloaded/memoised maps. The
         // stability-skip load is a single-date query here — this endpoint already pays several
-        // per-row queries (wave, bluebell) for the one row it serves.
-        Map<String, Instant> stabilitySkips = entity.getTargetDate() != null
-                ? evaluationViewService.loadStabilitySkips(entity.getTargetDate(), entity.getTargetDate())
-                : Map.of();
-        return toDto(entity, isLiteUser, null, new HashMap<>(), stabilitySkips);
+        // per-row queries (wave) for the one row it serves.
+        return toDto(entity, isLiteUser, null, new HashMap<>());
     }
 
     private ForecastEvaluationDto toDto(ForecastEvaluationEntity entity, boolean isLiteUser,
-            Map<String, WaveInfo> waveByKey, Map<LocalDate, LunarInfo> lunarByDate,
-            Map<String, Instant> stabilitySkips) {
+            Map<String, WaveInfo> waveByKey, Map<LocalDate, LunarInfo> lunarByDate) {
         LunarInfo lunar = lunarFor(entity.getTargetDate(), lunarByDate);
         LightWindows light = lightWindows(entity);
-        BluebellInfo bluebell = bluebells.resolve(entity, stabilitySkips);
         WaveInfo wave = waves.forRow(entity.getLocation(), entity.getTargetDate(), entity.getTargetType(),
                 waveByKey);
         return ForecastEvaluationDtoAssembler.assemble(entity, isLiteUser, lunar.tideType(), lunar.phase(),
-                light, bluebell, wave);
+                light, wave);
     }
 
     /**

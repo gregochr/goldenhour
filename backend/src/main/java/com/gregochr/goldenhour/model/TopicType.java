@@ -54,8 +54,6 @@ public enum TopicType {
     DUST(Group.OWN_DAY, Anchor.SUNSET, Roster.ANY, Source.WEATHER, Chip.OWN),
     /** No strategy emits it (simulation only), so it has no anchor. */
     CLEARANCE(Group.OWN_DAY, Anchor.NONE, Roster.ANY, Source.WEATHER, Chip.FIRST_FACT),
-    /** Bluebell conditions. */
-    BLUEBELL(Group.OWN_DAY, Anchor.SUNRISE, Roster.BLUEBELL, Source.CALENDAR, Chip.FIRST_FACT),
     /** Noctilucent cloud. */
     NLC(Group.OWN_NIGHT, Anchor.NIGHT, Roster.DARK_SKY, Source.WEATHER, Chip.FIRST_FACT),
     /** Spring tide: around every new and full moon, roughly a third of the calendar. */
@@ -280,9 +278,7 @@ public enum TopicType {
         /** Coastal locations. */
         COASTAL,
         /** Bortle-classified locations. */
-        DARK_SKY,
-        /** Bluebell sites. */
-        BLUEBELL
+        DARK_SKY
     }
 
     /** Where a kind is known from. */

@@ -204,8 +204,8 @@ public class BriefingRegionEvaluationRollup implements BriefingScoreEnricher {
         // region's band.
         //
         //   coverageStats — every slot, because "how many locations here were
-        //   evaluated" counts the wood: it IS evaluated, by the bluebell or woodland
-        //   prompt, and both arms render "N of M evaluated" against the full slot list.
+        //   evaluated" counts the wood: it IS evaluated, by the woodland prompt, and both arms render "N of M
+        // evaluated" against the full slot list.
         //
         //   votingStats — the voting slots only (BriefingSlot.votingSlots), because the
         //   VERDICT and the star are a claim about the sky. A canopy GO means heavy
@@ -378,8 +378,7 @@ public class BriefingRegionEvaluationRollup implements BriefingScoreEnricher {
      * slot is excluded while it holds no rating: it is out of the sky batch, so counting it
      * unconditionally would report a permanent, unfixable shortfall and downgrade a wood-bearing
      * region every day, including for the sky locations in it. Keyed on what the slot actually
-     * carries rather than on the season, so no clock is needed — an in-season bluebell wood IS
-     * scored, by the bluebell prompt.
+     * carries rather than on the season, so no clock is needed — a wood IS scored, by the woodland prompt.
      *
      * <p>Since the canopy fix it is a denominator alone: the numerator handed to
      * {@link ConfidenceDeriver} is now over VOTING slots, so a rated wood is counted here and not
@@ -392,7 +391,7 @@ public class BriefingRegionEvaluationRollup implements BriefingScoreEnricher {
      * the full list for an all-canopy region, because a floor guarding a roster the verdict does
      * not use guards the wrong number.
      *
-     * <p>For a wood-bearing region in bluebell season the two genuinely differ: the scored wood
+     * <p>For a wood-bearing region with a scored wood the two genuinely differ: the scored wood
      * counts toward coverage and still never votes.
      *
      * @param slots the region's slots for one date and event

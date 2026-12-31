@@ -141,19 +141,6 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
     List<LocationEntity> findByBortleClassIsNotNullAndEnabledTrue();
 
     /**
-     * Returns all enabled locations that have the {@code BLUEBELL} location type.
-     *
-     * <p>Used by the bluebell hot topic detector to find candidate locations
-     * during bluebell season.
-     *
-     * @return enabled bluebell locations
-     */
-    @Query("SELECT l FROM LocationEntity l JOIN l.locationType lt"
-            + " WHERE lt = com.gregochr.goldenhour.entity.LocationType.BLUEBELL"
-            + " AND l.enabled = true")
-    List<LocationEntity> findBluebellLocations();
-
-    /**
      * Returns all enabled locations that have at least one tide type preference.
      *
      * <p>A non-empty {@code tideType} set indicates a coastal location where

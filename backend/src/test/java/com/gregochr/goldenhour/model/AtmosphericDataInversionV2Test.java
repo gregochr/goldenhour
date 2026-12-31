@@ -93,13 +93,6 @@ class AtmosphericDataInversionV2Test {
     }
 
     @Test
-    @DisplayName("withBluebellConditionScore carries the v2 carrier and leaves every other field alone")
-    void withBluebellConditionScore() throws Exception {
-        assertChangesOnly(d -> d.withBluebellConditionScore(mock(BluebellConditionScore.class)),
-                "bluebellConditionScore");
-    }
-
-    @Test
     @DisplayName("withStability carries the v2 carrier and leaves every other field alone")
     void withStability() throws Exception {
         assertChangesOnly(d -> d.withStability(ForecastStability.SETTLED, "calm"), "stability", "stabilityReason");
@@ -127,9 +120,9 @@ class AtmosphericDataInversionV2Test {
     @DisplayName("the constructors at today's arities read the carrier as absent")
     void olderConstructorsHaveNoCarrier() {
         AtmosphericData twentyTwo = new AtmosphericData("x", null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, 5.0, MistPotential.POSSIBLE);
+                null, null, null, null, null, null, null, null, null, 5.0, MistPotential.POSSIBLE);
         AtmosphericData twenty = new AtmosphericData("x", null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
 
         assertThat(twentyTwo.inversionV2()).isNull();
         assertThat(twentyTwo.mistScore()).isEqualTo(5.0);

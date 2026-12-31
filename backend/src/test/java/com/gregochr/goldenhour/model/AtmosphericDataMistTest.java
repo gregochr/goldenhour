@@ -67,7 +67,6 @@ class AtmosphericDataMistTest {
             scored.withLocationOrientation("sunrise-optimised"),
             scored.withSurge(null, null, null),
             scored.withInversionScore(8.0),
-            scored.withBluebellConditionScore(null),
             scored.withStability(ForecastStability.SETTLED, "test"),
         };
 
