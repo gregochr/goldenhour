@@ -10,6 +10,8 @@ import com.gregochr.goldenhour.service.evaluation.visitor.ComponentScore;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -58,6 +60,14 @@ class ForecastScoreWriterTest {
         LocationEntity location = new LocationEntity();
         location.setId(LOCATION_ID);
         location.setName("Berwick-Upon-Tweed");
+        return location;
+    }
+
+    /** A location at the eligibility boundary: 200 m, looking over water. */
+    private static LocationEntity inversionEligibleLocation() {
+        LocationEntity location = location();
+        location.setElevationMetres(200);
+        location.setOverlooksWater(true);
         return location;
     }
 
@@ -171,11 +181,11 @@ class ForecastScoreWriterTest {
                 .thenReturn(Optional.empty());
         ForecastScoreWriter writer = writer(true);
 
-        // Inversion score/potential only (an eligible location Claude scored).
+        // Inversion score/potential only, at an eligible location.
         SunsetEvaluation withInversion = new SunsetEvaluation(
                 4, 80, 75, "Sea of cloud below the fell", 9, "STRONG", null, null);
 
-        writer.write(location(), DATE, SUNSET, withInversion,
+        writer.write(inversionEligibleLocation(), DATE, SUNSET, withInversion,
                 List.of(new ComponentScore(ForecastType.SKY, 4, "Settled and still")),
                 PIPELINE_RUN_ID);
 
@@ -193,13 +203,39 @@ class ForecastScoreWriterTest {
         stubCoreComponentsAbsent();
         ForecastScoreWriter writer = writer(true);
 
-        // eval() uses the 4-arg ctor — inversionScore is null (ineligible / not scored).
-        writer.write(location(), DATE, SUNSET, eval(),
+        // eval() uses the 4-arg ctor — inversionScore is null. The location is eligible, so only
+        // the missing score can be what withholds the row.
+        writer.write(inversionEligibleLocation(), DATE, SUNSET, eval(),
                 List.of(new ComponentScore(ForecastType.SKY, 3, "Clearing western sky")),
                 PIPELINE_RUN_ID);
 
         List<ForecastScoreEntity> saved = captureSaves(3);
         assertThat(saved).noneMatch(row -> row.getForecastType() == ForecastType.INVERSION);
+    }
+
+    @ParameterizedTest(name = "elevation={0}, overlooksWater={1}")
+    @CsvSource(nullValues = "null", value = {"199, true", "500, false", "null, true"})
+    @DisplayName("ineligible location: a stray inversion echo writes no INVERSION row")
+    void inversionEchoAtIneligibleLocation_noInversionRow(Integer elevationMetres,
+            boolean overlooksWater) {
+        LocationEntity ineligible = location();
+        ineligible.setElevationMetres(elevationMetres);
+        ineligible.setOverlooksWater(overlooksWater);
+        SunsetEvaluation withStrayInversion = new SunsetEvaluation(
+                4, 80, 75, "Clear over the flats", 9, "STRONG", null, null);
+        ForecastScoreWriter writer = writer(true);
+
+        // No stubbing: every component lookup answers "absent", so each written row is a save.
+        writer.write(ineligible, DATE, SUNSET, withStrayInversion,
+                List.of(new ComponentScore(ForecastType.SKY, 4, "Settled and still")),
+                PIPELINE_RUN_ID);
+
+        List<ForecastScoreEntity> saved = captureSaves(3);
+        assertThat(saved).extracting(ForecastScoreEntity::getForecastType)
+                .containsExactlyInAnyOrder(
+                        ForecastType.SKY, ForecastType.FIERY_SKY, ForecastType.GOLDEN_HOUR);
+        assertRow(saved, ForecastType.FIERY_SKY, 80, null);
+        assertRow(saved, ForecastType.GOLDEN_HOUR, 75, null);
     }
 
     @Test

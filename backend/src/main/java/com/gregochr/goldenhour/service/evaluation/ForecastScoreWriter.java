@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.MistPotential;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.repository.ForecastScoreRepository;
+import com.gregochr.goldenhour.service.InversionScoreCalculator;
 import com.gregochr.goldenhour.service.evaluation.visitor.ComponentScore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -156,13 +157,14 @@ public class ForecastScoreWriter {
                 eval.fierySkyPotential(), null, now);
         upsert(new ComponentKey(ForecastType.GOLDEN_HOUR, location, date, eventType, pipelineRunId),
                 eval.goldenHourPotential(), null, now);
-        // Cloud inversion (V114): a standalone 0–10 likelihood, written only when this scored
-        // evaluation carried one — i.e. an inversion-eligible location for which Claude returned a
-        // score. Ineligible locations have no inversion in the eval, so the null guard keeps the
-        // table free of spurious NONE rows. The classification (NONE/MODERATE/STRONG) rides the
-        // summary so the inversion hot topic's band needs no re-derivation. Fires from BOTH the
+        // Cloud inversion (V114): a standalone 0–10 likelihood, written only when the evaluation
+        // carried a score AND the location is inversion-eligible. Claude's output schema offers
+        // inversion_score for every place, so an ineligible one can echo a stray answer; the
+        // location's own eligibility is the gate. The classification (NONE/MODERATE/STRONG) rides
+        // the summary so the inversion hot topic's band needs no re-derivation. Fires from BOTH the
         // batch survivor path (so the detector reads survivors) and the sync/admin path.
-        if (eval.inversionScore() != null) {
+        if (eval.inversionScore() != null && InversionScoreCalculator.isEligible(
+                location.getElevationMetres(), location.isOverlooksWater())) {
             upsert(new ComponentKey(ForecastType.INVERSION, location, date, eventType, pipelineRunId),
                     eval.inversionScore(), eval.inversionPotential(), now);
         }
