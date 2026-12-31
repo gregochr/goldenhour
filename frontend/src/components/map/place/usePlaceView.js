@@ -15,8 +15,8 @@ const NO_REASONS = { ownReason: null, regionReason: null, region: null };
 /** What the card says under "Not rated" when the weather was too changeable to rate (owner, 2026-12-29). */
 const TOO_CHANGEABLE_SENTENCE = "The weather is too changeable to call this far ahead. We'll look again nearer the time.";
 
-/** Places under a canopy or carpet: overcast suits them, so triage's sky reason is not said of them. */
-const NO_SENTENCE_TYPES = ['WOODLAND', 'BLUEBELL'];
+/** Places under a canopy: overcast suits them, so triage's sky reason is not said of them. */
+const NO_SENTENCE_TYPES = ['WOODLAND'];
 
 /** `pendingNightRowIds`' default: one shared empty set rather than a fresh one per render. */
 const NO_PENDING_ROWS = new Set();
@@ -138,7 +138,6 @@ function cellsFor(props, verdict, isHide) {
 
 /** The Pro figures of a window: the two sky scores and the tide fact, and the tide's cost when it is provably true. */
 function proFigures(props, gates, { scoreEntry, verdict, coastal }) {
-  const locationType = props.location.locationType ?? [];
   const tide = gates.scores ? props.tideOnLight : null;
   return {
     tide,
@@ -146,7 +145,7 @@ function proFigures(props, gates, { scoreEntry, verdict, coastal }) {
     golden: gates.scores ? (scoreEntry?.goldenHour ?? null) : null,
     tideCost: gates.scores && verdict?.state === 'rating'
       ? tideReason({
-        rating: verdict.rating, fact: tide, coastal, locationType,
+        rating: verdict.rating, fact: tide, coastal,
       })
       : null,
   };

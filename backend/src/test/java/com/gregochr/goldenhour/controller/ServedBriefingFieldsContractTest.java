@@ -69,7 +69,7 @@ class ServedBriefingFieldsContractTest extends AbstractControllerTest {
         when(briefingService.getCachedBriefingForApi()).thenReturn(new DailyBriefingResponse(
                 LocalDateTime.of(2026, 8, 28, 0, 0), "Served",
                 List.of(new BriefingDay(LocalDate.of(2026, 8, 28), List.of(summary))),
-                null, null, false, List.of(), List.of()));
+                null, null, false, List.of()));
 
         String path = "$.days[0].eventSummaries[0].unregioned[0].";
         var result = mockMvc.perform(get("/api/briefing"))

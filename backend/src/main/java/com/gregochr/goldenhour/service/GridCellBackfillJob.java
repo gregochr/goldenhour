@@ -16,7 +16,7 @@ import java.util.List;
  * <p><strong>Why this exists.</strong> {@code grid_lat}/{@code grid_lng} were written in exactly
  * one place — {@code LocationService.addLocation}, from the enrichment the admin Add-location form
  * runs client-side. Every location inserted by raw SQL therefore arrived without one: V84's sixteen
- * bluebell sites, V138's ten Heritage Coast entries, V143's Penshaw Monument. Such a location is
+ * sites, V138's ten Heritage Coast entries, V143's Penshaw Monument. Such a location is
  * skipped by {@code GridCellStabilityService} and falls back to its own key in
  * {@code BriefingService} rather than being deduplicated against neighbours in the same ~2 km cell.
  *

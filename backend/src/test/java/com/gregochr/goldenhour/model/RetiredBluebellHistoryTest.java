@@ -2,10 +2,10 @@ package com.gregochr.goldenhour.model;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.config.AppConfig;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.ForecastType;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
+import com.gregochr.goldenhour.service.evaluation.CustomIdFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -14,28 +14,28 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The bluebell lane is retired, but rows, job runs and stored briefings that name it are still in the
- * database. Pins that they keep loading. (Old {@code bb-} custom ids are pinned in
- * {@code CustomIdFactoryTest} and {@code BatchResultProcessorTest}.)
+ * The bluebell pieces are removed (V257 refuses to run while any row still uses them), but a stored briefing
+ * that names them still has to load.
  */
 class RetiredBluebellHistoryTest {
 
     private final ObjectMapper objectMapper = new AppConfig().objectMapper();
 
     @Test
-    @DisplayName("stored enum names still resolve, and BLUEBELL keeps forecast_type id 5")
-    void storedEnumNamesStillResolve() {
-        assertThat(ForecastType.valueOf("BLUEBELL").getId()).isEqualTo(5L);
-        assertThat(RunType.valueOf("BLUEBELL_GLOSS")).isEqualTo(RunType.BLUEBELL_GLOSS);
-        assertThat(LocationType.valueOf("BLUEBELL")).isEqualTo(LocationType.BLUEBELL);
-        assertThat(BluebellExposure.valueOf("OPEN_FELL")).isEqualTo(BluebellExposure.OPEN_FELL);
-        assertThat(BluebellExposure.valueOf("WOODLAND")).isEqualTo(BluebellExposure.WOODLAND);
+    @DisplayName("the retired types are gone, so an old custom id of that lane is refused as unknown")
+    void retiredNamesNoLongerResolve() {
+        assertThatThrownBy(() -> ForecastType.fromId(5L)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> RunType.valueOf("BLUEBELL_GLOSS")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> LocationType.valueOf("BLUEBELL")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> CustomIdFactory.parse("bb-1-2026-04-20-SUNRISE"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    @DisplayName("a persisted briefing with a BLUEBELL topic and season flag still loads")
+    @DisplayName("a persisted briefing with a BLUEBELL topic and the removed season flag still loads")
     void persistedBriefingWithBluebellTopicStillLoads() throws Exception {
         String json = """
                 {"generatedAt":"2026-05-01T05:00:00","headline":"h","stale":false,
@@ -64,7 +64,6 @@ class RetiredBluebellHistoryTest {
                 .singleElement()
                 .satisfies(badge -> assertThat(badge.type()).isEqualTo("BLUEBELL"));
 
-        assertThat(briefing.seasonalFeatures()).containsExactly("BLUEBELL");
         assertThat(briefing.hotTopics()).singleElement().satisfies(topic -> {
             assertThat(topic.type()).isEqualTo("BLUEBELL");
             assertThat(topic.date()).isEqualTo(LocalDate.of(2026, 5, 1));

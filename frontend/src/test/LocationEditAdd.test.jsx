@@ -225,7 +225,7 @@ describe('LocationManagementView — the edit form', () => {
       await waitFor(() => expect(updateLocation).toHaveBeenCalledWith(1, expect.objectContaining({ locationTypes: ['LANDSCAPE'] })));
     });
 
-    it('offers the five display types, Woodland among them, and not Bluebell', async () => {
+    it('offers the five display types, Woodland among them', async () => {
       renderView();
       await openEdit(1);
 
@@ -233,7 +233,6 @@ describe('LocationManagementView — the edit form', () => {
         expect(screen.getByTestId(`type-chip-${t}`)).toBeInTheDocument();
       });
       expect(screen.getByTestId('type-chip-WOODLAND')).toHaveAttribute('title', 'Woodland');
-      expect(screen.queryByTestId('type-chip-BLUEBELL')).not.toBeInTheDocument();
     });
 
     it('choosing Seascape enables the tide choices with all three selected, and dropping it clears them', async () => {

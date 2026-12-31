@@ -62,7 +62,61 @@ class LocalH2SeasonSeederTest {
     }
 
     @Test
-    @DisplayName("a list with any season is left alone")
+    @DisplayName("the retired type rows go once the links are made, leaving every other type")
+    void removesTheRetiredTypeRows() throws SQLException {
+        DataSource ds = database();
+        schema(ds);
+
+        new LocalH2SeasonSeeder(ds).seed();
+
+        assertThat(count(ds, "location_location_type where location_type = 'BLUEBELL'")).isZero();
+        assertThat(count(ds, "location_location_type")).isEqualTo(2);
+        assertThat(count(ds, "location_season")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("the retired score, job, call and model rows and the old column go too, and only those")
+    void removesTheOtherRetiredPieces() throws SQLException {
+        DataSource ds = database();
+        schema(ds);
+        sql(ds,
+                "create table forecast_score (forecast_type_id bigint)",
+                "insert into forecast_score values (5), (1)",
+                "create table job_run (id bigint, run_type enum('BRIEFING','BLUEBELL_GLOSS'))",
+                "insert into job_run values (1,'BLUEBELL_GLOSS'), (2,'BRIEFING')",
+                "create table api_call_log (job_run_id bigint)",
+                "insert into api_call_log values (1), (2)",
+                "create table model_selection (run_type varchar(30))",
+                "insert into model_selection values ('BLUEBELL_GLOSS'), ('BRIEFING_GLOSS')",
+                "create table locations (id bigint, bluebell_exposure varchar(20))");
+
+        new LocalH2SeasonSeeder(ds).seed();
+
+        assertThat(count(ds, "forecast_score")).isEqualTo(1);
+        assertThat(count(ds, "job_run where id = 2")).isEqualTo(1);
+        assertThat(count(ds, "job_run")).isEqualTo(1);
+        assertThat(count(ds, "api_call_log where job_run_id = 2")).isEqualTo(1);
+        assertThat(count(ds, "api_call_log")).isEqualTo(1);
+        assertThat(count(ds, "model_selection")).isEqualTo(1);
+        assertThat(count(ds, "information_schema.columns where upper(column_name) = 'BLUEBELL_EXPOSURE'")).isZero();
+    }
+
+    @Test
+    @DisplayName("a fresh file with none of the old pieces starts clean, and a second start changes nothing")
+    void secondStartIsHarmless() throws SQLException {
+        DataSource ds = database();
+        schema(ds);
+        LocalH2SeasonSeeder seeder = new LocalH2SeasonSeeder(ds);
+        seeder.seed();
+
+        assertThat(seeder.seed()).isZero();
+
+        assertThat(count(ds, "season")).isEqualTo(1);
+        assertThat(count(ds, "location_season")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("a list with any season is left alone, but the retired rows still go")
     void leavesAnExistingListAlone() throws SQLException {
         DataSource ds = database();
         schema(ds);
@@ -72,6 +126,7 @@ class LocalH2SeasonSeederTest {
 
         assertThat(count(ds, "season")).isEqualTo(1);
         assertThat(count(ds, "location_season")).isZero();
+        assertThat(count(ds, "location_location_type where location_type = 'BLUEBELL'")).isZero();
     }
 
     @Test

@@ -69,8 +69,7 @@ class BriefingRoleShaperTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(region), List.of(), AT,
                 null);
         DailyBriefingResponse full = new DailyBriefingResponse(AT, "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
-                List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of());
 
         BriefingRegion lite = shaper.forLite(full).days().get(0).eventSummaries().get(0).regions().get(0);
 
@@ -100,8 +99,7 @@ class BriefingRoleShaperTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE,
                 List.of(region), List.of(unregioned), AT, window);
         return new DailyBriefingResponse(AT, "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
-                List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of());
     }
 
     private static BriefingWindow fullWindow() {
@@ -183,8 +181,7 @@ class BriefingRoleShaperTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(),
                 List.of(standdown), AT, null);
         DailyBriefingResponse in = new DailyBriefingResponse(AT, "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
-                List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of());
 
         BriefingSlot lite = summaryOf(shaper.forLite(in)).unregioned().get(0);
 
@@ -241,7 +238,7 @@ class BriefingRoleShaperTest {
     @DisplayName("A null briefing and a briefing with no days pass through")
     void forLite_nullAndEmptyDays() {
         DailyBriefingResponse empty = new DailyBriefingResponse(AT, "h", List.of(), null,
-                null, false, List.of(), List.of());
+                null, false, List.of());
 
         assertThat(shaper.forLite(null)).isNull();
         assertThat(shaper.forLite(empty).days()).isEmpty();
@@ -310,7 +307,7 @@ class BriefingRoleShaperTest {
     void everyDailyBriefingResponseComponentIsClassified() {
         Set<String> rebuiltViaDays = Set.of("days", "hotTopics", "bigSeas");
         Set<String> kept = Set.of("generatedAt", "headline", "auroraTonight", "auroraTomorrow",
-                "stale", "seasonalFeatures",
+                "stale",
                 "renderedEvents", "previousGeneratedAt", "allowedLocationIds", "briefingVersion");
 
         assertThat(componentNames(DailyBriefingResponse.class))
@@ -386,8 +383,7 @@ class BriefingRoleShaperTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE,
                 List.of(region), List.of(unregioned), AT, null);
         return new DailyBriefingResponse(AT, "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
-                List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of());
     }
 
     @Test

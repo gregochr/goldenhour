@@ -48,7 +48,7 @@ class TideLightLiteWireTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(), List.of(), AT,
                 window);
         return new DailyBriefingResponse(AT, "h", List.of(new BriefingDay(DAY, List.of(summary))), null, null, false,
-        List.of(topic), List.of());
+        List.of(topic));
     }
 
     @Test

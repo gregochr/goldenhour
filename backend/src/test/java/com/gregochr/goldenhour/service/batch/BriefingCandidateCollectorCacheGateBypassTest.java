@@ -77,7 +77,7 @@ class BriefingCandidateCollectorCacheGateBypassTest {
                 TargetType.SUNRISE, List.of(region), List.of());
         return new DailyBriefingResponse(LocalDateTime.now(), null,
                 List.of(new BriefingDay(TOMORROW, List.of(summary))),
-                null, null, false, List.of(), List.of());
+                null, null, false, List.of());
     }
 
     private static CandidateCollectionStrategy acceptAll(boolean bypass) {

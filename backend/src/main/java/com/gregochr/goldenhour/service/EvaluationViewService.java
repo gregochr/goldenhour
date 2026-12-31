@@ -93,8 +93,8 @@ import java.util.stream.Collectors;
  * <p>⚠️ <b>A {@code forecast_score} component read as a RATING is evidence exactly like a
  * {@code cached_evaluation} rating, and reaches this class's two low-level primitives directly
  * rather than through {@link #isSlotRetracted} itself.</b> {@code forecast_score} (the normalised
- * component rows, V108) has no such reader today (the last was the
- * retired bluebell rating). A new one must call {@link #isRetractedByStabilitySkip} directly
+ * component rows, V108) has no such reader today (the last one
+ * was retired). A new one must call {@link #isRetractedByStabilitySkip} directly
  * against the component's own {@code evaluatedAt}, keyed by {@link #stabilitySkipKey} (public for
  * exactly this reuse) against a {@link #loadStabilitySkips} map it loads itself — never a second,
  * hand-written staleness condition. {@code forecast_score} has no sibling store the way

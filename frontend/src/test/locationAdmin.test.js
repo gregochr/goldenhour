@@ -74,7 +74,6 @@ describe('the words a row and a panel show', () => {
     expect(typeWords(['WOODLAND', 'LANDSCAPE'])).toBe('Landscape, Woodland');
     expect(typeWords([])).toBe('Landscape');
     expect(typeWords(undefined)).toBe('Landscape');
-    expect(typeWords(['BLUEBELL'])).toBe('Bluebell');
     expect(typeWords(['MYSTERY'])).toBe('MYSTERY');
   });
 

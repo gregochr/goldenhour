@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.controller;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.CoastalStructure;
 import com.gregochr.goldenhour.entity.LocationAccessNoteEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
@@ -115,7 +114,6 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 .mistProne(true)
                 .gridLat(55.61)
                 .gridLng(-1.71)
-                .bluebellExposure(BluebellExposure.WOODLAND)
                 .coastalStructure(CoastalStructure.PIER)
                 .structureFacesDeg(45)
                 .structureLabel("Bamburgh Pier")
@@ -159,7 +157,7 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 + "\"skyBrightnessSqm\":21.1,\"shoreNormalBearingDegrees\":90.0,"
                 + "\"effectiveFetchMetres\":5000.0,\"avgShelfDepthMetres\":12.0,"
                 + "\"coastalTidal\":true,\"elevationMetres\":30,\"overlooksWater\":true,\"mistProne\":true,"
-                + "\"gridLat\":55.61,\"gridLng\":-1.71,\"bluebellExposure\":\"WOODLAND\","
+                + "\"gridLat\":55.61,\"gridLng\":-1.71,"
                 + "\"coastalStructure\":\"PIER\",\"structureFacesDeg\":45,\"structureLabel\":\"Bamburgh Pier\","
                 + "\"woodlandOnly\":false,\"subRegionId\":71,\"subRegionName\":\"Northumberland Coast\","
                 + "\"valleyFloorMetres\":120,\"valleyFloorLat\":55.6,\"valleyFloorLng\":-1.72,"
@@ -179,7 +177,7 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 + "\"shoreNormalBearingDegrees\":null,\"effectiveFetchMetres\":null,"
                 + "\"avgShelfDepthMetres\":null,\"coastalTidal\":false,\"elevationMetres\":null,"
                 + "\"overlooksWater\":false,\"mistProne\":false,\"gridLat\":null,\"gridLng\":null,"
-                + "\"bluebellExposure\":null,\"coastalStructure\":null,\"structureFacesDeg\":null,"
+                + "\"coastalStructure\":null,\"structureFacesDeg\":null,"
                 + "\"structureLabel\":null,\"woodlandOnly\":false,\"subRegionId\":null,"
                 + "\"subRegionName\":null,\"valleyFloorMetres\":null,\"valleyFloorLat\":null,"
                 + "\"valleyFloorLng\":null,\"tideLat\":null,\"tideLng\":null,\"drivePointName\":null,"

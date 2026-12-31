@@ -149,7 +149,7 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
                 TargetType.SUNRISE, List.of(region), List.of());
         BriefingDay day = new BriefingDay(date, List.of(eventSummary));
         return new DailyBriefingResponse(null, null, List.of(day), null, null,
-                false, List.of(), List.of());
+                false, List.of());
     }
 
     @BeforeEach

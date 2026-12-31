@@ -145,7 +145,7 @@ class BriefingSlotBuilderTest {
             // The id-less constructor still exists (59 test call sites use it), so nothing at
             // compile time stops a producer quietly dropping the id and reinstating the
             // name-string join Close to home is trying to leave behind. This is that guard.
-            BriefingSlot canopy = build(woodLoc(LocationType.WOODLAND, LocationType.BLUEBELL),
+            BriefingSlot canopy = build(woodLoc(LocationType.WOODLAND),
                     mistyOvercast());
             assertThat(canopy.canopy()).isTrue();
             assertThat(canopy.locationId())
@@ -162,7 +162,7 @@ class BriefingSlotBuilderTest {
         @Test
         @DisplayName("A woodland-only site takes the woodland rules — misty overcast is GO, not STANDDOWN")
         void woodlandOnly_takesWoodlandRules() {
-            BriefingSlot slot = build(woodLoc(LocationType.WOODLAND, LocationType.BLUEBELL),
+            BriefingSlot slot = build(woodLoc(LocationType.WOODLAND),
                     mistyOvercast());
 
             assertThat(slot).isNotNull();

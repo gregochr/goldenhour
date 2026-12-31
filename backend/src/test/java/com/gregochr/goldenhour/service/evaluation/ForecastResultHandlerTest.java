@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service.evaluation;
 
 import com.gregochr.goldenhour.config.AppBuild;
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastType;
 import com.gregochr.goldenhour.entity.LocationEntity;
@@ -557,7 +556,7 @@ class ForecastResultHandlerTest {
 
     @Test
     @DisplayName("parseWoodlandBatchResponse: woodland rating stands alone and is filed under "
-            + "WOODLAND, not BLUEBELL")
+            + "WOODLAND")
     void parseWoodlandBatchResponse_filesUnderWoodlandType() {
         LocationEntity location = canopyLocation(53L, "Bluebell Wood", "Lake District");
         ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
@@ -586,8 +585,7 @@ class ForecastResultHandlerTest {
         assertThat(r.summary()).isEqualTo("Mist through the trunks with a low sun.");
         assertThat(r.headline()).isEqualTo("Shafts through the beeches");
 
-        // Provenance is the point: this location is ALSO typed BLUEBELL, so filing the component
-        // under BLUEBELL would look right and make the two subjects indistinguishable.
+        // Provenance is the point: the component is filed under the woodland product, not the sky one.
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<ComponentScore>> captor = ArgumentCaptor.forClass(List.class);
         verify(forecastScoreWriter).writeComponents(
@@ -1697,14 +1695,13 @@ class ForecastResultHandlerTest {
     }
 
     /**
-     * The production shape of a wood: typed WOODLAND <em>and</em> BLUEBELL, with no sky type. All
+     * The production shape of a wood: typed WOODLAND, with no sky type. All
      * 15 real canopy sites look like this, which is why {@code isWoodlandOnly()} is true for them
      * and both canopy visitors apply.
      */
     private LocationEntity canopyLocation(long id, String name, String regionName) {
         LocationEntity loc = locationWithRegion(id, name, regionName);
-        loc.setLocationType(java.util.Set.of(LocationType.WOODLAND, LocationType.BLUEBELL));
-        loc.setBluebellExposure(BluebellExposure.WOODLAND);
+        loc.setLocationType(java.util.Set.of(LocationType.WOODLAND));
         return loc;
     }
 

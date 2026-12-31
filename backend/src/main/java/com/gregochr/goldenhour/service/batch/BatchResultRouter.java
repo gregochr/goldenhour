@@ -90,7 +90,7 @@ final class BatchResultRouter {
      * @param context  the batch's result context
      * @param parsed   the parsed custom id
      * @param customId the request's custom id
-     * @return the routing, or null after logging an aurora or retired bluebell id and writing its failure row
+     * @return the routing, or null after logging an aurora id and writing its failure row
      */
     Routing route(ResultContext context, ParsedCustomId parsed, String customId) {
         ForecastIdentity identity;
@@ -100,15 +100,6 @@ final class BatchResultRouter {
                 identity = new ForecastIdentity(
                         f.locationId(), f.date(), f.targetType(), f.evalRowId(),
                         f.forced());
-            case ParsedCustomId.Bluebell _ -> {
-                // The bluebell lane is retired; its ids still parse for history. A response from a
-                // batch submitted before that cannot be read by the sky or woodland parser.
-                LOG.warn("Forecast batch: retired bluebell customId '{}', skipping", customId);
-                inlineFailureLog(context, customId,
-                        EvaluationFailure.TYPE_PARSE_ERROR, "retired bluebell customId",
-                        null, null);
-                return null;
-            }
             case ParsedCustomId.Woodland w -> {
                 identity = new ForecastIdentity(
                         w.locationId(), w.date(), w.targetType(), null, w.forced());

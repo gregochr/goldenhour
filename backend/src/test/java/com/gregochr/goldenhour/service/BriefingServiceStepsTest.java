@@ -14,7 +14,6 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.entity.DailyBriefingCacheEntity;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
@@ -32,7 +31,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -66,8 +64,6 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class BriefingServiceStepsTest {
 
-    private static final SeasonalWindow BLUEBELL =
-            new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL");
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-01-15T12:00:00Z"), ZoneOffset.UTC);
     private static final LocalDate TODAY = LocalDate.of(2026, 1, 15);
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 1, 15, 12, 0);
@@ -123,7 +119,7 @@ class BriefingServiceStepsTest {
         return new BriefingService(locationService, weatherLoader, jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(), headlineGenerator, glossService,
                 auroraSummaryBuilder, hierarchyBuilder, slotBuilder, eventPublisher,
-                hotTopicAggregator, evaluationViewService, BLUEBELL, nlcClarityService, meteorClarityService,
+                hotTopicAggregator, evaluationViewService, nlcClarityService, meteorClarityService,
                 surgeCurveService, clock, marineWaveRefreshService, regionSnapshotService, assembler,
                 new BriefingRegionEvaluationRollup(clock), eclipseSightAssembler, new ServedBriefingEpoch());
     }
@@ -205,42 +201,17 @@ class BriefingServiceStepsTest {
         assertThat(BriefingService.isAboveThreshold(3, 0)).isTrue();
     }
 
-    // ---------------------------------------------------------------- seasonalFeatures
-
-    @Test
-    @DisplayName("seasonalFeatures lists BLUEBELL inside the bloom window")
-    void seasonalFeatures_inBloom_listsBluebell() {
-        assertThat(service().seasonalFeatures(LocalDate.of(2026, 5, 1))).containsExactly("BLUEBELL");
-    }
-
-    @Test
-    @DisplayName("seasonalFeatures is empty outside the bloom window")
-    void seasonalFeatures_outOfBloom_isEmpty() {
-        assertThat(service().seasonalFeatures(TODAY)).isEmpty();
-    }
-
     // ---------------------------------------------------------------- colourCandidates
 
     @Test
-    @DisplayName("colourCandidates keeps year-round colour sites and drops out-of-season bluebell and wildlife")
-    void colourCandidates_outOfSeason_keepsOnlyYearRoundColour() {
+    @DisplayName("colourCandidates keeps every place with a colour type and drops a wildlife hide")
+    void colourCandidates_dropsOnlyWildlife() {
         LocationEntity landscape = location(1, Set.of(LocationType.LANDSCAPE), Set.of());
         LocationEntity wildlife = location(2, Set.of(LocationType.WILDLIFE), Set.of());
-        LocationEntity bluebell = location(3, Set.of(LocationType.BLUEBELL), Set.of());
-        when(locationService.findAllEnabled()).thenReturn(List.of(landscape, wildlife, bluebell));
+        LocationEntity wood = location(3, Set.of(LocationType.WOODLAND), Set.of());
+        when(locationService.findAllEnabled()).thenReturn(List.of(landscape, wildlife, wood));
 
-        assertThat(service().colourCandidates(BriefingService.briefingDates(TODAY)))
-                .containsExactly(landscape);
-    }
-
-    @Test
-    @DisplayName("colourCandidates admits a bluebell site whose bloom opens inside the window")
-    void colourCandidates_bloomOpeningInWindow_admitsBluebell() {
-        LocationEntity bluebell = location(3, Set.of(LocationType.BLUEBELL), Set.of());
-        when(locationService.findAllEnabled()).thenReturn(List.of(bluebell));
-
-        assertThat(service().colourCandidates(BriefingService.briefingDates(LocalDate.of(2026, 4, 16))))
-                .containsExactly(bluebell);
+        assertThat(service().colourCandidates()).containsExactly(landscape, wood);
     }
 
     @Test
@@ -248,7 +219,7 @@ class BriefingServiceStepsTest {
     void colourCandidates_nothingEnabled_isEmpty() {
         when(locationService.findAllEnabled()).thenReturn(List.of());
 
-        assertThat(service().colourCandidates(BriefingService.briefingDates(TODAY))).isEmpty();
+        assertThat(service().colourCandidates()).isEmpty();
     }
 
     // ---------------------------------------------------------------- buildSlots
@@ -419,14 +390,14 @@ class BriefingServiceStepsTest {
     private static BriefingService.BriefingBuild build(JobRunEntity job, int succeeded, int failed,
             String headline, List<BriefingDay> days) {
         return new BriefingService.BriefingBuild(job, List.of(TODAY), days, headline, null, null,
-                List.<HotTopic>of(), List.of("BLUEBELL"), succeeded, failed, "CLOSED", 123L);
+                List.<HotTopic>of(), succeeded, failed, "CLOSED", 123L);
     }
 
     private static BriefingService.BriefingBuild build(JobRunEntity job, int succeeded, int failed,
             String headline, List<BriefingDay> days, AuroraTonightSummary tonight,
-            AuroraTomorrowSummary tomorrow, List<HotTopic> hotTopics, List<String> features) {
+            AuroraTomorrowSummary tomorrow, List<HotTopic> hotTopics) {
         return new BriefingService.BriefingBuild(job, List.of(TODAY), days, headline, tonight, tomorrow,
-                hotTopics, features, succeeded, failed, "CLOSED", 123L);
+                hotTopics, succeeded, failed, "CLOSED", 123L);
     }
 
     /** Makes the live overlays fail, so getCachedBriefing returns the cached response exactly as stored. */
@@ -463,7 +434,7 @@ class BriefingServiceStepsTest {
     }
 
     @Test
-    @DisplayName("a healthy build serves the build's own aurora, hot topics and seasonal features")
+    @DisplayName("a healthy build serves the build's own aurora and hot topics")
     void publishBuild_healthy_servesTheBuildsOwnOverlays() {
         disableLiveOverlays();
         AuroraTonightSummary tonight = mock(AuroraTonightSummary.class);
@@ -473,10 +444,10 @@ class BriefingServiceStepsTest {
         BriefingService service = service();
 
         service.publishBuild(build(JobRunEntity.builder().id(5L).build(), 3, 1, "Fresh", List.of(day), tonight,
-                tomorrow, topics, List.of("X")));
+                tomorrow, topics));
 
         assertThat(service.getCachedBriefing()).isEqualTo(new DailyBriefingResponse(NOW, "Fresh", List.of(day),
-                tonight, tomorrow, false, topics, List.of("X")));
+                tonight, tomorrow, false, topics));
     }
 
     @Test
@@ -517,17 +488,15 @@ class BriefingServiceStepsTest {
         List<HotTopic> newTopics = List.of(mock(HotTopic.class), mock(HotTopic.class));
         MovableClock movable = new MovableClock(Instant.parse("2026-01-15T09:00:00Z"));
         BriefingService service = service(movable);
-        service.publishBuild(build(job, 4, 0, "Good", List.of(lkgDay), lkgTonight, lkgTomorrow, lkgTopics,
-                List.of("LKG")));
+        service.publishBuild(build(job, 4, 0, "Good", List.of(lkgDay), lkgTonight, lkgTomorrow, lkgTopics));
         movable.set(Instant.parse("2026-01-15T12:00:00Z"));
 
-        service.publishBuild(build(job, 1, 3, "Bad", List.of(newDay), newTonight, newTomorrow, newTopics,
-                List.of("NEW")));
+        service.publishBuild(build(job, 1, 3, "Bad", List.of(newDay), newTonight, newTomorrow, newTopics));
 
-        // The LKG's own stamp, headline and days; the failed build's aurora, hot topics and features.
+        // The LKG's own stamp, headline and days; the failed build's aurora and hot topics.
         assertThat(service.getCachedBriefing()).isEqualTo(new DailyBriefingResponse(
                 LocalDateTime.of(2026, 1, 15, 9, 0), "Good", List.of(lkgDay), newTonight, newTomorrow, true,
-                newTopics, List.of("NEW")));
+                newTopics));
         verify(regionSnapshotService, times(1)).record(LocalDateTime.of(2026, 1, 15, 9, 0), List.of(lkgDay));
         // Only the first (healthy) build announced; the stale one did not.
         verify(eventPublisher).publishEvent(ArgumentCaptor.forClass(BriefingRefreshedEvent.class).capture());

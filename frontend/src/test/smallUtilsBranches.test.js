@@ -160,7 +160,7 @@ describe('locationTypes', () => {
   });
 
   it('lists subject words in catalogue order from an array, a bare string or nothing', () => {
-    expect(subjectWordsOf(['SEASCAPE', 'LANDSCAPE', 'BLUEBELL'])).toEqual(['Landscape', 'Seascape']);
+    expect(subjectWordsOf(['SEASCAPE', 'LANDSCAPE', 'MYSTERY'])).toEqual(['Landscape', 'Seascape']);
     expect(subjectWordsOf('WILDLIFE')).toEqual(['Wildlife']);
     expect(subjectWordsOf(null)).toEqual([]);
   });

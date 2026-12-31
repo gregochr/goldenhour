@@ -137,7 +137,7 @@ export function buildPanelRegionRows({
   // denominator of rows-we-scored, but one containing places the question does not apply to.
   //
   // ⚠️ **A WATERFALL is a sky subject and is NOT withheld** — `SKY_SUBJECT_TYPES` is LANDSCAPE,
-  // SEASCAPE and WATERFALL. The withheld set is WILDLIFE-, WOODLAND- or BLUEBELL-only sites, and an
+  // SEASCAPE and WATERFALL. The withheld set is WILDLIFE- or WOODLAND-only sites, and an
   // untagged location counts (`isSkyPromptCandidate` returns true for an empty list). The first cut
   // of this comment named a waterfall as an example and a fact-check caught it before the error
   // reached CLAUDE.md's own wording.

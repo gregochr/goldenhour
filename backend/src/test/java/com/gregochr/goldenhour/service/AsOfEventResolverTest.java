@@ -270,14 +270,14 @@ class AsOfEventResolverTest {
     // ── canopy-bearing places ───────────────────────────────────────────────────
 
     @Nested
-    @DisplayName("a canopy-bearing place (WOODLAND or BLUEBELL)")
+    @DisplayName("a canopy-bearing place (WOODLAND)")
     class Canopy {
 
         @Test
         @DisplayName("whose cached entry was last written AFTER the event is set aside: step 2, and its star "
                 + "is not recoverable (null), never the sky row's")
         void entryWrittenAfterEvent_isSetAside() {
-            LocationEntity loc = place(20L, "Allen Banks", LocationType.LANDSCAPE, LocationType.BLUEBELL);
+            LocationEntity loc = place(20L, "Allen Banks", LocationType.LANDSCAPE, LocationType.WOODLAND);
             servedIs("Allen Banks", served("Allen Banks", 4, BEFORE, CYCLE));
             when(briefingEvaluationService.getCachedEntryUpdatedAt(REGION, DAY, TYPE))
                     .thenReturn(Optional.of(AFTER));
@@ -322,7 +322,7 @@ class AsOfEventResolverTest {
         @Test
         @DisplayName("with no durable cache row cannot show its composite was available: step 2")
         void noDurableEntry_isSetAside() {
-            LocationEntity loc = place(22L, "Dipton Wood", LocationType.BLUEBELL);
+            LocationEntity loc = place(22L, "Dipton Wood", LocationType.WOODLAND);
             servedIs("Dipton Wood", served("Dipton Wood", 4, BEFORE, CYCLE));
             when(briefingEvaluationService.getCachedEntryUpdatedAt(REGION, DAY, TYPE)).thenReturn(Optional.empty());
 
@@ -339,20 +339,18 @@ class AsOfEventResolverTest {
             assertThat(resolver.resolve(skyOnly, DAY, TYPE, EVENT).forecastRating()).isEqualTo(4);
             verify(briefingEvaluationService, never()).getCachedEntryUpdatedAt(any(), any(), any());
 
-            for (LocationType canopy : List.of(LocationType.BLUEBELL, LocationType.WOODLAND)) {
-                LocationEntity loc = place(30L, "Hartside", LocationType.LANDSCAPE, canopy);
-                poolIs(row(2L, loc, utc(BEFORE), BEFORE, 4));
-                AsOfEvent out = resolver.resolve(loc, DAY, TYPE, EVENT);
-                assertThat(out.forecastRating()).as("%s place", canopy).isNull();
-                assertThat(out.forecastEvaluationId()).isEqualTo(2L);
-            }
+            LocationEntity loc = place(30L, "Hartside", LocationType.LANDSCAPE, LocationType.WOODLAND);
+            poolIs(row(2L, loc, utc(BEFORE), BEFORE, 4));
+            AsOfEvent out = resolver.resolve(loc, DAY, TYPE, EVENT);
+            assertThat(out.forecastRating()).as("canopy place").isNull();
+            assertThat(out.forecastEvaluationId()).isEqualTo(2L);
         }
 
         @Test
-        @DisplayName("isCanopyBearing: WOODLAND or BLUEBELL, nothing else, and a null type set is not canopy")
+        @DisplayName("isCanopyBearing: WOODLAND only (an open hillside is not), and a null type set is not canopy")
         void isCanopyBearing() {
             assertThat(AsOfEventResolver.isCanopyBearing(place(1L, "a", LocationType.WOODLAND))).isTrue();
-            assertThat(AsOfEventResolver.isCanopyBearing(place(1L, "a", LocationType.BLUEBELL))).isTrue();
+            assertThat(AsOfEventResolver.isCanopyBearing(place(1L, "a", LocationType.LANDSCAPE))).isFalse();
             assertThat(AsOfEventResolver.isCanopyBearing(
                     place(1L, "a", LocationType.LANDSCAPE, LocationType.SEASCAPE, LocationType.WILDLIFE)))
                     .isFalse();
@@ -619,7 +617,7 @@ class AsOfEventResolverTest {
             LocationEntity a = place(10L, "A", LocationType.LANDSCAPE);
             LocationEntity b = place(11L, "B", LocationType.LANDSCAPE);
             LocationEntity wood1 = place(12L, "W1", LocationType.WOODLAND);
-            LocationEntity wood2 = place(13L, "W2", LocationType.BLUEBELL);
+            LocationEntity wood2 = place(13L, "W2", LocationType.WOODLAND);
             Instant lateEvent = EVENT.plusSeconds(1200);
             Instant skip = EVENT.plusSeconds(600);
             Instant runAt = EVENT.minusSeconds(7200);
@@ -703,7 +701,7 @@ class AsOfEventResolverTest {
         @DisplayName("two canopy places of a region with no durable entry read it once between them")
         void absentEntryIsReadOnce() {
             LocationEntity a = place(30L, "A", LocationType.WOODLAND);
-            LocationEntity b = place(31L, "B", LocationType.BLUEBELL);
+            LocationEntity b = place(31L, "B", LocationType.WOODLAND);
             when(evaluationViewService.getLiveScoresForEnrichmentBulk(DAY, DAY, Set.of(TYPE)))
                     .thenReturn(Map.of(REGION + "|" + DAY + "|" + TYPE, Map.of(
                             "A", served("A", 4, BEFORE, CYCLE), "B", served("B", 2, BEFORE, CYCLE))));

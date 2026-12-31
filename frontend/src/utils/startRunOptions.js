@@ -86,7 +86,7 @@ function hasColourTypes(loc) {
  * Returns true if the location is pure-wildlife only (WILDLIFE but no colour types).
  *
  * <p>NOT `locationTypes.isWildlifeOnly`, and the two names mean DIFFERENT sets. This is the backend pure-wildlife rule
- * (a WILDLIFE+WOODLAND or WILDLIFE+BLUEBELL place counts, because no colour type is present). `isWildlifeOnly` is the
+ * (a WILDLIFE+WOODLAND place counts, because no colour type is present). `isWildlifeOnly` is the
  * narrower `LocationEntity.isWildlifeOnly()` (WILDLIFE is the ONLY type), which decides who gets a comfort forecast.
  */
 function isPureWildlife(loc) {

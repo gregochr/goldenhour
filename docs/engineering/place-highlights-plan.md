@@ -5,6 +5,10 @@ the bluebell rating although its comparison did not meet the bar (§6). The firs
 history, #2851) was rejected the same day by three separate architecture reviews (§2). This one was then
 reviewed again, and its eleven findings are folded in. Every place and line below is invented.
 
+**Final clean-up, built (V257).** Every bluebell-only piece of code and data is gone, columns included: the location type, the
+exposure column, the season config and `seasonalFeatures`, the forecast type, the run type and the `bb-` batch id. Bluebells is
+an ordinary season row. The phases in §5 and §6 are kept as written, as the record of how it got there.
+
 ## 1. The requirement
 
 > It should take minimal changes to add snowdrops. (Owner, 2026-12-31)

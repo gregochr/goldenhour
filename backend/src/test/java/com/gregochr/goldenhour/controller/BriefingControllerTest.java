@@ -95,7 +95,7 @@ class BriefingControllerTest extends AbstractControllerTest {
                 new BriefingEventSummary(TargetType.SUNRISE, List.of(region), List.of())));
         when(briefingService.getCachedBriefingForApi()).thenReturn(new DailyBriefingResponse(
                 LocalDateTime.of(2026, 10, 13, 14, 0), "Headline",
-                List.of(day), null, null, false, List.of(), List.of()));
+                List.of(day), null, null, false, List.of()));
 
         mockMvc.perform(get("/api/briefing"))
                 .andExpect(status().isOk())
@@ -331,8 +331,7 @@ class BriefingControllerTest extends AbstractControllerTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(region),
                 List.of(), null, null);
         return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 8, 6, 0), "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
-                List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of());
     }
 
     @Test
@@ -384,8 +383,7 @@ class BriefingControllerTest extends AbstractControllerTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE,
                 List.of(region), List.of(), null, window);
         return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 8, 6, 0), "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
-                List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of());
     }
 
     @Test
@@ -510,7 +508,7 @@ class BriefingControllerTest extends AbstractControllerTest {
                         true)),
                 0, false, null, null);
         return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 8, 6, 0), "h",
-                List.of(new BriefingDay(day, List.of(summary))), null, null, false, List.of(king), List.of())
+                List.of(new BriefingDay(day, List.of(summary))), null, null, false, List.of(king))
                 .withBigSeas(List.of(seas));
     }
 
@@ -813,7 +811,7 @@ class BriefingControllerTest extends AbstractControllerTest {
         return new DailyBriefingResponse(
                 DIGEST_DAY_ONE.atTime(9, 0), "headline",
                 List.of(new BriefingDay(DIGEST_DAY_ONE, List.of(sunset)),
-                        new BriefingDay(DIGEST_DAY_TWO, List.of(sunrise))), null, null, false, List.of(), List.of());
+                        new BriefingDay(DIGEST_DAY_TWO, List.of(sunrise))), null, null, false, List.of());
     }
 
     /** A briefing whose one window carries a BEST pick. */
@@ -826,8 +824,7 @@ class BriefingControllerTest extends AbstractControllerTest {
                         DisplayVerdict.WORTH_IT, 4, Confidence.HIGH, pick, List.of(), null));
         return new DailyBriefingResponse(
                 LocalDateTime.of(2026, 3, 25, 14, 0), "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 3, 25), List.of(sunset))), null, null, false, List.of(),
-                List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 3, 25), List.of(sunset))), null, null, false, List.of());
     }
 
     private static DailyBriefingResponse buildSampleBriefing() {
@@ -863,7 +860,7 @@ class BriefingControllerTest extends AbstractControllerTest {
         return new DailyBriefingResponse(
                 LocalDateTime.of(2026, 3, 25, 14, 0),
                 "Today sunset looks promising in Lake District",
-                List.of(day), null, null, false, List.of(), List.of());
+                List.of(day), null, null, false, List.of());
     }
 
     private static DailyBriefingResponse buildHonestyFilteredBriefing() {
@@ -889,6 +886,6 @@ class BriefingControllerTest extends AbstractControllerTest {
         return new DailyBriefingResponse(
                 LocalDateTime.of(2026, 5, 21, 14, 0),
                 "Sunset window looks promising in the Lake District",
-                List.of(day), null, null, false, List.of(), List.of());
+                List.of(day), null, null, false, List.of());
     }
 }

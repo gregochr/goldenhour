@@ -212,7 +212,7 @@ class AskSnapshotBuilderGoldenTest {
         DailyBriefingResponse briefing = new DailyBriefingResponse(AskFixtures.GENERATED_AT, "headline",
                 List.of(later, today, tomorrow), null, null, true,
                 List.of(topic("ECLIPSE", TODAY, "Use a filter", "SUNSET"), topic("AURORA", TOMORROW, null, "NIGHT")),
-                List.of(), List.of(new PlanRenderedEvent(TODAY, TargetType.SUNSET),
+                List.of(new PlanRenderedEvent(TODAY, TargetType.SUNSET),
                         new PlanRenderedEvent(TOMORROW, TargetType.SUNRISE),
                         new PlanRenderedEvent(TOMORROW, TargetType.SUNSET)));
         when(briefingService.getCachedBriefingForApi()).thenReturn(briefing);
@@ -279,7 +279,7 @@ class AskSnapshotBuilderGoldenTest {
         days.add(AskFixtures.day(LATER, withFacts(TargetType.SUNSET, LATER.atTime(18, 0),
                 AskFixtures.fact(1L, "A", "HIGH", true, "x"))));
         DailyBriefingResponse briefing = new DailyBriefingResponse(null, "headline", days, null, null, false, null,
-                List.of(), List.of(new PlanRenderedEvent(TODAY, TargetType.SUNSET)));
+                List.of(new PlanRenderedEvent(TODAY, TargetType.SUNSET)));
         when(briefingService.getCachedBriefingForApi()).thenReturn(briefing);
         when(almanacService.getFeed(AlmanacService.DEFAULT_DAYS)).thenThrow(new IllegalStateException("almanac"));
         when(areas.load()).thenThrow(new IllegalStateException("areas"));

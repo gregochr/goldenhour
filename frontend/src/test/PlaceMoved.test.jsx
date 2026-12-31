@@ -99,13 +99,18 @@ describe('who asks', () => {
     ['a travel day', { travelDay: true }],
     ['a wildlife hide', { location: { ...LOCATION, locationType: ['WILDLIFE'] } }],
     ['a wood', { location: { ...LOCATION, locationType: ['LANDSCAPE', 'WOODLAND'] } }],
-    ['a bluebell wood', { location: { ...LOCATION, locationType: ['BLUEBELL'] } }],
+    ['an enclosed wood', { location: { ...LOCATION, locationType: ['WOODLAND'] } }],
     ['High water', { event: { ...SUNSET_EVENT, kind: 'hw', eventType: 'HIGH_WATER' }, rating: null }],
     ['an astro night', { event: { ...SUNSET_EVENT, kind: 'astro', eventType: 'ASTRO' } }],
   ])('asks nothing on %s', async (_name, over) => {
     await mount(panel(over));
     expect(fetchForecastHistory).not.toHaveBeenCalled();
     expect(block()).toBeNull();
+  });
+
+  it('asks for the history of an open hillside, which is a landscape like any other', async () => {
+    await mount(panel({ location: { ...LOCATION, locationType: ['LANDSCAPE'] } }));
+    expect(fetchForecastHistory).toHaveBeenCalledWith(7, TODAY, 'SUNSET');
   });
 
   it('asks nothing under a rewind', async () => {

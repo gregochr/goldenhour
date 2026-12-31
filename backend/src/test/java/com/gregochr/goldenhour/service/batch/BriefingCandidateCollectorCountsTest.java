@@ -112,7 +112,7 @@ class BriefingCandidateCollectorCountsTest {
 
     private static DailyBriefingResponse briefing(BriefingDay... days) {
         return new DailyBriefingResponse(LocalDateTime.now(), null, List.of(days),
-                null, null, false, List.of(), List.of());
+                null, null, false, List.of());
     }
 
     private static CandidateCollectionStrategy acceptAll() {

@@ -109,7 +109,7 @@
 > `GET`, `PUT` and `DELETE` answer `{plans: [{date, type, locationIds, openedAt|null, outcomeDoneAt|null}]}`, from yesterday
 > (UK) on, sunrise before sunset, places in the order added. `PUT` adds a place (idempotent): **409** "Four places maximum. Remove
 > one first." at four; **404** for an unknown place; **400** for a passed event, a date past T+3
-> (`PlanHorizon`), a disabled place, a place typed `WOODLAND` or `BLUEBELL`, a pure wildlife place, or an event the place is not forecast for (`LocationEntity.supportsTargetType`). `DELETE` is idempotent and checks
+> (`PlanHorizon`), a disabled place, a place typed `WOODLAND`, a pure wildlife place, or an event the place is not forecast for (`LocationEntity.supportsTargetType`). `DELETE` is idempotent and checks
 > nothing about the place or date; the last place deletes the plan. An add also deletes the caller's plans more than 7 days
 > past; there is no scheduled job. `POST .../opened` and `.../outcome-done` answer 204, the first call wins, 404 with no plan.
 >
@@ -145,7 +145,7 @@
 > (a change of 20 points or more in the agreeing direction, no gap), else null. The last point is what the card shows: where the
 > stored rows disagree with the serve path, the served state is appended at its own instant (stored points not older than it
 > are dropped), and with no honest instant the list is empty. No points (empty list, null `move` and `reason`) also for any place
-> typed `WOODLAND` or `BLUEBELL` and for pure wildlife hides.
+> typed `WOODLAND` and for pure wildlife hides.
 
 **Removed 2026-10-30 (dead-code sweep Phase C):** the ADMIN-only backtesting `GET /api/forecast/history` (the path above is
 a different endpoint) and `GET /api/forecast/compare`, which still answers 404.

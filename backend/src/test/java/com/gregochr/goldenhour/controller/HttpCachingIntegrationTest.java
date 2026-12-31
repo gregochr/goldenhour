@@ -553,7 +553,6 @@ class HttpCachingIntegrationTest extends AbstractControllerTest {
                 null,
                 null,
                 false,
-                List.of(),
                 List.of());
     }
 
@@ -633,7 +632,7 @@ class HttpCachingIntegrationTest extends AbstractControllerTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(),
                 List.of(), null, window);
         return new DailyBriefingResponse(tomorrow.minusDays(1).atTime(9, 0), "h",
-                List.of(new BriefingDay(tomorrow, List.of(summary))), null, null, false, List.of(), List.of());
+                List.of(new BriefingDay(tomorrow, List.of(summary))), null, null, false, List.of());
     }
 
     private static DailyBriefingResponse tideBriefingResponse() {
@@ -649,8 +648,7 @@ class HttpCachingIntegrationTest extends AbstractControllerTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(),
                 List.of(), null, window);
         return new DailyBriefingResponse(LocalDateTime.of(2026, 7, 25, 4, 0), "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 7, 26), List.of(summary))), null, null, false, List.of(),
-                List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 7, 26), List.of(summary))), null, null, false, List.of());
     }
 
     private static LocationEntity loc(Long id, String name) {

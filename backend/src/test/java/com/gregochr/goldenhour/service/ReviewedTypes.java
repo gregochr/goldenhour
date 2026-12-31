@@ -27,7 +27,7 @@ final class ReviewedTypes {
         entry("DailyBriefingResponse", Set.of(
                 "allowedLocationIds", "auroraTomorrow", "auroraTonight", "bigSeas", "days", "generatedAt",
                 "headline", "hotTopics", "previousGeneratedAt", "renderedEvents",
-                "seasonalFeatures", "stale", "briefingVersion")),
+                "stale", "briefingVersion")),
         entry("BriefingDay", Set.of(
                 "date", "eventSummaries", "peak")),
         entry("BriefingEventSummary", Set.of(

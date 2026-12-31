@@ -27,9 +27,9 @@ class WoodlandVisitorTest {
         return loc;
     }
 
-    /** A production shape: WOODLAND + BLUEBELL, no sky type. */
+    /** A production shape: WOODLAND, no sky type. */
     private static LocationEntity canopySite() {
-        return location(Set.of(LocationType.WOODLAND, LocationType.BLUEBELL));
+        return location(Set.of(LocationType.WOODLAND));
     }
 
     private static VisitorContext woodlandContext(WoodlandEvaluation woodland) {

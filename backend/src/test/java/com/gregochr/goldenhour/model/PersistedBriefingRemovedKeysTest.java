@@ -189,6 +189,6 @@ class PersistedBriefingRemovedKeysTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE,
                 List.of(region), List.of(), null, window);
         return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 8, 6, 0), "h",
-                List.of(new BriefingDay(DAY, List.of(summary))), null, null, false, List.of(king), List.of());
+                List.of(new BriefingDay(DAY, List.of(summary))), null, null, false, List.of(king));
     }
 }

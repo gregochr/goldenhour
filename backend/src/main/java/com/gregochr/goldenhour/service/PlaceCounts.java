@@ -12,8 +12,7 @@ import java.util.List;
  *
  * <p>The count of places is every voting slot, rated or not: a stood-down or unscored place is still one the window
  * could rate. A woods-only region votes through its woods, but the Map counts no wood as a sky place
- * ({@code buildPanelRegionRows} in {@code mapDrilldown.js}), so it has no count. The Map also leaves out a
- * {@code BLUEBELL}-only site that is not a wood; such a site votes on the word, so it is counted here.
+ * ({@code buildPanelRegionRows} in {@code mapDrilldown.js}), so it has no count.
  *
  * @param worthIt places rated 4 or 5, or null
  * @param places  places the window could rate, or null

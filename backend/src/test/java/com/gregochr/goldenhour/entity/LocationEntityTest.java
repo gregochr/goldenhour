@@ -279,13 +279,6 @@ class LocationEntityTest {
         }
 
         @Test
-        @DisplayName("WILDLIFE + BLUEBELL is not wildlife-only")
-        void wildlifeAndBluebell_returnsFalse() {
-            assertThat(typed(Set.of(LocationType.WILDLIFE, LocationType.BLUEBELL)).isWildlifeOnly())
-                    .isFalse();
-        }
-
-        @Test
         @DisplayName("WILDLIFE + LANDSCAPE is not wildlife-only")
         void wildlifeAndLandscape_returnsFalse() {
             assertThat(typed(Set.of(LocationType.WILDLIFE, LocationType.LANDSCAPE)).isWildlifeOnly())

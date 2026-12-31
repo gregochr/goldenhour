@@ -128,8 +128,7 @@ class DailyBriefingResponseJsonTest {
     void compactConstructor_nullHotTopics_normalisedToEmptyList() {
         DailyBriefingResponse response = new DailyBriefingResponse(
                 GENERATED_AT, "Test", List.of(), null, null, false,
-                null,  // null hotTopics
-                List.of());
+                null);
 
         assertThat(response.hotTopics()).isNotNull().isEmpty();
     }
@@ -145,7 +144,7 @@ class DailyBriefingResponseJsonTest {
                 List.of("Northumberland"), "Peak bluebell season.", null);
         DailyBriefingResponse original = new DailyBriefingResponse(
                 GENERATED_AT, "Test", List.of(), null, null,
-                false, List.of(topic), List.of());
+                false, List.of(topic));
 
         String json = mapper.writeValueAsString(original);
         DailyBriefingResponse restored = mapper.readValue(json, DailyBriefingResponse.class);
@@ -153,32 +152,6 @@ class DailyBriefingResponseJsonTest {
         assertThat(restored.hotTopics()).hasSize(1);
         assertThat(restored.hotTopics().get(0).type()).isEqualTo("BLUEBELL");
         assertThat(restored.hotTopics().get(0).description()).isEqualTo("Peak bluebell season.");
-    }
-
-    @Test
-    @DisplayName("round-trip — seasonalFeatures null-normalised to empty list")
-    void roundTrip_nullSeasonalFeatures_normalisedToEmptyList() throws Exception {
-        ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
-        DailyBriefingResponse original = new DailyBriefingResponse(
-                GENERATED_AT, "Test", List.of(), null, null,
-                false, List.of(),
-                List.of("BLUEBELL", "AURORA"));
-
-        String json = mapper.writeValueAsString(original);
-        DailyBriefingResponse restored = mapper.readValue(json, DailyBriefingResponse.class);
-
-        assertThat(restored.seasonalFeatures()).containsExactly("BLUEBELL", "AURORA");
-    }
-
-    @Test
-    @DisplayName("compact constructor — null seasonalFeatures normalised to empty list")
-    void compactConstructor_nullSeasonalFeatures_normalisedToEmptyList() {
-        DailyBriefingResponse response = new DailyBriefingResponse(
-                GENERATED_AT, "Test", List.of(), null, null,
-                false, List.of(),
-                null);  // null seasonalFeatures
-
-        assertThat(response.seasonalFeatures()).isNotNull().isEmpty();
     }
 
     // ── other list fields excluded by NON_EMPTY (no ALWAYS override) ─────────
@@ -623,8 +596,7 @@ class DailyBriefingResponseJsonTest {
         BriefingEventSummary summary =
                 new BriefingEventSummary(TargetType.SUNSET, List.of(), List.of(), null, window);
         return new DailyBriefingResponse(GENERATED_AT, "Test",
-                List.of(new BriefingDay(LocalDate.of(2026, 4, 22), List.of(summary))), null, null, false, List.of(),
-                List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 4, 22), List.of(summary))), null, null, false, List.of());
     }
 
     private static JsonNode navigateToTide(JsonNode root) {
@@ -636,7 +608,7 @@ class DailyBriefingResponseJsonTest {
     private static DailyBriefingResponse minimalResponse() {
         return new DailyBriefingResponse(
                 GENERATED_AT, "Test headline", List.of(), null, null, false,
-                List.of(), List.of());
+                List.of());
     }
 
     // ── a payload written while BriefingSlot still carried evaluationGate ─────
@@ -657,8 +629,7 @@ class DailyBriefingResponseJsonTest {
         BriefingEventSummary summary = new BriefingEventSummary(
                 TargetType.SUNRISE, List.of(), List.of(slot), null, null);
         DailyBriefingResponse response = new DailyBriefingResponse(GENERATED_AT, "Test",
-                List.of(new BriefingDay(LocalDate.of(2026, 9, 19), List.of(summary))), null, null, false, List.of(),
-                List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 9, 19), List.of(summary))), null, null, false, List.of());
         JsonNode root = mapper.readTree(mapper.writeValueAsString(response));
         ((com.fasterxml.jackson.databind.node.ObjectNode) root.get("days").get(0).get("eventSummaries")
                 .get(0).get("unregioned").get(0)).put("evaluationGate", "x");

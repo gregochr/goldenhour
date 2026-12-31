@@ -174,7 +174,7 @@ class CollectForecastTasksCachedGateTest {
         BriefingDay day = new BriefingDay(date, List.of(eventSummary));
         return new DailyBriefingResponse(
                 LocalDateTime.now(), null, List.of(day),
-                null, null, false, List.of(), List.of());
+                null, null, false, List.of());
     }
 
     /**

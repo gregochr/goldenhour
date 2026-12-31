@@ -31,8 +31,7 @@ class RunDeepTypeTest {
         assertThat(RunDeepType.of(RunType.ASK_READY)).isEqualTo(RunDeepType.ASK_READY);
         List<RunType> others = List.of(RunType.SCHEDULED_BATCH, RunType.TIDE, RunType.WEATHER,
                 RunType.LIGHT_POLLUTION, RunType.AURORA_EVALUATION, RunType.ASK, RunType.BATCH_NEAR_TERM,
-                RunType.BATCH_FAR_TERM, RunType.BRIEFING_BEST_BET, RunType.BRIEFING_GLOSS, RunType.AURORA_GLOSS,
-                RunType.BLUEBELL_GLOSS);
+                RunType.BATCH_FAR_TERM, RunType.BRIEFING_BEST_BET, RunType.BRIEFING_GLOSS, RunType.AURORA_GLOSS);
         for (RunType other : others) {
             assertThat(RunDeepType.of(other)).as(other.name()).isEqualTo(RunDeepType.OTHER);
         }

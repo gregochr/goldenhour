@@ -251,17 +251,16 @@ export function scoresClash({ rating, fiery, golden }) {
 }
 
 /**
- * The tide as the reason for the word, only when it provably changed it (verdict-words-plan.md R6): a coastal place that
- * is not typed bluebell, the slot's own combined rating equal to the one printed (so
+ * The tide as the reason for the word, only when it provably changed it (verdict-words-plan.md R6): a coastal place, the slot's own combined rating equal to the one printed (so
  * two payloads a generation apart print nothing), one star below the sky's, the tide served as missing, and the sky's
  * word not the place's. A lift can only turn 4★ into 5★, which changes no word, so it has no line.
  *
  * @returns {?string} "Maybe · Worth it sky, tide badly timed"
  */
 export function tideReason({
-  rating, fact, coastal, locationType = [],
+  rating, fact, coastal,
 }) {
-  if (!coastal || locationType.includes('BLUEBELL') || !fact || !Number.isFinite(rating) || !Number.isFinite(fact.skyRating)) return null;
+  if (!coastal || !fact || !Number.isFinite(rating) || !Number.isFinite(fact.skyRating)) return null;
   const printed = Math.round(rating);
   if (fact.slotRating !== printed || fact.skyRating - printed !== 1 || fact.good !== false) return null;
   const word = verdictWord(printed);

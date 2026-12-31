@@ -14,8 +14,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Pins {@link CandidateLane#resolve}: the lane depends on the place's types alone, and a bluebell
- * type no longer moves a place off the lane it would take without it.
+ * Pins {@link CandidateLane#resolve}: the lane depends on the place's types alone.
  */
 class CandidateLaneTest {
 
@@ -30,13 +29,11 @@ class CandidateLaneTest {
     @ParameterizedTest(name = "{0} -> woodland lane {1}")
     @CsvSource({
         "WOODLAND,                    true",
-        "WOODLAND BLUEBELL,           true",
-        "WOODLAND LANDSCAPE BLUEBELL, false",
-        "LANDSCAPE BLUEBELL,          false",
-        "SEASCAPE,                    false",
-        "LANDSCAPE,                   false"
+        "WOODLAND LANDSCAPE,          false",
+        "LANDSCAPE,                   false",
+        "SEASCAPE,                    false"
     })
-    @DisplayName("lane follows the types, with or without BLUEBELL")
+    @DisplayName("lane follows the types")
     void laneFollowsTheTypes(String types, boolean woodland) {
         Set<LocationType> set = Arrays.stream(types.trim().split(" "))
                 .map(LocationType::valueOf)

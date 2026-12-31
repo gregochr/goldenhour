@@ -22,8 +22,8 @@ function selectionKey(location) {
   return location?.id ?? location?.name ?? null;
 }
 
-/** The server serves no history for a place typed WOODLAND or BLUEBELL, so the card asks for none. */
-const NO_HISTORY_TYPES = ['WOODLAND', 'BLUEBELL'];
+/** The server serves no history for a place typed WOODLAND, so the card asks for none. */
+const NO_HISTORY_TYPES = ['WOODLAND'];
 
 /** THIS place's own event time for a solar window, from its stored forecast row; null otherwise. */
 function solarEventTime(location, event) {

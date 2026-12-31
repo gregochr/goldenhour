@@ -20,7 +20,7 @@ import {
 // there and not here renders as nothing (every consumer filters unknowns out) or as a raw enum
 // name — the silent failure this module exists to prevent, so it is asserted rather than assumed.
 const BACKEND_LOCATION_TYPES = [
-  'LANDSCAPE', 'WILDLIFE', 'SEASCAPE', 'WATERFALL', 'BLUEBELL', 'WOODLAND',
+  'LANDSCAPE', 'WILDLIFE', 'SEASCAPE', 'WATERFALL', 'WOODLAND',
 ];
 
 describe('LOCATION_TYPE_META', () => {
@@ -37,10 +37,6 @@ describe('LOCATION_TYPE_META', () => {
 });
 
 describe('DISPLAY_TYPES', () => {
-  it('omits BLUEBELL — a seasonal subject, not a kind of place', () => {
-    expect(DISPLAY_TYPES).not.toContain('BLUEBELL');
-  });
-
   it('includes WOODLAND, which is structural and year-round', () => {
     expect(DISPLAY_TYPES).toContain('WOODLAND');
   });
@@ -53,10 +49,6 @@ describe('DISPLAY_TYPES', () => {
 });
 
 describe('locationTypeLabel', () => {
-  it('labels BLUEBELL even though it has no permanent chip', () => {
-    expect(locationTypeLabel('BLUEBELL')).toBe('Bluebell');
-  });
-
   it('falls back to the raw name for an unknown constant', () => {
     // Deliberate: a type this build has never heard of should read as an unfamiliar word rather
     // than vanish, so the gap is visible.
@@ -91,10 +83,6 @@ describe('isSkyPromptCandidate', () => {
 
   it('admits a wood that also has an open aspect', () => {
     expect(isSkyPromptCandidate(['WOODLAND', 'LANDSCAPE'])).toBe(true);
-  });
-
-  it('does not admit a bluebell wood on the strength of BLUEBELL alone', () => {
-    expect(isSkyPromptCandidate(['BLUEBELL', 'WOODLAND'])).toBe(false);
   });
 });
 

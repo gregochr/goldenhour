@@ -30,7 +30,7 @@ import java.util.Objects;
  *
  * <p>What the card shows is taken from the serve paths themselves, never re-decided here:
  * {@link EvaluationViewService#forLocation} for a slot still ahead and {@link AsOfEventResolver} for a
- * passed one. Any place typed WOODLAND or BLUEBELL, and a pure
+ * passed one. Any place typed WOODLAND, and a pure
  * wildlife hide, has no history.
  */
 @Service

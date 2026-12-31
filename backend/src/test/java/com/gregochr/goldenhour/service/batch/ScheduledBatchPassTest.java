@@ -335,23 +335,22 @@ class ScheduledBatchPassTest {
     }
 
     /**
-     * The five places of the bluebell retirement, inside the old 18 April to 18 May season and outside it:
-     * each makes exactly one task, in the lane its other types give it.
+     * Five kinds of place, in spring and in summer: each makes exactly one task, in the lane its types give it.
      */
     @ParameterizedTest(name = "{0} on {2} -> {3} in {4}")
     @CsvSource({
-        "wood,        WOODLAND BLUEBELL,           2026-05-01, WOODLAND, woodland",
-        "wood,        WOODLAND BLUEBELL,           2026-08-01, WOODLAND, woodland",
-        "mixed wood,  WOODLAND LANDSCAPE BLUEBELL, 2026-05-01, SKY,      inland",
-        "mixed wood,  WOODLAND LANDSCAPE BLUEBELL, 2026-08-01, SKY,      inland",
-        "hillside,    LANDSCAPE BLUEBELL,          2026-05-01, SKY,      inland",
-        "hillside,    LANDSCAPE BLUEBELL,          2026-08-01, SKY,      inland",
+        "wood,        WOODLAND,                    2026-05-01, WOODLAND, woodland",
+        "wood,        WOODLAND,                    2026-08-01, WOODLAND, woodland",
+        "mixed wood,  WOODLAND LANDSCAPE,          2026-05-01, SKY,      inland",
+        "mixed wood,  WOODLAND LANDSCAPE,          2026-08-01, SKY,      inland",
+        "hillside,    LANDSCAPE,                   2026-05-01, SKY,      inland",
+        "hillside,    LANDSCAPE,                   2026-08-01, SKY,      inland",
         "coast,       SEASCAPE,                    2026-05-01, SKY,      coastal",
         "coast,       SEASCAPE,                    2026-08-01, SKY,      coastal",
         "inland,      LANDSCAPE,                   2026-05-01, SKY,      inland",
         "inland,      LANDSCAPE,                   2026-08-01, SKY,      inland"
     })
-    void place_everyPlaceTakesItsLaneInAndOutOfTheOldBluebellSeason(String name, String types, LocalDate date,
+    void place_everyPlaceTakesItsLaneAtAnyTimeOfYear(String name, String types, LocalDate date,
             EvaluationTask.Forecast.PromptKind kind, String bucket) {
         Set<LocationType> set = Arrays.stream(types.trim().split(" "))
                 .map(LocationType::valueOf)
