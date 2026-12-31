@@ -50,32 +50,56 @@ final class SeasonRules {
     }
 
     /**
-     * The dates a season is on in one year. A report applies only to the year it is dated in: "out" moves the start,
-     * and "over" ends the season the day before. A report of "out" after the usual end keeps the season's usual
-     * length from that day, within the year. "29 February" reads as 28 February in other years.
+     * The year a report belongs to: the one whose usual day is closest to it, so that an early report in late
+     * December belongs to January's season, and a late "over" in January to December's.
+     *
+     * @param usual    the usual first day for "out", the usual last day for "over"
+     * @param reported the day reported
+     * @return the reported day's year, or the one before or after it
+     */
+    static int reportYear(MonthDay usual, LocalDate reported) {
+        int year = reported.getYear();
+        for (int other : new int[] {year - 1, year + 1}) {
+            if (daysApart(usual.atYear(other), reported) < daysApart(usual.atYear(year), reported)) {
+                year = other;
+            }
+        }
+        return year;
+    }
+
+    private static long daysApart(LocalDate a, LocalDate b) {
+        return Math.abs(a.toEpochDay() - b.toEpochDay());
+    }
+
+    /**
+     * The dates a season is on in one year, the year being that of its usual dates. A report applies only to the
+     * year it belongs to ({@link #reportYear}): "out" moves the start, and "over" ends the season the day before. A
+     * report of "out" after the usual end keeps the season's usual length from that day, within that day's year.
+     * "29 February" reads as 28 February in other years.
      *
      * @param start  usual first day
      * @param end    usual last day, not before {@code start}
      * @param outOn  reported out, or null
      * @param overOn reported over, or null
      * @param year   the year asked about
-     * @return the window, or empty when the report leaves no day on
+     * @return the window, marked when "out" set its start, or empty when the report leaves no day on
      */
     static Optional<SeasonWindow> window(MonthDay start, MonthDay end, LocalDate outOn, LocalDate overOn,
             int year) {
         LocalDate usualFirst = start.atYear(year);
         LocalDate usualLast = end.atYear(year);
-        LocalDate first = outOn != null && outOn.getYear() == year ? outOn : usualFirst;
+        boolean out = outOn != null && reportYear(start, outOn) == year;
+        LocalDate first = out ? outOn : usualFirst;
         LocalDate last = usualLast;
         if (first.isAfter(last)) {
             last = first.plusDays(usualLast.toEpochDay() - usualFirst.toEpochDay());
-            LocalDate yearEnd = LocalDate.of(year, Month.DECEMBER, 31);
+            LocalDate yearEnd = LocalDate.of(first.getYear(), Month.DECEMBER, 31);
             last = last.isAfter(yearEnd) ? yearEnd : last;
         }
-        if (overOn != null && overOn.getYear() == year) {
+        if (overOn != null && reportYear(end, overOn) == year) {
             last = overOn.minusDays(1);
         }
-        return last.isBefore(first) ? Optional.empty() : Optional.of(new SeasonWindow(first, last));
+        return last.isBefore(first) ? Optional.empty() : Optional.of(new SeasonWindow(first, last, out));
     }
 
     /**
@@ -104,13 +128,14 @@ final class SeasonRules {
     }
 
     /**
-     * This year's report in words.
+     * The report in words. "This year" is said only while it is still that year.
      *
      * @param outOn the day reported
-     * @return e.g. "Began on 4 August this year"
+     * @param today the day it is read
+     * @return e.g. "Began on 4 August this year", or "Began on 28 December" read in January
      */
-    static String beganOn(LocalDate outOn) {
-        return "Began on " + DAY_AND_MONTH.format(outOn) + " this year";
+    static String beganOn(LocalDate outOn, LocalDate today) {
+        return "Began on " + DAY_AND_MONTH.format(outOn) + (outOn.getYear() == today.getYear() ? " this year" : "");
     }
 
     private static String month(MonthDay day) {

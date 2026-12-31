@@ -17,9 +17,9 @@ const season = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'season',
   title: 'Example Bloom',
-  detail: 'Began on 4 August this year.',
-  prose: 'Began on 4 August this year.',
-  meta: { icon: 'sprig', season: 'example-bloom' },
+  detail: 'Began on 4 August this year. Usually at its best from mid-August to mid-September.',
+  prose: 'Began on 4 August this year. Usually at its best from mid-August to mid-September.',
+  meta: { icon: 'sprig', season: 'example-bloom', reported: 'true' },
   facts: [],
   action: null,
   bits: 6.9,
@@ -40,10 +40,26 @@ describe("a season's row in Further ahead", () => {
   it('draws the served name, words and icon, in the season family', () => {
     draw();
     expect(screen.getByTestId('coming-up-title')).toHaveTextContent('Example Bloom');
-    expect(screen.getByTestId('coming-up-prose')).toHaveTextContent('Began on 4 August this year.');
+    expect(screen.getByTestId('coming-up-prose')).toHaveTextContent('Began on 4 August this year. Usually at its best from mid-August to mid-September.');
     const tile = screen.getByTestId('coming-up-tile');
     expect(tile).toHaveAttribute('data-family', 'season');
     expect(tile.querySelector('svg')).toHaveAttribute('data-icon', 'sprig');
+  });
+
+  it('says "now" on a season under way only when it was reported', () => {
+    const { unmount } = draw();
+    expect(screen.getByTestId('coming-up-countdown')).toHaveTextContent('now');
+    unmount();
+    for (const startDate of ['2026-08-04', TODAY]) {
+      const usual = draw({ startDate, meta: { icon: 'sprig', season: 'example-bloom' } });
+      expect(screen.queryByTestId('coming-up-countdown')).toBeNull();
+      usual.unmount();
+    }
+  });
+
+  it('counts down to a season still to start, reported or not', () => {
+    draw({ startDate: '2026-08-12', meta: { icon: 'sprig', season: 'example-bloom' } });
+    expect(screen.getByTestId('coming-up-countdown')).toHaveTextContent('in 3 days');
   });
 
   it('draws the flower for an icon key it does not know, or none', () => {

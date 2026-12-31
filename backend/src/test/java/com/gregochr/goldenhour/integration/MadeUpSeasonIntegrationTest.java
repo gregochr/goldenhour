@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -86,6 +87,7 @@ class MadeUpSeasonIntegrationTest extends IntegrationTestBase {
         // Further ahead: one row, in its own family, with the report's words.
         String row = "$.entries[?(@.title=='Example Bloom')]";
         mockMvc.perform(get("/api/almanac?days=365"))
+                .andExpect(jsonPath(row).value(hasSize(1)))
                 .andExpect(jsonPath(row + ".type").value(hasItem("season")))
                 .andExpect(jsonPath(row + ".family").value(hasItem("season")))
                 .andExpect(jsonPath(row + ".meta.icon").value(hasItem("sprig")))

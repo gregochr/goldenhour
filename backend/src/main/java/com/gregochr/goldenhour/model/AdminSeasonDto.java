@@ -10,7 +10,7 @@ import java.util.List;
  * @param label      its name
  * @param icon       a key from the shipped icon set
  * @param when       the usual dates in words
- * @param reported   this year's report in words, or null
+ * @param reported   the current report in words, or null
  * @param windows    the dates it is on, this year and next
  * @param startDay   usual first day, {@code MM-dd}
  * @param endDay     usual last day, {@code MM-dd}

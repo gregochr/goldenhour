@@ -151,7 +151,7 @@ public class SeasonService {
                     + "New Year");
         }
         if (request.outOn() != null && request.overOn() != null
-                && request.outOn().getYear() == request.overOn().getYear()
+                && SeasonRules.reportYear(start, request.outOn()) == SeasonRules.reportYear(end, request.overOn())
                 && request.overOn().isBefore(request.outOn())) {
             throw new IllegalArgumentException("It cannot be over before it was out");
         }

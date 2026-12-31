@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * The one answer to "is a season on?" (docs/engineering/place-highlights-plan.md D2). It holds one in-memory snapshot
@@ -138,10 +139,15 @@ public class SeasonCalendar {
         return snapshot.byLocation().getOrDefault(locationId, List.of()).stream()
                 .filter(link -> {
                     Season season = byCode.get(link.code());
-                    return season.entity().isEnabled()
-                            && window(season, date.getYear()).filter(w -> w.contains(date)).isPresent();
+                    return season.entity().isEnabled() && onAt(season, date);
                 })
                 .toList();
+    }
+
+    /** Whether any window holds the date: a report can carry one across New Year. */
+    private static boolean onAt(Season season, LocalDate date) {
+        return IntStream.rangeClosed(date.getYear() - 1, date.getYear() + 1)
+                .anyMatch(year -> window(season, year).filter(w -> w.contains(date)).isPresent());
     }
 
     /**
@@ -181,19 +187,31 @@ public class SeasonCalendar {
 
     private static SeasonDto describe(Season season, LocalDate today) {
         SeasonEntity row = season.entity();
-        List<SeasonWindow> windows = new ArrayList<>(2);
+        List<SeasonWindow> windows = new ArrayList<>(3);
+        // Last year's only while a report still has it on.
+        window(season, today.getYear() - 1).filter(w -> !w.end().isBefore(today)).ifPresent(windows::add);
         window(season, today.getYear()).ifPresent(windows::add);
         window(season, today.getYear() + 1).ifPresent(windows::add);
         return new SeasonDto(row.getCode(), row.getLabel(), row.getIcon(),
-                SeasonRules.when(season.start(), season.end()), reported(row, today), windows);
+                SeasonRules.when(season.start(), season.end()), reported(season, today), windows);
     }
 
-    private static String reported(SeasonEntity row, LocalDate today) {
-        LocalDate outOn = row.getOutOn();
-        LocalDate overOn = row.getOverOn();
-        boolean over = overOn != null && overOn.getYear() == today.getYear() && !overOn.isAfter(today);
-        return outOn == null || outOn.getYear() != today.getYear() || outOn.isAfter(today) || over
-                ? null : SeasonRules.beganOn(outOn);
+    /**
+     * The served report: from its day, until "over" is reached, for the rest of that calendar year and for as long
+     * as the window it opened lasts.
+     */
+    private static String reported(Season season, LocalDate today) {
+        LocalDate outOn = season.entity().getOutOn();
+        if (outOn == null || outOn.isAfter(today)) {
+            return null;
+        }
+        int year = SeasonRules.reportYear(season.start(), outOn);
+        LocalDate overOn = season.entity().getOverOn();
+        boolean over = overOn != null && !overOn.isAfter(today)
+                && SeasonRules.reportYear(season.end(), overOn) == year;
+        boolean current = outOn.getYear() == today.getYear()
+                || window(season, year).filter(w -> !w.end().isBefore(today)).isPresent();
+        return over || !current ? null : SeasonRules.beganOn(outOn, today);
     }
 
     private static Optional<SeasonWindow> window(Season season, int year) {

@@ -49,7 +49,7 @@ class SeasonAlmanacSourceTest {
     @Mock
     private LocationSeasonRepository links;
 
-    private final Clock clock = Clock.fixed(Instant.parse("2026-08-20T12:00:00Z"), ZoneOffset.UTC);
+    private Clock clock = Clock.fixed(Instant.parse("2026-08-20T12:00:00Z"), ZoneOffset.UTC);
     private final List<SeasonEntity> rows = new ArrayList<>();
     private final List<Long> withPlaces = new ArrayList<>();
     private SeasonCalendar calendar;
@@ -113,10 +113,28 @@ class SeasonAlmanacSourceTest {
 
         assertThat(year).extracting(AlmanacEvent::startDate, AlmanacEvent::detail).containsExactly(
                 org.assertj.core.groups.Tuple.tuple(LocalDate.of(2026, 8, 18),
-                        SeasonRules.beganOn(LocalDate.of(2026, 8, 18))
+                        SeasonRules.beganOn(LocalDate.of(2026, 8, 18), TODAY)
                                 + ". Usually at its best from mid-September to late September."),
                 org.assertj.core.groups.Tuple.tuple(LocalDate.of(2027, 9, 10),
                         "Usually at its best from mid-September to late September."));
+        assertThat(year).extracting(event -> event.meta().get("reported")).containsExactly("true", null);
+    }
+
+    @Test
+    @DisplayName("out in late December is one row across New Year, the only one carrying the report")
+    void reportedBeforeNewYear() {
+        clock = Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), ZoneOffset.UTC);
+        row(1, "new-year", "New Year", "01-20", "02-28").setOutOn(LocalDate.of(2026, 12, 28));
+
+        List<AlmanacEvent> rows = source().events(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 3, 1));
+
+        assertThat(rows).singleElement()
+                .satisfies(event -> {
+                    assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, 12, 28));
+                    assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, 2, 28));
+                    assertThat(event.detail()).startsWith("Began on 28 December. Usually at its best");
+                    assertThat(event.meta()).containsEntry("reported", "true");
+                });
     }
 
     @Test

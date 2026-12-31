@@ -20,7 +20,11 @@ class SeasonRulesTest {
     private static final MonthDay END = MonthDay.of(9, 15);
 
     private static SeasonWindow dates(String from, String to) {
-        return new SeasonWindow(LocalDate.parse(from), LocalDate.parse(to));
+        return new SeasonWindow(LocalDate.parse(from), LocalDate.parse(to), false);
+    }
+
+    private static SeasonWindow out(String from, String to) {
+        return new SeasonWindow(LocalDate.parse(from), LocalDate.parse(to), true);
     }
 
     @ParameterizedTest
@@ -66,7 +70,7 @@ class SeasonRulesTest {
     @DisplayName("a report moves this year's start and end; over is the first day it is off")
     void reportApplies() {
         assertThat(SeasonRules.window(START, END, LocalDate.of(2026, 8, 4), LocalDate.of(2026, 9, 1), 2026))
-                .contains(dates("2026-08-04", "2026-08-31"));
+                .contains(out("2026-08-04", "2026-08-31"));
     }
 
     @Test
@@ -80,14 +84,14 @@ class SeasonRulesTest {
     @DisplayName("out after the usual end keeps the usual length from that day")
     void veryLateReport() {
         assertThat(SeasonRules.window(START, END, LocalDate.of(2026, 9, 20), null, 2026))
-                .contains(dates("2026-09-20", "2026-10-26"));
+                .contains(out("2026-09-20", "2026-10-26"));
     }
 
     @Test
     @DisplayName("a very late report never crosses New Year")
     void lateReportStopsAtYearEnd() {
         assertThat(SeasonRules.window(MonthDay.of(12, 1), MonthDay.of(12, 20), LocalDate.of(2026, 12, 25), null,
-                2026)).contains(dates("2026-12-25", "2026-12-31"));
+                2026)).contains(out("2026-12-25", "2026-12-31"));
     }
 
     @Test
@@ -108,6 +112,43 @@ class SeasonRulesTest {
     @Test
     @DisplayName("the report is worded with the day and month")
     void reportedWording() {
-        assertThat(SeasonRules.beganOn(LocalDate.of(2026, 8, 4))).isEqualTo("Began on 4 August this year");
+        LocalDate outOn = LocalDate.of(2026, 8, 4);
+        assertThat(SeasonRules.beganOn(outOn, LocalDate.of(2026, 12, 31))).isEqualTo("Began on 4 August this year");
+        assertThat(SeasonRules.beganOn(outOn, LocalDate.of(2027, 1, 1))).isEqualTo("Began on 4 August");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "01-20,2026-12-28,2027",
+        "08-10,2026-08-04,2026",
+        "12-20,2027-01-03,2026",
+        "02-29,2027-12-30,2028",
+        "02-29,2028-02-29,2028",
+    })
+    @DisplayName("a report belongs to the year whose usual day is closest")
+    void reportYear(String usual, LocalDate reported, int year) {
+        assertThat(SeasonRules.reportYear(SeasonRules.parseDay(usual).orElseThrow(), reported)).isEqualTo(year);
+    }
+
+    @Test
+    @DisplayName("out in late December opens the January season, in one window across New Year")
+    void earlyReportBeforeNewYear() {
+        MonthDay start = MonthDay.of(1, 20);
+        MonthDay end = MonthDay.of(2, 28);
+        LocalDate outOn = LocalDate.of(2026, 12, 28);
+
+        assertThat(SeasonRules.window(start, end, outOn, null, 2027)).contains(out("2026-12-28", "2027-02-28"));
+        assertThat(SeasonRules.window(start, end, outOn, null, 2026)).contains(dates("2026-01-20", "2026-02-28"));
+    }
+
+    @Test
+    @DisplayName("over in early January ends December's season and leaves next December alone")
+    void lateOverAfterNewYear() {
+        MonthDay start = MonthDay.of(12, 20);
+        MonthDay end = MonthDay.of(12, 31);
+        LocalDate overOn = LocalDate.of(2027, 1, 5);
+
+        assertThat(SeasonRules.window(start, end, null, overOn, 2026)).contains(dates("2026-12-20", "2027-01-04"));
+        assertThat(SeasonRules.window(start, end, null, overOn, 2027)).contains(dates("2027-12-20", "2027-12-31"));
     }
 }

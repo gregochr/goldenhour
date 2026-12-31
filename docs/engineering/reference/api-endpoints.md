@@ -468,8 +468,8 @@ for the Claude rating and stays scored-only by design (cloud inversion's did exi
 **Season entries** (`place-highlights-plan.md` S4): one per served season window that overlaps the range, from
 `SeasonCalendar` alone, so a season added in Operations needs no code. `type: "season"`, `family: "season"`,
 `kind: "ALMANAC"`, the true `startDate`/`endDate` (never clipped), `id: "season:<code>:<start>:<end>"`,
-`meta: {icon, season}`, `detail` and `prose` the same words (the usual dates always, led by `SeasonDto.reported` as served for this year), `action: null`, `bits` 6.9 (below the announce edge),
-no facts. Not watchable and left out of Ask's list. A cached feed built from a different served season list is rebuilt
+`meta: {icon, season}`, `detail` and `prose` the same words (the usual dates always, led by `SeasonDto.reported` on the window the report opened, marked `meta.reported: "true"`), `action: null`, `bits` 6.9 (below the announce edge),
+no facts. The client says "now" on a season under way only when `meta.reported` is set. Not watchable and left out of Ask's list. A cached feed built from a different served season list is rebuilt
 on the next read (`AlmanacSource.revision()`), which covers admin writes once they commit, a place switched on or off,
 an auto-disable and, within the calendar's 60 s, rows added by SQL.
 

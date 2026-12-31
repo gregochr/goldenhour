@@ -134,6 +134,17 @@ class SeasonServiceTest {
     }
 
     @Test
+    @DisplayName("last winter's over, early in the year, does not refuse this winter's out")
+    void overOfAnotherSeasonAccepted() {
+        SeasonRequest request = new SeasonRequest("Bloom", "flower", "12-20", "12-31", LocalDate.of(2026, 12, 20),
+                LocalDate.of(2026, 1, 5), null);
+        when(seasons.save(argThat(s -> s != null && "12-20".equals(s.getStartDay()))))
+                .thenAnswer(i -> i.getArgument(0));
+
+        assertThat(savedBy(() -> service.create(request)).getOverOn()).isEqualTo(LocalDate.of(2026, 1, 5));
+    }
+
+    @Test
     @DisplayName("a name already used is refused")
     void duplicateName() {
         when(seasons.existsByLabelIgnoreCase("Example Bloom")).thenReturn(true);
