@@ -198,33 +198,20 @@ class HotTopicJsonTest {
     @Test
     @DisplayName("expandedDetail round-trips through JSON")
     void expandedDetail_roundTrips() throws Exception {
-        var metrics = new ExpandedHotTopicDetail.BluebellMetrics(4, "Good", 3);
-        var locMetrics = new ExpandedHotTopicDetail.BluebellLocationMetrics(
-                4, "WOODLAND", "Misty and still");
         var locEntry = new ExpandedHotTopicDetail.LocationEntry(
-                "Rannerdale Knotts", "Woodland", "Best", locMetrics, null);
-        var regionGroup = new ExpandedHotTopicDetail.RegionGroup(
-                "Lake District", "Misty dawn light", null, null, List.of(locEntry));
-        var detail = new ExpandedHotTopicDetail(List.of(regionGroup), metrics, null);
+                "Saltwick Bay", "Coastal", new ExpandedHotTopicDetail.TideLocationMetrics("HIGH"));
+        var regionGroup = new ExpandedHotTopicDetail.RegionGroup("Yorkshire", null, List.of(locEntry));
+        var detail = new ExpandedHotTopicDetail(List.of(regionGroup),
+                new ExpandedHotTopicDetail.TideMetrics("King tide", "Full Moon", 3, 2));
 
         HotTopic original = new HotTopic(
-                "BLUEBELL", "Bluebell conditions", "Good today",
-                LocalDate.of(2026, 4, 25), 1, "BLUEBELL",
-                List.of("Lake District"), "desc", detail);
+                "KING_TIDE", "King tide", "Big water today",
+                LocalDate.of(2026, 4, 25), 1, "KING_TIDE",
+                List.of("Yorkshire"), "desc", detail);
 
         HotTopic restored = mapper.readValue(mapper.writeValueAsString(original), HotTopic.class);
 
-        assertThat(restored.expandedDetail()).isNotNull();
-        assertThat(restored.expandedDetail().regionGroups()).hasSize(1);
-        assertThat(restored.expandedDetail().regionGroups().get(0).regionName())
-                .isEqualTo("Lake District");
-        assertThat(restored.expandedDetail().regionGroups().get(0).glossHeadline())
-                .isEqualTo("Misty dawn light");
-        assertThat(restored.expandedDetail().regionGroups().get(0).locations()).hasSize(1);
-        assertThat(restored.expandedDetail().regionGroups().get(0).locations().get(0)
-                .bluebellLocationMetrics().score()).isEqualTo(4);
-        assertThat(restored.expandedDetail().bluebellMetrics().bestScore()).isEqualTo(4);
-        assertThat(restored.expandedDetail().bluebellMetrics().qualityLabel()).isEqualTo("Good");
+        assertThat(restored.expandedDetail()).isEqualTo(detail);
     }
 
     @Test
@@ -530,7 +517,6 @@ class HotTopicJsonTest {
         assertThat(base.withLocations(List.of("A")).glance()).isSameAs(glance);
         assertThat(base.withNlcWindows(null, null).glance()).isSameAs(glance);
         assertThat(base.withScience(null, null).glance()).isSameAs(glance);
-        assertThat(base.withExpandedDetail(null).glance()).isSameAs(glance);
         assertThat(base.withTideRun(null).glance()).isSameAs(glance);
         assertThat(base.withSurgeRun(null).glance()).isSameAs(glance);
         assertThat(base.withRarity("r").glance()).isSameAs(glance);

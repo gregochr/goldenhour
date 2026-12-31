@@ -14,7 +14,6 @@ import com.gregochr.goldenhour.model.Confidence;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.BluebellLocationMetrics;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.LocationEntry;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.RegionGroup;
 import com.gregochr.goldenhour.model.HotTopic;
@@ -175,43 +174,18 @@ class LitePickShaperBranchTest {
     }
 
     @Test
-    @DisplayName("a non-bluebell topic with null region groups, null metrics and entries is shaped without error")
-    void hotTopics_nullPartsTolerated() {
+    @DisplayName("a tide topic is left exactly as served, expanded detail and all, even for a reader with no picks")
+    void hotTopics_tideDetailUntouched() {
         ExpandedHotTopicDetail detail = new ExpandedHotTopicDetail(List.of(
-                new RegionGroup("Empty", null, null, null, null)), null, null);
-        HotTopic topic = new HotTopic("TIDE", "Tide", "detail", DAY, 1, "TIDE", List.of(), "d", detail);
-        ExpandedHotTopicDetail noGroups = new ExpandedHotTopicDetail(null, null, null);
-        HotTopic noGroupsTopic = new HotTopic("TIDE", "Tide", "detail", DAY, 1, "TIDE", List.of(), "d", noGroups);
+                new RegionGroup("Coast", null, List.of(new LocationEntry(UNPICKED, "Coastal",
+                        new ExpandedHotTopicDetail.TideLocationMetrics("HIGH"))))),
+                new ExpandedHotTopicDetail.TideMetrics("King tide", "Full Moon", 3, 2));
+        HotTopic topic = new HotTopic("KING_TIDE", "King tide", "detail", DAY, 1, "KING_TIDE", List.of(), "d",
+                detail);
 
-        List<HotTopic> shaped = shaper.shapeBriefing(briefing(List.of(topic, noGroupsTopic)), scopeOfPicked())
-                .hotTopics();
+        HotTopic shaped = shaper.shapeBriefing(briefing(List.of(topic)), PickScope.nothing()).hotTopics().get(0);
 
-        assertThat(shaped.get(0).expandedDetail().regionGroups()).hasSize(1);
-        assertThat(shaped.get(0).expandedDetail().regionGroups().get(0).locations()).isNull();
-        assertThat(shaped.get(0).expandedDetail().bluebellMetrics()).isNull();
-        assertThat(shaped.get(1).expandedDetail().regionGroups()).isNull();
-    }
-
-    @Test
-    @DisplayName("a non-bluebell topic gates only unpicked entries that carry bluebell metrics")
-    void hotTopics_nonBluebellEntries() {
-        LocationEntry plain = new LocationEntry(UNPICKED, "Beach", "Best", null, null);
-        LocationEntry unpickedRated = new LocationEntry("Seahouses", "Woodland", "Best",
-                new BluebellLocationMetrics(4, "WOODLAND", "good"), null);
-        LocationEntry pickedRated = new LocationEntry(PICKED, "Woodland", null,
-                new BluebellLocationMetrics(5, "WOODLAND", "great"), null);
-        ExpandedHotTopicDetail detail = new ExpandedHotTopicDetail(List.of(
-                new RegionGroup("Mixed", null, null, null, List.of(plain, unpickedRated, pickedRated))), null, null);
-        HotTopic topic = new HotTopic("TIDE", "Tide", "detail", DAY, 1, "TIDE", List.of(), "d", detail);
-
-        List<LocationEntry> entries = shaper.shapeBriefing(briefing(List.of(topic)), scopeOfPicked())
-                .hotTopics().get(0).expandedDetail().regionGroups().get(0).locations();
-
-        assertThat(entries).extracting(LocationEntry::locationName).containsExactly(UNPICKED, PICKED, "Seahouses");
-        assertThat(entries.get(0).bluebellLocationMetrics()).isNull();
-        assertThat(entries.get(1).bluebellLocationMetrics().score()).isEqualTo(5);
-        assertThat(entries.get(2).bluebellLocationMetrics()).isNull();
-        assertThat(entries).extracting(LocationEntry::badge).containsOnlyNulls();
+        assertThat(shaped).isSameAs(topic);
     }
 
     @Test
