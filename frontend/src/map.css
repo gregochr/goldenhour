@@ -6163,3 +6163,31 @@
   transform: rotate(180deg);
 }
 
+
+/* The Sun / Night switch and the Night notes (night-nav-plan.md, slice B0: plain until B2/B3). Inside the
+   top-left group, which lets presses through, so the controls opt back in. */
+.wf-night-chrome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+}
+.wf-night-chrome > * {
+  pointer-events: auto;
+}
+.wf-night-note {
+  margin: 0;
+  max-width: 320px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--fs-row);
+}
+.wf-night-link {
+  text-decoration: underline;
+  font: inherit;
+  color: inherit;
+}

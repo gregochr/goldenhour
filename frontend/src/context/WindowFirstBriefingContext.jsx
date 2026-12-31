@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useMemo } from 'react';
+import { useBriefingNights, NIGHTS_LOADING } from '../hooks/useNights.js';
 import PropTypes from 'prop-types';
 import useBriefingFeeds, { EMPTY_ARRAY } from '../hooks/useBriefingFeeds.js';
 import useHomeReach, { EMPTY_REACH } from '../hooks/useHomeReach.js';
@@ -56,6 +57,7 @@ const WindowFirstBriefingContext = createContext({
   driveLocked: false,
   comingUpLastSeenDate: undefined,
   setComingUpLastSeenAt: () => {},
+  nights: NIGHTS_LOADING,
 });
 
 /**
@@ -218,6 +220,9 @@ export function WindowFirstBriefingProvider({
     heatSpots, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
   } = useHeatJoin(locations, scoreRows, upcomingEvents, allowedIdSet, scoresLoaded);
 
+  // The served nights, shared with This week and the map. Last, so it is the last request on a mount.
+  const nights = useBriefingNights(origin, briefing);
+
   const value = useMemo(
     () => ({
       briefing, loading, heatStripCards, windowCards, paneItems, upcomingEvents,
@@ -230,7 +235,7 @@ export function WindowFirstBriefingProvider({
       // wants the home one: the planning area and the beyond line are statements about HOME, and
       // framing them from an away base would make "beyond 3h from home" a claim about Keswick.
       origin, setOrigin, regions, effectiveReachById, reachMeasured,
-      comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds, baseLight, awayLight,
+      comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds, baseLight, awayLight, nights,
     }),
     [briefing, loading, heatStripCards, windowCards, paneItems, upcomingEvents,
       travelDayDates, evaluationScores, scoresLoaded, scoreRows,
@@ -238,7 +243,7 @@ export function WindowFirstBriefingProvider({
       reachById, reachSettled, scoresSettled, todayStr, tomorrowStr, reachLens, reachVerdicts,
       ratingLens, homePlace, isPro, tideLocked, scoresLocked, picksLocked, driveLocked,
       origin, setOrigin, regions, effectiveReachById, reachMeasured,
-      comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds, baseLight, awayLight],
+      comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds, baseLight, awayLight, nights],
   );
 
   return (

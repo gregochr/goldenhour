@@ -142,7 +142,7 @@ function closeAfterOriginPress(onOpenChange) {
  */
 export default function MapTopLeftChrome({
   chromeTlRef, toolbar = null, topicSky = NO_SKY_CHIPS, windowSlot, windowControl, olderDay, bestBet, pulldown, warnings,
-  lens, find,
+  lens, find, nightChrome = null,
 }) {
   const { eventKey, ...warningProps } = warnings;
   const { stripRef, ...lensProps } = lens ?? {};
@@ -159,6 +159,8 @@ export default function MapTopLeftChrome({
     <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl">
       {/* The desktop/tablet toolbar (Fell F5f, D7) is the group's first row; the phone passes none. */}
       {toolbar}
+      {/* The Sun / Night switch and the Night notes (night-nav-plan.md B0). */}
+      {nightChrome}
       {/* The whole-sky topics that are on (Aurora ...): one line each, under the toolbar row, never a centred float. */}
       <MapTopicSkyLines chips={topicSky} />
       <WindowControlHost
@@ -188,6 +190,7 @@ export default function MapTopLeftChrome({
 MapTopLeftChrome.propTypes = {
   chromeTlRef: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
   toolbar: PropTypes.node,
+  nightChrome: PropTypes.node,
   topicSky: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string })),
   windowSlot: PropTypes.any,
   windowControl: PropTypes.shape({ pillOverride: PropTypes.shape({ expanded: PropTypes.bool }) }).isRequired,

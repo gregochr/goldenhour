@@ -7,6 +7,7 @@ import { EMPTY_POINTS } from '../utils/mapViewModel.js';
 import { buildEvVerdicts, regionNamesOf } from '../utils/mapVerdict.js';
 import { scopePoolWithinReach } from '../utils/mapReach.js';
 import { buildMapEvents } from '../utils/mapEvents.js';
+import { mergeSequences } from '../utils/mapSequences.js';
 import { withScopedSolarTimes, withSelectedPlaceTimes } from '../utils/mapScopedTime.js';
 import { buildThinCounts } from '../utils/mapThinSample.js';
 import { LAND_CLIP_MAX_ZOOM } from '../utils/heatHandover.js';
@@ -91,12 +92,8 @@ export function useMapScopePool({
  * @returns {object} {@code servedMapEvents} and {@code noForecastAtAll}
  */
 export function useMapEventRows({
-  night, liveNight, onScreen, astroConditionsByDate, heat, forecastDates, pastSolarWindows, mapTodayStr, role,
-  bigSeas, clockTicks, locations,
+  nightRowList, heat, forecastDates, pastSolarWindows, mapTodayStr, bigSeas, clockTicks, locations,
 }) {
-  const { auroraNight, astroAvailableDates } = night;
-  const { auroraNightRows } = liveNight;
-  const { nightOnScreen, eventAuroraDates } = onScreen;
   const { hwExpiryTick, pastTick } = clockTicks;
   // Whether NO location holds any forecast row at all — the aurora-only tab's state (`App` offers the
   // pane then on a real alert alone). A hides-only forecast has hourly rows, so it is NOT this state.
@@ -104,25 +101,13 @@ export function useMapEventRows({
     () => locations.every((loc) => !(loc.forecastsByDate?.size > 0)),
     [locations],
   );
-  const servedMapEvents = useMemo(() => buildMapEvents({
+  const solarRows = useMemo(() => buildMapEvents({
     solarWindows: heat?.windows || [],
     tideByWindow: heat?.tideByWindow,
     isEventTimePast,
     forecastDates,
     pastSolarWindows,
     todayStr: mapTodayStr,
-    // D-14 (`utils/mapEvents.js`'s module doc): only nights not yet over become rows. The night in
-    // progress is `auroraNight`, the SAME value `App` hands `resolveMapDate`, so the two agree on
-    // which nights are over; and the night on screen keeps its row once it ends, so the pill never
-    // reads "No forecast" over stars this map is still painting for it. That exception is a row
-    // `App` would refuse, which is why `selectEvRow` forwards only `isForwardableRow` rows.
-    currentNightDate: auroraNight,
-    nightOnScreen,
-    astroAvailableDates,
-    astroConditionsByDate,
-    auroraAvailableDates: eventAuroraDates,
-    auroraResultsByDate: auroraNightRows,
-    isLite: role === 'LITE_USER',
     formatTimeUk: formatEventTimeUk,
     bigSeas,
   // `hwExpiryTick` and `pastTick` are the clock (see above); neither is read inside the body, which is the
@@ -130,16 +115,12 @@ export function useMapEventRows({
   // reports the pair); the rule reports a missing dependency there too, so keep this list matched to the body.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [heat?.windows, heat?.tideByWindow, forecastDates, pastSolarWindows, mapTodayStr,
-    auroraNight, nightOnScreen, astroAvailableDates, astroConditionsByDate, eventAuroraDates,
-    auroraNightRows, role, bigSeas, hwExpiryTick, pastTick]);
+    bigSeas, hwExpiryTick, pastTick]);
+  // Both sequences as the one chronological list everything but the window control reads.
+  const servedMapEvents = useMemo(() => mergeSequences(solarRows, nightRowList), [solarRows, nightRowList]);
   return { servedMapEvents, noForecastAtAll };
 }
 
-/**
- * The rows with their clock times scoped to the reader's base, then to the selected place.
- *
- * @returns {object} {@code mapEvents}
- */
 export function useScopedMapEvents({
   eventRows, scopePool, locations, baseLight, selectedLoc, slotIndex, scoreIndex,
 }) {

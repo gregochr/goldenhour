@@ -233,6 +233,15 @@ export const mapViewPropTypes = {
    * (big-seas plan F1). Read by {@code BigSeasLine} and the week menu's big-seas wave via {@code buildMapEvents}.
    */
   bigSeas: PropTypes.arrayOf(PropTypes.object),
+  /** The served nights ({@code useNights}): the Night sequence. Loading until something answers. */
+  nights: PropTypes.shape({
+    status: PropTypes.oneOf(['loading', 'ready', 'failed']),
+    data: PropTypes.shape({ nights: PropTypes.arrayOf(PropTypes.object), currentNightEndsAt: PropTypes.string }),
+    stamp: PropTypes.string,
+    retry: PropTypes.func,
+  }),
+  /** The reader's night interests (Contract 3); null reads as events on, dark sky off. */
+  interests: PropTypes.shape({ nightSkyEvents: PropTypes.bool, darkSkyNights: PropTypes.bool }),
   /**
    * The served {@code briefing.hotTopics}: what the topic chips and rings are made of
    * (hot-topics-by-day-plan M1). Absent when none is served.
@@ -279,7 +288,9 @@ export const mapViewPropTypes = {
     // (The payload: source, eventType, date, region, minRating, limitMinutes, locationName, night,
     // focusNames, focusPoints, filterAction, darkSky, title, caption, nonce.)
     /** A night to select ({kind, date}); applied once its row exists. */
-    night: PropTypes.shape({ kind: PropTypes.oneOf(['aurora', 'astro']), date: PropTypes.string }),
+    night: PropTypes.shape({
+      date: PropTypes.string, layer: PropTypes.string, kind: PropTypes.oneOf(['aurora', 'astro']),
+    }),
     /** A temporary, named spot-set lens (the breadcrumb says so; `clear` removes it). */
     focusNames: PropTypes.arrayOf(PropTypes.string),
     /** A warning's places picked out on arrival (the warning lens, weather-warnings-plan.md section 16.6): ABSENT unless a warning door sent it. */

@@ -5,21 +5,19 @@ import {
   useNightAnswers, useNightPreviewRuns, useNightScores, ALERT_WORTHY_LEVELS,
 } from './useNightAnswers.js';
 import { isLiteAlertShown } from '../utils/auroraLiteAlert.js';
-import { isNightOver, resolveAuroraNight } from '../utils/mapDates.js';
+import { resolveRunningNight } from '../utils/mapDates.js';
 import { auroraTabOffered } from '../utils/auroraTab.js';
-import { nightPreviewDates } from '../utils/mapEvents.js';
 import { viewlineDrawable } from '../utils/viewlineDrawable.js';
 
 /**
- * The map view's aurora and night state (`docs/engineering/mapview-split-plan.md` M8). Four hooks because MapView
- * reads them at four places, and the place decides when their effects run: {@link useMapNight} (the alert, the
+ * The map view's aurora and night state (`docs/engineering/mapview-split-plan.md` M8). Three hooks because MapView
+ * reads them at three places, and the place decides when their effects run: {@link useMapNight} (the alert, the
  * viewline and the night answers), {@link useMapNightPreview} (the window list's preview nights and the rows drawn
- * for the night on screen), {@link useMapLiveNight} (the live night's row) and {@link useMapNightOnScreen} (what the
- * event list is told about the night). Each result named `night` is the {@link useMapNight} object, passed whole.
+ * for the night on screen) and {@link useMapLiveNight} (the live night's rows). Each result named `night` is the {@link useMapNight} object, passed whole.
  */
 
 /** The alert state, which night is live, and the viewline with its Lite upsell. */
-function useMapAurora({ role, eventType, nightDate }) {
+function useMapAurora({ role, eventType, nightDate, served }) {
   const { status: auroraStatus, liteAlert, loading: auroraStatusLoading } = useAuroraStatus();
   // The night aurora results are keyed to — from the backend, which owns the dusk/dawn rule.
   // Falls back to the local calendar date when status is absent (LITE, failed fetch, or a backend
@@ -27,11 +25,11 @@ function useMapAurora({ role, eventType, nightDate }) {
   // still holding has passed its night's end (`currentNightEndsAt`). So at that end the live
   // state below moves onto tonight's night, with whatever that held status says, as it does when a
   // fresh status lands at dawn.
-  const auroraNight = resolveAuroraNight(auroraStatus);
+  const auroraNight = resolveRunningNight(served, auroraStatus);
   // The aurora kind chip follows the alert level, for the alert's own night only. A LITE reader has no
   // `status`, only `liteAlert` (same `currentNightDate`/`currentNightEndsAt` fields).
   const auroraAlertSource = auroraStatus ?? liteAlert;
-  const auroraAlertNight = resolveAuroraNight(auroraAlertSource);
+  const auroraAlertNight = resolveRunningNight(served, auroraAlertSource);
   const auroraAlertLevel = auroraAlertSource?.level ?? null;
   /**
    * Whether the LIVE aurora state answers for the night on screen — the night in progress, and no
@@ -95,69 +93,30 @@ function useMapAurora({ role, eventType, nightDate }) {
 /**
  * The alert, the viewline and every night answer.
  *
- * @param {{role: string, eventType: string, nightDate: ?string}} args
+ * @param {{role: string, eventType: string, nightDate: ?string, served: ?object, revision: string}} args
  */
-export function useMapNight({ role, eventType, nightDate }) {
-  const aurora = useMapAurora({ role, eventType, nightDate });
-  const { auroraStatus, auroraStatusLoading } = aurora;
-  // The night answers (live aurora scores, the stored-aurora and astro answers and retry records, the
-  // available-dates lists, the Lite reader's served nights): `hooks/useNightAnswers.js`. The preview
-  // maps and the rows derived from them come from `useMapNightPreview`, which MapView calls where the
-  // dates they ask about are computed.
-  const answers = useNightAnswers({ role, eventType, nightDate, auroraStatus });
-  const { auroraAvailableDates, auroraDatesLoaded } = answers;
-  // Whether aurora mode can stand on the night on screen (ADMIN/PRO only). While the alert is active it can. Once
-  // it is not, it can only where that night has a stored result — the list names every night that held a real
-  // (non-simulated) stored result when this map asked, and is asked for once, when this map mounts (again only if
-  // the role changes), so it never learns of a night stored after it answered. ⚠️ A stored run on some OTHER night
-  // does not hold the mode: that night's row is not this one, and the map said "No forecast". While the status or
-  // the list has not answered, a row may be on its way, so the mode holds; a failed request answers as none.
-  const auroraAvailable = role !== 'LITE_USER'
-    && (auroraStatus?.active === true || Boolean(auroraStatusLoading) || !auroraDatesLoaded
-      || auroraAvailableDates.includes(nightDate));
-  return { ...aurora, ...answers, auroraAvailable };
+export function useMapNight({
+  role, eventType, nightDate, served, revision,
+}) {
+  const aurora = useMapAurora({ role, eventType, nightDate, served });
+  const { auroraStatus } = aurora;
+  // The night answers (live aurora scores, the stored-aurora and astro answers and retry records, the Lite reader's
+  // served nights): `hooks/useNightAnswers.js`. The preview maps and the rows derived from them come from
+  // `useMapNightPreview`, which MapView calls where the dates they ask about are computed.
+  const answers = useNightAnswers({ role, eventType, nightDate, auroraStatus, revision });
+  return { ...aurora, ...answers };
 }
 
 /**
- * The nights the window list previews, their served rows, and what the readers draw for the night on screen.
+ * The served nights' rows, what the window list previews and what the readers draw for the night on screen.
  *
- * @param {{night: object, eventType: string, nightDate: ?string, mapTodayStr: string, horizonDates: string[]}} args
+ * @param {{night: object, eventType: string, nightDate: ?string, astroPreviewDates: string[],
+ *   auroraPreviewDates: string[]}} args
  */
 export function useMapNightPreview({
-  night, eventType, nightDate, mapTodayStr, horizonDates,
+  night, eventType, nightDate, astroPreviewDates, auroraPreviewDates,
 }) {
-  const {
-    auroraNight, astroAvailableDates, auroraAvailableDates, storedAuroraAnswer, astroAnswer,
-  } = night;
-  /**
-   * The Map's horizon starts at today, so it cannot hold the two past-dated nights D-14 still
-   * offers as rows — the night in progress, and the night on screen once it has ended.
-   * `mapEvents.nightPreviewDates` adds them, by the list's own rule; its doc says why the rows need
-   * it.
-   *
-   * <p>⚠️ The on-screen night enters as a DERIVED key — its date only while it is over, else null —
-   * never as raw `nightDate`. The preview effects (in `useNightAnswers.js`) re-fetch their whole set whenever these memos
-   * return a new array, so a `nightDate` dependency would re-fan-out on every step between two nights
-   * that are not over. This one changes only when the ended night on screen does.
-   */
-  const endedNightOnScreen = isNightOver(nightDate, { todayStr: mapTodayStr, nightDate: auroraNight })
-    ? nightDate : null;
-  const endedAstroNight = eventType === 'ASTRO' ? endedNightOnScreen : null;
-  const endedAuroraNight = eventType === 'AURORA' ? endedNightOnScreen : null;
-  const boundedAstroAvailableDates = useMemo(() => nightPreviewDates('ASTRO', astroAvailableDates, {
-    horizonDates, todayStr: mapTodayStr, currentNightDate: auroraNight, endedNightOnScreen: endedAstroNight,
-  }), [astroAvailableDates, horizonDates, mapTodayStr, auroraNight, endedAstroNight]);
-  const boundedAuroraAvailableDates = useMemo(() => nightPreviewDates('AURORA', auroraAvailableDates, {
-    horizonDates, todayStr: mapTodayStr, currentNightDate: auroraNight, endedNightOnScreen: endedAuroraNight,
-  }), [auroraAvailableDates, horizonDates, mapTodayStr, auroraNight, endedAuroraNight]);
-  /**
-   * The nights the preview actually asks about - the bounded list. ONE value, read by the preview
-   * effects AND by MapView's `pendingNightRowIds`, so "which nights is the preview responsible for" is
-   * answered once.
-   */
-  const astroPreviewDates = boundedAstroAvailableDates;
-  const auroraPreviewDates = boundedAuroraAvailableDates;
-
+  const { storedAuroraAnswer, astroAnswer } = night;
   // The window control's multi-night preview (date → that night's served rows), and the rows each night
   // reader draws from it and from its own answer: `hooks/useNightAnswers.js`.
   const { astroConditionsByDate, auroraResultsByDate } = useNightPreviewRuns({
@@ -167,75 +126,28 @@ export function useMapNightPreview({
     eventType, nightDate, storedAuroraAnswer, astroAnswer, astroConditionsByDate, auroraResultsByDate,
   });
   return {
-    astroPreviewDates, auroraPreviewDates, astroConditionsByDate, auroraResultsByDate, storedAuroraResults,
-    astroScores,
+    astroConditionsByDate, auroraResultsByDate, storedAuroraResults, astroScores,
   };
 }
 
 /**
- * The stored nights' rows plus the live night's, and whether the live night is offered at all.
+ * The aurora rows each night reader draws: the preview's stored runs, plus the night in progress's own where a real
+ * alert stands and the preview holds none for it (a night whose scoring has not stored anything yet, so its field is
+ * the live scores).
  *
  * @param {{night: object, role: string, auroraResultsByDate: Map<string, object[]>}} args
+ * @returns {{realAlert: boolean, auroraNightRows: Map<string, object[]>}}
  */
 export function useMapLiveNight({ night, role, auroraResultsByDate }) {
-  const {
-    auroraStatus, auroraDatesLoaded, auroraAvailableDates, auroraNight, auroraScores, storedAuroraAnswer,
-  } = night;
-  // ⚠️ The LIVE night's row (overlay convergence C3). The window control's night rows come from STORED
-  // results only (D-14), so a real alert whose scoring run has not stored anything yet had a live field
-  // and no row to select it by — and on a map with no sunrise or sunset forecast, no row at all. A real
-  // MODERATE/STRONG alert (`auroraTabOffered`: PRO/ADMIN only, never a simulation, never past its night's
-  // end) therefore adds the night in progress when no stored result names it, its rows the live
-  // `auroraScores`, so `bestOfNight` states the same best the field paints. It waits for the stored-dates
-  // list to have ANSWERED (`auroraDatesLoaded`): that list starts empty, and offering the live row before
-  // it lands would flash a row for a night that then turns out to have a stored one. A night with stored
-  // results is left exactly as it was (the stored row wins and nothing here touches it), and with no live
-  // alert the inputs below are the original arrays, so a solar window's row is built from the same values
-  // it always was. ⚠️ A live night that later gains a stored run is not converted mid-session: the dates
-  // list is read once per role (accepted limit).
+  const { auroraStatus, auroraNight, auroraScores, storedAuroraAnswer } = night;
   const realAlert = auroraTabOffered(auroraStatus, role);
-  const liveNightOffered = realAlert && auroraDatesLoaded && !auroraAvailableDates.includes(auroraNight);
-  const liveNightRows = useMemo(() => (liveNightOffered
-    ? Object.values(auroraScores).map((score) => ({
-      locationName: score?.location?.name, stars: score?.stars, nightStart: null,
-    }))
-    : null), [liveNightOffered, auroraScores]);
-  // A night that HAS a stored run but sits outside the preview (a map with no solar dates has an empty
-  // horizon, so the preview asks about nothing) takes its row from the answer the selected-night fetch
-  // already holds, once that has landed, so its one row states the best the field paints rather than "—".
-  // Only on a real alert, only for the night in progress, only when the preview has not answered it.
-  const storedNightRows = useMemo(() => (realAlert
-    && auroraAvailableDates.includes(auroraNight) && !auroraResultsByDate.has(auroraNight)
-    && storedAuroraAnswer?.night === auroraNight
-    ? Object.values(storedAuroraAnswer.byName) : null),
-  [realAlert, auroraAvailableDates, auroraNight, auroraResultsByDate, storedAuroraAnswer]);
-  // The map the window control, the Regions jump list and the callout's every-window strip all read:
-  // the stored nights, plus the live (or the selected-night-answer) one. Otherwise the state's own Map.
-  // Memoised, so the callout and `buildNightRegionBest` are not handed a new identity each render.
   const auroraNightRows = useMemo(() => {
-    const extra = liveNightRows ?? storedNightRows;
-    return extra ? new Map([...auroraResultsByDate, [auroraNight, extra]]) : auroraResultsByDate;
-  }, [liveNightRows, storedNightRows, auroraResultsByDate, auroraNight]);
-  return { realAlert, liveNightOffered, auroraNightRows };
-}
-
-/**
- * The night on the map and the aurora nights the event list draws rows for.
- *
- * @param {{night: object, isAstroMode: boolean, isAuroraMode: boolean, eventType: string, nightDate: ?string,
- *   liveNightOffered: boolean}} args
- */
-export function useMapNightOnScreen({
-  night, isAstroMode, isAuroraMode, eventType, nightDate, liveNightOffered,
-}) {
-  const { auroraAvailableDates, auroraNight } = night;
-  const nightOnScreen = useMemo(
-    () => ((isAstroMode || isAuroraMode) ? { eventType, date: nightDate } : null),
-    [isAstroMode, isAuroraMode, eventType, nightDate],
-  );
-  const eventAuroraDates = useMemo(
-    () => (liveNightOffered ? [...auroraAvailableDates, auroraNight] : auroraAvailableDates),
-    [liveNightOffered, auroraAvailableDates, auroraNight],
-  );
-  return { nightOnScreen, eventAuroraDates };
+    if (!realAlert || auroraResultsByDate.has(auroraNight)) return auroraResultsByDate;
+    const stored = storedAuroraAnswer?.night === auroraNight ? Object.values(storedAuroraAnswer.byName) : [];
+    const extra = stored.length > 0 ? stored : Object.values(auroraScores).map((score) => ({
+      locationName: score?.location?.name, stars: score?.stars, nightStart: null,
+    }));
+    return extra.length > 0 ? new Map([...auroraResultsByDate, [auroraNight, extra]]) : auroraResultsByDate;
+  }, [realAlert, auroraNight, auroraScores, storedAuroraAnswer, auroraResultsByDate]);
+  return { realAlert, auroraNightRows };
 }

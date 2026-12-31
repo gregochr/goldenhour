@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-  getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates, getAuroraNights,
+  getAuroraLocations, getAuroraForecastResults, getAuroraNights,
 } from '../api/auroraApi.js';
-import { getAstroConditions, getAstroAvailableDates } from '../api/astroApi.js';
+import { getAstroConditions } from '../api/astroApi.js';
 import { useVisiblePoll } from './useVisiblePoll.js';
 
 /**
@@ -250,7 +250,7 @@ export function useLiveAuroraScores(auroraStatus) {
  *        `request` must be a stable (module-level) function
  * @returns {{answer: ?object, retry: ?object}} `answer` is `{night, byName}`, `retry` is `{night}`
  */
-export function useNightAnswer({ active, nightDate, request }) {
+export function useNightAnswer({ active, nightDate, request, revision = '' }) {
   // The last ANSWER that landed, tagged with the night it answers for — `{night, byName}`, or null
   // before any has. Set by a successful response and by nothing else.
   const [answer, setAnswer] = useState(null);
@@ -274,39 +274,9 @@ export function useNightAnswer({ active, nightDate, request }) {
       stop();
       setRetry(null);
     };
-  }, [active, nightDate, request]);
+    // `revision` is not read: a night whose served entry or briefing build moved is asked again.
+  }, [active, nightDate, request, revision]);
   return { answer, retry };
-}
-
-/**
- * The stored-aurora and astro available-dates lists.
- *
- * @param {string} role the reader's role
- * @returns {{auroraAvailableDates: string[], auroraDatesLoaded: boolean, astroAvailableDates: string[]}}
- */
-export function useAvailableNightDates(role) {
-  const [auroraAvailableDates, setAuroraAvailableDates] = useState([]); // ISO date strings
-  // Whether that list has been ASKED FOR AND ANSWERED (or failed) at least once. The list starts empty,
-  // so "the night is not in it" is only a fact once this is true; the live night's row reads it so it is
-  // never offered for a night that is about to turn out to have a stored run (C3).
-  const [auroraDatesLoaded, setAuroraDatesLoaded] = useState(false);
-  const [astroAvailableDates, setAstroAvailableDates] = useState([]); // ISO date strings
-  // Fetch available dates for stored aurora forecast results (ADMIN/PRO only).
-  // Determines whether the Aurora toggle should be shown when no live alert is active.
-  useEffect(() => {
-    if (role === 'LITE_USER') return;
-    getAuroraForecastAvailableDates()
-      .then((dates) => { setAuroraAvailableDates(dates); setAuroraDatesLoaded(true); })
-      .catch(() => { setAuroraDatesLoaded(true); });
-  }, [role]);
-
-  // Fetch available dates for astro conditions (available to everyone).
-  useEffect(() => {
-    getAstroAvailableDates()
-      .then(setAstroAvailableDates)
-      .catch(() => {});
-  }, []);
-  return { auroraAvailableDates, auroraDatesLoaded, astroAvailableDates };
 }
 
 /**
@@ -396,16 +366,14 @@ export function useNightPreviewRuns({ astroPreviewDates, auroraPreviewDates }) {
 
 /**
  * Every night answer the map view fetches, composed: live aurora scores, the stored-aurora and
- * astro answers for `nightDate` (each with its retry record), the available-dates lists and the Lite
- * reader's served nights. The preview runs are {@link useNightPreviewRuns}, called where their
+ * astro answers for `nightDate` (each with its retry record) and the Lite reader's served nights. The preview runs are {@link useNightPreviewRuns}, called where their
  * inputs are computed.
  *
- * @param {{role: string, eventType: string, nightDate: ?string, auroraStatus: ?object}} args
- * @returns {object} the answers, retry records, dates lists and served nights
+ * @param {{role: string, eventType: string, nightDate: ?string, auroraStatus: ?object, revision: string}} args
+ * @returns {object} the answers, retry records and served nights
  */
-export function useNightAnswers({ role, eventType, nightDate, auroraStatus }) {
+export function useNightAnswers({ role, eventType, nightDate, auroraStatus, revision }) {
   const auroraScores = useLiveAuroraScores(auroraStatus);
-  const { auroraAvailableDates, auroraDatesLoaded, astroAvailableDates } = useAvailableNightDates(role);
   const auroraNightsServed = useAuroraNightsServed(role);
   // Fetch stored aurora results when in Aurora mode and the selected NIGHT changes — `nightDate`,
   // not `date`: they diverge only when the window control's EV-ownership rule has kept a night
@@ -436,7 +404,7 @@ export function useNightAnswers({ role, eventType, nightDate, auroraStatus }) {
   // request reads "Loading…", which is true, until it fails in turn. Kept as the same `{night}`
   // while failures repeat, so a retry that fails again re-renders nothing.
   const { answer: storedAuroraAnswer, retry: storedAuroraRetry } = useNightAnswer({
-    active: eventType === 'AURORA', nightDate, request: requestStoredAurora,
+    active: eventType === 'AURORA', nightDate, request: requestStoredAurora, revision,
   });
   // Fetch astro condition scores when in Astro mode and the selected NIGHT changes — see the
   // stored-aurora fetch above for why this is `nightDate` rather than `date`.
@@ -453,11 +421,10 @@ export function useNightAnswers({ role, eventType, nightDate, auroraStatus }) {
   //     effect's cleanup, after which no response for that night is applied.
   // A failure writes nothing to the scores, only that it failed — for this visit — and is asked
   const { answer: astroAnswer, retry: astroRetry } = useNightAnswer({
-    active: eventType === 'ASTRO', nightDate, request: requestAstro,
+    active: eventType === 'ASTRO', nightDate, request: requestAstro, revision,
   });
   return {
-    auroraScores, storedAuroraAnswer, storedAuroraRetry, astroAnswer, astroRetry,
-    auroraAvailableDates, auroraDatesLoaded, astroAvailableDates, auroraNightsServed,
+    auroraScores, storedAuroraAnswer, storedAuroraRetry, astroAnswer, astroRetry, auroraNightsServed,
   };
 }
 

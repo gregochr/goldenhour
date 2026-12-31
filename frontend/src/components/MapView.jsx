@@ -6,8 +6,15 @@ import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useLayoutShift } from '../hooks/useLayoutShift.js';
 import { CardMemoryContext } from '../context/CardMemoryContext.js';
 import {
-  useMapNight, useMapNightPreview, useMapLiveNight, useMapNightOnScreen,
+  useMapNight, useMapNightPreview, useMapLiveNight,
 } from '../hooks/useMapNight.js';
+import {
+  useModeRows, useNightChoices, useNightNav, useNightSequence,
+} from '../hooks/useNightNav.js';
+import { isNightType, servedRunningNight } from '../utils/mapSequences.js';
+import { auroraTabOffered } from '../utils/auroraTab.js';
+import NightChrome from './map/NightChrome.jsx';
+import { formatEventTimeUk } from '../utils/conversions.js';
 import { auroraUpsellLabel } from './shared/ProUpsell.jsx';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { buildBriefingScoreIndex } from '../utils/briefingScoreIndex.js';
@@ -72,7 +79,7 @@ import {
 } from '../utils/mapAsk.js';
 import { useMapFind } from '../hooks/useMapFind.js';
 import {
-  useAuroraAutoJump, useLiveOnlyNight, useMapRowWriters, useMapWindowResets, useMapWindowState,
+  useLiveOnlyNight, useMapRowWriters, useMapWindowResets, useMapWindowState,
 } from '../hooks/useMapWindow.js';
 import { buildMapFrame } from '../utils/mapFrame.js';
 import { useMapFilters } from '../hooks/useMapFilters.js';
@@ -158,7 +165,7 @@ function MapView(props) {
     outcomeRatings, ratedCounts,
     planHandoff, findPick, findOpen, onOpenList, onOpenSettings,
     askPicks, askSelectedRank, onSelectAskPick, askWindow, askAnswerId, onAskContext, askOffered, askPhase,
-    resizeNonce, paneVisible, panelShown,
+    resizeNonce, paneVisible, panelShown, nights, interests,
   } = withDefaults(props, MAP_VIEW_DEFAULTS);
   const { role } = useAuth();
   const isMobile = useIsMobile();
@@ -177,12 +184,17 @@ function MapView(props) {
    */
   const mapTideIndex = tideLocked ? null : tideAlignmentIndex;
   // ── The reader's state ──
+  // The reader's Night choices (component state only, cleared when the map closes), and the night in progress as the
+  // served nights know it: `hooks/useNightNav.js`.
+  const nightChoices = useNightChoices();
+  const served = servedRunningNight(nights.data);
   // The window on screen, as state: `hooks/useMapWindow.js`.
   const {
-    userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
-    forwardedDateRef, auroraJumpSpentRef, nightDate,
+    userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, setLocalNightDate,
+    forwardedDateRef, nightDate,
   } = useMapWindowState({
     locations, date, dateChoice, isLite: role === 'LITE_USER', planHandoff, autoEventType,
+    served, nightsReady: nights.status === 'ready', emptyNight: nightChoices.emptySwitch,
   });
   // The map's one selected place, with what remembers how it was chosen (`hooks/useMapSelection.js`).
   const { selectedLocationName, setSelectedLocationName, placeOpenerRef, stepPlaceRef } = useMapSelectionState();
@@ -308,24 +320,26 @@ function MapView(props) {
   // The two render keys the clock bumps (`hooks/useMapClockTicks.js`); declared here because the event list
   // (`useMapEventRows`) reads them and both timers write them.
   const clockTicks = useMapClockTicks();
-  // The aurora alert, the viewline and the night answers: `hooks/useMapNight.js`.
-  const night = useMapNight({ role, eventType, nightDate });
-  const {
-    auroraNight, auroraAlertNight, auroraAlertLevel, liveAuroraOnScreen, auroraScores, storedAuroraAnswer,
-    storedAuroraRetry, astroAnswer, astroRetry, auroraAvailableDates, astroAvailableDates, auroraNightsServed,
-    auroraAvailable,
-  } = night;
-
   // ── What is served: dates, field, ratings, places ──
   // Dates and pastness, above the effects that read them.
   const {
-    mapTodayStr, horizonDates, solarRowExists, activeWindowPast,
+    mapTodayStr, solarRowExists, activeWindowPast,
   } = useMapDates({ heat, forecastDates, pastSolarWindows, eventType, date });
+  // The served nights as rows, and which nights the night reads ask about.
+  const sequence = useNightSequence({
+    nights, interests, choices: nightChoices, eventType, nightDate, mapTodayStr, forecastDates,
+  });
+  // The aurora alert, the viewline and the night answers: `hooks/useMapNight.js`.
+  const night = useMapNight({
+    role, eventType, nightDate, served, revision: sequence.revision,
+  });
+  const {
+    auroraNight, auroraAlertNight, auroraAlertLevel, liveAuroraOnScreen, auroraScores, storedAuroraAnswer,
+    storedAuroraRetry, astroAnswer, astroRetry, auroraNightsServed,
+  } = night;
 
   useMapWindowResets({
-    eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
-    locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
-    auroraAvailableDates, astroAvailableDates, pendingTopicAnnounceRef, auroraStatus: night.auroraStatus,
+    autoEventType, userHasOverriddenEvent, setEventType, setLocalNightDate,
   });
 
   // ── The ways in, and what follows them ──
@@ -358,11 +372,13 @@ function MapView(props) {
     isMobile, selectedLocationName, setOpenMapMenu, mapPaneRef,
   });
 
-  // The preview nights and the rows drawn for the night on screen (the horizon above bounds them).
+  // The nights' served rows, and the rows drawn for the night on screen (the served nights say which to ask about).
+  const { astroPreviewDates, auroraPreviewDates } = sequence;
   const {
-    astroPreviewDates, auroraPreviewDates, astroConditionsByDate, auroraResultsByDate, storedAuroraResults,
-    astroScores,
-  } = useMapNightPreview({ night, eventType, nightDate, mapTodayStr, horizonDates });
+    astroConditionsByDate, auroraResultsByDate, storedAuroraResults, astroScores,
+  } = useMapNightPreview({
+    night, eventType, nightDate, astroPreviewDates, auroraPreviewDates,
+  });
 
   // Index briefing scores once per map so the per-location lookup is O(1), instead of scanning the
   // whole Map for every location.
@@ -390,10 +406,6 @@ function MapView(props) {
     shaped, heat, picksView, jumpFitOverride, heatArea, heatFitNonce,
   });
   const { picksSegment, openingBounds } = frame;
-
-  useAuroraAutoJump({
-    isAuroraMode, localNightDate, auroraAvailableDates, auroraNight, date, onSelectDate, auroraJumpSpentRef,
-  });
 
   // What the map reads about each place in the window on screen.
   const ratings = useMapRatings({
@@ -424,7 +436,7 @@ function MapView(props) {
    * to carry `tideTier` at all — so this block (unchanged from its previous position further
    * down the render) has to exist before `labelSpots`'s own `useMemo` runs. Every input below
    * (`heat`, `forecastDates`, `mapTodayStr`, `auroraNight`, `eventType`/`nightDate`,
-   * `astroAvailableDates`/`astroConditionsByDate`, `auroraAvailableDates`/`auroraResultsByDate`,
+   * the served night rows,
    * `role`, `regionVerdictIndex`, `heatArea`, `locations`) is already in scope this early in the
    * render — none of it is itself derived from `labelSpots` or from anything declared between the
    * two positions. The block opens with the scope pool, which the rows' solar times read.
@@ -435,17 +447,14 @@ function MapView(props) {
   });
   const { verdictScopePool, regionsInScope, reachVerdictSource } = scopePool;
 
-  // The live night's row, for a real alert with nothing stored yet (`hooks/useMapNight.js`).
-  const liveNight = useMapLiveNight({ night, role, auroraResultsByDate });
-  const { realAlert, liveNightOffered, auroraNightRows } = liveNight;
+  // The aurora rows the night readers draw, with the live night's where nothing is stored yet.
+  const { auroraNightRows } = useMapLiveNight({ night, role, auroraResultsByDate });
+  const realAlert = auroraTabOffered(night.auroraStatus, role);
 
   usePastnessTimer({ clockTicks, tideByWindow: heat?.tideByWindow, pastSolarWindows, bigSeas });
-  const onScreen = useMapNightOnScreen({
-    night, isAstroMode, isAuroraMode, eventType, nightDate, liveNightOffered,
-  });
   const eventRows = useMapEventRows({
-    night, liveNight, onScreen, astroConditionsByDate, heat, forecastDates, pastSolarWindows, mapTodayStr,
-    role, bigSeas, clockTicks, locations,
+    nightRowList: sequence.allNightRows, heat, forecastDates, pastSolarWindows, mapTodayStr, bigSeas, clockTicks,
+    locations,
   });
   const { noForecastAtAll } = eventRows;
   /**
@@ -480,12 +489,23 @@ function MapView(props) {
   const {
     regionPicks, legendPicks, doorFacts, regionPickCounts,
   } = pickFacts;
+  // The window control, the arrows and the phone sheet move over the mode's own rows; everything else reads all.
+  const modeRows = useModeRows({
+    allRows: mapEvents, eventType, nightDate, sequence, emptySwitch: nightChoices.emptySwitch,
+  });
   const windowPosition = buildWindowPosition({
-    mapEvents, evVerdicts, thinCounts, eventType, nightDate, isMobile, selectedLoc, locations, slotIndex, scoreIndex,
+    mapEvents: modeRows, evVerdicts, thinCounts, eventType, nightDate, isMobile, selectedLoc, locations, slotIndex,
+    scoreIndex,
   });
   const {
-    nextTwo, activeEvIndex, betterNext, mapEventLabel, activeMapEvent, activeMapEventId,
+    nextTwo, activeEvIndex, mapEventLabel, activeMapEvent, activeMapEventId,
   } = windowPosition;
+  // "Is better" speaks only of the Sun sequence.
+  const betterNext = isNightType(eventType) ? null : windowPosition.betterNext;
+  /** The same window's place in the all-rows list, for what reads that list. */
+  const activeAllIndex = mapEvents.indexOf(activeMapEvent);
+  /** What rebuilds a night row under another layer (a door, Ask). */
+  const rowEnv = { todayStr: mapTodayStr, forecastDates, formatTimeUk: formatEventTimeUk };
   /**
    * Whether the open warning's panel is actually on screen: the id still matches a warning in force for the window
    * shown. A poll that withdraws it, or a window move, makes this false while the id lingers, so the Escape rung
@@ -545,7 +565,13 @@ function MapView(props) {
   const { followWindowRow, selectEvRow, applyEvRow } = useMapRowWriters({
     mapTodayStr, auroraNight, date, eventType, setEventType, setUserHasOverriddenEvent, setLocalNightDate,
     forwardedDateRef, appliedPlanNightNonceRef: appliedPlanNightNonce, planHandoff, spendTopicDoor, onSelectDate,
-    mapScreen, filters, setShowUnrated,
+    mapScreen, filters, setShowUnrated, onRowChosen: nightChoices.rememberRow,
+  });
+  // The Sun / Night state, behind one object (`hooks/useNightNav.js`).
+  const nightNav = useNightNav({
+    allRows: mapEvents, modeRows, activeRow: activeMapEvent, activeIndex: activeEvIndex, eventType, nightDate, date,
+    sequence, choices: nightChoices, interests, selectRow: selectEvRow, setEventType, setLocalNightDate,
+    setUserHasOverriddenEvent, onSelectDate, mapScreen, autoEventType, pendingTopicAnnounceRef,
   });
   /**
    * Ask's dock is beside this map and the map is on screen: a pick (its card in the dock, its numbered marker, the
@@ -567,7 +593,8 @@ function MapView(props) {
   // The warning lens's lifetime, entry, camera and actions (`hooks/useWarningLens.js`).
   const { pickOutWarning, toggleWarnLens, clearWarnLens } = useWarningLens({
     warnFilter, setWarnFilter, warnFocusRef, warnStripRef, lensWarning, warnCoverage, warnApplies, viewOpen, mapServed,
-    mapEvents, activeEvIndex, activeMapEvent, planHandoff, locations, visibleLocations, slotIndex, scoreIndex,
+    mapEvents, activeEvIndex: activeAllIndex, activeMapEvent, planHandoff, locations, visibleLocations, slotIndex,
+    scoreIndex,
     followWindowRow, setOpenWarningId, setTopicAnnounce, clearedForRowRef: clearedForRow,
     pendingTopicAnnounceRef, selectedLoc, panelRegion, jumpFitOverride, tideBoundsRef, mapPaneRef,
     isMobile, placeSheetHeight, mountDoorNonce, setFitBoundsTarget,
@@ -581,7 +608,7 @@ function MapView(props) {
   // Ask on the Map: what a question from here carries, and the newest choice (`hooks/useMapAsk.js`).
   const { askSuperseded, askRowFound, appliedAskNonceRef, lastAskNonceRef, tappedOverAskNonceRef } = useMapAsk({
     askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
-    selectedLocationName, locations, slotIndex,
+    selectedLocationName, locations, slotIndex, rowEnv,
   });
 
   /** The name a pick's (or a found place's) location is selected under: `utils/mapAsk.js`, over this render's list. */
@@ -594,7 +621,7 @@ function MapView(props) {
     followAskChoice({
       askWindow, paneVisible, askSuperseded, askRowFound, askMayOpenPlace, askPicks, askSelectedRank, askPlaceName,
       selectedLocationName, openMapMenu, mapEvents, followWindowRow, setSelectedLocationName, stepPlaceRef,
-      appliedAskNonceRef, tappedOverAskNonceRef,
+      appliedAskNonceRef, tappedOverAskNonceRef, rowEnv,
     });
     // The nonce IS the trigger (every other handoff effect here reasons the same way), the pane
     // being on screen is the other, and a night row's arrival the third; the rest are read at the
@@ -614,7 +641,15 @@ function MapView(props) {
   });
 
   // A door that names a night is followed once its row arrives.
-  useNightDoor({ planHandoff, mapEvents, followWindowRow, appliedPlanNightNonceRef: appliedPlanNightNonce });
+  useNightDoor({
+    planHandoff, mapEvents, followWindowRow, appliedPlanNightNonceRef: appliedPlanNightNonce, rowEnv,
+    nightsStatus: nights.status,
+    openNightUnloaded: (nightOn, layer) => {
+      setUserHasOverriddenEvent(true);
+      setEventType(layer);
+      setLocalNightDate(nightOn);
+    },
+  });
 
   // The older-day fetch: its start (‹, ← and the Load rows) and the landing when the day arrives.
   const { startOlderLoad, loadOlderFromPeek } = useOlderDayLanding({
@@ -630,7 +665,7 @@ function MapView(props) {
    * over the SAME `mapEvents`/`evVerdicts` the pill and the Windows section both already read, never
    * a second roster. Phone only; harmless to compute on desktop (it is simply never rendered there).
    */
-  const peekOtherWindow = otherWindow(mapEvents, activeEvIndex, evVerdicts);
+  const peekOtherWindow = otherWindow(modeRows, activeEvIndex, evVerdicts);
   const peekOtherWindowVerdict = peekOtherWindow ? (evVerdicts.get(peekOtherWindow.id) ?? null) : null;
 
   // ── The tide, the labels and the hot topics ──
@@ -705,7 +740,7 @@ function MapView(props) {
   });
   // The High-water row that goes while it is on screen, and the deadline that drops it (`hooks/useHighWaterExpiry.js`).
   useHighWaterExpiry({
-    onHighWaterRow, activeMapEvent, eventType, activeEvIndex, mapEvents, paneVisible, date, autoEventType,
+    onHighWaterRow, activeMapEvent, eventType, activeEvIndex: activeAllIndex, mapEvents, paneVisible, date, autoEventType,
     setEventType, setLocalNightDate, mapTodayStr, auroraNight, onSelectDate, clockTicks,
     forwardedDateRef, pendingTopicAnnounceRef,
   });
@@ -787,7 +822,7 @@ function MapView(props) {
 
   // The Tide strip's model and its two clock times: `utils/mapTideStripView.js`.
   const tideStrip = buildTideStripView({
-    activeMapEvent, labelSpots, tideViewBounds, mapEvents, activeEvIndex, mapTideIndex,
+    activeMapEvent, labelSpots, tideViewBounds, mapEvents, activeEvIndex: activeAllIndex, mapTideIndex,
   });
   /**
    * The window panel's rows and its note — the drilldown's first level (map-landing-plan.md §3 L5).
@@ -1000,7 +1035,7 @@ function MapView(props) {
     ratingWords, eventType,
   });
   const windowControlProps = buildWindowControlProps({
-    shaped, auroraAlertNight, auroraAlertLevel, mapEvents, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
+    shaped, auroraAlertNight, auroraAlertLevel, mapEvents: modeRows, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
     evVerdicts, heatArea, heat, activeMapEvent, openDrilldown, winPillRef, stepControlRef, startOlderLoad,
     ratedCounts, mapTodayStr, thinCounts, betterNext, isMobile, auroraDoor, handlePeekPress, sheetSection,
   });
@@ -1058,7 +1093,7 @@ function MapView(props) {
     askRowOn, askSeenError, setAskSeenError, handleSelectAskPick, locations, askPlaceName, onOpenSettings,
     setSelectedLocationName, tidePeekShown, tidePulse, clearTidePulse, handleTideButtonFocus, handleTideButtonBlur,
     tideStrip, tideLocked, selectEvRow, mapTideMode, handleTideModePress, peekOtherWindow, peekOtherWindowVerdict,
-    shaped, night, nextTwo, noSolarEvent, mapEvents, evVerdicts, openDrilldown, onOpenList, selectedCard,
+    shaped, night, nextTwo, noSolarEvent, mapEvents: modeRows, evVerdicts, openDrilldown, onOpenList, selectedCard,
     mapListSpotCount, pressMapList, canLoadOlder, olderDayNames, loadOlderFromPeek, ratedCounts, auroraDoor,
     filterActiveCountWithDoor, field, unscoredLineShown, unscoredLineText, bigSeasShown, legendPicks, isAuroraMode,
     isAstroMode, ratingWords, eventType,
@@ -1210,6 +1245,7 @@ function MapView(props) {
         <MapTopLeftChrome
           {...topLeftProps}
           toolbar={isMobile ? null : <MapToolbar {...toolbarProps} />}
+          nightChrome={<NightChrome nightNav={nightNav} date={date} todayStr={mapTodayStr} />}
         />
 
       {/* The drilldown, at whichever of its two levels is in force (map-landing-plan.md §3 L5,
