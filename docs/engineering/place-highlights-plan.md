@@ -1,215 +1,150 @@
-# Highlights: what a place is known for, and when — build plan
+# Seasons and highlights: what a place offers, and when — build plan
 
-Owner request, 2026-12-31. Status: plan, reviewed (2026-12-31, one adversarial reviewer, twelve
-findings, all folded in), approved by the owner to build, all three
-phases (2026-12-31), with D9, D10 and the season control added that day. Every place and line below is invented.
+Owner request, 2026-12-31. Status: **second design, awaiting the owner's approval. Nothing is built.** The first design (in this file's
+history, #2851) was rejected the same day by three separate architecture reviews (§2). Every place and line below is invented.
 
-## 1. The question
+## 1. The requirement
 
-A place card says what the sky will do. It never says what a photographer would go there *for*: heather in late summer,
-mist below the crag, a wreck on the sand. A **highlight** is one short line that does, and the forecast can then say when
-one is worth acting on.
+> It should take minimal changes to add snowdrops. (Owner, 2026-12-31)
 
-Three things the reader gets, one PR each, in this order:
+More guidebooks will bring more seasons. So the acceptance test for this whole series is:
 
-1. **H1, on the card.** A place lists its highlights for the time of year.
-2. **H2, matched to hot topics.** When valley mist is likely at a place whose highlight says it suits mist, its card
-   says so.
-3. **H3, by season.** Further ahead gains a row for heather, daffodils, wildflowers and autumn colour, naming the places.
+| To do this | It takes |
+|---|---|
+| Add a season (snowdrops) | **One row, in Operations. No code, no migration, no release.** |
+| Say a place has it | One tick on the place's form |
+| Correct this year's dates | One control in Operations |
 
-## 2. Decisions
+## 2. What the reviews found
+
+- **Bluebells are the odd one out.** Working code in 64 backend main files, dates in
+  config, places by type **and** a `bluebell_exposure` column, a Claude lane of their own, an exception in `RatingCombiner`, a second averaging
+  path, a hand-written map chip. Operations cannot create a bluebell place. Copied for snowdrops, it is about 76 files.
+- **The first design repeated the fault.** Seasons were an enum with dates in config (5 to 8 files each), bluebells were found by type and the
+  rest by highlight, and "when is it out?" had four homes.
+- **The visitor pattern is sound, for stars.** A `Visitor`'s score is averaged into the rating. "Does snowdrops visit this place at this time of
+  year?" is a lookup of a place and a date, so it is one method over data, not a class per flower.
+
+## 3. Decisions
 
 | # | Decision |
 |---|---|
-| D1 | **Every role sees highlights** (owner, 2026-12-31). They are about the photograph, like a place's type. Writes are ADMIN. |
-| D2 | **⚠️ No real highlight text in this repository.** It is public. Lines live only in the database; tests, fixtures, pictures and docs use the invented ones in §3. |
-| D3 | **At most three per place**, in the admin's order. Plain text, 90 characters each. |
-| D4 | **Season is optional and in whole months** (`from_month`, `to_month`; both or neither; Nov to Feb wraps). No months means all year. |
-| D5 | **A highlight never touches a rating, a verdict, a pick, the map's filters or the rating prompt.** It answers "what is happening", not "where is worth going" (the two-question rule). So no Sky Eval is needed. |
-| D6 | **A match needs evidence at that place.** It fires only where a hot topic names this place, never by region or by season alone. |
-| D7 | **The calendar never raises a hot topic.** Heather would sit on every day of This week for a month. It belongs in Further ahead, beside the noctilucent season. |
-| D8 | **Only weather PhotoCast already detects can be matched**: mist, frost with mist, snow. Frost on its own, still water, moody skies, overcast and big seas stay as words (§7). |
-| D9 | **Not a location type and not a visitor** (owner debate, 2026-12-31). A visitor's score is averaged into the stars, so a heather score would lift dull evenings for five weeks and a mist score would drag down every clear sunrise. The test for a new visitor: *does it change how good the picture will be on that day, in a way the sky score misses?* A highlight describes the place, a hot topic says what is happening, a visitor gives stars. Mist is the one to reconsider, only if "How was it?" shows misty mornings underrated, and then only to raise a rating. |
-| D10 | **Nothing here sets `mist_prone`.** That flag feeds the rating and the triage exemption as well as the topic, so only the owner turns it on, place by place, and never because of a highlight. |
+| D1 | **A season is a row, not code.** No season's name appears in `src/main` (§8 enforces it). |
+| D2 | **One answer to "is it on?"**: `SeasonCalendar`. The card, Further ahead, the map chip and bluebell scoring all ask it. |
+| D3 | **Bluebells are the first row**, linked to places like any other. |
+| D4 | **Seasons and weather are two things.** A season is a calendar and a place. Mist, frost and snow need a forecast detector, so they are never season rows. |
+| D5 | **`mist_prone` stays as it is.** It is a physical input to the forecast and the rating. Nothing here sets it. |
+| D6 | **A season never touches a rating, verdict or pick, and never raises a hot topic by the calendar alone.** |
+| D7 | Every role sees seasons and highlights; writes are ADMIN. |
+| D8 | **⚠️ No real highlight text in this repository.** It is public. Season names and dates are general knowledge and may be seeded. |
 
-## 3. How one is written
+**When something new earns code**
+- **A row**, if it only says what, where and when.
+- **A detector**, if the weather decides whether it is happening, and only after its threshold is checked against real days.
+- **A visitor**, if it changes how good the picture is that day in a way the sky score misses, with "How was it?" evidence.
+- **A framework**, only when a second thing needs the same code.
 
-The user guide's voice (`website-editorial-guide.md`), as access notes §3. Invented examples:
-
-> Heather across the moor above Example Farm · *August to September*
-> Mist often fills the valley below Example Castle · *suits mist*
-> An old wreck on the sand at Example Bay, though it comes and goes
-
-- Facts in our own words, never an author's sentences. These are public, so the bar is higher than for access notes: put in
-  what the owner would choose anyway, not everything a book lists.
-- Name the subject. Never say where to stand or how to compose it.
-- Hedge what moves or changes. Leave out anything that is no longer there.
-- No safety, tide or crossing advice: it belongs in the access note.
-
-## 4. H1 — storage, Operations and the card
-
-**Migration** (next free number; V254 at the time of writing), additive:
+## 4. The model
 
 ```sql
-CREATE TABLE location_highlight (
-    id          BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    location_id BIGINT      NOT NULL REFERENCES locations (id) ON DELETE CASCADE,
-    position    SMALLINT    NOT NULL CHECK (position BETWEEN 0 AND 2),
-    text        VARCHAR(90) NOT NULL,
-    from_month  SMALLINT CHECK (from_month BETWEEN 1 AND 12),
-    to_month    SMALLINT CHECK (to_month BETWEEN 1 AND 12),
-    suits       VARCHAR(20),
-    season      VARCHAR(20),
-    UNIQUE (location_id, position),
-    CHECK ((from_month IS NULL) = (to_month IS NULL))
+CREATE TABLE season (
+    id         BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    code       VARCHAR(30) NOT NULL UNIQUE,   -- made from the name once, then fixed
+    label      VARCHAR(40) NOT NULL,          -- "Heather in bloom"
+    icon       VARCHAR(20) NOT NULL,          -- a key from the shipped set
+    start_day  CHAR(5)     NOT NULL,          -- MM-dd, usual dates
+    end_day    CHAR(5)     NOT NULL,
+    out_on     DATE,                          -- this year's report; ignored in any other year
+    over_on    DATE,
+    enabled    BOOLEAN     NOT NULL DEFAULT TRUE,
+    CHECK (start_day <= end_day)              -- no season crosses New Year until a real one does
 );
+CREATE TABLE location_season (
+    location_id BIGINT NOT NULL REFERENCES locations (id) ON DELETE CASCADE,
+    season_id   BIGINT NOT NULL REFERENCES season (id),
+    note        VARCHAR(90),                  -- optional: "Across the moor above Example Farm"
+    PRIMARY KEY (location_id, season_id)
+);
+ALTER TABLE locations ADD COLUMN known_for VARCHAR(200);  -- words only: "An old wreck on the sand"
 ```
 
-`suits` (`MIST`, `FROST`, `SNOW`) is read by H2 and `season` (`HEATHER`, `DAFFODILS`, `WILDFLOWERS`, `AUTUMN_COLOUR`) by H3. Both
-are in the first migration and form so the data is entered once. Each is one value or none, held as an enum name; a value the
-code does not know reads as none and never throws.
+**Links drive behaviour; words never do.** `known_for` is shown on the card and read by nothing else.
 
-**Backend: copy `location_parking_spot`'s pattern throughout** (`parking-spots-plan.md`, `ParkingSpotService`), without its coordinate
-and road checks. `LocationService` already bumps `ServedBriefingEpoch` after commit on every save, so nothing is added there.
-- Own entity with a plain `location_id`; no collection on `LocationEntity`.
-- One query for all rows, passed as a map to `LocationDtoMapper.toDtoList`. Never one per place.
-- `highlights` on the add and update requests: absent leaves them alone, `[]` removes them all. An unchanged list writes nothing;
-  a changed one is delete, flush, insert at 0..n-1.
-- Rejects (400, naming the row): more than three, blank text, text over 90, one month without the other, a month outside 1 to 12.
-- `LocationDto.highlights`, never null: `text`, `months` (the whole list, `[11, 12, 1, 2]`, so no reader handles a wrap), `when`
-  (server-worded: "August to September", "April", or null), `suits`, `season`. The same for everyone, so it rides the shared
-  `/api/locations` payload.
+- **`SeasonCalendar`**: `at(place, date)` and `window(season, year)`. It merges the usual dates with this year's report, in one place.
+- **Icons** are a small shipped set (flower, bell, sprig, leaf, berry). An unknown key draws the flower. Only new artwork needs a release.
+- **The client holds no season names.** It draws the served label, dates in words, and icon key.
 
-**Operations.** A **Highlights** group in the location form beside *Other places to park*: add, edit, remove, reorder; text with a
-count, two month lists ("All year" clears both), *Suits* and *Season* lists. A line under *Suits* says when a match is possible; the form changes nothing by itself:
-- *Mist*, no tide types, **Mist forms here** off: "Valley mist is only forecast here if Mist forms here is on. High places can still match a
-  cloud inversion."
-- *Mist*, with tide types: "Sea mist is forecast on the North Sea coast, for today and tomorrow's sunrise." ⚠️ **Never suggest the flag
-  on a coastal place**: `CoastalMistCalculator` skips `mist_prone` places, so turning it on turns sea mist off.
-- *Frost*, **Mist forms here** off: "Frost is only forecast here together with mist."
+## 5. Phases
 
-**The card.** A block, `components/map/place/PlaceHighlights.jsx`, headed "Highlights", in `Rest`, after "How it's changed" (and a
-Lite reader's Pro door) and before the light. It is in the full view only; the phone's first view does not grow.
-- Shows the highlights whose `months` include the window's month, plus all-year ones, in the admin's order; the line, then `when`
-  in the note style. Day mode uses today's UK date (`appNow()`).
-- Nothing in season: no block and no heading. Nothing on a past window.
-- Plain text. It is not pressable and must not look it.
-- `hooks/useForecasts.js` `buildLocations` copies a fixed list of fields: add `highlights`, or the card never sees them.
-- The month test is a new licensed client derivation (`architecture-decisions.md`): membership in a served list.
+One PR each, from the updated `main`.
 
-**Tests.** Testcontainers: checks, cascade, unique position, reorder. Service: each limit at and over, absent versus empty, unchanged
-writes nothing, no other save path writes the table. `@WebMvcTest`: PRO and LITE may not write. DTO: a wrapping season, one month,
-an unknown stored `suits`. Vitest: in season, out of season, wrap at December and January, all year, past window, a night, day mode,
-none; a test from the raw `/api/locations` answer through `buildLocations` to the card.
+**S0 — remove what nobody sees.** `BluebellGlossService` pays Claude for text that is replaced before it is served, and the front end never reads
+`expandedDetail`. Delete both, the `BLUEBELL_GLOSS` run type's use and its simulation copy. History rows and old migrations stay. ⚠️ Check
+that stored briefings and old run rows still read.
 
-**Guide.** One sentence on the place card, sent to the owner before it is written.
+**S1 — the season list, with bluebells moved onto it. No reader sees a change and no rating moves.**
+- Tables above, the bluebell row, and a link for every place typed `BLUEBELL`.
+- Every reader of the type or the config window asks the link and `SeasonCalendar`: `BluebellVisitor`, `BluebellHotTopicStrategy`,
+  `ForecastDataAugmentor`, `ForecastBluebellLookup`, `BriefingService`, `CandidateLane`, `AsOfEventResolver`, `LocationRepository`, the map chip and the
+  client's three type lists.
+- Delete `SeasonProperties`, `SeasonConfig` and `LocationType.BLUEBELL`. Exposure is worked out (typed `WOODLAND` is a wood, otherwise a hillside).
+- ⚠️ The migration stops, changing nothing, if a bluebell place would be left with no type, or if its stored exposure disagrees with its type.
+  The owner runs a read-only query first, and confirms production's bluebell dates are the usual 18 April to 18 May.
+- A golden test: same lane, prompt and rating for every bluebell case before and after. The sky prompt is unchanged, so no Sky Eval.
+- Finished well before 18 April, or left until after 18 May.
 
-## 5. H2 — matched to hot topics
+**S2 — Operations and the card.**
+- A **Seasons** list in Operations: add, edit, switch off, icon, dates, "out now" and "over". A season with places cannot be deleted.
+- The place form gains season ticks, each with an optional note, and *Known for*.
+- The card gains a **Highlights** block, in the full view only, before the light: seasons on at the window's date, then *Known for*. No block when
+  there is nothing to say, on a past window or on an aurora night. `useForecasts.js` `buildLocations` must copy the new fields.
+- The map's seasonal chip is drawn from the served list, for any season that is on.
+- **Adding snowdrops in the running app is this phase's acceptance check.** One guide sentence goes to the owner first.
 
-**What exists.** A weather topic already carries `locationNames`, the exact places that made it fire that day
-(`PerDateHotTopicBuilder`), and the card already filters topics by it. So the match is a join, not a new forecast:
+**S3 — Further ahead.** `SeasonAlmanacSource`: one row per enabled season with places, bluebells included.
+- The true span, never clipped to the feed; the season's code is in the row's id, so two seasons starting together do not clash.
+- One shared wire type, `season`, with one scoring case below the announce edge. ⚠️ An unknown type is scored as rare, raises the NEW badge and is filed
+  under *Night sky*. `markFirstOfType` gives the sentence to the first row of a type only, so seasons must be exempt or lose it.
+- "Usually at its best from…", or "Reported out on 4 August". Nothing claims a flower is out without a report.
+- Its own family, no fifth filter chip; not watchable; left out of Ask's list; the feed is evicted **after commit** when a season or link changes.
 
-| Highlight suits | Topics that count |
-|---|---|
-| `MIST` | `MIST`, `FROST_MIST`, `SNOW_MIST`, `SEA_MIST`, `INVERSION` |
-| `FROST` | `FROST_MIST` |
-| `SNOW` | `SNOW_FRESH`, `SNOW_MIST` |
+**S4 — retire the bluebell rating, if the comparison supports it.** This is the owner's decision (§6).
 
-`SNOW_POSSIBLE` and `SNOW_TOPS` do not count: one is not here yet, the other is a hill seen from here. **An inversion counts as mist**: a crag above a
-valley sees its mist from above, which is what that topic forecasts, while `mist_prone` is for places mist forms *around* (a river, a
-lake shore, a valley floor). The inversion topic names only the day's strongest tier, so a lesser place goes unmarked; that is right.
+**S5 — "a good spot for it".** A place that suits mist, frost or snow says so on its card when a hot topic names that place. A short list in code,
+because each needs a detector, and a link per place. The rules in the first design's §5 carry over: match on the detectors' own places before
+`eventEnricher.enrich`, in the live branch only; an inversion counts as mist; never suggest `mist_prone` on a coastal place. Planned in full when reached.
 
-**Server.** `HotTopic` gains `suited`: for each of its `locationNames` with a highlight that suits its type and is in season on its
-date, the place's name and the `suits` value that matched (`SNOW_MIST` can match either). Ordered by name, never by rating: the
-aggregator holds no rating, and a topic must not borrow one.
-- One home, a `HotTopicHighlightMatcher`, called in `HotTopicAggregator.getHotTopics` on the **detectors' own output, before**
-  `eventEnricher.enrich`, in the **live branch only**. ⚠️ The enricher gives a topic with no places every place in its region, and
-  simulated topics have none, so matching after it would mark the whole region. The listed detectors all name their own exact places
-  (checked in review); a test pins it. The cached-equals-live check in `BriefingService` still holds.
-- Highlights are read once per serve, through `HotTopicInputs`, only when a topic of a listed type is present.
-- `@JsonInclude(NON_NULL)`, null when empty, so old cached JSON still reads. The record copies itself by position: every `with…`, `forLite`,
-  the `@JsonCreator` and the shorter constructors need the new field. Shared, not personal, and the same for Lite.
-- A failed read of highlights logs and serves the topics without matches. It must never cost a reader the topics.
+## 6. The bluebell rating
 
-**What the reader sees, on the place card only.** The topic's own line gains it: `Valley mist · a good spot for it`. The matched highlight
-is listed first in Highlights.
-- `badgesHere` (`usePlaceView.js`) joins the badge to its topic by type **and** label, over all matches, and needs this place in `suited`. The
-  lenient rule that shows a badge when its topic names nobody must not carry over.
-- `mergeTopics` has one `detail` slot, which a selected topic mark uses. The merged entry gets a separate `suited` flag, so both show.
-- The line can wrap. Picture the longest (`Valley mist · dawn likely, 3 sites · a good spot for it`) at 320px and in the phone's first view. In
-  the compact shape topics are in the full view, and so is this.
-- The client join (membership in a served list) goes on the licensed list in `architecture-decisions.md`.
-- ⚠️ **There is no list of good spots by topic.** The window popup and the Hot topics door are gone (comments still mention them), and topics now
-  show only as a This week lane, a map chip and the place card. Naming the spots on the pressed map chip is a separate decision (§7).
+The reviews split on this. The scoring has never run in a season: it was added on 13 June 2026, after the 18 May close.
 
-**Tests.** Each row of the table, and each type left out; a place named by the topic without a highlight, and the reverse; out of season;
-`SNOW_MIST` matching by either value; a simulated topic matching nothing; cached equals live; highlights read failing; Lite. Vitest: the line
-with and without a selected mark, a family mark, and a topic naming nobody.
+- **For removing it:** it is most of the 64 files. 22 of the 29 places are plain woods, and the woodland rating, which came later, already rewards mist,
+  soft light and still air.
+- **For keeping it:** the four hillside places would lose the rule that wind spoils the flowers. Three mixed places (woods with a view) would be rated as
+  skies, which score soft overcast low.
 
-**Data to check with it.** A query for the owner, listing places whose highlight can never match, in two groups: no tide types and
-`mist_prone` off and not high enough for an inversion (the flag would fix it, but it also feeds the rating, D10), and tide types but
-outside sea mist's coast (nothing would).
+**Recommendation: remove it, once checked.** Rate about 60 of last spring's mornings both ways, if their weather can be rebuilt. This is a small paid run and
+needs the owner's yes.
+- Agreed bar: 95% within one star, and the owner reads every larger gap.
+- Passed and merged by 1 April: bluebell woods use the woodland rating this spring. The hot topic becomes a generic one: a season that is on, at a linked
+  place rated 4 or more. That needs woodland and sky scores in `SlotSignalReader`, and amends D6 no further.
+- Otherwise the present rating runs this spring on the shared list, its results are compared afterwards, and it is decided in June. Never change it in
+  the opening weeks.
+- If wind on hillsides matters, it becomes one general rule for wind-shy subjects, not a bluebell one.
 
-## 6. H3 — by season, in Further ahead
+## 7. Seeded seasons
 
-A new `SeasonAlmanacSource`, as `NlcSeasonAlmanacSource`: fixed dates, no network, answers for any range.
+Bluebells 18 April to 18 May (S1). The owner adds the rest in Operations or by SQL: daffodils 1 to 30 April, coastal wildflowers 1 to 30 June, heather
+10 August to 15 September, autumn colour 10 October to 10 November. Links and notes go in by SQL from the owner's chat, never through the repository.
 
-| Season | Dates (config, `photocast.season.*`) | Row |
-|---|---|---|
-| `DAFFODILS` | 1 to 30 April | Daffodils |
-| `WILDFLOWERS` | 1 to 30 June | Coastal wildflowers |
-| `HEATHER` | 10 August to 15 September | Heather in bloom |
-| `AUTUMN_COLOUR` | 10 October to 10 November | Autumn colour |
-| (bluebells) | the existing bluebell window | Bluebells, from the places already typed `BLUEBELL` |
+## 8. How it stays this way
 
-- One row per season with at least one enabled place, naming up to three and "and N more", its regions from those places. The caveat comes
-  first in `detail` ("Usually at its best from mid-August to mid-September"), then the places, within 200 characters. `AlmanacKind.ALMANAC`
-  describes the dates, not the flowers.
-- **The true span, never clipped.** Emit the season's own start and end whenever it overlaps the range. ⚠️ Do not copy
-  `NlcSeasonAlmanacSource`'s day-by-day walk: it clips to the feed, so the row's dates and its id would change every day.
-- **The place must be in season for the whole row**: its months cover every month of the season's dates, or it has none. A place marked
-  July to August is left out of a row that runs into September, so the row and the card agree.
-- **Its own scoring case**, `enrichSeason`, below the announce edge, with no rarity sentence. ⚠️ An unknown type is scored as a rare event, raises
-  the NEW badge and prints "rare enough to flag on its own". The row's own NEW mark ignores the score, so suppress it by type, as
-  warnings are.
-- **Its own family**, `season`, shown under All, with no fifth filter chip. Without one it is filed under *Night sky*. It needs tile icons
-  (`almanacIcons.js`), an action (the default is a dead "See the plan for 10 Aug"), and a line in `screen-spec.md`'s Further ahead text.
-- **Bluebells** are a row like the others, from the shared `bluebellSeasonWindow` bean and the enabled places typed `BLUEBELL`; no highlight is
-  needed. The bluebell hot topic and its scoring are untouched.
-- **The season control** (Operations, ADMIN). The dates are typical, so the owner can say how this year is going: a small table,
-  `season_note` (`season`, `year`, `status` of `OUT_NOW` or `OVER`, `noted_on`; one row per season and year), set and cleared per season.
-  - `OUT_NOW` before the usual start moves the row's start to `noted_on`; on or after it, the dates stand. The row then says "Reported out
-    on 4 August". `OVER` ends the row on `noted_on`, so it leaves the feed the next day.
-  - No status: "Usually at its best from…", as above. Nothing ever claims a flower is out without a report.
-  - It changes this row only. It never moves the bluebell scoring window, a place's own months, or a rating.
-  - Last year's notes are ignored by `year`, so nothing needs clearing. Saving one evicts the feed after commit.
-- **Not watchable**: a five-week span is not a date to plan for.
-- **Ask** reads the whole feed, five events at a time, so season rows would crowd out tides and meteors. Leave them out of
-  `AskSnapshotBuilder`'s coming-up list until Ask is given highlights on purpose (§7).
-- **Refresh:** a location save publishes an event that calls `AlmanacService.evict()` **after commit** (evicting inside the transaction can
-  cache the old rows again). A load by SQL waits for the next pipeline cycle.
+- **A made-up season test**, against a real database: create "Example Bloom" and one link through the admin API, then find it in the place payload,
+  the served chips and Further ahead, in the right family with no NEW badge. A Vitest draws a code and icon the client has never seen.
+- **A drift test**: no season's code or name in `src/main` or `frontend/src`, except `BLUEBELL` in a short named list that may only shrink, and is empty
+  after S4.
 
-**Tests.** A range before, inside, straddling and after each season, always giving the same dates and id; no places; one, three and five
-places; a disabled place; months that only partly cover; no NEW badge, mark or rarity sentence; the family; Ask's list unchanged; the
-bluebell row reading the shared window, and scoring unchanged by a season note; a save showing after commit; out early, out in season, over,
-over then cleared, last year's note; PRO and LITE refused the season endpoints.
+## 9. Left out on purpose
 
-## 7. Later, not in this plan
-
-- **Still water** (light wind), **overcast** and **big seas**. Each needs its own threshold, checked against real days first. Big seas
-  already names its own places.
-- **Naming a topic's good spots** where its map chip is pressed, ranked on the client from the ratings already shown.
-- **Ask PhotoCast** answering "where's good for heather this month?" from highlights.
-- **Dates that follow the year's weather** (spring flowers track warmth), once there are real dates to check it against, and readers' own
-  reports of a season.
-
-## 8. Order, checks and data
-
-H1, then H2, then H3; one PR each, each from the updated `main`, built by Sonnet, reviewed as `CLAUDE.md` says. H1 and H2 change a screen,
-so each gets a UI review with phone and desktop pictures. `controlsStandard` and the entry size ceilings hold as they are.
-
-**Docs with the code:** `screen-spec.md` (place card), `map-tab.md`, `platform.md`, `api-endpoints.md`, `database-migrations.md`,
-`architecture-decisions.md`, `configuration.md`, `hot-topics-implementation-inventory.md`, `changelog.d/`.
-
-**The data** goes in by SQL from the owner's chat after H1 is released, a trial run and then a save, as the parking spots did. It never
-enters the repository.
+A generic scoring engine; a "scored" switch on a season; separate dates per place; seasons crossing New Year; one descriptor for all hot topic types (it
+would replace about ten lists, but no season needs it); dates that follow the year's weather.
