@@ -121,6 +121,8 @@ switched off by another path, appear within a minute. A row that cannot be read 
 still shows it). Local H2 files never run V255: `LocalH2SeasonSeeder` (`src/local/java`) seeds bluebells and links the
 `BLUEBELL` places when the `season` table is empty.
 
+**Seasons and Known for (`place-highlights-plan.md` S3).** Operations → Places → Seasons (`SeasonsAdminView`, an ordinary pane: no `#manage` dialog) lists, adds, edits, switches off and deletes seasons through `/api/admin/seasons` (a 409 delete is worded as "can't be deleted while N places have it"), with "Out now" / "Over" reporting today and clearing this year's report. The add and edit location forms carry one tick per season, an optional 90-character note for each, and "Known for" (200); a field left alone is not sent, `[]` or blank clears it. Saving a place re-reads the served season list.
+
 ## Operations → Places → Locations → Getting there (access-notes-plan A1)
 
 Admin only. A location's panel has a **Getting there** section after Place (`components/locations/LocationNoteSection`):
@@ -355,8 +357,6 @@ the request leaves it (a pin move that strands a spot is refused naming it). Ref
 the drive point's. The reach entry carries `walkMinutes` only when its drive minutes were measured to the drive point.
 Readers see it (S2): "Leave by" allows for the walk and the place card lists the other places (`map-tab.md`).
 A saved walk reaches the admin's own home-based times on the next load (`/reach` is not asked again after a save).
-**Seasons and Known for (`place-highlights-plan.md` S3).** Operations → Places → Seasons (`SeasonsAdminView`, an ordinary pane: no `#manage` dialog) lists, adds, edits, switches off and deletes seasons through `/api/admin/seasons` (a 409 delete is worded as "can't be deleted while N places have it"), with "Out now" / "Over" reporting today and clearing this year's report. The add and edit location forms carry one tick per season, an optional 90-character note for each, and "Known for" (200); a field left alone is not sent, `[]` or blank clears it. Saving a place re-reads the served season list.
-
 In the form (`components/locations/ParkingSpotsField.jsx`, logic in `utils/parkingSpots.js`) the walk and rows sit under
 the drive point; *Make this the main spot* swaps a row with the drive point (the old main joins the list with no "when to
 use") in one save; any point can also be given as pasted coordinates. Coordinates typed in the *Or paste coordinates* boxes and never used
