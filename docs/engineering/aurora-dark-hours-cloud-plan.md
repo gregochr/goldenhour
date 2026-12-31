@@ -1,6 +1,6 @@
 # Aurora: judge cloud over tonight's dark hours
 
-Status: **Phase 1 built (2026-12-31); approved by the owner the same day. Phase 2 (the paid refresh) is deferred, not approved.** One PR each.
+Status: **Phase 1 built (2026-12-31); approved by the owner the same day. Phase 2 (the paid refresh) is planned and on hold until its costs are measured.** One PR each.
 Reviewed once against the code (2026-12-31); this is the corrected version.
 
 ## The defect
@@ -75,46 +75,119 @@ running hour as well. If that leaves none (a very short night), the hour contain
 
 ## Phase 2: refresh once before dark
 
-Phase 1 alone still leaves a 06:00 scoring using a 06:00 forecast all night. Add at most **one** re-scoring per alert night,
-on the first poll at or after the refresh point (one hour before dusk), when all of these hold:
-- a real alert is standing (never a simulation) and this poll answers SUPPRESS, not a hold or a CLEAR;
-- `activeSince`, which every first scoring and escalation sets, is more than 3 hours before the refresh point. Newer scores
-  are fresh enough. Scores carried over from last night always qualify;
-- no refresh has been attempted for tonight.
+Phase 1 alone still leaves a 06:00 scoring using a 06:00 forecast all night. Phase 2 re-reads the cloud before dark, free of
+charge, and pays Claude to score again only if enough places have changed. It pays **at most once per alert night**.
 
-**What it scores.** Always as a forecast (`FORECAST_LOOKAHEAD`), over the later of now and dusk to dawn, even if the first
-such poll falls after dark. It uses the level NOAA forecasts for the rest of tonight, not the standing one: SUPPRESS also
-covers a STRONG alert whose forecast has eased to MODERATE, which would otherwise keep STRONG's higher base rating. If that
-forecast is below MODERATE, it does not refresh. The alert's own level, `activeSince` and state do not change, so the
-alert does not read as new.
+Reviewed once against the code (2026-12-31); this is the corrected version. It replaces the first outline.
 
-**It never makes things worse.** Most failures here look like success, so each is named. The old scores all stay if:
-- the fresh NOAA snapshot has no Kp forecast (the client fails open and does not throw);
-- any candidate's cloud could not be read;
-- Claude returns an error, or any place comes back as the 1 star "could not be assessed" fallback. The parser must report
-  that explicitly; do not match on its text.
+### When it runs
 
-**One write, at the end.** `AuroraNotifyScorer` writes the trigger and counts before Claude answers. The refresh computes
-everything first, then makes one locked `AuroraStateCache` write of scores, counts and trigger, and only if no simulation is
-running and the level and `activeSince` are unchanged. Then it saves the snapshot.
+On a poll that answers SUPPRESS, when all of these hold:
+1. A real alert is standing (never a simulation).
+2. The time is between one hour before dusk (the opening point) and two hours before dawn.
+3. The alert was raised, or last escalated, more than 3 hours before the opening point (`activeSince`). Newer scores are
+   fresh enough.
+4. No refresh has been paid for tonight, and this process has not already found the cloud unchanged tonight.
+5. The poll's level comes from the forecast. If conditions now are beating the forecast, wait, **unless** the scores are from
+   an earlier night; then refresh as a real-time scoring, over its shorter period. Otherwise a night when aurora is actually
+   showing would keep last night's ratings.
 
-**One attempt, even across a restart.** Scoring took about 4 minutes in October and shutdown waits 30 seconds, so a deploy can
-land in the middle. The attempt night is stored **before** the Claude call, by its own UPDATE, in one new nullable column on
-`aurora_alert_snapshot` (a migration, proven in CI). `save` builds a new row each time, so `save`, `load` and restore must
-all carry it. If that UPDATE fails, do not refresh. A failed or interrupted attempt is not retried that night.
+"From an earlier night" means `AuroraNightWindows.currentOrNextDate(activeSince)` is not tonight. The snapshot's `night_date`
+cannot answer this, because every confirming poll moves it forward.
 
-**Cost.** One more scoring on an alert night that qualifies, nothing on quiet nights. About 35p on the October figures, and
-possibly more after Phase 1. Read the real viable counts and costs from production before building this.
+### What it does
 
-**Tests.** Fires once at the refresh point; not before it, not twice, not after a restart mid-call; not within 3 hours of a
-scoring; carried-over scores are replaced; STRONG easing to MODERATE scores as MODERATE; first poll after dark still scores
-as a forecast; each named failure keeps the old scores, counts and trigger; a CLEAR, escalation or simulation while Claude
-answers drops the result; an escalation afterwards scores normally.
+1. **Free check.** Take a NOAA snapshot and re-run the cloud triage for tonight's period.
+2. **Decide.** Pay if the scores are from an earlier night, or if at least 10% of the places read now have changed. Otherwise
+   log "cloud unchanged" and stop for the night. A place has changed if:
+   - its cloud moved between the prompt's bands (under 30, 30 to 60, 60 to 80, over 80) **and** it was or is now under 75.
+     At 75 and above on both sides it is stood down or rated very low either way, so paying would change little; or
+   - it has no real score now: it is missing, or holds the "could not be assessed" stand-in.
+3. **Record the attempt** in the database. If that write fails, do not pay.
+4. **Score** at the alert's standing level, through the same Claude call as today. If no place is viable there is no call, and
+   every place is stood down.
+5. **Write once**, under the state lock: scores and counts, and the trigger and Kp where the poll's level matches the alert's.
+   Level and `activeSince` do not change, so the alert does not read as new. Then save the snapshot.
+
+**The alert's level is left alone.** If the forecast has eased from STRONG to MODERATE, the refreshed ratings still use STRONG's
+higher base (4 stars, not 3), as they do all night today. Lowering the level was considered. STRONG returning would then buy
+another scoring, possibly within the hour, where today it is free.
+
+### It never makes things worse
+
+| Problem | What happens |
+|---|---|
+| NOAA has no Kp readings or forecast to give | Nothing paid or counted; wait for the next poll. NOAA's client returns empty or older data, it does not throw |
+| Over 10% of places have no cloud reading | Nothing paid. Try again 30 minutes later, 3 tries at most |
+| A few places have no cloud reading, or Claude leaves them out | They keep their score if it is from tonight; otherwise they are left out, which already means "not assessed" |
+| Claude errors, or leaves out over 10% of places | All old scores stay. No second paid call tonight |
+| Alert cleared, escalated, reset or simulated while Claude answers | The result is dropped |
+| Restart during the call | Old scores are restored. Not retried, because the attempt was recorded first |
+
+The tries are limited because each re-reads every sampled point from Open-Meteo, which has a daily budget.
+
+After dusk, the period shrinks as the night goes on, so cloud averages can move without the forecast changing. A late first
+check therefore leans towards paying. It still pays only once.
+
+### Cost
+
+| | |
+|---|---|
+| One scoring in October, before the output trim of 2026-11-01 | £0.31 to £0.38 (three on 2026-10-30) |
+| One scoring now, **estimated** | **about 11p to 17p** (the trim was expected to cut output by 55 to 65%) |
+| How often | At most once per qualifying alert night. Nothing on quiet nights, or when cloud has not moved |
+| A high month, **estimated** | about £3, if 18 nights qualified (October averaged about 0.6 scorings a day) |
+
+Neither estimate includes Phase 1's extra viable places. **Measure first**: this lists the poller's scorings since the trim.
+Run it on production; it only reads.
+
+```sql
+SELECT j.started_at, a.evaluation_model, a.succeeded,
+       a.input_tokens, a.output_tokens, round(a.cost_micro_dollars / 1e6, 3) AS usd
+FROM api_call_log a JOIN job_run j ON j.id = a.job_run_id
+WHERE j.run_type = 'AURORA_EVALUATION' AND a.cost_micro_dollars IS NOT NULL
+  AND a.called_at >= '2026-11-03'
+ORDER BY j.started_at;
+```
+
+Rows started more than 4 hours before dusk could have led to a refresh. So could an evening alert that stood into the next
+night, which this does not show. Failed calls are logged as costing 0, even if billed. Admin forecast runs are not included.
+
+### Code
+
+1. A migration adds one nullable date, `refresh_night`, to `aurora_alert_snapshot`. It is set by its own UPDATE before the
+   call; no row updated counts as a failure. `save` builds a new row each time, so `save`, `load` and restore must carry it.
+2. `AuroraStateCache`: one new locked method applies a refresh if the level, `activeSince` and scores it started from still
+   stand and no simulation runs.
+3. `AuroraNotifyScorer`: split "work out the scores" from "write them". The NOTIFY path behaves as it does now.
+4. A new small class holds the timing, band and retry rules, so `AuroraOrchestrator` gains only a call on its two SUPPRESS
+   branches. The night-poll hold is untouched.
+5. `ClaudeAuroraInterpreter`: a predicate, beside `fallbackScore`, for the "could not be assessed" stand-in. Callers do not
+   read its text. An unreadable reply comes back as a successful result full of these, so the 10% rule must count them.
+6. `AuroraPollingJob`'s scheduler line says when a poll refreshed; today it would say "alert unchanged".
+7. `reference/aurora.md` and the changelog.
+
+No change to the prompt, model, frontend, Kp rules or triage rules. The paused batch is not involved.
+
+### Tests
+
+- Timing: an alert raised at 06:00 refreshes at the opening point; not before it, not twice, not within 2 hours of dawn. One
+  raised 2 hours before the opening point does not.
+- Restarts: before the check, during the call and after a success or failure never lead to a second paid call.
+- Free check: 9% changed pays nothing and is not repeated; 10% pays once. 78% to 85% does not count; 70% to 85% does.
+- Real-time conditions wait when the scores are tonight's, and refresh when they are last night's.
+- STRONG with the forecast eased to MODERATE scores as STRONG; STRONG returning pays nothing.
+- A simulation, a hold and a CLEAR never refresh. A forecast below MODERATE by day does not, and one that recovers does.
+- Each row of the table above: tries 30 minutes apart, the third the last, and a dropped result changing no field.
+- `refresh_night` survives save and restore (Testcontainers, proven in CI).
 
 ## Checking it worked
 
-Before Phase 1 is released, compare the two windows for one real daytime run at a few places (Durham coast, Lakes, Dales).
-After release, log the period used on each triage line and compare one alert night's `cloudPercent` with the forecast for it.
+**Phase 1.** After release, compare one alert night's `cloudPercent` with the forecast for it. Each triage line logs the hours
+it read.
+
+**Phase 2.** Each check logs one line: how many places changed, whether it paid, and why. After three alert nights, read
+those lines beside the cost query. If it nearly always pays, or never does, revisit the 10%.
 
 ## Not in this plan
 
@@ -122,11 +195,13 @@ After release, log the period used on each triage line and compare one alert nig
 - Weighting cloud by the hours of highest Kp.
 - Adding cloud layers against taking the largest. Changing it would move every aurora rating, so it needs its own evidence.
 - Map wording that explains why astro and aurora can differ.
+- Lowering a STRONG alert when the forecast eases (see Phase 2).
 
 ## Decisions for the owner
 
 1. **Build Phase 1 now, alone?** It fixes the wrong hours. **Decided 2026-12-31: yes.**
-2. **Phase 2's spend:** one more scoring on a qualifying alert night, about 35p on October's figures. Recommended: decide after
-   Phase 1 has run on a real alert and its cost is known.
-3. **If Phase 2 goes ahead:** score at the level now forecast, not the standing one, and skip it when scores are under 3 hours
-   old at the refresh point. Recommended: yes to both.
+2. **Build Phase 2, and when?** **Decided 2026-12-31: wait.** Build only once the owner has shared the
+   cost query's results and Phase 1 has been through one real alert.
+3. **Leave the alert at STRONG when the forecast eases?** Recommended: yes. Ratings stay generous on those nights, as today, but
+   no second scoring is bought.
+4. **The free check's 10% line.** Recommended: start there. It is a judgement, not a measured figure.
