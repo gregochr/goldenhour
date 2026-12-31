@@ -17,10 +17,11 @@ const ownCard = (request) => (request.card?.key === request.key ? { card: reques
  * @param {{current: ?HTMLElement}} input.shellRef the shell's root, for dialogs it does not own
  * @param {object[]} input.windowCards
  * @param {function} input.openSheetLayer
- * @returns {{mapListDoor: {openList: function}}} a stable door
+ * @param {function} input.refreshSheetCard hands an open night list its card again
+ * @returns {{mapListDoor: {openList: function, refreshCard: function}}} a stable door
  */
 export default function useShellMapList({
-  askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer,
+  askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer, refreshSheetCard,
 }) {
   /**
    * The Map's List door (glance-to-map-plan.md G1): opens the ranked spot list over the Map for the window the Map has
@@ -58,6 +59,8 @@ export default function useShellMapList({
   };
   useMapListDoorRef(openMapListRef, tryOpenMapList);
   const openMapList = useCallback((request) => openMapListRef.current(request), []);
-  const mapListDoor = useMemo(() => ({ openList: openMapList }), [openMapList]);
+  const mapListDoor = useMemo(
+    () => ({ openList: openMapList, refreshCard: refreshSheetCard }), [openMapList, refreshSheetCard],
+  );
   return { mapListDoor };
 }

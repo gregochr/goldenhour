@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import NightChrome from '../components/map/NightChrome.jsx';
+import { MapListContext } from '../context/MapListContext.jsx';
 import { auroraBlock, darkSkyBlock, night } from './nightFixtures.js';
 
 const mockUseAuth = vi.fn();
@@ -55,5 +56,23 @@ describe('NightChrome: the night on screen', () => {
     draw(navFor(night(DATE, { darkSky: darkSkyBlock({ scored: false }) }), { scored: false }), { hotTopics });
     expect(screen.getByTestId('night-line')).toHaveTextContent('Quadrantids · ~80 at peak');
     expect(screen.getByTestId('night-note-unscored')).toHaveTextContent('Tonight isn’t scored yet');
+  });
+});
+
+describe('NightChrome: the open List', () => {
+  it('hands the shell the night\'s card, and never a solar window\'s', () => {
+    const refreshCard = vi.fn();
+    const nightNav = navFor(night(DATE));
+    const card = { key: `night:${DATE}`, isNight: true };
+    const element = (listCard) => (
+      <MapListContext.Provider value={{ openList: vi.fn(), refreshCard }}>
+        <NightChrome nightNav={nightNav} todayStr={DATE} listCard={listCard} />
+      </MapListContext.Provider>
+    );
+    const { rerender } = render(element(card));
+    expect(refreshCard).toHaveBeenCalledWith(card);
+    refreshCard.mockClear();
+    rerender(element({ key: 'solar' }));
+    expect(refreshCard).not.toHaveBeenCalled();
   });
 });

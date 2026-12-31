@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import TopicIcon from './TopicIcon.jsx';
 import SegmentButtons from '../shared/SegmentButtons.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING, auroraUpsellLabel } from '../shared/ProUpsell.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useMapList } from '../../context/MapListContext.jsx';
 import { LAYER } from '../../utils/mapSequences.js';
 import { nightLabel } from '../../utils/mapEvents.js';
 import { nightLines } from '../../utils/nightCard.js';
@@ -69,7 +71,12 @@ NightOnScreen.propTypes = {
 };
 
 /** The Night view's chrome (night-nav-plan.md "Night view (B3)"): what the night on screen says. */
-export default function NightChrome({ nightNav, todayStr, hotTopics }) {
+export default function NightChrome({ nightNav, todayStr, hotTopics, listCard }) {
+  // A night's open List follows the served night as it refreshes.
+  const mapList = useMapList();
+  useEffect(() => {
+    if (listCard?.isNight) mapList?.refreshCard?.(listCard);
+  }, [mapList, listCard]);
   if (!nightNav.nightOffered) return null;
   const inNight = nightNav.mode === 'night';
   return (
@@ -107,4 +114,5 @@ NightChrome.propTypes = {
   }).isRequired,
   todayStr: PropTypes.string.isRequired,
   hotTopics: PropTypes.arrayOf(PropTypes.object),
+  listCard: PropTypes.shape({ key: PropTypes.string.isRequired, isNight: PropTypes.bool }),
 };
