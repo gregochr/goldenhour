@@ -58,7 +58,6 @@ vi.mock('../hooks/useAuroraStatus.js', () => ({
 }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraLocations: vi.fn().mockResolvedValue([]),
   getAuroraForecastResults: vi.fn().mockResolvedValue([]),
 }));
@@ -221,7 +220,9 @@ async function pick(list, id) {
  * id, because the claim these cases make is that the pill NAMES the night on screen.
  */
 function expectPillNaming(pattern) {
-  expect(screen.getByRole('button', { name: pattern })).toHaveAttribute('aria-haspopup', 'listbox');
+  // The window pill is the listbox's button: a Lite reader's Pro door can name the same night.
+  expect(screen.getAllByRole('button', { name: pattern }).map((b) => b.getAttribute('aria-haspopup')))
+    .toContain('listbox');
 }
 
 /** Every row there is at Friday midday, the two sequences merged: nothing dated before Friday. */
@@ -278,15 +279,14 @@ describe('MapView — D-14: no night that is over is offered', () => {
     expect(await nightIds()).toEqual([`night:${THURSDAY}`, `night:${FRIDAY}`, `night:${SATURDAY}`]);
   });
 
-  it('gives the night in progress its served best and its time', async () => {
+  it('gives the night in progress its served verdict', async () => {
     vi.setSystemTime(new Date(FRIDAY_SMALL_HOURS));
     const running = { ...night(THURSDAY, { aurora: auroraBlock({ rating: 3, verdict: 'MAYBE' }) }), nightStart: `${THURSDAY}T20:40:00` };
     await renderMap(baseProps({ nights: readyNights([running], { currentNightEndsAt: FRIDAY_DAWN }) }));
 
     await switchSequence('night');
     const row = optionFor(await openWindowList(), `night:${THURSDAY}`);
-    expect(row).toHaveTextContent(`best ${VERDICT_WORDS.MAYBE}`);
-    expect(row).toHaveTextContent('21:40'); // 20:40 UTC is 21:40 BST
+    expect(row).toHaveTextContent(VERDICT_WORDS.MAYBE);
   });
 
   it('keeps LITE on the running night past UK midnight, having the served nights to go on', async () => {

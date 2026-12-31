@@ -33,7 +33,6 @@ vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ vi
 // The banner asks for per-location scores whenever a real alert is up (aurora-banner-plan.md B2);
 // empty answers keep it on its pending slot.
 vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraStatus: vi.fn(),
   getAuroraAlert: vi.fn().mockResolvedValue(null),
   getAuroraLocations: vi.fn(() => Promise.resolve([])),

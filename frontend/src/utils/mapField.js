@@ -147,22 +147,17 @@ export function astroPointsFor({ isAstroMode, heat, astroScores }) {
 
 /**
  * The aurora field's points (aurora-heat-plan.md §3 A2, D1): the astro arm's shape over aurora
- * stars. ⚠️ Which star follows the LIVE-NIGHT rule, not {@code getRatingForLocation}'s: on the
- * night in progress the live {@code auroraScores}, otherwise that night's STORED results —
- * `MapViewAuroraLiveNight.test.jsx` pins that rule as the
- * tab's behaviour. (Whether the callout's stored-first rule should follow is the plan's Q1.)
- * A location with no aurora rating is absent, never a 1★ placeholder.
+ * stars. Stored first, live per place only where nothing is stored (on the night in progress), the
+ * same order as {@code getRatingForLocation}, so the field, labels, card, List and header agree
+ * (night-nav-plan.md "Aurora facts"). A location with no aurora rating is absent, never a 1★ placeholder.
  */
 export function auroraPointsFor({ isAuroraMode, heat, liveAuroraOnScreen, auroraScores, storedAuroraResults }) {
   if (!isAuroraMode || !heat?.spots?.length) return EMPTY_POINTS;
   const points = [];
   for (const spot of heat.spots) {
-    // Live first on the night in progress, but a spot the live cache does not hold falls back to
-    // its stored result: `auroraScores` is empty whenever the alert is below MODERATE, while
-    // tonight's stored run can still exist — and the chips and pins read stored-first, so a
-    // live-only field would be blank under rated chips and a "not scored" key (A2 review).
+    const stored = storedAuroraResults[spot.name]?.stars;
     const live = liveAuroraOnScreen ? auroraScores[spot.name]?.stars : undefined;
-    const score = Number.isFinite(live) ? live : storedAuroraResults[spot.name]?.stars;
+    const score = Number.isFinite(stored) ? stored : live;
     if (typeof score !== 'number' || !Number.isFinite(score)) continue;
     points.push(spotPoint(spot, score));
   }

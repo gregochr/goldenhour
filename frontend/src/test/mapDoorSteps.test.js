@@ -755,8 +755,8 @@ describe('doorBase', () => {
 
 describe('doorKindFields', () => {
   it('gives aurora and astro triggers a night', () => {
-    expect(doorKindFields({ kind: 'aurora', date: DATE })).toStrictEqual({ night: { kind: 'aurora', date: DATE } });
-    expect(doorKindFields({ kind: 'astro', date: DATE })).toStrictEqual({ night: { kind: 'astro', date: DATE } });
+    expect(doorKindFields({ kind: 'aurora', date: DATE })).toStrictEqual({ night: { date: DATE, layer: 'AURORA' } });
+    expect(doorKindFields({ kind: 'astro', date: DATE })).toStrictEqual({ night: { date: DATE, layer: 'ASTRO' } });
   });
 
   it('gives a warning its filter, defaulting the region id to null', () => {

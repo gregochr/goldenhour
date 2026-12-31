@@ -28,13 +28,14 @@ function useHeaderBest({
  */
 export function useMapHeader({
   mapScreen, activeMapEvent, windowCardsByKey, mapTodayStr, selectedLoc, scoreIndex, selectedLocationName, locations,
+  tierId = null, nightEmpty = false,
 }) {
   const headerCard = planCardFor(activeMapEvent, windowCardsByKey);
   const {
     headerTitle, headerTitleDate, headerVerdict, headerConfidence, headerLightNow, headerLightKey, headerLightPlace,
     headerLightAtBest, bestWithheld, bestWithin, bestText, bestSpoken,
   } = buildHeaderFacts({
-    activeMapEvent, headerCard, mapTodayStr, selectedLoc, scoreIndex,
+    activeMapEvent, headerCard, mapTodayStr, selectedLoc, scoreIndex, tierId, nightEmpty,
   });
   const headerBest = useHeaderBest({
     bestText, bestWithheld, bestWithin, bestSpoken,

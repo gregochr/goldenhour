@@ -1,7 +1,6 @@
 import {
   test, expect, loginAndWaitForForecast, readWindowRows, chipsAtRest,
 } from './fixture.js';
-import { pinnedUkToday } from './pinned-clock.js';
 import { openPlaceFromFind } from './sheet-helpers.js';
 
 test.describe('Ask PhotoCast (stub engine)', () => {
@@ -164,7 +163,7 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
 
   /**
    * A night pick chosen by its card while the served nights are held back, so it has no row to apply to yet.
-   * `land()` delivers them and waits until the map has drawn them (the Night segment names the night's event).
+   * `land()` delivers them and waits until the map has drawn them.
    */
   async function showWaitingNightPick(page) {
     let release;
@@ -173,22 +172,18 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     let other;
     await page.route(/\/api\/nights(\?.*)?$/, async (route) => {
       await held;
-      const today = pinnedUkToday();
-      const dates = [...new Set([today, night.date])].sort();
       const best = { locationId: night.locationId, name: night.locationName, rating: 5 };
       await route.fulfill({
         json: {
           currentNightEndsAt: null,
-          nights: dates.map((date) => ({
-            date,
-            nightStart: `${date}T18:00:00`,
-            nightEnd: `${date}T23:59:00`,
-            nightEvent: { kind: 'METEOR', label: 'Meteors', topicId: null },
-            darkSky: {
-              scored: true, verdict: 'WORTH_IT', best, byTier: {}, order: [night.locationId],
-            },
+          nights: [{
+            date: night.date,
+            nightStart: `${night.date}T18:00:00`,
+            nightEnd: `${night.date}T23:59:00`,
+            nightEvent: null,
+            darkSky: { scored: true, verdict: 'WORTH_IT', best, byTier: {}, order: [night.locationId] },
             aurora: null,
-          })),
+          }],
         },
       });
     });
@@ -213,9 +208,12 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
       other,
       rowId,
       land: async () => {
+        const arrived = page.waitForResponse(/\/api\/nights/);
         release();
-        // The served nights are on the page, so the pick could have been applied by now.
-        await expect(page.getByTestId('sun-night-switch')).toContainText('Meteors');
+        await arrived;
+        // The Night segment names no event, and the switch is drawn from the same reply: two frames on, the pick could
+        // have been applied.
+        await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
       },
     };
   }

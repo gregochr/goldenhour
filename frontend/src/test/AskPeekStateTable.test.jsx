@@ -74,7 +74,6 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraLocations: vi.fn().mockResolvedValue([]),
   getAuroraForecastResults: vi.fn().mockResolvedValue([]),
 }));
@@ -831,7 +830,7 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
 
       await rowArrives();
 
-      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
       expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
       expect(mode()).toBe('minimised');
     });
@@ -844,7 +843,7 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
 
       await rowArrives();
 
-      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
       expect(screen.queryByTestId('mock-callout')).not.toBeInTheDocument();
       expect(mode()).toBe('expanded');
     });
@@ -868,7 +867,7 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
 
       await rowArrives();
 
-      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
       expect(screen.getByTestId('mock-callout')).toHaveTextContent('Other');
     });
   });

@@ -95,7 +95,6 @@ vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../api/auroraApi.js', () => ({
   ...h.empty('getAuroraLocations', 'getAuroraForecastResults', 'getAuroraForecastAvailableDates'),
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
 }));
 vi.mock('../api/astroApi.js', () => h.empty('getAstroConditions', 'getAstroAvailableDates'));
 vi.mock('../api/travelDayApi.js', () => h.empty('fetchTravelDayRanges'));

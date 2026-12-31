@@ -266,7 +266,7 @@ describe('MapView inside the map view: what it publishes', () => {
         windowCardsByKey: withBestReach({ locationId: 1, locationName: 'Near' }),
         planHandoff: door({ eventType: 'ASTRO', locationName: 'Near' }),
       });
-      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
       expect(readLight()).toBeNull();
     });
 
@@ -314,15 +314,16 @@ describe('MapView inside the map view: what it publishes', () => {
       expect(header.mock.lastCall[0].best).toBeNull();
     });
 
-    it('publishes nothing for a night window or a past one', async () => {
+    it('publishes the night\'s served best, never the Plan card\'s, for a night window', async () => {
       // A night is listed only while it is not over, so it is read on its own day.
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
       await renderTab({
         autoEventType: 'ASTRO', nights: readyNights([night(TODAY)]), windowCardsByKey: cardWith({ bestReach: pick }),
       });
-      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
-      expect(header.mock.lastCall[0].best).toBeNull();
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
+      expect(header.mock.lastCall[0].best?.text).not.toBe(pick.locationName);
+      expect(header.mock.lastCall[0].best?.text ?? '').toMatch(/^best: /);
     });
 
     it('does not republish on a re-render with the same best', async () => {

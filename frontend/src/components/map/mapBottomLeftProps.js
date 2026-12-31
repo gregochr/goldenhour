@@ -15,6 +15,7 @@ function legendProps({
     hasHome: hasHomeCoords,
     reachMeasured: mapReachMeasured,
     variant: isAuroraMode ? 'aurora' : 'solar',
+    nightSurface: isAstroMode || isAuroraMode,
     viewlineShown: night.viewlineShown,
     groundKey: !isAstroMode && !isAuroraMode && !field.windowUnscored,
     ruledOutPainted: field.stoodPoints.length > 0,
@@ -37,13 +38,14 @@ function legendProps({
  */
 export function buildBottomLeftChromeProps(args) {
   const {
-    isMobile, chromeBlRef, mapPaneRef, field, skyChips, night, selectedLoc,
+    isMobile, chromeBlRef, mapPaneRef, field, skyChips, night, selectedLoc, nightFacts,
   } = args;
   return {
     isMobile,
     chromeBlRef,
     mapPaneRef,
-    heatOffered: field.heatOffered,
+    // No heat and no key on a night that is not scored, or with no night at all.
+    heatOffered: field.heatOffered && !nightFacts?.hidden,
     legend: legendProps(args),
     topicSky: isMobile ? skyChips : NO_TOPIC_CHIPS,
     viewlineUpsell: {

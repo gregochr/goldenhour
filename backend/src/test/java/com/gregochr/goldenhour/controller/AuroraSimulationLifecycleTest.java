@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.controller;
 
+import com.gregochr.goldenhour.service.aurora.TriagePeriod;
+import com.gregochr.goldenhour.service.aurora.TestNightWindows;
 import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
@@ -32,6 +34,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -129,7 +132,7 @@ class AuroraSimulationLifecycleTest {
         stateCache = new AuroraStateCache();
         AuroraOrchestrator orchestrator = new AuroraOrchestrator(noaaClient, weatherTriage, stateCache,
                 locationRepository, properties, evaluationService, modelSelectionService, snapshotStore, clock);
-        pollingJob = new AuroraPollingJob(orchestrator, properties, solarCalculator,
+        pollingJob = new AuroraPollingJob(orchestrator, properties, TestNightWindows.over(solarCalculator),
                 dynamicSchedulerService, clock);
         adminController = new AuroraAdminController(enrichmentService, properties, stateCache,
                 pollingJob, jobRunService, forecastExecutor, locationRepository, snapshotStore,
@@ -249,7 +252,9 @@ class AuroraSimulationLifecycleTest {
     private void overcastAtKielder() {
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(
                 properties.getBortleThreshold().getModerate())).thenReturn(List.of(kielder));
-        when(weatherTriage.triage(List.of(kielder))).thenReturn(new WeatherTriageService.TriageResult(
+        // A real-time alert at 22:00: the running hour and the next six.
+        TriagePeriod hours = TriagePeriod.fromNow(NOW.toInstant(), NOW.toInstant().plus(Duration.ofHours(7)));
+        when(weatherTriage.triage(List.of(kielder), hours)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(), List.of(kielder), Map.of(kielder, 95)));
     }
 

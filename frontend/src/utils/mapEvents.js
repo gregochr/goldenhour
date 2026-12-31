@@ -66,25 +66,9 @@ function numOrNull(v) {
 }
 
 /**
- * The client max over a night's served stars — the one licensed re-derivation this module
- * performs, and only because astro/aurora carry no served roster best at all.
- *
- * <p><b>The menu-best population (plan §4.14, stated in code as that section requires):</b> this
- * is the max over the FULL served roster for the night — every location the astro/aurora fetch
- * returned a result for — never narrowed to the reader's active filters (star floor, subject,
- * drive time, dark-sky) or to the map's area/scope segment (My area vs Whole catalogue). Kept
- * deliberately consistent with the solar rule below rather than independently scope-filtered: a
- * dropdown column that showed a filtered figure for some rows and an unfiltered one for others
- * would be mixing two different populations under one "best" heading with nothing telling the
- * reader so.
- *
- * <p><b>Exported so the Regions jump list (map-tab-v2-plan.md §3 P11) can reuse the SAME licence
- * at a finer key.</b> `utils/regionsJump.js`'s `buildNightRegionBest` groups these identical served
- * rows by region (via the location-name→region-name join `heat.spots` already carries) and calls
- * this function once per group — no server-owned per-region figure exists for a night window, so
- * grouping the served rows more finely is the same licensed client max, not a new re-derivation.
- * The window dropdown and the jump list must therefore never disagree about a night's best per
- * region, since both ultimately reduce to this one function over the same rows.
+ * The highest star in one group of a night's served rows. A night row's own best is served ({@code /api/nights}); this
+ * is only for the Regions jump list's per-region figure, which no served field states
+ * ({@code utils/regionsJump.js}'s {@code buildNightRegionBest}).
  *
  * @param {Array<{stars: ?number}>} rows
  * @returns {?number} the highest star value, or null when nothing is scored

@@ -938,15 +938,6 @@
   white-space: nowrap;
   font-weight: 600;
 }
-.wf-map-peek-k:has(.wf-map-peek-k-night) {
-  max-width: 100%;
-}
-/* A night's name where "Other windows" sat: the kind leads, so the ellipsis takes the day. */
-.wf-map-peek-k-night {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .wf-map-peek-v {
   /* The 16px mark is taller than the line, which `overflow: hidden` would cut: 2px of room, taken back outside. */
   padding-block: 2px;
@@ -2503,9 +2494,6 @@
   margin-top: 4px;
   margin-bottom: 0;
 }
-/* The Lite aurora door's footer wrappers (the window menu's and the phone sheet's). */
-.wf-win-aurora-door,
-.wf-map-peek-aurora-door { padding: 8px 10px 4px; }
 /* The window menu's guide door: a footer of its own, right-aligned under the last row. */
 .wf-win-guide { display: flex; justify-content: flex-end; padding: 10px; }
 /* The single grid item — see the markup's own note for why the glyph and the text cannot be
@@ -6164,7 +6152,7 @@
 }
 
 
-/* The Sun / Night switch and the Night notes (night-nav-plan.md, slice B0: plain until B2/B3). Inside the
+/* The Night notes (night-nav-plan.md, slice B0: plain until B3). Inside the
    top-left group, which lets presses through, so the controls opt back in. */
 .wf-night-chrome {
   display: flex;
@@ -6176,6 +6164,8 @@
 .wf-night-chrome > * {
   pointer-events: auto;
 }
+/* A served sky line: it wraps rather than truncating, so a narrow screen keeps the whole sentence. */
+.wf-night-line,
 .wf-night-note {
   margin: 0;
   max-width: 320px;
@@ -6186,8 +6176,57 @@
   color: var(--color-ink);
   font-size: var(--fs-row);
 }
+.wf-night-line .wf-tch-ico {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
 .wf-night-link {
   text-decoration: underline;
   font: inherit;
   color: inherit;
 }
+
+/* The Sun | Night switch inside the window control (night-nav-plan.md, B2). A fixed width, so a date whose
+   night event has a longer name does not move the steppers. */
+.wf-sun-night { flex: none; width: 200px; }
+.wf-sun-night > .wf-seg-btn {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 8px;
+}
+.wf-sun-night > .wf-seg-btn:first-child { flex: none; }
+.wf-sun-night-ico { width: 14px; height: 14px; flex: none; }
+.wf-sun-night-words { display: flex; min-width: 0; white-space: pre; }
+.wf-sun-night-event { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wf-win-control:has(.wf-sun-night) { width: 708px; }
+.wf-map-screen-window:has(.wf-sun-night) { flex-basis: 708px; }
+/* The phone: the switch leads the picker row and the pill shrinks to the time. The rest of the pill's words
+   stay in the accessibility tree; the past tag stays on screen. */
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
+  .wf-sun-night { width: 172px; }
+  .wf-map-screen-window:has(.wf-sun-night) { flex-basis: 100%; }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-control:has(.wf-sun-night) { width: 100%; flex-wrap: wrap; }
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill { flex: 1 1 64px; }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time] :is(.wf-win-label, .wf-win-pick, .wf-win-verdict) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* Too narrow for the event's name: the icon and "Night" (the accessible name keeps the event). */
+@media (max-width: 359px) {
+  .wf-sun-night { width: auto; }
+  .wf-sun-night-event { display: none; }
+}
+/* A night row in the window menu and the phone's list says its words and nothing else. */
+.wf-win-row.wf-win-row-night { display: block; min-height: 34px; }
+.wf-map-peek-wr-night { min-width: 0; text-align: left; }

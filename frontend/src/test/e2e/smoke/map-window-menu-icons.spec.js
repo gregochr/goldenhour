@@ -8,8 +8,8 @@ import { pinnedUkToday } from './pinned-clock.js';
  * whose rows carry no topic icons (only the High-water row's drawn wave), which is checked instead.
  *
  * <p>The served briefing is shaped, because the seeded fixture's topics follow the calendar: rows get 0 to 6 topic
- * channels, a sunset-aligned big-seas day adds the wave (so one row has a wave and two icons), one day is a daylight
- * High water, and one stored astro night adds a night row.
+ * channels, a sunset-aligned big-seas day adds the wave (so one row has a wave and two icons), and one day is a daylight
+ * High water. The menu lists the Sun windows only: a night row is one line of words with no cells.
  */
 const CHANNELS = [
   [], ['SPRING_TIDE'], ['SPRING_TIDE', 'SNOW_FRESH'], ['SPRING_TIDE', 'SNOW_FRESH', 'AURORA'],
@@ -161,8 +161,6 @@ for (const viewport of [{ width: 768, height: 900 }, { width: 1280, height: 900 
       expect(settled.rows.some((row) => !row.past && row.icons.length === 0), 'a row with no icon').toBe(true);
       expect(settled.rows.some((row) => row.past), 'a past row').toBe(true);
       expect(settled.rows.some((row) => row.id.startsWith('hw:')), 'the High-water row').toBe(true);
-      // The Sun list carries no night: those are the other sequence's rows.
-      expect(settled.rows.some((row) => row.id.startsWith('night:')), 'no night row').toBe(false);
       expectTidy(settled);
 
       // The Load row and the drilldown row keep their own columns.

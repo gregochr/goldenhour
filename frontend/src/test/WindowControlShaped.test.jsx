@@ -96,10 +96,4 @@ describe('MapPeekWindowsSection, shaped', () => {
 
     expect(document.querySelector('.wf-map-peek-wr-unscored')).toBeNull();
   });
-
-  it('draws it unshaped', () => {
-    section();
-
-    expect(document.querySelector('.wf-map-peek-wr-unscored')).not.toBeNull();
-  });
 });

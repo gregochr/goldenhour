@@ -275,6 +275,8 @@ function buildChip(date, allRecords, ctx) {
     memberNames: parts.memberNames,
     tapType: parts.tapType,
     eventId: eventIdOf(first),
+    topicDate: first.date,
+    showerName: first.showerName ?? null,
     runStart: tide ? (first.tideRun?.runStart ?? null) : null,
     runEnd: tide ? (first.tideRun?.runEnd ?? null) : null,
     coversDay,
@@ -479,6 +481,9 @@ export function buildGlanceLanes(days, columns, hotTopics) {
       key: `${run.id}@${first.date}`,
       type: first.chip.type,
       tapType: first.chip.tapType,
+      // The night a night card opens, and the shower that titles a Meteors one.
+      topicDate: first.chip.topicDate,
+      showerName: first.chip.showerName,
       memberNames: first.chip.memberNames,
       // The night's block only when the topic is the night's AND it covers that day: an aurora that began last night
       // (or before an away day) and lives on only as this morning's tail is not "Tonight".

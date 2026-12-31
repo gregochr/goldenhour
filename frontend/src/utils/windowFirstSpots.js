@@ -136,6 +136,11 @@ export function compareSpots(a, b) {
  * @returns {string} the sentence
  */
 export function spotOrderStatement(spots) {
+  // A night's order is the server's: rating, then the darker sky, then drive time.
+  if (spots.some((s) => s.serverRank != null)) {
+    return spots.some((s) => s.driveMinutes != null)
+      ? 'Ranked by rating, then darker skies, then drive time.' : 'Ranked by rating, then darker skies.';
+  }
   const keys = [];
   if (spots.some((s) => filterRankOf(s.rating, s.ruledOut) != null)) keys.push('rating');
   if (spots.some((s) => s.driveMinutes != null)) keys.push('drive time');
@@ -155,7 +160,7 @@ export function placesOf(spots) {
 }
 
 /** Mirrors the projector: a rating outside 1–5 is discarded rather than displayed. */
-function usableRating(rating) {
+export function usableRating(rating) {
   return rating != null && rating >= MIN_RATING && rating <= MAX_RATING;
 }
 

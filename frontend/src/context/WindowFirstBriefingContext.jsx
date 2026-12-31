@@ -58,6 +58,7 @@ const WindowFirstBriefingContext = createContext({
   comingUpLastSeenDate: undefined,
   setComingUpLastSeenAt: () => {},
   nights: NIGHTS_LOADING,
+  interests: null,
 });
 
 /**
@@ -124,6 +125,7 @@ const WindowFirstBriefingContext = createContext({
  *        bodies on screen were shaped by the old picks. Starts at 0 and does nothing until it moves.
  * @param {Function} [props.onOpenSubRegions] opens Settings on the sub-region picker (sub-regions-plan §11 S5a-3):
  *        the Map's "Choose / Change / Add" buttons call it, and draw nothing without it.
+ * @param {?{darkSkyNights: boolean}} [props.interests] what the reader shoots, for This week's dark-sky card
  * @param {(?string|undefined)} [props.homePlace] the home's place name, or its postcode, for the
  *        tick line; null when none is saved, undefined while that is not known. From
  *        `useReaderSettings`, the one record of the reader's settings — the map reads the same.
@@ -134,7 +136,7 @@ const WindowFirstBriefingContext = createContext({
  */
 export function WindowFirstBriefingProvider({
   children, homeSettingsVersion, driveTimesVersion, subRegionsVersion = 0, homePlace, comingUpLastSeenDate,
-  homeLight, homeLightPending = false,
+  homeLight, homeLightPending = false, interests = null,
   setComingUpLastSeenAt = NOOP, locations = EMPTY_ARRAY, onOpenSubRegions = null,
 }) {
   // Which reader this is, as booleans; the role goes no further.
@@ -236,6 +238,7 @@ export function WindowFirstBriefingProvider({
       // framing them from an away base would make "beyond 3h from home" a claim about Keswick.
       origin, setOrigin, regions, effectiveReachById, reachMeasured,
       comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds, baseLight, awayLight, nights,
+      interests,
     }),
     [briefing, loading, heatStripCards, windowCards, paneItems, upcomingEvents,
       travelDayDates, evaluationScores, scoresLoaded, scoreRows,
@@ -243,7 +246,7 @@ export function WindowFirstBriefingProvider({
       reachById, reachSettled, scoresSettled, todayStr, tomorrowStr, reachLens, reachVerdicts,
       ratingLens, homePlace, isPro, tideLocked, scoresLocked, picksLocked, driveLocked,
       origin, setOrigin, regions, effectiveReachById, reachMeasured,
-      comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds, baseLight, awayLight, nights],
+      comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds, baseLight, awayLight, nights, interests],
   );
 
   return (
@@ -273,6 +276,7 @@ WindowFirstBriefingProvider.propTypes = {
   onOpenSubRegions: PropTypes.func,
   /** Three states: a name, null for no postcode, undefined for not known — see the note above. */
   homePlace: PropTypes.string,
+  interests: PropTypes.shape({ darkSkyNights: PropTypes.bool }),
   comingUpLastSeenDate: PropTypes.string,
   /**
    * Sets the Coming-up last-seen date directly — no transform, unlike {@code setOrigin}. Two

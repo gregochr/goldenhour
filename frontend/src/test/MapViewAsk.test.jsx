@@ -681,7 +681,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
     // The served nights land: the row exists, and the SAME choice is applied to it.
     await landNights();
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(onSelectDate).toHaveBeenCalledTimes(1);
     expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
   });
@@ -713,7 +713,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
 
     await astro.land();
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
   });
 
@@ -725,7 +725,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
 
     await astro.land();
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
   });
 
@@ -737,7 +737,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
 
     await landNights();
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(screen.queryByTestId('probe-callout')).toBeNull();
   });
 
@@ -748,7 +748,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
 
     await astro.land();
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(screen.queryByTestId('probe-callout')).toBeNull();
   });
 
@@ -760,7 +760,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
 
     await astro.land();
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(screen.queryByTestId('probe-callout')).toBeNull();
   });
 
@@ -794,7 +794,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
 
     await rerenderTab({ onSelectDate, nights: TONIGHT_SERVED, askWindow: NIGHT });
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
   });
 
@@ -826,7 +826,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
       forecastDates: [YESTERDAY, TODAY],
       askWindow: { date: YESTERDAY, eventType: 'ASTRO', nonce: 1 },
     });
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
   });
 
   it('keeps a night `App` would refuse local, as the window control does: no forward, the pill still moves', async () => {
@@ -841,7 +841,7 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
     });
 
     expect(onSelectDate).not.toHaveBeenCalled();
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
   });
 
   it('a solar choice is unchanged: spent at once, and handed up as a solar window', async () => {
@@ -1146,7 +1146,7 @@ describe('the place panel shares Ask\'s column (K5)', () => {
 
       await astro.land();
 
-      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
       expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
     });
 
@@ -1697,7 +1697,7 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
     await landNights();
 
     expect(pill()).toHaveTextContent(/sunrise/i);
-    expect(pill()).not.toHaveTextContent(/astro/i);
+    expect(pill()).not.toHaveTextContent(/dark sky/i);
   });
 
   it('a window the reader picks on the map spends a choice still waiting for its row', async () => {
@@ -1755,7 +1755,7 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
     // One served answer carries both layers of the night, so the door and the choice see it in the same commit.
     await landNights(readyNights([night(TODAY, { aurora: auroraBlock() })]));
 
-    expect(pill()).toHaveTextContent(/astro/i);
+    expect(pill()).toHaveTextContent(/dark sky/i);
   });
 
   it('the camera is not sent to a pick the door beat', async () => {

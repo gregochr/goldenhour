@@ -51,7 +51,7 @@ class TideLightLiteShapingTest {
     }
 
     private static ExpandedHotTopicDetail expanded() {
-        return new ExpandedHotTopicDetail(List.of(), null,
+        return new ExpandedHotTopicDetail(List.of(),
                 new ExpandedHotTopicDetail.TideMetrics("King tide", "Full Moon", 47, 3));
     }
 
@@ -181,7 +181,6 @@ class TideLightLiteShapingTest {
         assertThat(t.withLocations(List.of("x")).liteDetail()).isEqualTo(LITE_SENTENCE);
         assertThat(t.withNlcWindows(null, null).liteDetail()).isEqualTo(LITE_SENTENCE);
         assertThat(t.withScience(null, null).liteDetail()).isEqualTo(LITE_SENTENCE);
-        assertThat(t.withExpandedDetail(null).liteDetail()).isEqualTo(LITE_SENTENCE);
         assertThat(t.withTideRun(null).liteDetail()).isEqualTo(LITE_SENTENCE);
         assertThat(t.withSurgeRun(null).liteDetail()).isEqualTo(LITE_SENTENCE);
         assertThat(t.withRarity("r").liteDetail()).isEqualTo(LITE_SENTENCE);

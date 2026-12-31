@@ -21,24 +21,24 @@ test('an aurora window on the light theme requests whole-number basemap zooms', 
   const rows = locations.slice(0, 12).map((l) => ({
     locationId: l.id, locationName: l.name, lat: l.lat, lon: l.lon, stars: 4, triaged: false,
   }));
+  await page.route('**/api/aurora/forecast/results/available-dates', (route) => route.fulfill({ json: [today] }));
+  await page.route('**/api/aurora/forecast/results?*', (route) => route.fulfill({ json: rows }));
+  // Tonight has stored aurora stars, so Night opens on Aurora.
   const best = { locationId: rows[0].locationId, name: rows[0].locationName, rating: 4 };
-  const scored = {
-    scored: true, verdict: 'WORTH_IT', best, byTier: {}, order: rows.map((r) => r.locationId),
-  };
+  const block = { scored: true, verdict: 'WORTH_IT', best, byTier: {}, order: rows.map((row) => row.locationId) };
   await page.route(/\/api\/nights(\?.*)?$/, (route) => route.fulfill({
     json: {
       currentNightEndsAt: null,
       nights: [{
         date: today,
-        nightStart: `${today}T21:00:00`,
-        nightEnd: `${today}T23:59:00`,
-        nightEvent: { kind: 'AURORA', label: 'Aurora', topicId: null },
-        darkSky: scored,
-        aurora: { ...scored, cloudAssumed: false },
+        nightStart: `${today}T18:00:00`,
+        nightEnd: null,
+        nightEvent: { kind: 'AURORA', label: 'Aurora', topicId: `AURORA:${today}` },
+        darkSky: { scored: false, verdict: null, best: null, byTier: {}, order: [] },
+        aurora: { ...block, cloudAssumed: false },
       }],
     },
   }));
-  await page.route('**/api/aurora/forecast/results?*', (route) => route.fulfill({ json: rows }));
   await page.reload();
   await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
 
@@ -52,7 +52,7 @@ test('an aurora window on the light theme requests whole-number basemap zooms', 
   await expect(page.getByTestId('map-screen')).toBeVisible();
 
   const pill = page.getByTestId('wf-win-pill');
-  await page.locator('[data-testid="sun-night-option"][data-option="night"]').click();
+  await page.getByRole('radio', { name: /^Night/ }).click();
   await expect(pill).toContainText('Aurora');
 
   await expect.poll(() => tileUrls.some((u) => u.includes('World_Dark_Gray_Base')), {

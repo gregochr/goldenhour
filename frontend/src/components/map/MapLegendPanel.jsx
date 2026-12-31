@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
-import { rampFor } from '../../utils/scoreRamp.js';
+import { nightRamp, rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import { AURORA_RAMP } from '../../utils/auroraRamp.js';
 import { RING_TIERS } from '../../utils/reachRings.js';
@@ -333,6 +333,7 @@ function LegendPanelBody({
  * @param {boolean} [props.ruledOutPainted] whether ruled-out places are painted their colour on this window
  * @param {boolean} [props.unscoredLineShown] whether the "not scored yet" line has words to show
  * @param {*} [props.unscoredLineText] the line's words
+ * @param {boolean} [props.nightSurface] a Night window: paint the dark ramp, whatever the page's theme
  * @param {object} [props.countsProps] {@link MapLegendCounts}'s props (without `srOnly`); absent, no counts
  * @param {number} props.handoverFraction `MapHeatLayer.fadeAt(zoom).markers` — 0 when the field is
  *   not offered at all (the panel is not mounted in that case, but the prop stays required so a
@@ -365,10 +366,11 @@ function LegendPanelBody({
  */
 export default function MapLegendPanel({
   open, onOpenChange, colourKey = null, windowUnscored = false, unscoredLineShown = false, unscoredLineText = null,
-  countsProps = null, ruledOutPainted = false, ...body
+  countsProps = null, ruledOutPainted = false, nightSurface = false, ...body
 }) {
-  // The theme's ramp (F4a): a theme change re-renders this and re-paints the bar.
-  const ramp = rampFor(useTheme());
+  // The theme's ramp (F4a): a theme change re-renders this and re-paints the bar. A night's map is dark in both themes.
+  const theme = useTheme();
+  const ramp = nightSurface ? nightRamp() : rampFor(theme);
   const rootRef = useRef(null);
   const panelRef = useRef(null);
   const chipRef = useRef(null);

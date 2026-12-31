@@ -510,7 +510,7 @@ describe('a NIGHT pick in the phone peek (docs/engineering/ask-night-plan.md §2
 
     await act(async () => { fireEvent.click(screen.getByTestId('ask-pick-select-1')); });
 
-    await waitFor(() => expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i));
+    await waitFor(() => expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i));
     expect(selectedDates).toContain(TODAY);
   });
 

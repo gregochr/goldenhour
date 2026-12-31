@@ -185,7 +185,8 @@ Block.propTypes = {
  * {@code sr-only} text carrying what the swatch, the PEAK tag and the dotted / faded edges show only visually.
  * The swatch and the PEAK tag are {@code aria-hidden}.
  *
- * <p><b>What a tap does</b>, first match wins: a lane with a {@code mapDoor} (a weather topic, for a date the reader
+ * <p><b>What a tap does</b>, first match wins: a lane with a {@code nightDoor} (aurora, meteors, dark sky) opens the
+ * Map's Night on that date; a lane with a {@code mapDoor} (a weather topic, for a date the reader
  * holds a forecast for) calls {@code onShowOnMap({kind:'event', date, eventType, topicType})}; otherwise
  * {@code onOpenLaneOnMap(target, type)} when a window card exists for it; else nothing. A lane's {@code jump} no
  * longer goes anywhere (its entry also has its own row in Further ahead, but a lane does not open it), so
@@ -313,6 +314,8 @@ const laneShape = PropTypes.shape({
   startCol: PropTypes.number.isRequired,
   endCol: PropTypes.number.isRequired,
   detail: PropTypes.string,
+  note: PropTypes.string,
+  nightDoor: PropTypes.shape({ date: PropTypes.string.isRequired, layer: PropTypes.string.isRequired }),
   detailDate: PropTypes.string,
   peak: PropTypes.string,
   startsBefore: PropTypes.bool.isRequired,

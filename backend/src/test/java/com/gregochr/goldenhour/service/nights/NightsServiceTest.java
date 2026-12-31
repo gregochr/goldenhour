@@ -41,6 +41,7 @@ import com.gregochr.goldenhour.service.aurora.AuroraForecastRunService;
 import com.gregochr.goldenhour.service.aurora.AuroraNightsService;
 import com.gregochr.goldenhour.service.aurora.AuroraStateCache;
 import com.gregochr.goldenhour.service.aurora.ClaudeAuroraInterpreter;
+import com.gregochr.goldenhour.service.aurora.TestNightWindows;
 import com.gregochr.goldenhour.service.aurora.WeatherTriageService;
 import com.gregochr.solarutils.SolarCalculator;
 import org.springframework.context.ApplicationEventPublisher;
@@ -139,7 +140,7 @@ class NightsServiceTest {
         AuroraProperties properties = new AuroraProperties();
         AuroraForecastRunService run = new AuroraForecastRunService(mock(NoaaSwpcClient.class),
                 mock(WeatherTriageService.class), mock(ClaudeAuroraInterpreter.class), locations, aurora,
-                properties, solar, state, mock(AuroraForecastResultWriter.class), clock);
+                properties, TestNightWindows.over(solar), state, mock(AuroraForecastResultWriter.class), clock);
         when(locations.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(roster);
         when(aurora.findForecastDatesWithMinStarsExcludingSimulated(3)).thenReturn(auroraRows.entrySet().stream()
                 .filter(e -> e.getValue().stream().anyMatch(r -> r.getStars() >= 3))
@@ -153,7 +154,7 @@ class NightsServiceTest {
         return new NightsService(locations, astro, astroService, shaper,
                 new NightHorizon(run, new AuroraNightsService(run, state), clock),
                 new NightReachResolver(reach, regions, matrix),
-                new NightAuroraReader(aurora, state, properties, new NightDawn(solar)), namer);
+                new NightAuroraReader(aurora, state, properties, TestNightWindows.over(solar)), namer);
     }
 
     private LocationEntity add(long id, String name, RegionEntity region, Double sqm, Integer bortle) {
@@ -387,6 +388,20 @@ class NightsServiceTest {
     }
 
     @Test
+    @DisplayName("cloudAssumed flips at the night's own nautical dawn, 05:24:21 UTC on 10 March")
+    void cloudAssumed_eitherSideOfDawn() {
+        LocationEntity a = add(1, "A", dales, 21.0, 3);
+        auroraRow(TODAY, a, 4, false, Instant.parse("2027-03-10T05:24:20Z"));
+
+        assertThat(night(service().nights(PRO, null), TODAY).aurora().cloudAssumed()).isTrue();
+
+        auroraRows.clear();
+        auroraRow(TODAY, a, 4, false, Instant.parse("2027-03-10T05:24:21Z"));
+
+        assertThat(night(service().nights(PRO, null), TODAY).aurora().cloudAssumed()).isFalse();
+    }
+
+    @Test
     @DisplayName("a stored night whose best is under 3 stars with no alert has no aurora block")
     void quietStoredNight_noAurora() {
         auroraRow(TODAY, add(1, "A", dales, 21.0, 3), 2, false, now);
@@ -576,7 +591,8 @@ class NightsServiceTest {
         NightsService service = new NightsService(locations, astro, astroService, shaper,
                 new NightHorizon(run, offeredNights, Clock.fixed(now, ZoneOffset.UTC)),
                 new NightReachResolver(reach, regions, matrix),
-                new NightAuroraReader(aurora, state, new AuroraProperties(), new NightDawn(new SolarCalculator())),
+                new NightAuroraReader(aurora, state, new AuroraProperties(),
+                        TestNightWindows.over(new SolarCalculator())),
                 new NightEventNamer(briefing, simulation, meteorStrategy, nlc, travel));
 
         NightsResponse response = service.nights(PRO, null);
