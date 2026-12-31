@@ -312,36 +312,49 @@ describe('warningLanesFor', () => {
   const matrix = { days: [{ date: 'd1' }] };
   const lanes = [{ key: 'x', firstCardKey: 'c1' }, { key: 'y', firstCardKey: 'c2' }];
 
-  it('looks each card\'s warnings up by key, and an absent card has none', () => {
+  it('splits each card\'s warnings by level, looked up by key: Yellow below, everything else (unknown too) above', () => {
     buildWarningLanes.mockReturnValue([]);
-    warningLanesFor(matrix, new Map([['c1', ['w']]]), null, null);
-    const [days, warningsOfCard] = buildWarningLanes.mock.calls[0];
+    const served = ['YELLOW', 'AMBER', 'RED', 'PURPLE', 'yellow', undefined].map((level) => ({ level }));
+    warningLanesFor(matrix, new Map([['c1', served]]), null, null);
+    expect(buildWarningLanes.mock.calls).toHaveLength(2);
+    const [[days, above], [belowDays, below]] = buildWarningLanes.mock.calls;
     expect(days).toBe(matrix.days);
-    expect(warningsOfCard({ key: 'c1' })).toEqual(['w']);
-    expect(warningsOfCard({ key: 'c9' })).toEqual([]);
+    expect(belowDays).toBe(matrix.days);
+    expect(above({ key: 'c1' }).map((w) => w.level)).toEqual(['AMBER', 'RED', 'PURPLE', undefined]);
+    expect(below({ key: 'c1' }).map((w) => w.level)).toEqual(['YELLOW', 'yellow']);
+    expect(above({ key: 'c9' })).toEqual([]);
+    expect(below({ key: 'c9' })).toEqual([]);
+  });
+
+  it('answers each group from its own build', () => {
+    buildWarningLanes.mockReturnValueOnce([lanes[0]]).mockReturnValueOnce([lanes[1]]);
+    const grouped = warningLanesFor(matrix, new Map(), () => {}, null);
+    expect(grouped.above.map((lane) => lane.key)).toEqual(['x']);
+    expect(grouped.below.map((lane) => lane.key)).toEqual(['y']);
   });
 
   it('is not tappable without a window route', () => {
     buildWarningLanes.mockReturnValue(lanes);
-    expect(warningLanesFor(matrix, new Map(), undefined, new Set(['c1'])).map((lane) => lane.tappable))
+    expect(warningLanesFor(matrix, new Map(), undefined, new Set(['c1'])).above.map((lane) => lane.tappable))
       .toEqual([false, false]);
   });
 
   it('is tappable only where the openable set holds the lane\'s first card', () => {
     buildWarningLanes.mockReturnValue(lanes);
-    expect(warningLanesFor(matrix, new Map(), () => {}, new Set(['c1'])).map((lane) => lane.tappable))
+    expect(warningLanesFor(matrix, new Map(), () => {}, new Set(['c1'])).above.map((lane) => lane.tappable))
       .toEqual([true, false]);
   });
 
   it('is tappable everywhere when the openable keys are not a set', () => {
     buildWarningLanes.mockReturnValue(lanes);
-    expect(warningLanesFor(matrix, new Map(), () => {}, null).map((lane) => lane.tappable)).toEqual([true, true]);
-    expect(warningLanesFor(matrix, new Map(), () => {}, ['c1']).map((lane) => lane.tappable)).toEqual([true, true]);
+    expect(warningLanesFor(matrix, new Map(), () => {}, null).above.map((lane) => lane.tappable)).toEqual([true, true]);
+    expect(warningLanesFor(matrix, new Map(), () => {}, ['c1']).above.map((lane) => lane.tappable)).toEqual([true, true]);
   });
 
   it('keeps every other field of the lane', () => {
     buildWarningLanes.mockReturnValue([lanes[0]]);
-    expect(warningLanesFor(matrix, new Map(), () => {}, null)).toEqual([{ key: 'x', firstCardKey: 'c1', tappable: true }]);
+    expect(warningLanesFor(matrix, new Map(), () => {}, null).below)
+      .toEqual([{ key: 'x', firstCardKey: 'c1', tappable: true }]);
   });
 });
 
@@ -358,7 +371,9 @@ describe('quietDatesOf', () => {
       day('d4', card(null), card(1)),
     ],
   };
-  const quiet = (warningLanes = [], added = [], topics = []) => [...quietDatesOf(matrix, warningLanes, { added }, topics)];
+  const quiet = (warningLanes = [], added = [], topics = [], below = []) => [
+    ...quietDatesOf(matrix, { above: warningLanes, below }, { added }, topics),
+  ];
 
   it('folds the days whose every window is served and at most two stars', () => {
     expect(quiet()).toEqual(['d1', 'd3']);
@@ -366,6 +381,10 @@ describe('quietDatesOf', () => {
 
   it('keeps a day open that carries a warning lane', () => {
     expect(quiet([{ dates: ['d1'] }])).toEqual(['d3']);
+  });
+
+  it('keeps a day open that carries only a Yellow lane, drawn under the cards', () => {
+    expect(quiet([], [], [], [{ dates: ['d3'] }])).toEqual(['d1']);
   });
 
   it('keeps a day open that carries a watched lane of its own', () => {
