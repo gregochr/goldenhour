@@ -54,7 +54,7 @@ describe('a night door and the date change that arrives with it', () => {
       },
     });
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(getAstroConditions).toHaveBeenLastCalledWith(FAR_NIGHT);
   });
 });

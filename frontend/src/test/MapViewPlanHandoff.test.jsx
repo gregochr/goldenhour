@@ -1107,12 +1107,12 @@ describe('MapView — a door locks the window it NAMES; one that names none hand
     const { rerender } = await renderTab({ ...props, planHandoff: null });
     // Put the map on the astro night by the reader's own choice (the Night segment).
     await switchSequence('night');
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
 
     await rerenderWith(rerender, { ...props, planHandoff: NO_EVENT });
 
     expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunset/i);
-    expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent(/dark sky/i);
   });
 
   it('control: a door NAMING sunrise lands on sunrise and keeps it when auto-selection would prefer sunset', async () => {
@@ -1165,7 +1165,7 @@ describe('MapView — night: select the night\'s row, but not until the row exis
 
     await rerenderWith(rerender, { onSelectDate, planHandoff: NIGHT_DOOR, nights: TONIGHT });
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(onSelectDate).toHaveBeenCalledTimes(1);
     expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
   });
@@ -1219,7 +1219,7 @@ describe('MapView — night: select the night\'s row, but not until the row exis
     const all = { planHandoff: null, interests: DARK_SKY, nights: readyNights([night(FAR_NIGHT)]), ...props };
     const view = await renderTab(all);
     await switchSequence('night');
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     return { ...view, props: all };
   }
   const auroraDoor = (nonce = 1) => ({
@@ -1245,7 +1245,7 @@ describe('MapView — night: select the night\'s row, but not until the row exis
     const onSelectDate = vi.fn();
     const { rerender, props } = await keepFarNight({ onSelectDate });
     await rerenderWith(rerender, { ...props, planHandoff: auroraDoor() });
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
 
     await rerenderWith(rerender, { ...props, planHandoff: auroraDoor(), nights: BOTH });
 
@@ -1281,7 +1281,7 @@ describe('MapView — night: select the night\'s row, but not until the row exis
 
     await rerenderWith(rerender, { onSelectDate, planHandoff: NIGHT_DOOR, nights: TONIGHT });
 
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
   });
 
@@ -1325,7 +1325,7 @@ describe('MapView — night: select the night\'s row, but not until the row exis
       planHandoff: { ...NIGHT_DOOR, source: 'map' },
       nights: TONIGHT,
     });
-    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
     expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
     // A map-sourced handoff is a window change and nothing more: no lens note, no lens.
     expect(screen.queryByTestId('map-lens-note')).toBeNull();

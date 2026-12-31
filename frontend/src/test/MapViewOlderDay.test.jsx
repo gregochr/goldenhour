@@ -472,7 +472,7 @@ describe('the ‹ load and an Ask night choice still waiting for its row', () =>
     expect(pill()).toHaveTextContent('Mon 12');
     await land();
 
-    expect(pill()).toHaveTextContent(/astro/i);
+    expect(pill()).toHaveTextContent(/dark sky/i);
   });
 
   it('the ‹ press overtakes a choice made before it', async () => {
@@ -483,7 +483,7 @@ describe('the ‹ load and an Ask night choice still waiting for its row', () =>
     await land();
     await finish(ctl, T3, { sunset: sunset(T3) });
 
-    expect(pill()).not.toHaveTextContent(/astro/i);
+    expect(pill()).not.toHaveTextContent(/dark sky/i);
     expect(pill()).toHaveTextContent('Mon 12');
   });
 });

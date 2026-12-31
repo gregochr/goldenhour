@@ -6196,15 +6196,14 @@
 .wf-sun-night-ico { width: 14px; height: 14px; flex: none; }
 .wf-sun-night-words { display: flex; min-width: 0; white-space: pre; }
 .wf-sun-night-event { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (min-width: 760px), (min-width: 640px) and (orientation: landscape) {
-  .wf-win-control:has(.wf-sun-night) { width: 708px; }
-  .wf-map-screen-window:has(.wf-sun-night) { flex-basis: 708px; }
-}
+.wf-win-control:has(.wf-sun-night) { width: 708px; }
+.wf-map-screen-window:has(.wf-sun-night) { flex-basis: 708px; }
 /* The phone: the switch leads the picker row and the pill shrinks to the time. The rest of the pill's words
    stay in the accessibility tree; the past tag stays on screen. */
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-sun-night { width: 172px; }
-  .wf-win-control:has(.wf-sun-night) { flex-wrap: wrap; }
+  .wf-map-screen-window:has(.wf-sun-night) { flex-basis: 100%; }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-control:has(.wf-sun-night) { width: 100%; flex-wrap: wrap; }
   .wf-win-control:has(.wf-sun-night) .wf-win-pill { flex: 1 1 64px; }
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time] :is(.wf-win-label, .wf-win-pick, .wf-win-verdict) {
     position: absolute;

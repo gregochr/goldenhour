@@ -266,7 +266,7 @@ describe('MapView inside the map view: what it publishes', () => {
         windowCardsByKey: withBestReach({ locationId: 1, locationName: 'Near' }),
         planHandoff: door({ eventType: 'ASTRO', locationName: 'Near' }),
       });
-      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
       expect(readLight()).toBeNull();
     });
 
@@ -321,7 +321,7 @@ describe('MapView inside the map view: what it publishes', () => {
       await renderTab({
         autoEventType: 'ASTRO', nights: readyNights([night(TODAY)]), windowCardsByKey: cardWith({ bestReach: pick }),
       });
-      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/dark sky/i);
       expect(header.mock.lastCall[0].best).toBeNull();
     });
 
