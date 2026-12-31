@@ -166,6 +166,11 @@ export function switchTarget({
     ?? sun.find((r) => r.date > date) ?? sun[sun.length - 1] ?? null;
 }
 
+/** A night's title as it is spoken in a sentence: "tonight", "tomorrow night", "on Sunday night". */
+function spokenNight(label) {
+  return label === 'Tonight' || label === 'Tomorrow night' ? label.toLowerCase() : `on ${label}`;
+}
+
 /**
  * The Night segment's words for the night of the date on screen (B2 finishes the control).
  *
@@ -179,7 +184,7 @@ export function nightSegment(nights, date, todayStr) {
   const kind = night?.nightEvent?.kind ?? null;
   const word = kind ? EVENT_LABEL[kind] : null;
   if (!word) return { label: 'Night', name: 'Night', kind: null };
-  const when = date === todayStr ? 'tonight' : `on ${nightLabel(date, todayStr).replace(/ night$/, '')}`;
+  const when = spokenNight(nightLabel(date, todayStr));
   return { label: `Night · ${word}`, name: `Night, ${word.toLowerCase()} forecast ${when}`, kind };
 }
 
