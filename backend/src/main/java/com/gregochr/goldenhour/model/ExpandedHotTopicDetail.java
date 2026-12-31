@@ -11,19 +11,19 @@ import java.util.List;
  * <p>Each topic type populates a different subset of fields — all others are null.
  * {@code @JsonInclude(NON_NULL)} keeps the JSON compact.
  *
- * <p>All types use {@code regionGroups} for consistency: aurora regions contain
- * gloss + verdict + location weather; bluebell regions contain scores + exposure;
- * tide regions contain coastal location metadata.
+ * <p>Tide topics are the only ones that carry it: their region groups hold coastal location metadata.
  *
- * @param regionGroups     locations grouped by region (all types use this)
- * @param bluebellMetrics  pill-level bluebell metrics (non-null for BLUEBELL only)
+ * <p>⚠️ Briefings saved before the bluebell gloss was removed still carry the bluebell keys
+ * ({@code bluebellMetrics}, {@code bluebellLocationMetrics}, {@code badge}, {@code glossHeadline},
+ * {@code glossDetail}); every record here ignores unknown properties, so they still load.
+ *
+ * @param regionGroups     locations grouped by region
  * @param tideMetrics      pill-level tide metrics (non-null for KING_TIDE/SPRING_TIDE only)
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ExpandedHotTopicDetail(
         List<RegionGroup> regionGroups,
-        BluebellMetrics bluebellMetrics,
         TideMetrics tideMetrics) {
 
     /**
@@ -34,15 +34,13 @@ public record ExpandedHotTopicDetail(
      */
     public ExpandedHotTopicDetail forLite() {
         return tideMetrics == null ? this
-                : new ExpandedHotTopicDetail(regionGroups, bluebellMetrics, tideMetrics.forLite());
+                : new ExpandedHotTopicDetail(regionGroups, tideMetrics.forLite());
     }
 
     /**
      * A group of locations within a single region.
      *
      * @param regionName    display name of the region
-     * @param glossHeadline Claude-generated one-line headline (nullable)
-     * @param glossDetail   Claude-generated expanded detail (nullable)
      * @param verdict       region verdict: GO / MARGINAL / STANDDOWN (nullable)
      * @param locations     locations within this region
      */
@@ -50,8 +48,6 @@ public record ExpandedHotTopicDetail(
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RegionGroup(
             String regionName,
-            String glossHeadline,
-            String glossDetail,
             String verdict,
             List<LocationEntry> locations) {
     }
@@ -59,66 +55,19 @@ public record ExpandedHotTopicDetail(
     /**
      * A single location within a region group.
      *
-     * @param locationName          display name of the location
-     * @param locationType          location type label (e.g. "Woodland", "Coastal")
-     * @param badge                 optional badge text (e.g. "Best"); nullable
-     * @param bluebellLocationMetrics bluebell-specific metrics (nullable)
-     * @param tideLocationMetrics     tide-specific metrics (nullable)
+     * @param locationName        display name of the location
+     * @param locationType        location type label (e.g. "Coastal")
+     * @param tideLocationMetrics tide-specific metrics (nullable)
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record LocationEntry(
             String locationName,
             String locationType,
-            String badge,
-            BluebellLocationMetrics bluebellLocationMetrics,
             TideLocationMetrics tideLocationMetrics) {
-
-        /**
-         * Returns this entry without its bluebell rating: the metrics (score, exposure, summary) and the
-         * "Best" badge, which states the entry is the region's top rating, are removed. The name and the
-         * location-type label stay, as does the tide detail.
-         *
-         * @return a copy for a reader whose sub-region picks do not cover this location
-         */
-        public LocationEntry withoutBluebellRating() {
-            return new LocationEntry(locationName, locationType, null, null, tideLocationMetrics);
-        }
-
-        /**
-         * Returns this entry without its badge (the "Best" mark states a ranking).
-         *
-         * @return a copy with {@code badge} null
-         */
-        public LocationEntry withoutBadge() {
-            return new LocationEntry(locationName, locationType, null, bluebellLocationMetrics,
-                    tideLocationMetrics);
-        }
     }
 
     // ── Pill-level metrics ─────────────────────────────────────────────────
-
-    /**
-     * Pill-level bluebell metrics.
-     *
-     * @param bestScore            highest bluebell rating (1–5) across all regions; null when the reader's
-     *                             sub-region picks do not cover the rated places
-     * @param qualityLabel         human-readable quality: "Excellent" / "Good" / "Fair"; null with the score
-     * @param scoringLocationCount number of locations included in the expanded detail
-     */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record BluebellMetrics(Integer bestScore, String qualityLabel, int scoringLocationCount) {
-
-        /**
-         * Returns these metrics without the best score and the label derived from it; the count stays.
-         *
-         * @return a copy for a shaped reader
-         */
-        public BluebellMetrics withoutScore() {
-            return new BluebellMetrics(null, null, scoringLocationCount);
-        }
-    }
 
     /**
      * Pill-level tide metrics.
@@ -145,18 +94,6 @@ public record ExpandedHotTopicDetail(
     }
 
     // ── Per-location typed metrics ─────────────────────────────────────────
-
-    /**
-     * Bluebell-specific metrics for a single location.
-     *
-     * @param score     bluebell rating (1–5)
-     * @param exposure  exposure type: "WOODLAND" or "OPEN_FELL"
-     * @param summary   bluebell condition summary text (nullable)
-     */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record BluebellLocationMetrics(int score, String exposure, String summary) {
-    }
 
     /**
      * Tide-specific metrics for a single location.

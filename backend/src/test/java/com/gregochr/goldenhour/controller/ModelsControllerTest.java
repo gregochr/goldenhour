@@ -235,21 +235,6 @@ class ModelsControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.active").value("SONNET"));
     }
 
-    @Test
-    @DisplayName("PUT /api/models/active accepts BLUEBELL_GLOSS, a live run type the screen now lists")
-    void setActiveModel_bluebellGloss_succeeds() throws Exception {
-        String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
-        when(modelSelectionService.setActiveModel(RunType.BLUEBELL_GLOSS, EvaluationModel.SONNET))
-                .thenReturn(EvaluationModel.SONNET);
-
-        mockMvc.perform(put("/api/models/active")
-                .header("Authorization", "Bearer " + adminToken)
-                .contentType("application/json")
-                .content("{\"runType\":\"BLUEBELL_GLOSS\",\"model\":\"SONNET\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.runType").value("BLUEBELL_GLOSS"));
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {"VERY_SHORT_TERM", "SHORT_TERM", "LONG_TERM"})
     @DisplayName("PUT /api/models/active refuses a name RunType no longer declares (the retired term types) "
@@ -259,7 +244,7 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"WEATHER", "TIDE"})
+    @ValueSource(strings = {"WEATHER", "TIDE", "BLUEBELL_GLOSS"})
     @DisplayName("PUT /api/models/active refuses a live run type that is not configurable with 400: "
             + "the CONFIGURABLE_RUN_TYPES guard")
     void setActiveModel_nonConfigurableLiveRunType_badRequest(String runType) throws Exception {
@@ -338,7 +323,7 @@ class ModelsControllerTest extends AbstractControllerTest {
                         && type != RunType.BATCH_FAR_TERM)
                 .toList();
         assertThat(refusing).containsExactly(RunType.AURORA_EVALUATION,
-                RunType.AURORA_GLOSS, RunType.BLUEBELL_GLOSS, RunType.ASK, RunType.ASK_READY);
+                RunType.AURORA_GLOSS, RunType.ASK, RunType.ASK_READY);
         for (RunType runType : refusing) {
             mockMvc.perform(put("/api/models/active")
                     .header("Authorization", "Bearer " + adminToken)

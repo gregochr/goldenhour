@@ -18,7 +18,6 @@ import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.entity.DailyBriefingCacheEntity;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
-import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -86,8 +85,6 @@ class BriefingServiceStepsTest {
     @Mock
     private BriefingGlossService glossService;
     @Mock
-    private BluebellGlossService bluebellGlossService;
-    @Mock
     private BriefingAuroraSummaryBuilder auroraSummaryBuilder;
     @Mock
     private BriefingHierarchyBuilder hierarchyBuilder;
@@ -125,7 +122,7 @@ class BriefingServiceStepsTest {
     private BriefingService service(Clock clock) {
         return new BriefingService(locationService, weatherLoader, jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(), headlineGenerator, glossService,
-                bluebellGlossService, auroraSummaryBuilder, hierarchyBuilder, slotBuilder, eventPublisher,
+                auroraSummaryBuilder, hierarchyBuilder, slotBuilder, eventPublisher,
                 hotTopicAggregator, evaluationViewService, BLUEBELL, nlcClarityService, meteorClarityService,
                 surgeCurveService, clock, marineWaveRefreshService, regionSnapshotService, assembler,
                 new BriefingRegionEvaluationRollup(clock), eclipseSightAssembler, new ServedBriefingEpoch());
