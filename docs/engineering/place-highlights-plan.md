@@ -1,6 +1,6 @@
 # Seasons and highlights: what a place offers, and when — build plan
 
-Owner request, 2026-12-31. Status: **second design, awaiting the owner's approval. Nothing is built.** The first design (in this file's
+Owner request, 2026-12-31. Status: **second design, approved by the owner (2026-12-31), S0 to S4.** The first design (in this file's
 history, #2851) was rejected the same day by three separate architecture reviews (§2). This one was then
 reviewed again, and its eleven findings are folded in. Every place and line below is invented.
 
