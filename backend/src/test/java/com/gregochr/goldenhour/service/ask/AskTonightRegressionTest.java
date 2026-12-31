@@ -38,7 +38,7 @@ import static org.mockito.Mockito.when;
  * <p>The owner's approval of these assertions is pending; until given, a failure here is a signal, not a gate.
  *
  * <p>Excluded from {@code mvn verify} (tagged "prompt-regression") and from PIT, and skips without an API key.
- * Run on demand, spending real money (some pence: eighteen questions, several calls each), with:
+ * Run on demand, spending real money (some pence: twenty-three questions, several calls each), with:
  * <pre>
  *   cd backend &amp;&amp; ANTHROPIC_API_KEY=sk-ant-... ./mvnw test -Pprompt-regression \
  *       -Dtest=AskTonightRegressionTest
@@ -134,6 +134,15 @@ class AskTonightRegressionTest {
         AskAnswer answer = ask("and what about tonight?", null, BEFORE_SUNSET, List.of(stars));
 
         isTonightsAstro(answer);
+    }
+
+    @Test
+    void theInvitedNightSkyQuestionAfterASunsetExchangeIsTheNightSky() {
+        ThreadExchange sunset = exchange("best near home tonight?",
+                "Bamburgh is worth it at tonight's sunset. " + AskNightSkyLine.LINE, TONIGHT_SUNSET);
+
+        everyTime(() -> ask("what about tonight's night sky?", null, BEFORE_SUNSET, List.of(sunset)),
+                AskTonightRegressionTest::isTonightsAstro);
     }
 
     private static ThreadExchange exchange(String question, String summary, String windowId) {

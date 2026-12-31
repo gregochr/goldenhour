@@ -381,4 +381,16 @@ class AskThreadValidationTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no thread");
         assertThat(AskRunOptions.typed(thread)).isNotEqualTo(AskRunOptions.none());
     }
+
+    @Test
+    @DisplayName("the server's night-sky line is stripped from an earlier summary before the 60-word cut")
+    void nightSkyLineIsStripped() {
+        String words = "word ".repeat(56) + "end.";
+
+        // 57 words plus the line's 9: cut first, a fragment of the line would be kept.
+        assertThat(AskQuestionSanitiser.sanitiseThreadSummary(words + " " + AskNightSkyLine.LINE).sanitised())
+                .isEqualTo(words);
+        assertThat(AskQuestionSanitiser.sanitiseThreadSummary("Go.\n " + AskNightSkyLine.LINE + "  ").sanitised())
+                .isEqualTo("Go.");
+    }
 }

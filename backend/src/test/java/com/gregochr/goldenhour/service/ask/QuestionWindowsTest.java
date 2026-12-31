@@ -335,6 +335,31 @@ class QuestionWindowsTest {
                 null, AskThread.EMPTY, at(AskFixtures.NOW))).isEqualTo(sunsetReading(true));
     }
 
+    @Test
+    @DisplayName("a question naming a night subject has no reading, so the night tool's own rule takes it")
+    void nightSubjectsGiveNoReading() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+        AskSnapshot.Night tonightRow = snapshot.nights().night("2026-10-05_astro").orElseThrow();
+
+        for (String subject : List.of("night sky", "night skies", "star", "stars", "stargazing", "star gazing",
+                "star-gazing", "milky way", "dark sky", "dark skies", "clear sky", "clear skies", "Bortle",
+                "aurora", "northern lights", "astro", "astrophotography")) {
+            AskQuestion question = typed("Any " + subject + " tonight?");
+            assertThat(QuestionWindows.tonightReading(question, snapshot, AskScope.ALL, null, AskThread.EMPTY,
+                    at(AskFixtures.NOW))).as(subject).isEqualTo(NONE);
+            assertThat(QuestionWindows.tonightReading(question, snapshot, AskScope.ALL, tonightRow, AskThread.EMPTY,
+                    at(AskFixtures.NOW))).as(subject).isEqualTo(NONE);
+        }
+        for (String invited : List.of("What about tonight's night sky?", "Ask about tonight’s night sky",
+                "What about the night sky tonight?")) {
+            assertThat(QuestionWindows.tonightReading(typed(invited), snapshot, AskScope.ALL, null,
+                    AskThread.EMPTY, at(AskFixtures.NOW))).as(invited).isEqualTo(NONE);
+        }
+        // Whole words only.
+        assertThat(QuestionWindows.tonightReading(typed("Best starter spot tonight?"), snapshot, AskScope.ALL,
+                null, AskThread.EMPTY, at(AskFixtures.NOW))).isEqualTo(sunsetReading(true));
+    }
+
     // -- the latest exchange with picks (decided in code) ---------------------------------------
 
     private static ThreadExchange exchange(String... windowIds) {

@@ -50,12 +50,13 @@ class AskWarningPromptTest {
      * All four were re-pinned when the astro-5 wording moved from the rating-words rule to the night bullet.
      * All four were re-pinned when the night bullet's "tonight" definition was limited to night questions (a
      * plain "tonight" is sunset first).
+     * All four were re-pinned when the night bullet gained "the night sky" and "astro".
      */
     private static final Map<String, String> PRE_W6 = Map.of(
-            "true,true", "15265:5f43cab8ecaad2464217c9a75c22672006f444d11d1680abfa7de45c13b4518a",
-            "true,false", "14005:74e095ac75a9247ae9e73637b39e87593401e8ee729a54ac1c3fa107675d021c",
-            "false,true", "8563:2721ffa6fdc84c15f973887190fdfa149455ec73dcaeafec3c5dc18666dec54c",
-            "false,false", "7303:b2f2942ddcfbdfde2578daf16424794b876faabaea5a05d44b67b05a9ba451b2");
+            "true,true", "15287:55faffd66735b11b3c43414b7307bd73e6d023dbb1c42f7df8a0489bd9d45563",
+            "true,false", "14027:651af9b9a1fe9c066de7f7f563293dd5eee0cde5cce3e39cdf4a009d6aa10fd6",
+            "false,true", "8585:bdbd3eb2b354c707c820e51377167b639169077efa82be106936b7805c0065ce",
+            "false,false", "7325:2834d786d3229200c5fb73057508f3aa851657d1bc79f2a31977abd760389cc5");
 
     private static String fingerprint(String text) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

@@ -347,14 +347,20 @@ public class AskService {
     /** Step 5: the Ready answer to serve, when the question matches one (logged), else empty. */
     private Optional<AskResponse> readyMatch(Turn turn) {
         Optional<AskReadyResponse.Question> ready = turn.thread().isEmpty()
-                ? intentMatcher.match(turn.question(), turn.snapshot())
-                        .filter(match -> !isSolarAnswerToNightSky(match, turn))
-                : Optional.empty();
+                ? intentMatcher.match(turn.question(), turn.snapshot()) : Optional.empty();
         if (ready.isEmpty()) {
             return Optional.empty();
         }
+        QuestionWindows.TonightReading tonight = tonightReadingOf(turn);
+        if (isSolarAnswerToNightSky(ready.get(), tonight)) {
+            return Optional.empty();
+        }
         AskReadyResponse.Answer answer = ready.get().answer();
-        AskResponse response = new AskResponse(true, AskResponse.KIND_READY, answer.summary(),
+        // The line is added to this response only: the shared Ready row and GET /api/ask/ready are as stored.
+        String summary = AskNightSkyLine.apply(answer.summary(), answer.answerable(),
+                answer.picks().stream().map(AskReadyResponse.Pick::windowId).toList(), !answer.events().isEmpty(),
+                tonight, turn.question());
+        AskResponse response = new AskResponse(true, AskResponse.KIND_READY, summary,
                 answer.picks(), answer.events(), null, answer.tryThese(), left(turn), turn.limit(), false,
                 ready.get().generatedAt(), ready.get().runLabel(), null, null, null,
                 answer.windows());
@@ -363,18 +369,24 @@ public class AskService {
     }
 
     /**
-     * Whether a matched Ready answer is a sunrise or sunset one while the question's "tonight" reads as the night
-     * sky ({@link QuestionWindows#tonightReading}), so the Ready answer would answer a different question. The
-     * Ready night-sky answer is never one.
+     * How the question's "tonight" reads ({@link QuestionWindows#tonightReading}) for the Ready match, which runs
+     * only with no thread.
      */
-    private boolean isSolarAnswerToNightSky(AskReadyResponse.Question match, Turn turn) {
-        if (ReadyQuestion.NIGHT_SKY.name().equals(match.id())) {
-            return false;
-        }
+    private QuestionWindows.TonightReading tonightReadingOf(Turn turn) {
         AskSnapshot.Night contextNight = QuestionWindows.contextNight(turn.question(), turn.snapshot(),
                 turn.context());
         return QuestionWindows.tonightReading(turn.question(), turn.snapshot(), turn.question().scope(),
-                contextNight, AskThread.EMPTY, clock).kind() == QuestionWindows.Tonight.NIGHT_SKY;
+                contextNight, AskThread.EMPTY, clock);
+    }
+
+    /**
+     * Whether a matched Ready answer is a sunrise or sunset one while the question's "tonight" reads as the night
+     * sky, so the Ready answer would answer a different question. The Ready night-sky answer is never one.
+     */
+    private static boolean isSolarAnswerToNightSky(AskReadyResponse.Question match,
+            QuestionWindows.TonightReading tonight) {
+        return !ReadyQuestion.NIGHT_SKY.name().equals(match.id())
+                && tonight.kind() == QuestionWindows.Tonight.NIGHT_SKY;
     }
 
     /** Step 6: the cached typed answer to serve, when there is one (logged), else empty. */
