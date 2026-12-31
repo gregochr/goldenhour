@@ -209,7 +209,7 @@ function ControlView({ view }) {
       data-flash={flashPhase}
       onKeyDown={actions.onKeyDown}
     >
-      {switchShown && <ModeSwitch nightNav={nightNav} todayStr={todayStr} setOpen={setOpen} />}
+      {switchShown && <ModeSwitch nightNav={nightNav} todayStr={todayStr} setOpen={setOpen} pillRef={view.pillRef} />}
       {events.length > 0 && <EventControls view={view} />}
     </div>
   );
@@ -303,7 +303,7 @@ function NextStep({ view }) {
 NextStep.propTypes = { view: PropTypes.object.isRequired };
 
 /** The Sun / Night switch, naming the night of the date on screen; a press also closes the window menu. */
-function ModeSwitch({ nightNav, todayStr, setOpen }) {
+function ModeSwitch({ nightNav, todayStr, setOpen, pillRef }) {
   const date = nightNav.activeRow?.date ?? todayStr;
   const segment = nightSegment(nightNav.nights, date, todayStr);
   return (
@@ -313,6 +313,7 @@ function ModeSwitch({ nightNav, todayStr, setOpen }) {
       nightLabel={segment.label}
       nightName={segment.name}
       nightKind={segment.kind}
+      unmountFocusRef={pillRef}
     />
   );
 }
@@ -326,6 +327,7 @@ ModeSwitch.propTypes = {
   }).isRequired,
   todayStr: PropTypes.string,
   setOpen: PropTypes.func.isRequired,
+  pillRef: PropTypes.shape({ current: PropTypes.any }),
 };
 
 /** The pill's props, picked from the view model. */

@@ -153,7 +153,10 @@ describe('the slicer sees every rule there is', () => {
     for (const block of topLevelBlocks(readCss())) {
       if (!block.selector.startsWith('@')) continue;
       const nested = topLevelBlocks(block.body)
-        .filter((r) => NEEDLES.some((needle) => r.selector.includes(needle)));
+        .filter((r) => NEEDLES.some((needle) => r.selector.includes(needle)))
+        // Rules gated on the Sun | Night switch never match this file's controls, which carry none; their
+        // widths are measured in the browser.
+        .filter((r) => !r.selector.includes(':has(.wf-sun-night)'));
       if (nested.length && !QUERIES.some((q) => block.selector.includes(q))) {
         stray.push(`${block.selector} → ${nested.map((r) => r.selector).join(', ')}`);
       }

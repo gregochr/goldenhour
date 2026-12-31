@@ -208,3 +208,10 @@ Scoring, thresholds, prompts, Ask, and sunrise and sunset maps beyond removing t
   Production: `landing/map-phone`, and in `guide/shots/` `map-phone`, `map-split`, `map-sunset`, `open-map`, `warn-map-chips`, `warn-map-open`, `warn-places`. Local: `map-window`, `map-book`, `ask-on-map`. New: a Night map, a night card.
 - **Guide pages:** `map`, `night-sky` (keep the ids `alerts` and `aurora-map`; the app links to them), `this-week`, `reading-the-forecast`, `index`, `settings`, `getting-started`. `landingGuideKeys.test.js` pins some night sentences.
 - **Docs:** `reference/` `map-tab`, `aurora`, `plan-tab`, `architecture-decisions`, `roles-and-gating`, `api-endpoints`, `ask-photocast`; `screen-spec.md`; `map-tab-v2/README.md`; `night-words-plan.md`; `aurora-pro-door-plan.md`; `landing/README.md`.
+
+### The switch's event name (B2, from the layout review; amends PROMPT-B's "at 320")
+The name is drawn whole or not at all, never cut: the icon and "Night" stay, and the accessible name keeps the event.
+- Desktop and tablet: the switch is at least 236px, which holds "Night · Noctilucent cloud", so the arrows never move.
+- Phone from 440px: the same. 390 to 439: "Aurora" and "Meteors" whole (at least 184px), "Noctilucent cloud" dropped.
+- Phone under 390px: no event name.
+- The pill gives the width: where the control is 504px it shows day, time and verdict word.

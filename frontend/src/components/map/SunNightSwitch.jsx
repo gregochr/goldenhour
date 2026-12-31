@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import TopicIcon from './TopicIcon.jsx';
 
@@ -30,8 +31,19 @@ OptionIcon.propTypes = { option: PropTypes.oneOf(OPTIONS).isRequired, kind: Prop
  * from the drawing and stays in the accessible name.
  */
 export default function SunNightSwitch({
-  mode, onChange, nightLabel = 'Night', nightName = 'Night', nightKind = null,
+  mode, onChange, nightLabel = 'Night', nightName = 'Night', nightKind = null, unmountFocusRef = null,
 }) {
+  const rootRef = useRef(null);
+  // The switch can leave while it holds focus (the arrows go to Sun for a reader Night is otherwise not offered
+  // to). The layout cleanup runs with the node still in the page, so focus moves to the named control.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    // Read at cleanup, not now: the named control may not be drawn yet when this effect runs.
+    const target = unmountFocusRef;
+    return () => {
+      if (root?.contains(document.activeElement)) target?.current?.focus();
+    };
+  }, [unmountFocusRef]);
   function onKeyDown(event) {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
@@ -42,7 +54,14 @@ export default function SunNightSwitch({
   // "Night · Aurora": the word always drawn, the event after it.
   const eventWords = nightLabel.startsWith('Night') ? nightLabel.slice('Night'.length) : '';
   return (
-    <div className="wf-seg wf-sun-night" role="radiogroup" aria-label="Sun or night" data-testid="sun-night-switch">
+    <div
+      ref={rootRef}
+      className="wf-seg wf-sun-night"
+      role="radiogroup"
+      aria-label="Sun or night"
+      data-testid="sun-night-switch"
+      data-night={nightKind ?? undefined}
+    >
       {OPTIONS.map((option) => (
         <button
           key={option}
@@ -76,4 +95,5 @@ SunNightSwitch.propTypes = {
   nightLabel: PropTypes.string,
   nightName: PropTypes.string,
   nightKind: PropTypes.string,
+  unmountFocusRef: PropTypes.shape({ current: PropTypes.any }),
 };
