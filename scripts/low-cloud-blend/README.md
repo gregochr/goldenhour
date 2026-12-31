@@ -62,3 +62,23 @@ Readings of the plan that the code fixes:
 - A thin strip is stood down only above 80 (the exemption variant, shown only).
 - ICON cells are searched in double precision. `grids.native_nearest` given the stored float32 coordinates
   picks a neighbouring cell for one of the first test's 55 airports.
+
+## Part B at our own places (`ours_*.py`)
+
+Plan section 4. Private inputs (`forecasts.csv.gz`, `ratings.csv`) go in `cache/ours/`, which git ignores;
+`data-ours/` holds totals and twenty flips only. The table of rated slots stays in `cache/ours/rated.md`.
+
+```bash
+$P ours_extract.py prepare                # grid cells for every stored run's points
+$P ours_extract.py index                  # run lists up to 30 December (starts from any copied runs_*.json)
+$P ours_extract.py fetch                  # rerun until "remaining: 0"
+$P ours_extract.py bucket                 # Met Office hourly runs, where newer
+$P ours_extract.py assemble               # cache/ours/replay.npz
+$P ours_extract.py obs                    # airport reports near our middle points
+$P ours_report.py                         # data-ours/report.md and stats.json
+```
+
+`prepare` needs `cache/cone/icon_coords.npz` (copied, or written by `cone_extract.py`). Readings of the plan:
+a stored run's look is its UTC hour (before 11 overnight, before 18 afternoon, else evening); a run counts as
+available 15, 45 or 75 minutes before the stored run's time (rounded down to 5 minutes), and the margin with
+the best match to the stored values is used; points come from each place's own coordinates.

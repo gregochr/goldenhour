@@ -1,6 +1,6 @@
 # The low-cloud blend at our own places
 
-**Status:** Part A **passed**, 2026-12-30 (§10). Part B waits for the owner's export. Plan revised after one adversarial review (§9). Follows `low-cloud-blend-plan.md` §9 (pass) and is its §5 step 1. **Measurement
+**Status:** Part A **passed**, 2026-12-30 (§10). Part B **done**, 2026-12-31 (§11): it supports a hidden run. Plan revised after one adversarial review (§9). Follows `low-cloud-blend-plan.md` §9 (pass) and is its §5 step 1. **Measurement
 only:** no production code, no Claude spend, no call on production's Open-Meteo allowance.
 
 ## 1. What the first test left open
@@ -157,3 +157,29 @@ is corrected here; the first result is left as recorded.
 
 **What it does not say.** The days are the ones the first test used, so this shows the gain survives the app's geometry, not that it repeats on fresh days.
 Rain, visibility and the stars themselves are untouched. One call in five is still wrong.
+
+## 11. Part B result (2026-12-31)
+
+103,517 stored runs at 264 places, 9 October to 30 December (67 of 83 dates have stored runs in the export). In full:
+`scripts/low-cloud-blend/data-ours/report.md`. A slot is a place, date and event, at its last stored run.
+
+- **The replay is really us:** 95% of replayed Met Office values are within 20 points of what was stored (75% needed), 94% on the same side of 60.
+- **What would change:** 16% of slots. 2,511 newly let through (9.2%), 1,843 newly stood down (6.7%). The stand-down share goes from 50.5% to 48.1%, and no region
+  moves by more than 10 points. About a quarter of the changes come from the replay differing from the stored value, not from the blend.
+- **Who was right,** near an airport (6,533 slots, 139 places, only 10 airports, 65 days, mostly sunrise): wrong calls 20.6% for the blend, 25.5% for the replayed Met Office, so
+  **18.9% fewer** (lower bound 10.5%). Against the stored value it is 24.1%, which flatters the blend by the replay gap.
+- **Rating load:** about 193 slots a day now, plus 37, minus 23: 13 more a day (7%).
+- **"How was it?"** 20 ratings: too few. None of the 10 rated 3 or more is stood down now, and the blend would stand down one of them. Of the 10 rated 2 or less, both stand
+  down the same four.
+
+**The two kinds of flip are not equally good here** (looked at after the result, so a lead and not a finding):
+
+| Near an airport, against the replayed Met Office | Slots | Days | Low cloud was there |
+|---|---|---|---|
+| Newly let through | 428 | 39 | 18%: right about four times in five |
+| Newly stood down | 449 | 41 | 54%: little better than a coin toss |
+| of those, sunrise | 370 | 35 | 51% |
+
+Part A did not show such a gap (68% and 63% right), so it may be these few airports. It matters because a wrong stand-down hides a good morning, and 618 of the newly
+stood-down slots had been given 3 or 4 stars by the app. **The hidden run must therefore score two uses, both fixed beforehand:** the blend for every decision, and the blend
+only to let through what the Met Office alone would have stood down.

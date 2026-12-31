@@ -1,0 +1,1368 @@
+{
+ "chosen": [
+  15,
+  true
+ ],
+ "cost": {
+  "days": 67,
+  "extra_ratings_per_day": 36.59701492537314,
+  "lost_ratings_per_day": 23.328358208955223,
+  "net_ratings_per_day": 13.26865671641791,
+  "newly_down": 1843,
+  "newly_down_with_stars": 1563,
+  "newly_through": 2511,
+  "open_now_per_day": 192.59701492537314,
+  "stars": {
+   "1": 56,
+   "2": 889,
+   "3": 533,
+   "4": 85
+  },
+  "through_not_stopped_otherwise": 2452,
+  "through_without_stored_rating": 1009
+ },
+ "dates": 67,
+ "days": {
+  "days_in_data": 67,
+  "days_newly_down": 58,
+  "days_newly_through": 57,
+  "days_with_a_flip": 67,
+  "share_from_10_busiest_days": 0.31189710610932475
+ },
+ "first_date": "2026-10-09",
+ "last_date": "2026-12-30",
+ "match": {
+  "margin 15 min, with hourly runs": {
+   "far": {
+    "afternoon, lead 0": {
+     "mean_abs": 7.706745348741906,
+     "n": 12201,
+     "over_60_agree": 0.9218096877305139,
+     "within_10": 0.7708384558642735,
+     "within_20": 0.8746824030817146,
+     "within_5": 0.6745348741906401
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 8.389884839130952,
+     "n": 16846,
+     "over_60_agree": 0.9074557758518342,
+     "within_10": 0.7636827733586609,
+     "within_20": 0.8630535438679805,
+     "within_5": 0.673631722664134
+    },
+    "all": {
+     "mean_abs": 8.252972374402612,
+     "n": 102948,
+     "over_60_agree": 0.9111784590278588,
+     "within_10": 0.7679605237595679,
+     "within_20": 0.8618234448459416,
+     "within_5": 0.6825484710727746
+    },
+    "evening, lead 1": {
+     "mean_abs": 6.403648860362864,
+     "n": 19787,
+     "over_60_agree": 0.9309647748521757,
+     "within_10": 0.8227118815383838,
+     "within_20": 0.8945772476878758,
+     "within_5": 0.7530196593723152
+    },
+    "overnight, lead 0": {
+     "mean_abs": 8.53623188405797,
+     "n": 27117,
+     "over_60_agree": 0.9047461002323266,
+     "within_10": 0.7585278607515581,
+     "within_20": 0.8542611645831029,
+     "within_5": 0.6746690268097504
+    },
+    "overnight, lead 1": {
+     "mean_abs": 9.485313182946253,
+     "n": 26997,
+     "over_60_agree": 0.9006556284031559,
+     "within_10": 0.7386746675556544,
+     "within_20": 0.8388339445123533,
+     "within_5": 0.6479979256954477
+    }
+   },
+   "near": {
+    "afternoon, lead 0": {
+     "mean_abs": 5.131477691363078,
+     "n": 12215,
+     "over_60_agree": 0.9376176831764225,
+     "within_10": 0.8321735571019239,
+     "within_20": 0.9516168645108474,
+     "within_5": 0.6853049529267294
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 4.798161873702935,
+     "n": 16865,
+     "over_60_agree": 0.9412392528906018,
+     "within_10": 0.8525348354580492,
+     "within_20": 0.9612807589682775,
+     "within_5": 0.7005632967684554
+    },
+    "all": {
+     "mean_abs": 5.24361613297862,
+     "n": 102994,
+     "over_60_agree": 0.9379575509252966,
+     "within_10": 0.8271161426879236,
+     "within_20": 0.9508417966095112,
+     "within_5": 0.6784569974949997
+    },
+    "evening, lead 1": {
+     "mean_abs": 4.280893199959584,
+     "n": 19794,
+     "over_60_agree": 0.949378599575629,
+     "within_10": 0.8619278569263413,
+     "within_20": 0.9666060422350207,
+     "within_5": 0.7295139941396382
+    },
+    "overnight, lead 0": {
+     "mean_abs": 5.88867173095361,
+     "n": 27118,
+     "over_60_agree": 0.9322590161516336,
+     "within_10": 0.7992846080094402,
+     "within_20": 0.9368685006268899,
+     "within_5": 0.6453278265358803
+    },
+    "overnight, lead 1": {
+     "mean_abs": 5.6304718169024515,
+     "n": 27002,
+     "over_60_agree": 0.9334123398266795,
+     "within_10": 0.8113843419005999,
+     "within_20": 0.9464484112287979,
+     "within_5": 0.6573957484630768
+    }
+   }
+  },
+  "margin 15 min, without hourly runs": {
+   "far": {
+    "afternoon, lead 0": {
+     "mean_abs": 14.991312187525613,
+     "n": 12201,
+     "over_60_agree": 0.8569789361527743,
+     "within_10": 0.565855257765757,
+     "within_20": 0.7330546676501926,
+     "within_5": 0.4355380706499467
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 8.389884839130952,
+     "n": 16846,
+     "over_60_agree": 0.9074557758518342,
+     "within_10": 0.7636827733586609,
+     "within_20": 0.8630535438679805,
+     "within_5": 0.673631722664134
+    },
+    "all": {
+     "mean_abs": 9.718236391187784,
+     "n": 102948,
+     "over_60_agree": 0.8968896918832808,
+     "within_10": 0.7277363329059331,
+     "within_20": 0.8333624742588491,
+     "within_5": 0.6362921086373703
+    },
+    "evening, lead 1": {
+     "mean_abs": 6.65714863294082,
+     "n": 19787,
+     "over_60_agree": 0.9280840956183353,
+     "within_10": 0.8166978319098398,
+     "within_20": 0.8893718097740941,
+     "within_5": 0.746196998029009
+    },
+    "overnight, lead 0": {
+     "mean_abs": 10.548991407604086,
+     "n": 27117,
+     "over_60_agree": 0.882287863701737,
+     "within_10": 0.7049083600693292,
+     "within_20": 0.8156138215879337,
+     "within_5": 0.6144485009403695
+    },
+    "overnight, lead 1": {
+     "mean_abs": 9.573137756046968,
+     "n": 26997,
+     "over_60_agree": 0.9001370522650665,
+     "within_10": 0.7361929103233693,
+     "within_20": 0.836944845723599,
+     "within_5": 0.6451087157832351
+    }
+   },
+   "near": {
+    "afternoon, lead 0": {
+     "mean_abs": 9.457879656160458,
+     "n": 12215,
+     "over_60_agree": 0.8795742939009414,
+     "within_10": 0.6576340564879247,
+     "within_20": 0.8604175194433074,
+     "within_5": 0.4700777732296357
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 4.798161873702935,
+     "n": 16865,
+     "over_60_agree": 0.9412392528906018,
+     "within_10": 0.8525348354580492,
+     "within_20": 0.9612807589682775,
+     "within_5": 0.7005632967684554
+    },
+    "all": {
+     "mean_abs": 6.248043575353904,
+     "n": 102994,
+     "over_60_agree": 0.9258500495174476,
+     "within_10": 0.7891042196632814,
+     "within_20": 0.9291706312989106,
+     "within_5": 0.6333378643416121
+    },
+    "evening, lead 1": {
+     "mean_abs": 4.445185409720117,
+     "n": 19794,
+     "over_60_agree": 0.9482166313024148,
+     "within_10": 0.854551884409417,
+     "within_20": 0.9626149338183287,
+     "within_5": 0.7231484288168132
+    },
+    "overnight, lead 0": {
+     "mean_abs": 7.533593922855668,
+     "n": 27118,
+     "over_60_agree": 0.9143004646360351,
+     "within_10": 0.7431226491629176,
+     "within_20": 0.9006195147134745,
+     "within_5": 0.5805000368758758
+    },
+    "overnight, lead 1": {
+     "mean_abs": 5.732093918968966,
+     "n": 27002,
+     "over_60_agree": 0.932375379601511,
+     "within_10": 0.8071624324124139,
+     "within_20": 0.9443744907784608,
+     "within_5": 0.6524331530997703
+    }
+   }
+  },
+  "margin 45 min, with hourly runs": {
+   "far": {
+    "afternoon, lead 0": {
+     "mean_abs": 13.667568232112123,
+     "n": 12201,
+     "over_60_agree": 0.8577165806081469,
+     "within_10": 0.6080649127120727,
+     "within_20": 0.7632161298254242,
+     "within_5": 0.479304975002049
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 9.752107325181052,
+     "n": 16846,
+     "over_60_agree": 0.8909533420396534,
+     "within_10": 0.7310934346432387,
+     "within_20": 0.8377656416953579,
+     "within_5": 0.6381336815861333
+    },
+    "all": {
+     "mean_abs": 11.426564867700199,
+     "n": 102948,
+     "over_60_agree": 0.8782200722694953,
+     "within_10": 0.6841900765434977,
+     "within_20": 0.8010937560710262,
+     "within_5": 0.5837801608579088
+    },
+    "evening, lead 1": {
+     "mean_abs": 7.824986101986153,
+     "n": 19787,
+     "over_60_agree": 0.917622681558599,
+     "within_10": 0.7897609541618235,
+     "within_20": 0.8681457522615859,
+     "within_5": 0.7159245969575985
+    },
+    "overnight, lead 0": {
+     "mean_abs": 13.167865176826345,
+     "n": 27117,
+     "over_60_agree": 0.8532286019839953,
+     "within_10": 0.6353210163366154,
+     "within_20": 0.7654607810598517,
+     "within_5": 0.5278976287937456
+    },
+    "overnight, lead 1": {
+     "mean_abs": 12.349298070155942,
+     "n": 26997,
+     "over_60_agree": 0.8757639737748639,
+     "within_10": 0.6610364114531244,
+     "within_20": 0.7819757750861207,
+     "within_5": 0.5563581138645035
+    }
+   },
+   "near": {
+    "afternoon, lead 0": {
+     "mean_abs": 8.357920589439214,
+     "n": 12215,
+     "over_60_agree": 0.8971756037658617,
+     "within_10": 0.7000409332787556,
+     "within_20": 0.8898076135898485,
+     "within_5": 0.5142857142857142
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 5.961695819745034,
+     "n": 16865,
+     "over_60_agree": 0.9249332938037356,
+     "within_10": 0.8121553513193003,
+     "within_20": 0.9328194485621109,
+     "within_5": 0.6585235695226801
+    },
+    "all": {
+     "mean_abs": 7.319358409227722,
+     "n": 102994,
+     "over_60_agree": 0.9137037108957803,
+     "within_10": 0.7496456104239082,
+     "within_20": 0.9060624890770336,
+     "within_5": 0.5863448356214925
+    },
+    "evening, lead 1": {
+     "mean_abs": 5.450035364251794,
+     "n": 19794,
+     "over_60_agree": 0.9365969485702739,
+     "within_10": 0.8188339900980095,
+     "within_20": 0.9368495503687986,
+     "within_5": 0.683136303930484
+    },
+    "overnight, lead 0": {
+     "mean_abs": 8.758131130614352,
+     "n": 27118,
+     "over_60_agree": 0.896563168375249,
+     "within_10": 0.6944833689800133,
+     "within_20": 0.87679769894535,
+     "within_5": 0.5173685375027657
+    },
+    "overnight, lead 1": {
+     "mean_abs": 7.622879786682468,
+     "n": 27002,
+     "over_60_agree": 0.9145989185986223,
+     "within_10": 0.73772313161988,
+     "within_20": 0.903525664765573,
+     "within_5": 0.5721798385304793
+    }
+   }
+  },
+  "margin 45 min, without hourly runs": {
+   "far": {
+    "afternoon, lead 0": {
+     "mean_abs": 16.555446274895502,
+     "n": 12201,
+     "over_60_agree": 0.8387837062535858,
+     "within_10": 0.530776165888042,
+     "within_20": 0.7042865338906646,
+     "within_5": 0.3991476108515695
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 9.752107325181052,
+     "n": 16846,
+     "over_60_agree": 0.8909533420396534,
+     "within_10": 0.7310934346432387,
+     "within_20": 0.8377656416953579,
+     "within_5": 0.6381336815861333
+    },
+    "all": {
+     "mean_abs": 12.076242374791157,
+     "n": 102948,
+     "over_60_agree": 0.8731398375879085,
+     "within_10": 0.6692990636049267,
+     "within_20": 0.7886408672339433,
+     "within_5": 0.5686268795896958
+    },
+    "evening, lead 1": {
+     "mean_abs": 7.824986101986153,
+     "n": 19787,
+     "over_60_agree": 0.917622681558599,
+     "within_10": 0.7897609541618235,
+     "within_20": 0.8681457522615859,
+     "within_5": 0.7159245969575985
+    },
+    "overnight, lead 0": {
+     "mean_abs": 14.127521480989785,
+     "n": 27117,
+     "over_60_agree": 0.8447468377770402,
+     "within_10": 0.6175461887376922,
+     "within_20": 0.7488291477670834,
+     "within_5": 0.5103440646089169
+    },
+    "overnight, lead 1": {
+     "mean_abs": 12.557654554209726,
+     "n": 26997,
+     "over_60_agree": 0.8734674223061821,
+     "within_10": 0.6570359669592918,
+     "within_20": 0.7778271659814053,
+     "within_5": 0.5524317516761121
+    }
+   },
+   "near": {
+    "afternoon, lead 0": {
+     "mean_abs": 10.122063037249283,
+     "n": 12215,
+     "over_60_agree": 0.8722881702824397,
+     "within_10": 0.6328284895620139,
+     "within_20": 0.8454359394187474,
+     "within_5": 0.4422431436758084
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 5.961695819745034,
+     "n": 16865,
+     "over_60_agree": 0.9249332938037356,
+     "within_10": 0.8121553513193003,
+     "within_20": 0.9328194485621109,
+     "within_5": 0.6585235695226801
+    },
+    "all": {
+     "mean_abs": 7.8346117249548515,
+     "n": 102994,
+     "over_60_agree": 0.9072567334019458,
+     "within_10": 0.7305377012253141,
+     "within_20": 0.8924014991164534,
+     "within_5": 0.5678971590578092
+    },
+    "evening, lead 1": {
+     "mean_abs": 5.450035364251794,
+     "n": 19794,
+     "over_60_agree": 0.9365969485702739,
+     "within_10": 0.8188339900980095,
+     "within_20": 0.9368495503687986,
+     "within_5": 0.683136303930484
+    },
+    "overnight, lead 0": {
+     "mean_abs": 9.8255402315805,
+     "n": 27118,
+     "over_60_agree": 0.8831403495833026,
+     "within_10": 0.6560955822700789,
+     "within_20": 0.8475551294343241,
+     "within_5": 0.48373773877129583
+    },
+    "overnight, lead 1": {
+     "mean_abs": 7.718169024516702,
+     "n": 27002,
+     "over_60_agree": 0.9147470557736463,
+     "within_10": 0.7337974964817421,
+     "within_20": 0.9008591956151396,
+     "within_5": 0.5681801348048293
+    }
+   }
+  },
+  "margin 75 min, with hourly runs": {
+   "far": {
+    "afternoon, lead 0": {
+     "mean_abs": 15.123842308007541,
+     "n": 12201,
+     "over_60_agree": 0.8494385706089664,
+     "within_10": 0.5700352430128678,
+     "within_20": 0.7344479960658963,
+     "within_5": 0.4361937546102779
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 9.752107325181052,
+     "n": 16846,
+     "over_60_agree": 0.8909533420396534,
+     "within_10": 0.7310934346432387,
+     "within_20": 0.8377656416953579,
+     "within_5": 0.6381336815861333
+    },
+    "all": {
+     "mean_abs": 12.434083226483272,
+     "n": 102948,
+     "over_60_agree": 0.8683607258033181,
+     "within_10": 0.661945836733108,
+     "within_20": 0.7826475502195283,
+     "within_5": 0.5606131250728523
+    },
+    "evening, lead 1": {
+     "mean_abs": 7.824986101986153,
+     "n": 19787,
+     "over_60_agree": 0.917622681558599,
+     "within_10": 0.7897609541618235,
+     "within_20": 0.8681457522615859,
+     "within_5": 0.7159245969575985
+    },
+    "overnight, lead 0": {
+     "mean_abs": 14.361913190987204,
+     "n": 27117,
+     "over_60_agree": 0.8413172548585758,
+     "within_10": 0.6065936497400155,
+     "within_20": 0.7427444038794851,
+     "within_5": 0.4965888556993768
+    },
+    "overnight, lead 1": {
+     "mean_abs": 14.333777827165981,
+     "n": 26997,
+     "over_60_agree": 0.8538726525169463,
+     "within_10": 0.6222543245545802,
+     "within_20": 0.7474534207504537,
+     "within_5": 0.5189465496166241
+    }
+   },
+   "near": {
+    "afternoon, lead 0": {
+     "mean_abs": 9.199099467867375,
+     "n": 12215,
+     "over_60_agree": 0.8870241506344658,
+     "within_10": 0.6653295128939828,
+     "within_20": 0.8717969709373721,
+     "within_5": 0.47048710601719196
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 5.961695819745034,
+     "n": 16865,
+     "over_60_agree": 0.9249332938037356,
+     "within_10": 0.8121553513193003,
+     "within_20": 0.9328194485621109,
+     "within_5": 0.6585235695226801
+    },
+    "all": {
+     "mean_abs": 7.955521680874614,
+     "n": 102994,
+     "over_60_agree": 0.9067421403188535,
+     "within_10": 0.7267607821814863,
+     "within_20": 0.8907023710119036,
+     "within_5": 0.5617997164883392
+    },
+    "evening, lead 1": {
+     "mean_abs": 5.450035364251794,
+     "n": 19794,
+     "over_60_agree": 0.9365969485702739,
+     "within_10": 0.8188339900980095,
+     "within_20": 0.9368495503687986,
+     "within_5": 0.683136303930484
+    },
+    "overnight, lead 0": {
+     "mean_abs": 9.657275610295745,
+     "n": 27118,
+     "over_60_agree": 0.8868648130393096,
+     "within_10": 0.6617744671435947,
+     "within_20": 0.854819676967328,
+     "within_5": 0.4830002212552548
+    },
+    "overnight, lead 1": {
+     "mean_abs": 8.765869194874453,
+     "n": 27002,
+     "over_60_agree": 0.9023776016591364,
+     "within_10": 0.6989852603510851,
+     "within_20": 0.8751573957484631,
+     "within_5": 0.5328864528553441
+    }
+   }
+  },
+  "margin 75 min, without hourly runs": {
+   "far": {
+    "afternoon, lead 0": {
+     "mean_abs": 16.555446274895502,
+     "n": 12201,
+     "over_60_agree": 0.8387837062535858,
+     "within_10": 0.530776165888042,
+     "within_20": 0.7042865338906646,
+     "within_5": 0.3991476108515695
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 9.752107325181052,
+     "n": 16846,
+     "over_60_agree": 0.8909533420396534,
+     "within_10": 0.7310934346432387,
+     "within_20": 0.8377656416953579,
+     "within_5": 0.6381336815861333
+    },
+    "all": {
+     "mean_abs": 13.172077165170766,
+     "n": 102948,
+     "over_60_agree": 0.8612406263356257,
+     "within_10": 0.6446846951859191,
+     "within_20": 0.768417064925982,
+     "within_5": 0.5425263239693826
+    },
+    "evening, lead 1": {
+     "mean_abs": 9.795775003790368,
+     "n": 19787,
+     "over_60_agree": 0.8955880123313287,
+     "within_10": 0.7378581897205235,
+     "within_20": 0.8286753929347551,
+     "within_5": 0.65906908576338
+    },
+    "overnight, lead 0": {
+     "mean_abs": 15.08146181362245,
+     "n": 27117,
+     "over_60_agree": 0.8351587564996128,
+     "within_10": 0.5965999188700815,
+     "within_20": 0.7310911974038427,
+     "within_5": 0.486078843529889
+    },
+    "overnight, lead 1": {
+     "mean_abs": 14.333777827165981,
+     "n": 26997,
+     "over_60_agree": 0.8538726525169463,
+     "within_10": 0.6222543245545802,
+     "within_20": 0.7474534207504537,
+     "within_5": 0.5189465496166241
+    }
+   },
+   "near": {
+    "afternoon, lead 0": {
+     "mean_abs": 10.122063037249283,
+     "n": 12215,
+     "over_60_agree": 0.8722881702824397,
+     "within_10": 0.6328284895620139,
+     "within_20": 0.8454359394187474,
+     "within_5": 0.4422431436758084
+    },
+    "afternoon, lead 1": {
+     "mean_abs": 5.961695819745034,
+     "n": 16865,
+     "over_60_agree": 0.9249332938037356,
+     "within_10": 0.8121553513193003,
+     "within_20": 0.9328194485621109,
+     "within_5": 0.6585235695226801
+    },
+    "all": {
+     "mean_abs": 8.52530244480261,
+     "n": 102994,
+     "over_60_agree": 0.9002174883973824,
+     "within_10": 0.7064683379614346,
+     "within_20": 0.8762646367749578,
+     "within_5": 0.5414878536613783
+    },
+    "evening, lead 1": {
+     "mean_abs": 6.962665454178034,
+     "n": 19794,
+     "over_60_agree": 0.9232595736081641,
+     "within_10": 0.7638173183793069,
+     "within_20": 0.903910275841164,
+     "within_5": 0.6163483884005254
+    },
+    "overnight, lead 0": {
+     "mean_abs": 10.301460284681761,
+     "n": 27118,
+     "over_60_agree": 0.8784571133564422,
+     "within_10": 0.6395014381591563,
+     "within_20": 0.8359023526808762,
+     "within_5": 0.4673279740393834
+    },
+    "overnight, lead 1": {
+     "mean_abs": 8.765869194874453,
+     "n": 27002,
+     "over_60_agree": 0.9023776016591364,
+     "within_10": 0.6989852603510851,
+     "within_20": 0.8751573957484631,
+     "within_5": 0.5328864528553441
+    }
+   }
+  }
+ },
+ "passed": true,
+ "per_row": {
+  "North York Moors & Coast": {
+   "exempt": {
+    "blend_down": 7015,
+    "newly_down": 1313,
+    "newly_through": 984,
+    "now_down": 6686,
+    "units": 13830
+   },
+   "plain": {
+    "blend_down": 7674,
+    "newly_down": 1278,
+    "newly_through": 931,
+    "now_down": 7327,
+    "shift": 0.025084941805826648,
+    "units": 13833
+   }
+  },
+  "Northumberland & Tyneside": {
+   "exempt": {
+    "blend_down": 16442,
+    "newly_down": 3260,
+    "newly_through": 2337,
+    "now_down": 15519,
+    "units": 35286
+   },
+   "plain": {
+    "blend_down": 17706,
+    "newly_down": 3006,
+    "newly_through": 2600,
+    "now_down": 17300,
+    "shift": 0.011495554674670139,
+    "units": 35318
+   }
+  },
+  "The Lake District": {
+   "exempt": {
+    "blend_down": 11898,
+    "newly_down": 2038,
+    "newly_through": 1986,
+    "now_down": 11846,
+    "units": 26881
+   },
+   "plain": {
+    "blend_down": 13435,
+    "newly_down": 1912,
+    "newly_through": 2212,
+    "now_down": 13735,
+    "shift": -0.011159468809284678,
+    "units": 26883
+   }
+  },
+  "The Yorkshire Dales": {
+   "exempt": {
+    "blend_down": 11477,
+    "newly_down": 2469,
+    "newly_through": 2518,
+    "now_down": 11526,
+    "units": 26951
+   },
+   "plain": {
+    "blend_down": 12722,
+    "newly_down": 2363,
+    "newly_through": 2555,
+    "now_down": 12914,
+    "shift": -0.007121661721068249,
+    "units": 26960
+   }
+  },
+  "afternoon": {
+   "exempt": {
+    "blend_down": 14965,
+    "newly_down": 2228,
+    "newly_through": 2936,
+    "now_down": 15673,
+    "units": 29047
+   },
+   "plain": {
+    "blend_down": 16349,
+    "newly_down": 2015,
+    "newly_through": 2949,
+    "now_down": 17283,
+    "shift": -0.032118294360385144,
+    "units": 29080
+   }
+  },
+  "all": {
+   "exempt": {
+    "blend_down": 46832,
+    "newly_down": 9080,
+    "newly_through": 7825,
+    "now_down": 45577,
+    "units": 102948
+   },
+   "plain": {
+    "blend_down": 51537,
+    "newly_down": 8559,
+    "newly_through": 8298,
+    "now_down": 51276,
+    "shift": 0.002534128201642814,
+    "units": 102994
+   }
+  },
+  "evening": {
+   "exempt": {
+    "blend_down": 9256,
+    "newly_down": 2091,
+    "newly_through": 1124,
+    "now_down": 8289,
+    "units": 19787
+   },
+   "plain": {
+    "blend_down": 10123,
+    "newly_down": 2012,
+    "newly_through": 1200,
+    "now_down": 9311,
+    "shift": 0.041022532080428414,
+    "units": 19794
+   }
+  },
+  "overnight": {
+   "exempt": {
+    "blend_down": 22611,
+    "newly_down": 4761,
+    "newly_through": 3765,
+    "now_down": 21615,
+    "units": 54114
+   },
+   "plain": {
+    "blend_down": 25065,
+    "newly_down": 4532,
+    "newly_through": 4149,
+    "now_down": 24682,
+    "shift": 0.007076866223207687,
+    "units": 54120
+   }
+  },
+  "sunrise": {
+   "exempt": {
+    "blend_down": 23034,
+    "newly_down": 5947,
+    "newly_through": 3407,
+    "now_down": 20494,
+    "units": 51197
+   },
+   "plain": {
+    "blend_down": 24935,
+    "newly_down": 5618,
+    "newly_through": 3844,
+    "now_down": 23161,
+    "shift": 0.0346484375,
+    "units": 51200
+   }
+  },
+  "sunset": {
+   "exempt": {
+    "blend_down": 23798,
+    "newly_down": 3133,
+    "newly_through": 4418,
+    "now_down": 25083,
+    "units": 51751
+   },
+   "plain": {
+    "blend_down": 26602,
+    "newly_down": 2941,
+    "newly_through": 4454,
+    "now_down": 28115,
+    "shift": -0.02921187782368614,
+    "units": 51794
+   }
+  }
+ },
+ "per_slot": {
+  "North York Moors & Coast": {
+   "exempt": {
+    "blend_down": 1757,
+    "newly_down": 331,
+    "newly_through": 413,
+    "now_down": 1839,
+    "units": 3664
+   },
+   "plain": {
+    "blend_down": 1945,
+    "newly_down": 299,
+    "newly_through": 398,
+    "now_down": 2044,
+    "shift": -0.027012278308321966,
+    "units": 3665
+   }
+  },
+  "Northumberland & Tyneside": {
+   "exempt": {
+    "blend_down": 4289,
+    "newly_down": 769,
+    "newly_through": 707,
+    "now_down": 4227,
+    "units": 9586
+   },
+   "plain": {
+    "blend_down": 4616,
+    "newly_down": 676,
+    "newly_through": 795,
+    "now_down": 4735,
+    "shift": -0.01239841633673682,
+    "units": 9598
+   }
+  },
+  "The Lake District": {
+   "exempt": {
+    "blend_down": 2986,
+    "newly_down": 356,
+    "newly_through": 495,
+    "now_down": 3125,
+    "units": 7079
+   },
+   "plain": {
+    "blend_down": 3350,
+    "newly_down": 379,
+    "newly_through": 625,
+    "now_down": 3596,
+    "shift": -0.03475067099872863,
+    "units": 7079
+   }
+  },
+  "The Yorkshire Dales": {
+   "exempt": {
+    "blend_down": 2878,
+    "newly_down": 513,
+    "newly_through": 748,
+    "now_down": 3113,
+    "units": 6992
+   },
+   "plain": {
+    "blend_down": 3225,
+    "newly_down": 489,
+    "newly_through": 693,
+    "now_down": 3429,
+    "shift": -0.02917202917202917,
+    "units": 6993
+   }
+  },
+  "afternoon": {
+   "exempt": {
+    "blend_down": 5434,
+    "newly_down": 701,
+    "newly_through": 1208,
+    "now_down": 5941,
+    "units": 12294
+   },
+   "plain": {
+    "blend_down": 6105,
+    "newly_down": 658,
+    "newly_through": 1230,
+    "now_down": 6677,
+    "shift": -0.04647383815404615,
+    "units": 12308
+   }
+  },
+  "all": {
+   "exempt": {
+    "blend_down": 11910,
+    "newly_down": 1969,
+    "newly_through": 2363,
+    "now_down": 12304,
+    "units": 27321
+   },
+   "plain": {
+    "blend_down": 13136,
+    "newly_down": 1843,
+    "newly_through": 2511,
+    "now_down": 13804,
+    "shift": -0.024437534296689226,
+    "units": 27335
+   }
+  },
+  "evening": {
+   "exempt": {
+    "blend_down": 53,
+    "newly_down": 9,
+    "newly_through": 25,
+    "now_down": 69,
+    "units": 108
+   },
+   "plain": {
+    "blend_down": 58,
+    "newly_down": 8,
+    "newly_through": 20,
+    "now_down": 70,
+    "shift": -0.1111111111111111,
+    "units": 108
+   }
+  },
+  "overnight": {
+   "exempt": {
+    "blend_down": 6423,
+    "newly_down": 1259,
+    "newly_through": 1130,
+    "now_down": 6294,
+    "units": 14919
+   },
+   "plain": {
+    "blend_down": 6973,
+    "newly_down": 1177,
+    "newly_through": 1261,
+    "now_down": 7057,
+    "shift": -0.005630404182585964,
+    "units": 14919
+   }
+  },
+  "sunrise": {
+   "exempt": {
+    "blend_down": 6521,
+    "newly_down": 1275,
+    "newly_through": 1200,
+    "now_down": 6446,
+    "units": 15100
+   },
+   "plain": {
+    "blend_down": 7083,
+    "newly_down": 1192,
+    "newly_through": 1319,
+    "now_down": 7210,
+    "shift": -0.008410596026490066,
+    "units": 15100
+   }
+  },
+  "sunset": {
+   "exempt": {
+    "blend_down": 5389,
+    "newly_down": 694,
+    "newly_through": 1163,
+    "now_down": 5858,
+    "units": 12221
+   },
+   "plain": {
+    "blend_down": 6053,
+    "newly_down": 651,
+    "newly_through": 1192,
+    "now_down": 6594,
+    "shift": -0.04421740907233347,
+    "units": 12235
+   }
+  }
+ },
+ "places": 264,
+ "ratings": {
+  "by_reader_rating": {
+   "rated 2 or less": {
+    "down_blend": 4,
+    "down_now": 4,
+    "newly_down": 0,
+    "newly_through": 0,
+    "slots": 10
+   },
+   "rated 3 or more": {
+    "down_blend": 1,
+    "down_now": 0,
+    "newly_down": 1,
+    "newly_through": 0,
+    "slots": 10
+   }
+  },
+  "ratings": 20,
+  "without_a_slot": 0
+ },
+ "reasons": {
+  "by_stored_reason": {
+   "HIGH_CLOUD": 1009,
+   "LOW_VISIBILITY": 29,
+   "PRECIPITATION": 30,
+   "none": 1443
+  },
+  "let_through": 2511,
+  "still_stopped": 59
+ },
+ "regions": [
+  "North York Moors & Coast",
+  "Northumberland & Tyneside",
+  "The Lake District",
+  "The Yorkshire Dales"
+ ],
+ "replayed_now": {
+  "row": {
+   "blend_down": 51744,
+   "newly_down": 8381,
+   "newly_through": 7960,
+   "now_down": 51323,
+   "shift": 0.004066964846353739,
+   "units": 103517
+  },
+  "slot": {
+   "blend_down": 13172,
+   "newly_down": 1814,
+   "newly_through": 2310,
+   "now_down": 13668,
+   "shift": -0.018055403880455755,
+   "units": 27471
+  }
+ },
+ "right": {
+  "covered": {
+   "all": {
+    "blend_right": 5184,
+    "blocked": 2872,
+    "now_right": 4755,
+    "units": 6533
+   },
+   "sunrise": {
+    "blend_right": 4660,
+    "blocked": 2480,
+    "now_right": 4300,
+    "units": 5837
+   },
+   "sunset": {
+    "blend_right": 524,
+    "blocked": 392,
+    "now_right": 455,
+    "units": 696
+   }
+  },
+  "covered_slots": 6533,
+  "days": 65,
+  "flip_days": 60,
+  "flips": {
+   "all": {
+    "blend_right": 702,
+    "blocked": 369,
+    "now_right": 273,
+    "units": 975
+   },
+   "sunrise": {
+    "blend_right": 593,
+    "blocked": 293,
+    "now_right": 233,
+    "units": 826
+   },
+   "sunset": {
+    "blend_right": 109,
+    "blocked": 76,
+    "now_right": 40,
+    "units": 149
+   }
+  },
+  "interval": {
+   "baseline_wrong": 1778,
+   "lower": 0.15590494549457493,
+   "reduction": 0.24128233970753654,
+   "wrong": 1349
+  },
+  "places": 139,
+  "replayed": {
+   "covered": {
+    "all": {
+     "blend_right": 5184,
+     "blocked": 2872,
+     "now_right": 4869,
+     "units": 6533
+    },
+    "sunrise": {
+     "blend_right": 4660,
+     "blocked": 2480,
+     "now_right": 4409,
+     "units": 5837
+    },
+    "sunset": {
+     "blend_right": 524,
+     "blocked": 392,
+     "now_right": 460,
+     "units": 696
+    }
+   },
+   "flips": {
+    "all": {
+     "blend_right": 596,
+     "blocked": 320,
+     "now_right": 281,
+     "units": 877
+    },
+    "sunrise": {
+     "blend_right": 501,
+     "blocked": 256,
+     "now_right": 250,
+     "units": 751
+    },
+    "sunset": {
+     "blend_right": 95,
+     "blocked": 64,
+     "now_right": 31,
+     "units": 126
+    }
+   },
+   "interval": {
+    "baseline_wrong": 1664,
+    "lower": 0.10540604889542153,
+    "reduction": 0.18930288461538458,
+    "wrong": 1349
+   }
+  },
+  "slots_within_25km": 6817,
+  "stations": 10
+ },
+ "rows": 103517,
+ "rows_left_out": 523,
+ "slots": 27471,
+ "source": {
+  "all": {
+   "flips": 4354,
+   "other_models": 3285,
+   "replay_already_differs": 1069
+  },
+  "twenty": {
+   "flips": 20,
+   "other_models": 14,
+   "replay_already_differs": 6
+  }
+ },
+ "span_days": 83,
+ "twenty": [
+  {
+   "blend": 20,
+   "date": "2026-10-16",
+   "event": "sunset",
+   "look": "afternoon",
+   "name": "Latrigg",
+   "now": 88,
+   "outcome": "let through",
+   "stored": "HIGH_CLOUD"
+  },
+  {
+   "blend": 11,
+   "date": "2026-10-22",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Brothers Water",
+   "now": 87,
+   "outcome": "let through",
+   "stored": "HIGH_CLOUD"
+  },
+  {
+   "blend": 81,
+   "date": "2026-10-30",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Staithes",
+   "now": 1,
+   "outcome": "stood down",
+   "stored": "3 stars"
+  },
+  {
+   "blend": 84,
+   "date": "2026-10-30",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Wharton Park",
+   "now": 0,
+   "outcome": "stood down",
+   "stored": "2 stars"
+  },
+  {
+   "blend": 88,
+   "date": "2026-10-31",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "South Gare & Paddy's Hole",
+   "now": 8,
+   "outcome": "stood down",
+   "stored": "LOW_VISIBILITY"
+  },
+  {
+   "blend": 90,
+   "date": "2026-10-31",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Tynemouth",
+   "now": 1,
+   "outcome": "stood down",
+   "stored": "LOW_VISIBILITY"
+  },
+  {
+   "blend": 81,
+   "date": "2026-11-01",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Burnsall",
+   "now": 3,
+   "outcome": "stood down",
+   "stored": "2 stars"
+  },
+  {
+   "blend": 69,
+   "date": "2026-11-03",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Malham Tarn",
+   "now": 0,
+   "outcome": "stood down",
+   "stored": "3 stars"
+  },
+  {
+   "blend": 66,
+   "date": "2026-11-03",
+   "event": "sunset",
+   "look": "afternoon",
+   "name": "Collywell Bay",
+   "now": 1,
+   "outcome": "stood down",
+   "stored": "2 stars"
+  },
+  {
+   "blend": 84,
+   "date": "2026-11-06",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Tynemouth",
+   "now": 5,
+   "outcome": "stood down",
+   "stored": "4 stars"
+  },
+  {
+   "blend": 83,
+   "date": "2026-11-13",
+   "event": "sunset",
+   "look": "afternoon",
+   "name": "Hartlepool Headland",
+   "now": 16,
+   "outcome": "stood down",
+   "stored": "3 stars"
+  },
+  {
+   "blend": 25,
+   "date": "2026-11-14",
+   "event": "sunrise",
+   "look": "evening",
+   "name": "Irthing Gorge",
+   "now": 93,
+   "outcome": "let through",
+   "stored": "HIGH_CLOUD"
+  },
+  {
+   "blend": 32,
+   "date": "2026-11-16",
+   "event": "sunrise",
+   "look": "afternoon",
+   "name": "Holme Wood, Loweswater",
+   "now": 98,
+   "outcome": "let through",
+   "stored": "HIGH_CLOUD"
+  },
+  {
+   "blend": 75,
+   "date": "2026-11-19",
+   "event": "sunset",
+   "look": "afternoon",
+   "name": "Lambley Viaduct",
+   "now": 6,
+   "outcome": "stood down",
+   "stored": "4 stars"
+  },
+  {
+   "blend": 3,
+   "date": "2026-11-29",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Beadnell",
+   "now": 69,
+   "outcome": "let through",
+   "stored": "3 stars"
+  },
+  {
+   "blend": 7,
+   "date": "2026-12-02",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Cambois Beach",
+   "now": 85,
+   "outcome": "let through",
+   "stored": "HIGH_CLOUD"
+  },
+  {
+   "blend": 21,
+   "date": "2026-12-02",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Low Wood, Wasdale",
+   "now": 98,
+   "outcome": "let through",
+   "stored": "HIGH_CLOUD"
+  },
+  {
+   "blend": 67,
+   "date": "2026-12-04",
+   "event": "sunset",
+   "look": "afternoon",
+   "name": "Black Hole",
+   "now": 2,
+   "outcome": "stood down",
+   "stored": "LOW_VISIBILITY"
+  },
+  {
+   "blend": 79,
+   "date": "2026-12-20",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Bolton Abbey",
+   "now": 4,
+   "outcome": "stood down",
+   "stored": "3 stars"
+  },
+  {
+   "blend": 72,
+   "date": "2026-12-24",
+   "event": "sunrise",
+   "look": "overnight",
+   "name": "Crummock Water",
+   "now": 1,
+   "outcome": "stood down",
+   "stored": "4 stars"
+  }
+ ]
+}
