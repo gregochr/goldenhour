@@ -193,7 +193,7 @@ public class SeasonCalendar {
         LocalDate overOn = row.getOverOn();
         boolean over = overOn != null && overOn.getYear() == today.getYear() && !overOn.isAfter(today);
         return outOn == null || outOn.getYear() != today.getYear() || outOn.isAfter(today) || over
-                ? null : SeasonRules.reportedOut(outOn);
+                ? null : SeasonRules.beganOn(outOn);
     }
 
     private static Optional<SeasonWindow> window(Season season, int year) {

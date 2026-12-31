@@ -112,7 +112,7 @@ class SeasonCalendarTest {
 
         assertThat(served).extracting(SeasonDto::code).containsExactly("early", "heather");
         assertThat(served.get(1)).isEqualTo(new SeasonDto("heather", "Label heather", "flower",
-                "Mid-August to mid-September", "Reported out on 4 August",
+                "Mid-August to mid-September", "Began on 4 August this year",
                 List.of(dates("2026-08-04", "2026-09-15"), dates("2027-08-10", "2027-09-15"))));
         assertThat(served.get(0).reported()).isNull();
     }
@@ -253,7 +253,7 @@ class SeasonCalendarTest {
 
         assertThat(served).extracting(SeasonDto::code).containsExactly("a", "b");
         assertThat(served).extracting(SeasonDto::reported)
-                .containsExactly("Reported out on 1 August", "Reported out on 1 August");
+                .containsExactly("Began on 1 August this year", "Began on 1 August this year");
     }
 
     @Test
@@ -277,8 +277,8 @@ class SeasonCalendarTest {
     @ParameterizedTest
     @CsvSource(nullValues = "null", value = {
         "2026-08-05,null",
-        "2026-08-04,Reported out on 4 August",
-        "2026-08-03,Reported out on 3 August",
+        "2026-08-04,Began on 4 August this year",
+        "2026-08-03,Began on 3 August this year",
     })
     @DisplayName("a report is worded on its day and after, never before it (today is 4 August in London)")
     void reportedOnlyOnceTheDayArrives(LocalDate outOn, String expected) {
