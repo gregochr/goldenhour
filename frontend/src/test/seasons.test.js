@@ -3,7 +3,9 @@ import { describe, it, expect } from 'vitest';
 import {
   filtersInForce, matchesSubject, seasonKey, seasonsOn,
 } from '../utils/seasons.js';
-import { newSeasonPayload, seasonPayload, storedSeasonFields } from '../utils/seasonFields.js';
+import {
+  newSeasonPayload, savedSeasonBaselines, seasonPayload, storedSeasonFields,
+} from '../utils/seasonFields.js';
 import { deleteRefused, formError, reportThisYear, seasonBody } from '../utils/seasonAdmin.js';
 import { findPickRelaxation } from '../utils/mapDoorPlans.js';
 
@@ -107,5 +109,24 @@ describe('the admin season form rules', () => {
   it('keeps only a report from this year', () => {
     expect(reportThisYear('2026-04-01', '2026-06-01')).toBe('2026-04-01');
     expect(reportThisYear('2025-04-01', '2026-06-01')).toBeNull();
+  });
+});
+
+describe('a location with nothing stored', () => {
+  it('starts empty and sends nothing', () => {
+    const empty = storedSeasonFields({});
+    expect(empty).toMatchObject({ seasons: [], knownFor: '' });
+    expect(seasonPayload(empty)).toEqual({});
+    expect(seasonPayload({})).toEqual({});
+    expect(newSeasonPayload({})).toEqual({});
+    expect(savedSeasonBaselines({})).toEqual({ seasonsBaseline: [], knownForBaseline: '' });
+  });
+
+  it('holds a stored tick with no note as blank, and sends it as none', () => {
+    const stored = storedSeasonFields({ seasons: [{ code: 'A', note: null }] });
+    expect(stored.seasons).toEqual([{ code: 'A', note: '' }]);
+    expect(seasonPayload({ ...stored, seasons: [{ code: 'A' }, { code: 'B' }] })).toEqual({
+      seasons: [{ code: 'A', note: null }, { code: 'B', note: null }],
+    });
   });
 });

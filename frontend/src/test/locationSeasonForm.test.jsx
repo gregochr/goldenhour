@@ -110,3 +110,25 @@ describe('the add form', () => {
     });
   });
 });
+
+describe('the ticks', () => {
+  it('changes one note without touching another, and unticks', async () => {
+    await edit();
+    fireEvent.click(byId('location-edit-season-BELLDAYS'));
+    type('location-edit-note-BELLDAYS', 'Top lane');
+    fireEvent.click(byId('location-edit-season-MOSSFORTNIGHT'));
+
+    const body = await saved();
+
+    expect(body.seasons).toEqual([{ code: 'BELLDAYS', note: 'Top lane' }]);
+  });
+
+  it('says when the list cannot be read, without an alert', async () => {
+    fetchAdminSeasons.mockRejectedValue(new Error('down'));
+    render(<LocationManagementView onLocationsChanged={() => {}} />);
+    await openEdit(9);
+
+    expect(await screen.findByTestId('location-edit-seasons-error')).toHaveTextContent('could not be loaded');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

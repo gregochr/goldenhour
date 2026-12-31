@@ -6,6 +6,7 @@ import {
   act, fireEvent, render, screen, within,
 } from '@testing-library/react';
 import SeasonsAdminView from '../components/SeasonsAdminView.jsx';
+import { deferred } from './locationHookKit.js';
 import {
   addSeason, deleteSeason, fetchAdminSeasons, updateSeason,
 } from '../api/seasons.js';
@@ -145,5 +146,149 @@ describe('the Seasons panel', () => {
     expect(screen.getByTestId('season-error-MOSSFORTNIGHT')).toHaveTextContent(
       "Moss fortnight can't be deleted while 3 places have it. Untick it on those places first, or switch it off",
     );
+  });
+});
+
+describe('leaving a form or a confirmation', () => {
+  it('returns focus to Add after Cancel, and to Edit after Cancel on a row', async () => {
+    await mount();
+    await press('season-add');
+    await press('season-cancel');
+    expect(screen.getByTestId('season-add')).toHaveFocus();
+    await press('season-edit-MOSSFORTNIGHT');
+    await press('season-cancel');
+
+    expect(screen.getByTestId('season-edit-MOSSFORTNIGHT')).toHaveFocus();
+    expect(updateSeason).not.toHaveBeenCalled();
+  });
+
+  it('deletes nothing when the confirmation is cancelled', async () => {
+    await mount();
+    await press('season-delete-MOSSFORTNIGHT');
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    });
+
+    expect(deleteSeason).not.toHaveBeenCalled();
+    expect(screen.getByTestId('season-delete-MOSSFORTNIGHT')).toHaveFocus();
+  });
+
+  it('puts focus on Add when the deleted row has gone', async () => {
+    fetchAdminSeasons.mockResolvedValueOnce([ROW]).mockResolvedValue([]);
+    await mount();
+    await press('season-delete-MOSSFORTNIGHT');
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete season' }));
+    });
+
+    expect(screen.getByTestId('season-add')).toHaveFocus();
+  });
+});
+
+describe('the other fields and answers', () => {
+  it('saves the report dates and the switch from the form', async () => {
+    await mount();
+    await press('season-edit-MOSSFORTNIGHT');
+    fireEvent.change(screen.getByTestId('season-out-on'), { target: { value: '2026-04-09' } });
+    fireEvent.change(screen.getByTestId('season-over-on'), { target: { value: '2026-04-11' } });
+    await press('season-enabled');
+    fireEvent.change(screen.getByTestId('season-start-day'), { target: { value: '2' } });
+    await press('season-save');
+
+    expect(updateSeason).toHaveBeenCalledWith('MOSSFORTNIGHT', {
+      ...BODY, startDay: '04-02', outOn: '2026-04-09', overOn: '2026-04-11', enabled: false,
+    });
+  });
+
+  it('words a switched-off row with one place and a report it is over', async () => {
+    fetchAdminSeasons.mockResolvedValue([{ ...ROW, enabled: false, placeCount: 1, overOn: '2026-04-11' }]);
+    await mount();
+    const row = screen.getByTestId('season-row-MOSSFORTNIGHT');
+
+    expect(row).toHaveTextContent('Switched off');
+    expect(row).toHaveTextContent('· 1 place');
+    expect(screen.getByTestId('season-over-MOSSFORTNIGHT')).toHaveTextContent('Reported over on 11 April');
+    expect(screen.getByRole('button', { name: 'Switch on Moss fortnight' })).toBeInTheDocument();
+    await press('season-over-now-MOSSFORTNIGHT');
+    expect(updateSeason.mock.calls[0][1]).toMatchObject({ overOn: null });
+  });
+
+  it('sends one write at a time', async () => {
+    const out = deferred();
+    updateSeason.mockReturnValue(out.promise);
+    await mount();
+    await press('season-toggle-MOSSFORTNIGHT');
+    expect(screen.getByTestId('season-toggle-MOSSFORTNIGHT')).toHaveAttribute('aria-disabled', 'true');
+    await press('season-out-now-MOSSFORTNIGHT');
+    await press('season-over-now-MOSSFORTNIGHT');
+    await press('season-toggle-MOSSFORTNIGHT');
+    await press('season-edit-MOSSFORTNIGHT');
+    expect(screen.getByTestId('season-save')).toHaveTextContent('Saving…');
+    await press('season-save');
+    await act(async () => { out.resolve({}); });
+
+    expect(updateSeason).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a delete that failed for another reason', async () => {
+    deleteSeason.mockRejectedValue(new Error('down'));
+    await mount();
+    await press('season-delete-MOSSFORTNIGHT');
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete season' }));
+    });
+
+    expect(screen.getByTestId('season-error-MOSSFORTNIGHT')).toHaveTextContent('Could not delete this season.');
+  });
+
+  it('draws an empty list for an answer that is no list', async () => {
+    fetchAdminSeasons.mockResolvedValue('<html>');
+    await mount();
+
+    expect(screen.getByTestId('seasons-empty')).toBeInTheDocument();
+  });
+
+  it('keeps the newest answer when an earlier read of the list arrives late', async () => {
+    const slow = deferred();
+    fetchAdminSeasons.mockReset();
+    fetchAdminSeasons.mockRejectedValueOnce(new Error('down')).mockReturnValueOnce(slow.promise)
+      .mockResolvedValue([{ ...ROW, label: 'Newest' }]);
+    await mount();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    await act(async () => {
+      fireEvent.click(retry);
+      fireEvent.click(retry);
+    });
+    await act(async () => { slow.resolve([{ ...ROW, label: 'Stale' }]); });
+
+    expect(screen.getByTestId('season-row-MOSSFORTNIGHT')).toHaveTextContent('Newest');
+  });
+});
+
+describe('answers that arrive out of turn', () => {
+  it('writes once for two presses in the same instant', async () => {
+    await mount();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('season-toggle-MOSSFORTNIGHT'));
+      fireEvent.click(screen.getByTestId('season-toggle-MOSSFORTNIGHT'));
+    });
+
+    expect(updateSeason).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores an earlier read that fails after a later one answered', async () => {
+    const slow = deferred();
+    fetchAdminSeasons.mockReset();
+    fetchAdminSeasons.mockRejectedValueOnce(new Error('down')).mockReturnValueOnce(slow.promise)
+      .mockResolvedValue([ROW]);
+    await mount();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    await act(async () => {
+      fireEvent.click(retry);
+      fireEvent.click(retry);
+    });
+    await act(async () => { slow.reject(new Error('late')); });
+
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
