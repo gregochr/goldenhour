@@ -1252,7 +1252,7 @@ function MapView(props) {
         <MapTopLeftChrome
           {...topLeftProps}
           toolbar={isMobile ? null : <MapToolbar {...toolbarProps} />}
-          nightChrome={<NightChrome nightNav={nightNav} todayStr={mapTodayStr} hotTopics={hotTopics} listCard={listCard} auroraScores={night.auroraScores} liveAuroraOnScreen={liveAuroraOnScreen} />}
+          nightChrome={<NightChrome nightNav={nightNav} todayStr={mapTodayStr} hotTopics={hotTopics} listCard={listCard} pillRef={winPillRef} auroraScores={night.auroraScores} liveAuroraOnScreen={liveAuroraOnScreen} />}
         />
 
       {/* The drilldown, at whichever of its two levels is in force (map-landing-plan.md §3 L5,
