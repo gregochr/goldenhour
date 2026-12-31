@@ -31,7 +31,8 @@ export default function useFurtherAheadView({
   wireEvents, comingUpLastSeenDate, status, todayStr, forecastDates, locations, storedFilter, favourites,
 }) {
   // Met Office warning entries (W3b) are reconciled against the polled warnings in ONE place shared with the
-  // "Further ahead ↓" jump (`hooks/useListedFeed.js`), so the badge on the jump and on this heading are the same number.
+  // "Further ahead ↓" jump (`hooks/useListedFeed.js`), so the badge on the jump and on this heading are the same
+  // number.
   const { events, badge, sinceEntry } = useListedFeed(wireEvents, comingUpLastSeenDate);
   const { allowedLocationIds } = useWindowFirstBriefing();
   const watchesReady = favourites.status === 'ready';

@@ -4,8 +4,8 @@ import useListedFeed from '../hooks/useListedFeed.js';
 
 /**
  * What Further ahead lists and what is new in it, derived once (one-screen-plan.md O2 review round 1): the reconciled
- * feed, every entry of it (further-ahead-keep-dates-plan.md). The jump and the heading both read this, so these cases are
- * the one place the "same number, and only what is listed" rule is pinned.
+ * feed, every entry of it (further-ahead-keep-dates-plan.md). The jump and the heading both read this, so these cases
+ * are the one place the "same number, and only what is listed" rule is pinned.
  */
 const BANDS = { list: 5, announce: 7.5, interrupt: 10 };
 const arrival = (id, over = {}) => ({

@@ -171,8 +171,8 @@ export function DetailPanel({ entry, feed }) {
             onShowOnMap={feed.onShowOnMap}
             outsideLine={outsideLine}
             watchedKeys={watchedKeys}
-            // Pinned as the reader's own pick first: Watch this date can take the row out of a filtered list or move the
-            // first-watched default, and the panel must stay on what the reader is looking at.
+            // Pinned as the reader's own pick first: Watch this date can take the row out of a filtered list or move
+            // the first-watched default, and the panel must stay on what the reader is looking at.
             onWatchChange={() => {
               feed.select(entry.id);
               feed.oweFocus({ watchedEntryId: entry.id });

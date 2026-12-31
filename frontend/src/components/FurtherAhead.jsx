@@ -32,9 +32,9 @@ export {
  *
  * <h2>What it lists</h2>
  *
- * <p>Every entry the server serves (after the warning reconcile), until it has passed: the server drops an entry once its
- * end date is before today, so nothing here decides expiry. A date inside the forecast shows twice on purpose, as a lane
- * in This week and as its row here (further-ahead-keep-dates-plan.md).
+ * <p>Every entry the server serves (after the warning reconcile), until it has passed: the server drops an entry once
+ * its end date is before today, so nothing here decides expiry. A date inside the forecast shows twice on purpose, as a
+ * lane in This week and as its row here (further-ahead-keep-dates-plan.md).
  *
  * <h2>One chronological list</h2>
  *
@@ -45,7 +45,8 @@ export {
  *
  * <h2>The filters</h2>
  *
- * <p>A chip is hidden when the served {@code counts} give it 0. A remembered filter (D7, {@code localStorage['furtherAheadFilter']}) whose
+ * <p>A chip is hidden when the served {@code counts} give it 0. A remembered filter
+ * (D7, {@code localStorage['furtherAheadFilter']}) whose
  * chip is hidden renders as All without overwriting the stored choice; if the focused chip disappears, focus moves to All.
  * A filter change scrolls the section to its top, so the shorter list is not read from the middle.
  *

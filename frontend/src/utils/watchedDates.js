@@ -207,7 +207,8 @@ function topicWindow(type, cards, hotTopics, span) {
  * @param {object} entry the matched served entry
  * @param {{type: string}} watch the parsed stored watch (its type decides the rule, not the host entry's)
  * @returns {{state: 'window', card: object, tideOnLight: boolean}|{state: 'static'}|null} the window to open; a lane
- *          that opens nothing (a meteor peak has no window of its own); or null for no lane: the entry is not in the forecast yet, or a served field the choice needs is missing
+ *          that opens nothing (a meteor peak has no window of its own); or null for no lane:
+ *          the entry is not in the forecast yet, or a served field the choice needs is missing
  */
 function planFor(entry, watch, windows, hotTopics) {
   const tide = TIDE_FAMILY.includes(watch.type);

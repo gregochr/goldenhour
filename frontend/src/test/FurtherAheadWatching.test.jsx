@@ -371,10 +371,11 @@ describe('Watching with the real provider: nothing moves', () => {
     return { rerender };
   };
   const leave = (rerender) => act(async () => {
-    rerender(<FavouritesProvider pro>{pane({ events: { entries: ENTRIES.slice(1), counts: COUNTS } })}</FavouritesProvider>);
+    const events = { entries: ENTRIES.slice(1), counts: COUNTS };
+    rerender(<FavouritesProvider pro>{pane({ events })}</FavouritesProvider>);
   });
 
-  it('⚠️ a watch whose entry leaves the feed as it lands: focus goes to the Further ahead heading, never the body', async () => {
+  it('⚠️ a watch whose entry leaves the feed as it lands: focus goes to the heading, never the body', async () => {
     const { rerender } = await openAndWatch();
     expect(document.activeElement).toBe(toggleOf(PERSEIDS));
     await leave(rerender);

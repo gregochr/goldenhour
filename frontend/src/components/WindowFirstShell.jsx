@@ -535,9 +535,9 @@ export default function WindowFirstShell(props) {
         loading={loading} empty={paneItems.length === 0} holding={holding} phase={phase} onStripDrawn={onStripDrawn}
       />
 
-      {/* FURTHER AHEAD: Coming up's almanac, as the bottom section of the screen. It lists every served date, whether or not
-          This week also draws it as a lane, and the one-off NEW-badge bootstrap fires when its heading first reaches the
-          viewport (one-screen-plan.md D6). */}
+      {/* FURTHER AHEAD: Coming up's almanac, as the bottom section of the screen. It lists every served date, whether
+          or not This week also draws it as a lane, and the one-off NEW-badge bootstrap fires when its heading first
+          reaches the viewport (one-screen-plan.md D6). */}
       <FurtherAhead
         id={FURTHER_AHEAD_ID}
         headingId={FURTHER_AHEAD_HEADING_ID}
