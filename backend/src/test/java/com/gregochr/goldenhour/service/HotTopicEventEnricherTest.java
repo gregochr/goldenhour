@@ -244,7 +244,7 @@ class HotTopicEventEnricherTest {
     @Test
     @DisplayName("KING_TIDE follows the tide's sunrise alignment")
     void kingTide_sunriseAligned() {
-        var tide = new ExpandedHotTopicDetail(null, null,
+        var tide = new ExpandedHotTopicDetail(null,
                 new ExpandedHotTopicDetail.TideMetrics("King", "Full", 3, 1));
         HotTopic result = enrichOne(topic("KING_TIDE", tide));
         assertThat(result.eventType()).isEqualTo("SUNRISE");
@@ -254,7 +254,7 @@ class HotTopicEventEnricherTest {
     @Test
     @DisplayName("SPRING_TIDE follows the tide's sunset alignment when sunset dominates")
     void springTide_sunsetAligned() {
-        var tide = new ExpandedHotTopicDetail(null, null,
+        var tide = new ExpandedHotTopicDetail(null,
                 new ExpandedHotTopicDetail.TideMetrics("Spring", "New", 0, 2));
         HotTopic result = enrichOne(topic("SPRING_TIDE", tide));
         assertThat(result.eventType()).isEqualTo("SUNSET");
@@ -263,7 +263,7 @@ class HotTopicEventEnricherTest {
     @Test
     @DisplayName("tide with no alignment gets no event")
     void tide_noAlignment_noEvent() {
-        var tide = new ExpandedHotTopicDetail(null, null,
+        var tide = new ExpandedHotTopicDetail(null,
                 new ExpandedHotTopicDetail.TideMetrics("Spring", "New", 0, 0));
         HotTopic result = enrichOne(topic("SPRING_TIDE", tide));
         assertThat(result.eventType()).isNull();
@@ -412,7 +412,7 @@ class HotTopicEventEnricherTest {
     @DisplayName("a tide topic with neither a run row nor tide metrics resolves no event")
     void tideTopic_noRunNoMetrics_resolvesNoEvent() {
         HotTopic noDetail = enrichOne(topic("SPRING_TIDE", null));
-        HotTopic noMetrics = enrichOne(topic("KING_TIDE", new ExpandedHotTopicDetail(null, null, null)));
+        HotTopic noMetrics = enrichOne(topic("KING_TIDE", new ExpandedHotTopicDetail(null, null)));
 
         assertThat(noDetail.eventType()).isNull();
         assertThat(noMetrics.eventType()).isNull();

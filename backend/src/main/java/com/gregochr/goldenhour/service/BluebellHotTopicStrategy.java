@@ -1,11 +1,5 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.entity.LocationEntity;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.BluebellLocationMetrics;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.BluebellMetrics;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.LocationEntry;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail.RegionGroup;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.SeasonalWindow;
@@ -22,7 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 /**
  * Detects bluebell photography hot topics from the Claude {@code BLUEBELL} component scores.
@@ -52,7 +45,6 @@ import java.util.stream.Collectors;
  * Claude rubric (1=forget it … 5=drop everything), preserving the original selectivity:
  * <ul>
  *   <li>{@code HOT_TOPIC_THRESHOLD} 6/10 → 3/5 (a workable bluebell morning worth surfacing)</li>
- *   <li>{@code EXPANDED_DETAIL_THRESHOLD} 5/10 → 2/5 (broader context in the expanded card)</li>
  *   <li>high priority 8/10 → 4/5; quality label 9/10 → 5 (Excellent), 7/10 → 4 (Good)</li>
  * </ul>
  */
@@ -61,9 +53,6 @@ public class BluebellHotTopicStrategy implements HotTopicStrategy {
 
     /** Minimum bluebell rating (1–5) to surface as a hot topic — 6/10 remapped. */
     private static final int HOT_TOPIC_THRESHOLD = 3;
-
-    /** Minimum bluebell rating (1–5) for a location to appear in expanded detail — 5/10 remapped. */
-    private static final int EXPANDED_DETAIL_THRESHOLD = 2;
 
     /** Rating (1–5) at or above which the hot topic is high priority — 8/10 remapped. */
     private static final int HIGH_PRIORITY_THRESHOLD = 4;
@@ -205,8 +194,6 @@ public class BluebellHotTopicStrategy implements HotTopicStrategy {
 
         int priority = bestScore >= HIGH_PRIORITY_THRESHOLD ? 1 : 3;
 
-        ExpandedHotTopicDetail expandedDetail = buildExpandedDetail(dayScores, bestScore);
-
         HotTopic topic = new HotTopic(
                 "BLUEBELL",
                 "Bluebell conditions",
@@ -216,7 +203,7 @@ public class BluebellHotTopicStrategy implements HotTopicStrategy {
                 "BLUEBELL",
                 topRegions,
                 BLUEBELL_DESCRIPTION,
-                expandedDetail);
+                null);
         return topic.withScience(buildFacts(dayScores, bestScore), BLUEBELL_NOTE)
                 .withLocations(qualifyingWoods(dayScores, topRegions));
     }
@@ -295,68 +282,6 @@ public class BluebellHotTopicStrategy implements HotTopicStrategy {
     }
 
     /**
-     * Builds the expanded detail for a BLUEBELL hot topic from all BLUEBELL rows for a single day.
-     *
-     * <p>Groups locations by region, sorted by rating descending within each region.
-     * Locations with rating &ge; {@value #EXPANDED_DETAIL_THRESHOLD} are included (broader than the
-     * topic threshold).
-     *
-     * @param dayScores all bluebell-scored slot composites for the day
-     * @param bestScore the highest rating across all composites
-     * @return populated expanded detail
-     */
-    private ExpandedHotTopicDetail buildExpandedDetail(
-            List<SlotSignals> dayScores, int bestScore) {
-
-        Map<String, List<SlotSignals>> byRegion = dayScores.stream()
-                .filter(s -> s.scores().bluebell() != null
-                        && s.scores().bluebell() >= EXPANDED_DETAIL_THRESHOLD
-                        && s.location() != null
-                        && s.location().getRegion() != null)
-                .collect(Collectors.groupingBy(
-                        s -> s.location().getRegion().getName(),
-                        LinkedHashMap::new,
-                        Collectors.toList()));
-
-        int scoringLocationCount = 0;
-        List<RegionGroup> regionGroups = new ArrayList<>();
-
-        for (Map.Entry<String, List<SlotSignals>> entry : byRegion.entrySet()) {
-            List<SlotSignals> regionScores = entry.getValue().stream()
-                    .sorted(Comparator.comparingInt(
-                            BluebellHotTopicStrategy::bluebellScore).reversed())
-                    .toList();
-
-            List<LocationEntry> locations = new ArrayList<>();
-            boolean firstInRegion = true;
-            for (SlotSignals s : regionScores) {
-                int score = s.scores().bluebell();
-                LocationEntity loc = s.location();
-                String exposure = loc.getBluebellExposure() != null
-                        ? loc.getBluebellExposure().name() : null;
-                String locationType = formatExposure(exposure);
-                String badge = firstInRegion ? "Best" : null;
-                firstInRegion = false;
-
-                locations.add(new LocationEntry(
-                        loc.getName(), locationType, badge,
-                        new BluebellLocationMetrics(score, exposure, s.scores().bluebellSummary()),
-                        null));
-                scoringLocationCount++;
-            }
-
-            regionGroups.add(new RegionGroup(entry.getKey(), null, null, null, locations));
-        }
-
-        String qualityLabel = deriveQualityLabel(bestScore);
-
-        return new ExpandedHotTopicDetail(
-                regionGroups,
-                new BluebellMetrics(bestScore, qualityLabel, scoringLocationCount),
-                null);
-    }
-
-    /**
      * Null-safe bluebell-score extractor for sorting/maxing composites (treats absent as 0).
      *
      * @param signals the slot composite
@@ -380,23 +305,6 @@ public class BluebellHotTopicStrategy implements HotTopicStrategy {
             return "Good";
         }
         return "Fair";
-    }
-
-    /**
-     * Formats a bluebell exposure enum value as a display label.
-     *
-     * @param exposure enum name, e.g. "WOODLAND" or "OPEN_FELL"
-     * @return display label, e.g. "Woodland" or "Open fell"
-     */
-    private String formatExposure(String exposure) {
-        if (exposure == null) {
-            return null;
-        }
-        return switch (exposure) {
-            case "WOODLAND" -> "Woodland";
-            case "OPEN_FELL" -> "Open fell";
-            default -> exposure;
-        };
     }
 
     /**

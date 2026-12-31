@@ -443,6 +443,13 @@ for the same inputs: 16 stored production briefings (28 November to 23 December)
 - **2026-12-24, input fix (`gloss-verdict-plan.md`):** the gloss is now told the verdict readers see, not the weather
   screen's. Not a cost change: the first build after release rewrites every region text once, about 2 cents.
 
+## Bluebell gloss removed (2026-12-31, `place-highlights-plan.md` S0)
+
+`BluebellGlossService` made one call per bluebell region group at each in-season briefing build, and its text was
+replaced by the live hot topics before serving, so nobody saw it. It is deleted, with its `BLUEBELL_GLOSS`
+`model_selection` row (V254). No saving is quoted: no figure was measured. The call ran only while the bluebell topic
+had rated places (18 April to 18 May).
+
 ## Testing (CI tests: prompt regression and the daily smoke) (2026-11-27, `ci-spend-plan.md`)
 
 The two paid CI jobs (`Prompt regression — sky`, `Prompt regression — ask`) call real Claude on a **separate,

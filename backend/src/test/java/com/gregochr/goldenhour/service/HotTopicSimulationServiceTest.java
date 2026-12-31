@@ -436,17 +436,14 @@ class HotTopicSimulationServiceTest {
     // ── expandedDetail on simulated topics ───────────────────────────────────
 
     @Test
-    @DisplayName("simulated BLUEBELL topic has expandedDetail with regionGroups")
-    void getSimulatedTopics_bluebell_hasExpandedDetailWithRegionGroups() {
+    @DisplayName("simulated BLUEBELL topic has null expandedDetail")
+    void getSimulatedTopics_bluebell_hasNoExpandedDetail() {
         service.setEnabled(true);
         service.setTypeActive("BLUEBELL", true);
 
         HotTopic topic = service.getSimulatedTopics(TODAY, TODAY.plusDays(3)).get(0);
 
-        assertThat(topic.expandedDetail()).isNotNull();
-        assertThat(topic.expandedDetail().regionGroups()).isNotEmpty();
-        assertThat(topic.expandedDetail().bluebellMetrics()).isNotNull();
-        assertThat(topic.expandedDetail().bluebellMetrics().bestScore()).isGreaterThan(0);
+        assertThat(topic.expandedDetail()).isNull();
     }
 
     @Test
