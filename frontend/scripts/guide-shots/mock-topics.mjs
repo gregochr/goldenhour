@@ -44,6 +44,19 @@ function mistDay(date) {
   };
 }
 
+/** Valley mist and snow on the tops on one window, so the map's two topic buttons have places to mark. */
+export function mapTopics(date, eventType) {
+  const at = (type, label, value, locationNames) => ({
+    type, label, detail: value, date, priority: 3, filterAction: null, regions: [], description: label, eventType,
+    eventTime: eventType === 'SUNRISE' ? '08:34' : '15:42', locationNames, family: type === 'MIST' ? 'MIST' : 'SNOW',
+    familyLabel: type === 'MIST' ? 'Mist' : 'Snow', glance: { value, badge: null, weather: true },
+  });
+  return [
+    at('MIST', 'Mist', 'valley mist', ['Ingleborough', 'Malham Cove']),
+    at('SNOW_TOPS', 'Snow on the tops', 'on the tops', ['Coniston Old Man', 'Blencathra']),
+  ];
+}
+
 /** Extra day topics for the This week picture: sea mist shares the mist lane, and the rest fill the day past three lanes. */
 export function moreTopics(date) {
   const day = (type, label, value, extra = {}) => ({

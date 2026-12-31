@@ -5,6 +5,163 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.47.7] - 2026-12-31
+
+### Changed — a Worth it sky with two Weak scores now reads Maybe
+
+A Worth it sky whose Red Sky and Golden Hour are both Weak now reads Maybe. Misty sunrises and cloud inversions
+are left as they were, because the view there can be worth the trip without a colourful sky. A rating reduced this
+way shows no headline. It applies to forecasts scored from this release on.
+
+### Fixed — backend tests compile again
+
+Test only: the inversion persistence test now passes the weak-scores cap to `ForecastResultHandler`,
+whose constructor gained it in a change merged alongside the test.
+
+### Docs — a plan for skies rated Worth it with both scores Weak, measured and on hold
+
+`docs/engineering/weak-scores-cap-plan.md` proposes holding a 4★ or 5★ sky to 3★ when Red Sky and Golden Hour are both
+Weak. The first production measurement found about one Worth it sky in ten affected, on too few dates to decide, so
+nothing is built. A second one found that the `[CLEARING]` label's rebound case needs no fix. Both queries are kept beside
+the plan (`weak-scores-cap.sql`, `clearing-rebound.sql`). No behaviour changes.
+
+### Changed — the guide shows This week as it now reads
+
+The guide's text and pictures of This week, the drive and rating button, Your places and weather warnings now match the
+screen: each day's warning, its sunrise and sunset, then what else is worth knowing, with places named without a rating.
+
+### Changed — the map's warning chips say "Warning: rain"
+
+On the map, the short warning chips no longer start with the level word: the phone's warning row and the labels on each
+region now read "Warning: rain" (or "Warning: wind, rain" on a region), the same words as the cards in This week. The
+chip's colour still shows the level, the spoken name still says it, and the full warning is unchanged.
+
+### Changed — the map groups snow and mist into one button each
+
+The map's hot topic buttons are now grouped the way This week's lanes are: one Snow button for the kinds of snow and one
+Mist button for the kinds of mist. Pressing it marks every place any of them applies to, and a place's card still says
+which kinds apply there.
+
+### Changed — the map opens with no place selected
+
+Tapping a sunrise or sunset card, or a lane that names no place, now opens the map with nothing selected
+and no panel over it, on a computer, tablet and phone alike. Before, a computer or tablet opened the best
+place's panel by itself. A tap on something that names a place, such as This week's best or one of your
+places, still opens that place.
+Where only one place is rated for that sunrise or sunset, the map no longer zooms right in on it: it shows
+your area, with that place in view.
+
+### Chore — low-cloud blend measured at our own places
+
+Part B of `docs/engineering/low-cloud-blend-at-our-places-plan.md` replays 103,517 stored runs with the four-model blend. It would change about one
+stand-down decision in six and, near airports, make 19% fewer wrong calls than the Met Office alone. Measurement only; nothing in the app changes.
+
+### Chore — a scorer for the low-cloud blend on fresh days
+
+A new script collects January's forecasts and airport reports and scores the pass marks that were fixed in advance, once. Nothing in the app changes.
+
+### Chore — low-cloud blend checked the way the app looks: passed
+
+Adds the offline scripts, data and result for Part A of `docs/engineering/low-cloud-blend-at-our-places-plan.md`. Using the app's own horizon
+geometry and stand-down rule, blending four weather models made 17% fewer wrong low-cloud calls than the Met Office alone on 43 test days,
+against a 10% pass mark set beforehand. No app behaviour changes.
+
+### Docs — plan for letting sunrises and sunsets back in
+
+`docs/engineering/low-cloud-blend-rescue-plan.md` plans a second look, by four forecasts together, at sunrises and sunsets that one forecast stands down for low cloud. Off by default. Nothing in the app changes yet.
+
+### Docs — pass marks for the low-cloud blend on fresh days
+
+`docs/engineering/low-cloud-blend-fresh-days-plan.md` fixes, before the days happen, how the four-model low-cloud blend will be judged on 1 to 28 January 2027,
+and whether it should decide alone or only let sunrises and sunsets back in. Nothing in the app changes.
+
+### Changed — the last stars on forecasts are gone behind the scenes
+
+The aurora forecast's stored and served one-line summaries now say a place's rating in words ("Embleton Bay, Worth it")
+rather than a row of stars, and Rewind's introduction no longer mentions stars. Nothing on a reader's screen changes: forecasts
+there were already in words. Past sunrises and sunsets, "How was it?" and the forecast history keep their stars.
+
+### Fixed — Cloud inversion readings are saved again
+
+The cloud inversion badge can now appear for elevated viewpoints over water. Claude's inversion score
+and potential were being dropped when a forecast was scored, so no scored forecast kept them.
+
+Earlier forecasts are not filled in.
+
+### Changed — five guide pictures no longer show forecast stars
+
+The guide's pictures of the aurora strip and banner, a place's panel on the map, bookmarking and Find were taken again,
+so ratings read as words, as they do in the app. They show example forecasts.
+
+### Fixed — Further ahead figures are easier to read in light mode
+
+The figure on each Further ahead row is now drawn in a slightly deeper shade of its colour, so it stays readable when the row is highlighted.
+
+### Changed — Your places says a shared line once
+
+When neighbouring places in Your places have the same line, such as "Tomorrow sunrise · Maybe", it now appears once,
+followed by the names. The order is the same, and each name still opens its own place.
+
+### Added — groundwork for saying each thing once on This week
+
+The forecast data now records which topics belong together (the kinds of snow, and the kinds of mist),
+which are for the night rather than the day, and what each one adds to a shared line. This is what lets
+This week's day lanes say each kind once.
+
+### Changed — one button for drive and rating on a phone
+
+On a phone, the drive and rating choices are now one button that says both, such as "Any drive · Any rating".
+Press it and a sheet opens with the choices; "today only" and "Back to Any" are in the sheet too. Desktop and
+tablet are unchanged.
+
+### Changed — This week names one best place, and keeps amber for Worth it
+
+The line at the top of This week now names the same best place as the card for that sunrise or sunset
+("Best: tomorrow sunset · Hasty Bank"). This week prints no rating beside a place, on that line, the cards or a watched
+date, so a place can't seem to disagree with its card's verdict. On a phone the place or area comes first and the
+sunrise or sunset follows it. Where the card has no best place to name, the line gives the area and its verdict word.
+The week's best card still says "Best this week", and wears the amber ring only when it is Worth it.
+
+### Changed — This week leads with the answer
+
+This week now leads with the answer: each day shows its warning, then its sunrise and sunset, then up to three things worth
+knowing, with snow, mist and the like each said once, and the night sky on its own.
+
+### Fixed — missing weather no longer counts as a clear or foggy night for stargazing
+
+When a forecast had no cloud reading for part of a night, stargazing treated that time as clear
+sky, and a missing visibility reading counted as fog. Those hours are now left out. If too much
+of a night is missing, the place is not rescored and keeps its earlier score where it has one,
+although Ask leaves it out of its night answer until it is scored again.
+
+### Added — the low-cloud blending test, and its result: pass
+
+`scripts/low-cloud-blend/` compares past forecasts from five weather models with airport cloud reports. An equal average of the Met
+Office, ICON-EU, ARPEGE and ECMWF made 19% fewer wrong low-cloud calls than the Met Office model alone over 43 days (21.5% wrong
+against 26.6%), clearing the 15% mark set in advance. Measurement only: nothing in the app changes. The result and its limits are in
+`docs/engineering/low-cloud-blend-plan.md` §9.
+
+### Docs — a plan to check the low-cloud blend at our own places
+
+`docs/engineering/low-cloud-blend-at-our-places-plan.md` sets out the step after the blend's first pass: whether the gain holds for the way
+the app looks at the horizon (three points 113 km towards the sun, blocked above 60%), and which sunrises and sunsets would have changed.
+The pass mark is fixed before any result is seen, and nothing in the app changes.
+
+### Fixed — Three things that broke with 200% text on a narrow phone
+
+With text enlarged to 200% on a 320px or 390px phone:
+
+- A week card cut off its verdict word ("Worth it") and dropped its count. They now sit under the time and wrap.
+- In Further ahead, a meteor shower's hourly rate was drawn over its name. It now sits under the date.
+- The admin's system status panel ran off the left edge of the screen. It now stays on screen, and scrolls where it is
+  taller than the room below.
+
+Text at its normal size looks as it did.
+
+### Changed — the drive filter starts at Any
+
+The drive filter now starts at Any every day, so you see every forecast first. Narrowing it still lasts for the day, with 'Back to Any' to undo. Being away no longer narrows it; drive times are still measured from where you're staying.
+
 ## [v2.47.6] - 2026-12-30
 
 ### Fixed — the Directions and Appearance choices in Settings fill their row

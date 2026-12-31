@@ -127,6 +127,9 @@ class UserServiceTest {
             assertThat(captured.getPassword()).isEqualTo("hashed");
             assertThat(captured.getRole()).isEqualTo(UserRole.LITE_USER);
             assertThat(captured.getEmail()).isEqualTo("bob@example.com");
+            assertThat(captured.isNightSkyEvents()).isTrue();
+            assertThat(captured.isDarkSkyNights()).isFalse();
+            assertThat(captured.getInterestsAskedAt()).isNull();
             verify(passwordEncoder).encode("pass");
         }
 
@@ -594,6 +597,9 @@ class UserServiceTest {
             assertThat(captured.isMarketingEmailOptIn()).isTrue();
             assertThat(captured.getRole()).isEqualTo(UserRole.PRO_USER);
             assertThat(captured.getCredentialsChangedAt()).isEqualTo(NOW);
+            assertThat(captured.isNightSkyEvents()).isTrue();
+            assertThat(captured.isDarkSkyNights()).isFalse();
+            assertThat(captured.getInterestsAskedAt()).isNull();
         }
 
         @Test

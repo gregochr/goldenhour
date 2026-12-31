@@ -1,14 +1,15 @@
-import { hotTopics, moreTopics, WINDOWS, tomorrowTide } from './mock-topics.mjs';
+import { hotTopics, mapTopics, moreTopics, WINDOWS, tomorrowTide } from './mock-topics.mjs';
 // One function per screenshot. Each opens its own signed-in page (session.mjs), shapes the screen, and calls save().
 // Sizes are the originals' pixel sizes (CSS px x 2), so the pages' width/height attributes still hold.
 
 /** A signed-in page with a home postcode, light, bookmarks and (optionally) illustrative briefing content. */
-async function std(ctx, { scale = 2, now = null, w = 840, h = 900, hint = false, briefing = {}, favDates = [], extra = {}, extraReplace = {}, force = null } = {}) {
+async function std(ctx, { scale = 2, now = null, w = 840, h = 900, hint = false, briefing = {}, favDates = [], extra = {}, extraReplace = {}, force = null, noHome = false } = {}) {
   const { M } = ctx;
   const { page } = await ctx.openSession(ctx.browser, {
     width: w, height: h, scale, now: now || M.NOW,
     patch: {
-      '/user/settings': (s) => M.settingsWithHome(s, { hint }),
+      // A map picture saves no home, so it draws no home marker, reach rings or origin control.
+      '/user/settings': (s) => (noHome ? s : M.settingsWithHome(s, { hint })),
       '/briefing': (b) => M.patchBriefingRatings(M.patchBriefing(b, briefing), force),
       '/forecast': (rows) => M.patchRows(rows, force),
       '/briefing/evaluate/scores': (rows) => M.patchRows(
@@ -48,6 +49,9 @@ function cardLabel(M, n, kind) {
   // From day 2 the card names the day as "Sat 19" (the three-letter weekday and the date, the space possibly a no-break one).
   return new RegExp(`${M.dayWeekday(n).slice(0, 3)}\\s${M.dayNum(n)} ${kind}`);
 }
+
+/** The viewport width at which the Find panel is 1153:1036 with the results below. */
+const FIND_WIDTH = 706;
 
 export const SHOTS = {
   async 'this-week-top'(ctx) {
@@ -382,11 +386,16 @@ export const SHOTS = {
     // From just above the hint (which stands in Your places' place, above This week) to just below the folded quiet day's bar.
     await ctx.save(page, 'quiet-days', { x: 0, y: t.y - 14, width: 390, height: Math.ceil(f.y + f.height + 14 - (t.y - 14)) });
   },
+  async 'aurora-banner'(ctx) {
+    // The open card is 145 css px tall at any width: 1088 wide gives the picture's own 1568 x 236 shape.
+    const page = await std(ctx, { w: 1088, now: ctx.M.DAYTIME, extraReplace: auroraMocks(ctx.M) });
+    await page.getByTestId('aurora-banner-toggle').click();
+    await page.waitForTimeout(3500);
+    const b = await box(page, 'aurora-banner');
+    await ctx.save(page, 'aurora-banner', { x: b.x - 6, y: b.y - 8, width: b.width + 12, height: b.height + 16 }, { size: [1568, 236] });
+  },
   async 'aurora-strip'(ctx) {
-    const page = await std(ctx, { w: 800, extraReplace: {
-      '/aurora/status': () => ctx.M.auroraStatus(),
-      '/aurora/locations': () => ctx.M.auroraLocations(),
-    } });
+    const page = await std(ctx, { w: 800, now: ctx.M.DAYTIME, extraReplace: auroraMocks(ctx.M) });
     await page.waitForTimeout(1500);
     const b = await box(page, 'aurora-banner');
     await ctx.save(page, 'aurora-strip', { x: 0, y: b.y - 8, width: 800, height: b.height + 16 });
@@ -434,13 +443,51 @@ export const SHOTS = {
     await ctx.save(page, 'ask-on-map', { x: 0, y: 0, width: 1280, height: 786 }, { size: [1600, 982] });
   },
   async 'map-place-panel'(ctx) {
-    const page = await std(ctx, { w: 1564, h: 864, briefing: { summaries: ctx.M.SUMMARIES } });
-    await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
-    await page.waitForTimeout(3000);
-    await page.getByTestId('map-label-chip').filter({ hasText: 'Craster Rocks' }).first().click({ force: true });
-    await page.waitForTimeout(2500);
-    // Cropped at the map view's own bottom edge (845 css px at this viewport), so the page behind it does not show below it.
-    await ctx.save(page, 'map-place-panel', { x: 0, y: 0, width: 1564, height: 845 });
+    const page = await tomorrowSunrise(ctx, { w: 1365, h: 784 });
+    await fillWindow(page);
+    await openPlace(page, 'Craster Rocks');
+    await ctx.save(page, 'map-place-panel', { x: 0, y: 0, width: 1365, height: 784 }, { size: [1365, 784] });
+  },
+  async 'bookmark-undo'(ctx) {
+    // No bookmarks to begin with, so the press adds one and the Undo message shows.
+    const page = await tomorrowSunrise(ctx, {
+      // Wide enough that the crop's left edge clears the legend and the centred Undo message sits inside it.
+      w: 1500, h: 717, extraReplace: { '/user/settings/favourites': () => ({ places: [], areas: [], locationIds: [], dates: [] }) },
+    });
+    await fillWindow(page);
+    await openPlace(page, 'Druridge Bay');
+    await page.getByRole('button', { name: /^Bookmark( Druridge Bay)?$/ }).first().click();
+    await page.waitForTimeout(1200);
+    // The right-hand part of the window, from under the header: the panel and the message.
+    const header = await page.locator('.wf-map-screen-head').boundingBox();
+    const y = Math.ceil(header.y + header.height);
+    await ctx.save(page, 'bookmark-undo', { x: 1500 - 946, y, width: 946, height: 664 }, { size: [1316, 923] });
+  },
+  async 'find-open'(ctx) {
+    // Tomorrow's sunrise is Worth it and tomorrow's sunset Maybe, so the results show more than one word.
+    const spots = Object.keys(COAST_SUNRISE);
+    const capped = (most) => Object.fromEntries(spots.map((spot) => [spot, Math.min(COAST_SUNRISE[spot], most)]));
+    const force = { [`${ctx.M.dayIso(1)}:SUNRISE`]: capped(4), [`${ctx.M.dayIso(1)}:SUNSET`]: capped(3) };
+    // The panel's height does not depend on its width, so this width gives it the picture's 1153 x 1036 shape.
+    // Wider than tall, so the page keeps its desktop layout.
+    const page = await std(ctx, { w: FIND_WIDTH, h: 680, force });
+    await page.keyboard.press('Control+k');
+    const input = page.getByRole('combobox').first();
+    await input.waitFor();
+    // "or" matches something in every group: Tomorrow, two regions, a sub-region and two places.
+    await input.fill('or');
+    await page.addStyleTag({ content: '.wf-search-panel{border-radius:0!important}' });
+    await page.waitForTimeout(1500);
+    const d = await pageBox(page.locator('.wf-search-panel'));
+    console.log(`find-open panel: ${d.width} x ${d.height} css`);
+    await ctx.save(page, 'find-open', { x: d.x, y: d.y, width: d.width, height: d.height }, { size: [1153, 1036] });
+  },
+  async 'map-phone-home'(ctx) {
+    // The home page's phone picture (landing/map-phone.webp): 426 x 822 css px at 1.5x is its 639 x 1233.
+    // Today's sunset, so the other window in the sheet is tonight's aurora.
+    const page = await tonightSunset(ctx, { w: 426, h: 822, scale: 1.5 });
+    await page.waitForTimeout(6000);
+    await ctx.save(page, 'map-phone-home', { x: 0, y: 0, width: 426, height: 822 }, { file: 'map-phone.webp' });
   },
 };
 
@@ -457,6 +504,71 @@ const COAST_SUNRISE = {
   Haweswater: 4, 'Coniston Old Man': 4, Loweswater: 3, 'Kentmere Pike': 3, Blencathra: 2, 'Wast Water': 1,
   Ingleborough: 3, 'Malham Cove': 2, 'Hardraw Force': 2, 'Buckden Pike': 1, 'Simons Seat': 2, 'Cautley Spout': 2,
 };
+
+/** A Moderate aurora night: the alert, the live places, the stored nights and the small map's line. */
+function auroraMocks(M) {
+  return {
+    '/aurora/status': () => M.auroraStatus(),
+    '/aurora/locations': () => M.auroraLocations(),
+    '/aurora/forecast/results': () => M.auroraResults(),
+    '/aurora/forecast/results/available-dates': () => [M.dayIso(0), M.dayIso(1)],
+    '/aurora/viewline': () => M.auroraViewline(),
+    '/aurora/viewline/forecast': () => M.auroraViewline(),
+  };
+}
+
+/** Tomorrow's sunrise with the coast best. */
+function coastTomorrow(M) {
+  return { [`${M.dayIso(1)}:SUNRISE`]: COAST_SUNRISE };
+}
+
+/** Today's sunset with the coast best. */
+function coastToday(M) {
+  return { [`${M.dayIso(0)}:SUNSET`]: COAST_SUNRISE };
+}
+
+/**
+ * The map on day `day`'s `kind` window, with no home saved, mist and snow on that window, an aurora night in the list and
+ * a written summary and history for its places.
+ */
+async function mapOn(ctx, { day, kind, force, now = null, w, h, scale = 2, extraReplace = {} }) {
+  const summaries = {
+    'Craster Rocks': 'Thin high cloud over a clear eastern horizon should catch warm colour just before the sun is up.',
+    'Druridge Bay': 'A clear eastern horizon with some high cloud, so colour looks likely as the sun comes up.',
+  };
+  const rated = (daysAgo, stars) => ({
+    at: new Date(Date.parse(ctx.M.NOW) - daysAgo * 86400000).toISOString(), state: 'RATED', stars, tooChangeable: false,
+  });
+  const history = () => ({
+    points: [rated(2, 3), rated(1, 4), rated(0.02, 5)],
+    move: { from: 4, to: 5, at: rated(0.02, 5).at, acrossGap: false },
+    reason: null,
+  });
+  const hotTopics = mapTopics(ctx.M.dayIso(day), kind.toUpperCase());
+  const page = await std(ctx, {
+    w, h, scale, now, noHome: true, briefing: { summaries, hotTopics }, force,
+    extraReplace: { ...auroraMocks(ctx.M), '/forecast/history': history, ...extraReplace },
+  });
+  await openCard(page, cardLabel(ctx.M, day, kind));
+  await page.waitForTimeout(4000);
+  return page;
+}
+
+const tomorrowSunrise = (ctx, opts) => mapOn(ctx, { day: 1, kind: 'sunrise', force: coastTomorrow(ctx.M), ...opts });
+
+const tonightSunset = (ctx, opts) => mapOn(ctx, { day: 0, kind: 'sunset', force: coastToday(ctx.M), now: ctx.M.DAYTIME, ...opts });
+
+/** Takes away the map view's margin and rounded corners, so none of the page behind it is in the picture. */
+async function fillWindow(page) {
+  await page.addStyleTag({ content: '.wf-map-screen-box{margin:0!important;border:0!important;border-radius:0!important}' });
+  await page.waitForTimeout(2000);
+}
+
+/** Selects a place by its label on the map. */
+async function openPlace(page, name) {
+  await page.getByTestId('map-label-chip').filter({ hasText: name }).first().click({ force: true });
+  await page.waitForTimeout(3000);
+}
 
 /** Today's sunset for the Your places line: the two places after Craster Rocks read the same word. */
 const SHARED_SUNSET = { 'Craster Rocks': 5, 'Druridge Bay': 4, 'Bamburgh Beach': 4 };

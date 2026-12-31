@@ -188,11 +188,13 @@ name` for one shot. An annotated figure (`.anno`) is cropped by the script but p
 check each numbered pin still sits on the element its key names and move it by its `xy-` class. The script is not
 part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges.
 
-**Production captures.** `landing/map-phone.webp` (the home page's map phone), `shot-ahead.webp`, and
-`guide/shots/this-week-phone.webp`, `map-place-panel.webp`, `tide-match.webp`, `find-open.webp`, `bookmark-undo.webp`
-and `aurora-banner.webp` were taken from production (`shot-ahead.webp` on 2026-12-30, the rest on 2026-12-23). The script never takes `map-phone.webp`, `tide-match`,
-`find-open`, `bookmark-undo` or `aurora-banner`. It does know `this-week-phone`, `shot-ahead` and `map-place-panel`, so a
-run with no names skips those three; naming one retakes it and overwrites the production capture with a local one.
+**Production captures.** `landing/map-phone.webp` (the home page's map phone), `shot-ahead.webp`, and in `guide/shots/`
+`map-phone`, `map-split`, `map-sunset`, `open-map`, `tide-match`, `warn-map-chips`, `warn-map-open`, `warn-where`,
+`warn-places`, `warn-region-label` and `warn-callout` are taken from production (`shot-ahead.webp` on 2026-12-30,
+`tide-match.webp` on 2026-12-23, the others on 2026-12-31; `this-week-phone` was once a production capture and has since
+been retaken locally). The script never takes `tide-match`. It does know the rest and `this-week-phone`, so a run with
+no names skips them (`PRODUCTION_CAPTURES`; `map-phone-home` writes `landing/map-phone.webp` from sample data); naming
+one retakes it and overwrites the capture there.
 
 ## A note on the skin
 

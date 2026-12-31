@@ -1,0 +1,121 @@
+{
+ "ie": {
+  "models": {
+   "aifs": {
+    "afternoon found": 166,
+    "afternoon needed": 166,
+    "evening found": 332,
+    "evening needed": 332,
+    "overnight found": 332,
+    "overnight needed": 332
+   },
+   "aigfs": {
+    "afternoon found": 166,
+    "afternoon needed": 166,
+    "evening found": 332,
+    "evening needed": 332,
+    "overnight found": 332,
+    "overnight needed": 332
+   },
+   "arpege": {
+    "afternoon found": 166,
+    "afternoon needed": 166,
+    "evening found": 332,
+    "evening needed": 332,
+    "overnight found": 332,
+    "overnight needed": 332
+   },
+   "dmi": {
+    "afternoon found": 166,
+    "afternoon needed": 166,
+    "evening found": 332,
+    "evening needed": 332,
+    "overnight found": 332,
+    "overnight needed": 332
+   },
+   "ecmwf": {
+    "afternoon found": 166,
+    "afternoon needed": 166,
+    "evening found": 332,
+    "evening needed": 332,
+    "overnight found": 332,
+    "overnight needed": 332
+   },
+   "ecmwf9": {
+    "afternoon found": 166,
+    "afternoon needed": 166,
+    "evening found": 332,
+    "evening needed": 332,
+    "overnight found": 332,
+    "overnight needed": 332
+   },
+   "icon": {
+    "afternoon found": 166,
+    "afternoon needed": 166,
+    "evening found": 328,
+    "evening needed": 332,
+    "evening no_run": 4,
+    "overnight found": 328,
+    "overnight needed": 332,
+    "overnight no_run": 4
+   },
+   "ukmo": {
+    "afternoon found": 166,
+    "afternoon needed": 166,
+    "evening found": 332,
+    "evening needed": 332,
+    "overnight found": 332,
+    "overnight needed": 332
+   }
+  },
+  "rows": 830
+ },
+ "off_grid_points": {},
+ "runs_indexed": {
+  "aifs": 348,
+  "aigfs": 348,
+  "arpege": 346,
+  "dmi": 696,
+  "ecmwf": 348,
+  "ecmwf9": 348,
+  "icon": 662,
+  "ukmo": 695
+ },
+ "uk": {
+  "models": {
+   "aifs": {
+    "afternoon found": 4565,
+    "afternoon needed": 4565,
+    "evening found": 9130,
+    "evening needed": 9130,
+    "overnight found": 9130,
+    "overnight needed": 9130
+   },
+   "aigfs": {
+    "afternoon found": 4565,
+    "afternoon needed": 4565,
+    "evening found": 9130,
+    "evening needed": 9130,
+    "overnight found": 9130,
+    "overnight needed": 9130
+   },
+   "dmi": {
+    "afternoon found": 4565,
+    "afternoon needed": 4565,
+    "evening found": 9130,
+    "evening needed": 9130,
+    "overnight found": 9130,
+    "overnight needed": 9130
+   },
+   "ecmwf9": {
+    "afternoon found": 4565,
+    "afternoon needed": 4565,
+    "evening found": 9130,
+    "evening needed": 9130,
+    "overnight found": 9130,
+    "overnight needed": 9130
+   }
+  },
+  "rows": 22825
+ }
+}
