@@ -65,15 +65,6 @@ class OutputSchemaOrderTest {
     }
 
     @Test
-    @DisplayName("bluebell schema lists properties in the fixed order")
-    void bluebellSchema_propertyOrder() throws Exception {
-        JsonNode schema = schemaOf(new BluebellPromptBuilder().buildOutputConfig());
-
-        assertThat(keys(schema.path("properties")))
-                .containsExactly("rating", "summary", "headline");
-    }
-
-    @Test
     @DisplayName("ordered() preserves argument order")
     void ordered_preservesOrder() {
         assertThat(PromptUtils.ordered("z", 1, "a", 2, "m", 3).keySet())

@@ -44,8 +44,7 @@ public final class TopicFamilies {
             Map.entry("STORM_SURGE", OWN_DAY),
             Map.entry("INVERSION", OWN_DAY),
             Map.entry("DUST", OWN_DAY),
-            Map.entry("CLEARANCE", OWN_DAY),
-            Map.entry("BLUEBELL", OWN_DAY));
+            Map.entry("CLEARANCE", OWN_DAY));
 
     private TopicFamilies() {
     }

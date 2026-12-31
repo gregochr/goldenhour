@@ -13,7 +13,7 @@ import java.util.Map;
  * calendar. Argue with the table by arguing with that sentence.
  *
  * <p><b>Why not {@code HotTopic.priority}.</b> Priority is condition-dependent for at least three
- * kinds — aurora is 1 or 2 tonight but a hard-coded 3 for tomorrow, bluebell moves between 1 and 3
+ * kinds — aurora is 1 or 2 tonight but a hard-coded 3 for tomorrow
  * — so a strip keyed on it would change which coincidence it promotes for reasons that have
  * nothing to do with rarity, and would do so between two serves of the same night.
  *
@@ -69,7 +69,6 @@ public final class TopicRarity {
             Map.entry("SNOW_POSSIBLE", 13),
             Map.entry("DUST", 14),
             Map.entry("CLEARANCE", 15),
-            Map.entry("BLUEBELL", 16),
             Map.entry("NLC", 17),
             Map.entry("SPRING_TIDE", 18),
             // Frost & mist (frost-mist-plan): a strict subset of valley mist (sub-zero air on a LIKELY mist

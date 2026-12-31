@@ -1,12 +1,10 @@
 package com.gregochr.goldenhour.service.evaluation;
 
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.ForecastStability;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.model.AerosolData;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.model.CloudApproachData;
 import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.model.MistTrend;
@@ -402,11 +400,10 @@ public class PromptBuilderTest {
         }
 
         @Test
-        @DisplayName("Output config JSON has NO bluebell fields (extracted to bluebell prompt)")
+        @DisplayName("Output config JSON has NO bluebell fields")
         void outputConfig_hasNoBluebellFields() {
             String configStr = promptBuilder.buildOutputConfig().toString();
 
-            // Pass 3 moved bluebell to its own prompt/schema (BluebellPromptBuilder).
             assertThat(configStr).doesNotContain("bluebell_score");
             assertThat(configStr).doesNotContain("bluebell_summary");
         }
@@ -2033,13 +2030,11 @@ public class PromptBuilderTest {
         }
     }
 
-    // ── Bluebell extraction guard (Pass 3) ─────────────────────────────────
-    // The detailed bluebell-prompt behaviour now lives in BluebellPromptBuilder and is
-    // golden-mastered by BluebellPromptGoldenMasterTest. Here we only guard that bluebell has
-    // LEFT the standard prompt — it must never moonlight as a sky-rating lever again.
+    // ── No bluebell guidance in the sky prompt ─────────────────────────────────
+        // LEFT the standard prompt — it must never moonlight as a sky-rating lever again.
 
     @Test
-    @DisplayName("standard system prompt has NO bluebell guidance (extracted in Pass 3)")
+    @DisplayName("standard system prompt has NO bluebell guidance")
     void getSystemPrompt_hasNoBluebellGuidance() {
         String prompt = promptBuilder.getSystemPrompt();
 
@@ -2049,22 +2044,5 @@ public class PromptBuilderTest {
                 .doesNotContain("Mention bluebells");
         // The adjacent inversion rule (the easy over-deletion) must remain.
         assertThat(prompt).contains("CLOUD INVERSION GUIDANCE");
-    }
-
-    @Test
-    @DisplayName("standard user message ignores bluebell data even in season (Pass 3)")
-    void buildUserMessage_ignoresBluebellInSeason() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .solarEventTime(LocalDateTime.of(2026, 4, 25, 6, 30))
-                .bluebellConditionScore(new BluebellConditionScore(
-                        9, true, true, true, false, false, true,
-                        BluebellExposure.WOODLAND, "Misty and still"))
-                .build();
-
-        String message = promptBuilder.buildUserMessage(data);
-
-        assertThat(message)
-                .doesNotContain("BLUEBELL CONDITIONS")
-                .doesNotContain("bluebell_score");
     }
 }

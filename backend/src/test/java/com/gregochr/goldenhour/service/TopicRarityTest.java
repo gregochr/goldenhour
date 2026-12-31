@@ -20,7 +20,7 @@ class TopicRarityTest {
      * produces it.
      */
     static final List<String> EMITTED_TYPES = List.of(
-            "AURORA", "BLUEBELL", "CLEARANCE", "DUST", "ECLIPSE", "EQUINOX", "INVERSION",
+            "AURORA", "CLEARANCE", "DUST", "ECLIPSE", "EQUINOX", "INVERSION",
             "KING_TIDE", "LUNAR_ECLIPSE", "METEOR", "NLC", "SNOW_FRESH", "SNOW_POSSIBLE", "SNOW_MIST", "SNOW_TOPS",
             "SPRING_TIDE", "STORM_SURGE", "SUPERMOON", "MIST", "SEA_MIST", "FROST_MIST");
 
@@ -57,7 +57,6 @@ class TopicRarityTest {
         // supermoon is fixed by orbital mechanics and rare; spring tides run around every new and
         // full moon, so roughly a third of the calendar.
         assertThat(TopicRarity.rankOf("SUPERMOON")).isLessThan(TopicRarity.rankOf("SPRING_TIDE"));
-        assertThat(TopicRarity.rankOf("AURORA")).isLessThan(TopicRarity.rankOf("BLUEBELL"));
         assertThat(TopicRarity.rankOf("KING_TIDE")).isLessThan(TopicRarity.rankOf("SPRING_TIDE"));
         // A lunar eclipse recurs roughly every 900 days — far more often than a deep solar one,
         // and still rarer than a supermoon (lunar-eclipse-plan.md §2.1).

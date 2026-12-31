@@ -54,9 +54,9 @@ public sealed interface ParsedCustomId {
     }
 
     /**
-     * A bluebell custom ID from the scheduled bluebell mini-batch path. Carries the same
-     * identity as {@link Forecast} but signals that the response was produced by the dedicated
-     * bluebell prompt and must be parsed/combined via the bluebell path.
+     * A bluebell custom ID, from the retired bluebell mini-batch lane. Nothing builds one any
+     * more; it is parsed so that stored {@code api_call_log} rows and old batches still resolve to
+     * a location, date and event.
      *
      * @param locationId database ID of the location
      * @param date       forecast date
@@ -67,16 +67,12 @@ public sealed interface ParsedCustomId {
      */
     record Bluebell(Long locationId, LocalDate date, TargetType targetType, boolean forced)
             implements ParsedCustomId {
-        // No pre-existing three-arg convenience constructor: unlike Forecast, nothing ever
-        // constructed a Bluebell directly with no forced argument — CustomIdFactory#parseBluebell
-        // always supplies it, decoded from the id's optional -f suffix.
     }
 
     /**
      * A woodland custom ID from the year-round woodland lane. Carries the same identity as
      * {@link Forecast} but signals that the response was produced by the dedicated woodland
-     * prompt. A canopy site produces a woodland ID out of bluebell season and a {@link Bluebell}
-     * one in season — never both for the same slot.
+     * prompt. A canopy site produces a woodland ID all year.
      *
      * @param locationId database ID of the location
      * @param date       forecast date

@@ -8,7 +8,6 @@ import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.InversionProfile;
 import com.gregochr.goldenhour.model.InversionV2Result;
 import com.gregochr.goldenhour.model.MistPotential;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.service.InversionV2TestSupport.H;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,7 +17,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -100,9 +98,7 @@ class ValleyMistInversionV2IsolationTest {
         properties.getV2().setEnabled(v2On);
         return new ForecastDataAugmentor(mock(OpenMeteoService.class), mock(SolarService.class),
                 mock(TideService.class), mock(TideFactDeriver.class),
-                mock(WeatherAugmentedTideService.class), mock(SurgeCalibrationLogger.class),
-                mock(BluebellConditionService.class),
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"), properties);
+                mock(WeatherAugmentedTideService.class), mock(SurgeCalibrationLogger.class), properties);
     }
 
     static Stream<Arguments> brathay() {

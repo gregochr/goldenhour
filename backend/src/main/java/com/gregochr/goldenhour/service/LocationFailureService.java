@@ -56,7 +56,7 @@ import java.util.stream.Collectors;
  * only if the places LIKE it mostly got through. Like means the same kind of evidence, never the
  * whole roster:
  * <ul>
- *   <li>For a failed Claude result in lane L (sky, woodland or bluebell): the other places that
+ *   <li>For a failed Claude result in lane L (sky or woodland): the other places that
  *       received a Claude result, good or bad, in that same lane this cycle; "got through" means a
  *       success in that lane. Triage-only places, which never touched Claude, and places that
  *       succeeded only in other lanes are not evidence either way. So a fault confined to one lane

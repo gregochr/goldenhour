@@ -27,7 +27,6 @@ import java.time.LocalDateTime;
  * @param adjustedRangeMetres     tidal range adjusted for surge (upper bound), or null
  * @param astronomicalRangeMetres predicted astronomical tidal range, or null
  * @param inversionScore          cloud inversion likelihood score (0–10), or null if not applicable
- * @param bluebellConditionScore  bluebell photography conditions, or null outside season/non-bluebell
  * @param stability               synoptic-scale forecast stability, or null on manual runs
  * @param stabilityReason         human-readable signal summary from the stability classifier, or null
  * @param pressureTrend           hourly pressure tendency around the event, or null if data unavailable
@@ -58,7 +57,6 @@ public record AtmosphericData(
         Double adjustedRangeMetres,
         Double astronomicalRangeMetres,
         Double inversionScore,
-        BluebellConditionScore bluebellConditionScore,
         ForecastStability stability,
         String stabilityReason,
         PressureTrend pressureTrend,
@@ -86,7 +84,6 @@ public record AtmosphericData(
      * @param adjustedRangeMetres     surge-adjusted tidal range, or null
      * @param astronomicalRangeMetres astronomical tidal range, or null
      * @param inversionScore          cloud inversion score, or null
-     * @param bluebellConditionScore  bluebell condition score, or null
      * @param stability               forecast stability, or null
      * @param stabilityReason         stability signal summary, or null
      * @param pressureTrend           pressure trend, or null
@@ -100,13 +97,12 @@ public record AtmosphericData(
             DirectionalCloudData directionalCloud, TideSnapshot tide,
             CloudApproachData cloudApproach, MistTrend mistTrend, String locationOrientation,
             StormSurgeBreakdown surge, Double adjustedRangeMetres, Double astronomicalRangeMetres,
-            Double inversionScore, BluebellConditionScore bluebellConditionScore,
-            ForecastStability stability, String stabilityReason, PressureTrend pressureTrend,
+            Double inversionScore, ForecastStability stability, String stabilityReason, PressureTrend pressureTrend,
             Double mistScore, MistPotential mistPotential, InversionV2Result inversionV2) {
         this(locationName, solarEventTime, targetType, cloud, weather, aerosol, comfort,
                 directionalCloud, tide, cloudApproach, mistTrend, locationOrientation, surge,
-                adjustedRangeMetres, astronomicalRangeMetres, inversionScore,
-                bluebellConditionScore, stability, stabilityReason, pressureTrend, mistScore,
+                adjustedRangeMetres, astronomicalRangeMetres, inversionScore, stability, stabilityReason,
+                pressureTrend, mistScore,
                 mistPotential, inversionV2, null);
     }
 
@@ -129,7 +125,6 @@ public record AtmosphericData(
      * @param adjustedRangeMetres     surge-adjusted tidal range, or null
      * @param astronomicalRangeMetres astronomical tidal range, or null
      * @param inversionScore          cloud inversion score, or null
-     * @param bluebellConditionScore  bluebell condition score, or null
      * @param stability               forecast stability, or null
      * @param stabilityReason         stability signal summary, or null
      * @param pressureTrend           pressure trend, or null
@@ -142,13 +137,12 @@ public record AtmosphericData(
             DirectionalCloudData directionalCloud, TideSnapshot tide,
             CloudApproachData cloudApproach, MistTrend mistTrend, String locationOrientation,
             StormSurgeBreakdown surge, Double adjustedRangeMetres, Double astronomicalRangeMetres,
-            Double inversionScore, BluebellConditionScore bluebellConditionScore,
-            ForecastStability stability, String stabilityReason, PressureTrend pressureTrend,
+            Double inversionScore, ForecastStability stability, String stabilityReason, PressureTrend pressureTrend,
             Double mistScore, MistPotential mistPotential) {
         this(locationName, solarEventTime, targetType, cloud, weather, aerosol, comfort,
                 directionalCloud, tide, cloudApproach, mistTrend, locationOrientation, surge,
-                adjustedRangeMetres, astronomicalRangeMetres, inversionScore,
-                bluebellConditionScore, stability, stabilityReason, pressureTrend, mistScore,
+                adjustedRangeMetres, astronomicalRangeMetres, inversionScore, stability, stabilityReason,
+                pressureTrend, mistScore,
                 mistPotential, null, null);
     }
 
@@ -172,7 +166,6 @@ public record AtmosphericData(
      * @param adjustedRangeMetres     surge-adjusted tidal range, or null
      * @param astronomicalRangeMetres astronomical tidal range, or null
      * @param inversionScore          cloud inversion score, or null
-     * @param bluebellConditionScore  bluebell condition score, or null
      * @param stability               forecast stability, or null
      * @param stabilityReason         stability signal summary, or null
      * @param pressureTrend           pressure trend, or null
@@ -183,12 +176,11 @@ public record AtmosphericData(
             DirectionalCloudData directionalCloud, TideSnapshot tide,
             CloudApproachData cloudApproach, MistTrend mistTrend, String locationOrientation,
             StormSurgeBreakdown surge, Double adjustedRangeMetres, Double astronomicalRangeMetres,
-            Double inversionScore, BluebellConditionScore bluebellConditionScore,
-            ForecastStability stability, String stabilityReason, PressureTrend pressureTrend) {
+            Double inversionScore, ForecastStability stability, String stabilityReason, PressureTrend pressureTrend) {
         this(locationName, solarEventTime, targetType, cloud, weather, aerosol, comfort,
                 directionalCloud, tide, cloudApproach, mistTrend, locationOrientation, surge,
-                adjustedRangeMetres, astronomicalRangeMetres, inversionScore,
-                bluebellConditionScore, stability, stabilityReason, pressureTrend, null, null);
+                adjustedRangeMetres, astronomicalRangeMetres, inversionScore, stability, stabilityReason,
+                pressureTrend, null, null);
     }
 
     /**
@@ -214,7 +206,7 @@ public record AtmosphericData(
             CloudApproachData cloudApproach, MistTrend mistTrend) {
         this(locationName, solarEventTime, targetType, cloud, weather, aerosol, comfort,
                 directionalCloud, tide, cloudApproach, mistTrend, null, null, null, null,
-                null, null, null, null, null);
+                null, null, null, null);
     }
 
     /**
@@ -242,7 +234,7 @@ public record AtmosphericData(
             PressureTrend pressureTrend) {
         this(locationName, solarEventTime, targetType, cloud, weather, aerosol, comfort,
                 directionalCloud, tide, cloudApproach, mistTrend, null, null, null, null,
-                null, null, null, null, pressureTrend);
+                null, null, null, pressureTrend);
     }
 
     /**
@@ -255,7 +247,7 @@ public record AtmosphericData(
         return new AtmosphericData(locationName, solarEventTime, targetType,
                 cloud, weather, aerosol, comfort, dc, tide, cloudApproach, mistTrend,
                 locationOrientation, surge, adjustedRangeMetres, astronomicalRangeMetres,
-                inversionScore, bluebellConditionScore, stability, stabilityReason,
+                inversionScore, stability, stabilityReason,
                 pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
     }
 
@@ -269,7 +261,7 @@ public record AtmosphericData(
         return new AtmosphericData(locationName, solarEventTime, targetType,
                 cloud, weather, aerosol, comfort, directionalCloud, tideSnapshot, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
-                astronomicalRangeMetres, inversionScore, bluebellConditionScore,
+                astronomicalRangeMetres, inversionScore,
                 stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
     }
 
@@ -283,7 +275,7 @@ public record AtmosphericData(
         return new AtmosphericData(locationName, solarEventTime, targetType,
                 cloud, weather, aerosol, comfort, directionalCloud, tide, approach, mistTrend,
                 locationOrientation, surge, adjustedRangeMetres, astronomicalRangeMetres,
-                inversionScore, bluebellConditionScore, stability, stabilityReason,
+                inversionScore, stability, stabilityReason,
                 pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
     }
 
@@ -297,7 +289,7 @@ public record AtmosphericData(
         return new AtmosphericData(locationName, solarEventTime, targetType,
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, orientation, surge, adjustedRangeMetres, astronomicalRangeMetres,
-                inversionScore, bluebellConditionScore, stability, stabilityReason,
+                inversionScore, stability, stabilityReason,
                 pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
     }
 
@@ -314,7 +306,7 @@ public record AtmosphericData(
         return new AtmosphericData(locationName, solarEventTime, targetType,
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surgeBreakdown, adjustedRange, astronomicalRange,
-                inversionScore, bluebellConditionScore, stability, stabilityReason,
+                inversionScore, stability, stabilityReason,
                 pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
     }
 
@@ -328,21 +320,7 @@ public record AtmosphericData(
         return new AtmosphericData(locationName, solarEventTime, targetType,
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
-                astronomicalRangeMetres, score, bluebellConditionScore,
-                stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
-    }
-
-    /**
-     * Returns a copy with bluebell condition score set.
-     *
-     * @param score the bluebell condition score, or null
-     * @return a new instance with the bluebell score populated
-     */
-    public AtmosphericData withBluebellConditionScore(BluebellConditionScore score) {
-        return new AtmosphericData(locationName, solarEventTime, targetType,
-                cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
-                mistTrend, locationOrientation, surge, adjustedRangeMetres,
-                astronomicalRangeMetres, inversionScore, score,
+                astronomicalRangeMetres, score,
                 stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
     }
 
@@ -357,7 +335,7 @@ public record AtmosphericData(
         return new AtmosphericData(locationName, solarEventTime, targetType,
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
-                astronomicalRangeMetres, inversionScore, bluebellConditionScore,
+                astronomicalRangeMetres, inversionScore,
                 forecastStability, reason, pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
     }
 
@@ -372,7 +350,7 @@ public record AtmosphericData(
         return new AtmosphericData(locationName, solarEventTime, targetType,
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
-                astronomicalRangeMetres, inversionScore, bluebellConditionScore,
+                astronomicalRangeMetres, inversionScore,
                 stability, stabilityReason, pressureTrend, score, potential, inversionV2, coastalMist);
     }
 
@@ -386,7 +364,7 @@ public record AtmosphericData(
         return new AtmosphericData(locationName, solarEventTime, targetType,
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
-                astronomicalRangeMetres, inversionScore, bluebellConditionScore,
+                astronomicalRangeMetres, inversionScore,
                 stability, stabilityReason, pressureTrend, mistScore, mistPotential, v2, coastalMist);
     }
 
@@ -400,7 +378,7 @@ public record AtmosphericData(
         return new AtmosphericData(locationName, solarEventTime, targetType,
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
-                astronomicalRangeMetres, inversionScore, bluebellConditionScore,
+                astronomicalRangeMetres, inversionScore,
                 stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2, result);
     }
 }

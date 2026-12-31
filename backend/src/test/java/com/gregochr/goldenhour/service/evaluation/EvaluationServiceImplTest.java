@@ -199,36 +199,6 @@ class EvaluationServiceImplTest {
     }
 
     @Test
-    @DisplayName("submit: bluebell tasks → bb- custom id + buildBluebellRequest")
-    void submit_bluebellTasks_routesThroughBluebellFactory() {
-        EvaluationTask.Forecast bb = bluebellTask(53L, "Bluebell Wood", "Lake District");
-        BatchCreateParams.Request req = mock(BatchCreateParams.Request.class);
-        when(batchRequestFactory.buildBluebellRequest(
-                eq("bb-53-2026-04-16-SUNRISE"), eq(EvaluationModel.HAIKU),
-                eq(bb.data()), eq(EvaluationModel.HAIKU.getMaxTokens())))
-                .thenReturn(req);
-        when(batchSubmissionService.submit(
-                any(), eq(BatchType.FORECAST), eq(BatchTriggerSource.SCHEDULED), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
-                .thenReturn(new BatchSubmitResult(901L, "msgbatch_bb", 1));
-
-        EvaluationHandle handle = service.submit(List.of(bb), BatchTriggerSource.SCHEDULED);
-
-        assertThat(handle.batchId()).isEqualTo("msgbatch_bb");
-        // The colour request builder is never consulted for a bluebell task.
-        verify(batchRequestFactory).buildBluebellRequest(
-                eq("bb-53-2026-04-16-SUNRISE"), eq(EvaluationModel.HAIKU),
-                eq(bb.data()), eq(EvaluationModel.HAIKU.getMaxTokens()));
-        ArgumentCaptor<List<BatchCreateParams.Request>> captor =
-                ArgumentCaptor.forClass(List.class);
-        verify(batchSubmissionService).submit(
-                captor.capture(), eq(BatchType.FORECAST),
-                eq(BatchTriggerSource.SCHEDULED), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU)));
-        assertThat(captor.getValue()).containsExactly(req);
-    }
-
-    @Test
     @DisplayName("submit: aurora tasks → uses ClaudeAuroraInterpreter.buildUserMessage and AURORA type")
     void submit_auroraTasks_routesThroughAuroraInterpreter() {
         EvaluationTask.Aurora task = auroraTask(AlertLevel.MODERATE);
@@ -340,27 +310,6 @@ class EvaluationServiceImplTest {
         order.verify(forecastPromptStore).stampPromptHashes(any());
         order.verify(batchSubmissionService).submit(any(), any(), any(), anyString(),
                 org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU)));
-    }
-
-    @Test
-    @DisplayName("submit: woodland and bluebell tasks store nothing")
-    void submit_woodlandAndBluebellTasks_storeNothing() {
-        EvaluationTask.Forecast bb = bluebellTask(53L, "Bluebell Wood", "Lake District");
-        when(batchRequestFactory.buildBluebellRequest(any(), any(), any(),
-                org.mockito.ArgumentMatchers.anyInt()))
-                .thenReturn(mock(BatchCreateParams.Request.class));
-        when(batchSubmissionService.submit(any(), any(), any(), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
-                .thenReturn(new BatchSubmitResult(1L, "msgbatch_x", 1));
-
-        service.submit(List.of(bb), BatchTriggerSource.SCHEDULED);
-
-        ArgumentCaptor<Map<Long, String>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(forecastPromptStore).store(captor.capture());
-        assertThat(captor.getValue()).isEmpty();
-        ArgumentCaptor<Map<String, List<Long>>> hashes = ArgumentCaptor.forClass(Map.class);
-        verify(forecastPromptStore).stampPromptHashes(hashes.capture());
-        assertThat(hashes.getValue()).as("no sky request, so no prompt fingerprint").isEmpty();
     }
 
     @Test
@@ -797,18 +746,6 @@ class EvaluationServiceImplTest {
         return new EvaluationTask.Forecast(
                 loc, DATE, TargetType.SUNRISE, EvaluationModel.HAIKU, ATMOSPHERIC,
                 EvaluationTask.Forecast.PromptKind.SKY, evalRowId);
-    }
-
-    private EvaluationTask.Forecast bluebellTask(long id, String name, String regionName) {
-        LocationEntity loc = new LocationEntity();
-        loc.setId(id);
-        loc.setName(name);
-        RegionEntity region = new RegionEntity();
-        region.setName(regionName);
-        loc.setRegion(region);
-        return new EvaluationTask.Forecast(
-                loc, DATE, TargetType.SUNRISE, EvaluationModel.HAIKU, ATMOSPHERIC,
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
     }
 
     private EvaluationTask.Aurora auroraTask(AlertLevel level) {

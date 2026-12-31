@@ -6,7 +6,7 @@ import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
 import java.util.List;
 
 /**
- * Result of {@link ForecastTaskCollector#collectScheduledBatches()} — the four
+ * Result of {@link ForecastTaskCollector#collectScheduledBatches()} — the
  * mutually-exclusive task buckets that the scheduled forecast batch submits as
  * separate Anthropic Batch API requests, plus the per-candidate disposition
  * trail the collector accumulated along the way.
@@ -19,11 +19,8 @@ import java.util.List;
  *   <li><b>inland</b> vs <b>coastal</b> — coastal locations have non-null tide
  *       data on the {@link com.gregochr.goldenhour.model.AtmosphericData} record
  *       and use a different prompt builder.</li>
- *   <li><b>bluebell</b> — a separate homogeneous bucket of bluebell-prompt tasks
- *       for in-season bluebell sites, submitted as its own batch so its system
- *       prompt caches across requests. Empty out of season. A WOODLAND site in
- *       season produces ONLY a bluebell task; an OPEN_FELL site produces both a
- *       sky task (in one of the four colour buckets) and a bluebell task.</li>
+ *   <li><b>woodland</b> — a separate homogeneous bucket of woodland-prompt tasks for canopy
+ *       sites, submitted as its own batch so its system prompt caches across requests.</li>
  * </ul>
  *
  * <p>An "empty" result (every bucket empty) is returned when the prefetch gate
@@ -41,11 +38,7 @@ import java.util.List;
  * @param nearCoastal  near-term coastal tasks
  * @param farInland    far-term inland tasks
  * @param farCoastal   far-term coastal tasks
- * @param bluebell     in-season bluebell-prompt tasks (empty out of season)
- * @param woodland     year-round woodland-prompt tasks for canopy sites out of bluebell season.
- *                     Mutually exclusive with {@code bluebell} per slot — a canopy site is in
- *                     one bucket or the other, never both, which is what keeps each bucket
- *                     homogeneous and its system prompt cached
+ * @param woodland     woodland-prompt tasks for canopy sites
  * @param dispositions per-candidate outcome trail (EVALUATED + every SKIPPED_*)
  * @param weatherPrefetch the Open-Meteo weather pre-fetch outcome for this collect pass (calls made,
  *                     locations returned, abort reason); the scheduled batch writes its calls onto
@@ -56,7 +49,6 @@ public record ScheduledBatchTasks(
         List<EvaluationTask.Forecast> nearCoastal,
         List<EvaluationTask.Forecast> farInland,
         List<EvaluationTask.Forecast> farCoastal,
-        List<EvaluationTask.Forecast> bluebell,
         List<EvaluationTask.Forecast> woodland,
         List<CandidateDisposition> dispositions,
         WeatherPrefetchReport weatherPrefetch) {
@@ -75,7 +67,6 @@ public record ScheduledBatchTasks(
      * @param nearCoastal  near-term coastal tasks
      * @param farInland    far-term inland tasks
      * @param farCoastal   far-term coastal tasks
-     * @param bluebell     in-season bluebell tasks
      * @param woodland     canopy woodland tasks
      * @param dispositions per-candidate outcome trail
      */
@@ -84,10 +75,9 @@ public record ScheduledBatchTasks(
             List<EvaluationTask.Forecast> nearCoastal,
             List<EvaluationTask.Forecast> farInland,
             List<EvaluationTask.Forecast> farCoastal,
-            List<EvaluationTask.Forecast> bluebell,
             List<EvaluationTask.Forecast> woodland,
             List<CandidateDisposition> dispositions) {
-        this(nearInland, nearCoastal, farInland, farCoastal, bluebell, woodland, dispositions,
+        this(nearInland, nearCoastal, farInland, farCoastal, woodland, dispositions,
                 WeatherPrefetchReport.none());
     }
 
@@ -96,7 +86,7 @@ public record ScheduledBatchTasks(
      */
     public static ScheduledBatchTasks empty() {
         return new ScheduledBatchTasks(
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     /**
@@ -105,14 +95,14 @@ public record ScheduledBatchTasks(
     public boolean isEmpty() {
         return nearInland.isEmpty() && nearCoastal.isEmpty()
                 && farInland.isEmpty() && farCoastal.isEmpty()
-                && bluebell.isEmpty() && woodland.isEmpty();
+                && woodland.isEmpty();
     }
 
     /**
-     * @return total task count across all six buckets.
+     * @return total task count across all five buckets.
      */
     public int totalSize() {
         return nearInland.size() + nearCoastal.size()
-                + farInland.size() + farCoastal.size() + bluebell.size() + woodland.size();
+                + farInland.size() + farCoastal.size() + woodland.size();
     }
 }

@@ -317,7 +317,7 @@ class MistHotTopicStrategyTest {
                 null, null, null, null, null, null, null, null, null, null, null,
                 null, false, readingBand == null ? null : 7.0, scored, readingBand);
         return new SlotSignals(location, date, event,
-                new SlotSignals.Scores(null, null, null, null, echoBand), readings);
+                new SlotSignals.Scores(null, null, echoBand), readings);
     }
 
     @Test

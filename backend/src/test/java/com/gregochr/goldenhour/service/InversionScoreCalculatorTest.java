@@ -126,7 +126,7 @@ class InversionScoreCalculatorTest {
     void calculate_nullWeather_returnsNull() {
         AtmosphericData data = new AtmosphericData(
                 "Test", null, null, new com.gregochr.goldenhour.model.CloudData(10, 50, 30),
-                null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null);
         assertThat(score(data)).isNull();
     }
@@ -140,7 +140,7 @@ class InversionScoreCalculatorTest {
                         25000, new BigDecimal("3.50"), 225,
                         BigDecimal.ZERO, 62, 3,
                         new BigDecimal("180.00"), null, 1013.25, null, null, null, null, null, null),
-                null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null);
         assertThat(score(data)).isNull();
     }

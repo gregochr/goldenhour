@@ -15,7 +15,6 @@ import com.gregochr.goldenhour.entity.TideStatisticalSize;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.CoastalMistBand;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.TideSnapshot;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +25,6 @@ import org.slf4j.LoggerFactory;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,8 +50,6 @@ class ForecastDataAugmentorCoastalMistTest {
         augmentor = new ForecastDataAugmentor(mock(OpenMeteoService.class), mock(SolarService.class),
                 mock(TideService.class), mock(TideFactDeriver.class),
                 mock(WeatherAugmentedTideService.class), mock(SurgeCalibrationLogger.class),
-                mock(BluebellConditionService.class),
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"),
                 new InversionProperties(), properties);
         logs = new ListAppender<>();
         logs.start();

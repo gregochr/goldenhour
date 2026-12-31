@@ -260,7 +260,7 @@ public class ForecastService {
         return extraction;
     }
 
-    /** Layers cloud, tide, orientation, surge, inversion, mist and bluebell conditions onto the base data. */
+    /** Layers cloud, tide, orientation, surge, inversion and mist conditions onto the base data. */
     private AtmosphericData augment(PreEvalSlot slot, int azimuth, WeatherExtractionResult extraction,
             PrefetchedInputs prefetched) {
         LocationEntity location = slot.location();
@@ -305,9 +305,7 @@ public class ForecastService {
         // Coastal mist (coastal-mist-plan Phase 1): a coastal (tide types) non-mist_prone site only,
         // gated on the LOCATION, never data.tide(). Here for the same reason as the valley mist above: before
         // the readings write and triage, so a stood-down candidate still records it.
-        AtmosphericData withCoastalMist = augmentor.augmentWithCoastalMist(withMist, location, slot.date());
-        return augmentor.augmentWithBluebellConditions(
-                withCoastalMist, location.getLocationType(), location.getBluebellExposure(), slot.date());
+        return augmentor.augmentWithCoastalMist(withMist, location, slot.date());
     }
 
     /**
@@ -395,8 +393,8 @@ public class ForecastService {
      * {@link com.gregochr.goldenhour.repository.ForecastEvaluationRepository}.
      *
      * <p>Scope is the {@code fc-} sky lane only (R8) — callers are the sky-lane batch task
-     * construction seams (scheduled, region-filtered admin, JFDI, force-submit, retry). Bluebell
-     * and woodland tasks do not call this.
+     * construction seams (scheduled, region-filtered admin, JFDI, force-submit, retry). Woodland
+     * tasks do not call this.
      *
      * @param preEval the pre-evaluation result about to be submitted for Claude evaluation
      * @return the persisted row's primary key, embedded in the batch custom_id (R3)

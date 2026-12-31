@@ -123,7 +123,7 @@ class ForecastServiceInversionProfileTest {
 
     /**
      * Pins every pass-through augmentation to the values this location and slot fix. The inversion step and
-     * the three after it (mist, coastal mist, bluebell) receive data that may or may not carry a v2 carrier, so
+     * the two after it (mist, coastal mist) receive data that may or may not carry a v2 carrier, so
      * they are matched on identity with the inversion step's own output rather than on a fixed object; the
      * cloud-approach step also takes the wall-clock time, which a test cannot know.
      */
@@ -153,9 +153,6 @@ class ForecastServiceInversionProfileTest {
         when(augmentor.augmentWithValleyMist(argThat(this::isInversionOutput), eq(false)))
                 .then(returnsFirstArg());
         when(augmentor.augmentWithCoastalMist(argThat(this::isInversionOutput), eq(location), eq(date)))
-                .then(returnsFirstArg());
-        when(augmentor.augmentWithBluebellConditions(argThat(this::isInversionOutput),
-                eq(ELIGIBLE.getLocationType()), eq(ELIGIBLE.getBluebellExposure()), eq(date)))
                 .then(returnsFirstArg());
     }
 

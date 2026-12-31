@@ -12,7 +12,6 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideDetails;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.entity.TriageDetails;
-import com.gregochr.goldenhour.model.ForecastBluebellLookup.BluebellInfo;
 import com.gregochr.goldenhour.model.ForecastEvaluationDtoAssembler.LightWindows;
 import com.gregochr.goldenhour.model.ForecastWaveLookup.WaveInfo;
 import org.junit.jupiter.api.DisplayName;
@@ -36,7 +35,6 @@ class ForecastEvaluationDtoAssemblerTest {
     private static final LightWindows LIGHT = new LightWindows(
             LocalDateTime.of(2026, 6, 17, 20, 10), LocalDateTime.of(2026, 6, 17, 20, 55),
             LocalDateTime.of(2026, 6, 17, 21, 40), LocalDateTime.of(2026, 6, 17, 22, 20));
-    private static final BluebellInfo BLUEBELL = new BluebellInfo(4, "Carpet.", "WOODLAND");
     private static final WaveInfo WAVE = new WaveInfo(2.6, "rough");
 
     private static ForecastEvaluationEntity entity(TriageDetails triage) {
@@ -93,7 +91,7 @@ class ForecastEvaluationDtoAssemblerTest {
 
     private static ForecastEvaluationDto assemble(ForecastEvaluationEntity e, boolean lite) {
         return ForecastEvaluationDtoAssembler.assemble(e, lite, LunarTideType.KING_TIDE, "Full Moon", LIGHT,
-                BLUEBELL, WAVE);
+                WAVE);
     }
 
     @Test
@@ -186,7 +184,7 @@ class ForecastEvaluationDtoAssemblerTest {
     }
 
     @Test
-    @DisplayName("the resolved lunar, light, bluebell and wave extras land in their own fields")
+    @DisplayName("the resolved lunar, light and wave extras land in their own fields")
     void assemble_resolvedExtras_landInTheirOwnFields() {
         ForecastEvaluationDto dto = assemble(entity(null), false);
 
@@ -196,9 +194,6 @@ class ForecastEvaluationDtoAssemblerTest {
         assertThat(dto.goldenHourEnd()).isEqualTo(LocalDateTime.of(2026, 6, 17, 20, 55));
         assertThat(dto.blueHourStart()).isEqualTo(LocalDateTime.of(2026, 6, 17, 21, 40));
         assertThat(dto.blueHourEnd()).isEqualTo(LocalDateTime.of(2026, 6, 17, 22, 20));
-        assertThat(dto.bluebellScore()).isEqualTo(4);
-        assertThat(dto.bluebellSummary()).isEqualTo("Carpet.");
-        assertThat(dto.bluebellExposure()).isEqualTo("WOODLAND");
         assertThat(dto.significantWaveHeightMetres()).isEqualTo(2.6);
         assertThat(dto.seaState()).isEqualTo("rough");
     }
@@ -228,7 +223,7 @@ class ForecastEvaluationDtoAssemblerTest {
         ForecastEvaluationEntity bare = new ForecastEvaluationEntity();
 
         ForecastEvaluationDto dto = ForecastEvaluationDtoAssembler.assemble(bare, false, null, null,
-                LightWindows.NONE, BluebellInfo.NONE, WaveInfo.NONE);
+                LightWindows.NONE, WaveInfo.NONE);
 
         assertThat(dto.tideState()).isNull();
         assertThat(dto.solarLowCloud()).isNull();
@@ -239,7 +234,6 @@ class ForecastEvaluationDtoAssemblerTest {
         assertThat(dto.triageMessage()).isNull();
         assertThat(dto.lunarTideType()).isNull();
         assertThat(dto.goldenHourStart()).isNull();
-        assertThat(dto.bluebellScore()).isNull();
         assertThat(dto.seaState()).isNull();
     }
 

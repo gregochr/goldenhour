@@ -147,8 +147,6 @@ class ForecastServiceTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithInversionScore(any(), any(), anyBoolean()))
                 .thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(augmentor.augmentWithBluebellConditions(any(), any(), any(), any()))
-                .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithValleyMist(any(), anyBoolean()))
                 .thenAnswer(inv -> inv.getArgument(0));
     }
@@ -408,7 +406,6 @@ class ForecastServiceTest {
                 .thenReturn(new WeatherExtractionResult(data, null));
         when(augmentor.augmentWithValleyMist(any(), eq(true))).thenReturn(scored);
         passCoastalMist(scored, mistProne, date);
-        when(augmentor.augmentWithBluebellConditions(eq(scored), any(), any(), any())).thenReturn(scored);
         when(weatherTriageEvaluator.evaluate(scored, PAST_DAYS_AHEAD))
                 .thenReturn(Optional.of(new TriageResult("Low cloud 85%", TriageRule.HIGH_CLOUD)));
         when(repository.save(any())).thenReturn(savedEntity);
@@ -443,8 +440,6 @@ class ForecastServiceTest {
                 eq(sunrise), isNull()))
                 .thenReturn(new WeatherExtractionResult(data, null));
         when(augmentor.augmentWithCoastalMist(eq(data), eq(coastal), eq(date))).thenReturn(banded);
-        when(augmentor.augmentWithBluebellConditions(eq(banded), eq(coastal.getLocationType()),
-                eq(coastal.getBluebellExposure()), eq(date))).thenReturn(banded);
         when(weatherTriageEvaluator.evaluate(banded, PAST_DAYS_AHEAD)).thenReturn(Optional.empty());
 
         ForecastPreEvalResult result = forecastService.fetchWeatherAndTriage(

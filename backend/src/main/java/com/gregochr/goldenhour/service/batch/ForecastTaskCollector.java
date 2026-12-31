@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.batch;
 
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.CandidateDisposition;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.service.BriefingEvaluationService;
@@ -106,9 +105,6 @@ public class ForecastTaskCollector {
      * @param minPrefetchSuccessRatio   minimum prefetch ratio to proceed (scheduled path)
      * @param forceEvalCap              max force-evaluated headline candidates per cycle
      * @param clock                     UTC clock supplying "now" and (via London) "today"
-     * @param bluebellSeason               the configured bluebell season window, tested
-     *                                     directly so the woodland/bluebell fork does not
-     *                                     hang off an augmentor side effect
      * @param recentForecastCache          handed to the weather prefetcher so the briefing can reuse its fetch
      * @param recentCloudCache             handed to the weather prefetcher so the briefing can reuse its cloud cells
      * @param recentAirQualityCache     handed to the weather prefetcher so a cycle can reuse held air quality
@@ -130,14 +126,13 @@ public class ForecastTaskCollector {
             @Value("${photocast.batch.force-eval-cap:6}")
             int forceEvalCap,
             java.time.Clock clock,
-            SeasonalWindow bluebellSeason,
             RecentForecastCache recentForecastCache,
             RecentCloudCache recentCloudCache,
             RecentAirQualityCache recentAirQualityCache) {
         this.parts = new CollectorParts(locationService, briefingService, briefingEvaluationService,
                 evaluationViewService, forecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver, stabilitySnapshotProvider,
-                travelDayService, minPrefetchSuccessRatio, forceEvalCap, clock, bluebellSeason,
+                travelDayService, minPrefetchSuccessRatio, forceEvalCap, clock,
                 recentForecastCache, recentCloudCache, recentAirQualityCache);
     }
 

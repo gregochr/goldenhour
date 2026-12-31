@@ -2,8 +2,6 @@ package com.gregochr.goldenhour.service.batch;
 
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.entity.BluebellExposure;
-import com.gregochr.goldenhour.model.SeasonalWindow;
-import java.time.MonthDay;
 import com.gregochr.goldenhour.entity.DispositionCategory;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastStability;
@@ -15,7 +13,6 @@ import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingRegion;
@@ -96,11 +93,6 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ForecastTaskCollectorTest {
 
-    /** April 10 - May 20: matches the production bluebell window shape. */
-    private static final SeasonalWindow BLUEBELL_SEASON =
-            new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL");
-
-
     // Fixed date + clock so "today" is deterministic (previously flaked in the 23:00-24:00 UTC
     // window when the test's UTC today diverged from the collector's Europe/London today).
     private static final LocalDate TODAY = LocalDate.of(2026, 1, 15);
@@ -145,8 +137,7 @@ class ForecastTaskCollectorTest {
                 forecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
-                MIN_PREFETCH_RATIO, 0, CLOCK,
-                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache(),
+                MIN_PREFETCH_RATIO, 0, CLOCK, new com.gregochr.goldenhour.service.RecentForecastCache(),
                 new com.gregochr.goldenhour.service.RecentCloudCache(),
                 new com.gregochr.goldenhour.service.RecentAirQualityCache(CLOCK,
                         org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));
@@ -217,8 +208,7 @@ class ForecastTaskCollectorTest {
         when(locationService.findAllEnabled()).thenReturn(List.of(loc));
         stubModels();
         stubPrefetchSuccess(loc);
-        // Out of season: no bluebell condition score on the payload, and triage passed it
-        // (a clear day) — which before this change meant it went to the SKY bucket.
+        // Triage passed it (a clear day), which before the woodland prompt meant the SKY bucket.
         when(CollectorTriageStubs.triageOf(forecastService, loc, TODAY, TargetType.SUNRISE, EvaluationModel.SONNET))
                 .thenReturn(inlandPreEval(loc, TODAY, 0));
 
@@ -228,7 +218,6 @@ class ForecastTaskCollectorTest {
         assertThat(result.nearCoastal()).isEmpty();
         assertThat(result.farInland()).isEmpty();
         assertThat(result.farCoastal()).isEmpty();
-        assertThat(result.bluebell()).as("and no bluebell task out of season").isEmpty();
 
         // The point of the change: exactly one task, in the woodland bucket, carrying the
         // woodland prompt kind. Its own bucket is what keeps the woodland system prompt cached.
@@ -258,7 +247,6 @@ class ForecastTaskCollectorTest {
         ScheduledBatchTasks result = collectNightly(collector);
 
         assertThat(result.nearInland()).isEmpty();
-        assertThat(result.bluebell()).isEmpty();
         assertThat(result.woodland()).hasSize(1);
         assertThat(result.totalSize()).isEqualTo(1);
     }
@@ -281,77 +269,6 @@ class ForecastTaskCollectorTest {
         ScheduledBatchTasks result = collectNightly(collector);
 
         assertThat(result.nearInland()).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("collectScheduledBatches: in-season WOODLAND → bluebell bucket only, no sky bucket")
-    void collectScheduledBatches_inSeasonWoodland_bluebellBucketOnly() {
-        LocationEntity loc = buildBluebellLocation(
-                "Bluebell Wood", 54.5, -3.0, BluebellExposure.WOODLAND);
-        DailyBriefingResponse briefing = buildBriefingWithSlots(TODAY, Verdict.GO, loc.getName());
-        when(briefingService.getCachedBriefing()).thenReturn(briefing);
-        when(locationService.findAllEnabled()).thenReturn(List.of(loc));
-        stubModels();
-        stubPrefetchSuccess(loc);
-        when(CollectorTriageStubs.triageOf(forecastService, loc, TODAY, TargetType.SUNRISE, EvaluationModel.SONNET))
-                .thenReturn(bluebellPreEval(loc, TODAY, 0, BluebellExposure.WOODLAND, false));
-
-        ScheduledBatchTasks result = collectNightly(collector);
-
-        assertThat(result.bluebell()).hasSize(1);
-        assertThat(result.bluebell().get(0).promptKind())
-                .isEqualTo(EvaluationTask.Forecast.PromptKind.BLUEBELL);
-        assertThat(result.nearInland()).isEmpty();
-        assertThat(result.nearCoastal()).isEmpty();
-        assertThat(result.farInland()).isEmpty();
-        assertThat(result.farCoastal()).isEmpty();
-    }
-
-    @Test
-    @DisplayName("collectScheduledBatches: in-season WOODLAND stays in bluebell bucket even when "
-            + "the colour triage stood it down")
-    void collectScheduledBatches_inSeasonWoodlandTriaged_stillBluebell() {
-        LocationEntity loc = buildBluebellLocation(
-                "Bluebell Wood", 54.5, -3.0, BluebellExposure.WOODLAND);
-        DailyBriefingResponse briefing = buildBriefingWithSlots(TODAY, Verdict.GO, loc.getName());
-        when(briefingService.getCachedBriefing()).thenReturn(briefing);
-        when(locationService.findAllEnabled()).thenReturn(List.of(loc));
-        stubModels();
-        stubPrefetchSuccess(loc);
-        // Colour triage stands it down (overcast) — but woodland is bluebell-only, so it is
-        // NOT dropped; the bluebell prompt scores the carpet light itself.
-        when(CollectorTriageStubs.triageOf(forecastService, loc, TODAY, TargetType.SUNRISE, EvaluationModel.SONNET))
-                .thenReturn(bluebellPreEval(loc, TODAY, 0, BluebellExposure.WOODLAND, true));
-
-        ScheduledBatchTasks result = collectNightly(collector);
-
-        assertThat(result.bluebell()).hasSize(1);
-        assertThat(result.totalSize()).isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("collectScheduledBatches: in-season OPEN_FELL → both a sky task and a bluebell task")
-    void collectScheduledBatches_inSeasonOpenFell_bothBuckets() {
-        LocationEntity loc = buildBluebellLocation(
-                "Rannerdale", 54.55, -3.25, BluebellExposure.OPEN_FELL);
-        DailyBriefingResponse briefing = buildBriefingWithSlots(TODAY, Verdict.GO, loc.getName());
-        when(briefingService.getCachedBriefing()).thenReturn(briefing);
-        when(locationService.findAllEnabled()).thenReturn(List.of(loc));
-        stubModels();
-        stubPrefetchSuccess(loc);
-        when(CollectorTriageStubs.triageOf(forecastService, loc, TODAY, TargetType.SUNRISE, EvaluationModel.SONNET))
-                .thenReturn(bluebellPreEval(loc, TODAY, 0, BluebellExposure.OPEN_FELL, false));
-
-        ScheduledBatchTasks result = collectNightly(collector);
-
-        // Sky task in the near-term inland bucket...
-        assertThat(result.nearInland()).hasSize(1);
-        assertThat(result.nearInland().get(0).promptKind())
-                .isEqualTo(EvaluationTask.Forecast.PromptKind.SKY);
-        // ...plus a paired bluebell task.
-        assertThat(result.bluebell()).hasSize(1);
-        assertThat(result.bluebell().get(0).promptKind())
-                .isEqualTo(EvaluationTask.Forecast.PromptKind.BLUEBELL);
     }
 
     @Test
@@ -1983,34 +1900,5 @@ class ForecastTaskCollectorTest {
                 : Set.of(LocationType.WOODLAND));
         location.setBluebellExposure(BluebellExposure.WOODLAND);
         return location;
-    }
-
-    private LocationEntity buildBluebellLocation(String name, double lat, double lon,
-            BluebellExposure exposure) {
-        LocationEntity location = buildInlandLocation(name, lat, lon);
-        location.setLocationType(Set.of(LocationType.BLUEBELL));
-        location.setBluebellExposure(exposure);
-        return location;
-    }
-
-    /**
-     * Builds an in-season bluebell pre-eval: an inland atmospheric payload carrying a non-null
-     * bluebell condition score (the augmentor's in-season-bluebell signal). {@code triaged}
-     * controls whether the colour triage stood the slot down.
-     */
-    private ForecastPreEvalResult bluebellPreEval(LocationEntity loc, LocalDate date,
-            int daysAhead, BluebellExposure exposure, boolean triaged) {
-        BluebellConditionScore conditions = new BluebellConditionScore(
-                7, true, true, true, false, false, true, exposure,
-                "Bright still light under the canopy.");
-        AtmosphericData data = TestAtmosphericData.builder()
-                .locationName(loc.getName())
-                .solarEventTime(EVENT_TIME)
-                .targetType(TargetType.SUNRISE)
-                .bluebellConditionScore(conditions)
-                .build();
-        return new ForecastPreEvalResult(triaged, triaged ? "cloud" : null, null, data, loc, date,
-                TargetType.SUNRISE, EVENT_TIME, 60, daysAhead,
-                EvaluationModel.HAIKU, Set.of(), "k", new OpenMeteoForecastResponse());
     }
 }

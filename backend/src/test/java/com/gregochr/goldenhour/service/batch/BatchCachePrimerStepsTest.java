@@ -12,7 +12,6 @@ import com.gregochr.goldenhour.service.WoodlandVerdictEvaluator;
 import com.gregochr.goldenhour.service.batch.BatchCachePrimer.Outcome;
 import com.gregochr.goldenhour.service.batch.BatchCachePrimer.PrimeResult;
 import com.gregochr.goldenhour.service.evaluation.BatchRequestFactory;
-import com.gregochr.goldenhour.service.evaluation.BluebellPromptBuilder;
 import com.gregochr.goldenhour.service.evaluation.CoastalPromptBuilder;
 import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
 import com.gregochr.goldenhour.service.evaluation.PrimerMessageIds;
@@ -58,7 +57,7 @@ class BatchCachePrimerStepsTest {
         properties.setPollSeconds(10);
         now = Instant.parse("2026-10-05T01:00:00Z");
         BatchRequestFactory factory = new BatchRequestFactory(new PromptBuilder(), new CoastalPromptBuilder(),
-                new BluebellPromptBuilder(), new WoodlandPromptBuilder(new WoodlandVerdictEvaluator()));
+                new WoodlandPromptBuilder(new WoodlandVerdictEvaluator()));
         Clock clock = primerClock();
         primer = new BatchCachePrimer(factory, batchClient, properties, clock, d -> now = now.plus(d),
                 new PrimerMessageIds());
@@ -91,8 +90,7 @@ class BatchCachePrimerStepsTest {
     @Test
     void collectRepresentatives_skipsNonSkyTasks() {
         Map<String, EvaluationTask.Forecast> reps = primer.collectRepresentatives(List.of(
-                List.of(task(EvaluationModel.HAIKU, 1L, EvaluationTask.Forecast.PromptKind.BLUEBELL),
-                        task(EvaluationModel.HAIKU, 2L, EvaluationTask.Forecast.PromptKind.WOODLAND))));
+                List.of(task(EvaluationModel.HAIKU, 2L, EvaluationTask.Forecast.PromptKind.WOODLAND))));
 
         assertThat(reps).isEmpty();
     }
@@ -174,7 +172,7 @@ class BatchCachePrimerStepsTest {
             }
         });
         BatchRequestFactory factory = new BatchRequestFactory(new PromptBuilder(), new CoastalPromptBuilder(),
-                new BluebellPromptBuilder(), new WoodlandPromptBuilder(new WoodlandVerdictEvaluator()));
+                new WoodlandPromptBuilder(new WoodlandVerdictEvaluator()));
         Clock clock = primerClock();
         primer = new BatchCachePrimer(factory, batchClient, properties, clock, d -> now = now.plus(d),
                 new PrimerMessageIds());

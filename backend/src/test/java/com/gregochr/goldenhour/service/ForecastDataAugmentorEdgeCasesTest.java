@@ -1,20 +1,16 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.LocationEntity;
-import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.model.CloudApproachData;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.CoastalParameters;
 import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.StormSurgeBreakdown;
 import com.gregochr.goldenhour.model.TideContext;
 import com.gregochr.goldenhour.model.TideRiskLevel;
@@ -30,7 +26,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,7 +38,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Edge cases of {@link ForecastDataAugmentor}: bluebell gating, the empty-cache fallbacks, tide snapshot
+ * Edge cases of {@link ForecastDataAugmentor}: the empty-cache fallbacks, tide snapshot
  * building, surge inputs that are missing or short, and the tide-size classification when the stored
  * thresholds are absent.
  */
@@ -51,7 +46,6 @@ import static org.mockito.Mockito.when;
 class ForecastDataAugmentorEdgeCasesTest {
 
     private static final LocalDate IN_SEASON = LocalDate.of(2026, 4, 25);
-    private static final LocalDate OUT_OF_SEASON = LocalDate.of(2026, 6, 25);
     private static final LocalDateTime EVENT_TIME = LocalDateTime.of(2026, 6, 21, 20, 47);
     private static final LocalDateTime HIGH_TIDE_TIME = LocalDateTime.of(2026, 3, 30, 19, 15);
     private static final CoastalParameters CRASTER = new CoastalParameters(80, 250_000, 30, true);
@@ -68,66 +62,13 @@ class ForecastDataAugmentorEdgeCasesTest {
     private WeatherAugmentedTideService weatherAugmentedTideService;
     @Mock
     private SurgeCalibrationLogger surgeCalibrationLogger;
-    @Mock
-    private BluebellConditionService bluebellConditionService;
 
     private ForecastDataAugmentor augmentor;
 
     @BeforeEach
     void setUp() {
         augmentor = new ForecastDataAugmentor(openMeteoService, solarService, tideService, tideFactDeriver,
-                weatherAugmentedTideService, surgeCalibrationLogger, bluebellConditionService,
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));
-    }
-
-    // ── Bluebell ─────────────────────────────────────────────────────────────────
-
-    @Test
-    @DisplayName("Out of bluebell season nothing is scored")
-    void bluebell_outOfSeason_returnsBase() {
-        AtmosphericData base = TestAtmosphericData.defaults();
-
-        AtmosphericData result = augmentor.augmentWithBluebellConditions(
-                base, Set.of(LocationType.BLUEBELL), BluebellExposure.WOODLAND, OUT_OF_SEASON);
-
-        assertThat(result).isSameAs(base);
-        verifyNoInteractions(bluebellConditionService);
-    }
-
-    @Test
-    @DisplayName("In season, a site that is not a bluebell site, or has no location types, is not scored")
-    void bluebell_notABluebellSite_returnsBase() {
-        AtmosphericData base = TestAtmosphericData.defaults();
-
-        assertThat(augmentor.augmentWithBluebellConditions(
-                base, Set.of(LocationType.LANDSCAPE), BluebellExposure.WOODLAND, IN_SEASON)).isSameAs(base);
-        assertThat(augmentor.augmentWithBluebellConditions(
-                base, null, BluebellExposure.WOODLAND, IN_SEASON)).isSameAs(base);
-        verifyNoInteractions(bluebellConditionService);
-    }
-
-    @Test
-    @DisplayName("In season, a bluebell site with no exposure set is not scored")
-    void bluebell_noExposure_returnsBase() {
-        AtmosphericData base = TestAtmosphericData.defaults();
-
-        assertThat(augmentor.augmentWithBluebellConditions(
-                base, Set.of(LocationType.BLUEBELL), null, IN_SEASON)).isSameAs(base);
-        verifyNoInteractions(bluebellConditionService);
-    }
-
-    @Test
-    @DisplayName("In season, a bluebell site with an exposure carries the score the condition service gives it")
-    void bluebell_inSeasonWithExposure_carriesTheScore() {
-        AtmosphericData base = TestAtmosphericData.defaults();
-        BluebellConditionScore score = new BluebellConditionScore(
-                8, true, true, true, false, false, true, BluebellExposure.WOODLAND, "Misty and still");
-        when(bluebellConditionService.score(base, BluebellExposure.WOODLAND)).thenReturn(score);
-
-        AtmosphericData result = augmentor.augmentWithBluebellConditions(
-                base, Set.of(LocationType.BLUEBELL), BluebellExposure.WOODLAND, IN_SEASON);
-
-        assertThat(result.bluebellConditionScore()).isEqualTo(score);
+                weatherAugmentedTideService, surgeCalibrationLogger);
     }
 
     // ── Cloud cache fallbacks ────────────────────────────────────────────────────
@@ -174,7 +115,7 @@ class ForecastDataAugmentorEdgeCasesTest {
         AtmosphericData withWeather = TestAtmosphericData.defaults();
         AtmosphericData base = new AtmosphericData(withWeather.locationName(), withWeather.solarEventTime(),
                 withWeather.targetType(), withWeather.cloud(), null, withWeather.aerosol(),
-                withWeather.comfort(), null, null, null, null, null, null, null, null, null, null, null,
+                withWeather.comfort(), null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null);
 
         AtmosphericData result = augmentor.augmentWithCloudApproach(

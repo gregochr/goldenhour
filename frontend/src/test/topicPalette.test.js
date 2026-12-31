@@ -2,24 +2,25 @@ import { describe, it, expect } from 'vitest';
 import { DARK_PALETTE, topicStyle } from './topicHost.js';
 import { contrast, deltaE76, CVD_DEFICIENT, VISIONS } from './colourContrast.js';
 import { paletteFor } from '../utils/palette.js';
+import { topicIconKey } from '../components/map/TopicIcon.jsx';
 
 const SWATCH_COLOR = DARK_PALETTE.topicSwatch;
 const DEFAULT_SWATCH_COLOR = DARK_PALETTE.topicFallback;
 
 /**
  * The one hot-topic palette (hot-topics-by-day-plan §1.7). This file holds its OWN literal copy of
- * the backend's twenty-one types — the {@code windowFirstTopics.test.js} precedent — so adding a name
+ * the backend's twenty types — the {@code windowFirstTopics.test.js} precedent — so adding a name
  * to the module cannot satisfy the test on its own, and neither can adding it to this list.
  */
 const ALL_TYPES = [
   'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'INVERSION', 'MIST', 'SEA_MIST', 'FROST_MIST', 'DUST',
-  'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'CLEARANCE', 'BLUEBELL',
+  'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'CLEARANCE',
   'AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE',
 ];
 
 describe('topicStyle', () => {
-  it('has an explicit entry for every one of the twenty-one types, and no others', () => {
-    expect(ALL_TYPES).toHaveLength(21);
+  it('has an explicit entry for every one of the twenty types, and no others', () => {
+    expect(ALL_TYPES).toHaveLength(20);
     expect(Object.keys(SWATCH_COLOR).sort()).toEqual([...ALL_TYPES].sort());
   });
 
@@ -53,6 +54,13 @@ describe('topicStyle', () => {
     expect(topicStyle('AURORA').colour).toBe('#8E86D6');
     expect(topicStyle('KING_TIDE').colour).toBe('#6CC3E0');
     expect(topicStyle('DUST').colour).toBe('#f97316');
+  });
+
+  it('draws a stored BLUEBELL topic, a type since retired, as an unknown one', () => {
+    expect(topicStyle('BLUEBELL', 'Bluebell conditions')).toEqual({
+      colour: DEFAULT_SWATCH_COLOR, name: 'Bluebell conditions',
+    });
+    expect(topicIconKey('BLUEBELL')).toBe('dot');
   });
 
   it('shows an unknown type with the fallback colour and its served label', () => {

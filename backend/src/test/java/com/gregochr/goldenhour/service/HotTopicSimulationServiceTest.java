@@ -44,22 +44,22 @@ class HotTopicSimulationServiceTest {
     @Test
     @DisplayName("setTypeActive adds type to active set")
     void setTypeActive_true_addsToActiveTypes() {
-        service.setTypeActive("BLUEBELL", true);
-        assertThat(service.getActiveTypes()).contains("BLUEBELL");
+        service.setTypeActive("INVERSION", true);
+        assertThat(service.getActiveTypes()).contains("INVERSION");
     }
 
     @Test
     @DisplayName("setTypeActive false removes type from active set")
     void setTypeActive_false_removesFromActiveTypes() {
-        service.setTypeActive("BLUEBELL", true);
-        service.setTypeActive("BLUEBELL", false);
-        assertThat(service.getActiveTypes()).doesNotContain("BLUEBELL");
+        service.setTypeActive("INVERSION", true);
+        service.setTypeActive("INVERSION", false);
+        assertThat(service.getActiveTypes()).doesNotContain("INVERSION");
     }
 
     @Test
     @DisplayName("getSimulatedTopics returns empty list when simulation disabled")
     void getSimulatedTopics_disabled_returnsEmpty() {
-        service.setTypeActive("BLUEBELL", true);
+        service.setTypeActive("INVERSION", true);
         // enabled remains false
 
         List<HotTopic> topics = service.getSimulatedTopics(TODAY, TODAY.plusDays(3));
@@ -71,14 +71,14 @@ class HotTopicSimulationServiceTest {
     @DisplayName("getSimulatedTopics returns only active types when enabled")
     void getSimulatedTopics_enabled_returnsOnlyActiveTypes() {
         service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
+        service.setTypeActive("INVERSION", true);
         service.setTypeActive("AURORA", true);
 
         List<HotTopic> topics = service.getSimulatedTopics(TODAY, TODAY.plusDays(3));
 
         assertThat(topics).hasSize(2);
         assertThat(topics).extracting(HotTopic::type)
-                .containsExactlyInAnyOrder("BLUEBELL", "AURORA");
+                .containsExactlyInAnyOrder("INVERSION", "AURORA");
     }
 
     @Test
@@ -93,19 +93,19 @@ class HotTopicSimulationServiceTest {
 
     @Test
     @DisplayName("simulated topic has correct label and non-null detail")
-    void getSimulatedTopics_bluebellTopic_hasCorrectFields() {
+    void getSimulatedTopics_inversionTopic_hasCorrectFields() {
         service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
+        service.setTypeActive("INVERSION", true);
 
         List<HotTopic> topics = service.getSimulatedTopics(TODAY, TODAY.plusDays(3));
 
         assertThat(topics).hasSize(1);
         HotTopic topic = topics.get(0);
-        assertThat(topic.type()).isEqualTo("BLUEBELL");
-        assertThat(topic.label()).isEqualTo("Bluebell conditions");
+        assertThat(topic.type()).isEqualTo("INVERSION");
+        assertThat(topic.label()).isEqualTo("Cloud inversion");
         assertThat(topic.detail()).isNotBlank();
         assertThat(topic.date()).isNotNull();
-        assertThat(topic.regions()).containsExactly("Northumberland", "The Lake District");
+        assertThat(topic.regions()).containsExactly("The North York Moors");
     }
 
     @Test
@@ -113,10 +113,10 @@ class HotTopicSimulationServiceTest {
     void getAllTypes_returnsEverySimulatableType() {
         List<HotTopicSimulationService.SimulatableType> types = service.getAllTypes();
 
-        assertThat(types).hasSize(21);
+        assertThat(types).hasSize(20);
         assertThat(types).extracting(HotTopicSimulationService.SimulatableType::type)
                 .containsExactlyInAnyOrder(
-                        "ECLIPSE", "LUNAR_ECLIPSE", "BLUEBELL", "KING_TIDE", "SPRING_TIDE",
+                        "ECLIPSE", "LUNAR_ECLIPSE", "KING_TIDE", "SPRING_TIDE",
                         "STORM_SURGE", "AURORA", "DUST", "INVERSION", "MIST", "SEA_MIST", "FROST_MIST", "SUPERMOON",
                         "SNOW_FRESH", "SNOW_POSSIBLE", "SNOW_MIST", "SNOW_TOPS", "NLC", "METEOR", "EQUINOX",
                         "CLEARANCE");
@@ -151,12 +151,12 @@ class HotTopicSimulationServiceTest {
     @DisplayName("disabling simulation preserves active type selections")
     void setEnabled_false_preservesActiveTypeSelections() {
         service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
+        service.setTypeActive("INVERSION", true);
         service.setTypeActive("SNOW_FRESH", true);
 
         service.setEnabled(false);
 
-        assertThat(service.getActiveTypes()).containsExactlyInAnyOrder("BLUEBELL", "SNOW_FRESH");
+        assertThat(service.getActiveTypes()).containsExactlyInAnyOrder("INVERSION", "SNOW_FRESH");
     }
 
     // ── Date mapping by dayOffset ─────────────────────────────────────────────
@@ -174,10 +174,10 @@ class HotTopicSimulationServiceTest {
     }
 
     @Test
-    @DisplayName("BLUEBELL (dayOffset=1) maps to tomorrow — fromDate + 1")
-    void getSimulatedTopics_bluebell_mapsToTomorrow() {
+    @DisplayName("INVERSION (dayOffset=1) maps to tomorrow — fromDate + 1")
+    void getSimulatedTopics_inversion_mapsToTomorrow() {
         service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
+        service.setTypeActive("INVERSION", true);
 
         List<HotTopic> topics = service.getSimulatedTopics(TODAY, TODAY.plusDays(3));
 
@@ -197,19 +197,6 @@ class HotTopicSimulationServiceTest {
         assertThat(topics.get(0).date()).isEqualTo(TODAY.plusDays(2));
     }
 
-    // ── filterAction per template ─────────────────────────────────────────────
-
-    @Test
-    @DisplayName("BLUEBELL filterAction is 'BLUEBELL'")
-    void getSimulatedTopics_bluebell_filterActionIsBLUEBELL() {
-        service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
-
-        HotTopic topic = service.getSimulatedTopics(TODAY, TODAY.plusDays(3)).get(0);
-
-        assertThat(topic.filterAction()).isEqualTo("BLUEBELL");
-    }
-
     @Test
     @DisplayName("AURORA filterAction is null")
     void getSimulatedTopics_aurora_filterActionIsNull() {
@@ -219,19 +206,6 @@ class HotTopicSimulationServiceTest {
         HotTopic topic = service.getSimulatedTopics(TODAY, TODAY.plusDays(3)).get(0);
 
         assertThat(topic.filterAction()).isNull();
-    }
-
-    // ── Priority values per template ──────────────────────────────────────────
-
-    @Test
-    @DisplayName("BLUEBELL has priority 1")
-    void getSimulatedTopics_bluebell_hasPriority1() {
-        service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
-
-        HotTopic topic = service.getSimulatedTopics(TODAY, TODAY.plusDays(3)).get(0);
-
-        assertThat(topic.priority()).isEqualTo(1);
     }
 
     @Test
@@ -254,22 +228,6 @@ class HotTopicSimulationServiceTest {
         HotTopic topic = service.getSimulatedTopics(TODAY, TODAY.plusDays(3)).get(0);
 
         assertThat(topic.priority()).isEqualTo(3);
-    }
-
-    // ── description field populated by withDates() ───────────────────────────
-
-    @Test
-    @DisplayName("BLUEBELL simulated topic has a non-blank description")
-    void getSimulatedTopics_bluebell_hasNonBlankDescription() {
-        service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
-
-        HotTopic topic = service.getSimulatedTopics(TODAY, TODAY.plusDays(3)).get(0);
-
-        assertThat(topic.description())
-                .as("BLUEBELL description must be non-null and non-blank")
-                .isNotNull()
-                .isNotBlank();
     }
 
     @Test
@@ -295,14 +253,14 @@ class HotTopicSimulationServiceTest {
     }
 
     @Test
-    @DisplayName("all 21 simulated topic types have non-blank descriptions")
+    @DisplayName("all 20 simulated topic types have non-blank descriptions")
     void getSimulatedTopics_allTypes_allHaveNonBlankDescriptions() {
         service.setEnabled(true);
         service.getAllTypes().forEach(t -> service.setTypeActive(t.type(), true));
 
         List<HotTopic> topics = service.getSimulatedTopics(TODAY, TODAY.plusDays(3));
 
-        assertThat(topics).hasSize(21);
+        assertThat(topics).hasSize(20);
         assertThat(topics).extracting(HotTopic::description)
                 .as("every simulated topic must have a non-blank description")
                 .allSatisfy(desc -> assertThat(desc).isNotNull().isNotBlank());
@@ -375,17 +333,6 @@ class HotTopicSimulationServiceTest {
     }
 
     @Test
-    @DisplayName("BLUEBELL regions field includes both region names")
-    void getSimulatedTopics_bluebell_regionsContainsBothRegions() {
-        service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
-
-        HotTopic topic = service.getSimulatedTopics(TODAY, TODAY.plusDays(3)).get(0);
-
-        assertThat(topic.regions()).contains("Northumberland", "The Lake District");
-    }
-
-    @Test
     @DisplayName("KING_TIDE regions field includes both coastal regions")
     void getSimulatedTopics_kingTide_regionsContainsBothRegions() {
         service.setEnabled(true);
@@ -398,15 +345,15 @@ class HotTopicSimulationServiceTest {
 
     @Test
     @DisplayName("Detail string does not contain region names (regions in separate field)")
-    void getSimulatedTopics_bluebell_detailDoesNotContainRegionNames() {
+    void getSimulatedTopics_kingTide_detailDoesNotContainRegionNames() {
         service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
+        service.setTypeActive("KING_TIDE", true);
 
         HotTopic topic = service.getSimulatedTopics(TODAY, TODAY.plusDays(3)).get(0);
 
         assertThat(topic.detail())
                 .doesNotContain("Northumberland")
-                .doesNotContain("The Lake District");
+                .doesNotContain("The North Yorkshire Coast");
     }
 
     // ── Day label in detail string ────────────────────────────────────────────
@@ -423,27 +370,14 @@ class HotTopicSimulationServiceTest {
     }
 
     @Test
-    @DisplayName("BLUEBELL (dayOffset=1) detail contains 'tomorrow'")
-    void getSimulatedTopics_bluebell_detailContainsTomorrow() {
+    @DisplayName("INVERSION (dayOffset=1) detail contains 'tomorrow'")
+    void getSimulatedTopics_inversion_detailContainsTomorrow() {
         service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
+        service.setTypeActive("INVERSION", true);
 
         HotTopic topic = service.getSimulatedTopics(TODAY, TODAY.plusDays(3)).get(0);
 
         assertThat(topic.detail()).contains("tomorrow");
-    }
-
-    // ── expandedDetail on simulated topics ───────────────────────────────────
-
-    @Test
-    @DisplayName("simulated BLUEBELL topic has null expandedDetail")
-    void getSimulatedTopics_bluebell_hasNoExpandedDetail() {
-        service.setEnabled(true);
-        service.setTypeActive("BLUEBELL", true);
-
-        HotTopic topic = service.getSimulatedTopics(TODAY, TODAY.plusDays(3)).get(0);
-
-        assertThat(topic.expandedDetail()).isNull();
     }
 
     @Test

@@ -1,17 +1,13 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
-import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.config.CoastalMistProperties;
 import com.gregochr.goldenhour.config.InversionProperties;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.CoastalParameters;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
@@ -59,8 +55,6 @@ public class ForecastDataAugmentor {
     private final SolarService solarService;
     private final TideAugmentation tide;
     private final InversionAugmentation inversion;
-    private final BluebellConditionService bluebellConditionService;
-    private final SeasonalWindow bluebellSeason;
     private final MistAugmentation mist;
 
     /**
@@ -73,19 +67,14 @@ public class ForecastDataAugmentor {
      * @param tideFactDeriver              the single seam for deriving tide facts (snapshot)
      * @param weatherAugmentedTideService  storm surge calculation service
      * @param surgeCalibrationLogger       structured logging for surge calibration
-     * @param bluebellConditionService     scores bluebell photography conditions
-     * @param bluebellSeason               the configured bluebell season window
      */
     public ForecastDataAugmentor(OpenMeteoService openMeteoService, SolarService solarService,
             TideService tideService,
             TideFactDeriver tideFactDeriver,
             WeatherAugmentedTideService weatherAugmentedTideService,
-            SurgeCalibrationLogger surgeCalibrationLogger,
-            BluebellConditionService bluebellConditionService,
-            SeasonalWindow bluebellSeason) {
+            SurgeCalibrationLogger surgeCalibrationLogger) {
         this(openMeteoService, solarService, tideService, tideFactDeriver, weatherAugmentedTideService,
-                surgeCalibrationLogger, bluebellConditionService, bluebellSeason, new InversionProperties(),
-                new CoastalMistProperties());
+                surgeCalibrationLogger, new InversionProperties(), new CoastalMistProperties());
     }
 
     /**
@@ -98,8 +87,6 @@ public class ForecastDataAugmentor {
      * @param tideFactDeriver              the single seam for deriving tide facts (snapshot)
      * @param weatherAugmentedTideService  storm surge calculation service
      * @param surgeCalibrationLogger       structured logging for surge calibration
-     * @param bluebellConditionService     scores bluebell photography conditions
-     * @param bluebellSeason               the configured bluebell season window
      * @param inversionProperties          the v2 inversion switches ({@code photocast.inversion})
      */
     public ForecastDataAugmentor(OpenMeteoService openMeteoService, SolarService solarService,
@@ -107,11 +94,9 @@ public class ForecastDataAugmentor {
             TideFactDeriver tideFactDeriver,
             WeatherAugmentedTideService weatherAugmentedTideService,
             SurgeCalibrationLogger surgeCalibrationLogger,
-            BluebellConditionService bluebellConditionService,
-            SeasonalWindow bluebellSeason,
             InversionProperties inversionProperties) {
         this(openMeteoService, solarService, tideService, tideFactDeriver, weatherAugmentedTideService,
-                surgeCalibrationLogger, bluebellConditionService, bluebellSeason, inversionProperties,
+                surgeCalibrationLogger, inversionProperties,
                 new CoastalMistProperties());
     }
 
@@ -124,8 +109,6 @@ public class ForecastDataAugmentor {
      * @param tideFactDeriver              the single seam for deriving tide facts (snapshot)
      * @param weatherAugmentedTideService  storm surge calculation service
      * @param surgeCalibrationLogger       structured logging for surge calibration
-     * @param bluebellConditionService     scores bluebell photography conditions
-     * @param bluebellSeason               the configured bluebell season window
      * @param inversionProperties          the v2 inversion switches ({@code photocast.inversion})
      * @param coastalMistProperties        the coastal mist switch ({@code photocast.coastal-mist})
      */
@@ -135,8 +118,6 @@ public class ForecastDataAugmentor {
             TideFactDeriver tideFactDeriver,
             WeatherAugmentedTideService weatherAugmentedTideService,
             SurgeCalibrationLogger surgeCalibrationLogger,
-            BluebellConditionService bluebellConditionService,
-            SeasonalWindow bluebellSeason,
             InversionProperties inversionProperties,
             CoastalMistProperties coastalMistProperties) {
         this.cloud = new CloudAugmentation(openMeteoService);
@@ -144,8 +125,6 @@ public class ForecastDataAugmentor {
         this.tide = new TideAugmentation(tideService, tideFactDeriver, weatherAugmentedTideService,
                 surgeCalibrationLogger);
         this.inversion = new InversionAugmentation(inversionProperties);
-        this.bluebellConditionService = bluebellConditionService;
-        this.bluebellSeason = bluebellSeason;
         this.mist = new MistAugmentation(coastalMistProperties);
     }
 
@@ -450,40 +429,5 @@ public class ForecastDataAugmentor {
     public AtmosphericData augmentWithCoastalMist(AtmosphericData base, LocationEntity location,
             LocalDate date) {
         return mist.withCoastalMist(base, location, date);
-    }
-
-    /**
-     * Augments {@code base} with bluebell photography condition scoring when applicable.
-     *
-     * <p>Only augments when:
-     * <ul>
-     *   <li>the target date falls within the configured bluebell {@link SeasonalWindow}</li>
-     *   <li>the location has {@code BLUEBELL} in its location types</li>
-     *   <li>a {@link BluebellExposure} is set on the location</li>
-     * </ul>
-     * Returns {@code base} unchanged when any condition is not met.
-     *
-     * @param base          atmospheric data to augment
-     * @param locationTypes the location's type set
-     * @param exposure      the location's bluebell exposure type, or null
-     * @param targetDate    the calendar date being evaluated
-     * @return a new {@link AtmosphericData} with bluebell score populated where applicable
-     */
-    public AtmosphericData augmentWithBluebellConditions(AtmosphericData base,
-            Set<LocationType> locationTypes, BluebellExposure exposure,
-            LocalDate targetDate) {
-        if (!bluebellSeason.isActive(targetDate)) {
-            return base;
-        }
-        if (locationTypes == null || !locationTypes.contains(LocationType.BLUEBELL)) {
-            return base;
-        }
-        if (exposure == null) {
-            return base;
-        }
-        BluebellConditionScore score = bluebellConditionService.score(base, exposure);
-        LOG.debug("Bluebell score for {}: {}/10 ({})", base.locationName(), score.overall(),
-                score.qualityLabel());
-        return base.withBluebellConditionScore(score);
     }
 }

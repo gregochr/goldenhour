@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.batch;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.DispositionCategory;
 import com.gregochr.goldenhour.entity.ForecastStability;
 import com.gregochr.goldenhour.model.CandidateDisposition;
@@ -44,7 +43,6 @@ final class ScheduledBatchPass {
     private final List<EvaluationTask.Forecast> nearCoastal = new ArrayList<>();
     private final List<EvaluationTask.Forecast> farInland = new ArrayList<>();
     private final List<EvaluationTask.Forecast> farCoastal = new ArrayList<>();
-    private final List<EvaluationTask.Forecast> bluebell = new ArrayList<>();
     private final List<EvaluationTask.Forecast> woodland = new ArrayList<>();
     private final TriageCounters counters = new TriageCounters();
     private final EligibilityAggregator agg = new EligibilityAggregator();
@@ -102,7 +100,7 @@ final class ScheduledBatchPass {
         }
 
         return new ScheduledBatchTasks(nearInland, nearCoastal, farInland, farCoastal,
-                bluebell, woodland, List.copyOf(dispositions), report);
+                woodland, List.copyOf(dispositions), report);
     }
 
     /**
@@ -152,7 +150,7 @@ final class ScheduledBatchPass {
         // seam — see that method's own javadoc for the full reasoning (owner decision
         // 2026-09-29 "record conditions for every place", Phase 1, and the P1 fix that
         // moved the write off this collector's own three call sites and into the seam).
-        CandidateLane lane = CandidateLane.resolve(candidate, preEval, deps.bluebellSeason());
+        CandidateLane lane = CandidateLane.resolve(candidate.location());
         if (skipIfTriaged(candidate, preEval, lane, daysAhead)) {
             return;
         }
@@ -169,11 +167,7 @@ final class ScheduledBatchPass {
             addWoodland(candidate, preEval, admission, daysAhead, stability);
             return;
         }
-        if (lane.bluebellWoodInSeason()) {
-            addBluebell(candidate, preEval, admission, daysAhead, stability);
-            return;
-        }
-        addSky(candidate, preEval, admission, daysAhead, stability, lane);
+        addSky(candidate, preEval, admission, daysAhead, stability);
     }
 
     /**
@@ -187,27 +181,15 @@ final class ScheduledBatchPass {
      */
     private boolean skipIfTriaged(ForecastCandidate candidate, ForecastPreEvalResult preEval, CandidateLane lane,
             int daysAhead) {
-        // A canopy site never belongs in the sky lane, in or out of season. The sky
-        // triage asks sky questions — is there too much cloud, is visibility poor — and
-        // for a wood the honest answers are inverted, so letting it run produces exactly
-        // the wrong selection: a wood is triaged OUT on the misty overcast morning it
-        // wants, and passed THROUGH on the clear day it does not, where it would then be
-        // rated for red-sky potential it structurally cannot have.
+        // A canopy site never belongs in the sky lane. The sky triage asks sky questions — is there
+        // too much cloud, is visibility poor — and for a wood the honest answers are inverted, so
+        // letting it run triages a wood OUT on the misty overcast morning it wants, and passes it
+        // THROUGH on the clear day it does not, to be rated for red-sky potential it cannot have.
         //
-        // A canopy site now HAS a prompt of its own, so it is routed rather than
-        // dropped: the woodland lane out of bluebell season, the bluebell lane in it.
-        // What has not changed is that it never enters the sky lane.
-
-        // Woodland bluebell sites in season are evaluated by the bluebell prompt ALONE,
-        // so the colour triage verdict does not gate them (bright overcast — ideal for a
-        // bluebell carpet — would otherwise stand them down as a poor sky). Every other
-        // candidate still respects the triage verdict.
-        // The woodland lane needs the same exemption for the same reason, and it is not
-        // optional: sky triage stands a slot down at heavy low cloud (over 60% today and
-        // tomorrow, over 80% beyond) and under 5 km visibility,
-        // which are precisely the overcast and the mist a wood wants. Without this the
-        // feature is born inverted — every good woodland morning triaged out.
-        if (preEval.triaged() && !lane.bluebellWoodInSeason() && !lane.woodlandTask()) {
+        // The woodland lane is therefore exempt, and it is not optional: sky triage stands a slot
+        // down at heavy low cloud (over 60% today and tomorrow, over 80% beyond) and under 5 km
+        // visibility, which are precisely the overcast and the mist a wood wants.
+        if (preEval.triaged() && !lane.woodlandTask()) {
             LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | reason=TRIAGED ({})",
                     candidate.location().getName(), candidate.date(),
                     candidate.targetType(), preEval.triageReason());
@@ -286,7 +268,7 @@ final class ScheduledBatchPass {
         // classification above all ran as usual. Only a slot that would otherwise be sent
         // to Claude, in the sky lane, is left to tonight's evening refresh, and only when
         // the location already holds a live rating for it.
-        if (!lane.woodlandTask() && !lane.bluebellWoodInSeason()
+        if (!lane.woodlandTask()
                 && context.candidateStrategy().defersRatedSlot(candidate.date(), candidate.targetType())
                 && liveRatings.hasLiveRating(candidate)) {
             LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | reason=NO_REFRESH_NEEDED ({})",
@@ -306,7 +288,7 @@ final class ScheduledBatchPass {
     }
 
     /**
-     * Adds the one woodland task of a canopy site out of bluebell season.
+     * Adds the one woodland task of a canopy site.
      *
      * @param candidate the candidate
      * @param preEval   its fetched and triaged conditions
@@ -316,7 +298,7 @@ final class ScheduledBatchPass {
      */
     private void addWoodland(ForecastCandidate candidate, ForecastPreEvalResult preEval, Admission admission,
             int daysAhead, ForecastStability stability) {
-        // Canopy site out of bluebell season: ONE woodland task, no sky task. Its own
+        // Canopy site: ONE woodland task, no sky task. Its own
         // homogeneous bucket, so the woodland system prompt caches across the batch.
         woodland.add(ScheduledTaskFactory.woodlandTaskFor(candidate, admission.decision(), preEval,
                 admission.forced()));
@@ -333,44 +315,16 @@ final class ScheduledBatchPass {
     }
 
     /**
-     * Adds the one bluebell task of a woodland site in bluebell season.
+     * Adds a sky task.
      *
      * @param candidate the candidate
      * @param preEval   its fetched and triaged conditions
      * @param admission the eligibility decision and whether it was forced
      * @param daysAhead the candidate's horizon
      * @param stability the grid cell's stability
-     */
-    private void addBluebell(ForecastCandidate candidate, ForecastPreEvalResult preEval, Admission admission,
-            int daysAhead, ForecastStability stability) {
-        // Bluebell-only: ONE bluebell task, no sky task, no colour bucket (the OQ3
-        // exposure rule makes the bluebell score the rating for woodland).
-        bluebell.add(ScheduledTaskFactory.bluebellTaskFor(candidate, admission.decision(), preEval,
-                admission.forced()));
-        counters.includedBluebell++;
-        agg.recordIncluded(daysAhead, stability);
-        if (admission.forced()) {
-            counters.includedForced++;
-        }
-        dispositions.add(ScheduledTaskFactory.includeDisposition(candidate, daysAhead, admission.forced(), preEval));
-        LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier=bluebell "
-                        + "type=woodland{}",
-                candidate.location().getName(), candidate.date(),
-                candidate.targetType(), admission.forced() ? " (forced)" : "");
-    }
-
-    /**
-     * Adds a sky task, and the paired bluebell task of an open-fell site in season.
-     *
-     * @param candidate the candidate
-     * @param preEval   its fetched and triaged conditions
-     * @param admission the eligibility decision and whether it was forced
-     * @param daysAhead the candidate's horizon
-     * @param stability the grid cell's stability
-     * @param lane      its lane
      */
     private void addSky(ForecastCandidate candidate, ForecastPreEvalResult preEval, Admission admission,
-            int daysAhead, ForecastStability stability, CandidateLane lane) {
+            int daysAhead, ForecastStability stability) {
         boolean isNearTerm = daysAhead <= ForecastTaskCollector.NEAR_TERM_MAX_DAYS;
 
         // R4: persist the PENDING row before submission — it is the durable carrier of
@@ -392,29 +346,15 @@ final class ScheduledBatchPass {
 
         bucketSky(eval, isNearTerm, isCoastal);
 
-        // OPEN_FELL in season is scored by BOTH prompts: a sky task (above) and a paired
-        // bluebell task (golden light flatters fell and flowers alike, so the combiner
-        // averages the two). The bluebell result recombines with the sky at the
-        // cache-merge step (C3b).
-        boolean openFellPaired = lane.bluebellScored()
-                && candidate.location().getBluebellExposure()
-                        == BluebellExposure.OPEN_FELL;
-        if (openFellPaired) {
-            bluebell.add(ScheduledTaskFactory.bluebellTaskFor(candidate, admission.decision(), preEval,
-                    admission.forced()));
-            counters.includedBluebell++;
-        }
-
         agg.recordIncluded(daysAhead, stability);
         if (admission.forced()) {
             counters.includedForced++;
         }
         dispositions.add(ScheduledTaskFactory.includeDisposition(candidate, daysAhead, admission.forced(), preEval));
-        LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier={} type={}{}{}",
+        LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier={} type={}{}",
                 candidate.location().getName(), candidate.date(),
                 candidate.targetType(),
                 isNearTerm ? "near" : "far", locationType,
-                openFellPaired ? "+bluebell" : "",
                 admission.forced() ? " (forced)" : "");
     }
 
@@ -477,7 +417,7 @@ final class ScheduledBatchPass {
     static ScheduledBatchTasks emptyTasks(List<CandidateDisposition> dispositions,
             WeatherPrefetchReport report) {
         return new ScheduledBatchTasks(
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), List.of(),
                 List.copyOf(dispositions), report);
     }
 }

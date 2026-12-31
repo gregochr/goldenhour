@@ -37,7 +37,6 @@ function Badges({ badges }) {
           key={badge.key}
           data-testid={`map-callout-fact-${badge.key}`}
           data-tone={badge.tone}
-          data-locked={badge.locked ? 'true' : undefined}
         >
           {badge.icon
             ? <TopicIcon type={badge.icon} className="wf-topic-ico-inline" />

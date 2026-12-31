@@ -492,7 +492,7 @@ public class ScheduledBatchEvaluationService {
      * @param pipelineRunId  orchestrated cycle id, or {@code null}
      * @param label          the bucket's human label, for the log line
      * @param warmedPrefixes the sky cache prefixes the primer warmed, or empty for a bucket that is
-     *                       never primed (bluebell, woodland) or when nothing was warmed
+     *                       never primed (woodland) or when nothing was warmed
      * @return the real handle on success; {@link EvaluationHandle#empty()} for any failure other
      *         than {@link OrphanedBatchException}
      * @throws OrphanedBatchException when a batch was created at Anthropic but its tracking row

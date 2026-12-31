@@ -40,19 +40,6 @@ class ScheduledTaskFactoryTest {
     }
 
     @Test
-    void bluebellTaskFor_buildsABluebellTaskWithNoRowAndCarriesTheForcedFlag() {
-        EvaluationTask.Forecast task = ScheduledTaskFactory.bluebellTaskFor(
-                candidate, EligibilityDecision.include(EvaluationModel.SONNET), preEval, true);
-
-        assertThat(task.promptKind()).isEqualTo(EvaluationTask.Forecast.PromptKind.BLUEBELL);
-        assertThat(task.model()).isEqualTo(EvaluationModel.SONNET);
-        assertThat(task.evalRowId()).isNull();
-        assertThat(task.forced()).isTrue();
-        assertThat(task.data()).isSameAs(preEval.atmosphericData());
-        assertThat(task.location()).isSameAs(location);
-    }
-
-    @Test
     void woodlandTaskFor_buildsAWoodlandTaskWithNoRow() {
         EvaluationTask.Forecast task = ScheduledTaskFactory.woodlandTaskFor(
                 candidate, EligibilityDecision.include(EvaluationModel.HAIKU), preEval, false);

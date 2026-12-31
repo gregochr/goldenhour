@@ -11,7 +11,6 @@ import com.gregochr.goldenhour.model.InversionProfile;
 import com.gregochr.goldenhour.model.InversionRegime;
 import com.gregochr.goldenhour.model.InversionV2Result;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.WeatherData;
 import com.gregochr.goldenhour.util.TimeSlotUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +21,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -72,9 +70,7 @@ class InversionV2FixtureTest {
     void setUp() {
         augmentor = new ForecastDataAugmentor(mock(OpenMeteoService.class), mock(SolarService.class),
                 mock(TideService.class), mock(TideFactDeriver.class),
-                mock(WeatherAugmentedTideService.class), mock(SurgeCalibrationLogger.class),
-                mock(BluebellConditionService.class),
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));
+                mock(WeatherAugmentedTideService.class), mock(SurgeCalibrationLogger.class));
     }
 
     /** One row of the expected-results table. */

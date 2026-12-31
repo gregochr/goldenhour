@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service.evaluation;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import com.gregochr.goldenhour.model.BluebellEvaluation;
 import com.gregochr.goldenhour.model.MistPotential;
 import com.gregochr.goldenhour.model.WoodlandEvaluation;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
@@ -16,7 +15,7 @@ import java.util.regex.Pattern;
  * Parses Claude's JSON responses into evaluation records.
  *
  * <p>Owns the sky-colour contract ({@code rating}, {@code fiery_sky}, {@code golden_hour},
- * {@code summary} and friends) and the separate bluebell contract, each with a strict-JSON
+ * {@code summary} and friends) and the separate woodland contract, each with a strict-JSON
  * path and a regex fallback for structurally-invalid responses (e.g. unescaped quotes in a
  * summary).
  *
@@ -113,31 +112,10 @@ public class SunsetEvaluationParser {
     }
 
     /**
-     * Parses the dedicated bluebell prompt's response into a {@link BluebellEvaluation}.
-     *
-     * <p>The bluebell contract is small: a {@code rating} (1-5), a {@code summary}, and an
-     * optional {@code headline} — no sky sub-scores. Attempts strict JSON first; on failure
-     * (e.g. an unescaped quote in the summary) falls back to the same bounded/salvage regex
-     * extraction the sky parser uses, so a malformed-but-recoverable response still yields a
-     * rating and summary rather than dropping the slot. Introduced in Pass 3.
-     *
-     * @param text   the raw text returned by Claude for a bluebell evaluation
-     * @param mapper Jackson mapper for JSON parsing
-     * @return the parsed bluebell evaluation
-     * @throws IllegalArgumentException if neither strict parsing nor the regex fallback recovers
-     *                                  a rating and summary
-     */
-    public BluebellEvaluation parseBluebellEvaluation(String text, ObjectMapper mapper) {
-        RatingSummaryHeadline r = parseRatingSummaryHeadline(text, mapper, "bluebell");
-        return new BluebellEvaluation(r.rating(), r.summary(), r.headline());
-    }
-
-    /**
      * Parses Claude's woodland-conditions response.
      *
      * <p>Same contract and same salvage behaviour as
-     * {@link #parseBluebellEvaluation(String, ObjectMapper)} — the two prompts return an
-     * identical JSON shape — but yields a {@link WoodlandEvaluation} so the two subjects stay
+     * the sky contract, but yields a {@link WoodlandEvaluation} so the two subjects stay
      * distinguishable all the way to {@code forecast_score}.
      *
      * @param text   the raw text returned by Claude for a woodland evaluation
@@ -225,8 +203,6 @@ public class SunsetEvaluationParser {
                     ? node.get("headline").stringValue() : null;
             String mistPotential = node.has("mist_potential")
                     ? sanitiseMistPotential(node.get("mist_potential").stringValue()) : null;
-            // Bluebell left the standard prompt in Pass 3 — it now has its own prompt/parser
-            // (parseBluebellEvaluation), so the colour evaluation carries no bluebell score.
             return new ParseResult(new SunsetEvaluation(rating, fierySky, goldenHour, summary,
                     inversionScore, inversionPotential,
                     headline, mistPotential), false);
@@ -276,8 +252,6 @@ public class SunsetEvaluationParser {
             Matcher mistPotentialMatcher = MIST_POTENTIAL_PATTERN.matcher(text);
             String mistPotential = mistPotentialMatcher.find()
                     ? sanitiseMistPotential(mistPotentialMatcher.group(1)) : null;
-
-            // Bluebell fields left the standard prompt in Pass 3 (own prompt/parser).
             return new SunsetEvaluation(rating, fierySky, goldenHour, summary,
                     inversionScore, inversionPotential,
                     headline, mistPotential);

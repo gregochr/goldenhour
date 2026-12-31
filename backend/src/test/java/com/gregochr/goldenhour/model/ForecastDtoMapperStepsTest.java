@@ -3,9 +3,7 @@ package com.gregochr.goldenhour.model;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
-import com.gregochr.goldenhour.repository.ForecastScoreRepository;
 import com.gregochr.goldenhour.repository.MarineWaveRepository;
-import com.gregochr.goldenhour.service.EvaluationViewService;
 import com.gregochr.goldenhour.service.LunarPhaseService;
 import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.service.SolarService.SolarWindow;
@@ -21,7 +19,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,19 +38,14 @@ class ForecastDtoMapperStepsTest {
     @Mock
     private SolarService solarService;
     @Mock
-    private ForecastScoreRepository forecastScoreRepository;
-    @Mock
     private MarineWaveRepository marineWaveRepository;
-    @Mock
-    private EvaluationViewService evaluationViewService;
 
     private ForecastDtoMapper mapper;
 
     @BeforeEach
     void setUp() {
         mapper = new ForecastDtoMapper(new LunarPhaseService(new LunarCalculator()), solarService,
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"),
-                forecastScoreRepository, marineWaveRepository, evaluationViewService);
+                marineWaveRepository);
     }
 
     private static ForecastEvaluationEntity entity(LocalDate date, TargetType type, BigDecimal lat,
@@ -241,13 +233,5 @@ class ForecastDtoMapperStepsTest {
         assertThat(pro.fierySkyPotential()).isEqualTo(81);
         assertThat(pro.goldenHourPotential()).isEqualTo(66);
         assertThat(pro.summary()).isEqualTo("Clear.");
-    }
-
-    @Test
-    @DisplayName("preloaded stability skips are not consulted when no row is dated")
-    void toDtoList_undatedRows_doNotLoadStabilitySkips() {
-        dtoOf(entity(null, null, null, null));
-
-        verifyNoInteractions(evaluationViewService);
     }
 }

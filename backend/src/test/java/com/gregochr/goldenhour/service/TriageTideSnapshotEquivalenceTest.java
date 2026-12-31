@@ -10,7 +10,6 @@ import com.gregochr.goldenhour.entity.TideExtremeEntity;
 import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
 import com.gregochr.goldenhour.repository.TideFetchRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,7 +23,6 @@ import org.springframework.web.client.RestClient;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -102,8 +100,7 @@ class TriageTideSnapshotEquivalenceTest {
                 worldTidesProperties, jobRunService);
         augmentor = new ForecastDataAugmentor(null, solarService, tideService,
                 new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class)),
-                null, null, null,
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));
+                null, null);
 
         locations = List.of(
                 location(A_HIGH, Set.of(TideType.HIGH)),

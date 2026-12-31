@@ -33,7 +33,7 @@ import java.util.Set;
 /**
  * Reduces what one scheduled pipeline cycle recorded about each place to a
  * {@link CyclePlaceEvidence}: whether it was triaged, whether collection errored for it, and in
- * which result lanes (sky, bluebell, woodland) it got a good or a failed Claude result.
+ * which result lanes (sky, woodland) it got a good or a failed Claude result.
  *
  * <p>Two recorded sources are read, both keyed to the cycle. A cycle's batches (retry batch
  * included) carry its {@code pipeline_run_id} on their {@code forecast_batch} rows; and the job run
@@ -67,7 +67,7 @@ import java.util.Set;
  * successes are also read from {@code forecast_score}, which every scored result writes through
  * {@code ForecastScoreWriter} stamped with the producing cycle's {@code pipeline_run_id}, whatever
  * happened to the job run: {@code SKY}, {@code FIERY_SKY} and {@code GOLDEN_HOUR} rows mean a sky
- * success, {@code BLUEBELL} a bluebell success, {@code WOODLAND} a woodland success. ({@code TIDAL}
+ * success, {@code WOODLAND} a woodland success. ({@code TIDAL}
  * and {@code INVERSION} rows are written from more than one lane and name none, so they are ignored.)
  * The two sources are unioned. {@code forecast_score} is itself a secondary write (flag-gated,
  * skipped for a superseded result, failure-swallowed), which is why it is a union and not a
@@ -119,9 +119,7 @@ import java.util.Set;
  * only way the link is absent is a failed best-effort write of it, which resolves the cycle from
  * its batches alone and so under-counts.
  *
- * <p><b>Known gap.</b> A bluebell request that failed is never retried
- * ({@code BatchRetryService.selectFailures} keeps only sky and woodland ids), so such a failure
- * stands for the cycle.
+ * <p>A failed woodland request is retried with the sky ones ({@code BatchRetryService.selectFailures}).
  */
 @Service
 public class CycleLocationOutcomeResolver {
@@ -136,7 +134,6 @@ public class CycleLocationOutcomeResolver {
             ForecastType.SKY.getId(), Lane.SKY,
             ForecastType.FIERY_SKY.getId(), Lane.SKY,
             ForecastType.GOLDEN_HOUR.getId(), Lane.SKY,
-            ForecastType.BLUEBELL.getId(), Lane.BLUEBELL,
             ForecastType.WOODLAND.getId(), Lane.WOODLAND);
 
     private final ForecastBatchRepository forecastBatchRepository;
@@ -293,9 +290,9 @@ public class CycleLocationOutcomeResolver {
                 locationId = fs.locationId();
                 lane = Lane.SKY;
             }
-            case ParsedCustomId.Bluebell b -> {
-                locationId = b.locationId();
-                lane = Lane.BLUEBELL;
+            case ParsedCustomId.Bluebell ignored -> {
+                // The retired bluebell rating: an old batch's result counts towards no lane.
+                return;
             }
             case ParsedCustomId.Woodland w -> {
                 locationId = w.locationId();

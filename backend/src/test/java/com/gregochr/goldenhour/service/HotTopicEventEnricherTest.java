@@ -466,27 +466,22 @@ class HotTopicEventEnricherTest {
     }
 
     @Test
-    @DisplayName("SUPERMOON backfills coastal locations, METEOR dark-sky ones and BLUEBELL the bluebell roster")
+    @DisplayName("SUPERMOON backfills coastal locations and METEOR dark-sky ones")
     void backfillRoster_followsTheTopicType() {
         LocationEntity coast = inRegion(2L, "Bamburgh", 55.6, -1.7, "Northumberland");
         LocationEntity dark = inRegion(4L, "Kielder", 55.2, -2.5, "Northumberland");
-        LocationEntity wood = inRegion(5L, "Rannerdale", 54.5, -3.3, "Northumberland");
         LocationEntity regionless = LocationEntity.builder().id(6L).name("Orphan").lat(1.0).lon(1.0)
                 .enabled(true).build();
         when(locationRepository.findCoastalLocations()).thenReturn(List.of(coast, regionless));
         when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(List.of(dark, regionless));
-        when(locationRepository.findBluebellLocations()).thenReturn(List.of(wood, regionless));
 
         HotTopic supermoon = enrichOne(new HotTopic("SUPERMOON", "Supermoon", "d", DATE, 4, null,
                 List.of("Northumberland"), "desc", null));
         HotTopic meteor = enrichOne(new HotTopic("METEOR", "Meteors", "d", DATE, 4, null,
                 List.of("Northumberland"), "desc", null));
-        HotTopic bluebell = enrichOne(new HotTopic("BLUEBELL", "Bluebells", "d", DATE, 4, null,
-                List.of("Northumberland"), "desc", null));
 
         assertThat(supermoon.locationNames()).containsExactly("Bamburgh");
         assertThat(meteor.locationNames()).containsExactly("Kielder");
-        assertThat(bluebell.locationNames()).containsExactly("Rannerdale");
     }
 
     @Test

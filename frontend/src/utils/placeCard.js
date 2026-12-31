@@ -252,7 +252,7 @@ export function scoresClash({ rating, fiery, golden }) {
 
 /**
  * The tide as the reason for the word, only when it provably changed it (verdict-words-plan.md R6): a coastal place that
- * is not a bluebell one (bluebells can move its stars too), the slot's own combined rating equal to the one printed (so
+ * is not typed bluebell, the slot's own combined rating equal to the one printed (so
  * two payloads a generation apart print nothing), one star below the sky's, the tide served as missing, and the sky's
  * word not the place's. A lift can only turn 4★ into 5★, which changes no word, so it has no line.
  *

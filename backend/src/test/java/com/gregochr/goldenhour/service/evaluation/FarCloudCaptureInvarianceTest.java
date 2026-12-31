@@ -1,8 +1,6 @@
 package com.gregochr.goldenhour.service.evaluation;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.service.WeatherTriageEvaluator;
 import com.gregochr.goldenhour.service.WoodlandVerdictEvaluator;
@@ -127,22 +125,6 @@ class FarCloudCaptureInvarianceTest {
             for (int v : LOUD_VALUES) {
                 assertEquals(builder.buildUserMessage(quiet(s[0], s[1])),
                         builder.buildUserMessage(loud(s[0], s[1], v)),
-                        "state " + s[0] + "/" + s[1] + " loud=" + v);
-            }
-        }
-    }
-
-    @Test
-    void bluebellPromptBuilderOutputIgnoresRecordedFarFields() {
-        // Guards against a future leak: this builder does not read directionalCloud today.
-        BluebellPromptBuilder builder = new BluebellPromptBuilder();
-        BluebellConditionScore score = new BluebellConditionScore(
-                8, true, true, true, false, true, true, BluebellExposure.WOODLAND,
-                "Misty and still");
-        for (int[] s : STATES) {
-            for (int v : LOUD_VALUES) {
-                assertEquals(builder.buildUserMessage(quiet(s[0], s[1]).withBluebellConditionScore(score)),
-                        builder.buildUserMessage(loud(s[0], s[1], v).withBluebellConditionScore(score)),
                         "state " + s[0] + "/" + s[1] + " loud=" + v);
             }
         }

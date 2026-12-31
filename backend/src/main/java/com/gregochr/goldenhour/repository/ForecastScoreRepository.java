@@ -64,11 +64,10 @@ public interface ForecastScoreRepository extends JpaRepository<ForecastScoreEnti
     /**
      * Finds the component rows of a given type for a set of locations within a date range,
      * eagerly fetching each row's location and its region so callers can group by region without
-     * a lazy-load. Used by the bluebell hot topic to read the Claude {@code BLUEBELL} rows (1–5)
-     * straight from the nightly pipeline's dual-write, replacing the legacy
-     * {@code forecast_evaluation.bluebell_score} read.
+     * a lazy-load. Reads one product's rows straight from the
+     * nightly pipeline's dual-write.
      *
-     * @param forecastTypeId the score product's lookup id (e.g. {@code ForecastType.BLUEBELL.getId()})
+     * @param forecastTypeId the score product's lookup id (e.g. {@code ForecastType.SKY.getId()})
      * @param locationIds    the candidate location ids
      * @param from           inclusive start date
      * @param to             inclusive end date

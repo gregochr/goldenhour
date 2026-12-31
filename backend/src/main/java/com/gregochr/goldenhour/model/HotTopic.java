@@ -15,15 +15,15 @@ import java.util.List;
  * Hot Topics reach the Plan tab's matrix cards, the window popup's topic
  * rows, and the Hot topics door.
  *
- * <p>Examples: bluebell conditions, spring tides, storm surge, aurora,
+ * <p>Examples: spring tides, storm surge, aurora,
  * elevated dust, cloud inversion, supermoon, meteor showers.</p>
  *
- * @param type           topic type identifier, e.g. "BLUEBELL", "SPRING_TIDE", "AURORA"
- * @param label          short pill text, e.g. "Bluebell conditions"
- * @param detail         supporting detail, e.g. "Misty and still — Northumberland, Lake District"
+ * @param type           topic type identifier, e.g. "DUST", "SPRING_TIDE", "AURORA"
+ * @param label          short pill text, e.g. "Spring tide"
+ * @param detail         supporting detail, e.g. "Hazy — Northumberland, Lake District"
  * @param date           which day this topic applies to
  * @param priority       lower = more important; used for ordering (ties broken by date)
- * @param filterAction   optional map filter key to apply on tap, e.g. "BLUEBELL"; may be null
+ * @param filterAction   optional map filter key to apply on tap, e.g. "DUST"; may be null
  * @param regions        region names where conditions are best; may be empty
  * @param description    1–2 sentence explanation of the phenomenon for photographers; may be null
  * @param expandedDetail structured data for the expandable section of the pill; may be null

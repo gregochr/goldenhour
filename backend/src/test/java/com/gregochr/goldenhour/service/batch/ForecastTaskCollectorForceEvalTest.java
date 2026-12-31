@@ -105,8 +105,7 @@ class ForecastTaskCollectorForceEvalTest {
                 forecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService, 0.5, cap,
-                CLOCK,
-                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache(),
+                CLOCK, new com.gregochr.goldenhour.service.RecentForecastCache(),
                 new com.gregochr.goldenhour.service.RecentCloudCache(),
                 new com.gregochr.goldenhour.service.RecentAirQualityCache(CLOCK,
                         org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));

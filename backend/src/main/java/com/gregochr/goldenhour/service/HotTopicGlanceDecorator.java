@@ -63,7 +63,7 @@ public class HotTopicGlanceDecorator {
     /** Types whose chip prints the first served fact value. */
     private static final Set<String> FIRST_FACT_TYPES = Set.of(
             "CLEARANCE", "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "AURORA", "NLC",
-            "METEOR", "EQUINOX", "ECLIPSE", "LUNAR_ECLIPSE", "BLUEBELL");
+            "METEOR", "EQUINOX", "ECLIPSE", "LUNAR_ECLIPSE");
 
     private static final String RISES_KEY = "rises";
     private static final String AOD_KEY = "AOD";

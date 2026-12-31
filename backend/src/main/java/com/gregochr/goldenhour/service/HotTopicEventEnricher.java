@@ -60,7 +60,6 @@ public class HotTopicEventEnricher {
             Map.entry("SNOW_POSSIBLE", SUNRISE),
             Map.entry("SNOW_MIST", SUNRISE),
             Map.entry("SNOW_TOPS", SUNRISE),
-            Map.entry("BLUEBELL", SUNRISE),
             Map.entry("EQUINOX", SUNRISE),
             Map.entry("AURORA", NIGHT),
             Map.entry("NLC", NIGHT),
@@ -117,12 +116,11 @@ public class HotTopicEventEnricher {
         return enrich(topics, HotTopicInputs.ofRosters(
                 locationRepository::findCoastalLocations,
                 locationRepository::findAllByEnabledTrueOrderByNameAsc,
-                locationRepository::findByBortleClassIsNotNullAndEnabledTrue,
-                locationRepository::findBluebellLocations));
+                locationRepository::findByBortleClassIsNotNullAndEnabledTrue));
     }
 
     /**
-     * As {@link #enrich(List)}, reading the four location rosters from the pass's shared inputs so
+     * As {@link #enrich(List)}, reading the three location rosters from the pass's shared inputs so
      * rosters a strategy already loaded are not loaded again.
      *
      * @param topics the aggregated hot topics
@@ -136,9 +134,8 @@ public class HotTopicEventEnricher {
         List<LocationEntity> enabled = inputs.enabledLocations();
         List<LocationEntity> coastal = inputs.coastalLocations();
         List<LocationEntity> darkSky = inputs.darkSkyLocations();
-        List<LocationEntity> bluebell = inputs.bluebellLocations();
         return topics.stream()
-                .map(topic -> enrichOne(topic, enabled, coastal, darkSky, bluebell))
+                .map(topic -> enrichOne(topic, enabled, coastal, darkSky))
                 .toList();
     }
 
@@ -163,7 +160,7 @@ public class HotTopicEventEnricher {
     }
 
     private HotTopic enrichOne(HotTopic topic, List<LocationEntity> enabled,
-            List<LocationEntity> coastal, List<LocationEntity> darkSky, List<LocationEntity> bluebell) {
+            List<LocationEntity> coastal, List<LocationEntity> darkSky) {
         HotTopic result = topic;
 
         // Photographic event type + time — skip when already set, or the topic has no date/anchor.
@@ -184,7 +181,7 @@ public class HotTopicEventEnricher {
         // Qualifying locations — the exact spots the map overlay opens to. Backfill only when the
         // detecting strategy didn't already provide them (slot-based topics carry precise sets).
         if (result.locationNames() == null) {
-            List<String> names = qualifyingLocations(result, enabled, coastal, darkSky, bluebell);
+            List<String> names = qualifyingLocations(result, enabled, coastal, darkSky);
             if (!names.isEmpty()) {
                 result = result.withLocations(names);
             }
@@ -194,18 +191,17 @@ public class HotTopicEventEnricher {
 
     /**
      * The specific spots to show for a topic on the map: locations of the right kind — coastal for
-     * tides/supermoon, dark-sky for aurora/NLC/meteor, bluebell woodland for bluebell, else any
+     * tides/supermoon, dark-sky for aurora/NLC/meteor, else any
      * enabled location — that sit in the topic's regions.
      *
      * @param topic    the topic to resolve locations for
      * @param enabled  all enabled locations
      * @param coastal  coastal locations
      * @param darkSky  dark-sky (Bortle-classified) locations
-     * @param bluebell bluebell-woodland locations
      * @return the qualifying location names in the topic's regions; empty when none/regionless
      */
     private List<String> qualifyingLocations(HotTopic topic, List<LocationEntity> enabled,
-            List<LocationEntity> coastal, List<LocationEntity> darkSky, List<LocationEntity> bluebell) {
+            List<LocationEntity> coastal, List<LocationEntity> darkSky) {
         if (topic.regions() == null || topic.regions().isEmpty()) {
             return List.of();
         }
@@ -213,7 +209,6 @@ public class HotTopicEventEnricher {
         List<LocationEntity> kind = switch (topic.type()) {
             case "KING_TIDE", "SPRING_TIDE", "SUPERMOON" -> coastal;
             case "AURORA", "NLC", "METEOR" -> darkSky;
-            case "BLUEBELL" -> bluebell;
             default -> enabled;
         };
         return kind.stream()

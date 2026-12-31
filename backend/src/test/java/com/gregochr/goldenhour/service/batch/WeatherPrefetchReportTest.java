@@ -83,12 +83,12 @@ class WeatherPrefetchReportTest {
     @DisplayName("ScheduledBatchTasks defaults to none() with the old constructor and when given null")
     void scheduledBatchTasks_defaultsToNone() {
         ScheduledBatchTasks oldShape = new ScheduledBatchTasks(
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         ScheduledBatchTasks withNull = new ScheduledBatchTasks(
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null);
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null);
         WeatherPrefetchReport report = new WeatherPrefetchReport(List.of(CALL), 5, 5, null);
         ScheduledBatchTasks withReport = new ScheduledBatchTasks(
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), report);
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), report);
 
         assertThat(oldShape.weatherPrefetch()).isEqualTo(WeatherPrefetchReport.none());
         assertThat(withNull.weatherPrefetch()).isEqualTo(WeatherPrefetchReport.none());

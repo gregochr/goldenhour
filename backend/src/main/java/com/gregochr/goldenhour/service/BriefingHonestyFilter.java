@@ -279,7 +279,7 @@ final class BriefingHonestyFilter {
         // did not get it". A canopy slot never expected any, so it is dropped from the count.
         // Same predicate as the confidence denominator (BriefingRegionEvaluationRollup.rosterOf):
         // a slot counts when it COULD carry a rating, not merely when it is not canopy. An
-        // in-season canopy bluebell site is scored by the bluebell prompt, so excluding it would
+        // canopy site is scored by the woodland prompt, so excluding it would
         // put it in the numerator (scoredLocationCount) and not the denominator — a ratio above 1.
         List<BriefingSlot> scoreableSlots = r.slots().stream()
                 .filter(BriefingSlot::couldCarryRating)
