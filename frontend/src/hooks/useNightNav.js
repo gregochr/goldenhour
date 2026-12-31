@@ -3,7 +3,7 @@ import { useClockBoundary } from './useClockBoundary.js';
 import { useAuroraStatus } from './useAuroraStatus.js';
 import { isNightOver, resolveRunningNight } from '../utils/mapDates.js';
 import {
-  interestedNights, isNightType, nightRevision, nightRows, rowWithLayer, scoredNightDates, servedRunningNight,
+  interestedNights, isNightType, nightRevision, nightRows, rowWithLayer, scoredNightDates, servedRunningNight, sunRows,
   switchTarget,
 } from '../utils/mapSequences.js';
 import { hasNightInterest } from '../utils/nightInterests.js';
@@ -112,7 +112,7 @@ export function useModeRows({
   const mode = isNightType(eventType) ? 'night' : 'sun';
   const { offered } = sequence;
   return useMemo(() => {
-    if (mode === 'sun') return allRows.filter((r) => !isNightKind(r.kind));
+    if (mode === 'sun') return sunRows(allRows);
     if (emptySwitch) return [];
     return allRows.filter((r) => isNightKind(r.kind) && (offered.has(r.date) || r.date === nightDate));
   }, [allRows, mode, offered, nightDate, emptySwitch]);
@@ -253,7 +253,7 @@ export function useNightNav({
     }),
   });
 
-  const sunRowsNow = allRows.filter((r) => !isNightKind(r.kind));
+  const sunRowsNow = sunRows(allRows);
   const offeredRows = allRows.filter((r) => isNightKind(r.kind) && sequence.offered.has(r.date));
   const lastSunRef = useRef(null);
   useEffect(() => {

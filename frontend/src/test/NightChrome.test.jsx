@@ -84,7 +84,7 @@ describe('NightChrome: an aurora layer not rated yet', () => {
     const { unmount } = draw(navFor(unratedNight(darkSkyBlock()), { scored: false }));
     const note = screen.getByTestId('night-note-unscored');
     expect(note).toHaveTextContent('Tonight’s aurora isn’t rated yet');
-    expect(note).toHaveTextContent('Dark sky has tonight’s stargazing scores.');
+    expect(note).toHaveTextContent('Dark sky has stargazing scores for this night.');
     unmount();
     draw(navFor(unratedNight(darkSkyBlock({ scored: false })), { scored: false }));
     expect(screen.getByTestId('night-note-unscored')).not.toHaveTextContent('Dark sky has');
@@ -100,5 +100,36 @@ describe('NightChrome: an aurora layer not rated yet', () => {
     rerender(element({ Kielder: { stars: 4 } }));
     rerender(element({ Kielder: { stars: 5 } }));
     expect(nightNav.retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('NightChrome: focus when a control goes away under it', () => {
+  const pill = () => {
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+    return { current: button };
+  };
+  const element = (nightNav, pillRef) => <NightChrome nightNav={nightNav} todayStr={DATE} pillRef={pillRef} />;
+
+  it.each([
+    ['Show dark-sky forecast is answered', { nightEmpty: true, activeRow: null }, 'Show dark-sky forecast', { nightEmpty: false }],
+    ['Try again succeeds', { status: 'failed', activeRow: null }, 'Try again', { status: 'ready' }],
+  ])('goes to the window pill when %s', (_case, before, name, after) => {
+    const nightNav = { ...navFor(night(DATE)), ...before };
+    const pillRef = pill();
+    const { rerender } = render(element(nightNav, pillRef));
+    screen.getByRole('button', { name }).focus();
+    rerender(element({ ...nightNav, ...after }, pillRef));
+    expect(pillRef.current).toHaveFocus();
+    pillRef.current.remove();
+  });
+
+  it('goes to the window pill when the chips go as an alert ends', () => {
+    const pillRef = pill();
+    const { rerender } = render(element(navFor(night(DATE, { aurora: auroraBlock() })), pillRef));
+    screen.getByRole('button', { name: 'Aurora' }).focus();
+    rerender(element(navFor(night(DATE)), pillRef));
+    expect(pillRef.current).toHaveFocus();
+    pillRef.current.remove();
   });
 });

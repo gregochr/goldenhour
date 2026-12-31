@@ -22,6 +22,7 @@ function BottomLeftLegend({ legend }) {
       groundKey={legend.groundKey}
       ruledOutPainted={legend.ruledOutPainted}
       seasKey={legend.seasKey}
+      nightSurface={legend.nightSurface}
       // Sub-regions S5a: the picks rows and note, for a shaped body only, and only while the veil and
       // outline are actually drawn (the land clip is live below LAND_CLIP_MAX_ZOOM).
       picks={legend.picks}
@@ -50,6 +51,7 @@ BottomLeftLegend.propTypes = {
     groundKey: PropTypes.bool,
     ruledOutPainted: PropTypes.bool,
     seasKey: PropTypes.bool,
+    nightSurface: PropTypes.bool,
     picks: PropTypes.any,
     words: PropTypes.bool,
     eventType: PropTypes.string,

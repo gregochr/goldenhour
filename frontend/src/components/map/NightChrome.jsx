@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import TopicIcon from './TopicIcon.jsx';
 import SegmentButtons from '../shared/SegmentButtons.jsx';
@@ -8,8 +8,29 @@ import { useMapList } from '../../context/MapListContext.jsx';
 import { LAYER } from '../../utils/mapSequences.js';
 import { nightLabel } from '../../utils/mapEvents.js';
 import { nightLines } from '../../utils/nightCard.js';
+import { focusPill } from '../../utils/focusPill.js';
 
 const LAYER_OPTIONS = [{ id: LAYER.AURORA, label: 'Aurora' }, { id: LAYER.DARK_SKY, label: 'Dark sky' }];
+
+/** The pill as it is at the moment of the hand-off, not as it was when the control arrived. */
+const toPill = (pillRef) => focusPill(pillRef?.current);
+
+/** Controls that can go away under focus (a note once answered, the chips as an alert ends): focus to the pill. */
+function HandsFocusToPill({ pillRef, children }) {
+  const rootRef = useRef(null);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    return () => {
+      if (root.contains(document.activeElement)) toPill(pillRef);
+    };
+  }, [pillRef]);
+  return <div ref={rootRef} className="contents">{children}</div>;
+}
+
+HandsFocusToPill.propTypes = {
+  pillRef: PropTypes.shape({ current: PropTypes.any }),
+  children: PropTypes.node.isRequired,
+};
 
 /** A night whose layer is not scored: the aurora's own words, since its places are still being rated. */
 function UnscoredNote({ row }) {
@@ -21,7 +42,7 @@ function UnscoredNote({ row }) {
       {aurora
         ? 'The alert has just come in and places are still being rated.'
         : 'Scores arrive each afternoon for the next four nights. This night isn’t in yet.'}
-      {aurora && row.night?.darkSky?.scored && ' Dark sky has tonight’s stargazing scores.'}
+      {aurora && row.night?.darkSky?.scored && ' Dark sky has stargazing scores for this night.'}
     </p>
   );
 }
@@ -30,7 +51,9 @@ function UnscoredNote({ row }) {
  * The night on screen: the layer chips (or, for a Lite reader on an aurora night, the Pro door in the Aurora chip's
  * place), the served sky lines, and the note for a night that is not scored yet.
  */
-function NightOnScreen({ nightNav, row, todayStr, hotTopics }) {
+function NightOnScreen({
+  nightNav, row, todayStr, hotTopics, pillRef,
+}) {
   const { role } = useAuth();
   const lite = role === 'LITE_USER';
   return (
@@ -43,13 +66,14 @@ function NightOnScreen({ nightNav, row, todayStr, hotTopics }) {
           testIdPrefix="wf-aurora-upsell"
           className="wf-pro-upsell-door--inline"
           guide={{ section: 'auroraMap' }}
+          unmountFocusRef={pillRef}
         />
       )}
       {!lite && row.night?.aurora && (
-        <>
+        <HandsFocusToPill pillRef={pillRef}>
           <span id="wf-night-layer-label" className="sr-only">Night layer</span>
           <SegmentButtons id="wf-night-layer" options={LAYER_OPTIONS} value={nightNav.layer} onSelect={nightNav.setLayer} />
-        </>
+        </HandsFocusToPill>
       )}
       {nightLines({ night: row.night, eventType: row.eventType, hotTopics }).map((line) => (
         <p key={line.key} className="wf-night-line" data-testid="night-line">
@@ -79,11 +103,12 @@ NightOnScreen.propTypes = {
   row: ROW_SHAPE.isRequired,
   todayStr: PropTypes.string.isRequired,
   hotTopics: PropTypes.arrayOf(PropTypes.object),
+  pillRef: PropTypes.shape({ current: PropTypes.any }),
 };
 
 /** The Night view's chrome (night-nav-plan.md "Night view (B3)"): what the night on screen says. */
 export default function NightChrome({
-  nightNav, todayStr, hotTopics, listCard, auroraScores, liveAuroraOnScreen,
+  nightNav, todayStr, hotTopics, listCard, auroraScores, liveAuroraOnScreen, pillRef,
 }) {
   // Live aurora ratings have landed for a night served as not rated: ask the nights again, once for that night.
   const askedRef = useRef(null);
@@ -105,19 +130,23 @@ export default function NightChrome({
   return (
     <div className="wf-night-chrome" data-testid="night-chrome">
       {inNight && nightNav.activeRow?.night && (
-        <NightOnScreen nightNav={nightNav} row={nightNav.activeRow} todayStr={todayStr} hotTopics={hotTopics} />
+        <NightOnScreen nightNav={nightNav} row={nightNav.activeRow} todayStr={todayStr} hotTopics={hotTopics} pillRef={pillRef} />
       )}
       {inNight && nightNav.status === 'failed' && (
-        <p className="wf-night-note" data-testid="night-note-failed">
-          Couldn’t load the nights.{' '}
-          <button type="button" className="wf-night-link" onClick={nightNav.retry}>Try again</button>
-        </p>
+        <HandsFocusToPill pillRef={pillRef}>
+          <p className="wf-night-note" data-testid="night-note-failed">
+            Couldn’t load the nights.{' '}
+            <button type="button" className="wf-night-link" onClick={nightNav.retry}>Try again</button>
+          </p>
+        </HandsFocusToPill>
       )}
       {nightNav.nightEmpty && (
-        <p className="wf-night-note" data-testid="night-note-empty">
-          No night-sky events in the next four nights.{' '}
-          <button type="button" className="wf-night-link" onClick={nightNav.showDarkSky}>Show dark-sky forecast</button>
-        </p>
+        <HandsFocusToPill pillRef={pillRef}>
+          <p className="wf-night-note" data-testid="night-note-empty">
+            No night-sky events in the next four nights.{' '}
+            <button type="button" className="wf-night-link" onClick={nightNav.showDarkSky}>Show dark-sky forecast</button>
+          </p>
+        </HandsFocusToPill>
       )}
     </div>
   );
@@ -137,6 +166,7 @@ NightChrome.propTypes = {
   }).isRequired,
   todayStr: PropTypes.string.isRequired,
   hotTopics: PropTypes.arrayOf(PropTypes.object),
+  pillRef: PropTypes.shape({ current: PropTypes.any }),
   auroraScores: PropTypes.object,
   liveAuroraOnScreen: PropTypes.bool,
   listCard: PropTypes.shape({ key: PropTypes.string.isRequired, isNight: PropTypes.bool }),
