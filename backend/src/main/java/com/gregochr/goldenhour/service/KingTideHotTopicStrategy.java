@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.TideRunDay;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -181,7 +182,7 @@ public class KingTideHotTopicStrategy implements HotTopicStrategy {
                     rosterCounts(run.get(date), nonExpired));
 
             HotTopic topic = new HotTopic(
-                    "KING_TIDE",
+                    TopicType.KING_TIDE.name(),
                     "King tide",
                     buildKingTideDetail(alignmentInfo, coastalLocations.size()),
                     date,

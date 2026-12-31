@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.NlcNightClarity;
 import com.gregochr.goldenhour.model.NlcWindow;
+import com.gregochr.goldenhour.model.TopicType;
 import org.springframework.stereotype.Component;
 
 import java.time.DayOfWeek;
@@ -79,7 +80,7 @@ public class NlcHotTopicStrategy implements HotTopicStrategy {
         }
 
         return List.of(new HotTopic(
-                "NLC",
+                TopicType.NLC.name(),
                 "Noctilucent cloud season",
                 buildDetail(night, fromDate),
                 night.date(),

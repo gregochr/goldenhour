@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.TideRunDay;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -167,7 +168,7 @@ class HotTopicEventEnricherTest {
         assertThat(stamped.eventType()).isEqualTo("SUNSET");
         assertThat(stamped.eventTime()).isEqualTo("21:41");
         assertThat(unstamped.eventType()).isEqualTo("SUNRISE");
-        assertThat(HotTopicEventEnricher.isStampedByDetector("SNOW_POSSIBLE")).isTrue();
+        assertThat(TopicType.SNOW_POSSIBLE.anchor().isStampedByDetector()).isTrue();
     }
 
     @Test

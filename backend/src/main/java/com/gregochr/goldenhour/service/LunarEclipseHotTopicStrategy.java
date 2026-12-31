@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.LunarEclipseSight;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.LunarEclipseCatalog.LunarEclipse;
 import com.gregochr.goldenhour.util.LunarEclipseCalculator;
@@ -61,14 +62,6 @@ public class LunarEclipseHotTopicStrategy implements HotTopicStrategy {
      * like a supermoon, but for one night it is as act-on-it as an inversion.
      */
     private static final int PRIORITY = 4;
-
-    /**
-     * The hot-topic type string, shared with {@code EclipseSightAssembler} (which reads it as the
-     * key {@code HotTopicSimulationService}'s active-simulation set is tested against) so the two
-     * do not each carry their own independent {@code "LUNAR_ECLIPSE"} literal — a rename here now
-     * fails EclipseSightAssembler's own compile rather than silently breaking simulation parity.
-     */
-    static final String TYPE = "LUNAR_ECLIPSE";
 
     /** The Plan-tab label, constant regardless of kind or depth — see the class javadoc. */
     private static final String LABEL = "Lunar eclipse";
@@ -189,7 +182,7 @@ public class LunarEclipseHotTopicStrategy implements HotTopicStrategy {
         List<String> visibleNames = seen.stream().map(s -> s.location().getName()).toList();
 
         HotTopic topic = new HotTopic(
-                TYPE,
+                TopicType.LUNAR_ECLIPSE.name(),
                 LABEL,
                 detail(eclipse, best.sight()),
                 eclipse.date(),

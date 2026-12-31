@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.SnowStateEntity;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.SnowRows.PointDay;
 import com.gregochr.goldenhour.util.GeoUtils;
@@ -203,7 +204,7 @@ public class SnowTopsHotTopicStrategy implements HotTopicStrategy {
                 names.add(place.getName());
             }
         }
-        return new HotTopic("SNOW_TOPS", LABEL, detail, date, PRIORITY, null,
+        return new HotTopic(TopicType.SNOW_TOPS.name(), LABEL, detail, date, PRIORITY, null,
                 new ArrayList<>(regions), description, null)
                 .withLocations(new ArrayList<>(names))
                 .withScience(List.of(HotTopicFact.metric(null, commonestSummit(ringed).name())),
