@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /** Checking and writing a place's seasons. */
@@ -100,9 +101,8 @@ class PlaceSeasonServiceTest {
 
         service.replace(7L, Map.of(1L, "n"));
 
-        verify(links, never()).updateNote(7L, 1L, "n");
-        verify(links, never()).deleteAll(org.mockito.ArgumentMatchers.anyList());
-        verify(links, never()).saveAll(org.mockito.ArgumentMatchers.anyList());
+        verify(links).findByLocation(7L);
+        verifyNoMoreInteractions(links);
         verifyNoInteractions(calendar);
     }
 
