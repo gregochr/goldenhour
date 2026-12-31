@@ -3793,18 +3793,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   gap: 8px;
   margin-top: 10px;
 }
-/* The aligned count (collapse-and-topic-pips-plan.md §4): its own `flex: none` span so it never truncates. */
-.wf-tide-strip-count {
-  flex: none;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-badge-tide);
-  white-space: nowrap;
-}
-.wf-tide-strip-count[data-kind='none'] {
-  font-weight: 400;
-  color: var(--color-ink-3);
-}
 
 /* ── Phone chrome re-arrangement (map-tab-v2-plan.md §3 P12, README "Responsive" table) ─────────
    Everything in this block is scoped to `.wf-map-tab` — the TAB's own root wrapper
@@ -9623,7 +9611,6 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .sky-fill-bolt { fill: var(--color-sky-bolt); }
 .sky-fill-moon { fill: var(--color-sky-moon); }
 .sky-symbol { flex: none; }
-.sky-bg-track { background: var(--color-sky-track); }
 
 /* The This week card's sky row: `[symbol] Clear · 9 in 10 places`, one line, full width under the verdict row. Always
    drawn (empty and aria-hidden when the card has no sky) so neighbours keep one baseline, as the topics row is. The
