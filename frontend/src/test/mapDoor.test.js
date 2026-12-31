@@ -389,7 +389,7 @@ describe('doorFromTrigger (the overlay\'s seven triggers as one structured door)
       targetType: 'AURORA',
       region: null,
       locationName: null,
-      night: { kind: 'aurora', date: DATE },
+      night: { date: DATE, layer: 'AURORA' },
     });
     expect(door).not.toHaveProperty('focusNames');
     expect(door).not.toHaveProperty('focusPoints');
@@ -682,7 +682,7 @@ describe('the astro night door (a `#map/<date>/night` address reopens the night)
   it('becomes a door that names its night, as the aurora door does', () => {
     const door = doorFromTrigger({ kind: 'astro', date: DATE }, ctx([]));
     expect(door).toEqual({
-      date: DATE, targetType: 'ASTRO', region: null, locationName: null, night: { kind: 'astro', date: DATE },
+      date: DATE, targetType: 'ASTRO', region: null, locationName: null, night: { date: DATE, layer: 'ASTRO' },
     });
   });
 });

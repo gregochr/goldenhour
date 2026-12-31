@@ -11,15 +11,17 @@ const DEFAULT_SWATCH_COLOR = DARK_PALETTE.topicFallback;
  * the backend's twenty-one types — the {@code windowFirstTopics.test.js} precedent — so adding a name
  * to the module cannot satisfy the test on its own, and neither can adding it to this list.
  */
+/** The served types and the client-only dark-sky card. */
 const ALL_TYPES = [
   'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'INVERSION', 'MIST', 'SEA_MIST', 'FROST_MIST', 'DUST',
   'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'CLEARANCE', 'BLUEBELL',
   'AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE',
+  'DARK_SKY',
 ];
 
 describe('topicStyle', () => {
-  it('has an explicit entry for every one of the twenty-one types, and no others', () => {
-    expect(ALL_TYPES).toHaveLength(21);
+  it('has an explicit entry for every one of the twenty-one types and DARK_SKY, and no others', () => {
+    expect(ALL_TYPES).toHaveLength(22);
     expect(Object.keys(SWATCH_COLOR).sort()).toEqual([...ALL_TYPES].sort());
   });
 

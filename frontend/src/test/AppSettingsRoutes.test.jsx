@@ -377,7 +377,7 @@ describe('App — every route into settings takes down the dialog it would open 
       expect(screen.queryByTestId('plan-search')).toBeNull();
       expect(modals()).toHaveLength(0);
       await waitFor(() => expect(handoff()).toMatchObject({
-        source: 'plan', eventType: 'AURORA', night: { kind: 'aurora', date: TOMORROW },
+        source: 'plan', eventType: 'AURORA', night: { date: TOMORROW, layer: 'AURORA' },
       }));
     });
 
@@ -400,7 +400,7 @@ describe('App — every route into settings takes down the dialog it would open 
 
       await waitFor(() => expect(screen.queryByTestId('plan-search')).toBeNull());
       expect(modals()).toHaveLength(0);
-      expect(handoff()).toMatchObject({ source: 'map', night: { kind: 'aurora', date: TOMORROW } });
+      expect(handoff()).toMatchObject({ source: 'map', night: { date: TOMORROW, layer: 'AURORA' } });
       // Nothing else moved: still the Map tab, no lens carried.
       expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
       expect(handoff()).not.toHaveProperty('minRating');

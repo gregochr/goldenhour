@@ -89,7 +89,7 @@ public class AuroraForecastController {
      * <ol>
      *   <li>Fetches NOAA Kp forecast and determines the alert level.</li>
      *   <li>Queries Bortle-eligible locations.</li>
-     *   <li>Runs weather triage (tonight only; future dates pass all locations to Claude).</li>
+     *   <li>Triages cloud over tonight's dark hours (tonight only; future dates pass all locations to Claude).</li>
      *   <li>Makes one Claude API call per viable night.</li>
      *   <li>Stores all results (Claude-scored + triaged) keyed by date and location.</li>
      * </ol>

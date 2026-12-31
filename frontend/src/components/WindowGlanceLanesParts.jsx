@@ -248,6 +248,12 @@ function TopicLaneContent({ lane, date, decorated, tappable, route }) {
           </span>
         </>
       )}
+      {lane.note && (
+        <>
+          {' '}
+          <span className="wf-lane-val wf-lane-note" data-testid="wf-lane-note">{lane.note}</span>
+        </>
+      )}
       <span className="sr-only">{spokenTail(lane, date, decorated && route === 'watched' ? route : null, decorated)}</span>
     </>
   );

@@ -585,7 +585,7 @@ describe('App — the Map date domain', () => {
       it('keeps a night selected as a night when the door names one', async () => {
         await mount({ now: SMALL_HOURS, status: REAL_STRONG });
         await press(() => seen.shell.onOpenMapTab({
-          date: '2026-08-13', targetType: 'AURORA', night: { kind: 'aurora', date: '2026-08-13' },
+          date: '2026-08-13', targetType: 'AURORA', night: { date: '2026-08-13', layer: 'AURORA' },
         }));
         expect(seen.pane.selectedDate).not.toBe('2026-08-13');
         // What the map does once the night's row is there.
@@ -734,7 +734,7 @@ describe('App — the Map date domain', () => {
 
         expect(seen.pane.handoff).toEqual({
           source: 'plan', eventType: 'AURORA', date: '2026-08-13', region: null, minRating: 4, limitMinutes: 90,
-          locationName: null, night: { kind: 'aurora', date: '2026-08-13' }, nonce: 0,
+          locationName: null, night: { date: '2026-08-13', layer: 'AURORA' }, nonce: 0,
         });
       });
 
@@ -763,7 +763,7 @@ describe('App — the Map date domain', () => {
 
         expect(seen.pane.handoff).toEqual({
           source: 'map', eventType: 'AURORA', date: '2026-08-13', locationName: null,
-          night: { kind: 'aurora', date: '2026-08-13' }, nonce: 0,
+          night: { date: '2026-08-13', layer: 'AURORA' }, nonce: 0,
         });
       });
 
