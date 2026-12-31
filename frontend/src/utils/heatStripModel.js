@@ -199,7 +199,9 @@ function sitsBelow(warning) {
  * @returns {{above: Array<object>, below: Array<object>}} the lanes of each group
  */
 export function warningLanesFor(matrix, cardWarnings, onOpenLaneOnMap, openableKeys) {
-  const build = (keep) => buildWarningLanes(matrix.days, (card) => (cardWarnings.get(card.key) ?? []).filter(keep))
+  const build = (keep) => buildWarningLanes(
+    matrix.days, (card) => (cardWarnings.get(card.key) ?? []).filter((warning) => keep(warning)),
+  )
     .map((lane) => ({
       ...lane,
       tappable: typeof onOpenLaneOnMap === 'function'
