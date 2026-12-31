@@ -1762,4 +1762,44 @@ class AskServiceTest {
         assertThat(AskErrorCode.ENGINE_FAILED.status().value()).isEqualTo(502);
         assertThat(AskErrorCode.TYPED_UNAVAILABLE.status().value()).isEqualTo(503);
     }
+
+    // -- "tonight" (ask-tonight plan) --------------------------------------------------------
+
+    private void withTonightsAstro() {
+        snapshot = AskNightFixtures.withNights(snapshot, null,
+                AskNightFixtures.astroNight(AskNightFixtures.TONIGHT,
+                        AskNightFixtures.astro(1L, "Bamburgh", "Northumberland", 5, 3)));
+        when(snapshotBuilder.current()).thenReturn(Optional.of(snapshot));
+    }
+
+    private void matcherOffers(String id) {
+        AskReadyResponse.Answer answer = new AskReadyResponse.Answer(true, "ready", "Bamburgh.", List.of(),
+                List.of(), null, List.of());
+        when(matcher.match(any(), any())).thenReturn(Optional.of(new AskReadyResponse.Question(id,
+                "Best spot tonight?", List.of("plan"), java.time.LocalDateTime.of(2026, 10, 5, 4, 0), "05:00",
+                answer)));
+    }
+
+    @Test
+    @DisplayName("\"Best spot tonight?\" is the Ready sunset answer before sunset and not ten minutes after it")
+    void readySunsetAnswerStopsWhenTonightIsTheNightSky() {
+        withTonightsAstro();
+        matcherOffers("BEST_NEXT");
+
+        clock.set(Instant.parse("2026-10-05T17:59:00Z"));
+        assertThat(ask("Best spot tonight?").kind()).isEqualTo("ready");
+
+        clock.set(Instant.parse("2026-10-05T18:10:00Z"));
+        assertThat(ask("Best spot tonight?").kind()).isEqualTo("own");
+    }
+
+    @Test
+    @DisplayName("the Ready night-sky answer is served after sunset too")
+    void readyNightSkyAnswerIsUnaffected() {
+        withTonightsAstro();
+        matcherOffers("NIGHT_SKY");
+        clock.set(Instant.parse("2026-10-05T18:10:00Z"));
+
+        assertThat(ask("Stars tonight?").kind()).isEqualTo("ready");
+    }
 }

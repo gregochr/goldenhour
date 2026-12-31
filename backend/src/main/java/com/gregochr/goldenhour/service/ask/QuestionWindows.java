@@ -1,8 +1,12 @@
 package com.gregochr.goldenhour.service.ask;
 
+import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.BriefingWindow;
+import com.gregochr.goldenhour.util.ForecastHorizon;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -11,7 +15,8 @@ import java.util.Set;
 /**
  * The facts about a question's own windows that {@link ClaudeAskEngine}'s system prompt states: the night
  * the Map is on, the windows a Ready question covers, its days with nothing worth going to, and whether
- * it is a stay-home or a sunrise-against-sunset one. Reads the snapshot only; holds no state.
+ * it is a stay-home or a sunrise-against-sunset one, and which way a question's "tonight" reads. Reads the
+ * snapshot (and, for "tonight", the clock) only; holds no state.
  */
 final class QuestionWindows {
 
@@ -19,6 +24,93 @@ final class QuestionWindows {
     static final int STAY_HOME_GAME_ON_PCT = 5;
 
     private QuestionWindows() {
+    }
+
+    /** Which way a question's "tonight" reads. */
+    enum Tonight {
+        /** No reading: no line is added. */
+        NONE,
+        /** Tonight's sunset, which is still ahead. */
+        SUNSET,
+        /** Tonight's night sky. */
+        NIGHT_SKY
+    }
+
+    /**
+     * The reading of a question's "tonight" (sunset first: {@code docs/engineering/ask-tonight-plan.md}).
+     *
+     * @param kind            which way it reads
+     * @param windowId        the sunset's window id for {@link Tonight#SUNSET}, else null
+     * @param mentionNightSky whether a sunset answer may offer the night sky: tonight's astro night has a spot in
+     *                        scope
+     */
+    record TonightReading(Tonight kind, String windowId, boolean mentionNightSky) {
+
+        /** No reading. */
+        static final TonightReading NONE = new TonightReading(Tonight.NONE, null, false);
+
+        /** The night sky. */
+        static final TonightReading NIGHT_SKY = new TonightReading(Tonight.NIGHT_SKY, null, false);
+    }
+
+    /** Whether the question holds the whole word "tonight" (normalised). */
+    static boolean saysTonight(AskQuestion question) {
+        return question.normalised() != null && (" " + question.normalised() + " ").contains(" tonight ");
+    }
+
+    /**
+     * Today's sunset window when it is still ahead (now before its event time, never the afterglow grace) and has
+     * a region in scope. "Today" and "now" are the injected clock's, not the snapshot's. A window with no event
+     * time is not ahead.
+     *
+     * @param snapshot the snapshot the window is read from
+     * @param scope    the regions the question is about
+     * @param clock    the application clock
+     * @return the window, or empty
+     */
+    static Optional<AskSnapshot.Window> sunsetAhead(AskSnapshot snapshot, AskScope scope, Clock clock) {
+        LocalDate today = ForecastHorizon.today(clock);
+        return snapshot.windows().stream()
+                .filter(w -> w.targetType() == TargetType.SUNSET && today.equals(w.date()))
+                .filter(w -> w.eventTime() != null
+                        && clock.instant().isBefore(w.eventTime().toInstant(ZoneOffset.UTC)))
+                .filter(w -> w.regions().stream().anyMatch(r -> scope.contains(r.name())))
+                .findFirst();
+    }
+
+    /**
+     * Which way a question's "tonight" reads, in this order: the Map on tonight's night row is the night sky;
+     * before dawn (the night in progress began yesterday) with an astro spot in scope it is the night sky;
+     * today's sunset, ahead and in scope, is the sunset; else tonight's astro night, with a spot in scope, is the
+     * night sky; else nothing. A question without the word has no reading.
+     *
+     * @param question     the question
+     * @param snapshot     the snapshot read
+     * @param scope        the regions the question is about
+     * @param contextNight the night the Map is on, or null
+     * @param clock        the application clock
+     * @return the reading; never null
+     */
+    static TonightReading tonightReading(AskQuestion question, AskSnapshot snapshot, AskScope scope,
+            AskSnapshot.Night contextNight, Clock clock) {
+        if (!saysTonight(question)) {
+            return TonightReading.NONE;
+        }
+        LocalDate tonight = snapshot.nights().tonight();
+        if (contextNight != null && contextNight.date().equals(tonight)) {
+            return TonightReading.NIGHT_SKY;
+        }
+        boolean astroInScope = snapshot.nights().tonightAstro()
+                .map(n -> n.spots().stream().anyMatch(s -> scope.contains(s.regionName())))
+                .orElse(false);
+        if (astroInScope && tonight.isBefore(ForecastHorizon.today(clock))) {
+            return TonightReading.NIGHT_SKY;
+        }
+        Optional<AskSnapshot.Window> sunset = sunsetAhead(snapshot, scope, clock);
+        if (sunset.isPresent()) {
+            return new TonightReading(Tonight.SUNSET, sunset.get().id(), astroInScope);
+        }
+        return astroInScope ? TonightReading.NIGHT_SKY : TonightReading.NONE;
     }
 
     /** The windows a Ready conversation's question covers, which its prompt names; none for a typed one. */

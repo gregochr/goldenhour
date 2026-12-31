@@ -2032,4 +2032,35 @@ class ClaudeAskEngineTest {
         assertThat(systemText(sentParams().getFirst())).doesNotContain(STAY_HOME_LINE);
         assertThat(readyPrompt(ReadyQuestion.NIGHT_SKY, snapshot)).doesNotContain(STAY_HOME_LINE);
     }
+
+    // -- "tonight" (ask-tonight plan) --------------------------------------------------------
+
+    private String promptSentAt(String instant) {
+        clock.set(Instant.parse(instant));
+        AskSnapshot base = snapshot(null);
+        AskSnapshot withNight = AskNightFixtures.withNights(base, null,
+                AskNightFixtures.astroNight(AskNightFixtures.TONIGHT,
+                        AskNightFixtures.astro(1L, "Bamburgh", "Northumberland", 5, 3)));
+        whenAsked().thenReturn(submit(answer(pick(1, WINDOW))));
+        engine.run(new AskQuestion("Best spot tonight?", "best spot tonight", null, AskScope.ALL, "plan"),
+                withNight, USER, AskRunOptions.none());
+        return systemText(sentParams().getLast());
+    }
+
+    @Test
+    @DisplayName("before today's sunset the prompt reads \"tonight\" as that sunset window")
+    void promptBeforeSunsetReadsTheSunset() {
+        assertThat(promptSentAt("2026-10-05T12:00:00Z"))
+                .contains("means tonight's sunset (windowId " + WINDOW + ")")
+                .contains("they can ask about the night sky")
+                .doesNotContain("means tonight's night sky");
+    }
+
+    @Test
+    @DisplayName("after it the prompt reads \"tonight\" as the night sky")
+    void promptAfterSunsetReadsTheNightSky() {
+        assertThat(promptSentAt("2026-10-05T18:10:00Z"))
+                .contains("means tonight's night sky")
+                .doesNotContain("means tonight's sunset");
+    }
 }
