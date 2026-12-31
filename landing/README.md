@@ -189,10 +189,10 @@ check each numbered pin still sits on the element its key names and move it by i
 part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges.
 
 **Production captures.** `landing/map-phone.webp` (the home page's map phone), `shot-ahead.webp`, and
-`guide/shots/this-week-phone.webp`, `map-place-panel.webp`, `tide-match.webp`, `find-open.webp`, `bookmark-undo.webp`
-and `aurora-banner.webp` were taken from production (`shot-ahead.webp` on 2026-12-30, the rest on 2026-12-23). The script never takes `map-phone.webp`, `tide-match`,
-`find-open`, `bookmark-undo` or `aurora-banner`. It does know `this-week-phone`, `shot-ahead` and `map-place-panel`, so a
-run with no names skips those three; naming one retakes it and overwrites the production capture with a local one.
+`guide/shots/this-week-phone.webp` and `tide-match.webp` were first taken from production (`shot-ahead.webp` on
+2026-12-30, the others on 2026-12-23; `this-week-phone` has since been retaken locally). The script never takes
+`tide-match`. It does know `this-week-phone`, `shot-ahead` and `map-phone-home` (which writes `landing/map-phone.webp`
+from sample data), so a run with no names skips those three; naming one retakes it and overwrites the capture there.
 
 ## A note on the skin
 

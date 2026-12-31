@@ -5,6 +5,17 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
+## The five guide pictures that still showed forecast stars (2026-12-31)
+
+`aurora-strip`, `aurora-banner`, `map-place-panel`, `bookmark-undo` and `find-open` were replaced by illustrative local
+captures with `capture.mjs` (seeded places, made-up ratings, aurora alert, hot topics and written summaries), at the same
+file names and sizes, each captioned "Example forecast.". None shows a star on a forecast (the How it's changed graph
+keeps its stars). `aurora-banner` is captured from a wider window and scaled down, so its text is smaller within the
+picture than before; `find-open` has `or` typed. A production capture of any of them is still welcome.
+
+`landing/map-phone.webp` (home page) still shows stars and was deliberately not replaced by a sample-data picture: it
+wants a live production capture. The script can take it (`map-phone-home`), but a run with no names skips it.
+
 ## This week leads with the answer (`this-week-answer-first-plan.md`, 2026-12-31)
 
 `this-week-phone` (also the home page's hero), `this-week-days`, `this-week-warning`, `quiet-days` and `your-places-row`
@@ -48,11 +59,12 @@ retaking; none was retaken with the change. Keep file names, sizes and pins, and
 - [x] `guide/shots/map-book.webp` (also on the home page) — local seeded build, 2026-12-30
 - [ ] `guide/shots/map-phone.webp`, `map-split.webp`, `map-sunset.webp`,
   `ask-on-map.webp`, `map-window.webp`, `map-hot-topics.webp`, `open-map.webp`
-- [ ] `guide/shots/map-place-panel.webp`, `bookmark-undo.webp`, `warn-callout.webp`, `warn-map-chips.webp`,
-  `warn-map-open.webp`, `warn-places.webp`, `warn-region-label.webp`
+- [x] `guide/shots/map-place-panel.webp`, `bookmark-undo.webp` — local seeded build, 2026-12-31 (above)
+- [ ] `guide/shots/warn-callout.webp`, `warn-map-chips.webp`, `warn-map-open.webp`, `warn-places.webp`,
+  `warn-region-label.webp`
 - [ ] `guide/shots/menu.webp`, `this-week-top.webp`, `this-week-days.webp`, `this-week-warning.webp`,
-  `this-week-phone.webp` (also on the home page), `quiet-days.webp`, `your-places-row.webp`, `find-open.webp`
-- [ ] `guide/shots/aurora-strip.webp`, `aurora-banner.webp`
+  `this-week-phone.webp` (also on the home page), `quiet-days.webp`, `your-places-row.webp`
+- [x] `guide/shots/find-open.webp`, `aurora-strip.webp`, `aurora-banner.webp` — local seeded build, 2026-12-31 (above)
 
 `further-ahead-*`, `map-tide`, `tide-match`, `warn-where` and `shot-ahead` show no ratings.
 
@@ -84,12 +96,12 @@ Retaken from a local build on 2026-12-29 (seeded fixture, illustrative ratings; 
 These need a production capture:
 
 - [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars; the night in "Other windows" named ("Aurora Tonight"), with its mark and word
-- [ ] `guide/shots/aurora-strip.webp` (`night-sky.html#shot-strip`) — the best place with its mark and word, not "4 stars"
-- [ ] `guide/shots/aurora-banner.webp` (`night-sky.html#shot-banner`) — the best site with its mark and word, not "1 star"
-- [ ] `guide/shots/map-place-panel.webp` — day row and rating in words, no "4★ sky" line, Red Sky and Golden Hour as Strong, Moderate or Weak, the tide as Good or Off
-- [ ] `guide/shots/bookmark-undo.webp` — the same panel changes as `map-place-panel`, with marks on the chips
-- [ ] `guide/shots/find-open.webp` — each result's rating as a mark and word
-- [ ] `guide/shots/this-week-phone.webp` (also on the home page) — the week's best and every card without stars, with the count of places worth it in the region that looks best
+- [x] `guide/shots/aurora-strip.webp` (`night-sky.html#shot-strip`) — the best place with its mark and word, not "4 stars"
+- [x] `guide/shots/aurora-banner.webp` (`night-sky.html#shot-banner`) — the best site with its mark and word, not "1 star"
+- [x] `guide/shots/map-place-panel.webp` — day row and rating in words, no "4★ sky" line, Red Sky and Golden Hour as Strong, Moderate or Weak, the tide as Good or Off
+- [x] `guide/shots/bookmark-undo.webp` — the same panel changes as `map-place-panel`, with marks on the chips
+- [x] `guide/shots/find-open.webp` — each result's rating as a mark and word
+- [x] `guide/shots/this-week-phone.webp` (also on the home page), local capture 2026-12-31 — the week's best and every card without stars, with the count of places worth it in the region that looks best
 - [ ] `field-*.webp` (home page) — genuine historical captures and never replaced by this list; see the notes below
 
 `further-ahead-*`, `map-tide`, `tide-match`, `warn-where` and `shot-ahead` show no ratings.
@@ -248,8 +260,8 @@ keeping the file name and figure id, and rewrite the alt text to match the new p
 The place panel no longer names a cloud or clear sky ("High cloud overhead"), and its tide line no longer ends in a
 height. Retake from production, keeping the file name and figure id, and rewrite the alt text to match:
 
-- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): shows "High cloud overhead" and a tide
-  line ending "-1.9 m"
+- [x] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): showed "High cloud overhead" and a tide
+  line ending "-1.9 m"; replaced by the local capture of 2026-12-31
 
 ## Ask footer and allowance wording (2026-12-26)
 
@@ -265,15 +277,15 @@ The new guide text has no picture yet. After the release, capture from productio
 
 - [ ] a place card whose line reads "4★ until …" and whose panel shows How it's changed with its graph, for
   `guide/reading-the-forecast.html#changes`
-- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): retake so it shows How it's changed, and rewrite
-  the alt text to match
+- [x] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): shows How it's changed (local capture,
+  2026-12-31)
 
 ## Shots that still show the old go button (`getting-there-placement-plan.md`, 2026-12-26)
 
 The button now has a ↗ at the right in place of the navigation arrow, and the line under it gives the arrival, the drive
 and the destination. Retake from production, keeping the file name and figure id, and rewrite the alt text if needed:
 
-- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`)
+- [x] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): local capture, 2026-12-31
 - [x] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): retaken 2026-12-29; its crop holds no button
 - [ ] `field-decide.webp` (home page): a genuine historical capture, so per the rule above never replace it; listed only
   so it is known
@@ -284,15 +296,15 @@ The new guide section has no picture yet. After the release, capture from produc
 
 - [ ] the plan page after its opening time, for `guide/planning.html#choosing`
 - [ ] the strip on This week, for the same section
-- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): retake so it shows the ＋ Plan button beside the
-  directions button, and rewrite the alt text to match
+- [x] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): shows the ＋ Plan button beside the
+  directions button (local capture, 2026-12-31)
 
 ## Shots that still show the score bars (`verdict-words-plan.md` phase 2, 2026-12-28)
 
 The place card now words Red Sky and Golden Hour as Strong, Moderate or Weak, and the tide as Good or Off. Retake from
 production and rewrite the alt text ("Red Sky, Golden Hour and Tide match bars") to match:
 
-- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`)
+- [x] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): local capture, 2026-12-31
 
 ## Shots that still show a level word on the map's warning chips ("Warning: rain", 2026-12-31)
 

@@ -50,11 +50,14 @@ function resolveCwebp() {
   }
   return found;
 }
-const CWEBP_PATH = resolveCwebp();
+// GUIDE_SHOTS_TRIAL=<dir> writes each shot there as a PNG at its final pixel size, leaves landing/ alone, and needs no cwebp.
+const TRIAL = process.env.GUIDE_SHOTS_TRIAL;
+if (TRIAL) fs.mkdirSync(TRIAL, { recursive: true });
+const CWEBP_PATH = TRIAL ? null : resolveCwebp();
 
 const wanted = process.argv.slice(2);
-// These three files are now production captures, so a run with no names must not overwrite them with local ones.
-const PRODUCTION_CAPTURES = new Set(['this-week-phone', 'shot-ahead', 'map-place-panel']);
+// These files are production captures, so a run with no names must not overwrite them with local ones.
+const PRODUCTION_CAPTURES = new Set(['this-week-phone', 'shot-ahead', 'map-phone-home']);
 const browser = await launch();
 const ctx = { browser, openSession, M, LANDING, TMP, save };
 
@@ -66,11 +69,37 @@ async function save(page, name, clip, { file, size, quality = 80, pad = null } =
   await page.screenshot({ path: png, clip, fullPage: !overlay });
   // A pad (CSS px per side) adds guide-crop background around the capture, so annotation pins can sit beside content.
   if (pad) await padPng(png, await page.evaluate(() => window.devicePixelRatio), pad);
+  if (TRIAL) {
+    await trialPng(png, path.join(TRIAL, `${name}.png`), size);
+    console.log(`${name}: trial`);
+    return;
+  }
   const out = path.join(LANDING, file || `guide/shots/${name}.webp`);
   const args = ['-quiet', '-q', String(quality), '-m', '6'];
   if (size) args.push('-resize', String(size[0]), String(size[1]));
   execFileSync(CWEBP_PATH, [...args, png, '-o', out]);
   console.log(`${name}: ${fs.statSync(out).size} bytes`);
+}
+
+/** Writes a PNG at the size the finished picture would have. */
+async function trialPng(from, to, size) {
+  if (!size) return fs.copyFileSync(from, to);
+  const page = await browser.newPage();
+  const b64 = fs.readFileSync(from).toString('base64');
+  const out = await page.evaluate(async ({ data, w, h }) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }, { data: b64, w: size[0], h: size[1] });
+  fs.writeFileSync(to, Buffer.from(out, 'base64'));
+  return page.close();
 }
 
 /** Draws the PNG onto a larger canvas of the figure's own background colour and writes it back. */
