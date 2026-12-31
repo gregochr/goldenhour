@@ -1,7 +1,8 @@
 # Highlights: what a place is known for, and when — build plan
 
 Owner request, 2026-12-31. Status: plan, reviewed (2026-12-31, one adversarial reviewer, twelve
-findings, all folded in), for the owner's approval to build. Every place and line below is invented.
+findings, all folded in), approved by the owner to build, all three
+phases (2026-12-31), with D9, D10 and the season control added that day. Every place and line below is invented.
 
 ## 1. The question
 
@@ -28,6 +29,8 @@ Three things the reader gets, one PR each, in this order:
 | D6 | **A match needs evidence at that place.** It fires only where a hot topic names this place, never by region or by season alone. |
 | D7 | **The calendar never raises a hot topic.** Heather would sit on every day of This week for a month. It belongs in Further ahead, beside the noctilucent season. |
 | D8 | **Only weather PhotoCast already detects can be matched**: mist, frost with mist, snow. Frost on its own, still water, moody skies, overcast and big seas stay as words (§7). |
+| D9 | **Not a location type and not a visitor** (owner debate, 2026-12-31). A visitor's score is averaged into the stars, so a heather score would lift dull evenings for five weeks and a mist score would drag down every clear sunrise. The test for a new visitor: *does it change how good the picture will be on that day, in a way the sky score misses?* A highlight describes the place, a hot topic says what is happening, a visitor gives stars. Mist is the one to reconsider, only if "How was it?" shows misty mornings underrated, and then only to raise a rating. |
+| D10 | **Nothing here sets `mist_prone`.** That flag feeds the rating and the triage exemption as well as the topic, so only the owner turns it on, place by place, and never because of a highlight. |
 
 ## 3. How one is written
 
@@ -79,7 +82,8 @@ and road checks. `LocationService` already bumps `ServedBriefingEpoch` after com
 
 **Operations.** A **Highlights** group in the location form beside *Other places to park*: add, edit, remove, reorder; text with a
 count, two month lists ("All year" clears both), *Suits* and *Season* lists. A line under *Suits* says when a match is possible; the form changes nothing by itself:
-- *Mist*, no tide types, **Mist forms here** off: "Mist is only forecast here if Mist forms here is on."
+- *Mist*, no tide types, **Mist forms here** off: "Valley mist is only forecast here if Mist forms here is on. High places can still match a
+  cloud inversion."
 - *Mist*, with tide types: "Sea mist is forecast on the North Sea coast, for today and tomorrow's sunrise." ⚠️ **Never suggest the flag
   on a coastal place**: `CoastalMistCalculator` skips `mist_prone` places, so turning it on turns sea mist off.
 - *Frost*, **Mist forms here** off: "Frost is only forecast here together with mist."
@@ -107,12 +111,13 @@ none; a test from the raw `/api/locations` answer through `buildLocations` to th
 
 | Highlight suits | Topics that count |
 |---|---|
-| `MIST` | `MIST`, `FROST_MIST`, `SNOW_MIST`, `SEA_MIST` |
+| `MIST` | `MIST`, `FROST_MIST`, `SNOW_MIST`, `SEA_MIST`, `INVERSION` |
 | `FROST` | `FROST_MIST` |
 | `SNOW` | `SNOW_FRESH`, `SNOW_MIST` |
 
-`SNOW_POSSIBLE` and `SNOW_TOPS` do not count: one is not here yet, the other is a hill seen from here. An inversion is not valley
-mist and does not count.
+`SNOW_POSSIBLE` and `SNOW_TOPS` do not count: one is not here yet, the other is a hill seen from here. **An inversion counts as mist**: a crag above a
+valley sees its mist from above, which is what that topic forecasts, while `mist_prone` is for places mist forms *around* (a river, a
+lake shore, a valley floor). The inversion topic names only the day's strongest tier, so a lesser place goes unmarked; that is right.
 
 **Server.** `HotTopic` gains `suited`: for each of its `locationNames` with a highlight that suits its type and is in season on its
 date, the place's name and the `suits` value that matched (`SNOW_MIST` can match either). Ordered by name, never by rating: the
@@ -142,7 +147,8 @@ is listed first in Highlights.
 with and without a selected mark, a family mark, and a topic naming nobody.
 
 **Data to check with it.** A query for the owner, listing places whose highlight can never match, in two groups: no tide types and
-`mist_prone` off (the flag would fix it, and starts valley mist topics there), and tide types but outside sea mist's coast (nothing would).
+`mist_prone` off and not high enough for an inversion (the flag would fix it, but it also feeds the rating, D10), and tide types but
+outside sea mist's coast (nothing would).
 
 ## 6. H3 — by season, in Further ahead
 
@@ -168,6 +174,15 @@ A new `SeasonAlmanacSource`, as `NlcSeasonAlmanacSource`: fixed dates, no networ
   warnings are.
 - **Its own family**, `season`, shown under All, with no fifth filter chip. Without one it is filed under *Night sky*. It needs tile icons
   (`almanacIcons.js`), an action (the default is a dead "See the plan for 10 Aug"), and a line in `screen-spec.md`'s Further ahead text.
+- **Bluebells** are a row like the others, from the shared `bluebellSeasonWindow` bean and the enabled places typed `BLUEBELL`; no highlight is
+  needed. The bluebell hot topic and its scoring are untouched.
+- **The season control** (Operations, ADMIN). The dates are typical, so the owner can say how this year is going: a small table,
+  `season_note` (`season`, `year`, `status` of `OUT_NOW` or `OVER`, `noted_on`; one row per season and year), set and cleared per season.
+  - `OUT_NOW` before the usual start moves the row's start to `noted_on`; on or after it, the dates stand. The row then says "Reported out
+    on 4 August". `OVER` ends the row on `noted_on`, so it leaves the feed the next day.
+  - No status: "Usually at its best from…", as above. Nothing ever claims a flower is out without a report.
+  - It changes this row only. It never moves the bluebell scoring window, a place's own months, or a rating.
+  - Last year's notes are ignored by `year`, so nothing needs clearing. Saving one evicts the feed after commit.
 - **Not watchable**: a five-week span is not a date to plan for.
 - **Ask** reads the whole feed, five events at a time, so season rows would crowd out tides and meteors. Leave them out of
   `AskSnapshotBuilder`'s coming-up list until Ask is given highlights on purpose (§7).
@@ -176,7 +191,8 @@ A new `SeasonAlmanacSource`, as `NlcSeasonAlmanacSource`: fixed dates, no networ
 
 **Tests.** A range before, inside, straddling and after each season, always giving the same dates and id; no places; one, three and five
 places; a disabled place; months that only partly cover; no NEW badge, mark or rarity sentence; the family; Ask's list unchanged; the
-bluebell row reading the shared window; a save showing after commit.
+bluebell row reading the shared window, and scoring unchanged by a season note; a save showing after commit; out early, out in season, over,
+over then cleared, last year's note; PRO and LITE refused the season endpoints.
 
 ## 7. Later, not in this plan
 
@@ -184,7 +200,8 @@ bluebell row reading the shared window; a save showing after commit.
   already names its own places.
 - **Naming a topic's good spots** where its map chip is pressed, ranked on the client from the ratings already shown.
 - **Ask PhotoCast** answering "where's good for heather this month?" from highlights.
-- **Evidence that the heather is actually out**, such as a reader's own report.
+- **Dates that follow the year's weather** (spring flowers track warmth), once there are real dates to check it against, and readers' own
+  reports of a season.
 
 ## 8. Order, checks and data
 
