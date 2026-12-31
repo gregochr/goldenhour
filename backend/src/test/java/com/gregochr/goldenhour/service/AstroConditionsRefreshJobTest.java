@@ -86,7 +86,8 @@ class AstroConditionsRefreshJobTest {
     }
 
     private AuroraForecastRunService selectorAt(Instant instant) {
-        return new AuroraForecastRunService(null, null, null, null, null, new AuroraProperties(), sun,
+        return new AuroraForecastRunService(null, null, null, null, null, new AuroraProperties(),
+                com.gregochr.goldenhour.service.aurora.TestNightWindows.over(sun),
                 mock(AuroraStateCache.class), null, Clock.fixed(instant, ZoneOffset.UTC));
     }
 

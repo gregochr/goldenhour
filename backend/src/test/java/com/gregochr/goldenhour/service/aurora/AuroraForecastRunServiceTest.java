@@ -84,11 +84,20 @@ class AuroraForecastRunServiceTest {
     /** The night in progress at {@link #CLOCK} — dusk was two hours ago. */
     private static final LocalDate TODAY = LocalDate.of(2027, 2, 10);
 
+    /** What is left of the night of the 10th at {@link #CLOCK}. */
+    private static final TriagePeriod TONIGHT_HOURS =
+            TriagePeriod.fromNow(Instant.parse("2027-02-10T22:00:00Z"), Instant.parse("2027-02-11T03:25:00Z"));
+
+    /** What is left of that night at 02:00, the small hours of the 11th. */
+    private static final TriagePeriod SMALL_HOURS =
+            TriagePeriod.fromNow(Instant.parse("2027-02-11T02:00:00Z"), Instant.parse("2027-02-11T03:25:00Z"));
+
     @BeforeEach
     void setUp() {
         properties = new AuroraProperties();
         service = new AuroraForecastRunService(noaaClient, weatherTriage,
-                claudeInterpreter, locationRepository, resultRepository, properties, solarCalculator,
+                claudeInterpreter, locationRepository, resultRepository, properties,
+                TestNightWindows.over(solarCalculator),
                 stateCache, resultWriter, CLOCK);
         // Exactly two lenient stubs, and only because the class mixes pure-function tests with
         // pipeline tests. The civil dusk/dawn pair is consumed only by the code paths that resolve a
@@ -125,7 +134,7 @@ class AuroraForecastRunServiceTest {
      */
     private AuroraForecastRunService serviceAt(String instant) {
         return new AuroraForecastRunService(noaaClient, weatherTriage, claudeInterpreter,
-                locationRepository, resultRepository, properties, solarCalculator, stateCache,
+                locationRepository, resultRepository, properties, TestNightWindows.over(solarCalculator), stateCache,
                 resultWriter, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
     }
 
@@ -339,7 +348,7 @@ class AuroraForecastRunServiceTest {
                 .id(1L).name("Kielder").lat(55.2).lon(-2.5).bortleClass(2).build();
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(anyInt()))
                 .thenReturn(List.of(loc));
-        when(weatherTriage.triage(any())).thenReturn(
+        when(weatherTriage.triage(List.of(loc), SMALL_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(loc), List.of(), Map.of(loc, 20)));
         when(claudeInterpreter.interpret(any(), any(), any(), any(), any(), any()))
                 .thenReturn(List.of(new AuroraForecastScore(loc, 4, AlertLevel.MODERATE, 20,
@@ -353,7 +362,7 @@ class AuroraForecastRunServiceTest {
         // which window got the measured cloud: the real stub returns 20%, buildFutureNightTriage
         // fabricates 50%, so pairing each interpret call's window with its cloud figure says
         // precisely which night was measured and which was assumed.
-        verify(weatherTriage, times(1)).triage(any());
+        verify(weatherTriage, times(1)).triage(List.of(loc), SMALL_HOURS);
 
         ArgumentCaptor<Map<LocationEntity, Integer>> cloudCaptor =
                 ArgumentCaptor.forClass(Map.class);
@@ -396,7 +405,7 @@ class AuroraForecastRunServiceTest {
         // clearing the night would destroy the same rows by a different route.
         verify(resultWriter, never()).replaceNightResults(any(), any(), anyBoolean());
         verify(claudeInterpreter, never()).interpret(any(), any(), any(), any(), any(), any());
-        verify(weatherTriage, never()).triage(any());
+        verify(weatherTriage, never()).triage(any(), any());
     }
 
     @Test
@@ -675,7 +684,7 @@ class AuroraForecastRunServiceTest {
 
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(anyInt()))
                 .thenReturn(List.of(loc));
-        when(weatherTriage.triage(any())).thenReturn(
+        when(weatherTriage.triage(List.of(loc), TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(loc), List.of(), Map.of(loc, 30)));
         when(claudeInterpreter.interpret(any(), any(), any(), any(), any(), any()))
                 .thenReturn(List.of(new AuroraForecastScore(loc, 4, AlertLevel.MODERATE, 30,
@@ -711,7 +720,7 @@ class AuroraForecastRunServiceTest {
 
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(anyInt()))
                 .thenReturn(List.of(viableLoc, triageLoc));
-        when(weatherTriage.triage(any())).thenReturn(
+        when(weatherTriage.triage(List.of(viableLoc, triageLoc), TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(
                         List.of(viableLoc), List.of(triageLoc),
                         Map.of(viableLoc, 20, triageLoc, 95)));
@@ -776,7 +785,7 @@ class AuroraForecastRunServiceTest {
 
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(anyInt()))
                 .thenReturn(List.of(overcastLoc));
-        when(weatherTriage.triage(any())).thenReturn(
+        when(weatherTriage.triage(List.of(overcastLoc), TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(
                         List.of(), List.of(overcastLoc), Map.of(overcastLoc, 90)));
 
@@ -816,7 +825,7 @@ class AuroraForecastRunServiceTest {
 
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(anyInt()))
                 .thenReturn(List.of(overcastLoc));
-        when(weatherTriage.triage(any())).thenReturn(
+        when(weatherTriage.triage(List.of(overcastLoc), TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(
                         List.of(), List.of(), Map.of(), List.of(overcastLoc)));
 
@@ -881,7 +890,7 @@ class AuroraForecastRunServiceTest {
                 .id(1L).name("Test Location").lat(55.0).lon(-1.5).bortleClass(3).build();
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(anyInt()))
                 .thenReturn(List.of(loc));
-        when(weatherTriage.triage(any())).thenReturn(
+        when(weatherTriage.triage(List.of(loc), TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(loc), List.of(), Map.of(loc, 30)));
         when(claudeInterpreter.interpret(any(), any(), any(), any(), any(), any()))
                 .thenReturn(List.of(new AuroraForecastScore(loc, 4, AlertLevel.MODERATE, 30,
@@ -941,7 +950,7 @@ class AuroraForecastRunServiceTest {
         service.runForecast(new AuroraForecastRunRequest(List.of(tomorrow)));
 
         // weatherTriage.triage() should NOT be called for a future date
-        verify(weatherTriage, never()).triage(any());
+        verify(weatherTriage, never()).triage(any(), any());
         verify(claudeInterpreter, times(1)).interpret(any(), any(), any(), any(), any(), any());
     }
 
@@ -993,7 +1002,7 @@ class AuroraForecastRunServiceTest {
                 properties.getBortleThreshold().getStrong())).thenReturn(List.of(loc));
 
         LocalDate tonight = TODAY;
-        when(weatherTriage.triage(List.of(loc))).thenReturn(
+        when(weatherTriage.triage(List.of(loc), TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(loc), List.of(), Map.of(loc, 30)));
         when(claudeInterpreter.interpret(any(), any(), any(), any(), any(), any()))
                 .thenReturn(List.of(new AuroraForecastScore(loc, 4, AlertLevel.STRONG, 30,
@@ -1022,7 +1031,8 @@ class AuroraForecastRunServiceTest {
         realCache.activateSimulation(AlertLevel.STRONG,
                 new AuroraStateCache.SimulatedNoaaData(7.0, 45.0, -12.0, "G3"));
         AuroraForecastRunService simService = new AuroraForecastRunService(noaaClient, weatherTriage,
-                claudeInterpreter, locationRepository, resultRepository, properties, solarCalculator,
+                claudeInterpreter, locationRepository, resultRepository, properties,
+                TestNightWindows.over(solarCalculator),
                 realCache, resultWriter, CLOCK);
 
         LocationEntity viableLoc = LocationEntity.builder()
@@ -1031,7 +1041,7 @@ class AuroraForecastRunServiceTest {
                 .id(2L).name("Overcast Bay").lat(54.0).lon(-2.0).bortleClass(2).build();
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(anyInt()))
                 .thenReturn(List.of(viableLoc, triageLoc));
-        when(weatherTriage.triage(any())).thenReturn(
+        when(weatherTriage.triage(List.of(viableLoc, triageLoc), TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(
                         List.of(viableLoc), List.of(triageLoc),
                         Map.of(viableLoc, 20, triageLoc, 95)));
@@ -1101,7 +1111,8 @@ class AuroraForecastRunServiceTest {
                 new AuroraStateCache.SimulatedNoaaData(7.0, 45.0, -12.0, "G3"));
         machine.evaluate(AlertLevel.QUIET); // the first night-time real-time poll
         AuroraForecastRunService previewing = new AuroraForecastRunService(noaaClient, weatherTriage,
-                claudeInterpreter, locationRepository, resultRepository, properties, solarCalculator,
+                claudeInterpreter, locationRepository, resultRepository, properties,
+                TestNightWindows.over(solarCalculator),
                 machine, resultWriter, CLOCK);
         // A real Kp 4.3 block tonight (dusk 20:35, dawn 03:25), and nothing on the two nights after.
         when(noaaClient.fetchKpForecast()).thenReturn(List.of(new KpForecast(

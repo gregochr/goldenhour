@@ -1,6 +1,6 @@
 # Aurora: judge cloud over tonight's dark hours
 
-Status: **Phase 1 approved by the owner, 2026-12-31. Phase 2 (the paid refresh) is deferred, not approved.** One PR each.
+Status: **Phase 1 built (2026-12-31); approved by the owner the same day. Phase 2 (the paid refresh) is deferred, not approved.** One PR each.
 Reviewed once against the code (2026-12-31); this is the corrected version.
 
 ## The defect

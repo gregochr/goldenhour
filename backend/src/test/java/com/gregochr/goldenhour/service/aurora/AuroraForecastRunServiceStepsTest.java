@@ -71,6 +71,10 @@ class AuroraForecastRunServiceStepsTest {
     private static final TonightWindow WINDOW_10 = new TonightWindow(
             ZonedDateTime.of(2027, 2, 10, 20, 35, 0, 0, UTC), ZonedDateTime.of(2027, 2, 11, 3, 25, 0, 0, UTC));
 
+    /** What is left of the night of the 10th at {@link #CLOCK}. */
+    private static final TriagePeriod TONIGHT_HOURS =
+            TriagePeriod.fromNow(Instant.parse("2027-02-10T22:00:00Z"), Instant.parse("2027-02-11T03:25:00Z"));
+
     @Mock private NoaaSwpcClient noaaClient;
     @Mock private WeatherTriageService weatherTriage;
     @Mock private ClaudeAuroraInterpreter claudeInterpreter;
@@ -85,7 +89,7 @@ class AuroraForecastRunServiceStepsTest {
     @BeforeEach
     void setUp() {
         service = new AuroraForecastRunService(noaaClient, weatherTriage, claudeInterpreter,
-                locationRepository, resultRepository, new AuroraProperties(), solarCalculator,
+                locationRepository, resultRepository, new AuroraProperties(), TestNightWindows.over(solarCalculator),
                 stateCache, resultWriter, CLOCK);
     }
 
@@ -218,7 +222,7 @@ class AuroraForecastRunServiceStepsTest {
         List<LocationEntity> candidates = List.of(good, bad);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
         Map<LocationEntity, Integer> cloud = Map.of(good, 10, bad, 95);
-        when(weatherTriage.triage(candidates)).thenReturn(
+        when(weatherTriage.triage(candidates, TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(good), List.of(bad), cloud, List.of()));
         when(claudeInterpreter.interpret(AlertLevel.MODERATE, List.of(good), cloud, spaceWeather,
                 TriggerType.FORECAST_LOOKAHEAD, WINDOW_10)).thenReturn(List.of(
@@ -233,7 +237,7 @@ class AuroraForecastRunServiceStepsTest {
 
         InOrder order = inOrder(locationRepository, weatherTriage, claudeInterpreter, resultWriter);
         order.verify(locationRepository).findByBortleClassLessThanEqualAndEnabledTrue(4);
-        order.verify(weatherTriage).triage(candidates);
+        order.verify(weatherTriage).triage(candidates, TONIGHT_HOURS);
         order.verify(claudeInterpreter).interpret(AlertLevel.MODERATE, List.of(good), cloud, spaceWeather,
                 TriggerType.FORECAST_LOOKAHEAD, WINDOW_10);
         @SuppressWarnings("unchecked")
@@ -283,7 +287,7 @@ class AuroraForecastRunServiceStepsTest {
         LocationEntity b = place("B");
         List<LocationEntity> candidates = List.of(a, b);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(
+        when(weatherTriage.triage(candidates, TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(), List.of(), Map.of(), candidates));
 
         AuroraForecastRunResponse response = service.runForecast(request(FEB_10));
@@ -305,7 +309,7 @@ class AuroraForecastRunServiceStepsTest {
         LocationEntity bad = place("Bad");
         List<LocationEntity> candidates = List.of(bad);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(
+        when(weatherTriage.triage(candidates, TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(), List.of(bad), Map.of()));
 
         AuroraForecastRunResponse response = service.runForecast(request(FEB_10));
@@ -332,7 +336,7 @@ class AuroraForecastRunServiceStepsTest {
         LocationEntity bad = place("Bad");
         List<LocationEntity> candidates = List.of(loc, bad);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(
+        when(weatherTriage.triage(candidates, TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(loc), List.of(bad), Map.of(loc, 20, bad, 99)));
         // The synthetic reading is built inside the run, so it cannot be named here: pin its shape.
         when(claudeInterpreter.interpret(eq(AlertLevel.MODERATE), eq(List.of(loc)), eq(Map.of(loc, 20, bad, 99)),
@@ -367,7 +371,7 @@ class AuroraForecastRunServiceStepsTest {
         LocationEntity loc = place("Loc");
         List<LocationEntity> candidates = List.of(loc);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(
+        when(weatherTriage.triage(candidates, TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(candidates, List.of(), Map.of(loc, 30)));
         when(claudeInterpreter.interpret(AlertLevel.MODERATE, candidates, Map.of(loc, 30), spaceWeather,
                 TriggerType.FORECAST_LOOKAHEAD, WINDOW_10)).thenReturn(List.of(
@@ -413,7 +417,7 @@ class AuroraForecastRunServiceStepsTest {
         List<LocationEntity> candidates = List.of(good, bad);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
         Map<LocationEntity, Integer> cloud = Map.of(good, 10, bad, 95);
-        when(weatherTriage.triage(candidates)).thenReturn(
+        when(weatherTriage.triage(candidates, TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(good), List.of(bad), cloud, List.of()));
         when(claudeInterpreter.interpret(AlertLevel.MODERATE, List.of(good), cloud, spaceWeather,
                 TriggerType.FORECAST_LOOKAHEAD, WINDOW_10)).thenReturn(List.of(
@@ -453,7 +457,7 @@ class AuroraForecastRunServiceStepsTest {
         LocationEntity loc = place("Loc");
         List<LocationEntity> candidates = List.of(loc);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(
+        when(weatherTriage.triage(candidates, TONIGHT_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(candidates, List.of(), Map.of(loc, 30)));
         when(claudeInterpreter.interpret(AlertLevel.MODERATE, candidates, Map.of(loc, 30), spaceWeather,
                 TriggerType.FORECAST_LOOKAHEAD, WINDOW_10)).thenReturn(List.of(

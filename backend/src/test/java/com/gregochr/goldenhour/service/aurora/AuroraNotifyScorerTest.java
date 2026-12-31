@@ -52,6 +52,14 @@ class AuroraNotifyScorerTest {
     private static final TonightWindow TONIGHT = new TonightWindow(
             ZonedDateTime.of(2027, 1, 14, 17, 30, 0, 0, UTC),
             ZonedDateTime.of(2027, 1, 15, 7, 0, 0, 0, UTC));
+    private static final Instant NOW = Instant.parse("2027-01-14T22:00:00Z");
+    private static final AuroraNotifyScorer.PollNight NIGHT = new AuroraNotifyScorer.PollNight(TONIGHT, NOW);
+    /** A real-time alert at 22:00: the running hour and the next six, so up to 05:00. */
+    private static final TriagePeriod REALTIME_HOURS =
+            TriagePeriod.fromNow(NOW, Instant.parse("2027-01-15T05:00:00Z"));
+    /** A forecast alert at 22:00: the rest of the night, to dawn. */
+    private static final TriagePeriod FORECAST_HOURS =
+            TriagePeriod.fromNow(NOW, Instant.parse("2027-01-15T07:00:00Z"));
     private static final String OVERCAST_SUMMARY =
             "Completely overcast: aurora obscured by cloud";
 
@@ -91,9 +99,12 @@ class AuroraNotifyScorerTest {
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(5)).thenReturn(List.of());
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(List.of());
 
-        scorer.scoreAndCache(AlertLevel.STRONG, spaceWeather, TriggerType.REALTIME, null, 7.0);
-        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null, 5.0);
-        scorer.scoreAndCache(AlertLevel.MINOR, spaceWeather, TriggerType.REALTIME, null, 4.0);
+        scorer.scoreAndCache(AlertLevel.STRONG, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 7.0);
+        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 5.0);
+        scorer.scoreAndCache(AlertLevel.MINOR, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 4.0);
 
         verify(locationRepository).findByBortleClassLessThanEqualAndEnabledTrue(5);
         verify(locationRepository, times(2))
@@ -106,7 +117,8 @@ class AuroraNotifyScorerTest {
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(List.of());
 
         scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.FORECAST_LOOKAHEAD,
-                TONIGHT, 5.33);
+                TONIGHT,
+                NIGHT, 5.33);
 
         InOrder order = inOrder(stateCache, locationRepository);
         order.verify(stateCache).updateTrigger(TriggerType.FORECAST_LOOKAHEAD, 5.33);
@@ -122,10 +134,11 @@ class AuroraNotifyScorerTest {
     void scoreAndCache_triageEmpty_cachesEmptyScoresWithoutClaude() {
         List<LocationEntity> candidates = List.of(kielder);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(
+        when(weatherTriage.triage(candidates, REALTIME_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(), List.of(), Map.of(), List.of()));
 
-        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null, 5.0);
+        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 5.0);
 
         InOrder order = inOrder(stateCache);
         order.verify(stateCache).updateTrigger(TriggerType.REALTIME, 5.0);
@@ -139,10 +152,11 @@ class AuroraNotifyScorerTest {
     void scoreAndCache_rejected_getOneStarWithTheirCloudFigure() {
         List<LocationEntity> candidates = List.of(kielder, bamburgh);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(5)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(candidates, REALTIME_HOURS)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(), List.of(kielder, bamburgh), Map.of(kielder, 93, bamburgh, 88), List.of()));
 
-        scorer.scoreAndCache(AlertLevel.STRONG, spaceWeather, TriggerType.REALTIME, null, 7.67);
+        scorer.scoreAndCache(AlertLevel.STRONG, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 7.67);
 
         String detail = "✗ Cloud cover: Overcast every hour of the aurora window\n"
                 + "– Geomagnetic activity: Strong storm — aurora likely across the UK";
@@ -158,10 +172,11 @@ class AuroraNotifyScorerTest {
     void scoreAndCache_rejectedWithoutCloudFigure_defaultsToOneHundred() {
         List<LocationEntity> candidates = List.of(kielder);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(candidates, REALTIME_HOURS)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(), List.of(kielder), Map.of(), List.of()));
 
-        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null, 5.0);
+        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 5.0);
 
         verify(stateCache).updateScores(List.of(new AuroraForecastScore(kielder, 1,
                 AlertLevel.MODERATE, 100, OVERCAST_SUMMARY,
@@ -174,10 +189,11 @@ class AuroraNotifyScorerTest {
     void scoreAndCache_unsampledOnly_scoresNothing() {
         List<LocationEntity> candidates = List.of(kielder, whitby);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(candidates, REALTIME_HOURS)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(), List.of(), Map.of(), List.of(kielder, whitby)));
 
-        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null, 5.0);
+        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 5.0);
 
         verify(stateCache).updateLocationCounts(2, 0);
         verify(stateCache).updateScores(List.of());
@@ -190,7 +206,7 @@ class AuroraNotifyScorerTest {
         List<LocationEntity> candidates = List.of(kielder, bamburgh);
         Map<LocationEntity, Integer> cloud = Map.of(kielder, 12, bamburgh, 97);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(candidates, FORECAST_HOURS)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(kielder), List.of(bamburgh), cloud, List.of()));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
@@ -201,7 +217,8 @@ class AuroraNotifyScorerTest {
                 .thenReturn(new EvaluationResult.Scored(List.of(claude)));
 
         scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.FORECAST_LOOKAHEAD,
-                TONIGHT, 5.33);
+                TONIGHT,
+                NIGHT, 5.33);
 
         InOrder order = inOrder(stateCache, modelSelectionService, evaluationService);
         order.verify(stateCache).updateLocationCounts(2, 1);
@@ -224,7 +241,7 @@ class AuroraNotifyScorerTest {
         List<LocationEntity> candidates = List.of(kielder);
         Map<LocationEntity, Integer> cloud = Map.of(kielder, 5);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(5)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(candidates, REALTIME_HOURS)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(kielder), List.of(), cloud, List.of()));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.SONNET);
@@ -233,7 +250,8 @@ class AuroraNotifyScorerTest {
                 spaceWeather, TriggerType.REALTIME, null), BatchTriggerSource.SCHEDULED))
                 .thenReturn(new EvaluationResult.Scored(List.of()));
 
-        scorer.scoreAndCache(AlertLevel.STRONG, spaceWeather, TriggerType.REALTIME, null, 7.0);
+        scorer.scoreAndCache(AlertLevel.STRONG, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 7.0);
 
         verify(stateCache).updateTrigger(TriggerType.REALTIME, 7.0);
         verify(stateCache).updateScores(List.of());
@@ -245,7 +263,7 @@ class AuroraNotifyScorerTest {
         List<LocationEntity> candidates = List.of(kielder, bamburgh);
         Map<LocationEntity, Integer> cloud = Map.of(kielder, 10, bamburgh, 95);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(candidates, REALTIME_HOURS)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(kielder), List.of(bamburgh), cloud, List.of()));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
@@ -253,7 +271,8 @@ class AuroraNotifyScorerTest {
                 List.of(kielder), cloud, TriggerType.REALTIME), BatchTriggerSource.SCHEDULED))
                 .thenReturn(new EvaluationResult.Errored("RATE_LIMIT", "slow down"));
 
-        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null, 5.0);
+        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 5.0);
 
         verify(stateCache).updateScores(List.of(new AuroraForecastScore(bamburgh, 1,
                 AlertLevel.MODERATE, 95, OVERCAST_SUMMARY,
@@ -267,7 +286,7 @@ class AuroraNotifyScorerTest {
         List<LocationEntity> candidates = List.of(kielder);
         Map<LocationEntity, Integer> cloud = Map.of(kielder, 10);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(candidates, REALTIME_HOURS)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(kielder), List.of(), cloud, List.of()));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
@@ -275,7 +294,8 @@ class AuroraNotifyScorerTest {
                 List.of(kielder), cloud, TriggerType.REALTIME), BatchTriggerSource.SCHEDULED))
                 .thenReturn(new EvaluationResult.Scored("not a list"));
 
-        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null, 5.0);
+        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 5.0);
 
         verify(stateCache).updateScores(List.of());
     }
@@ -286,7 +306,7 @@ class AuroraNotifyScorerTest {
         List<LocationEntity> candidates = List.of(kielder);
         Map<LocationEntity, Integer> cloud = Map.of(kielder, 10);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(candidates, REALTIME_HOURS)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(kielder), List.of(), cloud, List.of()));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
@@ -294,7 +314,8 @@ class AuroraNotifyScorerTest {
                 List.of(kielder), cloud, TriggerType.REALTIME), BatchTriggerSource.SCHEDULED))
                 .thenReturn(null);
 
-        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null, 5.0);
+        scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 5.0);
 
         verify(stateCache).updateScores(List.of());
     }
@@ -305,7 +326,7 @@ class AuroraNotifyScorerTest {
         List<LocationEntity> candidates = List.of(kielder);
         Map<LocationEntity, Integer> cloud = Map.of(kielder, 10);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(candidates, REALTIME_HOURS)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(kielder), List.of(), cloud, List.of()));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
@@ -314,7 +335,8 @@ class AuroraNotifyScorerTest {
                 .thenThrow(new IllegalStateException("claude down"));
 
         assertThatThrownBy(() -> scorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather,
-                TriggerType.REALTIME, null, 5.0))
+                TriggerType.REALTIME, null,
+                NIGHT, 5.0))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("claude down");
 
@@ -333,7 +355,7 @@ class AuroraNotifyScorerTest {
         List<LocationEntity> candidates = List.of(kielder);
         Map<LocationEntity, Integer> cloud = Map.of(kielder, 10);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
-        when(weatherTriage.triage(candidates)).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(candidates, REALTIME_HOURS)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(kielder), List.of(), cloud, List.of()));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
@@ -342,7 +364,8 @@ class AuroraNotifyScorerTest {
                 spaceWeather, TriggerType.REALTIME, null), BatchTriggerSource.SCHEDULED))
                 .thenReturn(new EvaluationResult.Scored(List.of()));
 
-        summerScorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null, 5.0);
+        summerScorer.scoreAndCache(AlertLevel.MODERATE, spaceWeather, TriggerType.REALTIME, null,
+                NIGHT, 5.0);
 
         ArgumentCaptor<EvaluationTask.Aurora> captor =
                 ArgumentCaptor.forClass(EvaluationTask.Aurora.class);

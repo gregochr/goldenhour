@@ -4,6 +4,8 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.ThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
+import com.gregochr.goldenhour.service.aurora.TriagePeriod;
+import com.gregochr.goldenhour.service.aurora.AuroraNightWindows;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
@@ -121,6 +123,12 @@ class ScheduledBatchSubmissionBehaviourTest {
     private BatchCachePrimer primer;
     @Mock
     private PipelineRunRepository pipelineRunRepository;
+    @Mock
+    private AuroraNightWindows nightWindows;
+
+    /** The hours the night windows answer for the fixed clock. */
+    private static final TriagePeriod DARK_HOURS = TriagePeriod.fromDusk(
+            Instant.parse("2026-04-14T20:40:00Z"), Instant.parse("2026-04-15T03:30:00Z"));
 
     private ScheduledBatchEvaluationService service;
     private Logger serviceLogger;
@@ -144,7 +152,8 @@ class ScheduledBatchSubmissionBehaviourTest {
         return new ScheduledBatchEvaluationService(modelSelectionService, noaaSwpcClient,
                 weatherTriageService, auroraOrchestrator, locationRepository, auroraProperties,
                 dynamicSchedulerService, evaluationService, collector, dispositionService,
-                jobRunService, clock, primer, pipelineRunRepository);
+                jobRunService, clock, primer, pipelineRunRepository,
+                nightWindows);
     }
 
     // ── fixtures ─────────────────────────────────────────────────────────────
@@ -965,11 +974,12 @@ class ScheduledBatchSubmissionBehaviourTest {
             return;
         }
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(places);
+        when(nightWindows.restOfNight(CLOCK.instant())).thenReturn(DARK_HOURS);
         if (at == AuroraCall.TRIAGE) {
-            when(weatherTriageService.triage(places)).thenThrow(failure);
+            when(weatherTriageService.triage(places, DARK_HOURS)).thenThrow(failure);
             return;
         }
-        when(weatherTriageService.triage(places)).thenReturn(
+        when(weatherTriageService.triage(places, DARK_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(places, List.of(), Map.of(place, 30)));
         if (at == AuroraCall.MODEL) {
             when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION)).thenThrow(failure);

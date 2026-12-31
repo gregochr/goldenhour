@@ -1,9 +1,12 @@
 package com.gregochr.goldenhour.service.evaluation;
 
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.doThrow;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.gregochr.goldenhour.service.aurora.TriagePeriod;
+import com.gregochr.goldenhour.service.aurora.AuroraNightWindows;
 import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
@@ -34,6 +37,9 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.ZoneOffset;
+import java.time.Instant;
+import java.time.Clock;
 import java.time.LocalDate;
 import org.slf4j.LoggerFactory;
 
@@ -74,6 +80,14 @@ class AuroraResultHandlerTest {
     @Mock
     private JobRunService jobRunService;
 
+    @Mock
+    private AuroraNightWindows nightWindows;
+
+    /** 23:00 on 16 April 2026, inside the night that ends at 03:30. */
+    private static final Instant NOW = Instant.parse("2026-04-16T23:00:00Z");
+    private static final TriagePeriod REST_OF_NIGHT =
+            TriagePeriod.fromNow(NOW, Instant.parse("2026-04-17T03:30:00Z"));
+
     private AuroraProperties auroraProperties;
     private AuroraResultHandler handler;
 
@@ -84,7 +98,8 @@ class AuroraResultHandlerTest {
         handler = new AuroraResultHandler(
                 claudeAuroraInterpreter, auroraStateCache,
                 weatherTriageService, locationRepository,
-                auroraProperties, jobRunService);
+                auroraProperties, jobRunService, nightWindows, Clock.fixed(NOW, ZoneOffset.UTC));
+        lenient().when(nightWindows.restOfNight(NOW)).thenReturn(REST_OF_NIGHT);
     }
 
     @Test
@@ -160,7 +175,8 @@ class AuroraResultHandlerTest {
                 EvaluationModel.HAIKU);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(loc(1L, "X")));
-        when(weatherTriageService.triage(any())).thenThrow(new RuntimeException("WX outage"));
+        when(weatherTriageService.triage(List.of(loc(1L, "X")),
+                REST_OF_NIGHT)).thenThrow(new RuntimeException("WX outage"));
 
         AuroraBatchOutcome result = handler.processBatchResponse(
                 AlertLevel.MODERATE, outcome,
@@ -181,9 +197,10 @@ class AuroraResultHandlerTest {
         LocationEntity rejected = loc(1L, "X");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(rejected));
-        when(weatherTriageService.triage(any())).thenReturn(
-                new WeatherTriageService.TriageResult(List.of(), List.of(rejected),
-                        Map.of(rejected, 100)));
+        when(weatherTriageService.triage(List.of(rejected),
+                REST_OF_NIGHT)).thenReturn(
+                    new WeatherTriageService.TriageResult(List.of(), List.of(rejected),
+                            Map.of(rejected, 100)));
 
         AuroraBatchOutcome result = handler.processBatchResponse(
                 AlertLevel.MODERATE, outcome,
@@ -206,9 +223,10 @@ class AuroraResultHandlerTest {
         LocationEntity overcast = loc(2L, "Y");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(viable, overcast));
-        when(weatherTriageService.triage(any())).thenReturn(
-                new WeatherTriageService.TriageResult(List.of(viable), List.of(overcast),
-                        Map.of(viable, 30, overcast, 95)));
+        when(weatherTriageService.triage(List.of(viable, overcast),
+                REST_OF_NIGHT)).thenReturn(
+                    new WeatherTriageService.TriageResult(List.of(viable), List.of(overcast),
+                            Map.of(viable, 30, overcast, 95)));
         when(claudeAuroraInterpreter.parseBatchResponse(
                 any(), eq(AlertLevel.MODERATE), eq(List.of(viable)),
                 eq(Map.of(viable, 30, overcast, 95))))
@@ -238,9 +256,10 @@ class AuroraResultHandlerTest {
         LocationEntity viable = loc(1L, "X");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(viable));
-        when(weatherTriageService.triage(any())).thenReturn(
-                new WeatherTriageService.TriageResult(List.of(viable), List.of(),
-                        Map.of(viable, 30)));
+        when(weatherTriageService.triage(List.of(viable),
+                REST_OF_NIGHT)).thenReturn(
+                    new WeatherTriageService.TriageResult(List.of(viable), List.of(),
+                            Map.of(viable, 30)));
         when(claudeAuroraInterpreter.parseBatchResponse(any(), any(), any(), any()))
                 .thenThrow(new RuntimeException("bad json"));
 
@@ -493,7 +512,7 @@ class AuroraResultHandlerTest {
         LocationEntity viable = loc(1L, "X");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(viable));
-        when(weatherTriageService.triage(List.of(viable))).thenReturn(
+        when(weatherTriageService.triage(List.of(viable), REST_OF_NIGHT)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(viable), List.of(), Map.of(viable, 30)));
         AuroraForecastScore score = new AuroraForecastScore(viable, 2, AlertLevel.QUIET, 30, "ok", "");
         when(claudeAuroraInterpreter.parseBatchResponse(
@@ -657,7 +676,7 @@ class AuroraResultHandlerTest {
         LocationEntity unknown = loc(3L, "Z");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(5))
                 .thenReturn(List.of(viable, known, unknown));
-        when(weatherTriageService.triage(List.of(viable, known, unknown))).thenReturn(
+        when(weatherTriageService.triage(List.of(viable, known, unknown), REST_OF_NIGHT)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(viable), List.of(known, unknown),
                         Map.of(viable, 30, known, 88)));
         AuroraForecastScore scored = new AuroraForecastScore(viable, 4, AlertLevel.STRONG, 30, "good", "");
@@ -683,7 +702,7 @@ class AuroraResultHandlerTest {
         LocationEntity viable = loc(1L, "X");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
                 .thenReturn(List.of(viable));
-        when(weatherTriageService.triage(List.of(viable))).thenReturn(
+        when(weatherTriageService.triage(List.of(viable), REST_OF_NIGHT)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(viable), List.of(), Map.of(viable, 30)));
         when(claudeAuroraInterpreter.parseBatchResponse("[]", AlertLevel.MODERATE, List.of(viable),
                 Map.of(viable, 30)))

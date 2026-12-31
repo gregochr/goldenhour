@@ -4,6 +4,8 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.gregochr.goldenhour.service.aurora.TriagePeriod;
+import com.gregochr.goldenhour.service.aurora.AuroraNightWindows;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
@@ -41,6 +43,7 @@ import org.mockito.stubbing.OngoingStubbing;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
+import java.time.Instant;
 import java.lang.reflect.Field;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -131,6 +134,12 @@ class ScheduledBatchEvaluationServiceTest {
     private BatchCachePrimer batchCachePrimer;
     @Mock
     private PipelineRunRepository pipelineRunRepository;
+    @Mock
+    private AuroraNightWindows nightWindows;
+
+    /** The hours the night windows answer for the fixed clock. */
+    private static final TriagePeriod DARK_HOURS = TriagePeriod.fromDusk(
+            Instant.parse("2026-04-14T20:40:00Z"), Instant.parse("2026-04-15T03:30:00Z"));
 
     /** Fixed so the batch-breakdown log line never depends on wall-clock time. */
     private static final Clock CLOCK = Clock.fixed(
@@ -150,7 +159,8 @@ class ScheduledBatchEvaluationServiceTest {
                 weatherTriageService, auroraOrchestrator,
                 locationRepository, auroraProperties, dynamicSchedulerService,
                 evaluationService, forecastTaskCollector, dispositionService,
-                jobRunService, CLOCK, batchCachePrimer, pipelineRunRepository);
+                jobRunService, CLOCK, batchCachePrimer, pipelineRunRepository,
+                nightWindows);
 
         serviceLogger = (Logger) LoggerFactory.getLogger(ScheduledBatchEvaluationService.class);
         logAppender = new ListAppender<>();
@@ -1765,7 +1775,8 @@ class ScheduledBatchEvaluationServiceTest {
         WeatherTriageService.TriageResult triage =
                 new WeatherTriageService.TriageResult(
                         List.of(loc), List.of(), Map.of(loc, 30));
-        when(weatherTriageService.triage(any())).thenReturn(triage);
+        when(nightWindows.restOfNight(CLOCK.instant())).thenReturn(DARK_HOURS);
+        when(weatherTriageService.triage(List.of(loc), DARK_HOURS)).thenReturn(triage);
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
         // Aurora batch uses the cycle-unaware 2-arg overload (aurora is parallel
@@ -1808,7 +1819,8 @@ class ScheduledBatchEvaluationServiceTest {
         WeatherTriageService.TriageResult triage =
                 new WeatherTriageService.TriageResult(
                         List.of(), List.of(loc), Map.of(loc, 100));
-        when(weatherTriageService.triage(any())).thenReturn(triage);
+        when(nightWindows.restOfNight(CLOCK.instant())).thenReturn(DARK_HOURS);
+        when(weatherTriageService.triage(List.of(loc), DARK_HOURS)).thenReturn(triage);
 
         SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(service::submitAuroraBatch);
 
@@ -2410,7 +2422,8 @@ class ScheduledBatchEvaluationServiceTest {
         when(auroraProperties.getBortleThreshold()).thenReturn(new AuroraProperties.BortleThreshold());
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(bortleThreshold))
                 .thenReturn(List.of(loc));
-        when(weatherTriageService.triage(List.of(loc))).thenReturn(
+        when(nightWindows.restOfNight(CLOCK.instant())).thenReturn(DARK_HOURS);
+        when(weatherTriageService.triage(List.of(loc), DARK_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(loc), List.of(), Map.of(loc, 30)));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
@@ -2501,7 +2514,8 @@ class ScheduledBatchEvaluationServiceTest {
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(List.of(loc));
         WeatherTriageService.TriageResult triage =
                 new WeatherTriageService.TriageResult(List.of(loc), List.of(), Map.of(loc, 30));
-        when(weatherTriageService.triage(List.of(loc))).thenReturn(triage);
+        when(nightWindows.restOfNight(CLOCK.instant())).thenReturn(DARK_HOURS);
+        when(weatherTriageService.triage(List.of(loc), DARK_HOURS)).thenReturn(triage);
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION)).thenReturn(EvaluationModel.HAIKU);
         when(evaluationService.submit(argThat((List<? extends EvaluationTask> tasks) -> tasks.size() == 1
                 && tasks.get(0) instanceof EvaluationTask.Aurora aurora
