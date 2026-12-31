@@ -12,6 +12,7 @@ import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
+import com.gregochr.goldenhour.repository.SlotAtmosphereRepository;
 import com.gregochr.goldenhour.service.BriefingEvaluationService;
 import com.gregochr.goldenhour.service.ForecastDataAugmentor;
 import com.gregochr.goldenhour.service.ForecastService;
@@ -86,7 +87,8 @@ class ForecastResultHandlerInversionPersistenceTest {
                 mock(JobRunService.class), mapper, new RatingCombiner(List.of(new SkyVisitor())),
                 mock(ForecastDataAugmentor.class), mock(ForecastScoreWriter.class),
                 new SunsetEvaluationParser(), repository,
-                mock(SupersedingDispositionService.class), CLOCK, appBuild);
+                mock(SupersedingDispositionService.class), CLOCK, appBuild,
+                new WeakScoresCap(new WeakScoresCapProperties(), mock(SlotAtmosphereRepository.class)));
     }
 
     @Test
