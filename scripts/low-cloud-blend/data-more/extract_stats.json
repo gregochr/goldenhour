@@ -1,0 +1,50 @@
+{
+ "off_grid_points": {},
+ "runs_indexed": {
+  "aifs": 348,
+  "aigfs": 348,
+  "arpege": 346,
+  "dmi": 696,
+  "ecmwf": 348,
+  "ecmwf9": 348,
+  "icon": 662,
+  "ukmo": 695
+ },
+ "uk": {
+  "models": {
+   "aifs": {
+    "afternoon found": 4565,
+    "afternoon needed": 4565,
+    "evening found": 9130,
+    "evening needed": 9130,
+    "overnight found": 9130,
+    "overnight needed": 9130
+   },
+   "aigfs": {
+    "afternoon found": 4565,
+    "afternoon needed": 4565,
+    "evening found": 9130,
+    "evening needed": 9130,
+    "overnight found": 9130,
+    "overnight needed": 9130
+   },
+   "dmi": {
+    "afternoon found": 4565,
+    "afternoon needed": 4565,
+    "evening found": 9130,
+    "evening needed": 9130,
+    "overnight found": 9130,
+    "overnight needed": 9130
+   },
+   "ecmwf9": {
+    "afternoon found": 4565,
+    "afternoon needed": 4565,
+    "evening found": 9130,
+    "evening needed": 9130,
+    "overnight found": 9130,
+    "overnight needed": 9130
+   }
+  },
+  "rows": 22825
+ }
+}
