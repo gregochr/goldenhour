@@ -2038,6 +2038,8 @@
    The day rows are `auto`; the last, flexible row takes what a night stack needs beyond them, so a night never moves a
    day lane, and the grid is as tall as its tallest column. */
 .wf-hstrip.wf-hstrip-rows .wf-lanegrid {
+  /* A "+N more" button's height here, and what a night under one stands clear of. */
+  --more-h: 44px;
   display: grid;
   grid-template-columns: repeat(var(--dc, 4), minmax(0, 1fr));
   grid-template-rows: repeat(var(--lrows, 1), auto) minmax(auto, 1fr);
@@ -2063,7 +2065,17 @@
   grid-row: var(--lr);
   margin-top: 7px;
 }
-/* A night: its own grid of its columns, from the row after their day content to the end of the grid. */
+/* A fixed height (its label never wraps, `.wf-btn`), so that a night can reserve exactly it. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanemore-btn {
+  height: var(--more-h);
+  min-height: var(--more-h);
+}
+/* A day's button runs to the end of the grid, so it grows no row another column's lanes sit on. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid > .wf-lanemore-btn[data-to-end] {
+  grid-row: var(--lr) / -1;
+  align-self: start;
+}
+/* A night: its own grid of its columns, from where their day content ends to the end of the grid. */
 .wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack {
   display: grid;
   grid-template-columns: repeat(var(--sc), minmax(0, 1fr));
@@ -2074,6 +2086,10 @@
   grid-row: var(--lr) / -1;
   min-width: 0;
   margin-top: 7px;
+}
+/* Under such a button the night starts on the button's row, and clears its gap, its height and the block gap. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack[data-under-more] {
+  margin-top: calc(7px + var(--more-h) + 7px);
 }
 /* With no day content over it, a night starts on row 1 with nothing to stand clear of. */
 .wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack[data-top] {

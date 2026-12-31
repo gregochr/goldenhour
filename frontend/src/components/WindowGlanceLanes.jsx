@@ -20,7 +20,9 @@ const NO_WARNINGS = [];
 const NONE_OPEN = new Set();
 
 /** A day block's "+N more" button, or "Show fewer" once open; the hidden tail says which day it is about. */
-function MoreButton({ item, block, today, listId, style, onToggle }) {
+function MoreButton({
+  item, block, today, listId, style, toEnd = false, onToggle,
+}) {
   return (
     <button
       type="button"
@@ -29,6 +31,7 @@ function MoreButton({ item, block, today, listId, style, onToggle }) {
       data-testid="wf-lane-more"
       data-date={item.date}
       data-block={block}
+      data-to-end={toEnd ? 'true' : undefined}
       aria-expanded={item.open}
       aria-controls={listId}
       onClick={() => onToggle?.(blockKey(item.date, block))}
@@ -51,6 +54,8 @@ MoreButton.propTypes = {
   today: PropTypes.string,
   listId: PropTypes.string.isRequired,
   style: PropTypes.object,
+  /** The desktop button runs from its row to the end of the grid, so it grows no row. */
+  toEnd: PropTypes.bool,
   onToggle: PropTypes.func,
 };
 
@@ -154,7 +159,8 @@ function NightStack({ stack, listId, today, rowProps }) {
       role="none"
       className="wf-nightstack"
       data-testid="wf-night-stack"
-      data-top={stack.row === 1 ? 'true' : undefined}
+      data-top={stack.row === 1 && !stack.underMore ? 'true' : undefined}
+      data-under-more={stack.underMore ? 'true' : undefined}
       style={{ '--ls': stack.start, '--sc': stack.span, '--lr': stack.row }}
     >
       {stack.labels.map((label) => (
@@ -181,6 +187,7 @@ NightStack.propTypes = {
     start: PropTypes.number.isRequired,
     span: PropTypes.number.isRequired,
     row: PropTypes.number.isRequired,
+    underMore: PropTypes.bool.isRequired,
     labels: PropTypes.array.isRequired,
     lanes: PropTypes.array.isRequired,
     more: PropTypes.array.isRequired,
@@ -213,6 +220,7 @@ function DayItems({ day, listId, today, rowProps }) {
           today={today}
           listId={listId}
           style={{ '--ls': item.col, '--lr': item.row }}
+          toEnd={item.toEnd}
           onToggle={rowProps.onToggle}
         />
       ))}

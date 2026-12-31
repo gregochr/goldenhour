@@ -297,3 +297,61 @@ for (const scheme of ['dark', 'light']) {
     });
   }
 }
+
+/** Two days on, four day topics, the fourth wrapping to several lines; the day after, four ("+1 more") and a night. */
+function twoFullDays() {
+  const day = (type, label, n, value) => topic(type, label, daysAhead(n), {
+    eventType: 'SUNRISE', glance: { weather: true, value },
+  });
+  const four = (n, last) => [
+    day('DUST', 'Dust', n, 'Saharan dust'), day('INVERSION', 'Inversion', n, 'cloud below'),
+    day('EQUINOX', 'Equinox', n, 'due east'), day('BLUEBELL', 'Bluebell', n, last),
+  ];
+  return [
+    ...four(2, 'a long wrapping detail about the woods being at their best this week, with still air under the trees, '
+      + 'soft light early in the morning and the paths at their quietest before the middle of the day'),
+    ...four(3, 'woods'),
+    topic('METEOR', 'Meteors', daysAhead(3), { night: true, eventType: 'NIGHT', glance: { weather: false, value: 'a few' } }),
+  ];
+}
+
+for (const viewport of [{ width: 1280, height: 800 }, { width: 768, height: 1024 }]) {
+  test.describe(`opening one day, ${viewport.width}`, () => {
+    test.use({ viewport });
+
+    test('moves no other day\'s night, and its button is never covered', async ({ page }) => {
+      await serveTopics(page, twoFullDays());
+      await loginAndWaitForForecast(page, 'pro');
+      const grid = page.getByTestId('wf-lane-grid');
+      const night = label(page, `${weekday(3)} night`);
+      const button = (n) => page.locator(`[data-testid="wf-lane-more"][data-block="day"][data-date="${daysAhead(n)}"]`);
+      const inGrid = async () => (await top(night)) - (await top(grid));
+      const under = async () => (await top(night)) - (await bottom(button(3)));
+      await expect(button(3)).toHaveText(/^\+1 more/);
+      const before = await inGrid();
+      expect(Math.abs((await under()) - 7)).toBeLessThanOrEqual(1.5);
+      await button(2).click();
+      await expect(button(2)).toHaveText(/^Show fewer/);
+      expect(Math.abs((await inGrid()) - before), 'the other night has not moved').toBeLessThanOrEqual(0.5);
+      expect(Math.abs((await under()) - 7)).toBeLessThanOrEqual(1.5);
+
+      // At 200% text the button keeps its height, stays clear of the night and is what a press at its centre reaches.
+      await page.evaluate(() => {
+        const sizes = [...document.querySelectorAll('*')].filter((el) => el.style)
+          .map((el) => [el, Number.parseFloat(window.getComputedStyle(el).fontSize)]);
+        sizes.forEach(([el, px]) => el.style.setProperty('font-size', `${px * 2}px`, 'important'));
+      });
+      for (const n of [2, 3]) {
+        await button(n).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        const [hit, spill] = await button(n).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+            el.scrollHeight - el.clientHeight];
+        });
+        expect(hit, `day ${n}'s button is not covered`).toBe(true);
+        expect(spill, `day ${n}'s button holds its label`).toBeLessThanOrEqual(0);
+      }
+      expect(await under()).toBeGreaterThanOrEqual(5.5);
+    });
+  });
+}

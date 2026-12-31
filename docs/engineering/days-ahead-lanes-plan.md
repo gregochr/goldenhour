@@ -193,7 +193,12 @@ column gap 8px, **row gap 0** (spacing is margins, so an empty row costs nothing
   its neighbour's row taller. A second warning on the row takes the one row, so it is not stretched to the credited one's height
   and its own night follows it directly. This replaces `data-beside-warning` (deleted): with it, a lane shorter than a wrapped neighbour
   left a gap over its night.
-- A day's "+N more" takes the row after that column's own last lane, not a shared row under every column.
+- A day's "+N more" takes the row after that column's own last lane, not a shared row under every column. It is placed
+  `grid-row: r / -1; align-self: start`, so it crosses the flexible track and grows no auto row (in a row of its own it
+  stretched the lane beside it, and opening one day could move another day's night). Its night stack starts on the same row
+  `r`, with a top margin of the button's gap, height and the block gap (7 + `--more-h` + 7; `--more-h` also sizes the button;
+  `data-under-more` marks the stack). Exception: in a column of a JOINED stack the button keeps an auto row of its own and
+  the stack starts after it.
 - **A night stack** is `grid-row: k / -1`, `align-self: start`, where `k` follows the last row used in its columns (row 1, with
   no top margin, when they hold no day lane). An item crossing a flexible track grows only that track, so a night never moves a day lane. The
   grid is as tall as its tallest column, and Further ahead follows it.
@@ -207,7 +212,9 @@ day lanes by row then column, day buttons, then each night in date order: its la
 **CSS scope.** `WindowWarningLanes` (above the cards) also uses `.wf-lanes` and keeps its own grid: everything new is scoped to
 `.wf-lanegrid > .wf-lanes`. Both lists are `display: contents` there.
 
-**Accepted limits.** Day lanes still share rows across columns, as they always have: a lane beside a wrapped one is drawn as tall
-as it, one beside another day's "+N more" is as tall as the button, and a day with two or more lanes keeps its rows in line with the
-others'. The night is 7px under its own day's last lane in every case. Fully separate columns would need a list per day instead of
-the two named ones. A night run joining unequal columns starts under the longer one.
+**Accepted limits.** Day lanes still share rows across columns, as they always have: a lane beside a wrapped one is drawn as
+tall as it, and a day with two or more lanes keeps its rows in line with the others'. A night is 7px under its own day's last
+lane box or "+N more", with one exception: a Yellow warning that is its day's last lane, beside another day's wrapped lane on
+the same row, has no box to stretch, so its night can sit further below its text. In a column a night run joins to its
+neighbour, the "+N more" has a row of its own, so a lane beside it is as tall as the button. Fully separate columns would need
+a list per day instead of the two named ones. A night run joining unequal columns starts under the longer one.

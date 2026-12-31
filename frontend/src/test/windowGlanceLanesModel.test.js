@@ -532,8 +532,9 @@ describe('desktopPlacement: nights under their own day', () => {
     const watched = [{ key: 'w', date: 'd1', dates: ['d1'] }];
     const { day, rows: total } = place({ lanes, watched });
     // d1 has a watched lane and three topics (rows 2 to 5), d2 three topics (rows 2 to 4).
-    expect(day.more.map((m) => [m.col, m.row])).toEqual([[1, 6], [2, 5]]);
-    expect(total).toBe(6);
+    expect(day.more.map((m) => [m.col, m.row, m.toEnd])).toEqual([[1, 6, true], [2, 5, true]]);
+    // Neither button makes an auto row: they run to the end of the grid.
+    expect(total).toBe(5);
   });
 
   it('starts each night on the row after its own column, however long the others are', () => {
@@ -550,14 +551,37 @@ describe('desktopPlacement: nights under their own day', () => {
     expect(place({ lanes: [one(1)] }).stacks).toEqual([]);
   });
 
-  it('counts the "+N more" row, and the absorber only for the warning that spans it', () => {
+  it('counts the "+N more", and the absorber only for the warning that spans it', () => {
     const lanes = [1, 2, 3, 4].map((n) => one(n)).concat([night(1, 'd1'), night(2, 'd2'), night(3, 'd3')]);
     const { stacks } = place({
       lanes, warnings: [warn('a', 2, 2, 1), warn('b', 3, 3, 1)], creditKey: 'a',
     });
-    // d1: three lanes on rows 2, 4 and 5 (the absorber row is between), its button on 6, so the night on 7. d2 (the
-    // spanning warning, rows 2 and 3): row 4. d3 (a single-row warning): it ends at row 2, so row 3.
-    expect(stacks.map((s) => [s.start, s.row])).toEqual([[1, 7], [2, 4], [3, 3]]);
+    // d1: three lanes on rows 2, 4 and 5 (the absorber row is between), its button on 6, where the night starts too.
+    // d2 (the spanning warning, rows 2 and 3): row 4. d3 (a single-row warning): it ends at row 2, so row 3.
+    expect(stacks.map((s) => [s.start, s.row, s.underMore])).toEqual([[1, 6, true], [2, 4, false], [3, 3, false]]);
+  });
+
+  it('runs an unjoined column\'s button to the end and starts its night on the same row, under it', () => {
+    const lanes = [1, 2, 3, 4].map((n) => one(n, 'd1')).concat([night(1, 'd1'), night(2, 'd2')]);
+    const { day, stacks, rows: total } = place({ lanes });
+    expect(day.more.map((m) => [m.col, m.row, m.toEnd])).toEqual([[1, 5, true]]);
+    expect(stacks.map((s) => [s.start, s.row, s.underMore])).toEqual([[1, 5, true], [2, 1, false]]);
+    expect(total).toBe(4);
+  });
+
+  it('runs the button to the end in a column with no night', () => {
+    const { day, stacks, rows: total } = place({ lanes: [1, 2, 3, 4].map((n) => one(n, 'd2')).concat([night(1, 'd1')]) });
+    expect(day.more.map((m) => [m.col, m.row, m.toEnd])).toEqual([[2, 5, true]]);
+    expect(stacks.map((s) => [s.start, s.underMore])).toEqual([[1, false]]);
+    expect(total).toBe(4);
+  });
+
+  it('keeps a row of its own for a button in a column a night run joins, with the stack after it', () => {
+    const lanes = [1, 2, 3, 4].map((n) => one(n, 'd2')).concat([{ ...run('n1', ['d2', 'd3']), night: true }]);
+    const { day, stacks, rows: total } = place({ lanes });
+    expect(day.more.map((m) => [m.col, m.row, m.toEnd])).toEqual([[2, 5, false]]);
+    expect(stacks.map((s) => [s.start, s.span, s.row, s.underMore])).toEqual([[2, 2, 6, false]]);
+    expect(total).toBe(5);
   });
 
   it('joins the columns a night run spans into one stack under the longest of them, columns relative to it', () => {

@@ -101,6 +101,16 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(stack).toContain('margin-top: 7px;');
   });
 
+  it('runs a day button to the end of the grid and has a night under it clear the same height the button takes', () => {
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid')).toContain('--more-h: 44px;');
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanemore-btn')).toContain('height: var(--more-h);');
+    const button = ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid > .wf-lanemore-btn[data-to-end]');
+    expect(button).toContain('grid-row: var(--lr) / -1;');
+    expect(button).toContain('align-self: start;');
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack[data-under-more]'))
+      .toContain('margin-top: calc(7px + var(--more-h) + 7px);');
+  });
+
   it('leaves the warning grid above the cards alone: every new rule is under .wf-lanegrid', () => {
     expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanes')).not.toContain('contents');
     expect(phone).not.toContain('wf-lanegrid');
