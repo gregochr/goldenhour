@@ -172,3 +172,40 @@ the key, the door or the hatched note.
   and 1440; no horizontal overflow; the away card's "Not forecast" not spilling at 640 and 1024; Tab order
   following the visual order; a focused ends-after lane's ring fully visible; all heat maps painted with an
   away card present.
+
+## Nights under their own day (owner, 2026-12-31)
+
+Desktop and tablet only; the phone is unchanged. **A day's night block starts one block gap (7px) under that day's own last
+day lane or its "+N more" row, however many lanes the other columns hold.** It used to be a band of its own under the tallest column.
+
+**Why not one grid with `row dense`.** Grid rows share a height across columns, so tomorrow's three-line warning would still
+push Sunday's night label down, and a tall night card would stretch or space out the lanes beside it. Dense packing would also break
+Tab order (see §2). So the day block keeps its assigned rows, and each night is a stack.
+
+**The grid.** `layoutBlocks` stays the one place that assigns rows; the CSS only reads them. One `.wf-lanegrid` on the matrix's `--dc` tracks,
+column gap 8px, **row gap 0** (spacing is margins, so an empty row costs nothing), rows `repeat(var(--lrows), auto) minmax(auto, 1fr)`:
+
+- Row 1: the day labels. Then the day lanes on their assigned rows. The day `<ul>` ("Also this week") is `display: contents`.
+- **An absorber row follows every row that holds a warning**, and ONE warning on that row spans both: the credited one if it is
+  there, else the first. An item spanning a filled and an empty auto row grows only the empty one, so a tall warning does not make
+  its neighbour's row taller. A second warning on the row takes the one row, so it is not stretched to the credited one's height
+  and its own night follows it directly. This replaces `data-beside-warning` (deleted): with it, a lane shorter than a wrapped neighbour
+  left a gap over its night.
+- A day's "+N more" takes the row after that column's own last lane, not a shared row under every column.
+- **A night stack** is `grid-row: k / -1`, `align-self: start`, where `k` follows the last row used in its columns (row 1, with
+  no top margin, when they hold no day lane). An item crossing a flexible track grows only that track, so a night never moves a day lane. The
+  grid is as tall as its tallest column, and Further ahead follows it.
+- **Columns joined by a night run share one stack**, a small grid of those columns starting under the longest of them, so the run
+  still spans and each label stays directly over its own lanes. Columns not joined get a stack each.
+
+**Semantics.** Two named lists remain. "At night" is a `role="list"` whose stacks are `role="none"`, so its items are still
+its items; a night's label is plain text in its stack and its "+N more" is a list item (a bare button is not allowed in a list). DOM order: day labels,
+day lanes by row then column, day buttons, then each night in date order: its label, its lanes, its button.
+
+**CSS scope.** `WindowWarningLanes` (above the cards) also uses `.wf-lanes` and keeps its own grid: everything new is scoped to
+`.wf-lanegrid > .wf-lanes`. Both lists are `display: contents` there.
+
+**Accepted limits.** Day lanes still share rows across columns, as they always have: a lane beside a wrapped one is drawn as tall
+as it, one beside another day's "+N more" is as tall as the button, and a day with two or more lanes keeps its rows in line with the
+others'. The night is 7px under its own day's last lane in every case. Fully separate columns would need a list per day instead of
+the two named ones. A night run joining unequal columns starts under the longer one.
