@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.evaluation.PromptUtils;
 import com.gregochr.solarutils.LunarCalculator;
@@ -126,7 +127,7 @@ public class SupermoonHotTopicStrategy implements HotTopicStrategy {
         double lon = coastal.isEmpty() ? UK_CENTRE_LON : coastal.get(0).getLon();
 
         HotTopic topic = new HotTopic(
-                "SUPERMOON",
+                TopicType.SUPERMOON.name(),
                 "Supermoon",
                 "Full moon at perigee — moonrise over the coast " + formatDayLabel(date, today),
                 date,

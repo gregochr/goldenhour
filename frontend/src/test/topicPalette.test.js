@@ -6,25 +6,10 @@ import { paletteFor } from '../utils/palette.js';
 const SWATCH_COLOR = DARK_PALETTE.topicSwatch;
 const DEFAULT_SWATCH_COLOR = DARK_PALETTE.topicFallback;
 
-/**
- * The one hot-topic palette (hot-topics-by-day-plan §1.7). This file holds its OWN literal copy of
- * the backend's twenty-one types — the {@code windowFirstTopics.test.js} precedent — so adding a name
- * to the module cannot satisfy the test on its own, and neither can adding it to this list.
- */
-/** The served types and the client-only dark-sky card. */
-const ALL_TYPES = [
-  'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'INVERSION', 'MIST', 'SEA_MIST', 'FROST_MIST', 'DUST',
-  'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'CLEARANCE', 'BLUEBELL',
-  'AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE',
-  'DARK_SKY',
-];
+// Every type the palette knows; `topicTypeMirror.test.js` holds that set to the backend's enum.
+const ALL_TYPES = Object.keys(SWATCH_COLOR);
 
 describe('topicStyle', () => {
-  it('has an explicit entry for every one of the twenty-one types and DARK_SKY, and no others', () => {
-    expect(ALL_TYPES).toHaveLength(22);
-    expect(Object.keys(SWATCH_COLOR).sort()).toEqual([...ALL_TYPES].sort());
-  });
-
   it.each(ALL_TYPES)('%s has a real colour and name — never the fallback', (type) => {
     const style = topicStyle(type);
     expect(style.colour).toBe(SWATCH_COLOR[type]);

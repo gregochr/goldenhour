@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.SlotSignals;
+import com.gregochr.goldenhour.model.TopicType;
 import org.springframework.stereotype.Component;
 
 import java.time.DayOfWeek;
@@ -195,7 +196,7 @@ public class BluebellHotTopicStrategy implements HotTopicStrategy {
         int priority = bestScore >= HIGH_PRIORITY_THRESHOLD ? 1 : 3;
 
         HotTopic topic = new HotTopic(
-                "BLUEBELL",
+                TopicType.BLUEBELL.name(),
                 "Bluebell conditions",
                 detail,
                 date,
