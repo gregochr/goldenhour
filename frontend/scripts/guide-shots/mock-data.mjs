@@ -351,3 +351,24 @@ export function patchBriefingRatings(b, force) {
   }
   return b;
 }
+
+// ---- the served nights (`GET /api/nights`) behind This week's night cards ----
+const best = (locationId, name, rating) => ({ locationId, name, rating });
+const blockOf = (top, verdict) => ({ scored: true, verdict, best: top, byTier: {}, order: [top.locationId] });
+
+/** Night 0 is a dark-sky night worth it, night 1 has an aurora, night 3 a meteor shower. All made up. */
+export function patchNights(n) {
+  const nights = n.nights.map((night, i) => {
+    if (i === 0) return { ...night, darkSky: blockOf(best(4, 'Cheviot Edge', 4), 'WORTH_IT') };
+    if (i === 1) {
+      return {
+        ...night, nightEvent: { kind: 'AURORA', label: 'Aurora', topicId: `AURORA:${night.date}` },
+        darkSky: blockOf(best(5, 'Simonside Ridge', 3), 'MAYBE'),
+        aurora: { ...blockOf(best(4, 'Cheviot Edge', 4), 'WORTH_IT'), cloudAssumed: false },
+      };
+    }
+    if (i === 3) return { ...night, darkSky: blockOf(best(5, 'Simonside Ridge', 4), 'WORTH_IT') };
+    return night;
+  });
+  return { ...n, nights };
+}
