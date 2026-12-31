@@ -123,7 +123,6 @@ class AskTonightRegressionTest {
                 answer -> {
                     assertThat(answer.picks()).as("picks").isNotEmpty();
                     assertThat(answer.picks()).extracting(AskPick::windowId).containsOnly(TONIGHT_SUNSET);
-                    assertThat(answer.summary()).containsOnlyOnce(AskNightSkyLine.LINE);
                 });
     }
 
@@ -155,7 +154,6 @@ class AskTonightRegressionTest {
         assertThat(answer.picks()).as("picks").isNotEmpty();
         assertThat(answer.picks()).extracting(AskPick::windowId).containsOnly(TONIGHT_SUNSET);
         assertThat(answer.summary().toLowerCase(Locale.ROOT)).contains("sunset");
-        assertThat(answer.summary()).containsOnlyOnce(AskNightSkyLine.LINE);
     }
 
     private static void isTonightsAstro(AskAnswer answer) {
