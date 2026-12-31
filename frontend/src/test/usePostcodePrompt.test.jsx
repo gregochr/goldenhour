@@ -281,10 +281,11 @@ describe('usePostcodePrompt', () => {
   });
 
   describe('handler identity', () => {
-    it('returns exactly the three members', () => {
+    it('returns exactly its six members', () => {
       const { result } = mount();
       expect(Object.keys(result.current).sort()).toEqual([
-        'handlePromptNotNow', 'handlePromptSaved', 'showPostcodePrompt',
+        'dismissPostcode', 'handlePromptDone', 'handlePromptNotNow', 'handlePromptSaved', 'sections',
+        'showPostcodePrompt',
       ]);
     });
 

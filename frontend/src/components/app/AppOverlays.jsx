@@ -32,6 +32,8 @@ export default function AppOverlays({ settings, reader, prompt, role, rewind, on
           onDriveTimesRefreshed={onDriveTimesRefreshed}
           onSignOut={onSignOut}
           onSubRegionsSaved={settings.handleSubRegionsSaved}
+          interests={reader.interests}
+          onChooseInterests={reader.chooseInterests}
         />
       )}
 
@@ -40,7 +42,16 @@ export default function AppOverlays({ settings, reader, prompt, role, rewind, on
       <SubRegionSignInPrompt userRole={role} suppressed={!!rewind} onSaved={settings.handleSubRegionsSaved} />
 
       {prompt.showPostcodePrompt && (
-        <PostcodePromptOverlay onSaved={prompt.handlePromptSaved} onNotNow={prompt.handlePromptNotNow} />
+        <PostcodePromptOverlay
+          sections={prompt.sections}
+          initialInterests={reader.interests}
+          onSaved={prompt.handlePromptSaved}
+          onNotNow={prompt.handlePromptNotNow}
+          onDone={prompt.handlePromptDone}
+          onInterestsSaved={reader.interestsSaved}
+          onHomeSaved={reader.homeSaved}
+          dismissPostcode={prompt.dismissPostcode}
+        />
       )}
     </>
   );
@@ -58,11 +69,20 @@ AppOverlays.propTypes = {
     startSettingsRead: PropTypes.func.isRequired,
     homeSaved: PropTypes.func.isRequired,
     driveTimesRecalculated: PropTypes.func.isRequired,
+    interests: PropTypes.shape({
+      nightSkyEvents: PropTypes.bool.isRequired,
+      darkSkyNights: PropTypes.bool.isRequired,
+    }),
+    interestsSaved: PropTypes.func,
+    chooseInterests: PropTypes.func,
   }).isRequired,
   prompt: PropTypes.shape({
     showPostcodePrompt: PropTypes.bool.isRequired,
     handlePromptSaved: PropTypes.func.isRequired,
     handlePromptNotNow: PropTypes.func.isRequired,
+    handlePromptDone: PropTypes.func,
+    dismissPostcode: PropTypes.func,
+    sections: PropTypes.shape({ postcode: PropTypes.bool, interests: PropTypes.bool }),
   }).isRequired,
   role: PropTypes.string,
   rewind: PropTypes.shape({ to: PropTypes.string.isRequired }),

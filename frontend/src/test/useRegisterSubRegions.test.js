@@ -2,12 +2,14 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import useRegisterSubRegions from '../hooks/useRegisterSubRegions.js';
 import { getSubRegions } from '../api/subRegionApi.js';
-import { markPostcodePromptDismissed } from '../api/settingsApi.js';
+import { markInterestsDismissed, markPostcodePromptDismissed } from '../api/settingsApi.js';
 import { persistSubRegions } from '../utils/subRegionSave.js';
 import { makeState } from './subRegionFixtures.js';
 
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ markPostcodePromptDismissed: vi.fn() }));
+vi.mock('../api/settingsApi.js', () => ({
+  markPostcodePromptDismissed: vi.fn(), markInterestsDismissed: vi.fn(),
+}));
 vi.mock('../utils/subRegionSave.js', () => ({ persistSubRegions: vi.fn() }));
 
 const mount = () => {
@@ -21,6 +23,7 @@ describe('useRegisterSubRegions', () => {
     vi.clearAllMocks();
     getSubRegions.mockResolvedValue(makeState({ suggested: [10, 11] }));
     markPostcodePromptDismissed.mockResolvedValue({});
+    markInterestsDismissed.mockResolvedValue({});
     persistSubRegions.mockResolvedValue({});
   });
 
@@ -119,6 +122,7 @@ describe('useRegisterSubRegions', () => {
     expect(page.suppressPostcodePrompt).toHaveBeenCalledTimes(1);
     expect(page.suppressPostcodePrompt.mock.invocationCallOrder[0])
       .toBeLessThan(markPostcodePromptDismissed.mock.invocationCallOrder[0]);
+    expect(markInterestsDismissed).toHaveBeenCalledTimes(1);
     expect(page.setStep).toHaveBeenCalledWith('SUB_REGIONS');
   });
 
