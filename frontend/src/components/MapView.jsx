@@ -389,10 +389,10 @@ function MapView(props) {
   const briefingScoreIndex = useMemo(() => buildBriefingScoreIndex(briefingScores), [briefingScores]);
 
   const isAuroraMode = eventType === 'AURORA';
-  // The map SURFACE's theme (Fell F4b, aurora "lit" addendum A, the night island): an aurora window paints the basemap and
+  // The map SURFACE's theme (Fell F4b, aurora "lit" addendum A, the night island): a night window paints the basemap and
   // every painter inside the map dark even on a light page. The toolbar, legend, panels, peek sheet and header keep
   // `theme`. `MapSurfaceThemeContext` carries it to the painters; `data-map-surface` scopes the CSS-drawn chrome's block.
-  const mapSurfaceTheme = isAuroraMode ? 'dark' : theme;
+  const mapSurfaceTheme = isNightType(eventType) ? 'dark' : theme;
   const isAstroMode = eventType === 'ASTRO';
   // Nights and windows to come speak words; a past sunrise or sunset keeps its stars. One answer, passed to every surface.
   const ratingWords = speaksWords({ eventType, past: activeWindowPast });
@@ -1144,7 +1144,7 @@ function MapView(props) {
       data-warn-lens={warnCovered ? 'true' : undefined}
       // The docked place panel is open: map.css moves the right-hand controls by `--wf-place-w` while it is.
       // An aurora window is a night island on a light page: index.css gives the map's panes the dark tokens while this is set.
-      data-map-surface={isAuroraMode ? 'night' : undefined}
+      data-map-surface={isNightType(eventType) ? 'night' : undefined}
       data-place-panel={placePanelOpen ? 'open' : undefined}
       // Too little clear map beside the panel for the legend bar and the scored toast together: the toast stands down (map.css).
       data-place-narrow={placePanelOpen && paneWidth > 0 && placePanelNarrow(paneWidth, book) ? 'true' : undefined}
