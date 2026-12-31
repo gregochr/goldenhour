@@ -563,6 +563,10 @@ function MapView(props) {
     onViewClosed: () => {
       if (planHandoff?.night) appliedPlanNightNonce.current = planHandoff.nonce;
     },
+    followRow: followWindowRow,
+    // A door still waiting for a night that is among the rows is what the reader asked for.
+    isDoorPending: (rows) => Boolean(planHandoff?.night) && appliedPlanNightNonce.current !== planHandoff.nonce
+      && rows.some((row) => row.date === planHandoff.night.date),
   });
   /**
    * Ask's dock is beside this map and the map is on screen: a pick (its card in the dock, its numbered marker, the
@@ -636,6 +640,7 @@ function MapView(props) {
   useNightDoor({
     planHandoff, mapEvents, followWindowRow, appliedPlanNightNonceRef: appliedPlanNightNonce, rowEnv,
     nightsStatus: nights.status,
+    isLite: role === 'LITE_USER',
     openNightUnloaded: (nightOn, layer) => {
       setUserHasOverriddenEvent(true);
       setEventType(layer);

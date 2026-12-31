@@ -131,3 +131,18 @@ describe('a served block\'s scored flag', () => {
     expect(row).toMatchObject({ scored: true, bestRating: null });
   });
 });
+
+describe('a night\'s revision', () => {
+  const base = night('2027-01-02', { darkSky: { scored: true, order: [2, 1], best: null, byTier: {} } });
+  const darkSky = (over) => ({ ...base, darkSky: { ...base.darkSky, ...over } });
+
+  it('ignores the reader\'s own figures and the order of the ids', () => {
+    expect(nightRevision(darkSky({ best: { rating: 5 }, verdict: 'MAYBE', byTier: { 45: 1 }, order: [1, 2] })))
+      .toBe(nightRevision(base));
+  });
+
+  it('moves with the scored places and the stamp', () => {
+    expect(nightRevision(darkSky({ order: [1, 2, 3] }))).not.toBe(nightRevision(base));
+    expect(nightRevision(base, 'later')).not.toBe(nightRevision(base));
+  });
+});

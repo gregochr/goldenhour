@@ -125,16 +125,16 @@ afterEach(() => {
 });
 
 describe('request order', () => {
-  // The served nights are asked for last (their hook is the last fetch hook), and again once the briefing lands.
+  // The served nights are asked for once, when the first briefing has settled.
   it('asks for the briefing, ratings, travel days, reach, regions and nights on mount, then the reach verdicts', async () => {
     await mount();
-    expect(taken()).toEqual([...MOUNT_PRO, 'nights(null)', 'nights(null)', 'reachVerdicts(null)']);
+    expect(taken()).toEqual([...MOUNT_PRO, 'nights(null)', 'reachVerdicts(null)']);
   });
 
   it('asks a Lite reader for no reach', async () => {
     mockRole = 'LITE_USER';
     await mount();
-    expect(taken()).toEqual(['briefing', 'scores', 'travel', 'regions', 'matrix', 'nights(null)', 'nights(null)']);
+    expect(taken()).toEqual(['briefing', 'scores', 'travel', 'regions', 'matrix', 'nights(null)']);
   });
 
   it('asks a shaped body\'s sub-region status before its own requests: a child\'s effect runs first', async () => {
@@ -170,14 +170,14 @@ describe('request order', () => {
     const view = await mount({ subRegionsVersion: 0, driveTimesVersion: 0 });
     taken();
     await settle(() => view.rerender(tree({ subRegionsVersion: 1, driveTimesVersion: 1 })));
-    expect(taken()).toEqual(['briefing', 'scores', 'reach', 'reachVerdicts(null)']);
+    expect(taken()).toEqual(['briefing', 'scores', 'reach', 'nights(null)', 'reachVerdicts(null)']);
   });
 
   it('asks only for the reach when the home on record changes', async () => {
     const view = await mount({ homeSettingsVersion: 0 });
     taken();
     await settle(() => view.rerender(tree({ homeSettingsVersion: 1 })));
-    expect(taken()).toEqual(['reach', 'reachVerdicts(null)']);
+    expect(taken()).toEqual(['reach', 'nights(null)', 'reachVerdicts(null)']);
   });
 
   it('asks for the base light, the nights and the reach verdicts on a change of origin, and nothing else', async () => {
