@@ -240,7 +240,7 @@ describe('useShellLensPlan past-week state', () => {
 
   it('guesses the phone lens height on the phone arm', () => {
     run({ ...base(), isMobile: true });
-    expect(useLensPastWeek.mock.calls[0][0].guessHeight).toBe(94);
+    expect(useLensPastWeek.mock.calls[0][0].guessHeight).toBe(49);
   });
 
   it('focuses the Further ahead heading when the lens hides', () => {

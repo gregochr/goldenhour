@@ -95,6 +95,8 @@ test.describe('Your places line, 700px, five bookmarks', () => {
   test('every name has one weight, and a quiet status is ink-3 where a rated one is ink-2', async ({ page }) => {
     test.setTimeout(60_000);
     await openWithFive(page);
+    // The chips are drawn before the scores land: wait for a rated one.
+    await expect(page.locator('[data-testid="your-places-chip"]:not([data-quiet])').first()).toBeVisible();
     const read = await page.evaluate(() => {
       const resolve = (token) => {
         const probe = document.createElement('span');
@@ -137,3 +139,89 @@ test.describe('Your places line, 640px, a long name', () => {
     expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth), 'the list does not overflow').toBeLessThanOrEqual(0);
   });
 });
+
+test.describe('Your places line, a group on a phone', () => {
+  test.use({ viewport: { width: 320, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+  test('places that say the same thing share one line, hanging under it, and nothing overflows at 200% text', async ({ page }) => {
+    test.setTimeout(60_000);
+    await loginAndWaitForForecast(page, 'pro');
+    const ids = await seededIds(page);
+    await bookmark(page, ids);
+    await page.route(/\/api\/briefing\/evaluate\/scores/, async (route) => {
+      const res = await route.fetch();
+      const json = await res.json();
+      return route.fulfill({ response: res, json: Array.isArray(json) ? json.filter((row) => !ids.includes(row.locationId)) : json });
+    });
+    await page.reload();
+    await expect(page.getByTestId('your-places-chip')).toHaveCount(5);
+    await expect(page.getByTestId('your-places-lead')).toHaveText('not rated yet:');
+    const lead = await page.getByTestId('your-places-lead').boundingBox();
+    const lefts = await page.getByTestId('your-places-chip').evaluateAll((nodes) => nodes.map((n) => {
+      const r = n.getBoundingClientRect();
+      return { left: r.left, top: r.top };
+    }));
+    const lower = lefts.filter((r) => r.top >= lead.y + lead.height - 1);
+    expect(lower.length, 'five names wrap under the lead').toBeGreaterThan(0);
+    for (const r of lower) expect(r.left, 'a wrapped line hangs in from the lead').toBeGreaterThan(lead.x + 6);
+
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll').toBeLessThanOrEqual(320);
+  });
+});
+
+/** Gives each of the five places one rating in every window: two Worth it, one Maybe, two quiet. */
+async function rateFive(page, ids) {
+  const ratings = new Map(ids.map((id, i) => [id, [4, 4, 3, 2, 2][i]]));
+  await page.route(/\/api\/briefing\/evaluate\/scores/, async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    return route.fulfill({
+      response: res,
+      json: json.map((row) => (ratings.has(row.locationId) ? { ...row, rating: ratings.get(row.locationId) } : row)),
+    });
+  });
+}
+
+/** Where each entry and its separator are drawn. */
+function entryBoxes() {
+  const box = (el) => (el ? el.getBoundingClientRect().toJSON() : null);
+  return [...document.querySelectorAll('.wf-yp-item')].map((li) => ({
+    first: li.querySelector('.wf-yp-lead, .wf-yp-chip').getClientRects()[0].toJSON(),
+    chip: box(li.querySelector('.wf-yp-chip')),
+    sep: box(li.querySelector('.wf-yp-sep')),
+    end: li.dataset.end === 'true',
+  }));
+}
+
+for (const width of [320, 390]) {
+  test.describe(`Your places, grouped, ${width}px`, () => {
+    test.use({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+    test('every group and single starts its own line, and no line starts with a separator', async ({ page }) => {
+      test.setTimeout(60_000);
+      await loginAndWaitForForecast(page, 'pro');
+      const ids = await seededIds(page);
+      await bookmark(page, ids);
+      await rateFive(page, ids);
+      await page.reload();
+      await expect(page.getByTestId('your-places-lead')).toHaveCount(2);
+
+      const entries = await page.evaluate(entryBoxes);
+      const starts = entries.filter((_, i) => i === 0 || entries[i - 1].end);
+      expect(starts, 'a group, a single and a group').toHaveLength(3);
+      starts.forEach((entry, i) => {
+        expect(Math.abs(entry.first.left - starts[0].first.left), `start ${i} is at the left edge`).toBeLessThanOrEqual(1);
+        if (i > 0) expect(entry.first.top, `start ${i} is on a lower line`).toBeGreaterThan(starts[i - 1].first.top + 8);
+      });
+      const separators = entries.filter((entry) => entry.sep);
+      expect(separators.length).toBeGreaterThan(0);
+      for (const { chip, sep } of separators) {
+        const middle = (sep.top + sep.bottom) / 2;
+        expect(middle > chip.top && middle < chip.bottom, 'the separator shares its name\'s line').toBe(true);
+        expect(sep.left, 'and follows it').toBeGreaterThanOrEqual(chip.right - 1);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+  });
+}

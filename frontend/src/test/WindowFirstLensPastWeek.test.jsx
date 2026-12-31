@@ -88,7 +88,7 @@ afterEach(() => {
 /** The shell's wiring in miniature: the lifted hook, the bar, the reserve hook, and Further ahead's bar to measure. */
 function Host({ verdict = null, guess = 90, getFocusTarget = undefined }) {
   const ref = useRef(null);
-  const [popover, setPopover] = useState(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const lens = useReachLens(TUESDAY, false);
   const ratingLens = useRatingLens();
   const defaultTarget = useCallback(() => document.getElementById('ahead-heading'), []);
@@ -109,8 +109,8 @@ function Host({ verdict = null, guess = 90, getFocusTarget = undefined }) {
         attachLens={past.attachLens}
         focusProps={past.focusProps}
         verdict={verdict}
-        popover={popover}
-        onPopoverChange={setPopover}
+        sheetOpen={sheetOpen}
+        onSheetOpenChange={setSheetOpen}
       />
       <div className="wf-sec-bar-ahead" />
     </div>
@@ -131,10 +131,10 @@ const backInWeek = () => act(() => {
 
 const lensEl = () => screen.getByTestId('window-first-lens');
 const rootEl = () => screen.getByTestId('root');
-// On a phone the two controls are disclosure buttons (Fell F5d); elsewhere the drive tiers' segmented buttons.
+// On a phone the controls are one button; elsewhere the drive tiers' segmented buttons.
 const chips = () => {
-  const drive = screen.queryByTestId('window-first-lens-tiers-trigger');
-  if (drive) return [drive, screen.getByTestId('window-first-lens-floors-trigger')];
+  const filters = screen.queryByTestId('window-first-lens-filters');
+  if (filters) return [filters, screen.getByTestId('guide-link')];
   return within(screen.getByTestId('window-first-lens-tiers')).getAllByRole('button');
 };
 const prop = (name) => rootEl().style.getPropertyValue(name);
@@ -369,9 +369,10 @@ describe('the hold ends when focus is no longer in the lens', () => {
   const ACTION_VERDICT = { ...VERDICT, action: { kind: 'reach', id: 'any', label: 'Widen the drive' } };
 
   it('the Reset button removed while keyboard-focused (a press) does not leave the lens drawn past This week', async () => {
+    // The wide bar draws the reset; on a phone it lives in the sheet, outside the lens.
+    setMatches(false);
     render(<Host />);
     // A non-default tier makes the "Back to" reset button appear.
-    fireEvent.click(chips()[0]);
     fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getAllByRole('button').at(0));
     const reset = screen.getByTestId('window-first-lens-reset');
     act(() => reset.focus());

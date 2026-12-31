@@ -53,6 +53,9 @@ export const MOVEMENT_WORDS = Object.freeze({ UP: 'improving', DOWN: 'slipping' 
 /** The star filters' three floors, as words. */
 export const FLOOR_WORDS = Object.freeze({ ANY: 'Any', MAYBE_UP: `${MAYBE} and up`, WORTH_IT });
 
+/** The rating half of the phone lens's one button, by floor id (screen-spec.md C5). */
+export const LENS_RATING_WORDS = Object.freeze({ any: 'Any rating', 3: FLOOR_WORDS.MAYBE_UP, 4: `${WORTH_IT} only` });
+
 /**
  * How many of a region's or a window's places are worth it. Beside a row's "Worth it" the count may name the places;
  * anywhere else it must say what it counts, or "Maybe · 8 of 38 places" would read as how many places there are.

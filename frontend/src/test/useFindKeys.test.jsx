@@ -12,7 +12,7 @@ function draw(over = {}) {
   root.innerHTML = '<button data-testid="window-first-search"></button><button data-testid="map-screen-find"></button>';
   document.body.append(root);
   const spies = {
-    setSearchSeed: vi.fn(), setLensPopover: vi.fn(), onFindOpenChange: vi.fn(),
+    setSearchSeed: vi.fn(), onFindOpenChange: vi.fn(),
   };
   const input = {
     searchSeed: null, findOffered: true, stackedOverLayer: false, guideModal: false, shellRef: { current: root },
@@ -39,10 +39,9 @@ afterEach(() => {
 });
 
 describe('useFindKeys — the button', () => {
-  it('closes the lens popover and opens Find empty', () => {
+  it('opens Find empty', () => {
     const hook = draw();
     act(() => { hook.result.current(); });
-    expect(hook.setLensPopover).toHaveBeenCalledWith(null);
     expect(hook.setSearchSeed).toHaveBeenCalledWith('');
   });
 
@@ -53,7 +52,6 @@ describe('useFindKeys — the button', () => {
   ])('refuses when %s', (_what, over) => {
     const hook = draw(over);
     act(() => { hook.result.current(); });
-    expect(hook.setLensPopover).not.toHaveBeenCalled();
     expect(hook.setSearchSeed).not.toHaveBeenCalled();
   });
 });

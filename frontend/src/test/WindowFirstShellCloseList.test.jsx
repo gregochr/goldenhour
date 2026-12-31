@@ -76,9 +76,9 @@ const LAYERS = [
   ['the phone\'s light popover', { width: 390, props: { light: LIGHT } },
     async () => press(screen.getByTestId('masthead-light-button')),
     () => screen.queryByTestId('masthead-light-popover')],
-  ['the phone lens\'s Drive popover', { width: 390 },
-    async () => press(screen.getByTestId('window-first-lens-tiers-trigger')),
-    () => screen.queryByTestId('window-first-lens-tiers-pop')],
+  ['the phone lens\'s sheet', { width: 390 },
+    async () => press(screen.getByTestId('window-first-lens-filters')),
+    () => screen.queryByRole('dialog', { name: 'Drive and rating' })],
 ];
 
 describe('WindowFirstShell — the registered closer takes down every layer', () => {

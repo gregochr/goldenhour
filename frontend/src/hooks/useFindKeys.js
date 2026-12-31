@@ -12,8 +12,8 @@ import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
  * and Find is not offered there (the masthead is hidden under it).
  *
  * <h2>The guards</h2>
- * <p>The button refuses while a sheet layer (the Map's spot list or the area sheet) or the
- * guide's modal is up (the two-deep rule: Find is never a third layer). The key is NOT a copy of {@code /}: it takes the
+ * <p>The button refuses while a sheet layer (the Map's spot list, the area sheet, the plan page or the phone's filter
+ * sheet) or the guide's modal is up (the two-deep rule: Find is never a third layer). The key is NOT a copy of {@code /}: it takes the
  * button's guard, any dialog this shell does not own ({@code foreignDialogOpen}, which covers settings and
  * Ask's sheet), and a field the reader is typing in, and it does NOT read {@code askKeyRefused}, which
  * would take ⌘K from a LITE reader, from a dead Ask backend, from a window narrower than 1024px and from
@@ -30,7 +30,6 @@ import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
  * @param {boolean} input.findOffered
  * @param {boolean} input.stackedOverLayer a sheet layer is up
  * @param {boolean} input.guideModal
- * @param {function} input.setLensPopover opening Find closes the phone lens's popover
  * @param {{current: ?Element}} input.shellRef
  * @param {boolean} input.mapOpen
  * @param {?function} input.onFindOpenChange
@@ -40,7 +39,7 @@ import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
  * @returns {function(): void} opens Find, refusing where the button must
  */
 export default function useFindKeys({
-  searchSeed, setSearchSeed, findOffered, stackedOverLayer, guideModal, setLensPopover, shellRef, mapOpen,
+  searchSeed, setSearchSeed, findOffered, stackedOverLayer, guideModal, shellRef, mapOpen,
   onFindOpenChange, sheetCard, areaSheet,
 }) {
   // The Find button the reader came through: the view's own while it is open (the masthead's is inert behind it).
@@ -49,7 +48,6 @@ export default function useFindKeys({
   ) ?? null;
   const openFind = () => {
     if (!findOffered || stackedOverLayer || guideModal) return;
-    setLensPopover(null);
     setSearchSeed('');
   };
   useEffect(() => {

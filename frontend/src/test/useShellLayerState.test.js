@@ -10,7 +10,7 @@ const STATES = [
   ['areaSheet', 'setAreaSheet', { id: 8 }, null],
   ['mastMenuOpen', 'setMastMenuOpen', true, false],
   ['lightPopOpen', 'setLightPopOpen', true, false],
-  ['lensPopover', 'setLensPopover', 'rating', null],
+  ['lensSheetOpen', 'setLensSheetOpen', true, false],
   ['askSheetOpen', 'setAskSheetOpen', true, false],
   ['askUpsellFor', 'setAskUpsellFor', 'bar', null],
   ['planPage', 'setPlanPage', '2026-05-10-SUNRISE', null],

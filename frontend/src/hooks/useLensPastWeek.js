@@ -44,7 +44,8 @@ function isKeyboardFocus(element) {
  * the lens, and ends on the blur (or when focus leaves the lens by any route, including the focused element being removed). A POINTER focus (see {@link isKeyboardFocus}) does not hold it: when the lens hides with
  * one inside, focus moves to {@code getFocusTarget()} (Further ahead's heading) with {@code preventScroll}, so it never
  * sits in an {@code inert} subtree and never falls to {@code <body>}. {@code enabled} is false while the plan-conflict
- * verdict shows: a warning with an action is never hidden.
+ * verdict shows: a warning with an action is never hidden. It is also held drawn while {@code held} (the phone's filter
+ * sheet is up: it opened from the lens, and focus returns to the lens's button).
  *
  * <p><b>Past This week</b> is observed here (an IntersectionObserver on {@code weekNode}, the This week section) against a
  * line just below the lens's bottom edge, with {@link HYSTERESIS}. The section, not a 1px marker at its end: an observer
@@ -66,10 +67,13 @@ function isKeyboardFocus(element) {
  * @param {?Element} args.weekNode the This week section, or null before it mounts
  * @param {number} args.guessHeight the lens's height before it has been measured (it differs by width)
  * @param {Function} args.getFocusTarget returns the element a pointer focus left in the lens moves to
+ * @param {boolean} [args.held] keep the lens drawn whatever the scroll says
  * @returns {{attachLens: Function, hidden: boolean, focusProps: object}} the callback ref for the lens element, whether it is
  *   hidden, and the focus handlers to spread on the lens
  */
-export default function useLensPastWeek({ enabled, weekNode, guessHeight, getFocusTarget }) {
+export default function useLensPastWeek({
+  enabled, weekNode, guessHeight, getFocusTarget, held = false,
+}) {
   // The node arrives through a CALLBACK ref held in state so the effects attach when it mounts (the bar is mounted
   // conditionally), the same reason `useStuckSentinel` does.
   const [lensNode, setLensNode] = useState(null);
@@ -79,7 +83,7 @@ export default function useLensPastWeek({ enabled, weekNode, guessHeight, getFoc
 
   // Adjust-state-while-rendering: with the hook off (a verdict) the latch is cleared, so a stale "past" cannot outlive it.
   if (!enabled && pastWeek) setPastWeek(false);
-  const hidden = enabled && pastWeek && !keyboardFocus;
+  const hidden = enabled && pastWeek && !keyboardFocus && !held;
 
   // The hold is true only while focus is ACTUALLY in the lens. A focused element that is REMOVED (the Reset button after
   // its press, a verdict action that refocuses a card) fires no blur, so the lens's own onBlur never clears it: while held,

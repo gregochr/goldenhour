@@ -20,29 +20,61 @@ const PLACES_HINT_UPSELL_HEADING = 'Build your plan';
 const PLACES_HINT_UPSELL_BODY = 'Pro keeps your own list of bookmarked places and areas, and can watch dates known in advance. Places get a line of their own above This week; a watched date is marked in Further ahead and, once it is forecast, becomes a lane on its day.';
 
 /**
- * What follows a chip's name: the served figure with its window, or the honest reason there is none.
+ * What follows a chip's name: the served figure with its window, or the honest reason there is none. {@code key} is the
+ * line as the reader sees it, so rows that say the same thing can be grouped.
  *
  * @param {object} row an area or place row
- * @returns {{node: React.ReactNode, quiet: boolean}}
+ * @returns {{node: React.ReactNode, lead: React.ReactNode, key: string, quiet: boolean}}
  */
 function lineOf(row) {
-  const NOT_RATED = { node: 'not rated yet', quiet: true };
-  const quietLine = { node: NOTHING_BETTER, quiet: true };
+  const quietText = (text) => ({ node: text, lead: text, key: text, quiet: true });
+  const notRated = () => quietText('not rated yet');
   const best = (label, rating) => ({
-    node: <>{`${label}, `}<MarkedRating rating={rating} /></>, quiet: false,
+    node: <>{`${label}, `}<MarkedRating rating={rating} /></>,
+    lead: <>{`${label} · `}<MarkedRating rating={rating} /></>,
+    key: `${label}|${rating}`,
+    quiet: false,
   });
   if (row.kind === 'area') {
     const { figure } = row;
-    if (!figure || (figure.topRating == null && figure.gatedMembers === 0)) return NOT_RATED;
-    if (figure.topRating == null) return { node: `${figure.gatedMembers} outside your picks`, quiet: true };
-    if (figure.topRating < QUIET_BELOW) return quietLine;
+    if (!figure || (figure.topRating == null && figure.gatedMembers === 0)) return notRated();
+    if (figure.topRating == null) return quietText(`${figure.gatedMembers} outside your picks`);
+    if (figure.topRating < QUIET_BELOW) return quietText(NOTHING_BETTER);
     return best(figure.label, figure.topRating);
   }
-  if (row.gated) return { node: 'outside your picks', quiet: true };
-  if (row.ruledOut) return { node: VERDICT_WORDS.STAND_DOWN, quiet: true };
-  if (!row.top) return NOT_RATED;
-  if (row.top.rating < QUIET_BELOW) return quietLine;
+  if (row.gated) return quietText('outside your picks');
+  if (row.ruledOut) return quietText(VERDICT_WORDS.STAND_DOWN);
+  if (!row.top) return notRated();
+  if (row.top.rating < QUIET_BELOW) return quietText(NOTHING_BETTER);
   return best(row.top.label, row.top.rating);
+}
+
+/**
+ * The rows with where each stands among its neighbours. Consecutive rows with the same line form a group, which prints
+ * that line once; the order is never changed. {@code breaks}: on a phone, where anything is grouped, every
+ * entry that starts a group (a single is one) starts its own line.
+ *
+ * @param {Array<object>} rows the rows in the order drawn
+ * @returns {Array<object>} each row with its line and its place in its group
+ */
+function grouped(rows) {
+  const lines = rows.map(lineOf);
+  const sizes = lines.map(() => 1);
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i].key === lines[i - 1].key) sizes[i] = sizes[i - 1] + 1;
+  }
+  for (let i = lines.length - 2; i >= 0; i -= 1) {
+    if (lines[i].key === lines[i + 1].key) sizes[i] = sizes[i + 1];
+  }
+  const anyGroup = sizes.some((size) => size > 1);
+  return rows.map((row, i) => {
+    const first = i === 0 || lines[i].key !== lines[i - 1].key;
+    const last = i === rows.length - 1 || lines[i].key !== lines[i + 1].key;
+    return {
+      row, line: lines[i], inGroup: sizes[i] > 1, first, last,
+      breaks: anyGroup && i > 0 && first,
+    };
+  });
 }
 
 /**
@@ -101,32 +133,69 @@ PlacesHint.propTypes = {
   onDismiss: PropTypes.func.isRequired,
 };
 
-/** One entry: the name then the served line, as a text button, or plain text when there is nothing to open. */
-function PlaceItem({ row, pressable, onPress }) {
-  const line = lineOf(row);
+/**
+ * One entry: the name then the served line, as a text button, or plain text when there is nothing to open. In a group the
+ * line is printed once, as a lead before the group's first name (hidden from a screen reader); every button still speaks
+ * its own name then its own line. The button always sits in the same span, so a re-rank that moves a place in or out of a
+ * group never remounts it.
+ */
+function PlaceItem({
+  entry, pressable, onPress,
+}) {
+  const {
+    row, line, inGroup, first, last, breaks,
+  } = entry;
   const Chip = pressable ? 'button' : 'span';
   return (
-    <li className="wf-yp-item">
-      <Chip
-        {...(pressable ? { type: 'button', onClick: (event) => onPress(row, event) } : {})}
-        data-testid="your-places-chip"
-        data-kind={row.kind}
-        data-quiet={line.quiet ? 'true' : undefined}
-        className={`wf-yp-chip text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus${line.quiet ? ' wf-yp-quiet' : ''}`}
-      >
-        <span className="wf-yp-name">{row.name}</span>
-        <span className="sr-only">,</span>
-        {' '}
-        <span className="wf-yp-detail" data-testid="your-places-detail">{line.node}</span>
-      </Chip>
+    <li
+      className="wf-yp-item"
+      data-grouped={inGroup ? 'true' : undefined}
+      data-end={last ? 'true' : undefined}
+      data-break={breaks ? 'true' : undefined}
+    >
+      {inGroup && first && (
+        <span
+          aria-hidden="true"
+          className={`wf-yp-lead${line.quiet ? ' wf-yp-quiet' : ''}`}
+          data-testid="your-places-lead"
+        >
+          {line.lead}
+          :
+        </span>
+      )}
+      {/* Always there, so a re-rank never remounts the button. On a phone it keeps a name and its `·` on one line. */}
+      <span className="wf-yp-pair">
+        <Chip
+          {...(pressable ? { type: 'button', onClick: (event) => onPress(row, event) } : {})}
+          data-testid="your-places-chip"
+          data-kind={row.kind}
+          data-quiet={line.quiet ? 'true' : undefined}
+          className={`wf-yp-chip text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus${line.quiet ? ' wf-yp-quiet' : ''}`}
+        >
+          <span className="wf-yp-name">{row.name}</span>
+          <span className="sr-only">,</span>
+          {' '}
+          <span className={`wf-yp-detail${inGroup ? ' sr-only' : ''}`} data-testid="your-places-detail">{line.node}</span>
+        </Chip>
+        {inGroup && !last && <span aria-hidden="true" className="wf-yp-sep">·</span>}
+      </span>
     </li>
   );
 }
 
 PlaceItem.propTypes = {
-  row: PropTypes.shape({
-    kind: PropTypes.oneOf(['area', 'place']).isRequired,
-    name: PropTypes.string.isRequired,
+  entry: PropTypes.shape({
+    row: PropTypes.shape({
+      kind: PropTypes.oneOf(['area', 'place']).isRequired,
+      name: PropTypes.string.isRequired,
+    }).isRequired,
+    line: PropTypes.shape({
+      node: PropTypes.node, lead: PropTypes.node, quiet: PropTypes.bool,
+    }).isRequired,
+    inGroup: PropTypes.bool.isRequired,
+    first: PropTypes.bool.isRequired,
+    last: PropTypes.bool.isRequired,
+    breaks: PropTypes.bool.isRequired,
   }).isRequired,
   pressable: PropTypes.bool.isRequired,
   onPress: PropTypes.func.isRequired,
@@ -176,7 +245,8 @@ PlaceNotes.propTypes = {
  * <p>Every figure is served. A place's is its own best window (the same walk Find's place row and the area sheet make,
  * {@code topWindowFor}); an area's is the per-reader outlook ({@code GET /api/areas/outlook}) with its window, never
  * "best of the area" as a verdict, and a Lite-style gated member is counted and never rated. One entry per place:
- * {@code Crimdon Beach Fri sunrise, Worth it}. Below 3★ a place reads quietly
+ * {@code Crimdon Beach Fri sunrise, Worth it}. Consecutive places that would print the same line share it:
+ * {@code Fri sunrise · Worth it: Crimdon Beach · Bamburgh}, one flat list still, each name its own button. Below 3★ a place reads quietly
  * ({@code NOTHING_BETTER}); a place or area with nothing rated says so.
  *
  * <p><b>What a tap does.</b> A place with a worthwhile window opens the map view on that window, focused on the place
@@ -247,6 +317,7 @@ export default function YourPlacesRow({
   // toggles only, once the hint is gone.
   if (locked || !ready || nothingStarred) return null;
 
+  const entries = grouped(rows);
   const windowOf = (row) => windowOfRow(row, windows, outlook);
   // With no map there is nothing to press for a place (an area still has its sheet): the line is text.
   const isPressable = (row) => {
@@ -283,9 +354,10 @@ export default function YourPlacesRow({
         <ul
           className="wf-yp-row m-0 list-none p-0"
           data-testid="your-places-row"
+          data-grouped={entries.some((entry) => entry.inGroup) ? 'true' : undefined}
         >
-          {rows.map((row) => (
-            <PlaceItem key={row.key} row={row} pressable={isPressable(row)} onPress={press} />
+          {entries.map((entry) => (
+            <PlaceItem key={entry.row.key} entry={entry} pressable={isPressable(entry.row)} onPress={press} />
           ))}
         </ul>
       )}

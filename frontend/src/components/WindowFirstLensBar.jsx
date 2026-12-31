@@ -1,69 +1,14 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import { REACH_TIERS } from '../utils/reachLens.js';
-import { RATING_FLOORS, ratingFloorById } from '../utils/ratingLens.js';
+import { REACH_TIERS, driveSummary } from '../utils/reachLens.js';
+import { RATING_FLOORS } from '../utils/ratingLens.js';
+import { FURTHER_AHEAD_HEADING_ID } from '../utils/screenSections.js';
+import { LENS_RATING_WORDS } from '../utils/verdictWords.js';
 import GuideLink, { GuideWhy } from './guide/GuideLink.jsx';
-import LensDisclosure from './WindowFirstLensDisclosure.jsx';
-import SegmentButtons from './shared/SegmentButtons.jsx';
-
-/** The default for a bar mounted without a shell: nothing to tell. */
-const NO_POPOVER_CHANGE = () => {};
-
-/**
- * One segmented control — a caption and its chips, wrapped together so a wrap can never orphan one
- * from the other.
- *
- * <p>{@code aria-labelledby} pointing at the visible caption rather than an {@code aria-label} of
- * its own, and that is load-bearing on a bar whose captions change with the viewport. An
- * {@code aria-label} of "Drive time" over a visible "Drive from home" fails WCAG 2.5.3, because the
- * visible words are not in the accessible name; pointing at the caption makes the two the same
- * string by construction, at every width.
- *
- * <p><b>{@code aria-pressed} toggle buttons in a named group, not a radiogroup.</b> The handoff asks
- * for {@code role="radiogroup"} / {@code role="radio"}; this arm has shipped the toggle-group idiom
- * on this bar and on the drill-down's three controls since P8, and a radiogroup carries an APG
- * obligation the handoff does not mention — arrow-key roving with a single tab stop — which a
- * half-built one would announce and then not honour. What the handoff's bullet actually asks for is
- * satisfied either way: the group is named, the selection is exposed, and it does not rest on colour
- * alone (the 600 weight carries it). Recorded rather than silently skipped.
- */
-function LensSegment({
-  id, groupTestId, label, options, value, disabled, onSelect, className, segClassName = '', after = null,
-}) {
-  return (
-    <div className={`wf-lens-group ${className}`} data-testid={groupTestId}>
-      <span className="wf-lens-k" id={`${id}-label`}>{label}</span>
-      <SegmentButtons
-        id={id}
-        options={options}
-        value={value}
-        disabled={disabled}
-        onSelect={onSelect}
-        segClassName={segClassName}
-      />
-      {after}
-    </div>
-  );
-}
-
-LensSegment.propTypes = {
-  id: PropTypes.string.isRequired,
-  groupTestId: PropTypes.string.isRequired,
-  label: PropTypes.string.isRequired,
-  options: PropTypes.arrayOf(PropTypes.shape({
-    id: PropTypes.string.isRequired,
-    label: PropTypes.string.isRequired,
-  })).isRequired,
-  value: PropTypes.string.isRequired,
-  disabled: PropTypes.bool,
-  onSelect: PropTypes.func.isRequired,
-  className: PropTypes.string,
-  /** Marks the axis, so the selected chip can take that axis's own colour. */
-  segClassName: PropTypes.string,
-  /** A node after the chips, inside the group (the phone's `?`). */
-  after: PropTypes.node,
-};
+import LensSegment from './LensSegment.jsx';
+import WindowFirstLensSheet from './WindowFirstLensSheet.jsx';
+import Chevron from './shared/Chevron.jsx';
 
 /**
  * A verdict string with each {@code " · "} separator hidden from assistive tech, so it is not read as "middle dot".
@@ -135,28 +80,51 @@ const VERDICT_SHAPE = PropTypes.shape({
   announce: PropTypes.string.isRequired,
 });
 
-const POPOVER_NAME = PropTypes.oneOf(['drive', 'rating']);
+/**
+ * Where focus goes when the filter sheet or its guide closes. The lens button; past This week the bar is inert, so
+ * Further ahead's heading; and after a rotation to a wide layout (the button is gone) the pressed control in the bar.
+ *
+ * @param {?HTMLElement} button the lens button, or null once it has unmounted
+ * @returns {?HTMLElement}
+ */
+function sheetReturnTarget(button) {
+  const bar = document.querySelector('[data-testid="window-first-lens"]');
+  if (bar?.closest('[inert]')) return document.getElementById(FURTHER_AHEAD_HEADING_ID);
+  return button ?? bar?.querySelector('[aria-pressed="true"]:not(:disabled)') ?? null;
+}
 
 /** The bar's classes. A class for the stuck treatment, not a {@code data-} attribute: see the {@code .wf-lens} block. */
 const lensClass = (stuck, hidden) => `wf-lens${stuck ? ' wf-lens-stuck' : ''}${hidden ? ' wf-lens-away' : ''}`;
 
-/**
- * The override's marks and the Lite upsell. On a desktop they sit between the two controls, as they always have; on a
- * phone they follow the two chip rows (and wrap to a row of their own only while one is showing), so the focus order
- * stays the visual order.
- */
-function LensMarks({ lens, isMobile }) {
-  const { defaultTier, overridden, locked, resetToDefault } = lens;
+/** The desktop and tablet controls, with the override's marks and the Lite upsell between them. */
+function WideControls({ lens, ratingLens, originBase }) {
+  const {
+    tierId, defaultTier, overridden, locked, selectTier, resetToDefault,
+  } = lens;
   return (
     <>
+      <LensSegment
+        id="window-first-lens-tiers"
+        groupTestId="window-first-lens-controls"
+        // The caption names the base. (The phone's button says it in its accessible name, its sheet in the caption.)
+        label={originBase ? `Drive from ${originBase}` : 'Drive from home'}
+        options={REACH_TIERS}
+        value={tierId}
+        // A real `disabled` as well as the wrapper's `pointer-events: none`, because pointer-events
+        // does not stop a keyboard.
+        disabled={locked}
+        onSelect={selectTier}
+        // The lock dims the segment only: opacity composites its whole subtree, so on the group it would also dim the
+        // caption ("Drive from home"), which is text a Lite reader must still be able to read.
+        segClassName={locked ? 'wf-lens-locked' : ''}
+        className="wf-lens-controls"
+      />
+
       {overridden && (
         <span data-testid="window-first-lens-temporary" className="wf-lens-stick">today only</span>
       )}
-      {/* On a phone the Lite reader's Pro pill and "What does this do?" live in the Drive button and its popover. */}
-      {locked && !isMobile && (
-        <span data-testid="window-first-lens-upsell" className="wf-lens-pro">Pro</span>
-      )}
-      {locked && !isMobile && <GuideWhy section="lens" />}
+      {locked && <span data-testid="window-first-lens-upsell" className="wf-lens-pro">Pro</span>}
+      {locked && <GuideWhy section="lens" />}
       {overridden && (
         <button
           type="button"
@@ -167,99 +135,82 @@ function LensMarks({ lens, isMobile }) {
           {`Back to ${defaultTier.label}`}
         </button>
       )}
+
+      {/* Decorative. */}
+      <span className="wf-lens-rule" aria-hidden="true" />
+
+      <LensSegment
+        id="window-first-lens-floors"
+        groupTestId="window-first-lens-rating"
+        segClassName="wf-seg-rating"
+        label="Rated"
+        options={RATING_FLOORS}
+        value={ratingLens.floorId}
+        onSelect={ratingLens.selectFloor}
+        className="wf-lens-rating"
+      />
     </>
   );
 }
 
-LensMarks.propTypes = { lens: LENS_SHAPE.isRequired, isMobile: PropTypes.bool.isRequired };
-
-/** The drive control: a disclosure button on a phone, the segmented group otherwise. */
-function DriveControl({ lens, originBase, isMobile, popover, hidden, onPopoverChange }) {
-  const { tierId, defaultTier, locked, selectTier } = lens;
-  const tier = REACH_TIERS.find((candidate) => candidate.id === tierId) ?? defaultTier;
-  return isMobile ? (
-    <LensDisclosure
-      id="window-first-lens-tiers"
-      groupTestId="window-first-lens-controls"
-      // Away, the caption stays beside the button ("From Keswick"); at home the button says "Drive 1h 30min".
-      caption={originBase ? `From ${originBase}` : null}
-      prefix={originBase ? null : 'Drive'}
-      name={originBase ? `Drive from ${originBase}` : 'Drive from home'}
-      valueLabel={tier.label}
-      options={REACH_TIERS}
-      value={tierId}
-      onSelect={selectTier}
-      open={popover === 'drive' && !hidden}
-      onOpenChange={(next) => onPopoverChange(next ? 'drive' : null)}
-      locked={locked}
-    />
-  ) : (
-    <LensSegment
-      id="window-first-lens-tiers"
-      groupTestId="window-first-lens-controls"
-      // The desktop and tablet caption names the base. (The phone's disclosure button names it too: "From Keswick"
-      // beside the button, or "Drive" inside it at home.)
-      label={originBase ? `Drive from ${originBase}` : 'Drive from home'}
-      options={REACH_TIERS}
-      value={tierId}
-      // A real `disabled` as well as the wrapper's `pointer-events: none`, because pointer-events
-      // does not stop a keyboard.
-      disabled={locked}
-      onSelect={selectTier}
-      // The lock dims the segment only: opacity composites its whole subtree, so on the group it would also dim the
-      // caption ("Drive from home"), which is text a Lite reader must still be able to read.
-      segClassName={locked ? 'wf-lens-locked' : ''}
-      className="wf-lens-controls"
-    />
-  );
-}
-
-DriveControl.propTypes = {
+WideControls.propTypes = {
   lens: LENS_SHAPE.isRequired,
+  ratingLens: RATING_LENS_SHAPE.isRequired,
   originBase: PropTypes.string,
-  isMobile: PropTypes.bool.isRequired,
-  popover: POPOVER_NAME,
-  hidden: PropTypes.bool.isRequired,
-  onPopoverChange: PropTypes.func.isRequired,
 };
 
-/** The rating floor: a disclosure button on a phone (ending in the guide's {@code ?}), the segmented group otherwise. */
-function RatingControl({ ratingLens, isMobile, popover, hidden, onPopoverChange }) {
-  return isMobile ? (
-    <LensDisclosure
-      id="window-first-lens-floors"
-      groupTestId="window-first-lens-rating"
-      segClassName="wf-seg-rating"
-      caption="Rated"
-      name="Rated"
-      valueLabel={ratingFloorById(ratingLens.floorId)?.label ?? RATING_FLOORS[0].label}
-      options={RATING_FLOORS}
-      value={ratingLens.floorId}
-      onSelect={ratingLens.selectFloor}
-      open={popover === 'rating' && !hidden}
-      onOpenChange={(next) => onPopoverChange(next ? 'rating' : null)}
-      after={<GuideLink section="lens" size="compact" label="How the drive and rating bar works" />}
-    />
-  ) : (
-    <LensSegment
-      id="window-first-lens-floors"
-      groupTestId="window-first-lens-rating"
-      segClassName="wf-seg-rating"
-      label="Rated"
-      options={RATING_FLOORS}
-      value={ratingLens.floorId}
-      onSelect={ratingLens.selectFloor}
-      className="wf-lens-rating"
-    />
+/**
+ * The phone's one button (screen-spec.md C5): the two values in words, "today only" while overridden, a Lite reader's Pro
+ * pill, and the sheet behind it. The visible words lead its accessible name; away, the origin follows.
+ */
+function FiltersButton({
+  buttonRef, lens, ratingLens, originBase, open, onOpen,
+}) {
+  const tier = REACH_TIERS.find((candidate) => candidate.id === lens.tierId) ?? lens.defaultTier;
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className="wf-lens-filters"
+      data-testid="window-first-lens-filters"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={onOpen}
+    >
+      <span className="wf-lens-filters-t">
+        {driveSummary(tier)}
+        <span aria-hidden="true"> ·</span>
+        <span className="sr-only">,</span>
+        {' '}
+        {LENS_RATING_WORDS[ratingLens.floorId] ?? LENS_RATING_WORDS.any}
+        {lens.overridden && (
+          <span data-testid="window-first-lens-temporary">
+            <span aria-hidden="true"> ·</span>
+            <span className="sr-only">,</span>
+            {' '}
+            today only
+          </span>
+        )}
+      </span>
+      {lens.locked && (
+        <>
+          {' '}
+          <span className="wf-lens-pro" data-testid="window-first-lens-upsell">Pro</span>
+        </>
+      )}
+      {originBase && <span className="sr-only">{`, Drive from ${originBase}`}</span>}
+      <Chevron open={open} />
+    </button>
   );
 }
 
-RatingControl.propTypes = {
+FiltersButton.propTypes = {
+  buttonRef: PropTypes.shape({ current: PropTypes.instanceOf(Element) }).isRequired,
+  lens: LENS_SHAPE.isRequired,
   ratingLens: RATING_LENS_SHAPE.isRequired,
-  isMobile: PropTypes.bool.isRequired,
-  popover: POPOVER_NAME,
-  hidden: PropTypes.bool.isRequired,
-  onPopoverChange: PropTypes.func.isRequired,
+  originBase: PropTypes.string,
+  open: PropTypes.bool.isRequired,
+  onOpen: PropTypes.func.isRequired,
 };
 
 /**
@@ -371,37 +322,23 @@ VerdictReadout.propTypes = {
  * browser against the real stylesheet on 2026-09-05: both render at 105.313px, and the bar's height
  * (53.5px) and overflow are unchanged at 1440px and in the 640–781px band the CSS comment flags.
  *
- * <h2>Fell F5d: one row on a phone, two disclosure buttons</h2>
+ * <h2>One button on a phone</h2>
  *
- * <p>What the next section describes (two full-width chip rows) is the phone's history. Since F5d a phone draws Drive and
- * Rated as two disclosure buttons on ONE row ({@code WindowFirstLensDisclosure}: the button prints the current value, a
- * non-modal popover holds today's segmented group, stacked; screen-spec.md C5). The same state, the same guide {@code ?}; a
- * Lite reader's Drive button carries the Pro pill and opens a worded upsell. Desktop and tablet keep the segmented controls.
- * The popover's open state ({@code popover}) belongs to the shell, which clears it in {@code closeShellLayers}.
+ * <p>A phone draws the two values in one 44px button, "Any drive · Maybe and up", and the guide's {@code ?}. The button
+ * opens {@code WindowFirstLensSheet}, which holds the same segmented groups, "today only" and "Back to"; a Lite reader's
+ * button carries the {@code Pro} pill and the sheet's drive group is the worded upsell. Desktop and tablet keep the
+ * segmented controls. The sheet's open state belongs to the shell, which clears it in {@code closeShellLayers}; the
+ * sheet is a sibling of the bar so its events never reach the bar's focus handlers.
  *
- * <h2>History: two rows on a phone, and the label is what buys the room (replaced by F5d, above)</h2>
- *
- * <p>The bar used to be a hidden-scrollbar horizontal scroller at every width, so on a 390px screen
- * the tiers past "1h 30min" were off the right edge with nothing saying so. The handoff's fix is
- * layout rather than affordance — "a fade would advertise a scroll that shouldn't need to exist" —
- * and the room comes from the caption: the full fifteen-character label — {@code HOW FAR TONIGHT}
- * when P14 measured this, {@code DRIVE FROM HOME} since, identical in width for the reason the
- * section above gives — eats about a third of a phone viewport inline, where {@code Drive} on its
- * own does not. Each control then takes a full row with {@code flex: 1} chips, and nothing
- * overflows at 320px.
- *
- * <p>The caption text switches in JS rather than by rendering both and hiding one, because
- * {@code aria-labelledby} resolves through {@code display: none} — two captions would put both
- * strings in one accessible name at every width. {@code useIsMobile} is the app's own 639px
- * boundary; the handoff says 620px, and a second breakpoint 19px away would be one more thing to
- * keep in step with {@code .wf-spots}, {@code .wf-lens} and the sheet for no gain.
+ * <p>The caption text switches in JS rather than by rendering both and hiding one, because {@code aria-labelledby} resolves
+ * through {@code display: none}. {@code useIsMobile} is the app's own phone boundary.
  *
  * <h2>The readout is the verdict only</h2>
  *
  * <p>The pressed chips already say what both controls are set to, and the count line ({@code 6 spots · 4 windows}) that
  * once sat beside them is deleted (screen-spec.md section 4, amended 2026-12-02, strip-back-plan.md SB2): per window the
  * map's counts footer says {@code N of M shown}. With no verdict the readout renders nothing; on a phone the {@code ?}
- * ends the Rated row and the override's marks follow the rows.
+ * ends the row.
  *
  * <h2>The override is marked twice, and both marks are cheap</h2>
  *
@@ -410,12 +347,11 @@ VerdictReadout.propTypes = {
  * {@code overridden} flag the hook derives, so they cannot disagree, and both are absent while the
  * bar sits on its default. That is deliberately not the "marking the same fact twice" §2.7 warns
  * about: the pill is a statement and the button is an action, and a statement with no route back is
- * the shape this project has already had to fix once ("the setting appeared to do nothing").
+ * the shape this project has already had to fix once ("the setting appeared to do nothing"). On a phone the words are on
+ * the button and both marks are in the sheet.
  *
  * <p>Both belong to <em>reach</em> and neither has a rating twin, because nothing about the floor
- * expires: the rating filter's {@code Any} chip is its own reset and is on screen whenever the floor is. On a desktop they
- * sit between the two groups rather than inside the first; on a phone they follow both disclosure buttons (and wrap
- * onto a row of their own only while one is showing).
+ * expires: the rating filter's {@code Any} chip is its own reset and is on screen whenever the floor is.
  *
  * <h2>Role gating stops at reach</h2>
  *
@@ -423,8 +359,8 @@ VerdictReadout.propTypes = {
  * is <b>not</b> gated — it needs no per-user data and withholds nothing a role could not already
  * see, which is the same call {@code WindowSpotSheet} made for it at P11 and is what CLAUDE.md's
  * "breadcrumbs not paywalls" asks for. So a LITE reader gets greyed drive chips beside a live rating control (on a
- * phone, a Drive button carrying the Pro pill beside a live Rated button), which is the honest picture of what they
- * have.
+ * phone, a button carrying the Pro pill whose sheet keeps the rating group live), which is the honest picture of what
+ * they have.
  *
  * @param {object}   props
  * @param {object}   props.lens         the value from {@code useReachLens}
@@ -441,67 +377,69 @@ VerdictReadout.propTypes = {
 export default function WindowFirstLensBar({
   lens, ratingLens,
   originBase = null, stuck = false, hidden = false, attachLens, focusProps, verdict = null,
-  onVerdictAction, popover = null, onPopoverChange = NO_POPOVER_CHANGE,
+  onVerdictAction, sheetOpen = false, onSheetOpenChange,
 }) {
   const isMobile = useIsMobile();
-  const marks = <LensMarks lens={lens} isMobile={isMobile} />;
+  const filtersRef = useRef(null);
 
   return (
     <>
-    <div
-      ref={attachLens}
-      data-testid="window-first-lens"
-      className={lensClass(stuck, hidden)}
-      // Past This week the lens is not drawn but keeps its sticky slot (`visibility`, never `display`), and `inert` takes it
-      // out of the tab order and the accessibility tree (lens-this-week-only-plan.md).
-      inert={hidden || undefined}
-      {...focusProps}
-    >
-      {/* The greying is on the tier chips alone (`.wf-lens-locked`), and the desktop upsell is deliberately outside it:
-          WCAG 1.4.3 exempts an inactive control from the contrast floor, which is what lets the tiers sit at 0.45, but
-          the "Pro" pill is the call to action and under that opacity it failed the floor. */}
-      <DriveControl
-        lens={lens}
-        originBase={originBase}
-        isMobile={isMobile}
-        popover={popover}
-        hidden={hidden}
-        onPopoverChange={onPopoverChange}
-      />
+      <div
+        ref={attachLens}
+        data-testid="window-first-lens"
+        className={lensClass(stuck, hidden)}
+        // Past This week the lens is not drawn but keeps its sticky slot (`visibility`, never `display`), and `inert` takes it
+        // out of the tab order and the accessibility tree (lens-this-week-only-plan.md).
+        inert={hidden || undefined}
+        {...focusProps}
+      >
+        {isMobile ? (
+          <>
+            <FiltersButton
+              buttonRef={filtersRef}
+              lens={lens}
+              ratingLens={ratingLens}
+              originBase={originBase}
+              open={sheetOpen}
+              onOpen={() => onSheetOpenChange?.(true)}
+            />
+            <GuideLink section="lens" size="large" label="How the drive and rating bar works" />
+          </>
+        ) : (
+          // The greying is on the tier chips alone (`.wf-lens-locked`) and the upsell is outside it: WCAG 1.4.3 exempts
+          // an inactive control, but the "Pro" pill is the call to action and at that opacity it failed the floor.
+          <WideControls lens={lens} ratingLens={ratingLens} originBase={originBase} />
+        )}
 
-      {!isMobile && marks}
-
-      {/* Decorative; the phone layout hides it. */}
-      <span className="wf-lens-rule" aria-hidden="true" />
-
-      <RatingControl
-        ratingLens={ratingLens}
-        isMobile={isMobile}
-        popover={popover}
-        hidden={hidden}
-        onPopoverChange={onPopoverChange}
-      />
-
-      {isMobile && marks}
-
-      {/* The readout is the plan-level verdict and nothing else: with none, no element is drawn. */}
-      {verdict && <VerdictReadout verdict={verdict} isMobile={isMobile} onAction={onVerdictAction} />}
-      {!isMobile && <GuideLink className="wf-lens-q" section="lens" label="How the drive and rating bar works" />}
-    </div>
-    {/* ⚠️ Always mounted, and a sibling of the bar, OUTSIDE its `inert` subtree: a `role` added to a node that mounts with
-        its content is not announced, and the verdict appears in response to a chip press right
-        above it. Outside the `isMobile` branch so a resize does not remount it, and never inside
-        the lens (the commit that clears `inert` would then also write the text, and the region would enter the tree already
-        holding it: the failure this comment warns about) and never inside `.wf-lens-res`, whose `> span` rule would clip it. The visible line is not a live region —
-        the count changes on every chip press and would be noise. */}
-    <span
-      role="status"
-      aria-live="polite"
-      data-testid="window-first-lens-verdict-status"
-      className="sr-only"
-    >
-      {verdict?.announce ?? ''}
-    </span>
+        {/* The readout is the plan-level verdict and nothing else: with none, no element is drawn. */}
+        {verdict && <VerdictReadout verdict={verdict} isMobile={isMobile} onAction={onVerdictAction} />}
+        {!isMobile && <GuideLink className="wf-lens-q" section="lens" label="How the drive and rating bar works" />}
+      </div>
+      {/* A sibling of the bar, never inside it (see the sheet's own doc). */}
+      {isMobile && (
+        <WindowFirstLensSheet
+          open={sheetOpen}
+          onClose={() => onSheetOpenChange?.(false)}
+          lens={lens}
+          ratingLens={ratingLens}
+          originBase={originBase}
+          returnFocus={() => sheetReturnTarget(filtersRef.current)}
+        />
+      )}
+      {/* ⚠️ Always mounted, and a sibling of the bar, OUTSIDE its `inert` subtree: a `role` added to a node that mounts with
+          its content is not announced, and the verdict appears in response to a chip press right
+          above it. Outside the `isMobile` branch so a resize does not remount it, and never inside
+          the lens (the commit that clears `inert` would then also write the text, and the region would enter the tree already
+          holding it: the failure this comment warns about) and never inside `.wf-lens-res`, whose `> span` rule would clip it. The visible line is not a live region —
+          the count changes on every chip press and would be noise. */}
+      <span
+        role="status"
+        aria-live="polite"
+        data-testid="window-first-lens-verdict-status"
+        className="sr-only"
+      >
+        {verdict?.announce ?? ''}
+      </span>
     </>
   );
 }
@@ -526,8 +464,8 @@ WindowFirstLensBar.propTypes = {
   verdict: VERDICT_SHAPE,
   /** Applies a verdict action; the shell moves the lens and focus. */
   onVerdictAction: PropTypes.func,
-  /** The phone's open popover, {@code 'drive'}, {@code 'rating'} or null (the shell's state, cleared by {@code closeShellLayers}). */
-  popover: POPOVER_NAME,
-  /** Sets it ({@code 'drive'}, {@code 'rating'} or null). */
-  onPopoverChange: PropTypes.func,
+  /** Whether the phone's filter sheet is up (the shell's state, cleared by {@code closeShellLayers}). */
+  sheetOpen: PropTypes.bool,
+  /** Sets it. */
+  onSheetOpenChange: PropTypes.func,
 };

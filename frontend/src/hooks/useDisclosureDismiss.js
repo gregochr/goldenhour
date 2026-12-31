@@ -1,8 +1,7 @@
 import { useRef } from 'react';
 
 /**
- * The keyboard and focus contract of a non-modal popover behind a disclosure button (the masthead's menu and light, the
- * phone lens's choices): closed by Escape, with focus back on the button, and by focus leaving the wrapper for another
+ * The keyboard and focus contract of a non-modal popover behind a disclosure button (the masthead's menu and light): closed by Escape, with focus back on the button, and by focus leaving the wrapper for another
  * control. A null {@code relatedTarget} is ignored: Safari gives one for a tap on dead space, which the caller's catcher
  * handles.
  *

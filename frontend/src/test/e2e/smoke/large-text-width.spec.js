@@ -125,7 +125,7 @@ const soft = expect.configure({ soft: true });
 
 /** A disclosure's popover, when one is open, lies wholly inside the screen: nothing when it does, else its edges. */
 function popoverOutside(width) {
-  return [...document.querySelectorAll('[data-testid="masthead-light-popover"], .wf-lens-disc-pop')]
+  return [...document.querySelectorAll('[data-testid="masthead-light-popover"], [data-testid="window-first-lens-sheet"]')]
     .map((el) => el.getBoundingClientRect())
     .filter((box) => box.left < 0 || box.right > width + 0.5)
     .map((box) => `the popover runs from ${Math.round(box.left)} to ${Math.round(box.right)}`);
@@ -245,10 +245,10 @@ test('admin, planning from a place with a long name, with and without its light 
   });
 });
 
-const DRIVE_POP = 'window-first-lens-tiers-pop';
+const DRIVE_POP = 'window-first-lens-sheet';
 
 async function openDrive(page) {
-  await page.getByTestId('window-first-lens-tiers-trigger').click();
+  await page.getByTestId('window-first-lens-filters').click();
   await expect(page.getByTestId(DRIVE_POP)).toBeVisible();
 }
 
@@ -298,7 +298,7 @@ test('Lite, with every Further ahead row opened, and Drive open when away: fits 
     await expect(page.getByTestId('coming-up-watch-toggle-locked').first()).toBeVisible();
     await expect(page.getByTestId('wf-heat-key-outside')).toBeVisible();
   });
-  // Planning away, even from a short name, puts the Lite reader's wider Drive popover furthest along the row.
+  // Planning away, even from a short name, makes the Lite reader's button and sheet hold the most words.
   await goAway(page, 'Keswick');
   await expectFits(page, async () => {
     await settled(page);
@@ -308,26 +308,18 @@ test('Lite, with every Further ahead row opened, and Drive open when away: fits 
   }, { popover: DRIVE_POP });
 });
 
-test('at normal text the masthead is one line, and the menu and Drive catchers still cover the screen', async ({ page }) => {
+test('at normal text the masthead is one line, and the menu catcher still covers the screen', async ({ page }) => {
   await loginAndWaitForForecast(page, 'admin');
   await settled(page);
   expect((await page.getByTestId('window-first-mast-row').boundingBox()).height).toBe(51);
 
-  // The masthead and the lens are size containers; a press far from each must still land on its fixed catcher.
-  const popovers = [
-    ['masthead-menu', () => openMenu(page), 'masthead-menu-catcher'],
-    ['window-first-lens-tiers-trigger', () => page.getByTestId('window-first-lens-tiers-trigger').click(), 'wf-lens-disc-catcher'],
-  ];
-  for (const [name, open, catcher] of popovers) {
-    await open();
-    const cover = name === 'masthead-menu' ? page.getByTestId(catcher) : page.locator(`.${catcher}`);
-    expect(await cover.boundingBox(), `${name}: the catcher covers the screen`)
-      .toEqual({ x: 0, y: 0, width: WIDTH, height: HEIGHT });
-    await page.mouse.click(10, HEIGHT - 10);
-    await expect(cover).toHaveCount(0);
-  }
+  // The masthead is a size container; a press far from the menu must still land on its fixed catcher.
+  await openMenu(page);
+  const cover = page.getByTestId('masthead-menu-catcher');
+  expect(await cover.boundingBox(), 'the catcher covers the screen').toEqual({ x: 0, y: 0, width: WIDTH, height: HEIGHT });
+  await page.mouse.click(10, HEIGHT - 10);
+  await expect(cover).toHaveCount(0);
   await expect(page.getByTestId('masthead-menu')).toHaveCount(0);
-  await expect(page.getByTestId('window-first-lens-tiers-trigger')).toHaveAttribute('aria-expanded', 'false');
 });
 
 /** Meteor showers with the longest names and figures: a two-digit and three-digit hourly rate, over one night and four. */

@@ -3,7 +3,7 @@ import { readAppCss } from './appCss.js';
 
 /**
  * The first-paint literals behind `--wf-lens-reserve` / `--wf-bar-h` (WCAG 2.4.11: `scroll-margin-top` reads them until
- * `useLensReserve` has measured). jsdom has no layout, so the values are the browser measurements Fell F5d recorded
+ * `useLensReserve` has measured). jsdom has no layout, so the values are browser measurements
  * (index.css carries the figures), pinned here as text: a change to the lens that moves a row means re-measuring, and this
  * file is where that is noticed.
  */
@@ -14,10 +14,10 @@ describe('the lens reservation literals', () => {
     expect(css.match(/^ {2}--wf-lens-reserve: \d+px;/gm)).toEqual(['  --wf-lens-reserve: 98px;']);
   });
 
-  it('declares the phone reserve and lens height inside the phone query, from the one-row lens (131px and 96px)', () => {
-    const at = css.indexOf('    --wf-lens-reserve: 131px;');
+  it('declares the phone reserve and lens height inside the phone query, from the one-button lens (84px and 49px)', () => {
+    const at = css.indexOf('    --wf-lens-reserve: 84px;');
     expect(at).toBeGreaterThan(-1);
     expect(css.slice(css.lastIndexOf('@media', at), at)).toContain('(max-width: 639px)');
-    expect(css.slice(at, at + 80)).toContain('--wf-bar-h: 96px;');
+    expect(css.slice(at, at + 80)).toContain('--wf-bar-h: 49px;');
   });
 });

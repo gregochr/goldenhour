@@ -22,7 +22,7 @@ function resolveTarget(section, page) {
  * clickable rows and cards) and names the button as the focus-return target, since Safari does not focus a
  * clicked button and the default (the element focused at press time) would be {@code <body>}.
  */
-function useGuideDoor(section, page, returnFocus, note = undefined) {
+function useGuideDoor(section, page, returnFocus, note = undefined, onOpened = undefined) {
   const { openGuide } = useGuide();
   const ref = useRef(null);
   const target = resolveTarget(section, page);
@@ -30,6 +30,7 @@ function useGuideDoor(section, page, returnFocus, note = undefined) {
     e.stopPropagation();
     if (!target) return;
     openGuide(target.page, target.section, { returnFocus: returnFocus ?? (() => ref.current), note });
+    onOpened?.();
   }
   return { ref, onClick };
 }
@@ -43,7 +44,8 @@ export function targetValidator(props, propName, componentName) {
 }
 
 /**
- * The in-context guide door: a 24px round {@code ?} (or, {@code size="compact"}, 16px drawn) with a larger hit
+ * The in-context guide door: a 24px round {@code ?} (or, {@code size="compact"}, 16px drawn; {@code "large"}, 44px,
+ * beside the phone lens's button) with a larger hit
  * area (docs/engineering/user-guide-plan.md, G3; docs/engineering/ui-controls-plan.md, C6). It opens the guide at
  * {@code GUIDE_SECTIONS[section]}, or at {@code page} where there is no section. The click stops propagating
  * because the door lives inside clickable rows and cards, and inside Map panels whose own outside-press rules
@@ -53,7 +55,7 @@ export function targetValidator(props, propName, componentName) {
  * @param {string} [props.section] a GUIDE_SECTIONS key
  * @param {string} [props.page] a GUIDE_PAGES id, for a target with no section (Ask)
  * @param {string} props.label the accessible name and tooltip (what the door explains)
- * @param {'default'|'compact'} [props.size] the 24px door or the 16px compact one
+ * @param {'default'|'compact'|'large'} [props.size] the 24px door, the 16px compact one or the 44px one
  * @param {string} [props.className] extra classes for placement
  * @param {string} [props.testId] overrides the default {@code guide-link} test id
  * @param {string} [props.note] a short line the panel shows under its title (and names with `aria-describedby`)
@@ -63,7 +65,7 @@ export default function GuideLink({
   note = undefined,
 }) {
   const { ref, onClick } = useGuideDoor(section, page, null, note);
-  const classes = ['wf-guide-link', size === 'compact' ? 'wf-guide-link--compact' : '', className]
+  const classes = ['wf-guide-link', size === 'default' ? '' : `wf-guide-link--${size}`, className]
     .filter(Boolean).join(' ');
   return (
     <button
@@ -84,7 +86,7 @@ GuideLink.propTypes = {
   section: targetValidator,
   page: PropTypes.string,
   label: PropTypes.string.isRequired,
-  size: PropTypes.oneOf(['default', 'compact']),
+  size: PropTypes.oneOf(['default', 'compact', 'large']),
   className: PropTypes.string,
   testId: PropTypes.string,
   note: PropTypes.string,
@@ -98,15 +100,17 @@ GuideLink.propTypes = {
  * @param {object} props
  * @param {string} [props.section] a GUIDE_SECTIONS key
  * @param {string} [props.page] a GUIDE_PAGES id, for a target with no section (Ask)
+ * @param {function(): void} [props.onOpened] called after the guide opens, where the door's own layer must then close (it
+ *   cannot close first: the button would unmount before its press is handled)
  * @param {function(): ?HTMLElement} [props.returnFocus] where focus goes when the guide closes; an upsell popover
  *        passes its trigger, because the popover (and this button) is gone by then
  * @param {string} [props.className] extra classes for placement
  * @param {string} [props.testId] overrides the default {@code guide-why} test id
  */
 export function GuideWhy({
-  section = undefined, page = undefined, returnFocus = undefined, className = '', testId = 'guide-why',
+  section = undefined, page = undefined, returnFocus = undefined, className = '', testId = 'guide-why', onOpened = undefined,
 }) {
-  const { ref, onClick } = useGuideDoor(section, page, returnFocus);
+  const { ref, onClick } = useGuideDoor(section, page, returnFocus, undefined, onOpened);
   return (
     <button
       ref={ref}
@@ -123,6 +127,7 @@ export function GuideWhy({
 GuideWhy.propTypes = {
   section: PropTypes.string,
   page: PropTypes.string,
+  onOpened: PropTypes.func,
   returnFocus: PropTypes.func,
   className: PropTypes.string,
   testId: PropTypes.string,

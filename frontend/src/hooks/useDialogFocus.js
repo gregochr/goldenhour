@@ -10,9 +10,9 @@ const isNowhere = (el) => !el || el === document.body || el === document.documen
  * it — a detached node, a disabled control, `<body>` — and a restore that believes it succeeded
  * leaves the reader exactly where the failure put them.
  */
-const focusLanded = (el) => {
+const focusLanded = (el, options) => {
   if (!(el instanceof HTMLElement) || isNowhere(el) || !document.contains(el)) return false;
-  el.focus();
+  el.focus(options);
   return document.activeElement === el;
 };
 
@@ -217,7 +217,8 @@ export default function useDialogFocus(active = true, { restoreFallback = null }
       // outside that layer — the state the guard above exists to recover them from. The opener is
       // never held to this (callers that pass no fallback keep what they had); the opt-in is.
       if (modals.length > 0 && !modals.some((m) => m.contains(target))) return;
-      focusLanded(target);
+      // No scroll: a stand-in (a heading further down) must not move the reader's place.
+      focusLanded(target, { preventScroll: true });
     };
   }, [active]);
 

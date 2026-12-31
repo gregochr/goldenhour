@@ -28,14 +28,14 @@ const resizeTo = (isPhone) => act(() => handle.resize(isPhone ? 390 : 1280));
 function Bar({ locked = false, verdict = null, ...rest }) {
   const lens = useReachLens('2026-08-04', locked);
   const ratingLens = useRatingLens();
-  const [popover, setPopover] = useState(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   return (
     <WindowFirstLensBar
       lens={lens}
       ratingLens={ratingLens}
       verdict={verdict}
-      popover={popover}
-      onPopoverChange={setPopover}
+      sheetOpen={sheetOpen}
+      onSheetOpenChange={setSheetOpen}
       {...rest}
     />
   );
@@ -49,8 +49,9 @@ const status = () => screen.getByTestId('window-first-lens-verdict-status').text
 
 /** Chooses 45 minutes on the drive control, which is what puts the override's two marks on the bar. */
 const override = (isPhone) => {
-  if (isPhone) fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
+  if (isPhone) fireEvent.click(screen.getByTestId('window-first-lens-filters'));
   fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: '45 min' }));
+  if (isPhone) fireEvent.click(screen.getByTestId('bottom-sheet-close'));
 };
 
 const C = 'window-first-lens-controls';
@@ -62,6 +63,10 @@ const PRO = 'window-first-lens-upsell';
 const WHY = 'guide-why';
 const OUT = 'window-first-lens-readout';
 const Q = 'guide-link';
+const F = 'window-first-lens-filters';
+const PHONE_STOP = 'Any drive ·, Any rating';
+const PHONE_NARROWED = '45 min drive ·, Any rating ·, today only';
+const PHONE_LITE = 'Any drive ·, Any rating Pro';
 const GUIDE = 'How the drive and rating bar works';
 const TIERS = ['45 min', '1h 30min', '2h 30min', 'Any'];
 const FLOORS = ['Any', 'Maybe and up', 'Worth it'];
@@ -94,27 +99,27 @@ const MIXES = [
   },
   {
     isPhone: true, locked: false, verdict: null,
-    drawn: [C, RULE, R],
-    stops: ['Drive Any', 'Any', GUIDE],
-    overridden: [C, RULE, R, TEMP, RESET],
-    overriddenStops: ['Drive 45 min', 'Any', GUIDE, 'Back to Any'],
+    drawn: [F, Q],
+    stops: [PHONE_STOP, GUIDE],
+    overridden: [F, Q],
+    overriddenStops: [PHONE_NARROWED, GUIDE],
   },
   {
     isPhone: true, locked: false, verdict: VERDICT,
-    drawn: [C, RULE, R, OUT],
-    stops: ['Drive Any', 'Any', GUIDE, ACT],
-    overridden: [C, RULE, R, TEMP, RESET, OUT],
-    overriddenStops: ['Drive 45 min', 'Any', GUIDE, 'Back to Any', ACT],
+    drawn: [F, Q, OUT],
+    stops: [PHONE_STOP, GUIDE, ACT],
+    overridden: [F, Q, OUT],
+    overriddenStops: [PHONE_NARROWED, GUIDE, ACT],
   },
   {
     isPhone: true, locked: true, verdict: null,
-    drawn: [C, RULE, R],
-    stops: ['Drive Any Pro', 'Any', GUIDE],
+    drawn: [F, Q],
+    stops: [PHONE_LITE, GUIDE],
   },
   {
     isPhone: true, locked: true, verdict: VERDICT,
-    drawn: [C, RULE, R, OUT],
-    stops: ['Drive Any Pro', 'Any', GUIDE, ACT],
+    drawn: [F, Q, OUT],
+    stops: [PHONE_LITE, GUIDE, ACT],
   },
 ];
 
@@ -152,12 +157,11 @@ describe('WindowFirstLensBar — what survives a change', () => {
   it.each([false, true])('keeps every control it already had when the override marks arrive (phone %s)', (isPhone) => {
     viewport(isPhone);
     render(<Bar verdict={VERDICT} />);
-    const floors = isPhone ? 'window-first-lens-floors-trigger' : 'window-first-lens-floors';
-    const drive = isPhone ? 'window-first-lens-tiers-trigger' : 'window-first-lens-tiers';
-    const kept = [drive, floors, OUT, 'guide-link'].map((id) => screen.getByTestId(id));
+    const ids = [...(isPhone ? [F] : ['window-first-lens-tiers', 'window-first-lens-floors']), OUT, 'guide-link'];
+    const kept = ids.map((id) => screen.getByTestId(id));
     override(isPhone);
     expect(screen.getByTestId(TEMP)).toBeInTheDocument();
-    [drive, floors, OUT, 'guide-link'].forEach((id, i) => expect(screen.getByTestId(id)).toBe(kept[i]));
+    ids.forEach((id, i) => expect(screen.getByTestId(id)).toBe(kept[i]));
   });
 
   it('keeps focus on a pressed tier while the marks appear beside it', () => {
@@ -177,7 +181,7 @@ describe('WindowFirstLensBar — what survives a change', () => {
     const node = screen.getByTestId('window-first-lens-verdict-status');
     readout.focus();
     resizeTo(true);
-    expect(screen.getByTestId('window-first-lens-tiers-trigger')).toBeInTheDocument();
+    expect(screen.getByTestId(F)).toBeInTheDocument();
     expect(screen.getByTestId(OUT)).toBe(readout);
     expect(readout).toHaveFocus();
     resizeTo(false);
@@ -187,7 +191,7 @@ describe('WindowFirstLensBar — what survives a change', () => {
   });
 });
 
-describe('WindowFirstLensBar — the bar itself and the popover it is told about', () => {
+describe('WindowFirstLensBar — the bar itself and the sheet it is told about', () => {
   beforeEach(() => viewport(false));
 
   it.each([
@@ -210,22 +214,23 @@ describe('WindowFirstLensBar — the bar itself and the popover it is told about
     expect(onFocus).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ['drive', 'window-first-lens-tiers'],
-    ['rating', 'window-first-lens-floors'],
-  ])('opens the %s popover only while named and not hidden, and asks to close it with null', (name, id) => {
+  it('draws the sheet only while told it is open, and asks to open or close it', () => {
     viewport(true);
-    const onPopoverChange = vi.fn();
-    const { rerender } = render(<Bar popover={name} onPopoverChange={onPopoverChange} />);
-    expect(screen.getByTestId(`${id}-pop`)).toBeInTheDocument();
-    rerender(<Bar popover={name} onPopoverChange={onPopoverChange} hidden />);
-    expect(screen.queryByTestId(`${id}-pop`)).toBeNull();
-    rerender(<Bar popover={null} onPopoverChange={onPopoverChange} />);
-    expect(screen.queryByTestId(`${id}-pop`)).toBeNull();
-    fireEvent.click(screen.getByTestId(`${id}-trigger`));
-    expect(onPopoverChange).toHaveBeenLastCalledWith(name);
-    rerender(<Bar popover={name} onPopoverChange={onPopoverChange} />);
-    fireEvent.click(screen.getByTestId(`${id}-catcher`));
-    expect(onPopoverChange).toHaveBeenLastCalledWith(null);
+    const onSheetOpenChange = vi.fn();
+    const { rerender } = render(<Bar sheetOpen={false} onSheetOpenChange={onSheetOpenChange} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByTestId(F));
+    expect(onSheetOpenChange).toHaveBeenLastCalledWith(true);
+    rerender(<Bar sheetOpen onSheetOpenChange={onSheetOpenChange} />);
+    expect(screen.getByRole('dialog', { name: 'Drive and rating' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('bottom-sheet-close'));
+    expect(onSheetOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('does not fail to press the button with no shell to tell', () => {
+    viewport(true);
+    render(<Bar onSheetOpenChange={undefined} />);
+    fireEvent.click(screen.getByTestId(F));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

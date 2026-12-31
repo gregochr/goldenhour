@@ -146,8 +146,8 @@ for (const W of [360, 375, 390]) {
     test('the lens stays drawn under a keyboard-focused chip, and goes on the blur', async ({ page }) => {
       await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
-      // The phone's lens is two disclosure buttons (Fell F5d), not segmented chips.
-      const chip = page.getByTestId('window-first-lens-tiers-trigger');
+      // The phone's lens is one button, not segmented chips.
+      const chip = page.getByTestId('window-first-lens-filters');
       await requireRoomToScroll(page);
       await chip.focus();
       await scrollPastWeek(page);
@@ -161,12 +161,28 @@ for (const W of [360, 375, 390]) {
       await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
-      // A real pointer press: focus lands on the chip without :focus-visible.
-      await page.getByTestId('window-first-lens-floors-trigger').click();
+      // A real pointer press on the button and on the sheet's Close: focus comes back to the button without
+      // :focus-visible.
+      await page.getByTestId('window-first-lens-filters').click();
+      await page.getByTestId('bottom-sheet-close').click();
       await scrollPastWeek(page);
       await settle(page);
       await expect(page.getByTestId('window-first-lens')).toHaveCSS('visibility', 'hidden');
       // Focus was moved to Further ahead's heading, never left in the inert lens or on <body>.
+      await expect(page.getByTestId('further-ahead-heading')).toBeFocused();
+    });
+
+    test('a sheet closed with the lens past This week hands focus to Further ahead, not <body>', async ({ page }) => {
+      await mockAlmanac(page, LONG);
+      await loginAndWaitForForecast(page, 'pro');
+      await requireRoomToScroll(page);
+      await page.getByTestId('window-first-lens-filters').click();
+      await expect(page.getByRole('dialog', { name: 'Drive and rating' })).toBeVisible();
+      // As a floor that shortens the week would: This week is now behind the bar the sheet holds drawn.
+      await scrollPastWeek(page);
+      await settle(page);
+      await page.getByTestId('bottom-sheet-close').click();
+      await expect(page.getByTestId('window-first-lens')).toHaveCSS('visibility', 'hidden');
       await expect(page.getByTestId('further-ahead-heading')).toBeFocused();
     });
 

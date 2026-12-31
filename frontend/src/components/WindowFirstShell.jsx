@@ -217,7 +217,7 @@ export default function WindowFirstShell(props) {
   // and Operations edges that call the closer during render.
   const {
     searchSeed, setSearchSeed, areaSheet, setAreaSheet, mastMenuOpen, setMastMenuOpen, lightPopOpen, setLightPopOpen,
-    lensPopover, setLensPopover, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
+    lensSheetOpen, setLensSheetOpen, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
     openSheetLayer, closeShellLayers, planPage, setPlanPage,
   } = useShellLayerState();
   // The area directory and the reader's outlook, fetched lazily: nothing is requested until Find first opens.
@@ -289,7 +289,7 @@ export default function WindowFirstShell(props) {
   });
 
   // Which modal layers are up (`utils/shellLayers.js`, where the Escape order is documented).
-  const { stackedOverLayer, modalOpenOverLayer } = shellLayersUp({ sheetCard, areaSheet, searchSeed, guideModal, planPage });
+  const { stackedOverLayer, modalOpenOverLayer } = shellLayersUp({ sheetCard, areaSheet, searchSeed, guideModal, planPage, lensSheetOpen });
   /**
    * Ask PhotoCast's entry and sheet (plan §2.6, F1b).
    *
@@ -382,7 +382,7 @@ export default function WindowFirstShell(props) {
     openWindowOnMap, findOffered, openFind, findButton, openPlaceOnMap, mapFindWindows, pickFindLocation,
     pickFindWindow, pickFindRegion, pickFindArea,
   } = useShellFindDoors({
-    showOnMap, operationsShown, searchSeed, setSearchSeed, stackedOverLayer, guideModal, setLensPopover, shellRef,
+    showOnMap, operationsShown, searchSeed, setSearchSeed, stackedOverLayer, guideModal, shellRef,
     mapOpen, onFindOpenChange, sheetCard, areaSheet, heatStripCards, forecastDates, detailScoreIndex, openMap,
     overtake, onFindOnMap, areaFromFindRef, openSheetLayer, setOrigin, setAreaSheet,
   });
@@ -400,7 +400,7 @@ export default function WindowFirstShell(props) {
   });
 
   const { conflict, applyConflictAction, lensPast } = useShellLensPlan({
-    windowCards, origin, reachLens, ratingLens, reachMeasured, weekNode, isMobile, shellRef,
+    windowCards, origin, reachLens, ratingLens, reachMeasured, weekNode, isMobile, shellRef, lensSheetOpen,
   });
 
 
@@ -411,9 +411,9 @@ export default function WindowFirstShell(props) {
     askDockEntry, askEntryKind, askSurface, askSheetShown, askDockShown, openAskSheet, openAskDock,
   });
 
-  // The phone's light and lens popovers are let go during render when their buttons are not drawn (F6).
+  // The phone's light popover and filter sheet are let go during render when their buttons are not drawn (F6).
   const lightShown = useShellPopoverReleases({
-    origin, awayLight, light, isMobile, lightPopOpen, setLightPopOpen, lensPopover, setLensPopover, lensPast,
+    origin, awayLight, light, isMobile, lightPopOpen, setLightPopOpen, lensSheetOpen, setLensSheetOpen,
   });
 
   return (
@@ -461,7 +461,7 @@ export default function WindowFirstShell(props) {
         searchOpen={searchSeed != null || stackedOverLayer} healthDot={healthDot} healthPill={healthPill}
         askRoom={!mapOpen && askFields} light={light} awayLight={awayLight} origin={origin} setOrigin={setOrigin}
         homePlace={homePlace} lightPopOpen={lightPopOpen} lightShown={lightShown} setLightPopOpen={setLightPopOpen}
-        setLensPopover={setLensPopover} closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode}
+        closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode}
         onOpenSettings={onOpenSettings} onSignOut={onSignOut} menuBtnRef={menuBtnRef} mastMenuOpen={mastMenuOpen}
         setMastMenuOpen={setMastMenuOpen} healthStatusLine={healthStatusLine} guideScreenPage={guideScreenPage}
         toggleGuide={toggleGuide} guide={guide} guideDockShown={guideDockShown} onOpenOperations={onOpenOperations}
@@ -494,8 +494,8 @@ export default function WindowFirstShell(props) {
         origin={origin}
         conflict={conflict}
         onVerdictAction={applyConflictAction}
-        popover={lensPopover}
-        onPopoverChange={setLensPopover}
+        sheetOpen={lensSheetOpen}
+        onSheetOpenChange={setLensSheetOpen}
       />
 
       {/* The screen's column: This week, then Further ahead. There is no tab panel and no hidden state any more: the
