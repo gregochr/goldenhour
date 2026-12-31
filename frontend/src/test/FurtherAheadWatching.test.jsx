@@ -142,16 +142,12 @@ describe('A watched entry, marked in its own month', () => {
     }
   });
 
-  it('is an entry a lane draws (graduated): neither listed nor marked anywhere', () => {
-    render(withFavourites(pane({ graduatedIds: new Set([MOON]) }), { dates: ['supermoon:2026-08-20'] }));
-    expect(document.querySelector(`[data-entry-id="${MOON}"]`)).toBeNull();
-    expect(screen.queryByTestId('watching-unlisted')).toBeNull();
-  });
-
-  it('is a tide run a lane draws: it stays listed, marked and open (runs never graduate)', () => {
-    render(withFavourites(pane({ graduatedIds: new Set([SPRING]) }), { dates: ['spring-tide:2026-08-12'] }));
-    expect(entryEl(SPRING)).toHaveAttribute('data-watched', 'true');
-    expect(entryEl(SPRING)).toHaveAttribute('data-open', 'true');
+  it('is a supermoon, a meteor shower and a tide run alike: listed, marked and open', () => {
+    render(withFavourites(pane(), { dates: ['supermoon:2026-08-20', 'meteor:2026-08-12', 'spring-tide:2026-08-12'] }));
+    for (const id of [MOON, PERSEIDS, SPRING]) {
+      expect(entryEl(id)).toHaveAttribute('data-watched', 'true');
+      expect(entryEl(id)).toHaveAttribute('data-open', 'true');
+    }
     expect(screen.queryByTestId('watching-unlisted')).toBeNull();
   });
 });
@@ -260,18 +256,13 @@ describe('Watching, the watches the served feed no longer names', () => {
     expect(children).toEqual(['equinox:2026-08-10', PERSEIDS, SPRING, 'equinox:2026-08-15', MOON]);
   });
 
-  it('is not drawn before the feed has arrived, and a served-but-graduated entry is never "no longer listed"', () => {
-    render(withFavourites(pane({ status: 'loading', events: null }), { dates }));
-    expect(screen.queryByTestId('watching-unlisted')).toBeNull();
-    const { unmount } = render(withFavourites(
-      pane({ graduatedIds: new Set([MOON]) }), { dates: ['supermoon:2026-08-20'] },
-    ));
+  it('is not drawn before the feed has arrived, and a served entry is never "no longer listed"', () => {
+    const { unmount } = render(withFavourites(pane({ status: 'loading', events: null }), { dates }));
     expect(screen.queryByTestId('watching-unlisted')).toBeNull();
     unmount();
-    // A lane-carried tide run is listed, so it is no more "no longer listed" than a graduated one.
-    render(withFavourites(pane({ graduatedIds: new Set([SPRING]) }), { dates: ['spring-tide:2026-08-12'] }));
+    render(withFavourites(pane(), { dates: ['supermoon:2026-08-20'] }));
     expect(screen.queryByTestId('watching-unlisted')).toBeNull();
-    expect(entryEl(SPRING)).not.toBeNull();
+    expect(entryEl(MOON)).not.toBeNull();
   });
 
   it('is not drawn for a date that has passed', () => {
@@ -379,24 +370,35 @@ describe('Watching with the real provider: nothing moves', () => {
     await act(async () => { fireEvent.click(before); });
     return { rerender };
   };
-  const graduate = (rerender) => act(async () => {
-    rerender(<FavouritesProvider pro>{pane({ graduatedIds: new Set([PERSEIDS]) })}</FavouritesProvider>);
+  const leave = (rerender) => act(async () => {
+    rerender(<FavouritesProvider pro>{pane({ events: { entries: ENTRIES.slice(1), counts: COUNTS } })}</FavouritesProvider>);
   });
 
-  it('⚠️ a watch whose entry graduates to a lane as it lands: focus goes to the Further ahead heading, never the body', async () => {
+  it('⚠️ a watch whose entry leaves the feed as it lands: focus goes to the Further ahead heading, never the body', async () => {
     const { rerender } = await openAndWatch();
     expect(document.activeElement).toBe(toggleOf(PERSEIDS));
-    await graduate(rerender);
+    await leave(rerender);
     expect(entryEl(PERSEIDS)).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('further-ahead-heading'));
   });
 
-  it('a reader who has moved focus elsewhere is not pulled back when the entry graduates', async () => {
+  it('a reader who has moved focus elsewhere is not pulled back when the entry leaves', async () => {
     const { rerender } = await openAndWatch();
     const elsewhere = chip('coastal');
     elsewhere.focus();
-    await graduate(rerender);
+    await leave(rerender);
     expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it('⚠️ unwatching a row the filter only kept because it was watched: focus goes to the heading', async () => {
+    localStorage.setItem('furtherAheadFilter', 'coastal');
+    setFavourite.mockResolvedValue(served([]));
+    await mount(['meteor:2026-08-12']);
+    const toggle = toggleOf(PERSEIDS);
+    toggle.focus();
+    await act(async () => { fireEvent.click(toggle); });
+    expect(entryEl(PERSEIDS)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('further-ahead-heading'));
   });
 
   it('⚠️ pressing Watch in an opened row leaves the row where it is, open, with focus on the same toggle', async () => {

@@ -1,14 +1,14 @@
 import {
   useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
-import { buildChronology } from '../utils/comingUpFeed.js';
+import { buildChronology, chipCounts } from '../utils/comingUpFeed.js';
 import { readFurtherAheadFilter, writeFurtherAheadFilter } from '../utils/furtherAheadFilter.js';
 import { readOpenOverrides, writeOpenOverrides } from '../utils/comingUpOpen.js';
 import { comingUpOutsideFacts } from '../utils/comingUpOutside.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import useListedFeed from '../hooks/useListedFeed.js';
 import {
-  activeFilterOf, chipsOf, countsOf, outsideByEntryFor, rowOrderOf, totalEntriesOf, trimmedAnyOf, unlistedOf,
+  activeFilterOf, countsOf, outsideByEntryFor, rowOrderOf, totalEntriesOf, unlistedOf,
   visibleChipsOf, watchedIdsOf, watchedKeysOfEntry,
 } from './furtherAheadModel.js';
 
@@ -18,7 +18,6 @@ import {
  *
  * @param {object} args
  * @param {?object} args.wireEvents the served feed
- * @param {?Set<string>} args.graduatedIds ids of the entries This week already shows as lanes
  * @param {?string} args.comingUpLastSeenDate the reader's stored last-seen date
  * @param {string} args.status the fetch status
  * @param {string} args.todayStr the reader's today
@@ -29,14 +28,11 @@ import {
  * @returns {object} the feed, chips, month groups, outside-your-picks lines and the row order
  */
 export default function useFurtherAheadView({
-  wireEvents, graduatedIds, comingUpLastSeenDate, status, todayStr, forecastDates, locations, storedFilter, favourites,
+  wireEvents, comingUpLastSeenDate, status, todayStr, forecastDates, locations, storedFilter, favourites,
 }) {
-  // Met Office warning entries (W3b) are reconciled against the polled warnings, and the entries This week draws as
-  // lanes are taken out, in ONE place shared with the "Further ahead ↓" jump (`hooks/useListedFeed.js`), so the badge on
-  // the jump and on this heading are the same number and neither counts an entry this section does not list.
-  const {
-    events, listedEntries, badge, sinceEntry,
-  } = useListedFeed(wireEvents, graduatedIds, comingUpLastSeenDate);
+  // Met Office warning entries (W3b) are reconciled against the polled warnings in ONE place shared with the
+  // "Further ahead ↓" jump (`hooks/useListedFeed.js`), so the badge on the jump and on this heading are the same number.
+  const { events, badge, sinceEntry } = useListedFeed(wireEvents, comingUpLastSeenDate);
   const { allowedLocationIds } = useWindowFirstBriefing();
   const watchesReady = favourites.status === 'ready';
   const servedEntries = events?.entries;
@@ -49,23 +45,19 @@ export default function useFurtherAheadView({
     [watchesReady, status, favourites.dates, events, todayStr],
   );
   const watchedIds = useMemo(
-    () => watchedIdsOf(listedEntries, watchedKeysOf),
-    [listedEntries, watchedKeysOf],
+    () => watchedIdsOf(servedEntries, watchedKeysOf),
+    [servedEntries, watchedKeysOf],
   );
-  const trimmedAny = trimmedAnyOf(events, listedEntries);
   const counts = countsOf(events);
-  const totalEntries = totalEntriesOf(listedEntries);
-  const chips = useMemo(
-    () => chipsOf(trimmedAny, listedEntries, counts),
-    [trimmedAny, listedEntries, counts],
-  );
+  const totalEntries = totalEntriesOf(servedEntries);
+  const chips = useMemo(() => chipCounts(counts), [counts]);
   const visibleChips = useMemo(() => visibleChipsOf(chips), [chips]);
   const activeFilter = activeFilterOf(visibleChips, storedFilter);
   const monthGroups = useMemo(
     () => buildChronology(
-      listedEntries, todayStr, activeFilter, comingUpLastSeenDate, forecastDates, { keepIds: watchedIds, unlisted },
+      servedEntries, todayStr, activeFilter, comingUpLastSeenDate, forecastDates, { keepIds: watchedIds, unlisted },
     ),
-    [listedEntries, todayStr, activeFilter, comingUpLastSeenDate, forecastDates, watchedIds, unlisted],
+    [servedEntries, todayStr, activeFilter, comingUpLastSeenDate, forecastDates, watchedIds, unlisted],
   );
   const renderedEntries = useMemo(() => monthGroups.flatMap((group) => group.entries), [monthGroups]);
   const outsideFacts = useMemo(

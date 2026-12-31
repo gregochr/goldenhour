@@ -38,7 +38,6 @@ const favourites = (over = {}) => ({ status: 'ready', dates: [], ...over });
 const view = (over = {}) => renderHook((props) => useFurtherAheadView(props), {
   initialProps: {
     wireEvents: FEED,
-    graduatedIds: undefined,
     comingUpLastSeenDate: null,
     status: 'ready',
     todayStr: TODAY,
@@ -71,13 +70,6 @@ describe('useFurtherAheadView', () => {
     expect(result.rowOrder).toEqual([
       { kind: 'entry', id: 'meteor:2026-11-17' }, { kind: 'entry', id: 'spring-tide:2026-11-20' },
     ]);
-  });
-
-  it('leaves out the entries This week already shows, and counts the chips from what is left', () => {
-    const result = view({ graduatedIds: new Set(['meteor:2026-11-17']) });
-    expect(result.totalEntries).toBe(1);
-    expect(result.visibleChips.map((c) => [c.id, c.count])).toEqual([['all', 1], ['coastal', 1]]);
-    expect(result.monthGroups[0].items.map((i) => i.view.id)).toEqual(['spring-tide:2026-11-20']);
   });
 
   it('narrows the list to the remembered chip', () => {
@@ -159,7 +151,6 @@ describe('useFurtherAheadView', () => {
 describe('useFurtherAheadView when its inputs change', () => {
   const BASE = {
     wireEvents: FEED,
-    graduatedIds: undefined,
     comingUpLastSeenDate: null,
     status: 'ready',
     todayStr: TODAY,
@@ -189,20 +180,10 @@ describe('useFurtherAheadView when its inputs change', () => {
     });
   });
 
-  it('follows the listed rows when an entry graduates to a lane', () => {
+  it('follows the listed rows as the chip changes', () => {
     const { result, rerender } = mount();
     expect(result.current.rowOrder).toEqual([{ kind: 'entry', id: 'spring-tide:2026-11-20' }]);
     rerender({ ...BASE, storedFilter: 'all' });
-    expect(result.current.rowOrder).toEqual([
-      { kind: 'entry', id: 'meteor:2026-11-17' }, { kind: 'entry', id: 'spring-tide:2026-11-20' },
-    ]);
-    rerender({ ...BASE, storedFilter: 'all', graduatedIds: new Set(['meteor:2026-11-17']) });
-    expect(result.current.rowOrder).toEqual([{ kind: 'entry', id: 'spring-tide:2026-11-20' }]);
-  });
-
-  it('keeps a tide run among the listed rows when a lane carries it (runs never graduate)', () => {
-    const { result, rerender } = mount();
-    rerender({ ...BASE, storedFilter: 'all', graduatedIds: new Set(['spring-tide:2026-11-20']) });
     expect(result.current.rowOrder).toEqual([
       { kind: 'entry', id: 'meteor:2026-11-17' }, { kind: 'entry', id: 'spring-tide:2026-11-20' },
     ]);

@@ -11,8 +11,8 @@ export function longWeekday(dateStr) {
  * Where the tap goes, in words — the routes of {@code tapTopic} in {@code WindowFirstHeatStrip}, first match wins: the
  * Map door, else the strip's own window, else nowhere (null: the lane is plain text and its name says no destination).
  * The route and its wording read the same lane fields, so what a reader is told and what a press does cannot disagree.
- * Nothing says "Coming up" any more: a lane's almanac entry is shown here and not listed in Further ahead
- * (one-screen-plan.md D5), so there is nowhere further to go.
+ * Nothing says "Coming up" any more: a lane's press never goes to Further ahead, though its almanac entry has its row
+ * there too.
  */
 export function destination(lane, route = null) {
   if (route === 'watched') {

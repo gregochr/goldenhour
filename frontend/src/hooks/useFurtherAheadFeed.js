@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { markComingUpSeen } from '../api/settingsApi.js';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { warningsKey } from '../utils/comingUpWarnings.js';
@@ -8,15 +8,12 @@ import useComingUpFeed from './useComingUpFeed.js';
 import useListedFeed from './useListedFeed.js';
 import useSettledWithin from './useSettledWithin.js';
 
-/** No lane carries an almanac entry: the starting value of the graduated set, shared so it costs no allocation. */
-const NO_ENTRY_IDS = new Set();
-
 /** The longest the first almanac request waits for the first warnings read to answer or fail (ms). */
 export const WARNINGS_FIRST_READ_CAP_MS = 3000;
 
 /**
  * The Further ahead feed and everything the shell derives from it (`shell-app-split-plan.md` W4a): the almanac fetch
- * keyed on the polled warning set, the ids This week already draws as lanes, the NEW badge, the "watching" count, the
+ * keyed on the polled warning set, the NEW badge, the "watching" count, the
  * jump's accessible name, and the two writes that mark the feed seen. Hooks and memos only, in the order they sat in
  * `WindowFirstShell`; the shell calls it at the slot of the first of them, with `useFavourites()` read just above it
  * because the sheets read the same value.
@@ -29,7 +26,7 @@ export const WARNINGS_FIRST_READ_CAP_MS = 3000;
  * @param {object} inputs.favouritesState the `useFavourites()` value
  * @returns {{comingUp: {status: string, events: ?object, retry: function}, comingUpEntryIds: Set<string>,
  *   comingUpBadge: ?object, watchingCount: number, furtherAheadJumpLabel: (string|undefined),
- *   graduatedIds: Set<string>, setGraduatedIds: function, markSeen: function, handleFurtherAheadSeen: function}}
+ *   markSeen: function, handleFurtherAheadSeen: function}}
  *   the feed and its derivations
  */
 export default function useFurtherAheadFeed({
@@ -48,10 +45,6 @@ export default function useFurtherAheadFeed({
   const feed = useComingUpFeed(warningsSettled, todayStr, warningSetKey);
   // Not asked for yet reads as loading: the pane draws nothing for `idle`.
   const comingUp = feed.status === 'idle' ? { ...feed, status: 'loading' } : feed;
-  // The almanac entries This week already draws as lanes, reported by the heat strip (one-screen-plan.md D5). Further
-  // ahead lists everything else. The strip reports only when the SET changes (it keys on the sorted ids), so a
-  // re-render that draws the same lanes writes nothing; the setter is stable, so it never re-fires the strip's effect.
-  const [graduatedIds, setGraduatedIds] = useState(NO_ENTRY_IDS);
   // The ids Coming up lists under its All filter — every served entry, which is what the pills' jump may target
   // (glance-topic-strip-plan.md R1/R4). Empty unless the feed is READY: a stale `events` while a retry loads, or
   // after a failure, names rows that are not on screen.
@@ -65,7 +58,7 @@ export default function useFurtherAheadFeed({
    * showing: the badge answers "is anything new anywhere in the feed", a question the active filter
    * must not narrow.
    */
-  const { badge: comingUpBadge } = useListedFeed(comingUp.events, graduatedIds, comingUpLastSeenDate);
+  const { badge: comingUpBadge } = useListedFeed(comingUp.events, comingUpLastSeenDate);
   // The watched dates not yet past (screen-spec.md D2), drawn beside the jump. Only for a reader whose list has landed,
   // and only above zero: a Lite reader or the error state never shows a "0".
   const watchingCount = favouritesState.status === 'ready'
@@ -146,8 +139,6 @@ export default function useFurtherAheadFeed({
     comingUpBadge,
     watchingCount,
     furtherAheadJumpLabel,
-    graduatedIds,
-    setGraduatedIds,
     markSeen,
     handleFurtherAheadSeen,
   };

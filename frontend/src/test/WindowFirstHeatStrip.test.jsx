@@ -3759,7 +3759,7 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     id: 'spring-tide:run', type: 'spring-tide', startDate: D4, endDate: D6, coincidence: [], dayRanges: [],
   };
 
-  it('routes a press: a lane carrying a jump opens its window, never Coming up (the entry is drawn as the lane)', async () => {
+  it('routes a press: a lane carrying a jump opens its window, never Coming up', async () => {
     const onOpenLaneOnMap = vi.fn();
     await renderStrip({
       cards: COLUMNS,
@@ -3789,87 +3789,15 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     expect(lane.textContent).not.toMatch(/Coming up/);
   });
 
-  describe('reporting the entries the lanes carry, for Further ahead to leave out (D5)', () => {
-    it('reports the set of jump entries once the lanes are drawn', async () => {
-      const onLaneEntryIds = vi.fn();
-      await renderStrip({
-        cards: COLUMNS,
-        hotTopics: [tide(D4)],
-        comingUpEntries: [SPRING_RUN],
-        renderedEntryIds: new Set([SPRING_RUN.id]),
-        onLaneEntryIds,
-      });
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([SPRING_RUN.id]));
+  it('draws no lane when the strip withdraws (no spots)', async () => {
+    await renderStrip({
+      cards: COLUMNS,
+      spots: [],
+      hotTopics: [tide(D4)],
+      comingUpEntries: [SPRING_RUN],
+      renderedEntryIds: new Set([SPRING_RUN.id]),
     });
-
-    it('reports an empty set when no lane carries an entry (an entry with no lane stays listed)', async () => {
-      const onLaneEntryIds = vi.fn();
-      await renderStrip({
-        cards: COLUMNS,
-        hotTopics: [tide(D4)],
-        comingUpEntries: [],
-        renderedEntryIds: new Set(),
-        onLaneEntryIds,
-      });
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
-    });
-
-    it('reports an entry once however many lanes or days carry it, and not again when nothing changed', async () => {
-      const onLaneEntryIds = vi.fn();
-      const props = {
-        cards: COLUMNS,
-        hotTopics: [tide(D4, 1, 2), tide(D5, 2, 2), inversion(D6)],
-        comingUpEntries: [{ ...SPRING_RUN, endDate: D5 }],
-        renderedEntryIds: new Set([SPRING_RUN.id]),
-        onLaneEntryIds,
-      };
-      const view = await renderStrip(props);
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([SPRING_RUN.id]));
-      const calls = onLaneEntryIds.mock.calls.length;
-      await view.rerender();
-      expect(onLaneEntryIds.mock.calls.length).toBe(calls);
-    });
-
-    it('reports no entries when the strip withdraws (no spots), so the entry is not left out of both places', async () => {
-      const onLaneEntryIds = vi.fn();
-      await renderStrip({
-        cards: COLUMNS,
-        spots: [],
-        hotTopics: [tide(D4)],
-        comingUpEntries: [SPRING_RUN],
-        renderedEntryIds: new Set([SPRING_RUN.id]),
-        onLaneEntryIds,
-      });
-      expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
-      expect(onLaneEntryIds).not.toHaveBeenCalledWith(new Set([SPRING_RUN.id]));
-    });
-
-    it('takes its entries back when it unmounts', async () => {
-      const onLaneEntryIds = vi.fn();
-      const view = await renderStrip({
-        cards: COLUMNS,
-        hotTopics: [tide(D4)],
-        comingUpEntries: [SPRING_RUN],
-        renderedEntryIds: new Set([SPRING_RUN.id]),
-        onLaneEntryIds,
-      });
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([SPRING_RUN.id]));
-      await view.unmount();
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
-    });
-
-    it('is not an entry the feed has not rendered: a jump needs a listed entry to point at', async () => {
-      const onLaneEntryIds = vi.fn();
-      await renderStrip({
-        cards: COLUMNS,
-        hotTopics: [tide(D4)],
-        comingUpEntries: [SPRING_RUN],
-        renderedEntryIds: new Set(),
-        onLaneEntryIds,
-      });
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
-    });
+    expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
   });
 
   it('routes a press: a weather topic with a forecast opens the Map door, as the old block did', async () => {
@@ -4386,8 +4314,7 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
   });
 
   it('with no topic lane carrying the entry, adds a watched lane of its own: mark, name and metric over the plan', async () => {
-    const onLaneEntryIds = vi.fn();
-    await watching(['spring-tide:2026-08-04'], { onLaneEntryIds, onOpenWatched: vi.fn() });
+    await watching(['spring-tide:2026-08-04'], { onOpenWatched: vi.fn() });
     const lane = screen.getByTestId('wf-watched-lane');
     expect(lane.tagName).toBe('BUTTON');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
@@ -4395,8 +4322,6 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(within(lane).getByTestId('wf-watched-plan').textContent.replace(/\s+/g, ' '))
       .toBe('sunrise 05:20, best Crimdon Beach, tide on the light ›');
     expect(lane).toHaveAccessibleName(/^Spring tide, 4.6 m sunrise 05:20, best Crimdon Beach, tide on the light, watching, Wednesday, opens that window on the map$/);
-    // The entry is reported, so Further ahead and Watching do not list it a second time.
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
   });
 
@@ -4428,10 +4353,8 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
   });
 
   it('⚠️ DECORATES a topic lane that carries the entry that day, and never removes it (the two-question rule)', async () => {
-    const onLaneEntryIds = vi.fn();
     await watching(['spring-tide:2026-08-04'], {
       hotTopics: [tideTopic(D4, 1), tideTopic(D5, 2), tideTopic(D6, 3)],
-      onLaneEntryIds,
       onOpenWatched: vi.fn(),
       onOpenLaneOnMap: vi.fn(),
       openableKeys: new Set([`${D5}:SUNRISE`, `${D4}:SUNSET`]),
@@ -4443,33 +4366,28 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(within(lane).getByTestId('wf-watched-plan').textContent.replace(/\s+/g, ' '))
       .toBe('Wed sunrise 05:20, best Crimdon Beach, tide on the light ›');
     expect(lane).toHaveAccessibleName(/, watching/);
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     // Its own route is unchanged: it still opens its own window.
     fireEvent.click(lane);
     expect(lane.tagName).toBe('BUTTON');
   });
 
-  it('draws a meteor peak as text that says so, with no map route, and still takes the entry out of Further ahead', async () => {
+  it('draws a meteor peak as text that says so, with no map route', async () => {
     const meteor = {
       id: 'meteor:2026-08-05', type: 'meteor', title: 'Perseids', metric: '~100/hr', startDate: D5, endDate: D5,
       coincidence: [], dayRanges: [],
     };
-    const onLaneEntryIds = vi.fn();
-    await watching(['meteor:2026-08-05'], { comingUpEntries: [meteor], onLaneEntryIds, onOpenWatched: vi.fn() });
+    await watching(['meteor:2026-08-05'], { comingUpEntries: [meteor], onOpenWatched: vi.fn() });
     const lane = screen.getByTestId('wf-watched-lane');
     expect(lane.tagName).toBe('DIV');
     expect(lane).toHaveAttribute('data-kind', 'static');
     expect(within(lane).getByTestId('wf-watched-plan').textContent).toBe('clear-sky check on the night');
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([meteor.id]));
   });
 
   it('draws nothing for a watch with no window in the forecast, a reader whose list has not landed, or no watch', async () => {
-    const onLaneEntryIds = vi.fn();
     await watching(['spring-tide:2026-08-04'], {
-      cards: [stripCard(), CARDS[3]], onLaneEntryIds, onOpenWatched: vi.fn(),
+      cards: [stripCard(), CARDS[3]], onOpenWatched: vi.fn(),
     });
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
     cleanup();
     await renderStrip({
       cards: CARDS, comingUpEntries: [RUN], wrap: (node) => withFavourites(node, { status: 'loading', dates: ['spring-tide:2026-08-04'] }),
@@ -4491,12 +4409,10 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
   });
 
   it('⚠️ a watched entry a topic lane carries but whose plan finds no window still shows: the mark alone, no plan, no arrow', async () => {
-    const onLaneEntryIds = vi.fn();
     const noLight = CARDS.map((card) => ({ ...card, tide: { lightAlignment: 'NONE' }, bestReach: null }));
     await watching(['spring-tide:2026-08-04'], {
       cards: noLight,
       hotTopics: [tideTopic(D4, 1), tideTopic(D5, 2), tideTopic(D6, 3)],
-      onLaneEntryIds,
       onOpenWatched: vi.fn(),
       onOpenLaneOnMap: vi.fn(),
       openableKeys: new Set([`${D5}:SUNRISE`, `${D4}:SUNSET`]),
@@ -4508,17 +4424,13 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane.textContent).not.toContain('›');
     expect(lane).toHaveAccessibleName(/, watching/);
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
-    // One home: the lane that carries it.
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
   });
 
-  it('with no lane carrying a plan-less watched entry, nothing is drawn and the entry is left for Watching', async () => {
-    const onLaneEntryIds = vi.fn();
+  it('with no lane carrying a plan-less watched entry, nothing is drawn here', async () => {
     const noLight = CARDS.map((card) => ({ ...card, tide: { lightAlignment: 'NONE' }, bestReach: null }));
-    await watching(['spring-tide:2026-08-04'], { cards: noLight, onLaneEntryIds, onOpenWatched: vi.fn() });
+    await watching(['spring-tide:2026-08-04'], { cards: noLight, onOpenWatched: vi.fn() });
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
     expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
   });
 
   it('⚠️ a decorated topic lane with a plan presses through the watched route: the window and the best place', async () => {
@@ -4649,8 +4561,7 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     });
   });
 
-  it('⚠️ a watched entry whose plan day has no column here still has its topic lane marked (mark only), one home', async () => {
-    const onLaneEntryIds = vi.fn();
+  it('⚠️ a watched entry whose plan day has no column here still has its topic lane marked (mark only)', async () => {
     // D6's only window has a kind the grid has no row for, so it opens no column, but the tide is on its light.
     const noColumn = [
       CARDS[0],
@@ -4664,7 +4575,6 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     await watching(['spring-tide:2026-08-04'], {
       cards: noColumn,
       hotTopics: [tideTopic(D4, 1), tideTopic(D5, 2)],
-      onLaneEntryIds,
       onOpenWatched: vi.fn(),
       onOpenLaneOnMap: vi.fn(),
       openableKeys: new Set([`${D5}:SUNRISE`, `${D4}:SUNSET`]),
@@ -4673,11 +4583,9 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane).toHaveAttribute('data-watched', 'true');
     expect(within(lane).queryByTestId('wf-watched-plan')).toBeNull();
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
   });
 
-  it('with no lane to carry such an entry, it is not graduated: it stays for Watching', async () => {
-    const onLaneEntryIds = vi.fn();
+  it('with no lane to carry such an entry, draws nothing here', async () => {
     const noColumn = [
       CARDS[0],
       stripCard({
@@ -4685,9 +4593,8 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
         tide: { lightAlignment: 'HW' }, bestReach: null,
       }),
     ];
-    await watching(['spring-tide:2026-08-04'], { cards: noColumn, onLaneEntryIds, onOpenWatched: vi.fn() });
+    await watching(['spring-tide:2026-08-04'], { cards: noColumn, onOpenWatched: vi.fn() });
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
   });
 
   it('the toast resolver promises "This week" only when the strip draws lanes: with no spots it answers nothing', async () => {
@@ -5158,7 +5065,7 @@ describe('WindowFirstHeatStrip — grid identity, paint counts and effect order'
     });
   });
 
-  it('runs its mount effects in one order: placement, watch home, lane ids, paint, Ask scroll, tile height', async () => {
+  it('runs its mount effects in one order: placement, watch home, paint, Ask scroll, tile height', async () => {
     const log = [];
     placeAllLabels.mockImplementationOnce(() => { log.push('place'); return new Map(); });
     drawGeo.mockImplementation(() => { log.push('paint'); return null; });
@@ -5172,7 +5079,6 @@ describe('WindowFirstHeatStrip — grid identity, paint counts and effect order'
 
     await withMeasuredThumbs(180, () => renderStrip({
       cards: CARDS,
-      onLaneEntryIds: () => { log.push('lane ids'); },
       highlightKeys: new Map([[`${TODAY}:SUNSET`, 1]]),
       wrap: (node) => (
         <FavouritesContext.Provider value={{ ...favouritesValue(), registerWatchHome }}>{node}</FavouritesContext.Provider>
@@ -5180,7 +5086,7 @@ describe('WindowFirstHeatStrip — grid identity, paint counts and effect order'
     }));
     drawGeo.mockImplementation(() => null);
 
-    expect([...new Set(log)]).toEqual(['place', 'watch home', 'lane ids', 'paint', 'ask scroll', 'tile height']);
+    expect([...new Set(log)]).toEqual(['place', 'watch home', 'paint', 'ask scroll', 'tile height']);
   });
 
   // A stale repaint shows as a paint with the old rating: the canvas host must hold the new paint callback first.

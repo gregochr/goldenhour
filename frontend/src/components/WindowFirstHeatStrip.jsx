@@ -9,7 +9,7 @@ import { useHeatStripPaint } from '../hooks/useHeatStripPaint.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useStripFocusRescue } from '../hooks/useStripFocusRescue.js';
 import { useAskHighlightScroll } from '../hooks/useAskHighlightScroll.js';
-import { useWatchHome, useLaneEntryIds } from '../hooks/useHeatStripWatch.js';
+import { useWatchHome } from '../hooks/useHeatStripWatch.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import { MATRIX_ROW } from '../utils/windowFirstMatrix.js';
 import { isFoldedQuiet, topicLaneCount } from '../utils/quietDays.js';
@@ -178,10 +178,6 @@ export { THUMB_ASPECT_MIN, THUMB_ASPECT_MAX, thumbAspect } from '../utils/heatSt
  * @param {?object}  [props.origin]   the away origin, or null for home — framing and scope
  * @param {Function} [props.onSearchRegion] opens search pre-filled with a region name
  * @param {Array}    [props.comingUpEntries] the served almanac entries, for a topic pill's jump
- * @param {Function} [props.onLaneEntryIds] `(Set<string>)` — the almanac entries the lanes drawn here carry the jump
- *                                    of, and the watched entries a lane here shows; Further ahead leaves them out so
- *                                    nothing shows twice (one-screen-plan.md D5, screen-spec.md D2). Called when the
- *                                    set changes
  * @param {Set<string>} [props.quietOpen] the quiet days (ISO dates) the reader has opened this session; a quiet day not in
  *                                    it is folded to one line (screen-spec.md D5). The shell owns it, so it survives a remount
  * @param {Function} [props.onQuietToggle] `(date)` — a quiet day's fold button was pressed
@@ -204,7 +200,7 @@ export default function WindowFirstHeatStrip(props) {
     origin, onSearchRegion, homeCoords, highlightKeys, bestWindow,
     picksLocked, groundSets, picks,
     comingUpEntries, renderedEntryIds, openableKeys, forecastDates,
-    onLaneEntryIds, onShowOnMap, onOpenLaneOnMap, onOpenWatched,
+    onShowOnMap, onOpenLaneOnMap, onOpenWatched,
     quietOpen, onQuietToggle, lanesOpen, onLanesToggle, light,
   } = withStripDefaults(props);
   // Your places (F4): the Glance best-spot line marks a place the reader bookmarked itself, and says so. A mark only.
@@ -218,7 +214,7 @@ export default function WindowFirstHeatStrip(props) {
   // reads the values it always did.
   const {
     framed, scopeNames, beyond, fitTo, frameAspect, movers, matrix, anySky, watched, decoratedLanes,
-    lanesDrawn, cardWarnings, warningLanes, quietDates, laneEntryKey, derived, unscored, stoodInFrame, plateHatched,
+    lanesDrawn, cardWarnings, warningLanes, quietDates, derived, unscored, stoodInFrame, plateHatched,
     unratedFor,
   } = useHeatStripModel({
     cards, spots, reachById, origin, todayStr, hotTopics, comingUpEntries, renderedEntryIds, openableKeys,
@@ -237,7 +233,6 @@ export default function WindowFirstHeatStrip(props) {
   const footerFor = (dayDate) => warningFooterFor(servedWarnings, warningLanes, firstMatrixDate, dayDate);
   // Quiet days (screen-spec.md D5): the fold's ids hang off one prefix.
   const foldBase = useId();
-  useLaneEntryIds(laneEntryKey, onLaneEntryIds);
   // The thumbnails' painting, their per-card frames and the label placement pass (hooks/useHeatThumbFrames.js).
   const {
     frames, labelPlacements, registerLabelNode, paint, measureKey,
@@ -486,8 +481,6 @@ WindowFirstHeatStrip.propTypes = {
   openableKeys: PropTypes.instanceOf(Set),
   /** The dates the reader holds a colour forecast for; null is "not known", an array (even empty) is known. */
   forecastDates: PropTypes.arrayOf(PropTypes.string),
-  /** `(Set<string>)` — the entries the drawn lanes carry the jump of; see the prop's doc above. */
-  onLaneEntryIds: PropTypes.func,
   /** `({window, focus, from})` — a watched date's lane: opens the map view on its window and best place. */
   onOpenWatched: PropTypes.func,
   /** The quiet days (ISO dates) the reader has opened; a quiet day not in it is folded. */
