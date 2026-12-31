@@ -1,6 +1,6 @@
 # Aurora: judge cloud over tonight's dark hours
 
-Status: **Phase 1 built (2026-12-31); approved by the owner the same day. Phase 2 (the paid refresh) is planned and on hold until its costs are measured.** One PR each.
+Status: **Phase 1 built (2026-12-31); approved by the owner the same day. Phase 2 (the paid refresh) is planned, its costs are measured, and it is on hold until Phase 1 has been through one real alert.** One PR each.
 Reviewed once against the code (2026-12-31); this is the corrected version.
 
 ## The defect
@@ -134,12 +134,17 @@ check therefore leans towards paying. It still pays only once.
 | | |
 |---|---|
 | One scoring in October, before the output trim of 2026-11-01 | £0.31 to £0.38 (three on 2026-10-30) |
-| One scoring now, **estimated** | **about 11p to 17p** (the trim was expected to cut output by 55 to 65%) |
+| One scoring now, **measured** | **about 10p** ($0.14) on average, 16p ($0.21) at most |
 | How often | At most once per qualifying alert night. Nothing on quiet nights, or when cloud has not moved |
-| A high month, **estimated** | about £3, if 18 nights qualified (October averaged about 0.6 scorings a day) |
+| A typical month, **estimated** from the measured scorings | about 40p for four refreshes, 65p if each cost the most seen |
 
-Neither estimate includes Phase 1's extra viable places. **Measure first**: this lists the poller's scorings since the trim.
-Run it on production; it only reads.
+Measured on production on 2026-12-31 with the query below, at about 75p to the dollar: 11 scorings from 6 November to
+31 December, all on Sonnet 5.5, cost $1.30 (about £1) in total. The averages leave out two suspiciously short replies (next
+heading). Eight of the 11 started more than 4 hours before dusk, about four a month. This replaces the earlier estimates of
+11p to 17p a scoring and £3 in a high month.
+
+The monthly figure assumes every one of those is paid for; the free check should skip some. It leaves out alerts that stand
+for several nights, and any extra viable places from Phase 1, so run the query again after the first real alert.
 
 ```sql
 SELECT j.started_at, a.evaluation_model, a.succeeded,
@@ -152,6 +157,18 @@ ORDER BY j.started_at;
 
 Rows started more than 4 hours before dusk could have led to a refresh. So could an evening alert that stood into the next
 night, which this does not show. Failed calls are logged as costing 0, even if billed. Admin forecast runs are not included.
+
+### Unexplained: two very short replies
+
+| Scoring (UTC) | Input tokens | Output tokens |
+|---|---|---|
+| 2026-11-07 21:13 | 11,897 | 189 |
+| 2026-12-24 05:49 | 8,276 | 135 |
+
+The scoring of 2026-11-26 had almost the same input as the first (11,909) and wrote 6,261 tokens. Both rows are logged as
+successes. Either few places were viable, or the reply was incomplete or unreadable and the rest were marked "could not be
+assessed". The cause is **not known**: the text of a successful reply is not stored, and a search of production's logs for
+24 December found no aurora lines. If it is a fault, fix it before building Phase 2, which would pay for the same replies.
 
 ### Code
 
@@ -201,7 +218,7 @@ those lines beside the cost query. If it nearly always pays, or never does, revi
 
 1. **Build Phase 1 now, alone?** It fixes the wrong hours. **Decided 2026-12-31: yes.**
 2. **Build Phase 2, and when?** **Decided 2026-12-31: wait.** Build only once the owner has shared the
-   cost query's results and Phase 1 has been through one real alert.
+   cost query's results (done the same day) and Phase 1 has been through one real alert (**still to come**).
 3. **Leave the alert at STRONG when the forecast eases?** Recommended: yes. Ratings stay generous on those nights, as today, but
    no second scoring is bought.
 4. **The free check's 10% line.** Recommended: start there. It is a judgement, not a measured figure.
