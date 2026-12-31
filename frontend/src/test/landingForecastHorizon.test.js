@@ -30,6 +30,10 @@ describe('how-its-built.html#how-far-ahead', () => {
     expect(text()).toContain(`By the final forecast on the day, only ${held} of them still counted as promising.`);
   });
 
+  it('describes the days four to six hint as a potential new feature', () => {
+    expect(text()).toContain('I first tested a potential new feature: a simple hint for four to six days ahead');
+  });
+
   it('quotes the different-day comparison as the rounded reference', () => {
     expect(text()).toContain(`gave an average gap of ${byDay.reference_vs_era5.rounded} percentage points.`);
   });

@@ -36,8 +36,8 @@ First and last paragraphs stay as they are.
 > is likely to be as the sun meets the horizon. A small shift in that cloud can be the difference between a sky full of
 > colour and a grey one.
 >
-> I wanted to know whether PhotoCast could offer something useful further ahead. I first tried a simple hint for four to six
-> days ahead: promising, unclear or grim.
+> I wanted to know whether PhotoCast could offer something useful further ahead. I first tested a potential new
+> feature: a simple hint for four to six days ahead, saying promising, unclear or grim.
 >
 > The hint said "promising" in 308 forecasts. By the final forecast on the day, only 89 of them still counted as promising.
 > That fell short of the standard I'd set beforehand, so I left the hint out.
