@@ -45,6 +45,7 @@ class NightsControllerTest extends AbstractControllerTest {
         when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(List.of(copt));
         when(astroConditionsRepository.findByForecastDateFetchingLocation(TODAY)).thenReturn(List.of(
                 AstroConditionsEntity.builder().location(copt).forecastDate(TODAY).stars(5)
+                        .runTimestamp(Instant.parse("2026-12-30T15:00:00Z"))
                         .nauticalDuskUtc(TODAY.atTime(17, 0)).nauticalDawnUtc(TODAY.plusDays(1).atTime(6, 30))
                         .build()));
         when(forecastRunService.currentNight()).thenReturn(

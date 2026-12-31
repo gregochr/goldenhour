@@ -165,7 +165,7 @@ class NightsServiceTest {
     private void astroRows(LocalDate date, Map<LocationEntity, Integer> stars) {
         when(astro.findByForecastDateFetchingLocation(date)).thenReturn(stars.entrySet().stream()
                 .map(e -> AstroConditionsEntity.builder().location(e.getKey()).forecastDate(date)
-                        .stars(e.getValue()).build())
+                        .stars(e.getValue()).runTimestamp(Instant.parse("2027-03-09T15:00:00Z")).build())
                 .toList());
     }
 
@@ -481,6 +481,23 @@ class NightsServiceTest {
 
         assertThatThrownBy(() -> service.nights(PRO, 3L)).isInstanceOf(NoSuchElementException.class);
         assertThatThrownBy(() -> service.nights(PRO, 2L)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("a row left over from an earlier run is not ranked beside the latest run's rows")
+    void darkSky_latestRunOnly() {
+        LocationEntity stale = add(1, "Stale", dales, 22.0, 2);
+        LocationEntity fresh = add(2, "Fresh", dales, 20.0, 4);
+        when(astro.findByForecastDateFetchingLocation(TODAY)).thenReturn(List.of(
+                AstroConditionsEntity.builder().location(stale).forecastDate(TODAY).stars(5)
+                        .runTimestamp(Instant.parse("2027-03-09T15:00:00Z")).build(),
+                AstroConditionsEntity.builder().location(fresh).forecastDate(TODAY).stars(3)
+                        .runTimestamp(Instant.parse("2027-03-10T09:00:00Z")).build()));
+
+        var darkSky = night(service().nights(PRO, null), TODAY).darkSky();
+
+        assertThat(darkSky.order()).containsExactly(2L);
+        assertThat(darkSky.best()).isEqualTo(new NightBest(2L, "Fresh", 3));
     }
 
     @Test

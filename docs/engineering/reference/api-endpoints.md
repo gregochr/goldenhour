@@ -595,6 +595,8 @@ interrupt — the design's own ~10/year, one-or-two-interrupts target.
 `GET /api/astro/conditions` | `GET /api/astro/conditions/available-dates`
 
 ### Nights (Bearer, every role)
+
+Dark-sky ratings come from each night's latest scoring run only; an older row left by a failed place is ignored.
 `GET /api/nights[?origin={regionId}]` (`NightsController`, `service/nights/*`; night-nav-plan.md; **personal**: drive times and Lite picks, so `Cache-Control: no-store` and never in `HttpCachingConfig`'s list; no Claude call and no external request; `origin` as `reach-verdicts`: 404 unknown or disabled region, 400 region with no base) -> `{currentNightEndsAt, nights: [{date, nightStart, nightEnd, nightEvent, darkSky, aurora}]}`.
 
 - **Nights:** the UK civil today and the next three, always all four, plus the running night first while it is before dawn. `nightStart`/`nightEnd` are UTC-naive from the dark-sky rows, else null.

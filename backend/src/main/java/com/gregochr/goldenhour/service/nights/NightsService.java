@@ -18,8 +18,10 @@ import com.gregochr.goldenhour.util.Authorities;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,7 +96,7 @@ public class NightsService {
 
         List<NightSummary> nights = new ArrayList<>(horizonNights.dates().size());
         for (LocalDate date : horizonNights.dates()) {
-            List<AstroConditionsEntity> astroRows = astroRepository.findByForecastDateFetchingLocation(date);
+            List<AstroConditionsEntity> astroRows = latestRun(astroRepository.findByForecastDateFetchingLocation(date));
             AstroConditionsService.NightWindow window = astroRows.isEmpty()
                     ? null : astroService.resolveNightWindow(astroRows.get(0));
             NightAurora aurora = pro && horizonNights.auroraNights().contains(date)
@@ -104,6 +106,17 @@ public class NightsService {
                     darkSkyFor(date, astroRows, roster, answerer), aurora));
         }
         return new NightsResponse(horizonNights.currentEndsAt(), nights);
+    }
+
+    /**
+     * The rows of the night's latest scoring run. A run that fails for a place leaves that place's older row in
+     * the table, and an old forecast must not be ranked beside new ones (as {@code AskNightsBuilder} rules).
+     */
+    private static List<AstroConditionsEntity> latestRun(List<AstroConditionsEntity> rows) {
+        Instant latest = rows.stream().map(AstroConditionsEntity::getRunTimestamp)
+                .max(Comparator.naturalOrder())
+                .orElse(null);
+        return rows.stream().filter(row -> row.getRunTimestamp().equals(latest)).toList();
     }
 
     private NightDarkSky darkSkyFor(LocalDate date, List<AstroConditionsEntity> rows, List<LocationEntity> roster,
