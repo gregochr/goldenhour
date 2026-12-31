@@ -1,6 +1,7 @@
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { renderLensShell, lensShellCtx, stubLensObservers } from './shellLensHarness.jsx';
 import { act, fireEvent, screen } from '@testing-library/react';
+import { FURTHER_AHEAD_HEADING_ID } from '../utils/screenSections.js';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -11,7 +12,7 @@ import {
  * `useShellLens`, `useShellLensPlan` and `ShellLensBar` is killed, with ONE exception: the shell's `origin` argument to
  * `useShellLensPlan`. `buildPlanConflict` reads it only when no wider reach tier exists, a branch the real data never
  * reaches (an unlimited tier always helps), so no away verdict can be rendered through the shell. `useShellLensPlan.test.jsx`
- * pins that argument against a spy. The phone arm is used because the bar draws its popovers there.
+ * pins that argument against a spy. The phone arm is used because the bar draws its sheet there.
  */
 const TODAY = '2026-08-08';
 let mockIsMobile = false;
@@ -52,28 +53,31 @@ const show = (ctx = lensShellCtx(TODAY)) => {
 };
 const observerOf = (testId) => observers.findLast((o) => o.element?.dataset?.testid === testId);
 
+const filters = () => screen.getByTestId('window-first-lens-filters');
+const sheet = () => screen.queryByRole('dialog', { name: 'Drive and rating' });
+
 describe('WindowFirstShell, the origin the lens bar names', () => {
-  it('names an away origin on the Drive button', () => {
+  it('names an away origin on the lens button', () => {
     show({ ...lensShellCtx(TODAY), origin: { id: 3, name: 'The Lake District', baseName: 'Keswick' } });
-    expect(screen.getByRole('button', { name: 'From Keswick 45 min' })).toBeInTheDocument();
+    expect(filters()).toHaveAccessibleName('45 min drive, Any rating, today only, Drive from Keswick');
   });
 
-  it('names home on the Drive button when there is no away origin', () => {
+  it('names no origin when at home', () => {
     show();
-    expect(screen.getByRole('button', { name: 'Drive 45 min' })).toBeInTheDocument();
+    expect(filters()).toHaveAccessibleName('45 min drive, Any rating, today only');
   });
 });
 
-describe('WindowFirstShell, the lens popover state', () => {
-  it('opens the Drive popover when its button is pressed', () => {
+describe('WindowFirstShell, the lens sheet state', () => {
+  it('opens the sheet when the lens button is pressed', () => {
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Drive 45 min' }));
-    expect(screen.getByTestId('window-first-lens-tiers-pop')).toBeInTheDocument();
+    fireEvent.click(filters());
+    expect(sheet()).not.toBeNull();
   });
 
-  it('keeps the Drive popover closed until its button is pressed', () => {
+  it('keeps the sheet closed until the button is pressed', () => {
     show();
-    expect(screen.queryByTestId('window-first-lens-tiers-pop')).toBeNull();
+    expect(sheet()).toBeNull();
   });
 });
 
@@ -86,15 +90,15 @@ describe('WindowFirstShell, the rating lens the bar draws', () => {
     return ctx;
   };
 
-  it('shows the real rating floor on the Rated button', () => {
+  it('shows the real rating floor on the button', () => {
     show(floor4());
-    expect(screen.getByRole('button', { name: 'Rated Worth it' })).toBeInTheDocument();
+    expect(filters()).toHaveAccessibleName('45 min drive, Worth it only, today only');
   });
 
   it('selects a chosen floor on the rating lens', () => {
     const ctx = floor4();
     show(ctx);
-    fireEvent.click(screen.getByRole('button', { name: /^Rated / }));
+    fireEvent.click(filters());
     fireEvent.click(screen.getByRole('button', { name: 'Maybe and up' }));
     expect(ctx.ratingLens.selectFloor).toHaveBeenCalledWith('3');
   });
@@ -116,7 +120,7 @@ describe('WindowFirstShell, the reach flag the plan conflict reads', () => {
 describe('WindowFirstShell, the phone arm the past-week guess reads', () => {
   it('watches This week against the phone guess on the phone arm', () => {
     show();
-    expect(observerOf('this-week').options.rootMargin).toBe('-102px 0px 0px 0px');
+    expect(observerOf('this-week').options.rootMargin).toBe('-57px 0px 0px 0px');
   });
 
   it('watches This week against the wide guess off the phone arm', () => {
@@ -126,30 +130,47 @@ describe('WindowFirstShell, the phone arm the past-week guess reads', () => {
   });
 });
 
-describe('WindowFirstShell, the popover when the lens is scrolled past', () => {
+describe('WindowFirstShell, the sheet and the scroll past This week', () => {
   const pastWeek = (top) => act(() => {
     observerOf('this-week').callback([{
       isIntersecting: false, boundingClientRect: { top, bottom: top + 1496 }, rootBounds: { top: 0 },
     }]);
   });
 
-  it('closes the Drive popover once This week is behind the reader', () => {
+  it('holds the lens drawn and its sheet open while the sheet is up', () => {
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Drive 45 min' }));
+    fireEvent.click(filters());
     pastWeek(-1500);
-    expect(screen.queryByTestId('window-first-lens-tiers-pop')).toBeNull();
+    expect(sheet()).not.toBeNull();
+    expect(screen.getByTestId('window-first-lens')).not.toHaveClass('wf-lens-away');
   });
 
-  it('leaves the Drive popover closed when the reader scrolls back up', () => {
-    show();
-    fireEvent.click(screen.getByRole('button', { name: 'Drive 45 min' }));
-    pastWeek(-1500);
-    act(() => {
-      observerOf('this-week').callback([{
-        isIntersecting: true, boundingClientRect: { top: -300, bottom: 1200 }, rootBounds: { top: 0 },
-      }]);
+  it('hands focus to Further ahead, not the inert bar, when it closes past This week', () => {
+    // jsdom does not enforce `inert`; a browser refuses the focus, so the test does too.
+    const realFocus = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function focus(options) {
+      if (!this.closest('[inert]')) realFocus.call(this, options);
     });
-    expect(screen.queryByTestId('window-first-lens-tiers-pop')).toBeNull();
+    show();
+    filters().focus();
+    fireEvent.click(filters());
+    // Focus is in the sheet, as it is for a reader using it.
+    act(() => screen.getByTestId('bottom-sheet-close').focus());
+    pastWeek(-1500);
+    fireEvent.click(screen.getByTestId('bottom-sheet-close'));
+    expect(screen.getByTestId('window-first-lens')).toHaveClass('wf-lens-away');
+    expect(document.activeElement).toBe(document.getElementById(FURTHER_AHEAD_HEADING_ID));
+  });
+
+  it('lets the lens go once the sheet is closed', () => {
+    show();
+    fireEvent.click(filters());
+    pastWeek(-1500);
+    fireEvent.click(screen.getByTestId('bottom-sheet-close'));
+    expect(sheet()).toBeNull();
+    // Closing hands focus back to the lens button, which holds the lens for a keyboard reader; leaving it lets go.
+    act(() => screen.getByTestId('window-first-lens-filters').blur());
+    expect(screen.getByTestId('window-first-lens')).toHaveClass('wf-lens-away');
   });
 });
 

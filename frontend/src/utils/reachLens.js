@@ -66,6 +66,9 @@ export const REACH_TIERS = [45, 90, 150].map((limitMinutes) => ({
   id: ANY_TIER_ID, limitMinutes: null, label: 'Any', shortLabel: null,
 }]);
 
+/** The drive half of the phone lens's one button: "Any drive", "45 min drive". */
+export const driveSummary = (tier) => (tier.id === ANY_TIER_ID ? 'Any drive' : `${tier.label} drive`);
+
 /** A drive strictly over this many minutes is marked far. */
 export const FAR_DRIVE_MINUTES = 90;
 

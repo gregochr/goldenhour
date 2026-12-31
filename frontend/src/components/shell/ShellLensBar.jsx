@@ -23,12 +23,12 @@ import WindowFirstLensBar from '../WindowFirstLensBar.jsx';
  * @param {?object} props.origin the reader's origin, whose base name the bar shows
  * @param {?object} props.conflict the plan's conflict, whose line is the readout's verdict
  * @param {Function} props.onVerdictAction the verdict button's handler
- * @param {?string} props.popover the phone lens's open popover: `'drive'`, `'rating'` or null
- * @param {Function} props.onPopoverChange sets the open popover
+ * @param {boolean} props.sheetOpen whether the phone lens's filter sheet is up
+ * @param {Function} props.onSheetOpenChange opens or closes it
  */
 export default function ShellLensBar({
   operationsShown, reachLens, ratingLens, sentinelRef, stuck, past, origin, conflict, onVerdictAction,
-  popover, onPopoverChange,
+  sheetOpen, onSheetOpenChange,
 }) {
   if (operationsShown || !reachLens || !ratingLens) return null;
   return (
@@ -54,8 +54,8 @@ export default function ShellLensBar({
         // The plan-level conflict, as the readout's verdict line (it was a card above the matrix).
         verdict={conflict?.line ?? null}
         onVerdictAction={onVerdictAction}
-        popover={popover}
-        onPopoverChange={onPopoverChange}
+        sheetOpen={sheetOpen}
+        onSheetOpenChange={onSheetOpenChange}
       />
     </>
   );
@@ -86,6 +86,6 @@ ShellLensBar.propTypes = {
     }),
   }),
   onVerdictAction: PropTypes.func.isRequired,
-  popover: PropTypes.oneOf(['drive', 'rating']),
-  onPopoverChange: PropTypes.func.isRequired,
+  sheetOpen: PropTypes.bool.isRequired,
+  onSheetOpenChange: PropTypes.func.isRequired,
 };

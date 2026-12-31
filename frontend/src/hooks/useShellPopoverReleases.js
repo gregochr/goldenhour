@@ -1,5 +1,5 @@
 /**
- * Releases `WindowFirstShell`'s two phone popovers during render once their button is not drawn
+ * Releases `WindowFirstShell`'s phone light popover and lens filter sheet during render once their button is not drawn
  * (`shell-app-split-plan.md` F6). A hook, though it calls none: it sets state during render, which React allows only
  * from a component or a hook.
  *
@@ -10,19 +10,19 @@
  * @param {boolean} input.isMobile
  * @param {boolean} input.lightPopOpen
  * @param {function} input.setLightPopOpen
- * @param {?string} input.lensPopover
- * @param {function} input.setLensPopover
- * @param {{hidden: boolean}} input.lensPast
+ * @param {boolean} input.lensSheetOpen
+ * @param {function} input.setLensSheetOpen
  * @returns {boolean} whether a light is shown
  */
 export default function useShellPopoverReleases({
-  origin, awayLight, light, isMobile, lightPopOpen, setLightPopOpen, lensPopover, setLensPopover, lensPast,
+  origin, awayLight, light, isMobile, lightPopOpen, setLightPopOpen, lensSheetOpen, setLensSheetOpen,
 }) {
   // The popover belongs to a phone light that exists: it never reopens unasked when the light goes away (an origin
   // move to a place with no light) or the window grows past the phone width.
   const lightShown = Boolean(origin ? awayLight : light);
   if (lightPopOpen && (!isMobile || !lightShown)) setLightPopOpen(false);
-  // The lens popovers belong to a phone lens that is drawn: never reopened unasked by a resize or by scrolling back.
-  if (lensPopover && (!isMobile || lensPast.hidden)) setLensPopover(null);
+  // The filter sheet belongs to the phone layout: never reopened unasked by a resize. (The lens is held drawn while
+  // the sheet is up, `useLensPastWeek`, so it cannot be hidden under it.)
+  if (lensSheetOpen && !isMobile) setLensSheetOpen(false);
   return lightShown;
 }

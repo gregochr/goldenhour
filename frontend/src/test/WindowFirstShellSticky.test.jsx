@@ -438,17 +438,16 @@ describe('the stylesheet half, which jsdom cannot evaluate', () => {
     // A whole-file `toContain` was the first shape here and it cannot see a breakpoint sweep: move
     // this declaration into the adjacent `max-width: 899px` block and the string is still present,
     // the test still passes, and every phone falls back to the desktop 98px against a bar that is
-    // ~96px tall there. 131 = the phone's tallest measured state (Fell F5d: 320px, where the two disclosure buttons and the
-    // override's marks wrap, a 95.5px lens, plus the 29px This week bar and the ring) — the state a returning reader gets on the FIRST paint, since `useReachLens`
-    // restores the tier from `localStorage` in a lazy initialiser.
+    // ~49px tall there. 84 = the phone bar (49px: one 44px button, screen-spec.md C5) plus the 29px This week bar and
+    // the ring.
     // The `phone:` variant's definition opens with the same query and holds no rules, so it is cut first.
     const css = readCss().replace(/@custom-variant[\s\S]*?\n\}\n/g, '');
     const at = css.indexOf('@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {');
     expect(at, 'the phone media query must exist').toBeGreaterThan(-1);
     const phoneShell = css.slice(at, css.indexOf('\n  }', at));
-    expect(phoneShell).toContain('--wf-lens-reserve: 131px');
-    // The lens bar alone, for the first frame (screen-spec.md P1): the phone's tallest state is ~96px (Fell F5d).
-    expect(phoneShell).toContain('--wf-bar-h: 96px');
+    expect(phoneShell).toContain('--wf-lens-reserve: 84px');
+    // The lens bar alone, for the first frame (screen-spec.md P1).
+    expect(phoneShell).toContain('--wf-bar-h: 49px');
   });
 
   it('⚠️ keeps EVERY fallback site equal to the declaration, whatever the site count', () => {

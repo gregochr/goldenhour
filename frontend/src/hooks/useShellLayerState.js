@@ -5,7 +5,7 @@ import useSheetLayers from './useSheetLayers.js';
 /**
  * The state of every layer `WindowFirstShell` closes, and {@code closeShellLayers}, the one list that closes them
  * (`shell-app-split-plan.md` §3.2, F3): the spot list, Find, the area sheet, Ask's sheet and upsell, the ☰ menu, the
- * phone's two popovers and the plan page.
+ * phone's light popover and filter sheet and the plan page.
  *
  * <p>State only: no effects, no refs, no release. The setters are React's own, so the closer may run during render, on
  * the settings and Operations edges. It must be called above those edges and above `useAreaFind`, which reads the Find
@@ -14,7 +14,7 @@ import useSheetLayers from './useSheetLayers.js';
  *
  * @returns {{searchSeed: ?string, setSearchSeed: function, areaSheet: ?object, setAreaSheet: function,
  *   mastMenuOpen: boolean, setMastMenuOpen: function, lightPopOpen: boolean, setLightPopOpen: function,
- *   lensPopover: ?string, setLensPopover: function, askSheetOpen: boolean, setAskSheetOpen: function,
+ *   lensSheetOpen: boolean, setLensSheetOpen: function, askSheetOpen: boolean, setAskSheetOpen: function,
  *   askUpsellFor: ?string, setAskUpsellFor: function, sheetKey: ?string, sheetScope: ?object,
  *   openSheetLayer: function, closeShellLayers: function, planPage: ?string, setPlanPage: function}} {@code openSheetLayer} and the setters are stable;
  *   {@code closeShellLayers} is new each render
@@ -41,9 +41,8 @@ export default function useShellLayerState() {
   // The phone's light popover (Fell F5c): a non-modal disclosure like the ☰ menu, so SHELL state, cleared in
   // `closeShellLayers`. No history entry, no `useBackLayer`.
   const [lightPopOpen, setLightPopOpen] = useState(false);
-  // The phone lens's two popovers (Fell F5d): `'drive'`, `'rating'` or null, one open at a time. The same shape: shell
-  // state, cleared in `closeShellLayers`, no history entry, no `useBackLayer`.
-  const [lensPopover, setLensPopover] = useState(null);
+  // The phone lens's filter sheet: a dialog (its `BottomSheet` registers Back), so it counts in `shellLayersUp`.
+  const [lensSheetOpen, setLensSheetOpen] = useState(false);
   /**
    * Whether Ask PhotoCast's sheet is open (plan §2.6: whether Ask is OPEN is SHELL state).
    *
@@ -106,13 +105,13 @@ export default function useShellLayerState() {
     setMastMenuOpen(false);
     // ...and the phone's light popover, on the same terms.
     setLightPopOpen(false);
-    // ...and the phone lens's Drive and Rating popovers.
-    setLensPopover(null);
+    // ...and the phone lens's filter sheet.
+    setLensSheetOpen(false);
     setPlanPage(null);
   };
   return {
     searchSeed, setSearchSeed, areaSheet, setAreaSheet, mastMenuOpen, setMastMenuOpen, lightPopOpen, setLightPopOpen,
-    lensPopover, setLensPopover, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
+    lensSheetOpen, setLensSheetOpen, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
     openSheetLayer, closeShellLayers, planPage, setPlanPage,
   };
 }

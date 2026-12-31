@@ -9,8 +9,8 @@ import { useEffect, useRef } from 'react';
  * "this constant plus the tallest the bar and the This week bar measure". M3 made it a sum by adding the masthead's height,
  * and the masthead's `position: sticky` never actually took effect (`index.css`'s `.wf-mast` carries
  * the measurement), so the sum reserved against chrome that was never on screen. The literals in
- * `index.css` came back with it, and Fell F5d re-measured them: the phone literal is now 131px (320px with the
- * override's marks wrapped; the phone lens is one row of two disclosure buttons, 41px at rest). The desktop and tablet
+ * `index.css` came back with it, and Fell F5d re-measured them: the phone literal is now 84px (the phone lens is
+ * one 44px button, 49px with its padding and border, then the This week bar and the ring). The desktop and tablet
  * literal (98px) was measured too and is short of the real value (105px at rest, 148px at 640px) but is deliberately
  * unchanged here (index.css has the figures). The measured value overwrites both within a frame.
  */
@@ -52,8 +52,7 @@ function writeAheadPair(write, {
  * <ul>
  *   <li>the bar is <b>53.5px</b> as one row and <b>92px</b> once it wraps, and where it wraps
  *       depends on what the reader has clicked — a non-default tier adds a pill and a reset;</li>
- *   <li>on a phone (Fell F5d) it is one row of two disclosure buttons, 41px, and grows by a row for the override's marks (and
- *       by another at 320px, where the two buttons no longer share one);</li>
+ *   <li>on a phone it is one 44px button (49px), taller only if its words wrap, and a verdict line adds a row;</li>
  *   <li>and every one of those is a browser measurement no test in this suite can make, because
  *       jsdom evaluates no CSS at all.</li>
  * </ul>

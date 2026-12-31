@@ -1458,17 +1458,14 @@
        not pinned and never was (see `.wf-mast`), so that term is gone here exactly as it is gone
        from the desktop value.
 
-       Fell F5d: the phone's Drive and Rating are two disclosure buttons on ONE 30px row (a popover holds each group), so the
-       lens is 41px at rest (one row, 5px padding twice, 1px border) and the override's marks (`today only`, `Back to X`) add
-       a row of their own only when they do not fit beside the buttons. Measured at 390x844 on the seeded stack (Pro; Lite
-       is the same, its Pro pill lives inside the Drive button): 41px at rest, 61.5-64px with a non-default tier (the marks
-       row); the tallest state the query can see is 320px, where "Drive 1h 30min" and "Rated Any" no longer share a
-       row AND the marks wrap: lens 95.5px, with the 29px This week bar and the 6px ring = 131px. `--wf-bar-h` is the lens
-       alone (96px). The measured heights overwrite these literals within a frame. The plan-conflict verdict could not be
-       reached (the seed has no drive times), so it is unmeasured: it owns a row below and may wrap, the one case allowed
-       past the band. Both literals were 128 and 122 when the lens was two 30px chip rows (main measured 75px at rest). */
-    --wf-lens-reserve: 131px;
-    --wf-bar-h: 96px;
+       The phone lens is one 44px button and the `?` on one row: 49px with 2px padding twice and the 1px border, the
+       override's "today only" being words on the button. Measured at 390x844 and 320x700 on the seeded stack (Pro and
+       Lite): 49px in every state reached. So the reserve is 49px, the 29px This week bar and the 6px ring = 84px, and
+       `--wf-bar-h` is the lens alone. The measured heights overwrite these literals within a frame. The plan-conflict
+       verdict could not be reached (the seed has no drive times), so it is unmeasured: it owns a row below and may wrap,
+       the one case allowed past the band. */
+    --wf-lens-reserve: 84px;
+    --wf-bar-h: 49px;
   }
   /* The compact phone masthead (map-mobile-compact README §1; plan C1): 8px above ONE 34px line, then
      the 2px rule. Every phone tab, since a header that changes shape with the tab is worse than either
@@ -1665,8 +1662,9 @@
   .wf-mast-status-word[data-status='UP'] { color: var(--color-ok); }
   .wf-mast-status-word[data-status='DEGRADED'] { color: var(--color-caution); }
   .wf-mast-status-word[data-status='DOWN'] { color: var(--color-danger); }
-  /* 8px on a phone (screen-spec.md section 4); `<main>` gives no top padding there either (AppMain.jsx). */
-  .wf-body { padding: 8px var(--wf-gutter) 18px; }
+  /* 4px on a phone (screen-spec.md section 4): the lens above grew with its 44px button, and the first day must start no
+     lower for it. `<main>` gives no top padding there either (AppMain.jsx). */
+  .wf-body { padding: 4px var(--wf-gutter) 18px; }
   /* The banner block above the masthead (`components/app/AppBannerBlock.jsx`) is `mt-4` plus an empty `mt-2` row, which is 16px of nothing at the top
      of a phone whenever no banner is showing (screen-spec.md P4 measured it). With no non-empty descendant it is not drawn;
      the moment a banner (aurora, a sighting) renders, it is. Without `:has` support the old margin simply stays. */
@@ -3282,6 +3280,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   .wf-hstrip > * { grid-column: auto; grid-row: auto; }
   .wf-hstrip > .wf-hday { grid-column: 1 / -1; margin-top: 4px; }
   .wf-hstrip > .wf-quiet-fold { grid-column: 1 / -1; margin-top: 4px; }
+  /* The first day needs no gap above it: the This week bar is the line above, and the four pixels pay for the lens. */
+  .wf-hstrip > :first-child { margin-top: 0; }
   /* The empty slot ("this morning has gone") no longer sets its row's height: the base `.wf-hgap` carries a 110px
      minimum, which beside a short "Not forecast" card forced the whole row to 110px. It still stretches (the grid
      default, no `align-self: start`) to its neighbour, so it is that card's height beside a short one and matches a
@@ -4643,129 +4643,65 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
      Focus Not Obscured (Minimum) and the precise defect this reservation exists to prevent. */
   scroll-margin-top: calc(var(--wf-lens-reserve, 98px) + var(--safe-t));
 }
+/* The phone's filter sheet (`WindowFirstLensSheet`, only mounted in the phone layout): the two groups, each a caption over
+   its chips at a 44px touch height, wrapping rather than overflowing at large text. */
+.wf-lens-sheet-title { margin: 0; font-size: var(--fs-ctl); font-weight: 700; color: var(--color-ink); }
+.wf-lens-sheet { display: flex; flex-direction: column; gap: 16px; }
+.wf-lens-sheet .wf-lens-group { flex-direction: column; align-items: stretch; gap: 6px; }
+.wf-lens-sheet .wf-seg { flex-wrap: wrap; }
+/* The top border, pulled up 1px (the group clips the first row's), draws the line between rows when the chips wrap. */
+.wf-lens-sheet .wf-seg-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+  margin-top: -1px;
+  border-top: 1px solid var(--color-edge);
+}
+.wf-lens-sheet .wf-lens-k { white-space: normal; }
+.wf-lens-sheet-upsell { margin: 0; font-size: var(--fs-read); color: var(--color-ink-2); }
+.wf-lens-sheet .wf-guide-why { align-self: flex-start; min-height: 44px; }
+.wf-lens-sheet-override { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.wf-lens-sheet-override .wf-lens-reset { min-height: 44px; }
 /* The app's own phone boundary, as the deleted `.wf-spots` states it — 639px, not the handoff's 620px, because
    a second breakpoint 19px away would be one more thing to keep in step with the deleted `.wf-spots`, the
    sheet and `useIsMobile`, which the bar's own captions now switch on.
 
-   ⚠️ THE PHONE BAR NO LONGER SCROLLS, AND MUST NOT BE MADE TO AGAIN. P14 made `nowrap` +
-   `overflow-x: auto` the base rule, having measured that wrapping grew a sticky bar to 77.3px in
-   the 640–781px band. That was right about the tablet band and wrong about the phone: with the
-   full fifteen-character caption inline — `HOW FAR TONIGHT` when P14 measured, `DRIVE FROM HOME`
-   since 2026-09-05, two captions of the same length (the kicker is sentence case in Figtree now) — four tiers on a 390px screen simply did not fit, so the last
-   two lived off the right edge of a scroller with a hidden scrollbar — invisible, and unreachable
-   by anything but a horizontal drag on a sticky element. The handoff's answer is layout rather than
-   an affordance ("a fade would advertise a scroll that shouldn't need to exist"), and the room
-   comes from the caption: `Drive` instead of the fifteen-character label buys back about 120px, very
-   close to what the four chips were short by.
-
-   The base rule wraps at every width; what is phone-specific is that each group claims a WHOLE row
-   rather than its natural one, so the four chips divide the full width at a 40px touch height. The
-   height cost is real and is the trade — measured 130px, or 153.5px once a non-default tier adds
-   its two marks — and it is why `--wf-lens-reserve` is measured from the bar rather than written
-   down: a literal would have to be right at all four of the bar's heights. */
+   ⚠️ THE PHONE BAR DOES NOT SCROLL, AND MUST NOT. P14 made `nowrap` + `overflow-x: auto` the base rule; on a 390px
+   screen the last two tiers lived off the right edge of a scroller with a hidden scrollbar. The base rule wraps at every
+   width; on a phone the bar holds one button whose words may wrap, and the groups live in the sheet (C5). The bar's
+   height is measured into `--wf-lens-reserve`, never written down. */
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
-  /* screen-spec.md section 4 / plan section 2: the phone lens is about 90px (it was 130): two 30px chip rows, 5px of
-     padding, a 4px row gap and a 14px count line, with the override's marks folded into the count's row (the
-     component renders them after the count on a phone). */
+  /* screen-spec.md section 4: the phone lens is one 44px button and the guide's `?`, 49px with the padding and the
+     border. It holds its own words; the sheet behind it (`.wf-lens-sheet`) holds the groups. */
   .wf-lens {
-    padding: 5px var(--wf-gutter);
+    padding: 2px var(--wf-gutter);
     gap: 4px 8px;
   }
-  /* Each control owns a row; `flex: 1` inside it hands the chips everything the caption leaves. */
-  .wf-lens-group { flex: 1 1 100%; }
-  .wf-lens-group > .wf-seg { flex: 1; }
-  .wf-lens .wf-seg-btn {
-    flex: 1;
-    padding: 0 4px;
-    /* 28px button inside the segment's 1px borders = a 30px chip row, from the handoff's 40: the spec's 80px band overrides the thumb choice, and 30 is above the 24px WCAG 2.5.8
-       floor with roughly 80px of horizontal target per chip. Scoped to the bar rather than to `.wf-seg-btn` at large,
-       so the drill-down's own three controls keep the geometry they were measured at. */
-    min-height: 28px;
-  }
-  .wf-lens-rule { display: none; }
-  /* Fell F5d: the phone's Drive and Rating are two disclosure buttons on ONE row (a segmented group is not drawn here), so
-     the two groups give back the full-row claim the rule above makes; the second sits at the row's end. `.wf-lens-k` and the
-     `?` keep their sizes. */
-  .wf-lens-group.wf-lens-disc-group { flex: 0 1 auto; min-width: 0; }
-  .wf-lens-rule + .wf-lens-disc-group { margin-left: auto; }
-  .wf-lens-disc-group > .wf-guide-link { flex: none; }
-  .wf-lens-disc { position: relative; min-width: 0; }
-  .wf-lens-disc-btn {
-    display: inline-flex;
+  .wf-lens-filters {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    display: flex;
     align-items: center;
-    gap: 6px;
-    min-height: 30px;
-    padding: 0 10px;
+    gap: 8px;
+    padding: 0 12px;
     border: 1px solid var(--color-edge);
     border-radius: var(--r-ctl);
     background: var(--color-chip);
     color: var(--color-ink);
     font-variant-numeric: tabular-nums;
-    font-size: var(--fs-row);
+    font-size: var(--fs-ctl);
+    line-height: 1.3;
     font-weight: 600;
-    white-space: nowrap;
+    text-align: left;
     cursor: pointer;
   }
-  .wf-lens-disc-btn[data-open='true'] { border-color: var(--color-ink-3); }
-  .wf-lens-disc-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-  .wf-lens-disc-val { display: inline-flex; align-items: center; gap: 6px; }
-  /* Non-modal, like the masthead's light popover: the catcher swallows the press that dismisses it. */
-  .wf-lens-disc-catcher { position: fixed; inset: 0; z-index: 1; background: transparent; }
-  /* The bleed is for a browser that confines a fixed box to a size container, which the lens is. */
-  .wf-lens-disc-catcher::before { content: ''; position: absolute; inset: -100vh 0; }
-  .wf-lens-disc-pop {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    z-index: 2;
-    min-width: 150px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--r-ctl);
-    box-shadow: 0 18px 40px color-mix(in srgb, var(--color-shade) 60%, transparent);
-    font-size: 1rem;
-  }
-  .wf-lens-rule + .wf-lens-disc-group .wf-lens-disc-pop { left: auto; right: 0; }
-  /* Away, "From <place>" pushes the Drive button along the row and its popover off the screen. So only then (a caption,
-     on the group before the rule: Drive) the disc is not its containing block: the popover takes the lens's left gutter,
-     at the height it had (`top: auto` is where it falls after the button). At home nothing moves. */
-  .wf-lens-disc-group:has(> .wf-lens-k):has(+ .wf-lens-rule) > .wf-lens-disc { position: static; }
-  .wf-lens-disc-group:has(> .wf-lens-k):has(+ .wf-lens-rule) .wf-lens-disc-pop {
-    top: auto;
-    left: var(--wf-gutter);
-    max-width: calc(100% - 2 * var(--wf-gutter));
-    margin-top: 4px;
-  }
-  .wf-lens-disc-seg { flex-direction: column; border: 0; border-radius: var(--r-ctl); }
-  .wf-lens .wf-lens-disc-seg .wf-seg-btn {
-    flex: none;
-    min-height: 40px;
-    padding: 0 14px;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-edge);
-    text-align: left;
-  }
-  .wf-lens .wf-lens-disc-seg .wf-seg-btn:last-child { border-bottom: 0; }
-  .wf-lens-disc-pop:has(> .wf-lens-disc-upsell) { width: min(260px, calc(100vw - 2 * var(--wf-gutter))); padding: 10px 12px; }
-  .wf-lens-disc-upsell { margin: 0 0 6px; font-size: var(--fs-read); color: var(--color-ink-2); }
-  /* The verdict (the readout's only content now) owns a row below both controls, on a 14px line. */
+  .wf-lens-filters-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .wf-lens-filters > .wf-lens-pro,
+  .wf-lens-filters > .wf-chev { flex: none; }
+  .wf-lens-filters[aria-expanded='true'] { border-color: var(--color-ink-3); }
+  .wf-lens-filters:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  /* The verdict (the readout's only content now) owns a row below the button, on a 14px line. */
   .wf-lens-count { flex: 1 1 100%; line-height: 14px; }
-  .wf-lens-k { font-size: 10px; }
-  /* The override's marks (today only, Pro pill, Back to X): rendered after the two chip rows on a phone. `flex: 0 0 auto`
-     keeps them their natural width. */
-  .wf-lens-stick,
-  .wf-lens-pro,
-  .wf-lens-reset { flex: 0 0 auto; }
-  /* 200% text at 320px, planning away from home: the caption ("From <place>") and the Drive button are wider than the
-     page, so they stack. A size container whose em follows the text size; the 23em gate is 253px at the normal 11px
-     text, so normal text does not wrap at a 320px layout width or wider (the lens is 260px); a narrower layout, such as
-     305px, does. */
-  .wf-lens { container: wf-lensphone / inline-size; font-size: var(--fs-meta); }
-  @container wf-lensphone (max-width: 23em) {
-    .wf-lens-group.wf-lens-disc-group { flex-wrap: wrap; max-width: 100%; }
-    .wf-lens-disc-group > .wf-lens-k { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-    .wf-lens-disc-group > .wf-lens-disc { flex: none; }
-  }
   /* Two stacked actions at 11px/1.7 put their centres 23.7px apart — 0.3px inside WCAG 2.2 SC
      2.5.8's 24px circle, and a real regression rather than an inherited one: the state they replace
      was an inline link inside a `<p>`, where that criterion's inline exception applied. Both loosen
@@ -6274,9 +6210,32 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   .wf-yp-detail { white-space: nowrap; }
 }
 .wf-yp-chip.wf-yp-quiet .wf-yp-detail { color: var(--color-ink-3); }
+/* A group (places whose line is the same): the line once, then the names with a `·` between them. Each item is still its
+   own list item, so the gap inside a group is small and the wider gap follows its last name. */
+.wf-yp-row[data-grouped] { column-gap: 6px; }
+.wf-yp-row[data-grouped] .wf-yp-item { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.wf-yp-row[data-grouped] .wf-yp-item[data-end] { margin-right: 20px; }
+.wf-yp-lead { padding: 4px 0; font-size: var(--fs-row); line-height: 20px; color: var(--color-ink-2); }
+.wf-yp-lead.wf-yp-quiet { color: var(--color-ink-3); }
+.wf-yp-sep { color: var(--color-ink-3); }
+.wf-yp-pair { display: contents; }
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   section.wf-yp { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
   section.wf-yp > .wf-cu-note { grid-column: 1; }
+  /* A group wraps with a hanging indent: the list runs as text (a flex row cannot indent its wrapped lines), each group
+     on its own line. */
+  .wf-yp-row[data-grouped] { display: block; padding-left: 12px; }
+  .wf-yp-row[data-grouped] .wf-yp-item { display: inline; margin: 0; }
+  .wf-yp-row[data-grouped] .wf-yp-item[data-break]::before { content: '\A'; white-space: pre; }
+  .wf-yp-row[data-grouped] .wf-yp-item[data-break] > :first-child,
+  .wf-yp-row[data-grouped] .wf-yp-item:first-child > :first-child { margin-left: -12px; }
+  /* A name and its following `·` never part, so a line never starts with a separator; the name itself still wraps. */
+  .wf-yp-row[data-grouped] .wf-yp-pair { display: inline; white-space: nowrap; }
+  .wf-yp-row[data-grouped] .wf-yp-chip {
+    display: inline-block; max-width: calc(100% - 24px); white-space: normal; vertical-align: baseline;
+  }
+  .wf-yp-row[data-grouped] .wf-yp-lead { margin-right: 6px; }
+  .wf-yp-row[data-grouped] .wf-yp-sep { margin: 0 6px; }
 }
 /* Watch this date (D16): inside an opened row's panel, never in a closed row. */
 .wf-cu-watch { min-width: 0; max-width: 100%; }
@@ -9310,6 +9269,9 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   inset: -10px;
 }
 .wf-guide-link:hover { background: color-mix(in srgb, var(--color-wash) 6%, transparent); }
+/* 44px drawn (the phone lens's `?`, beside its 44px button): the box is its own hit area. */
+.wf-guide-link--large { width: 44px; height: 44px; font-size: var(--fs-ctl); }
+.wf-guide-link--large::after { inset: 0; }
 .wf-guide-link:focus-visible,
 .wf-guide-why:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -9358,8 +9320,6 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 .wf-warning-guide { display: inline-flex; vertical-align: middle; margin-left: 8px; }
 /* The lens bar's ? sits at the right end of its row on a desktop (there is no count readout to push it there). */
 .wf-lens-q { margin-left: auto; }
-/* On a phone the ? ends the Rated row, inside its group. */
-.wf-lens-rating > .wf-guide-link { flex: none; }
 
 /* Your places (find-and-favourites-plan.md F4). The toggle sits in the place sheet, area sheet and map callout headers.
    The words carry the state (Bookmark / Bookmarked, Watch this date / Watching), mirrored in data-starred; the ribbon is

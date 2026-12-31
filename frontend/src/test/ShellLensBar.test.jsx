@@ -32,8 +32,8 @@ const props = (overrides = {}) => ({
   origin: null,
   conflict: null,
   onVerdictAction: vi.fn(),
-  popover: null,
-  onPopoverChange: vi.fn(),
+  sheetOpen: false,
+  onSheetOpenChange: vi.fn(),
   ...overrides,
 });
 const draw = (overrides) => render(<ShellLensBar {...props(overrides)} />);
@@ -189,14 +189,14 @@ describe('ShellLensBar props for the bar', () => {
     expect(lastBarProps().onVerdictAction).toBe(onVerdictAction);
   });
 
-  it('passes the open popover', () => {
-    draw({ popover: 'rating' });
-    expect(lastBarProps().popover).toBe('rating');
+  it('passes whether the sheet is open', () => {
+    draw({ sheetOpen: true });
+    expect(lastBarProps().sheetOpen).toBe(true);
   });
 
-  it('passes the popover change handler', () => {
-    const onPopoverChange = vi.fn();
-    draw({ onPopoverChange });
-    expect(lastBarProps().onPopoverChange).toBe(onPopoverChange);
+  it('passes the sheet change handler', () => {
+    const onSheetOpenChange = vi.fn();
+    draw({ onSheetOpenChange });
+    expect(lastBarProps().onSheetOpenChange).toBe(onSheetOpenChange);
   });
 });

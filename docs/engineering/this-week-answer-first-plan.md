@@ -115,10 +115,11 @@ lying" would become "Snow"), which the brief reserves for the owner. A Snow lane
 `useIsMobile` only: one 44px button "{drive} · {rating} ⌄" and the `?`. Drive: "Any drive", "45 min drive", "1h 30min drive",
 "2h 30min drive". Rating: "Any rating", "Maybe and up", "Worth it only" (in `verdictWords.js`). " · today only" while overridden.
 
-- It opens a `BottomSheet` holding the segmented groups, "today only" and "Back to 45 min". A change applies at once and the
-  sheet stays open. "Back to 45 min" goes when pressed, so focus moves to the selected tier.
+- It opens a `BottomSheet` holding the segmented groups, "today only" and "Back to Any". A change applies at once and the
+  sheet stays open. "Back to Any" goes when pressed, so focus moves to the selected tier.
 - **Modal by the shell's rules:** `back="close"` and `closeOnEscape`; in `shellLayers.js` `shellLayersUp` (Find is refused over
-  it); state in the shell, cleared by `closeShellLayers`, released when the lens is hidden or the window leaves the phone layout.
+  it); state in the shell, cleared by `closeShellLayers`, released when the window leaves the phone layout; while it is open the
+  lens is held drawn (`useLensPastWeek`'s `held`), so a choice cannot hide the bar under it.
 - **Mounted beside `.wf-lens`, never inside it:** React focus and key events bubble through portals to the lens's `focusProps`
   and would fight `useLensPastWeek`'s own `focusin` listener.
 - **Name:** the visible words first, then, away, "Drive from Keswick" (the sheet's group says it too).

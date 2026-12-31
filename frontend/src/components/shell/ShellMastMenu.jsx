@@ -11,18 +11,14 @@ import { warmSettingsModal } from '../../utils/settingsModalChunk.js';
  * records the button as its opener.
  */
 export default function ShellMastMenu({
-  isMobile, mastMenuOpen, setMastMenuOpen, setLensPopover, menuBtnRef, healthStatusLine, closeShellLayers,
+  isMobile, mastMenuOpen, setMastMenuOpen, menuBtnRef, healthStatusLine, closeShellLayers,
   onOpenSettings, onSetPostcode, onSignOut, origin, setOrigin, guideScreenPage, toggleGuide, guide, guideDockShown,
   onOpenOperations, operationsPane,
 }) {
   return (
     <MastheadMenu
       open={mastMenuOpen}
-      onOpenChange={(next) => {
-        // The lens popover sits under the masthead in the stacking order, so a press on the masthead cannot reach its catcher.
-        if (next) setLensPopover(null);
-        setMastMenuOpen(next);
-      }}
+      onOpenChange={setMastMenuOpen}
       buttonRef={menuBtnRef}
       // The phone has no inline pill: the admin's status reading lives in the menu there. Wider screens draw the pill.
       statusLine={isMobile ? healthStatusLine : null}
@@ -51,7 +47,6 @@ ShellMastMenu.propTypes = {
   isMobile: PropTypes.bool.isRequired,
   mastMenuOpen: PropTypes.bool.isRequired,
   setMastMenuOpen: PropTypes.func.isRequired,
-  setLensPopover: PropTypes.func.isRequired,
   menuBtnRef: PropTypes.object.isRequired,
   healthStatusLine: PropTypes.node,
   closeShellLayers: PropTypes.func.isRequired,
