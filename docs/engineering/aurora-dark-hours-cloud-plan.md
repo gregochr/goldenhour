@@ -1,6 +1,6 @@
 # Aurora: judge cloud over tonight's dark hours
 
-Status: **Phase 1 built (2026-12-31); approved by the owner the same day. Phase 2 (the paid refresh) is planned, its costs are measured, and it is on hold until Phase 1 has been through one real alert.** One PR each.
+Status: **Phase 1 built (2026-12-31); approved by the owner the same day. Phase 2 (the paid refresh) approved the same day, once its costs were measured.** One PR each.
 Reviewed once against the code (2026-12-31); this is the corrected version.
 
 ## The defect
@@ -168,7 +168,14 @@ night, which this does not show. Failed calls are logged as costing 0, even if b
 The scoring of 2026-11-26 had almost the same input as the first (11,909) and wrote 6,261 tokens. Both rows are logged as
 successes. Either few places were viable, or the reply was incomplete or unreadable and the rest were marked "could not be
 assessed". The cause is **not known**: the text of a successful reply is not stored, and a search of production's logs for
-24 December found no aurora lines. If it is a fault, fix it before building Phase 2, which would pay for the same replies.
+24 December found no aurora lines.
+
+What the code shows (2026-12-31): nothing in it explains a reply this short. A refusal or a cut-off is logged as a failure,
+and these were not. A reply that ends normally but cannot be read, or leaves places out, **is** logged as a success, with only
+a warning in the app's log. The input size does not settle it, because the NOAA alerts in it vary in length.
+
+So Phase 2 does two things. A reply that leaves places without a real score has its text stored in `api_call_log.response_body`,
+so the next one can be explained. And the refresh treats those places as changed, so it repairs them once before dark.
 
 ### Code
 
@@ -182,7 +189,9 @@ assessed". The cause is **not known**: the text of a successful reply is not sto
 5. `ClaudeAuroraInterpreter`: a predicate, beside `fallbackScore`, for the "could not be assessed" stand-in. Callers do not
    read its text. An unreadable reply comes back as a successful result full of these, so the 10% rule must count them.
 6. `AuroraPollingJob`'s scheduler line says when a poll refreshed; today it would say "alert unchanged".
-7. `reference/aurora.md` and the changelog.
+7. `AuroraResultHandler`: store the reply's text on the log row when any place sent came back without a real score. The row
+   stays a success, and nothing else about the first scoring changes.
+8. `reference/aurora.md` and the changelog.
 
 No change to the prompt, model, frontend, Kp rules or triage rules. The paused batch is not involved.
 
@@ -217,8 +226,8 @@ those lines beside the cost query. If it nearly always pays, or never does, revi
 ## Decisions for the owner
 
 1. **Build Phase 1 now, alone?** It fixes the wrong hours. **Decided 2026-12-31: yes.**
-2. **Build Phase 2, and when?** **Decided 2026-12-31: wait.** Build only once the owner has shared the
-   cost query's results (done the same day) and Phase 1 has been through one real alert (**still to come**).
-3. **Leave the alert at STRONG when the forecast eases?** Recommended: yes. Ratings stay generous on those nights, as today, but
+2. **Build Phase 2, and when?** **Decided 2026-12-31: build now.** The owner first chose to wait for the measured costs and one
+   real alert after Phase 1, then dropped the wait for the alert once the costs were in.
+3. **Leave the alert at STRONG when the forecast eases?** Built as recommended: yes. Ratings stay generous on those nights, as today, but
    no second scoring is bought.
-4. **The free check's 10% line.** Recommended: start there. It is a judgement, not a measured figure.
+4. **The free check's 10% line.** Built as recommended: 10%. It is a judgement, not a measured figure.
