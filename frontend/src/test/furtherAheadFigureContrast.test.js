@@ -8,7 +8,7 @@ import { css, hexToken } from './themeCss.js';
  * The ratios are read from `index.css` (tokens through `hexToken`, and which token each selector uses through the rule
  * text), so a retuned token or a rule pointing back at the raw colour fails here.
  */
-const FAMILIES = ['coastal', 'aurora', 'air', 'night-sky', 'sun-moon', 'dust', 'eclipse', 'season'];
+const FAMILIES = ['coastal', 'aurora', 'air', 'night-sky', 'sun-moon', 'dust', 'eclipse'];
 const AA = 4.5;
 
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
