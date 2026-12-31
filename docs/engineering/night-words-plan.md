@@ -58,7 +58,10 @@ Left alone: `AskToolSchemas`, `ReadyIntentRules` (there "stars" is the sky), the
 Stored Ready night answers keep stars until the next precompute, as in the first round.
 
 ## Not in scope
-Admin lists and run results keep the numbers. No scoring, notification or prompt band changes. Star branches still needed by past
+Admin lists and run results keep the numbers. *(Amended 2026-12-31, owner: "tidy up the leftover stars too". Two aurora
+strings no longer draw stars: a manual run's night summary names its best place and its word ("Embleton Bay, Worth it", a 5
+being "Worth it (Standout)", from `AskVerdictWords`), and a live cycle's overcast stand-down reads "Completely overcast: aurora
+obscured by cloud". Admin number figures are unchanged, and rows stored before this keep their old text.)* No scoring, notification or prompt band changes. Star branches still needed by past
 windows stay: only code proven to have no reader is removed.
 
 ## One PR

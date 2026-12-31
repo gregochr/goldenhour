@@ -53,7 +53,7 @@ class AuroraNotifyScorerTest {
             ZonedDateTime.of(2027, 1, 14, 17, 30, 0, 0, UTC),
             ZonedDateTime.of(2027, 1, 15, 7, 0, 0, 0, UTC));
     private static final String OVERCAST_SUMMARY =
-            "★☆☆☆☆ Completely overcast — aurora obscured by cloud";
+            "Completely overcast: aurora obscured by cloud";
 
     @Mock
     private AuroraStateCache stateCache;

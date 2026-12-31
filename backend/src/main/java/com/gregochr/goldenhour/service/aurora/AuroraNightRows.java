@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.AlertLevel;
 import com.gregochr.goldenhour.entity.AuroraForecastResultEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.AuroraForecastScore;
+import com.gregochr.goldenhour.service.ask.AskVerdictWords;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -159,7 +160,8 @@ final class AuroraNightRows {
     }
 
     /**
-     * Builds the night summary line from Claude scores and triage outcomes.
+     * Builds the night summary line from Claude scores and triage outcomes. The best place's rating is said in
+     * words; an aurora 5 is a Standout (night-words-plan.md).
      *
      * @param claudeScores list of Claude-scored results
      * @param triagedCount number of triaged (overcast-rejected) locations
@@ -171,8 +173,7 @@ final class AuroraNightRows {
         }
         return claudeScores.stream()
                 .max(Comparator.comparingInt(AuroraForecastScore::stars))
-                .map(best -> best.location().getName() + " "
-                        + "★".repeat(best.stars()) + "☆".repeat(5 - best.stars()))
+                .map(best -> best.location().getName() + ", " + AskVerdictWords.phrase(best.stars()))
                 .orElse("Conditions assessed");
     }
 }

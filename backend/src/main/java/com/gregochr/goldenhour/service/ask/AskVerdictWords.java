@@ -8,10 +8,12 @@ import java.util.regex.Pattern;
  * difference between kinds of window is that an astro night has no Standout, which the prompt asks for and
  * {@link #withoutAstroStandout} enforces on the model's own prose, because the model does not always comply.
  *
+ * <p>The aurora run's night summary uses {@link #phrase(int)} too, so there is no second table.
+ *
  * <p>It lives under {@code service/ask/} and not {@code model/}: a change in {@code model/} counts as a change to
  * the sky prompt's inputs.
  */
-final class AskVerdictWords {
+public final class AskVerdictWords {
 
     static final String WORTH_IT = "Worth it";
     static final String MAYBE = "Maybe";
@@ -46,7 +48,7 @@ final class AskVerdictWords {
      * @return the phrase
      * @throws IllegalArgumentException when the rating is off the scale
      */
-    static String phrase(int rating) {
+    public static String phrase(int rating) {
         return switch (rating) {
             case 5 -> WORTH_IT + " (" + STANDOUT + ")";
             case 4 -> WORTH_IT;
