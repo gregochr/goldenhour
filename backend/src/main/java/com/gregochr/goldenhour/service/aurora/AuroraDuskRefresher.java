@@ -97,6 +97,10 @@ class AuroraDuskRefresher {
             double kp, Supplier<SpaceWeatherData> snapshot) {
     }
 
+    /** The cloud the free check read, and how many places it was asked about. */
+    private record Cloud(int candidates, WeatherTriageService.TriageResult triage) {
+    }
+
     /** What the free check found, carried into the paid half. */
     private record Check(boolean earlierNight, int changed, int read, int candidates,
             WeatherTriageService.TriageResult triage) {
@@ -159,18 +163,46 @@ class AuroraDuskRefresher {
 
     /** The free check, then the paid refresh if it is worth it. Each path logs one INFO line. */
     private boolean check(Poll poll, AuroraStateCache.RealAlertView view, boolean earlierNight) {
+        Optional<SpaceWeatherData> weather = readNoaa(poll);
+        if (weather.isEmpty()) {
+            return false;
+        }
+        Optional<Cloud> cloud = readCloud(poll, view);
+        if (cloud.isEmpty()) {
+            return false;
+        }
+        WeatherTriageService.TriageResult triage = cloud.get().triage();
+        Check check = compare(earlierNight, view, cloud.get().candidates(), triage);
+        if (!earlierNight && check.changed() * 10 < check.read()) {
+            settledNight = poll.date();
+            report(check, false, "cloud unchanged");
+            return false;
+        }
+        if (!snapshotStore.recordRefresh(poll.date())) {
+            report(check, false, failedTry(poll, "the attempt could not be recorded"));
+            return false;
+        }
+        return score(poll, view, check, weather.get());
+    }
+
+    /** The poll's NOAA snapshot, if it holds Kp readings and a forecast. Not a try when it does not. */
+    private static Optional<SpaceWeatherData> readNoaa(Poll poll) {
         SpaceWeatherData weather;
         try {
             weather = poll.snapshot().get();
         } catch (Exception e) {
             report(0, 0, false, "NOAA read failed, waiting for the next poll: " + e.getMessage());
-            return false;
+            return Optional.empty();
         }
         if (weather.kpForecast().isEmpty() || weather.recentKp().isEmpty()) {
             report(0, 0, false, "NOAA gave no Kp readings or forecast, waiting for the next poll");
-            return false;
+            return Optional.empty();
         }
+        return Optional.of(weather);
+    }
 
+    /** Tonight's cloud for the standing level's places, if enough of it could be read. */
+    private Optional<Cloud> readCloud(Poll poll, AuroraStateCache.RealAlertView view) {
         List<LocationEntity> candidates;
         WeatherTriageService.TriageResult triage;
         try {
@@ -178,34 +210,30 @@ class AuroraDuskRefresher {
             if (candidates.isEmpty()) {
                 settledNight = poll.date();
                 report(0, 0, false, "no Bortle-eligible places");
-                return false;
+                return Optional.empty();
             }
             triage = scorer.triage(candidates, poll.night(), poll.trigger());
         } catch (Exception e) {
             report(0, 0, false, failedTry(poll, "cloud triage failed: " + e.getMessage()));
-            return false;
+            return Optional.empty();
         }
-        int read = triage.viable().size() + triage.rejected().size();
         if (triage.unsampled().size() * 10 > candidates.size()) {
-            report(0, read, false, failedTry(poll,
+            report(0, triage.viable().size() + triage.rejected().size(), false, failedTry(poll,
                     triage.unsampled().size() + " of " + candidates.size() + " places have no cloud reading"));
-            return false;
+            return Optional.empty();
         }
+        return Optional.of(new Cloud(candidates.size(), triage));
+    }
 
+    /** Counts the places read now that have changed since the standing scores were made. */
+    private static Check compare(boolean earlierNight, AuroraStateCache.RealAlertView view, int candidates,
+            WeatherTriageService.TriageResult triage) {
         Map<Long, AuroraForecastScore> old = byPlace(view.scores());
+        int read = triage.viable().size() + triage.rejected().size();
         int changed = (int) Stream.concat(triage.viable().stream(), triage.rejected().stream())
                 .filter(place -> changed(old.get(place.getId()), triage.cloudByLocation().get(place)))
                 .count();
-        if (!earlierNight && changed * 10 < read) {
-            settledNight = poll.date();
-            report(changed, read, false, "cloud unchanged");
-            return false;
-        }
-        if (!snapshotStore.recordRefresh(poll.date())) {
-            report(changed, read, false, failedTry(poll, "the attempt could not be recorded"));
-            return false;
-        }
-        return score(poll, view, new Check(earlierNight, changed, read, candidates.size(), triage), weather);
+        return new Check(earlierNight, changed, read, candidates, triage);
     }
 
     /** Scores, merges and applies. The attempt is already recorded, so nothing here is retried. */
