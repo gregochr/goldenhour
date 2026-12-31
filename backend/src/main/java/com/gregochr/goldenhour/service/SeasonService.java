@@ -13,14 +13,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
-import java.time.LocalDate;
 import java.time.MonthDay;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.OptionalInt;
 import java.util.NoSuchElementException;
-import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -153,42 +150,8 @@ public class SeasonService {
             throw new IllegalArgumentException("The first day must not be after the last: a season cannot cross "
                     + "New Year");
         }
-        requireUsableReport(request, stored, start, end);
+        SeasonReportCheck.require(request, stored, start, end);
         return label;
-    }
-
-    /**
-     * Refuses a report this request puts, or leaves, somewhere new. One already stored and untouched, with the usual
-     * dates unchanged, never blocks another edit: {@link SeasonRules} ignores it if it is wrong.
-     */
-    private static void requireUsableReport(SeasonRequest request, SeasonEntity stored, MonthDay start,
-            MonthDay end) {
-        boolean moved = stored == null || !request.startDay().equals(stored.getStartDay())
-                || !request.endDay().equals(stored.getEndDay());
-        boolean out = moved || !Objects.equals(request.outOn(), stored.getOutOn());
-        boolean over = moved || !Objects.equals(request.overOn(), stored.getOverOn());
-        OptionalInt outYear = reportYear(start, end, start, request.outOn());
-        OptionalInt overYear = reportYear(start, end, end, request.overOn());
-        if (out && request.outOn() != null && outYear.isEmpty()) {
-            throw new IllegalArgumentException(tooFar("out", "first"));
-        }
-        if (over && request.overOn() != null && overYear.isEmpty()) {
-            throw new IllegalArgumentException(tooFar("over", "last"));
-        }
-        if ((out || over) && outYear.isPresent() && outYear.equals(overYear)
-                && request.overOn().isBefore(request.outOn())) {
-            throw new IllegalArgumentException("It cannot be over before it was out");
-        }
-    }
-
-    private static OptionalInt reportYear(MonthDay start, MonthDay end, MonthDay measured, LocalDate reported) {
-        return reported == null ? OptionalInt.empty() : SeasonRules.reportYear(start, end, measured, reported);
-    }
-
-    private static String tooFar(String report, String day) {
-        return "The \"" + report + "\" date is more than " + SeasonRules.MAX_REPORT_DAYS
-                + " days from the season's usual " + day
-                + " day. To move the season, change its dates instead and clear this one.";
     }
 
     private void requireFreeLabel(String label) {
