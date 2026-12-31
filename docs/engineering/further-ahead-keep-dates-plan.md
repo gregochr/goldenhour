@@ -37,3 +37,19 @@ mist, dust forecasts) are not almanac entries and still have no row.
 ## Not in this change
 
 The moon % when the moon is under 25% lit (the panel is silent then); the guide screenshots.
+
+## Amendments after review (2026-12-31)
+
+- **Known limit, not fixed here.** The server drops an entry at UK midnight after its stored date. A meteor peak is stored
+  under its evening date, so a shower best before dawn (the Quadrantids: 3 Jan, best 04:00 to dawn on the 4th) leaves the
+  list a few hours before its best hours. That was so before this change. It needs a backend change to the source range
+  and the `AlmanacService` filter (not a moved `endDate`, which is part of the entry id), as its own PR.
+- **More dead code.** With no filter `listedEntries` is always `events.entries`, so `trimmedAnyOf` and the `chipCountsOf`
+  branch go too, with their tests. Served counts already allow for withdrawn warnings.
+- **Keep `comingUpEntryIds`** (`jumpFor` needs it) and the owed-focus fallback (unwatching under a filter can still
+  remove a row).
+- **Watched defaults.** A watched meteor, supermoon or eclipse with a lane now starts open on a phone and can be the
+  default detail on desktop. This is the existing rule for a watched row; one test for each layout.
+- **Guide copy.** Five places: `this-week.html:58`, `further-ahead.html:42`, `:121`, `:123` and `:125`, and
+  `your-places.html:55`, where they say or imply that a date leaves the list for its lane.
+- **Badge.** It now counts a new entry that a lane carries.
