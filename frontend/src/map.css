@@ -6194,12 +6194,14 @@
   .wf-night-chrome .wf-pro-upsell-trigger { min-height: 44px; }
 }
 /* A short landscape frame: the chips share the toolbar's row and the lines run wide, so the map keeps its height. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .wf-map-tab .wf-map-toolbar { display: inline-flex; vertical-align: top; margin-right: 6px; }
-  .wf-night-chrome { display: contents; }
-  .wf-night-chrome .wf-seg { display: inline-flex; vertical-align: top; }
-  .wf-night-line,
-  .wf-night-note { width: fit-content; max-width: none; margin-bottom: 4px; }
+@media (min-width: 760px), (min-width: 640px) and (orientation: landscape) {
+  @media (orientation: landscape) and (max-height: 500px) {
+    .wf-map-tab .wf-map-toolbar { display: inline-flex; vertical-align: top; margin-right: 6px; }
+    .wf-night-chrome { display: contents; }
+    .wf-night-chrome .wf-seg { display: inline-flex; vertical-align: top; }
+    .wf-night-line,
+    .wf-night-note { width: fit-content; max-width: none; margin-bottom: 4px; }
+  }
 }
 
 /* The Sun | Night switch inside the window control (night-nav-plan.md, B2). A fixed width, so a date whose
@@ -6259,9 +6261,9 @@
 .wf-map-peek-wr-night { min-width: 0; text-align: left; }
 /* A 504px control shares its width with the switch: the pill keeps the day, the time and the verdict word. The rest
    stays in the accessibility tree. */
-/* Not under 640px: beside an open place on a short phone the slot is content-sized, and containment would
+/* Never on a phone: beside an open place on a short phone the slot is content-sized, and containment would
    collapse it. */
-@media (min-width: 640px) {
+@media (min-width: 760px), (min-width: 640px) and (orientation: landscape) {
   .wf-map-screen-window:has(.wf-sun-night) { container: wf-window-slot / inline-size; }
 }
 @container wf-window-slot (max-width: 639px) {
