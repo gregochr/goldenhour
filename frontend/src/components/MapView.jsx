@@ -14,6 +14,7 @@ import {
 import { isNightType, servedRunningNight } from '../utils/mapSequences.js';
 import { nightFactsFor } from '../utils/nightCard.js';
 import useNightListCard from '../hooks/useNightListCard.js';
+import useTierNightRows from '../hooks/useTierNightRows.js';
 import { auroraTabOffered } from '../utils/auroraTab.js';
 import NightChrome from './map/NightChrome.jsx';
 import { formatEventTimeUk } from '../utils/conversions.js';
@@ -476,9 +477,10 @@ function MapView(props) {
     regionPicks, legendPicks, doorFacts, regionPickCounts,
   } = pickFacts;
   // The window control, the arrows and the phone sheet move over the mode's own rows; everything else reads all.
-  const modeRows = useModeRows({
+  const sequenceRows = useModeRows({
     allRows: mapEvents, eventType, nightDate, sequence, emptySwitch: nightChoices.emptySwitch,
   });
+  const modeRows = useTierNightRows(sequenceRows, driveTier?.id);
   const windowPosition = buildWindowPosition({
     mapEvents: modeRows, evVerdicts, thinCounts, eventType, nightDate, isMobile, selectedLoc, locations, slotIndex,
     scoreIndex,
@@ -1067,7 +1069,7 @@ function MapView(props) {
     sheetSection, askMode, askPhase, setOpenMapMenu, askMoveClockRef, setSelectedLocationName, resizeNonce,
     selectedLoc, activeMapEvent, hideDayCard, sunriseAzimuth, sunsetAzimuth, eventType,
     card: buildPlaceCardProps({
-      night, storedAuroraResults, ratings, reach, camera, selectionActions, seasChips, marks, isAuroraMode,
+      nightFacts, night, storedAuroraResults, ratings, reach, camera, selectionActions, seasChips, marks, isAuroraMode,
       mapPaneRef, selectedCard, scoreIndex, slotIndex, scoresKnown, shaped, heat, regionGlossIndex, outcomeRatings, role,
       mapEvents,
       astroConditionsByDate, auroraNightRows, pendingNightRowIds, setPlaceSheetHeight, travelRanges, date,
@@ -1084,7 +1086,7 @@ function MapView(props) {
   });
   // Built only where the toolbar is drawn: the phone has none.
   const toolbarProps = isMobile ? null : buildMapToolbarProps({
-    topicChipProps, regionsJumpProps, filtersPopoverProps, onOpenList, activeMapEvent, selectedCard: listCard, pressMapList,
+    topicChipProps, regionsJumpProps, filtersPopoverProps, onOpenList, activeMapEvent, selectedCard: listCard, pressMapList, ratingRetrying,
     tideStrip, tideLocked, tideUpsell, tideUpsellAnchors, selectEvRow,
   });
   const phonePeekProps = isMobile ? buildPhonePeekProps({
@@ -1245,7 +1247,7 @@ function MapView(props) {
         <MapTopLeftChrome
           {...topLeftProps}
           toolbar={isMobile ? null : <MapToolbar {...toolbarProps} />}
-          nightChrome={<NightChrome nightNav={nightNav} todayStr={mapTodayStr} hotTopics={hotTopics} listCard={listCard} />}
+          nightChrome={<NightChrome nightNav={nightNav} todayStr={mapTodayStr} hotTopics={hotTopics} listCard={listCard} auroraScores={night.auroraScores} liveAuroraOnScreen={liveAuroraOnScreen} />}
         />
 
       {/* The drilldown, at whichever of its two levels is in force (map-landing-plan.md §3 L5,
