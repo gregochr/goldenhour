@@ -57,6 +57,8 @@ import java.util.Set;
  *                         point (null = don't change; a change of the drive point's coordinates clears it unless given)
  * @param clearDrivePointWalk {@code true} to remove the walk; rejected alongside a walk value
  * @param parkingSpots     every other parking spot, in order (null = don't change; empty = remove them all)
+ * @param seasons          the seasons the place has (null = don't change; empty = none)
+ * @param knownFor         what the place is known for (null = don't change; blank = clear)
  */
 public record UpdateLocationRequest(
         String name,
@@ -82,7 +84,9 @@ public record UpdateLocationRequest(
         Boolean clearDrivePoint,
         Integer drivePointWalkMinutes,
         Boolean clearDrivePointWalk,
-        List<ParkingSpot> parkingSpots
+        List<ParkingSpot> parkingSpots,
+        List<PlaceSeason> seasons,
+        String knownFor
 ) {
     /**
      * Constructor for callers that predate the walk and the other parking spots: all three read as "don't change".
@@ -119,7 +123,7 @@ public record UpdateLocationRequest(
         this(name, lat, lon, solarEventTypes, locationTypes, tideTypes, regionId, mistProne, subRegionId,
                 elevationMetres, valleyFloorMetres, valleyFloorLat, valleyFloorLng, clearValleyFloor,
                 tideLat, tideLng, clearTidePoint, drivePointName, drivePointLat, drivePointLon, clearDrivePoint,
-                null, null, null);
+                null, null, null, null, null);
     }
 
     /**
@@ -151,7 +155,7 @@ public record UpdateLocationRequest(
             Boolean clearTidePoint) {
         this(name, lat, lon, solarEventTypes, locationTypes, tideTypes, regionId, mistProne, subRegionId,
                 elevationMetres, valleyFloorMetres, valleyFloorLat, valleyFloorLng, clearValleyFloor,
-                tideLat, tideLng, clearTidePoint, null, null, null, null, null, null, null);
+                tideLat, tideLng, clearTidePoint, null, null, null, null, null, null, null, null, null);
     }
 
     /**
@@ -180,7 +184,7 @@ public record UpdateLocationRequest(
             Double valleyFloorLng, Boolean clearValleyFloor) {
         this(name, lat, lon, solarEventTypes, locationTypes, tideTypes, regionId, mistProne, subRegionId,
                 elevationMetres, valleyFloorMetres, valleyFloorLat, valleyFloorLng, clearValleyFloor,
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     /**
@@ -257,5 +261,6 @@ public record UpdateLocationRequest(
         tideTypes = tideTypes == null ? null : Set.copyOf(tideTypes);
         // Not List.copyOf: a null entry is the client's error, to be answered (400) by ParkingSpot.parseList.
         parkingSpots = parkingSpots == null ? null : Collections.unmodifiableList(new ArrayList<>(parkingSpots));
+        seasons = seasons == null ? null : Collections.unmodifiableList(new ArrayList<>(seasons));
     }
 }

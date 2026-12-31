@@ -634,9 +634,8 @@ class DriveRoutabilityGuardTest {
             keswickRegion();
             probeReturns(PIN_LAT, PIN_LON, routed());
             probeSpots(answer(false), shore);
-            AddLocationRequest request = new AddLocationRequest("Helvellyn", PIN_LAT, PIN_LON, null, null, null,
-                    KESWICK_REGION_ID, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                    List.of(shore));
+            AddLocationRequest request = LocationRequests.add("Helvellyn", PIN_LAT, PIN_LON)
+                    .region(KESWICK_REGION_ID).spots(List.of(shore)).build();
 
             assertThatThrownBy(() -> guard.requireRoutableOnAdd(request))
                     .isInstanceOfSatisfying(NoRoadRouteException.class,

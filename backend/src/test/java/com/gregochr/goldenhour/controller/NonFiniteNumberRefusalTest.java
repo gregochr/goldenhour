@@ -25,6 +25,8 @@ import com.gregochr.goldenhour.service.DriveRoutabilityGuard;
 import com.gregochr.goldenhour.service.LocationEnrichmentService;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ParkingSpotService;
+import com.gregochr.goldenhour.service.PlaceSeasonService;
+import com.gregochr.goldenhour.service.SeasonCalendar;
 import com.gregochr.goldenhour.service.NameNamespaceGuard;
 import com.gregochr.goldenhour.service.OpenMeteoUsage;
 import com.gregochr.goldenhour.service.RegionDriveDurationService;
@@ -138,7 +140,8 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
                 aurora, restClient, openMeteo, usage, Runnable::run);
         LocationService locationWrites = new LocationService(locations, regions, mock(TideService.class),
                 enrichment, mock(NameNamespaceGuard.class), mock(SubRegionMembershipService.class), epoch,
-                mock(UserDriveTimeWriter.class), mock(RegionDriveTimeWriter.class), mock(ParkingSpotService.class));
+                mock(UserDriveTimeWriter.class), mock(RegionDriveTimeWriter.class), mock(ParkingSpotService.class),
+                mock(PlaceSeasonService.class), mock(SeasonCalendar.class));
         RegionService regionWrites = new RegionService(regions, mock(RegionDriveTimeWriter.class),
                 mock(BriefingRegionSnapshotRepository.class), epoch, locations);
         UserSettingsService userWrites = new UserSettingsService(users, postcodes,
@@ -151,7 +154,7 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
                         new LocationController(locationWrites, enrichment, mock(LocationDtoMapper.class),
                                 mock(SubRegionMembershipService.class), mock(ParkingSpotService.class),
                                 new DriveRoutabilityGuard(ors, regions, locationWrites,
-                                        mock(ParkingSpotService.class))),
+                                        mock(ParkingSpotService.class)), mock(SeasonCalendar.class)),
                         new AdminDriveTimesController(mock(UnroutableLocationService.class),
                                 new DrivePointLookupService(postcodes)),
                         new UserSettingsController(userWrites, mock(ReachService.class),

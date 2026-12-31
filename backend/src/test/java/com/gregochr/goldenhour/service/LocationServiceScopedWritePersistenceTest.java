@@ -1,5 +1,16 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.entity.SeasonEntity;
+import com.gregochr.goldenhour.model.PlaceSeason;
+import com.gregochr.goldenhour.repository.LocationSeasonRepository;
+import com.gregochr.goldenhour.repository.SeasonRepository;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import com.gregochr.goldenhour.entity.LocationSeasonEntity;
+import org.assertj.core.groups.Tuple;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RegionEntity;
@@ -19,6 +30,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.Instant;
+import java.time.Clock;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.stream.Stream;
 import java.util.List;
 import java.util.Set;
 
@@ -26,6 +43,7 @@ import static com.gregochr.goldenhour.service.LocationRequests.update;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -37,10 +55,26 @@ import static org.mockito.Mockito.verifyNoInteractions;
  */
 @DataJpaTest
 @Import({LocationService.class, ParkingSpotService.class, NameNamespaceGuard.class, SubRegionMembershipService.class,
-        ServedBriefingEpoch.class})
+        ServedBriefingEpoch.class, PlaceSeasonService.class, SeasonCalendar.class,
+        LocationServiceScopedWritePersistenceTest.FixedClock.class})
 class LocationServiceScopedWritePersistenceTest {
 
     private static final LocalDateTime OLD = LocalDateTime.of(2026, 2, 22, 12, 0);
+
+    @TestConfiguration
+    static class FixedClock {
+
+        @Bean
+        Clock clock() {
+            return Clock.fixed(Instant.parse("2026-04-20T12:00:00Z"), ZoneOffset.UTC);
+        }
+    }
+
+    @Autowired
+    private SeasonRepository seasonRepository;
+
+    @Autowired
+    private LocationSeasonRepository seasonLinks;
 
     @Autowired
     private LocationService service;
@@ -427,15 +461,123 @@ class LocationServiceScopedWritePersistenceTest {
     @Test
     @DisplayName("add() stores the walk and the spots in order")
     void addStoresWalkAndSpots() {
-        LocationEntity saved = service.add(new AddLocationRequest("Example Head", 55.49, -1.59,
-                null, null, null, region.getId(), null, null, null, null, null, null, null, null, null,
-                "Example car park", 55.48, -1.59, 20, List.of(
+        LocationEntity saved = service.add(LocationRequests.add("Example Head", 55.49, -1.59)
+                .region(region.getId()).drivePoint("Example car park", 55.48, -1.59).walk(20)
+                .spots(List.of(
                         new ParkingSpot("Example Farm shore", 55.47, -1.59, " ", 8),
-                        new ParkingSpot(" Example Bay ", 55.46, -1.59, " Summer ", null))));
+                        new ParkingSpot(" Example Bay ", 55.46, -1.59, " Summer ", null)))
+                .build());
 
         assertThat(reload(saved.getId()).getDrivePointWalkMinutes()).isEqualTo(20);
         assertThat(spots.forLocation(saved.getId())).containsExactly(
                 new ParkingSpot("Example Farm shore", 55.47, -1.59, null, 8),
                 new ParkingSpot("Example Bay", 55.46, -1.59, "Summer", null));
+    }
+
+    @Test
+    @DisplayName("known for and seasons are written on add and update, kept when absent and cleared when blank")
+    void knownForAndSeasonsAreWrittenKeptAndCleared() {
+        seasonRepository.save(SeasonEntity.builder().code("example-bloom")
+                .label("Example Bloom").icon("flower").startDay("04-01").endDay("05-01").build());
+        Long id = plant(true, null);
+
+        service.update(id, update().knownFor("  An old wreck on the sand  ")
+                .seasons(List.of(new PlaceSeason("example-bloom", " Above Example Farm "))).build());
+        entityManager.clear();
+
+        assertThat(reload(id).getKnownFor()).isEqualTo("An old wreck on the sand");
+        assertThat(seasonLinks.findByLocation(id)).singleElement()
+                .satisfies(link -> assertThat(link.getNote()).isEqualTo("Above Example Farm"));
+
+        service.update(id, update().name("Example Renamed").build());
+        entityManager.clear();
+
+        assertThat(reload(id).getKnownFor()).isEqualTo("An old wreck on the sand");
+        assertThat(seasonLinks.findByLocation(id)).hasSize(1);
+
+        service.update(id, update().knownFor("").seasons(List.of()).build());
+        entityManager.clear();
+
+        assertThat(reload(id).getKnownFor()).isNull();
+        assertThat(seasonLinks.findByLocation(id)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an unknown season code refuses the add by name and saves no location")
+    void unknownSeasonOnAddSavesNothing() {
+        AddLocationRequest request = addWith("Example Moor", null, List.of(new PlaceSeason("example-snow", null)));
+
+        assertThatThrownBy(() -> service.add(request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Unknown season 'example-snow'");
+        assertThat(entityManager.getEntityManager()
+                .createQuery("select count(l) from LocationEntity l", Long.class).getSingleResult()).isZero();
+    }
+
+    @Test
+    @DisplayName("a new location keeps its seasons and trimmed known for; 201 characters is refused")
+    void addWritesSeasonsAndKnownFor() {
+        seasonRepository.save(SeasonEntity.builder().code("example-bloom").label("Example Bloom").icon("flower")
+                .startDay("04-01").endDay("05-01").build());
+
+        Long id = service.add(addWith("Example Moor", " An old wreck ",
+                List.of(new PlaceSeason("example-bloom", null)))).getId();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(reload(id).getKnownFor()).isEqualTo("An old wreck");
+        assertThat(seasonLinks.findByLocation(id)).hasSize(1);
+        assertThatThrownBy(() -> service.add(addWith("Example Farm", "x".repeat(201), null)))
+                .hasMessage("'Known for' must be at most 200 characters");
+        assertThatThrownBy(() -> service.update(id, update().knownFor("x".repeat(201)).build()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private AddLocationRequest addWith(String name, String knownFor, List<PlaceSeason> seasons) {
+        return LocationRequests.add(name, 55.0, -1.5).region(region.getId()).seasons(seasons).knownFor(knownFor)
+                .build();
+    }
+
+    private static final String NOTE = "Above Example Farm";
+
+    static Stream<Arguments> seasonChanges() {
+        PlaceSeason a = new PlaceSeason("example-a", NOTE);
+        PlaceSeason b = new PlaceSeason("example-b", null);
+        PlaceSeason c = new PlaceSeason("example-c", "By the gate");
+        PlaceSeason changed = new PlaceSeason("example-a", "Below Example Farm");
+        PlaceSeason bare = new PlaceSeason("example-a", null);
+        return Stream.of(
+                Arguments.of("one kept, one added", List.of(a), List.of(a, b)),
+                Arguments.of("one kept with a changed note, one added", List.of(a), List.of(changed, b)),
+                Arguments.of("a note changed alone", List.of(a, b), List.of(changed, b)),
+                Arguments.of("a note cleared", List.of(a), List.of(bare)),
+                Arguments.of("one of two removed", List.of(a, c), List.of(a)),
+                Arguments.of("one swapped for another", List.of(a, b), List.of(a, c)),
+                Arguments.of("reorder only", List.of(a, c), List.of(c, a)),
+                Arguments.of("all removed", List.of(a, c), List.of()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("seasonChanges")
+    @DisplayName("update() leaves exactly the seasons and notes it was given")
+    void updateLeavesExactlyTheSeasonsGiven(String name, List<PlaceSeason> before, List<PlaceSeason> after) {
+        Map<String, Long> ids = new HashMap<>();
+        for (String code : List.of("example-a", "example-b", "example-c")) {
+            ids.put(code, seasonRepository.save(SeasonEntity.builder().code(code).label(code).icon("flower")
+                    .startDay("04-01").endDay("05-01").build()).getId());
+        }
+        Long id = plant(true, null);
+        service.update(id, update().seasons(before).build());
+        entityManager.flush();
+        entityManager.clear();
+
+        service.update(id, update().seasons(after).build());
+        entityManager.flush();
+        entityManager.clear();
+
+        Tuple[] expected = after.stream().map(s -> tuple(ids.get(s.code()), s.note())).toArray(Tuple[]::new);
+        assertThat(seasonLinks.findByLocation(id))
+                .extracting(link -> link.getId().getSeasonId(), LocationSeasonEntity::getNote)
+                .containsExactlyInAnyOrder(expected);
     }
 }
