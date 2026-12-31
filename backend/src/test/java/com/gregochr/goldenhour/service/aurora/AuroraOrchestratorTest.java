@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.aurora;
 
+import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
@@ -579,6 +580,8 @@ class AuroraOrchestratorTest {
                 AuroraStateCache.Action.SUPPRESS, TriggerType.REALTIME));
         verify(stateCache).wouldClear(AlertLevel.MODERATE);
         verify(stateCache).evaluate(AlertLevel.MODERATE);
+        // The night SUPPRESS also asks whether there is a standing alert to refresh before dark.
+        verify(stateCache).realAlertView();
         verifyNoMoreInteractions(stateCache);
     }
 
@@ -1228,7 +1231,8 @@ class AuroraOrchestratorTest {
 
         orchestrator.runNightPoll(TONIGHT, utc("2027-01-14T22:00"));
 
-        verifyConfirmSuppliesTheCachesAlert();
+        // The refresh before dark reads the standing alert once, after the confirm; here there is none.
+        verifyConfirmSuppliesTheCachesAlert(1);
         verify(snapshotStore, never()).save(any(), any());
     }
 
@@ -1236,12 +1240,12 @@ class AuroraOrchestratorTest {
      * The orchestrator handed {@code confirm} a supplier that reads the state machine's real alert, and
      * did not evaluate it itself: a wrong callback would break the repair of a missing snapshot.
      */
-    private void verifyConfirmSuppliesTheCachesAlert() {
+    private void verifyConfirmSuppliesTheCachesAlert(int readsByTheRefresh) {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Supplier<Optional<AuroraStateCache.RealAlertView>>> supplier =
                 ArgumentCaptor.forClass(Supplier.class);
         verify(snapshotStore).confirm(eq(NIGHT), supplier.capture());
-        verify(stateCache, never()).realAlertView();
+        verify(stateCache, times(readsByTheRefresh)).realAlertView();
 
         Optional<AuroraStateCache.RealAlertView> standing = Optional.of(aView());
         when(stateCache.realAlertView()).thenReturn(standing);
@@ -1357,7 +1361,7 @@ class AuroraOrchestratorTest {
 
         orchestrator.runForecastLookahead(TONIGHT, utc("2027-01-14T12:00"));
 
-        verifyConfirmSuppliesTheCachesAlert();
+        verifyConfirmSuppliesTheCachesAlert(0);
         verify(snapshotStore, never()).save(any(), any());
     }
 
@@ -1508,13 +1512,15 @@ class AuroraOrchestratorTest {
 
     private AuroraOrchestrator orchestratorWithClockAt(Instant instant) {
         return new AuroraOrchestrator(noaaClient, weatherTriage, stateCache, locationRepository,
-                properties, evaluationService, modelSelectionService, snapshotStore, Clock.fixed(instant, UTC));
+                properties, evaluationService, modelSelectionService, snapshotStore,
+                new AuroraNightWindows(new SolarService()), Clock.fixed(instant, UTC));
     }
 
     /** An orchestrator over a real state machine, for the tests whose subject is what it is left in. */
     private AuroraOrchestrator orchestratorOver(AuroraStateCache machine) {
         return new AuroraOrchestrator(noaaClient, weatherTriage, machine, locationRepository,
-                properties, evaluationService, modelSelectionService, snapshotStore, Clock.fixed(BATCH_NOW, UTC));
+                properties, evaluationService, modelSelectionService, snapshotStore,
+                new AuroraNightWindows(new SolarService()), Clock.fixed(BATCH_NOW, UTC));
     }
 
     private static TriagePeriod hoursFrom(String now, String end) {

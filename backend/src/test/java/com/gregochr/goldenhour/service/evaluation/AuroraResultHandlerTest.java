@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service.evaluation;
 
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import static org.mockito.Mockito.doThrow;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -719,5 +721,47 @@ class AuroraResultHandlerTest {
                 ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
 
         assertThat(result).isEqualTo(AuroraBatchOutcome.failure("Score parsing failed: cache down"));
+    }
+
+    // ── Sync path: the raw reply kept for a reply that left places unscored ───
+
+    private EvaluationTask.Aurora taskFor(List<LocationEntity> sent, Map<LocationEntity, Integer> cloud) {
+        return new EvaluationTask.Aurora(AlertLevel.MODERATE, DATE, EvaluationModel.HAIKU,
+                sent, cloud, SPACE_WEATHER, TriggerType.REALTIME, null);
+    }
+
+    @ParameterizedTest(name = "a reply that {0}")
+    @CsvSource({"scores-everything", "stands-in-for-one", "omits-one", "cannot-be-read"})
+    @DisplayName("handleSyncResult: the raw reply is kept on the row only when a place got no real score")
+    void handleSyncResult_keepsTheReplyWhenAPlaceGotNoScore(String reply) {
+        LocationEntity one = loc(1L, "X");
+        LocationEntity two = loc(2L, "Y");
+        List<LocationEntity> sent = List.of(one, two);
+        Map<LocationEntity, Integer> cloud = Map.of(one, 30, two, 40);
+        ClaudeSyncOutcome outcome = ClaudeSyncOutcome.success(
+                "the reply", new TokenUsage(500, 200, 0, 1000), EvaluationModel.HAIKU, 1500);
+        AuroraForecastScore real = new AuroraForecastScore(one, 4, AlertLevel.MODERATE, 30, "good", "");
+        var parse = when(claudeAuroraInterpreter.parseBatchResponse(
+                "the reply", AlertLevel.MODERATE, sent, cloud));
+        switch (reply) {
+            case "scores-everything" -> parse.thenReturn(List.of(real,
+                    new AuroraForecastScore(two, 1, AlertLevel.MODERATE, 40, "poor", "")));
+            case "stands-in-for-one" -> parse.thenReturn(List.of(real, new AuroraForecastScore(two, 1,
+                    AlertLevel.MODERATE, 40,
+                    "Moderate geomagnetic activity — conditions could not be assessed", "")));
+            case "omits-one" -> parse.thenReturn(List.of(real));
+            default -> parse.thenThrow(new RuntimeException("bad json"));
+        }
+
+        EvaluationResult result = handler.handleSyncResult(taskFor(sent, cloud), outcome,
+                ResultContext.forSync(99L, BatchTriggerSource.SCHEDULED));
+
+        String kept = reply.equals("scores-everything") ? null : "the reply";
+        verify(jobRunService).logAnthropicApiCall(99L, 1500L, 200, kept, CallOutcome.ok(),
+                ModelUsage.live(EvaluationModel.HAIKU, new TokenUsage(500, 200, 0, 1000),
+                        CacheDiagnostics.EMPTY),
+                TargetEvent.NONE);
+        assertThat(result).isInstanceOf(reply.equals("cannot-be-read")
+                ? EvaluationResult.Errored.class : EvaluationResult.Scored.class);
     }
 }

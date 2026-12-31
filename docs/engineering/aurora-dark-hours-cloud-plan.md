@@ -1,6 +1,6 @@
 # Aurora: judge cloud over tonight's dark hours
 
-Status: **Phase 1 built (2026-12-31); approved by the owner the same day. Phase 2 (the paid refresh) approved the same day, once its costs were measured.** One PR each.
+Status: **Phase 1 built (2026-12-31); approved by the owner the same day. Phase 2 (the paid refresh) approved the same day, once its costs were measured, and built 2026-12-31.** One PR each.
 Reviewed once against the code (2026-12-31); this is the corrected version.
 
 ## The defect
@@ -73,7 +73,7 @@ running hour as well. If that leaves none (a very short night), the hour contain
 - Real-time at 02:00 stops at dawn. Midsummer still reads at least one hour. Dusk exactly on the hour is included, dawn is not.
 - Each caller passes its period; a real-time prompt still has no dark-window line.
 
-## Phase 2: refresh once before dark
+## Phase 2: refresh once before dark (built 2026-12-31)
 
 Phase 1 alone still leaves a 06:00 scoring using a 06:00 forecast all night. Phase 2 re-reads the cloud before dark, free of
 charge, and pays Claude to score again only if enough places have changed. It pays **at most once per alert night**.

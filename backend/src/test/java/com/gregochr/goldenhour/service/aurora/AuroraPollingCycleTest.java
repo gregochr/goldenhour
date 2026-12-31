@@ -604,12 +604,17 @@ class AuroraPollingCycleTest {
         kielderIsEligibleAt(properties.getBortleThreshold().getModerate());
         noaa.blocks = kpProduct(2.33, Map.of("2027-01-14T21:00", 6.33));
 
-        // Every poll from 09:00 to 17:25 is before dusk (17:25:42).
-        List<Transition> transitions = pollEveryFiveMinutes("2027-01-14T09:00", "2027-01-14T17:30");
-
+        // The opening point of the refresh before dark is 16:25:42, an hour before dusk.
+        List<Transition> transitions = pollEveryFiveMinutes("2027-01-14T09:00", "2027-01-14T16:25");
         assertThat(transitions).containsExactly(
                 new Transition("2027-01-14T09:00", "day", AuroraStateCache.Action.NOTIFY));
         assertThat(noaa.fetchAllCalls).isEqualTo(1);
+
+        // From there the refresh reads one more snapshot for its free check; the cloud has not moved, so
+        // it is not read again.
+        assertThat(pollEveryFiveMinutes("2027-01-14T16:25", "2027-01-14T17:30")).isEmpty();
+        assertThat(noaa.fetchAllCalls).isEqualTo(2);
+        assertThat(claudeCalls).hasSize(1);
     }
 
     @Test
@@ -791,7 +796,7 @@ class AuroraPollingCycleTest {
         AuroraAlertSnapshotStore store = new AuroraAlertSnapshotStore(snapshotRepository, locationRepository,
                 new ObjectMapper(), clock);
         AuroraOrchestrator orchestrator = new AuroraOrchestrator(noaa, weatherTriage, machine,
-                locationRepository, properties, evaluationService, modelSelectionService, store, clock);
+                locationRepository, properties, evaluationService, modelSelectionService, store, NIGHTS, clock);
         return new AuroraPollingJob(orchestrator, properties, NIGHTS,
                 dynamicSchedulerService, clock);
     }

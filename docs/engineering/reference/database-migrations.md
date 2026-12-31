@@ -131,6 +131,7 @@
 | V252 | `forecast_evaluation.sky_rating_uncapped` (nullable `INTEGER`; `weak-scores-cap-plan.md`): Claude's own sky rating where the weak-scores cap cut it to 3, null everywhere else; never served. Additive. Proven by `ForecastEvaluationSkyRatingUncappedMigrationTest` (CI only). |
 | V253 | `app_user.night_sky_events` (`BOOLEAN NOT NULL DEFAULT TRUE`), `dark_sky_nights` (`BOOLEAN NOT NULL DEFAULT FALSE`) and `interests_asked_at` (nullable `TIMESTAMP WITH TIME ZONE`, no backfill, so every existing account is asked once; `night-nav-plan.md` A3). All three `updatable = false`, written only by scoped updates. Additive. Proven by `AppUserInterestsMigrationTest` (CI only). |
 | V254 | Deletes the `BLUEBELL_GLOSS` `model_selection` row: the bluebell region gloss was removed because its text was replaced by the live hot topics before serving. `RunType.BLUEBELL_GLOSS` stays so old `job_run`/`api_call_log` rows load. Proven by `RemoveBluebellGlossModelMigrationTest` (CI). |
+| V255 | Adds the nullable `aurora_alert_snapshot.refresh_night` (DATE): the night whose aurora refresh before dark has been paid for, set by its own UPDATE before the Claude call so a restart cannot pay twice (aurora-dark-hours-cloud-plan Phase 2). Save and read proven by `AuroraAlertSnapshotMigrationTest` (CI). |
 | **latest** | **Deliberately not written down — every number recorded here has rotted.** Read it from the tree before adding a migration: `ls backend/src/main/resources/db/migration/ \| sort -V \| tail -1` |
 
 ---

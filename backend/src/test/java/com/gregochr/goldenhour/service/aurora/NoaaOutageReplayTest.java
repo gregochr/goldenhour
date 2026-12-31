@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service.aurora;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
+import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.client.NoaaSwpcTestClients;
 import com.gregochr.goldenhour.config.AuroraProperties;
@@ -124,7 +125,8 @@ class NoaaOutageReplayTest {
         NoaaSwpcClient client = NoaaSwpcTestClients.inline(restClient, PROPERTIES, clock);
         AuroraStateCache stateCache = new AuroraStateCache(clock);
         AuroraOrchestrator orchestrator = new AuroraOrchestrator(client, weatherTriage, stateCache,
-                locationRepository, PROPERTIES, evaluationService, modelSelectionService, snapshotStore, clock);
+                locationRepository, PROPERTIES, evaluationService, modelSelectionService, snapshotStore,
+                new AuroraNightWindows(new SolarService()), clock);
 
         List<String> seen = new ArrayList<>();
         for (Instant now = START; !now.isAfter(end); now = now.plus(Duration.ofMinutes(1))) {

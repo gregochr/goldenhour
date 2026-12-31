@@ -1211,4 +1211,24 @@ class ClaudeAuroraInterpreterTest {
         return new SpaceWeatherData(
                 List.of(new KpReading(now, kp)), List.of(), null, List.of(), List.of());
     }
+
+    @Test
+    @DisplayName("isNotAssessed knows the stand-in the parser writes, and not a real or overcast score")
+    void isNotAssessed_knowsTheStandIn() {
+        LocationEntity loc = buildLocation(1L, "A", 55.0, -2.0, 2);
+        AuroraForecastScore unread = interpreter.parseResponse("not json",
+                AlertLevel.STRONG, List.of(loc), Map.of(loc, 20)).get(0);
+        AuroraForecastScore omitted = interpreter.parseResponse("[]",
+                AlertLevel.MODERATE, List.of(loc), Map.of(loc, 20)).get(0);
+
+        assertThat(ClaudeAuroraInterpreter.isNotAssessed(unread)).isTrue();
+        assertThat(ClaudeAuroraInterpreter.isNotAssessed(omitted)).isTrue();
+        assertThat(unread.summary()).isEqualTo("Strong geomagnetic activity — conditions could not be assessed");
+        assertThat(ClaudeAuroraInterpreter.isNotAssessed(new AuroraForecastScore(loc, 2, AlertLevel.MODERATE, 20,
+                unread.summary(), ""))).as("a rated place").isFalse();
+        assertThat(ClaudeAuroraInterpreter.isNotAssessed(new AuroraForecastScore(loc, 1, AlertLevel.MODERATE, 90,
+                AuroraForecastScore.OVERCAST_SUMMARY, ""))).isFalse();
+        assertThat(ClaudeAuroraInterpreter.isNotAssessed(new AuroraForecastScore(loc, 1, AlertLevel.MODERATE, 90,
+                null, ""))).isFalse();
+    }
 }

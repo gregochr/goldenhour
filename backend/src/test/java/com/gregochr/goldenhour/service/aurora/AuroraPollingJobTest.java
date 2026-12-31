@@ -537,6 +537,20 @@ class AuroraPollingJobTest {
     }
 
     @Test
+    @DisplayName("a poll that refreshed the scores says so instead of \"alert unchanged\"")
+    void poll_refreshed_saysRefreshed() {
+        sunForAnEveningOn(JAN_14);
+        ZonedDateTime evening = utc("2027-01-14T22:00");
+        when(orchestrator.runNightPoll(NIGHT_OF_14TH, evening)).thenReturn(new AuroraPollOutcome(
+                true, AlertLevel.MODERATE, AuroraStateCache.Action.SUPPRESS, TriggerType.FORECAST_LOOKAHEAD,
+                false, true));
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(jobAt(evening)::poll);
+
+        assertThat(report.summary()).isEqualTo("Alert MODERATE · night poll · scores refreshed before dark");
+    }
+
+    @Test
     @DisplayName("a poll that changed nothing says so")
     void poll_nothingChanged_saysNoChange() {
         sunForAnEveningOn(JAN_14);
