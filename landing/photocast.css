@@ -264,8 +264,7 @@ html:has(.viewer[open]){overflow:hidden}
 .fh-chart .fh-bg,.fh-chart .fh-hatch-bg,.fh-chart .fh-label-bg{fill:var(--panel)}
 .fh-hatch-line{stroke:var(--line-2)}
 .fh-grid{stroke:var(--line)}
-.fh-base,.fh-limit{stroke:var(--edge)}
-.fh-cloud{fill:var(--surface)}
+.fh-base{stroke:var(--edge)}
 .fh-rated{fill:var(--line)}
 .fh-line{stroke:var(--ink)}
 .fh-line-far{stroke:var(--ink-2)}
@@ -274,15 +273,13 @@ html:has(.viewer[open]){overflow:hidden}
 .fh-chart .fh-12{font-size:12px}
 .fh-chart .fh-14{font-size:14px}
 .fh-chart .fh-muted{fill:var(--ink-3);font-weight:400}
-.fh-chart .fh-ref,.fh-chart .fh-day-far{fill:var(--ink-2);font-weight:400}
+.fh-chart .fh-day-far{fill:var(--ink-2);font-weight:400}
 .fh-chart .fh-far{fill:var(--ink-2);font-weight:600}
 .fh-chart .fh-near{fill:var(--ink);font-weight:600}
 .fh-chart .fh-val{fill:var(--ink);font-weight:700}
 /* a halo in the ground colour, so no gridline shows through a printed value */
 .fh-chart .fh-val,.fh-chart .fh-val-far{paint-order:stroke;stroke:var(--panel);stroke-width:6;stroke-linejoin:round}
 .fh-chart .fh-val-far{fill:var(--ink-2);font-weight:600}
-/* light's --surface is white, which would read as a box rather than a cloud band */
-@media (prefers-color-scheme:light){.fh-cloud{fill:var(--line);fill-opacity:.6}}
 @media(max-width:699px){
 .fh-chart .fh-wide{display:none}
 .fh-chart .fh-phone{display:block}
