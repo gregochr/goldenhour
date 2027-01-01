@@ -378,3 +378,28 @@ Readings of the plan that the code fixes (where it left something open, the clos
 - `test` refuses to run until `cause` has. Dropped units are counted by reason in `cause.md` and `result.md`.
 - January: only a fix that passed in autumn can be printed as PASS. Nothing is fitted. It needs an autumn pass and an unchanged `choice.json`. If 1 to 28 January meets the
   minimums (counted at T+2) only those days are scored, even if more were collected.
+
+## The far point, two and three days ahead (`twoday_far.py`)
+
+Step T0 of `docs/engineering/low-cloud-blend-all-days-plan.md`. Forecasts only: no observation or ERA5 file is opened,
+nothing is scored, and **the far tables have had no skill test**. Same airports, days, looks, run choice, land-cell
+rule and gap rules as the cone extraction, at the far point (226 km).
+
+```bash
+$P twoday_far.py index      # copies the run lists from the cone extraction's cache (read only), chooses the cells
+$P twoday_far.py fetch      # rerun until "remaining: 0"
+$P twoday_far.py assemble   # far-forecasts.csv.gz, far-cells.csv.gz, far-stats.json (counts only)
+$P twoday_far.py fit        # far-choice.json; reads only the committed files
+$P twoday_far.py vectors    # java-vectors.json, cases for the Java tests
+$P twoday_far.py proofs     # far-proofs.json
+```
+
+- Caches: `--cache` (default `/home/user/goldenhour-twoday-far-cache`) and `--from-cache`, which is never written.
+- `far-forecasts.csv.gz`: one row per airport, event and lead. Lead 1 holds the 2 km model only (the target); leads 2
+  and 3 hold the four blend models only. A blank value under a run means the model had no value; a blank run means none
+  was usable.
+- `far-choice.json`: for leads 2 and 3, blend at that lead to the 2 km far value one day ahead, fitted with
+  `cone_score.fit_table` on tuning units that have all four models and the target. The far point is one point, so
+  there is no cone mean. Its `tuning_days` counts days with such a unit; `choice.json` counts days with a cloud report.
+- `java-vectors.json`: member order is Met Office, ICON, ARPEGE, ECMWF. The lead 1 tables are `data-cone/choice.json`'s.
+- `choice.json` and every other file already in `data-twoday/` are read only.
