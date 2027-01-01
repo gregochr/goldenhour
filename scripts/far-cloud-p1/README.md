@@ -574,6 +574,8 @@ verdict allowed yet" (before the 10th date, or a count gate unmet before day 28)
 `--forecasts` / `--dispositions` to join an earlier export (de-duplicated by id). Seed 20261217 and 2000 draws are fixed by the
 plan. Measurement only: it changes nothing in production. Tests: `python3 -m unittest tests.test_drift` from this directory.
 
+**The 27 January rerun** adds `--cutoff YYYY-MM-DDTHH:MM:SS` (UTC): the first low-cloud blend switch-on time, at the top of `docs/engineering/low-cloud-blend-rescue-plan.md`; if nothing has been switched on, leave it out.
+
 ## 9. Send back to Claude
 
 `out/part_b.md`, `out/part_d.md`, `out/case_2026-10-13.md` (plus what you saw on Meteosat), `out/pilot.md`,

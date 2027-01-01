@@ -486,6 +486,174 @@ class Report(unittest.TestCase):
         self.assertEqual(cats[('SKIPPED_TRIAGED', True)], 1)
 
 
+def at(text):
+    return datetime.fromisoformat(text)
+
+
+class Cutoff(unittest.TestCase):
+    """--cutoff: only slots whose skip AND next look come before it. The slot on day 0 is skipped 12-19 13:16, looked at
+    again 12-19 21:05, and its event date is 12-20."""
+    SKIP_AT = datetime(2026, 12, 19, 13, 16)
+    NEXT_AT = datetime(2026, 12, 19, 21, 5)
+    SEC = timedelta(seconds=1)
+
+    def render(self, frows, disps, cutoff, draws=50):
+        report, row, state, units, det = drift.render(frows, disps, 0, draws, SEED, cutoff)
+        return report, units, det
+
+    def one(self, cutoff, outcome='held', **kw):
+        frows, disps = world([dict(i=0, served=20, fresh=45, outcome=outcome, **kw)])
+        return self.render(frows, disps, cutoff)
+
+    def test_skip_before_at_and_after_the_cut_off(self):
+        # no later look and an event date far past, so only the skip's own time decides
+        frows, (d,) = world([dict(i=0, served=20, fresh=45, outcome='none')])
+        d['evaluation_date'] = frows[0]['target_date'] = '2026-12-10'
+        frows[0]['forecast_run_at'] = at('2026-12-09T05:01:00')
+        frows[0]['solar_event_time'] = at('2026-12-10T16:00:00')
+        d['created_at'] = at('2026-12-19T13:16:00')
+        _, units, det = self.render(frows, [d], self.SKIP_AT + self.SEC)
+        self.assertEqual((len(units), det['main']['pop']), (1, 1))
+        for cutoff in (self.SKIP_AT, self.SKIP_AT - self.SEC):
+            report, units, det = self.render(frows, [d], cutoff)
+            self.assertEqual((units, sum(det['excluded'].values()), sum(det['cut'].values())), ([], 0, 0))
+            self.assertIn('non-null cone): 0;', report)                    # never considered at all
+
+    def test_next_look_before_at_and_after_the_cut_off(self):
+        self.assertEqual(len(self.one(self.NEXT_AT + self.SEC)[1]), 1)
+        for cutoff in (self.NEXT_AT, self.NEXT_AT - self.SEC):
+            report, units, det = self.one(cutoff)
+            self.assertEqual((units, dict(det['cut'])), ([], {drift.CUT_NEXT: 1}))
+            self.assertIn('in no rate or gate): 1 (%s: 1; %s: 0).' % (drift.CUT_NEXT, drift.CUT_OPEN), report)
+            self.assertIn('no later row 0', report)                       # not turned into "none"
+
+    def test_a_late_next_look_drops_the_slot_whatever_its_outcome(self):
+        for outcome in ('held', 'down', 'low', 'other'):
+            _, units, det = self.one(self.NEXT_AT, outcome=outcome)
+            self.assertEqual((units, dict(det['cut'])), ([], {drift.CUT_NEXT: 1}), outcome)
+            self.assertEqual(len(self.one(self.NEXT_AT + self.SEC, outcome=outcome)[1]), 1, outcome)
+
+    def test_no_next_look_needs_the_event_over_before_the_cut_off_date(self):
+        for cutoff in (at('2026-12-20T00:00:00'), at('2026-12-20T23:59:59'), at('2026-12-19T23:59:59')):
+            report, units, det = self.one(cutoff, outcome='none')
+            self.assertEqual((units, dict(det['cut'])), ([], {drift.CUT_OPEN: 1}), cutoff)
+            self.assertIn('%s: 1).' % drift.CUT_OPEN, report)
+        _, units, det = self.one(at('2026-12-21T00:00:00'), outcome='none')
+        self.assertEqual(([u['outcome'] for u in units], sum(det['cut'].values())), (['none'], 0))
+
+    def test_no_later_skip_replaces_a_dropped_unit(self):
+        frows, (d1,) = world([dict(i=0, served=20, fresh=45, outcome='none')])
+        loc = frows[0]['location_id']
+        # first skip 13:16, its next look 16:00; a second skip at 15:00 would also have a next look
+        frows.append(frow(loc, day(0), at('2026-12-19T16:00:00'), rating=4, solar_low_cloud=45))
+        d2 = dict(d1, disposition_id=next(_did), created_at=at('2026-12-19T15:00:00'), solar_low_cloud=22)
+        _, units, det = self.render(frows, [d1, d2], at('2026-12-19T15:30:00'))
+        self.assertEqual((units, dict(det['cut'])), ([], {drift.CUT_NEXT: 1}))
+
+    def test_a_skip_after_the_cut_off_does_not_stand_in_for_an_excluded_earlier_one(self):
+        frows, (d1,) = world([dict(i=0, served=20, fresh=45)])
+        early = dict(d1, disposition_id=next(_did), created_at=at('2026-12-18T20:00:00'))
+        _, units, det = self.render(frows, [early, d1], at('2026-12-19T00:00:00'))
+        self.assertEqual((units, dict(det['excluded'])), ([], {'no served row': 1}))
+
+    def test_era5_written_on_a_later_row_stays_usable(self):
+        frows, disps = world([dict(i=0, served=20, fresh=45)])
+        frows.append(frow(frows[0]['location_id'], day(0), at('2026-12-20T09:00:00'), rating=2,
+                          cv_horizon_low_cloud=40.0))
+        _, units, _ = self.render(frows, disps, self.NEXT_AT + self.SEC)
+        self.assertEqual((units[0]['era5'], units[0]['outcome']), (40.0, 'held'))
+
+    def test_neighbours_and_context_use_only_dispositions_before_the_cut_off(self):
+        frows, disps = world([dict(i=0, served=20, fresh=45)])
+        stood = disp(next(_loc), day(0), 71, '2026-12-19T13:16:00', kind='SKIPPED_TRIAGED', detail=LOW, lat=55.01)
+        late = dict(stood, disposition_id=next(_did), created_at=at('2026-12-25T13:16:00'))
+        cutoff = at('2026-12-22T00:00:00')
+        _, units, _ = self.render(frows, disps + [stood], cutoff)
+        self.assertTrue(units[0]['neighbour'])
+        _, units, _ = self.render(frows, disps + [late], cutoff)
+        self.assertFalse(units[0]['neighbour'])
+        frows2, (d2,) = world([dict(i=10, served=20, fresh=75, kind='SKIPPED_TRIAGED', detail=LOW)])
+        report, _, _ = self.render(frows + frows2, disps + [d2], cutoff)
+        self.assertIn('>= 40: 0.', report)
+        report, _, _ = self.render(frows + frows2, disps + [d2], at('2027-01-05T00:00:00'))
+        self.assertIn('>= 40: 1.', report)
+
+    def test_sensitivities_apply_the_cut_off(self):
+        frows, disps = world([dict(i=0, served=20, fresh=45), dict(i=5, served=20, fresh=45)])    # the second: looked at late
+        report, _, _ = self.render(frows, disps, at('2026-12-24T15:00:00'))
+        for label in ('SETTLED skips only', 'evening deferrals only', 'sunsets only'):
+            line = next(x for x in report.split('\n') if x.startswith('| %s |' % label))
+            self.assertEqual(line.split('|')[2].strip(), '0' if label.startswith('SETTLED') else '1', label)
+
+    def test_dropped_units_do_not_move_the_verdict_or_its_gates(self):
+        frows, disps = world(matters_world())
+        late_rows, late_disps = [], []
+        for _ in range(200):                      # skipped before the cut-off, looked at after it
+            loc = next(_loc)
+            r, d = slot(i=11, served=20, fresh=45, loc=loc)
+            r[1]['forecast_run_at'] = at('2027-01-01T08:00:00')
+            r[1]['solar_event_time'] = at('2027-01-01T16:00:00')
+            late_rows += r
+            late_disps.append(d)
+        cutoff = at('2027-01-01T00:00:00')
+        plain = drift.render(frows, disps, 0, DRAWS, SEED, cutoff)
+        mixed = drift.render(frows + late_rows, disps + late_disps, 0, DRAWS, SEED, cutoff)
+        self.assertEqual((mixed[1], mixed[2]), (plain[1], plain[2]))
+        self.assertEqual(plain[1], drift.V_MATTERS)
+        self.assertEqual(mixed[4]['main'], plain[4]['main'])
+        self.assertEqual(sum(mixed[4]['cut'].values()), 200)
+
+    def test_day_number_runs_past_the_cut_off_but_dates_do_not(self):
+        frows, disps = world(many(40, span=12, served=20, fresh=45))    # skips 12-19 .. 12-30, gates unmet
+        late = disp(next(_loc), day(30), 40, '2027-01-18T13:16:00')      # day 31
+        cutoff = at('2027-01-05T00:00:00')
+        report, row, state, _, _ = drift.render(frows, disps, 0, 50, SEED, cutoff)
+        self.assertEqual((row, state), (None, 'wait_gates'))
+        report, row, state, _, _ = drift.render(frows, disps + [late], 0, 50, SEED, cutoff)
+        self.assertEqual((row, state), (drift.V_COUNTS, 'run'))
+        self.assertIn('B data: 12 distinct', report)
+        self.assertIn('day 31 (day 1 = 2026-12-19)', report)
+
+    def test_too_few_dates_before_the_cut_off_gives_no_verdict_however_late(self):
+        frows, disps = world(matters_world())                            # 12 skip dates from 12-19
+        late = disp(next(_loc), day(30), 40, '2027-01-18T13:16:00')
+        _, row, state, _, _ = drift.render(frows, disps + [late], 0, 50, SEED, at('2026-12-28T00:00:00'))
+        self.assertEqual((row, state), (None, 'wait_dates'))
+
+    def test_header_states_the_cut_off_and_without_it_nothing_is_said(self):
+        report, _, _ = self.one(at('2026-12-25T12:00:00'))
+        head = report.split('## Counts and gates')[0]
+        self.assertIn('Cut-off 2026-12-25T12:00:00 UTC', head)
+        self.assertIn('Fewer days may mean no verdict', head)
+        plain = run(matters_world())[0]
+        self.assertNotIn('ut-off', plain)
+
+    def test_parse_is_strict(self):
+        self.assertEqual(drift.parse_cutoff('2027-01-05T06:07:08'), datetime(2027, 1, 5, 6, 7, 8))
+        for bad in ('', '2027-01-05', '2027-01-05T06:07', '2027-01-05 06:07:08', '2027-1-5T6:07:08',
+                    '2027-01-05T06:07:08Z', '2027-01-05T06:07:08+00:00', '2027-01-05T06:07:08.5',
+                    '2027-13-01T00:00:00', '2027-02-30T00:00:00', ' 2027-01-05T06:07:08', '2027-01-05T06:07:08\n'):
+            with self.assertRaises(drift.argparse.ArgumentTypeError, msg=repr(bad)):
+                drift.parse_cutoff(bad)
+
+    def test_the_command_line_passes_it_and_rejects_bad_text(self):
+        with tempfile.TemporaryDirectory() as td:
+            frows, disps = world(matters_world())
+            write_export(frows, os.path.join(td, 'f.csv'))
+            write_dispositions(disps, os.path.join(td, 'd.csv'))
+            args = ['--forecasts', 'f.csv', '--dispositions', 'd.csv', '--out', 'out', '--draws', '50', '--cutoff']
+            err = io.StringIO()
+            with in_dir(td), contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+                drift.main(args + ['27 January'])
+            self.assertEqual(cm.exception.code, 2)
+            self.assertIn('not a naive UTC', err.getvalue())
+            self.assertFalse(os.path.exists(os.path.join(td, 'out')))
+            with in_dir(td), contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(drift.main(args + ['2026-12-19T00:00:00']), 3)
+            with open(os.path.join(td, 'out', 'drift_slots.csv')) as fh:
+                self.assertEqual(len(fh.readlines()), 1)                   # header only
+
+
 def write_dispositions(rows, path):
     cols = ['disposition_id', 'job_run_id', 'location_id', 'location_name', 'evaluation_date', 'event_type',
             'days_ahead', 'disposition', 'detail', 'solar_low_cloud', 'far_solar_low_cloud', 'low_cloud',
