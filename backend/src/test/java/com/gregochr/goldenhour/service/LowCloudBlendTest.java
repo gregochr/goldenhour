@@ -120,6 +120,38 @@ class LowCloudBlendTest {
     }
 
     @ParameterizedTest
+    @CsvSource({
+        "51.0, 1.59, false",
+        "51.0, 1.60, true",
+        "51.0, 2.5, true",
+        "50.99, 1.60, false",
+        "57.0, 3.0, true",
+        "55.0, -1.5, false"
+    })
+    @DisplayName("the eastern area starts at 1.6E and 51N")
+    void easternArea(double lat, double lon, boolean eastern) {
+        assertThat(LowCloudBlend.inEasternArea(lat, lon)).isEqualTo(eastern);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "51.0, 1.60, 0, true",
+        "51.0, 1.60, 1, true",
+        "51.0, 1.60, 2, false",
+        "51.0, 1.60, 3, false",
+        "51.0, 1.60, 4, false",
+        "50.99, 1.60, 0, false",
+        "51.0, 1.59, 2, true",
+        "55.0, -1.5, 3, true",
+        "49.9, -5.0, 0, false",
+        "50.5, 0.701, 0, false"
+    })
+    @DisplayName("the far point may be in the east for today and tomorrow only")
+    void farMask(double lat, double lon, int daysAhead, boolean blendable) {
+        assertThat(LowCloudBlend.hasFarBlend(lat, lon, daysAhead)).isEqualTo(blendable);
+    }
+
+    @ParameterizedTest
     @CsvSource({"2, TWO_DAYS", "3, THREE_DAYS"})
     @DisplayName("each further day's tables equal the frozen tables of the two data-twoday files")
     void furtherTablesEqualJson(int daysAhead, LowCloudBlend.Tables tables)

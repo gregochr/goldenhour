@@ -172,6 +172,49 @@ class LowCloudBlendReaderTest {
         assertThat(LowCloudBlendReader.read(new CloudPointCache(cells), query, 0)).isEmpty();
     }
 
+    /** An observer looking east at sunrise geometry: every point is cached with the same blend. */
+    private static Optional<BlendedCloud> readLookingEast(double lon, int daysAhead) {
+        DirectionalCloudFetcher.ApproachQuery query = new DirectionalCloudFetcher.ApproachQuery(55.0, lon, 90,
+                LowCloudBlendFixtures.SUNSET, LowCloudBlendFixtures.NOW.minusDays(3),
+                LowCloudBlendFixtures.TARGET, 270, 8.0);
+        Map<String, OpenMeteoForecastResponse> cells = new java.util.HashMap<>();
+        for (double[] point : DirectionalSamplingGeometry.computeDirectionalCloudPoints(55.0, lon, 90)) {
+            put(cells, point, response(90, 40, 30, flat(30)));
+        }
+        return LowCloudBlendReader.read(new CloudPointCache(cells), query, daysAhead);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1})
+    @DisplayName("an eastern far point reads for today and tomorrow")
+    void easternFarPointOpen(int daysAhead) {
+        List<double[]> points = DirectionalSamplingGeometry.computeDirectionalCloudPoints(55.0, -1.5, 90);
+        assertThat(points.get(4)[1]).isGreaterThan(1.6);
+        assertThat(points.subList(0, 3)).allSatisfy(p -> assertThat(p[1]).isLessThan(1.5));
+
+        BlendedCloud blend = readLookingEast(-1.5, daysAhead).orElseThrow();
+
+        assertThat(blend.far()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(30));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3})
+    @DisplayName("an eastern far point stays masked two and three days ahead")
+    void easternFarPointClosed(int daysAhead) {
+        assertThat(readLookingEast(-1.5, daysAhead)).isEmpty();
+        // The same look further west reads, so it is the mask that closes it.
+        assertThat(readLookingEast(-3.0, daysAhead)).isPresent();
+    }
+
+    @Test
+    @DisplayName("an eastern cone point still reads nothing, even for today")
+    void easternConePointClosed() {
+        List<double[]> points = DirectionalSamplingGeometry.computeDirectionalCloudPoints(55.0, 0.0, 90);
+        assertThat(points.get(1)[1]).isGreaterThan(1.6);
+
+        assertThat(readLookingEast(0.0, 0)).isEmpty();
+    }
+
     @Test
     @DisplayName("a malformed cell reads nothing and never throws")
     void malformedCellNeverThrows() {

@@ -159,6 +159,33 @@ final class LowCloudBlend {
     }
 
     /**
+     * Whether a point is in the eastern area of the mask: 1.6&deg;E and beyond, 51&deg;N and north.
+     * There the Met Office member is asked for by name (low-cloud-blend-north-sea-plan.md).
+     *
+     * @param lat latitude in decimal degrees
+     * @param lon longitude in decimal degrees
+     * @return true in the eastern area
+     */
+    static boolean inEasternArea(double lat, double lon) {
+        return lon >= MASK_EAST_LON && lat >= MASK_CORNER_LAT;
+    }
+
+    /**
+     * Whether the far point can have a blend for a slot this many days ahead: wherever
+     * {@link #hasBlend} is true, and in the eastern area for today and tomorrow. The cone and the
+     * upwind point use {@link #hasBlend} alone.
+     *
+     * @param lat       latitude in decimal degrees
+     * @param lon       longitude in decimal degrees
+     * @param daysAhead UK-civil days from today to the event
+     * @return true when the far point can have a blend
+     */
+    static boolean hasFarBlend(double lat, double lon, int daysAhead) {
+        return hasBlend(lat, lon)
+                || inEasternArea(lat, lon) && Tables.forDaysAhead(daysAhead) == Tables.ONE_DAY;
+    }
+
+    /**
      * The equal mean of the four models' whole percents, rounded half up.
      *
      * @return the mean, or {@code null} if any member is missing

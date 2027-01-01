@@ -251,6 +251,201 @@ class OpenMeteoClientBlendTest {
         assertThat(pauses).isEmpty();
     }
 
+    private static final String FIVE = MODELS + ",ukmo_uk_deterministic_2km";
+
+    private static double[] west(int i) {
+        return new double[]{55.0 + i * 0.01, -1.5};
+    }
+
+    private static double[] east(int i) {
+        return new double[]{55.0 + i * 0.01, 2.0};
+    }
+
+    private static String latitudes(List<double[]> coords) {
+        return coords.stream().map(c -> String.valueOf(c[0])).collect(java.util.stream.Collectors.joining(","));
+    }
+
+    /** A reply echoing the latitude, with the named model's series when not null. */
+    private static String echo(double lat, String named) {
+        String base = GOOD.replace("\"latitude\":55.0", "\"latitude\":" + lat);
+        if (named == null) {
+            return base;
+        }
+        return base.replace("\"cloud_cover_low_icon_eu\"",
+                "\"cloud_cover_low_ukmo_uk_deterministic_2km\":" + named + ",\"cloud_cover_low_icon_eu\"");
+    }
+
+    private static String echoAll(List<double[]> coords, String named) {
+        return "[" + coords.stream().map(c -> echo(c[0], named))
+                .collect(java.util.stream.Collectors.joining(",")) + "]";
+    }
+
+    private void answer(String models, List<double[]> chunk, String named) {
+        server.expect(once(), queryParam("models", models))
+                .andExpect(queryParam("latitude", latitudes(chunk)))
+                .andRespond(withSuccess(echoAll(chunk, named), MediaType.APPLICATION_JSON));
+    }
+
+    private void refuse(String models, List<double[]> chunk) {
+        server.expect(once(), queryParam("models", models))
+                .andExpect(queryParam("latitude", latitudes(chunk)))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST));
+    }
+
+    @Test
+    @DisplayName("an eastern chunk asks the five models; east blends the named value, west best_match")
+    void easternRequest() {
+        String url = "http://open-meteo.test/v1/forecast?latitude=55.0,55.0&longitude=-1.5,2.0"
+                + "&hourly=cloud_cover_low,cloud_cover_mid,cloud_cover_high&wind_speed_unit=ms&timezone=UTC"
+                + "&models=" + FIVE;
+        server.expect(once(), requestTo(url)).andRespond(withSuccess(
+                "[" + echo(55.0, "[0,4]") + "," + echo(55.0, "[0,4]") + "]", MediaType.APPLICATION_JSON));
+
+        List<OpenMeteoForecastResponse> responses = client.fetchBlendedCloudBatch(List.of(west(0), east(0)));
+
+        server.verify();
+        assertThat(responses.get(0).getHourly().getBlendLowCloud()).containsExactly(43, 50);
+        // (0+10+30+51+2)/4 = 23 and (4+20+40+50+2)/4 = 29; today's layers are still best_match's.
+        assertThat(responses.get(1).getHourly().getBlendLowCloud()).containsExactly(23, 29);
+        assertThat(responses.get(1).getHourly().getCloudCoverLow()).containsExactly(80, 90);
+        assertThat(usage.used()).isEqualTo(3.0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[null,4]", "none"})
+    @DisplayName("a null or absent named value leaves no blend, never best_match in its place")
+    void namedMissing(String named) {
+        answer(FIVE, List.of(east(0)), "none".equals(named) ? null : named);
+
+        OpenMeteoForecastResponse response = client.fetchBlendedCloudBatch(List.of(east(0))).get(0);
+
+        server.verify();
+        assertThat(response.getHourly().getBlendLowCloud())
+                .containsExactly(null, "none".equals(named) ? null : 29);
+    }
+
+    @Test
+    @DisplayName("eastern points are asked last and answers keep the caller's order when a chunk fails")
+    void orderRestored() {
+        List<double[]> asked = new ArrayList<>();
+        asked.add(east(0));
+        for (int i = 1; i <= 20; i++) {
+            asked.add(west(i));
+        }
+        asked.add(east(21));
+        server.expect(once(), queryParam("models", MODELS))
+                .andExpect(queryParam("latitude", latitudes(asked.subList(1, 21))))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+        answer(FIVE, List.of(east(0), east(21)), "[0,4]");
+
+        List<OpenMeteoForecastResponse> responses = client.fetchBlendedCloudBatch(asked);
+
+        server.verify();
+        assertThat(responses).hasSize(22);
+        assertThat(responses.subList(1, 21)).containsOnlyNulls();
+        assertThat(responses.get(0).getLatitude()).isEqualTo(east(0)[0]);
+        assertThat(responses.get(21).getLatitude()).isEqualTo(east(21)[0]);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("a refused or unreadable five-model chunk is asked as four, and so are later eastern chunks")
+    void fiveModelFallback(boolean refused) {
+        List<double[]> asked = new ArrayList<>();
+        for (int i = 0; i < 19; i++) {
+            asked.add(west(i));
+        }
+        for (int i = 19; i < 41; i++) {
+            asked.add(east(i));
+        }
+        List<double[]> first = asked.subList(0, 20);
+        if (refused) {
+            refuse(FIVE, first);
+        } else {
+            server.expect(once(), queryParam("models", FIVE))
+                    .andRespond(withSuccess("not json", MediaType.APPLICATION_JSON));
+        }
+        answer(MODELS, first, null);
+        answer(MODELS, asked.subList(20, 40), null);
+        answer(MODELS, asked.subList(40, 41), null);
+
+        List<OpenMeteoForecastResponse> responses = client.fetchBlendedCloudBatch(asked);
+
+        server.verify();
+        assertThat(responses.subList(0, 19))
+                .allSatisfy(r -> assertThat(r.getHourly().getBlendLowCloud()).containsExactly(43, 50));
+        assertThat(responses.subList(19, 41))
+                .allSatisfy(r -> assertThat(r.getHourly().getBlendLowCloud()).containsExactly(null, null));
+        // The pause before the repeat, then the two inter-chunk pauses.
+        assertThat(pauses).containsExactly(3000L, 3000L, 3000L);
+    }
+
+    @Test
+    @DisplayName("today's form is used only when the four-model repeat also fails")
+    void fiveThenFourThenPlain() {
+        refuse(FIVE, List.of(east(0)));
+        refuse(MODELS, List.of(east(0)));
+        answerPlain(1);
+
+        OpenMeteoForecastResponse response = client.fetchBlendedCloudBatch(List.of(east(0))).get(0);
+
+        server.verify();
+        assertThat(response.getHourly().getCloudCoverLow()).containsExactly(80, 90);
+        assertThat(response.getHourly().getBlendLowCloud()).isNull();
+        assertThat(pauses).containsExactly(3000L, 3000L);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {429, 500})
+    @DisplayName("a limit refusal or server error on a five-model chunk passes to the caller")
+    void fiveModelStatusErrorsDoNotSwitch(int status) {
+        server.expect(once(), queryParam("models", FIVE))
+                .andRespond(withStatus(HttpStatus.valueOf(status)));
+
+        assertThatThrownBy(() -> client.fetchBlendedCloudBatch(List.of(east(0))))
+                .isInstanceOf(org.springframework.web.client.RestClientResponseException.class);
+
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("a far point in the east reads the named model through the whole fetch")
+    void farEastSlotReadsNamedModel() {
+        double lat = 55.0;
+        double lon = -1.5;
+        List<double[]> points = DirectionalSamplingGeometry.computeDirectionalCloudPoints(lat, lon, 90);
+        String times = java.util.stream.IntStream.range(12, 18)
+                .mapToObj(h -> "\"2030-01-15T" + h + ":00\"")
+                .collect(java.util.stream.Collectors.joining(","));
+        String reply = points.stream().map(p -> "{\"hourly\":{\"time\":[" + times + "],"
+                + series("low_best_match", 80) + series("mid_best_match", 40) + series("high_best_match", 30)
+                + series("low_icon_eu", 40) + series("low_arpege_europe", 40) + series("low_ecmwf_ifs025", 40)
+                + series("low_ukmo_uk_deterministic_2km", 0).replaceAll(",$", "") + "}}")
+                .collect(java.util.stream.Collectors.joining(",", "[", "]"));
+        server.expect(once(), queryParam("models", FIVE))
+                .andRespond(withSuccess(reply, MediaType.APPLICATION_JSON));
+        // Only the far point is in the east, so it goes last in the request and the reply order is moot.
+        List<OpenMeteoForecastResponse> responses = client.fetchBlendedCloudBatch(points);
+        java.util.Map<String, OpenMeteoForecastResponse> cells = new java.util.HashMap<>();
+        for (int i = 0; i < points.size(); i++) {
+            LowCloudBlendFixtures.put(cells, points.get(i), responses.get(i));
+        }
+        DirectionalCloudFetcher.ApproachQuery query = new DirectionalCloudFetcher.ApproachQuery(lat, lon, 90,
+                LowCloudBlendFixtures.SUNSET, LowCloudBlendFixtures.NOW, LowCloudBlendFixtures.TARGET, 270, 8.0);
+
+        com.gregochr.goldenhour.model.BlendedCloud blend = LowCloudBlendReader
+                .read(new com.gregochr.goldenhour.model.CloudPointCache(cells), query, 0).orElseThrow();
+
+        // East: (0+40+40+40+2)/4 = 30. West: (80+40+40+40+2)/4 = 50.
+        assertThat(blend.far()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(30));
+        assertThat(blend.cone()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.cone(50));
+    }
+
+    private static String series(String name, int value) {
+        return "\"cloud_cover_" + name + "\":[" + String.join(",", Collections.nCopies(6, String.valueOf(value)))
+                + "],";
+    }
+
     @Test
     @DisplayName("no coordinates make no request")
     void empty() {
