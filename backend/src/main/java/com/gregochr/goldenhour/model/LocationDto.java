@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.CoastalStructure;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 
 import java.time.LocalDateTime;
@@ -69,10 +70,13 @@ import java.util.Set;
  * @param drivePointWalkMinutes      walk from the drive point in minutes, or {@code null} when not recorded
  * @param parkingSpots               other places to park, in order; empty, never {@code null}. Role-free facts
  *                                   (ETag-safe)
- * @param seasons                    the seasons this place has, never null; a role-free fact (ETag-safe)
- * @param knownFor                   what the place is known for, in words, or {@code null}
+ * @param seasons                    the seasons this place has, never null; Pro and Admin only, so empty for any
+ *                                   other reader ({@link #withoutHighlights()})
+ * @param knownFor                   what the place is known for, in words, or {@code null}; Pro and Admin only
+ * @param highlightsLocked           {@code true} only when {@code seasons} or {@code knownFor} were withheld from this
+ *                                   reader; otherwise absent from the body
  */
-@Builder
+@Builder(toBuilder = true)
 public record LocationDto(
         Long id,
         String name,
@@ -116,5 +120,22 @@ public record LocationDto(
         Integer drivePointWalkMinutes,
         List<ParkingSpot> parkingSpots,
         List<PlaceSeason> seasons,
-        String knownFor) {
+        String knownFor,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean highlightsLocked) {
+
+    /**
+     * This place as a reader without Pro gets it: what it is known for and its seasons (with the admin's notes)
+     * removed. {@code highlightsLocked} is set only when there was something to remove, so the card draws its Pro
+     * door on those places alone.
+     *
+     * @return this record when it holds neither, otherwise a copy without them
+     */
+    public LocationDto withoutHighlights() {
+        boolean hasWords = knownFor != null && !knownFor.isBlank();
+        boolean hasSeasons = seasons != null && !seasons.isEmpty();
+        if (!hasWords && !hasSeasons) {
+            return this;
+        }
+        return toBuilder().knownFor(null).seasons(List.of()).highlightsLocked(Boolean.TRUE).build();
+    }
 }

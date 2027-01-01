@@ -14,15 +14,23 @@ const NONE_ON_A_NIGHT = new Set();
  * @param {?string} args.date the date of the window on screen
  * @param {Set<string>} args.activeTypeFilters the reader's subject choices
  * @param {boolean} args.isNight whether the map is on a night (aurora or dark sky)
+ * @param {?string} [args.role] the reader's role: a Lite reader's season choices filter nothing
  * @returns {{seasonsInDate: Array<object>, subjectFilters: Set<string>}} the seasons on then, and the choices that
  *   filter anything then: everything that reads the subject filters reads these
  */
-export function useMapSeasons({ date, activeTypeFilters, isNight }) {
+export function useMapSeasons({
+  date, activeTypeFilters, isNight, role = null,
+}) {
   const { seasons } = useSeasons();
   const seasonsInDate = useMemo(() => seasonsOn(seasons, null, date), [seasons, date]);
   const subjectFilters = useMemo(
-    () => (isNight ? NONE_ON_A_NIGHT : filtersInForce(activeTypeFilters, seasonsInDate)),
-    [isNight, activeTypeFilters, seasonsInDate],
+    // A Lite reader's places carry no seasons (the server withholds them) and the chips are locked, so a season
+    // chosen as Pro before the role changed in place would empty the map with no way to clear it: it filters nothing.
+    () => {
+      if (isNight) return NONE_ON_A_NIGHT;
+      return filtersInForce(activeTypeFilters, role === 'LITE_USER' ? [] : seasonsInDate);
+    },
+    [isNight, activeTypeFilters, seasonsInDate, role],
   );
   return { seasonsInDate, subjectFilters };
 }

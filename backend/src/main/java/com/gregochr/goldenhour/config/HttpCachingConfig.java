@@ -69,6 +69,9 @@ public class HttpCachingConfig {
      */
     private static final Set<String> REVALIDATABLE_READ_PATHS = Set.of(
             "/api/forecast",
+            // Admin-managed places, role-shaped rather than personal: a Lite body lacks each place's highlights
+            // (LocationController), and the ETag is hashed from the shaped body, so the variants never share a
+            // validator.
             "/api/locations",
             "/api/tides",
             "/api/tides/stats",
