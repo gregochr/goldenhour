@@ -1,7 +1,7 @@
 # Low cloud two days ahead: why it jumps the next day, and whether we can fix it
 
-**Status:** plan, 2026-12-31, revised after one adversarial review (§9), **amended 2027-01-01 before anything was scored (§10)**. **Measurement only:** no production code, no Claude spend, no call on
-production's Open-Meteo allowance, no owner export until step 5. The rules in §4 and §5 are fixed here, before any value is compared.
+**Status:** **the blend PASSED two days ahead**, 2027-01-01 (§11); the cheap fix did not, and there is no average jump at our horizon points. Plan reviewed (§9) and amended before
+scoring (§10). **Next:** January's days, on or after 30 January (§6). **Measurement only:** no production code, no Claude spend, no call on production's Open-Meteo allowance.
 
 ## 1. Why
 
@@ -165,3 +165,38 @@ showed Open-Meteo fills ICON-EU's low cloud with a straight line, not the curve,
 **Last test day:** 28 December, the plan's words taken literally, not the 27th used by the earlier studies.
 
 **Scorer:** read by a second reviewer, who recomputed tables, lines, counts and every verdict number with separate code on made-up data: no difference. Each pass rule and verdict row is unchanged.
+
+## 11. Result (2027-01-01, scored once)
+
+Code and data were pushed (14809c749) before scoring. Full tables: `scripts/low-cloud-blend/data-twoday/cause.md` and `result.md`. Separate code gave the same wrong-call counts, and a lower bound within 0.1 points.
+
+**Question 1: no average jump.** 8,910 units on 81 days, every unit kept.
+
+| | 10 km, two days ahead | 10 km, one day ahead | 2 km, one day ahead | Jump (95%) |
+|---|---|---|---|---|
+| Mean low cloud | 52.8 | 51.9 | 53.5 | +0.7 (-3.9 to +5.1) |
+
+The share over 60 does not move either: +0.0 points (-5.6 to +5.3). Neither part is clear of zero, and every sensitivity reads the same. **The 41% to 49% rise in §1 does not appear at our horizon points in October to
+December.** It may belong to other months or to cloud overhead. The interval allows a rise of up to 5 points, so a small one is not ruled out.
+
+**The change of model is real, but it shuffles places instead of clouding them over:** 1,431 units went from open to blocked overnight and 1,429 the other way, about a third of all units together. Where a place turned
+blocked, the next day's number was right 57% of the time.
+
+**Questions 2 and 3, two days ahead:** 44 test days, 55 airports, 4,756 units.
+
+| | Wrong calls at 60 | Change | Lower bound | Verdict |
+|---|---|---|---|---|
+| Today's number | 1,441 (30.3%) | | | |
+| **Blend** | **1,241 (26.1%)** | **13.9% fewer** | 8.8% | **PASS, all five rules** |
+| Cheap fix | 1,453 (30.6%) | 0.8% more | | not passed: more wasted trips |
+
+- At the live line of 80 the blend made 120 fewer wrong calls, with no harm shown. It stood down 3.8 points fewer slots, inside the 5-point limit. Wasted trips there rose by 30, too few to count as harm.
+- **Does a promise hold?** Of slots called open two days ahead, 68.6% truly were, against 65.2% now; 72.3% were still open on the next day's number, against 65.1%.
+- Better in every region and at both events: 31% to 26% wrong in the north.
+- **Three days ahead** (shown only): 19.9% fewer wrong calls, and 65.6% of open calls were truly open against 58.0%.
+- Noticed afterwards, so not a test: on the same slots the 2 km number *one* day ahead made 1,310 wrong calls, more than the blend makes *two* days ahead.
+
+**What it means.** The fix is worth having for a different reason from the one that prompted it. Two-day readings are not biased low; they are noisier than they need to be, and averaging four models removes some of that.
+More than a quarter of calls are still wrong. This measures low cloud at airports, not stars.
+
+**Next:** January, scored once with these tables and lines. Nothing is built before that.
