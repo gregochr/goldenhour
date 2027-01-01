@@ -1,0 +1,133 @@
+# The low-cloud blend for every day we rate: one build
+
+**Status:** plan, 2027-01-01, revised the same day after an adversarial review (§9). Nothing here is built. It joins two things: `low-cloud-blend-rescue-plan.md` (today and tomorrow, **being built now in another session, hidden mode first**)
+and the two-days-ahead pass in `two-day-low-cloud-plan.md` §11. That first build is not reopened: this plan is the layer on top of it.
+
+**Order of work, accepted by the owner on 2027-01-01:** build now, run hidden, switch on if it looks right, and let January decide whether it stays. The owner makes each switch. This replaces "nothing is built before January" in `two-day-low-cloud-plan.md` §11.
+
+## 1. What the reader gets
+
+| Day | Today's number | After |
+|---|---|---|
+| Today, tomorrow | Met Office 2 km | the same, and the blend gives stood-down slots a second look (the rescue plan, unchanged) |
+| **Two days ahead** | Met Office 10 km | **the blend, for every slot rated that night** (but see "Settled weather" below) |
+| **Three days ahead** | Met Office 10 km | the blend too, but only once January has passed it (§7) |
+
+On 44 past days the blend made 14% fewer wrong low-cloud calls two days ahead. Of places it called open, 72% were still open on the next day's number, against 65% now. So two-day stars may survive the night more often. That is a guess from
+low cloud at airports in all weather, at a line of 60. Nothing here has tested stars, and more than a quarter of calls will still be wrong.
+
+**Why the two halves differ.** Today and tomorrow the blend only lets slots back in, because ruling slots out there looked little better than a coin toss at our places. Two days ahead it passed as a full replacement, which is what was
+tested. It works in both directions: some slots lose stars.
+
+**Settled weather.** The nightly run skips a whole region while its rating is fresh enough, and in settled weather that is 36 hours (`BriefingCandidateCollector`, `FreshnessProperties`). So a region rated three days ahead is not looked at again two days ahead, and while only
+two days ahead is switched on, its star is still from today's number. The hidden days count these slots. The plan accepts them; re-rating them instead would cost extra Claude calls, and is put to the owner with a price if they are common.
+
+## 2. The rule two and three days ahead
+
+For an ordinary sky slot (never a wood) with `daysAhead` 2 or 3, when all four models are present at the event hour and the trend hours at the three cone points, and at the event hour at the far point, **the blend replaces today's number for every low-cloud figure from the sun's side.**
+Triage's 80% line, the stored reading and Claude's message all see it. Any of those missing means today's number, for the whole slot. If only an upwind figure is missing, the upwind line is left out, as in the rescue plan.
+
+- **The mean** is the rescue plan's: four whole percents averaged, rounded half up, then the cone's integer mean. `best_match` is the Met Office member; from the overnight look, at the event hour, October to March, it *is* the 10 km model (checked live, `two-day-low-cloud-plan.md` §10). The 2 km model reaches 54 hours, so a daytime run, or a summer sunrise, can still be on it. Admin region runs therefore keep today's number, and this is rechecked before April.
+- **The tables are not the rescue plan's.** Each day ahead has its own, frozen in `scripts/low-cloud-blend/data-twoday/choice.json` (sha256 `b398278a…d39e`, `table_blend`). Using the one-day table would be wrong.
+- **The far point (226 km) has no table yet.** Only the cone was extracted. Step T0 makes one per day ahead, on the same tuning days, from forecasts alone. Its target is the cone table's: the 2 km model's far point seen **one day ahead**. It needs the four models' far point at two and three days
+  and the 2 km model's at one, read by the land-cell and gap rules of `two-day-low-cloud-plan.md` §10. It goes in a **new file**, `data-twoday/far-choice.json`, because January's scorer refuses to run if `choice.json` changes. It has had no skill test and January will not give it one.
+  **T0 must run before about 8 January**, when the source starts deleting the tuning days.
+- **Places where `best_match` is not the Met Office** (the far south and south-east, as the rescue build works out) keep today's number.
+
+| Reading | Two and three days ahead |
+|---|---|
+| Cone; trend hours, and so "building" and "clearing" | blend, that day's cone table |
+| Far point; upwind point at the event | blend, that day's far table |
+| Upwind point now | blend, the first build's **one-day** far table: that hour is today, and comes from the 2 km model |
+| Mid and high cloud, the opposite horizon, overhead, pressure levels | unchanged |
+
+The trend hours and both upwind hours were never scored. They follow the cone and far tables as an assumption, looked at in the hidden days.
+
+**Claude's instructions, the message layout, its labels and the output schema do not change.** Only figures do. The Sky Eval sends fixed messages that never pass through the blend, so it cannot test this; §6 has the check that can. If the
+build has to change any wording, it stops and the Sky Eval gate applies.
+
+## 3. What changes in the code
+
+Everything reuses the first build: its four-model request, parser, fallback, blend arithmetic, mode property and recording. **No new Open-Meteo calls while the first build's request is on:** it already returns seven days for every point, two- and three-day slots'
+points included. If January ends the rescue and keeps this, the extra fifth of a call per point belongs to this build.
+
+| Piece | Change |
+|---|---|
+| Setting | a second one, `photocast.low-cloud-blend.further-mode`: `off` (default), `record`, `two-days`, `two-and-three-days`. Unknown fails startup. The four-model request is sent when either setting needs it |
+| Tables | the two days' cone and far tables beside the one-day ones, chosen by `daysAhead`; a slot with no table for its day is never blended |
+| The swap | the same place as the rescue (`ForecastService`, before the readings write and triage), for every eligible slot and not only refused ones |
+| Record | every blended figure Claude would be sent (cone, far, each trend hour, both upwind), today's cone and far values, and **which number was used**, on the evaluation row and the disposition |
+| Retry (`BatchRetryService`) | a two- or three-day slot first sent on the blend is retried on the blend, or left alone if it is not available. Never re-read on today's number |
+| Admin force-submit | stays on today's number, as in the first build |
+
+`solar_low_cloud` keeps meaning "what was used".
+
+## 4. Everything else that reads the number
+
+| Reader | What happens |
+|---|---|
+| **Claude's message: "solar blocked" at 60** (`PromptBuilder`) | the label follows the blend. About a fifth of past two-day slots change sides at 60, so this, not the 80 line, is probably the biggest effect on stars |
+| Forecast history ("more low cloud expected on the horizon") | gives no cloud reason when one look used the blend and the other did not. The tables make high readings as *common* as the next day's, not the same, so a 20-point step can be the change of source alone |
+| Admin force-evaluation picks two and three days ahead | chosen from the briefing's verdict, so from today's number; unchanged |
+| Cloud verification (Operations) | blended rows on their own line, by day ahead, in every group: the cone, the veto and the trend and upwind groups |
+| The briefing's own verdict and written summary | keep today's number. A star wins for the place itself. The side effects the rescue plan accepts apply here too, and are counted |
+| Trip-plan updates, hot topics, conditions | they read stars or their own weather; unchanged |
+| **The drift rerun on 27 January** (`skipped-slot-drift-plan.md`) | either blend would spoil it: the rescue changes which slots are skipped and how they end, not only the reading. Rule fixed now, before that data is seen: **it uses only slots whose skip and next look both come before the first switch-on.** Hidden mode changes nothing it reads. Fewer days may mean no answer |
+| Ask PhotoCast | reads served stars; unchanged |
+
+## 5. Steps
+
+| Step | What | Who | Gate |
+|---|---|---|---|
+| T0 | Far-point tables for two and three days, from the archive, tuning days only, forecasts only. Python vectors for the Java tests | PR | by 8 January; CI, Codex |
+| N1 | The first build's hidden mode | the other session | as its plan |
+| D0 | The drift rerun's cut-off date in `drift.py`, with tests | PR | before the first switch-on |
+| T1 | `further-mode` with `off` and `record` | PR, after N1 merges | CI, Codex |
+| N2 | The first build's `rescue` mode, with its retry, history and verification changes | the other session | as its plan |
+| T2 | `two-days` and `two-and-three-days`, extending N2's retry, history and verification | PR, after N2 merges | CI, Codex |
+| T3 | Release; set `record` for at least 3 full days. Best in the same release as N1, so there is one hidden spell, not two | owner | §6 |
+| T4 | The star check's sender (a script, never in the app), then the check itself | PR, then owner | §6; price agreed first |
+| T5 | Set `two-days` | owner | §6 |
+| T6 | January's scoring, on or after 30 January | me | §7 |
+
+The two settings are switched on **on different days, at least 3 apart**, the rescue first. Otherwise a change in the stars could not be put down to either.
+
+## 6. Marks for the hidden days
+
+Over at least 3 full days, for two-day slots, all of:
+
+- all four models present for at least 95% of them, outside the excluded areas;
+- the stored blend and an archive replay (`twoday_*.py`) fall on the same side of 80, **and** of 60, for at least 90%;
+- the share over 80 is within 3 points of the archive replay's for the **same** slots. (Comparing it with today's number would not work: over three days that gap swung from 57 points fewer to 27 more on past days);
+- no cloud request refused for the limit, and the day's calls no higher than the first build's own.
+
+**The star check, before switching on.** Hidden mode cannot show what Claude does with the new figures, and here they change for every slot. Take two-day slots from the hidden days that are at 80 or under on both numbers, and send each to the live model twice, once with each number: 50 where the blend
+is at least 20 points higher, 50 where it is at least 20 lower, 50 where it moved by under 10. Send 50 more twice with *today's* number, to show how much stars move by chance. That is 400 ratings. **The price is worked out and put to the owner first.** Nothing is shown to readers. Stop and look if:
+
+- in the small-move group, 25 points or more above the chance group change stars; or
+- where the blend is 20 points higher, the average star does not fall; or where it is 20 lower, does not rise.
+
+This catches gross faults. It is too small to prove the stars are better, and nights in a row resemble each other.
+
+After switching on: about 3 days in, list two-day stars beside the next day's, and how many became stand-downs, against the fortnight before.
+
+## 7. January
+
+`two-day-low-cloud-plan.md` §6 stands: events 1 to 28 January, the same five rules, nothing refitted, archive replay only, never rows from the live app.
+
+- **Two days ahead** passes: it stays on. It does not: `further-mode` goes back to `off` (or `record`). Not enough data: the owner decides.
+- **Three days ahead** had no verdict in the autumn. Fixed here, before any January day is scored: it is switched on only if it meets the same five rules in January, **and** two days ahead passes too.
+- The two halves are judged separately. Either can stay without the other.
+
+## 8. Risks
+
+- **Both directions.** A two-day star can now be lost to the blend as well as gained. Places will still change side overnight; this should happen less, not stop.
+- **The hand-over remains.** Two days ahead is the blend and one day ahead is the Met Office 2 km. If rescue and two-day both stay on, using the blend alone at every day is the natural next question. It needs its own test.
+- **Other work on the models.** Another session is testing a different set of models (`low-cloud-more-models-plan.md`). A change of member needs new tables for every day ahead; the build keeps members and tables in one place, and this plan does not wait for it.
+- **Claude spend.** Slightly more two-day ratings, because fewer are stood down.
+- **Going back:** set `further-mode` to `off` and restart. No data to undo; the next look replaces the stars.
+
+## 9. Review, 2027-01-01
+
+One adversarial reviewer checked the draft against the code. Changed: settled regions that are not re-rated; the drift rerun's cut-off; the step order; the far table's target and its own file; the one-day table for "upwind now"; daytime admin runs; an 8-point mark that past days would have failed 30 times in 79; the star
+check's size and what has to be recorded for it; the label at 60; and wording that claimed too much about stars. Confirmed: the swap point reaches triage, the stored row and Claude's message; the 80 line; nothing in skipping, retraction or stability breaks when a slot goes from two days to one.

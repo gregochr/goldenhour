@@ -2,6 +2,8 @@
 
 **Status:** plan, 2026-12-31, revised after one adversarial review (§8). Nothing built. Follows `low-cloud-blend-at-our-places-plan.md` (Parts A and B, passed) and `low-cloud-blend-fresh-days-plan.md` (January's marks).
 
+**Two and three days ahead:** `low-cloud-blend-all-days-plan.md` adds a second setting on top of this build. It changes nothing here, except that its §4 sets a cut-off for the 27 January drift rerun at the first switch-on.
+
 ## 1. What the reader gets
 
 Today a sunrise or sunset for today or tomorrow is stood down when one forecast puts low cloud over 60% at the sun's horizon. With this change the blend of four forecasts gets a
