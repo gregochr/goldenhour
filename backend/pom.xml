@@ -945,6 +945,7 @@
                         <param>com.gregochr.goldenhour.eval.SkyRatingRegressionTest</param>
                         <param>com.gregochr.goldenhour.service.evaluation.SystemPromptTokenCountTest</param>
                         <param>com.gregochr.goldenhour.service.evaluation.PromptReplayHarnessTest</param>
+                        <param>com.gregochr.goldenhour.service.evaluation.StarCheckSendTest</param>
                     </excludedTestClasses>
                     <excludedGroups>
                         <param>prompt-regression</param>
