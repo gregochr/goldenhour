@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Proves V258 against a real Postgres: {@code forecast_evaluation} gains four nullable columns and
  * {@code forecast_run_disposition} two, and rows written before the migration read null in them; and
- * V259, which adds today's figure to {@code forecast_run_disposition}.
+ * V259, which adds today's figure to {@code forecast_run_disposition}; V260 and V261, which add the rest.
  *
  * <p>CI-only: it starts its own Testcontainer; there is no Docker on the development machine.
  */
@@ -157,6 +157,55 @@ class LowCloudBlendRecordMigrationTest {
                 assertThat(rs.getObject("blend_trend_t1_low_cloud")).isNull();
                 assertThat(rs.getObject("blend_upwind_now_low_cloud")).isNull();
                 assertThat(rs.getInt("blend_solar_low_cloud")).isEqualTo(40);
+                assertThat(rs.next()).isFalse();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("V261 adds the nullable used flags and today's far point, and V260 rows read null in them")
+    void addsTheUsedFlag() throws SQLException {
+        flyway("260").migrate();
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            st.executeUpdate("INSERT INTO locations (name, lat, lon) "
+                    + "VALUES ('Migration Test Point', 55.0, -1.5)");
+            st.executeUpdate("INSERT INTO forecast_evaluation (location_lat, location_lon, location_id, "
+                    + "target_date, target_type, forecast_run_at, days_ahead, blend_rescue) "
+                    + "SELECT lat, lon, id, DATE '2027-01-02', 'SUNSET', TIMESTAMP '2027-01-01 02:00:00', 1, TRUE "
+                    + "FROM locations WHERE name = 'Migration Test Point'");
+            st.executeUpdate("INSERT INTO forecast_run_disposition "
+                    + "(job_run_id, location_name, evaluation_date, event_type, disposition) "
+                    + "VALUES (1, 'Migration Test Point', DATE '2027-01-02', 'SUNSET', 'SKIPPED_TRIAGED')");
+        }
+
+        flyway("261").migrate();
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT table_name, column_name, data_type, is_nullable "
+                    + "FROM information_schema.columns "
+                    + "WHERE column_name IN ('blend_used', 'met_far_solar_low_cloud') "
+                    + "ORDER BY table_name, column_name")) {
+                List<String> added = new ArrayList<>();
+                while (rs.next()) {
+                    added.add(rs.getString("table_name") + " " + rs.getString("column_name") + " "
+                            + rs.getString("data_type") + " " + rs.getString("is_nullable"));
+                }
+                assertThat(added).containsExactly(
+                        "forecast_evaluation blend_used boolean YES",
+                        "forecast_evaluation met_far_solar_low_cloud integer YES",
+                        "forecast_run_disposition blend_used boolean YES");
+            }
+            try (ResultSet rs = st.executeQuery("SELECT blend_used, met_far_solar_low_cloud, blend_rescue "
+                    + "FROM forecast_evaluation")) {
+                assertThat(rs.next()).as("the planted row survives").isTrue();
+                assertThat(rs.getObject("blend_used")).isNull();
+                assertThat(rs.getObject("met_far_solar_low_cloud")).isNull();
+                assertThat(rs.getBoolean("blend_rescue")).isTrue();
+                assertThat(rs.next()).isFalse();
+            }
+            try (ResultSet rs = st.executeQuery("SELECT blend_used FROM forecast_run_disposition")) {
+                assertThat(rs.next()).as("the planted row survives").isTrue();
+                assertThat(rs.getObject("blend_used")).isNull();
                 assertThat(rs.next()).isFalse();
             }
         }

@@ -71,7 +71,7 @@ class LowCloudBlendStepTest {
 
         int far = LowCloudBlend.Tables.ONE_DAY.far(BLEND_GIVING_60);
         assertThat(record).isEqualTo(new LowCloudBlendRecord(85, 60, far, true,
-                new LowCloudBlendRecord.Approach(60, 60, 60, null, null)));
+                new LowCloudBlendRecord.Approach(60, 60, 60, null, null), 85, false));
     }
 
     @Test
@@ -105,7 +105,8 @@ class LowCloudBlendStepTest {
     @Test
     @DisplayName("with no blend, today's figure is still kept so places left out can be counted")
     void noBlendKeepsTodaysFigure() {
-        LowCloudBlendRecord expected = new LowCloudBlendRecord(85, null, null, null);
+        LowCloudBlendRecord expected = new LowCloudBlendRecord(85, null, null, null,
+                LowCloudBlendRecord.Approach.NONE, 85, false);
 
         assertThat(record(data(85, 85), 0, new CloudPointCache(java.util.Map.of()))).isEqualTo(expected);
         assertThat(record(data(85, 85), 0, null)).isEqualTo(expected);

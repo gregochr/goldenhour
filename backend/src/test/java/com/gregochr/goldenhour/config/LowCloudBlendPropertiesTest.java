@@ -113,6 +113,49 @@ class LowCloudBlendPropertiesTest {
         assertThat(properties.isRescuing()).isFalse();
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "two-days, TWO_DAYS", "TWO-DAYS, TWO_DAYS", " Two-Days , TWO_DAYS",
+        "two-and-three-days, TWO_AND_THREE_DAYS", "Two-And-Three-Days, TWO_AND_THREE_DAYS"})
+    @DisplayName("the two swapping settings are read in any case, ask for the blend and record days 2 and 3")
+    void furtherSwaps(String value, LowCloudBlendProperties.FurtherMode expected) {
+        LowCloudBlendProperties properties = bindFurther(value);
+
+        assertThat(properties.getFurtherMode()).isEqualTo(expected);
+        assertThat(properties.getMode()).isEqualTo(LowCloudBlendProperties.Mode.OFF);
+        assertThat(properties.isRequestingBlend()).isTrue();
+        assertThat(properties.isSwappingFurther()).isTrue();
+        assertThat(properties.isRescuing()).isFalse();
+        assertThat(properties.recordsSlot(2)).isTrue();
+        assertThat(properties.recordsSlot(3)).isTrue();
+        assertThat(properties.recordsSlot(1)).isFalse();
+        assertThat(properties.recordsSlot(4)).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "off, -1, false", "off, 2, false", "off, 3, false",
+        "record, 2, false", "record, 3, false",
+        "two-days, -1, false", "two-days, 0, false", "two-days, 1, false", "two-days, 2, true",
+        "two-days, 3, false", "two-days, 4, false",
+        "two-and-three-days, 0, false", "two-and-three-days, 1, false", "two-and-three-days, 2, true",
+        "two-and-three-days, 3, true", "two-and-three-days, 4, false"})
+    @DisplayName("every slot of a day is swapped only where that day's setting says so, never by mode")
+    void swapsSlot(String further, int daysAhead, boolean swaps) {
+        LowCloudBlendProperties properties = new LowCloudBlendProperties();
+        properties.setMode("rescue");
+        properties.setFurtherMode(further);
+
+        assertThat(properties.swapsSlot(daysAhead)).isEqualTo(swaps);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"off", "record"})
+    @DisplayName("off and record never swap further ahead")
+    void notSwappingFurther(String value) {
+        assertThat(bindFurther(value).isSwappingFurther()).isFalse();
+    }
+
     @Test
     @DisplayName("further-mode off, and the boolean YAML makes of an unquoted off, are both off")
     void furtherOffAndYamlFalse() {
@@ -121,14 +164,14 @@ class LowCloudBlendPropertiesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"rescue", "two-days", "two-and-three-days", "on", ""})
+    @ValueSource(strings = {"rescue", "two_days", "three-days", "on", ""})
     @DisplayName("any other further-mode fails the binding, and so startup")
     void furtherUnknownFailsStartup(String value) {
         assertThatThrownBy(() -> bindFurther(value))
                 .isInstanceOf(BindException.class)
                 .hasRootCauseInstanceOf(IllegalArgumentException.class)
-                .hasRootCauseMessage(
-                        "photocast.low-cloud-blend.further-mode must be off or record, not '" + value + "'");
+                .hasRootCauseMessage("photocast.low-cloud-blend.further-mode must be off, record, two-days "
+                        + "or two-and-three-days, not '" + value + "'");
     }
 
     @Test
@@ -136,7 +179,8 @@ class LowCloudBlendPropertiesTest {
     void furtherNullValue() {
         assertThatThrownBy(() -> new LowCloudBlendProperties().setFurtherMode(null))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("photocast.low-cloud-blend.further-mode must be off or record, not 'null'");
+                .hasMessage("photocast.low-cloud-blend.further-mode must be off, record, two-days "
+                        + "or two-and-three-days, not 'null'");
     }
 
     @Test

@@ -143,6 +143,7 @@ public class ForecastDispositionService {
                     .metSolarLowCloud(d.metSolarLowCloud())
                     .blendSolarLowCloud(d.blendSolarLowCloud())
                     .blendRescue(d.blendRescue())
+                    .blendUsed(d.blendUsed())
                     .build());
         }
         repository.saveAll(entities);

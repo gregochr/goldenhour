@@ -219,7 +219,7 @@ public class ForecastEvaluationEntity {
     @Embedded
     private DirectionalCloudDetails directionalCloud;
 
-    /** What the low-cloud blend said (V258, V260), or {@code null} when it was not recorded. Never served. */
+    /** What the low-cloud blend said (V258, V260, V261), or {@code null} when not recorded. Never served. */
     @Embedded
     private LowCloudBlendDetails lowCloudBlend;
 
@@ -322,11 +322,11 @@ public class ForecastEvaluationEntity {
      * Whether this row's low-cloud readings are the blend's
      * ({@link com.gregochr.goldenhour.model.LowCloudBlendRecord#usedBlend}).
      *
-     * @return true for a rescued row
+     * @return true for a row whose sun-side low cloud is the blend's
      */
     public boolean usedLowCloudBlend() {
-        return lowCloudBlend != null && directionalCloud != null
-                && LowCloudBlendRecord.usedBlend(lowCloudBlend.getRescue(), directionalCloud.getSolarLow(),
-                        lowCloudBlend.getMetSolarLowCloud());
+        return lowCloudBlend != null && LowCloudBlendRecord.usedBlend(lowCloudBlend.getUsed(),
+                lowCloudBlend.getRescue(), directionalCloud == null ? null : directionalCloud.getSolarLow(),
+                lowCloudBlend.getMetSolarLowCloud());
     }
 }

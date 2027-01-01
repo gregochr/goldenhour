@@ -1073,7 +1073,7 @@ class BatchRetryServiceTest {
     private RescueRetryPrefetch prepared(RetrySelection.RetryFailure failure, PrefetchedInputs inputs) {
         RescueRetryPrefetch prefetch = mock(RescueRetryPrefetch.class);
         when(prefetch.prepare(List.of(failure), JOB_RUN))
-                .thenReturn(new RescueRetryPrefetch.Prepared(Set.of(failure.customId()), inputs));
+                .thenReturn(new RescueRetryPrefetch.Prepared(Set.of(failure.customId()), Set.of(), inputs));
         return prefetch;
     }
 

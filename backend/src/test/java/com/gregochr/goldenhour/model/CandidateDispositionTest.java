@@ -82,5 +82,8 @@ class CandidateDispositionTest {
 
         assertThat(base().withTriageInputs(preEval(data.withLowCloudBlend(record))).blend()).isEqualTo(record);
         assertThat(base().withTriageInputs(preEval(data)).blend()).isNull();
+        assertThat(base().withTriageInputs(preEval(data.withLowCloudBlend(record.markedUsed()))).blendUsed())
+                .isTrue();
+        assertThat(base().withTriageInputs(preEval(data)).blendUsed()).isNull();
     }
 }

@@ -2,17 +2,22 @@ package com.gregochr.goldenhour.service.batch;
 
 import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.DirectionalCloudDetails;
+import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LowCloudBlendDetails;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.exception.WeatherDataFetchException;
 import com.gregochr.goldenhour.model.CloudPointCache;
+import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
+import com.gregochr.goldenhour.service.ForecastService;
 import com.gregochr.goldenhour.service.JobRunService;
+import com.gregochr.goldenhour.service.PrefetchedInputs;
 import com.gregochr.goldenhour.service.OpenMeteoService;
 import com.gregochr.goldenhour.service.RecentAirQualityCache;
 import com.gregochr.goldenhour.service.RecentCloudCache;
@@ -22,6 +27,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatcher;
@@ -37,13 +43,17 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.notNull;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -72,10 +82,17 @@ class RescueRetryPrefetchTest {
     private RecentCloudCache recentCloudCache;
     @Mock
     private RecentAirQualityCache recentAirQualityCache;
+    @Mock
+    private ForecastService forecastService;
 
     private RescueRetryPrefetch prefetch(String mode) {
+        return prefetch(mode, "off");
+    }
+
+    private RescueRetryPrefetch prefetch(String mode, String further) {
         LowCloudBlendProperties properties = new LowCloudBlendProperties();
         properties.setMode(mode);
+        properties.setFurtherMode(further);
         return new RescueRetryPrefetch(properties, evaluationRepository, locationRepository, jobRunService,
                 openMeteoService, solarService, Clock.fixed(Instant.parse("2030-01-15T09:00:00Z"),
                         ZoneOffset.UTC), recentForecastCache, recentCloudCache, recentAirQualityCache);
@@ -88,7 +105,7 @@ class RescueRetryPrefetchTest {
     private static ForecastEvaluationEntity row(int used, boolean rescue) {
         return ForecastEvaluationEntity.builder()
                 .directionalCloud(DirectionalCloudDetails.builder().solarLow(used).build())
-                .lowCloudBlend(new LowCloudBlendDetails(85, 40, 30, rescue, null, null, null, null, null))
+                .lowCloudBlend(new LowCloudBlendDetails(85, 40, 30, rescue, null, null, null, null, null, null, null))
                 .build();
     }
 
@@ -215,18 +232,146 @@ class RescueRetryPrefetchTest {
         assertThat(prepared.inputs().weather()).isEmpty();
     }
 
+    private static RetrySelection.RetryFailure failureAhead(int daysAhead) {
+        return new RetrySelection.RetryFailure("a", 1L, DATE.plusDays(daysAhead), TargetType.SUNSET, 10L);
+    }
+
+    /** A row further ahead that the blend replaced: no rescue flag, the used flag set. */
+    private static ForecastEvaluationEntity swappedRow(boolean used) {
+        return ForecastEvaluationEntity.builder()
+                .directionalCloud(DirectionalCloudDetails.builder().solarLow(40).build())
+                .lowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(40).used(used).build())
+                .build();
+    }
+
     @ParameterizedTest
-    @ValueSource(ints = {2, 3})
-    @DisplayName("a slot two or more days ahead is never rescued, whatever its row says or if it cannot be read")
-    void furtherAheadNeverRescued(int daysAhead) {
-        RetrySelection.RetryFailure further = new RetrySelection.RetryFailure("a", 1L,
-                DATE.plusDays(daysAhead), TargetType.SUNSET, 10L);
+    @CsvSource({"rescue, off", "off, two-days", "record, two-and-three-days", "rescue, record"})
+    @DisplayName("with the rescue or a further swap on, a further-ahead row that used the blend is prefetched for")
+    void furtherAheadUsedTheBlend(String mode, String further) {
+        when(evaluationRepository.findById(10L)).thenReturn(Optional.of(swappedRow(true)));
+        when(locationRepository.findById(1L)).thenReturn(Optional.of(location()));
+        when(openMeteoService.prefetchWeatherBatchResilient(argThat(onePlace()), eq(Map.of()), notNull()))
+                .thenAnswer(recordingOneCall(Map.of()));
+        when(openMeteoService.prefetchCloudBatch(eq(List.of()), eq(List.of()), notNull()))
+                .thenReturn(new CloudPointCache(Map.of()));
 
-        RescueRetryPrefetch.Prepared prepared = prefetch("rescue").prepare(List.of(further), 7L);
+        RescueRetryPrefetch.Prepared prepared = prefetch(mode, further).prepare(List.of(failureAhead(2)), 7L);
 
-        assertThat(prepared.rescued()).isEmpty();
-        assertThat(prepared.inputs()).isNull();
+        assertThat(prepared.rescued()).containsExactly("a");
+        assertThat(prepared.furtherAhead()).containsExactly("a");
+        assertThat(prepared.inputs()).isNotNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"off, off", "record, off", "off, record", "record, record"})
+    @DisplayName("with neither the rescue nor a further swap on, nothing is read")
+    void neitherSwaps(String mode, String further) {
+        assertThat(prefetch(mode, further).prepare(List.of(failureAhead(2)), 7L))
+                .isEqualTo(RescueRetryPrefetch.Prepared.NONE);
         verifyNoInteractions(evaluationRepository, openMeteoService);
+    }
+
+    @Test
+    @DisplayName("a further-ahead row that did not use the blend is not a blend slot")
+    void furtherAheadNotUsed() {
+        when(evaluationRepository.findById(10L)).thenReturn(Optional.of(swappedRow(false)));
+
+        assertThat(prefetch("off", "two-days").prepare(List.of(failureAhead(2)), 7L).rescued()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0", "1"})
+    @DisplayName("today and tomorrow are blend slots but not further ahead, even after a midnight crossing")
+    void nearTermNotFurtherAhead(int daysAhead) {
+        when(evaluationRepository.findById(10L)).thenReturn(Optional.of(swappedRow(true)));
+
+        RescueRetryPrefetch.Prepared prepared =
+                prefetch("off", "two-days").prepare(List.of(failureAhead(daysAhead)), 7L);
+
+        assertThat(prepared.rescued()).containsExactly("a");
+        assertThat(prepared.furtherAhead()).isEmpty();
+    }
+
+    // ── reconstructing ──────────────────────────────────────────────────────────
+
+    private static LocationEntity bamburgh() {
+        return argThat((LocationEntity l) -> l != null && l.getId() == 1L);
+    }
+
+    private static final PrefetchedInputs INPUTS = new PrefetchedInputs(Map.of(), new CloudPointCache(Map.of()),
+            null, null);
+
+    private static ForecastPreEvalResult result() {
+        return new ForecastPreEvalResult(false, null, null, null, DATE, TargetType.SUNSET, null, 0, 2, null,
+                Set.of(), "k", null);
+    }
+
+    private ForecastPreEvalResult preEval(boolean further, PrefetchedInputs inputs) {
+        RescueRetryPrefetch.Prepared prepared = new RescueRetryPrefetch.Prepared(Set.of("a"),
+                further ? Set.of("a") : Set.of(), inputs);
+        return prepared.preEval(forecastService, location(), failure("a", 1L, 10L), EvaluationModel.HAIKU);
+    }
+
+    private void given(PrefetchedInputs source, Optional<ForecastPreEvalResult> answer) {
+        when(forecastService.fetchWeatherAndTriageRescued(bamburgh(), eq(DATE),
+                eq(TargetType.SUNSET), eq(Set.of()), eq(EvaluationModel.HAIKU), same(source))).thenReturn(answer);
+    }
+
+    @Test
+    @DisplayName("the prefetch is used when it is there")
+    void usesThePrefetch() {
+        ForecastPreEvalResult expected = result();
+        given(INPUTS, Optional.of(expected));
+
+        assertThat(preEval(true, INPUTS)).isSameAs(expected);
+    }
+
+    @Test
+    @DisplayName("no prefetch: further ahead reads on demand, today or tomorrow is not read at all")
+    void failedPrefetch() {
+        ForecastPreEvalResult expected = result();
+        given(PrefetchedInputs.NONE, Optional.of(expected));
+
+        assertThat(preEval(true, null)).isSameAs(expected);
+        assertThat(preEval(false, null)).isNull();
+        verify(forecastService).fetchWeatherAndTriageRescued(bamburgh(),
+                eq(DATE), eq(TargetType.SUNSET), eq(Set.of()), eq(EvaluationModel.HAIKU),
+                same(PrefetchedInputs.NONE));
+    }
+
+    @Test
+    @DisplayName("a further-ahead slot the blend rule leaves alone is left failed")
+    void leftAlone() {
+        given(INPUTS, Optional.empty());
+
+        assertThat(preEval(true, INPUTS)).isNull();
+    }
+
+    @Test
+    @DisplayName("weather missing from the prefetch: further ahead reads on demand, near term stays an error")
+    void weatherMissingFromThePrefetch() {
+        WeatherDataFetchException missing = new WeatherDataFetchException("missing", "Bamburgh", "SUNSET", null);
+        ForecastPreEvalResult expected = result();
+        when(forecastService.fetchWeatherAndTriageRescued(bamburgh(), eq(DATE),
+                eq(TargetType.SUNSET), eq(Set.of()), eq(EvaluationModel.HAIKU), same(INPUTS))).thenThrow(missing);
+        given(PrefetchedInputs.NONE, Optional.of(expected));
+
+        assertThat(preEval(true, INPUTS)).isSameAs(expected);
+        assertThatThrownBy(() -> preEval(false, INPUTS)).isSameAs(missing);
+    }
+
+    @Test
+    @DisplayName("a failed on-demand read is not tried twice")
+    void failedOnDemandRead() {
+        WeatherDataFetchException down = new WeatherDataFetchException("down", "Bamburgh", "SUNSET", null);
+        when(forecastService.fetchWeatherAndTriageRescued(bamburgh(), eq(DATE),
+                eq(TargetType.SUNSET), eq(Set.of()), eq(EvaluationModel.HAIKU), same(PrefetchedInputs.NONE)))
+                .thenThrow(down);
+
+        assertThatThrownBy(() -> preEval(true, null)).isSameAs(down);
+        verify(forecastService, times(1)).fetchWeatherAndTriageRescued(bamburgh(),
+                eq(DATE), eq(TargetType.SUNSET), eq(Set.of()), eq(EvaluationModel.HAIKU),
+                same(PrefetchedInputs.NONE));
     }
 
     @Test

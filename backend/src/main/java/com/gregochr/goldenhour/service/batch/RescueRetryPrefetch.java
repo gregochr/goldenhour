@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.exception.WeatherDataFetchException;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.model.PrefetchCall;
@@ -31,11 +32,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What a retry pass needs so that it cannot undo a rescue (low-cloud-blend-rescue-plan.md §4). In
- * {@code rescue} mode only: it picks out the failed sky requests whose first attempt used the
- * low-cloud blend and makes the cycle's own four-model prefetch, once, for those slots alone. An
- * on-demand read has no blend, so without it such a slot would be read on today's number and stood down.
- * A slot two or more days ahead is never treated as rescued: the blend swaps nothing there.
+ * What a retry pass needs so that it cannot stand down a slot the low-cloud blend let through
+ * (low-cloud-blend-rescue-plan.md §4, low-cloud-blend-all-days-plan.md §3). In {@code rescue} mode,
+ * or when {@code further-mode} swaps, it picks out the failed sky requests whose first attempt used
+ * the blend and makes the cycle's own four-model prefetch, once, for those slots alone. An on-demand
+ * read has no blend: a slot for today or tomorrow is then left failed, and a slot still two or more
+ * days ahead is read on demand and kept only if today's number would not stand it down on low cloud.
  */
 @Component
 public class RescueRetryPrefetch {
@@ -78,91 +80,112 @@ public class RescueRetryPrefetch {
     }
 
     /**
-     * One retry pass's view of its rescued slots.
+     * One retry pass's view of the slots whose first attempt used the blend.
      *
-     * @param rescued custom ids that must be reconstructed with the blend or left failed
-     * @param inputs  the prefetched weather and four-model cloud, or {@code null} when there is no
-     *                rescued slot or the prefetch failed
+     * @param rescued      custom ids that must be reconstructed with the care {@link #preEval} takes
+     * @param furtherAhead those of them still two or more days ahead
+     * @param inputs       the prefetched weather and four-model cloud, or {@code null} when there is no
+     *                     such slot or the prefetch failed
      */
-    public record Prepared(Set<String> rescued, PrefetchedInputs inputs) {
+    public record Prepared(Set<String> rescued, Set<String> furtherAhead, PrefetchedInputs inputs) {
 
-        /** No rescued slot: every request is reconstructed on demand. */
-        static final Prepared NONE = new Prepared(Set.of(), null);
+        /** No blend slot: every request is reconstructed on demand. */
+        static final Prepared NONE = new Prepared(Set.of(), Set.of(), null);
 
         /** Copies the ids. */
         public Prepared {
             rescued = Set.copyOf(rescued);
+            furtherAhead = Set.copyOf(furtherAhead);
         }
 
         /**
-         * Reconstructs a rescued slot from the prefetch.
+         * Reconstructs a slot that used the blend, from the prefetch. A slot two or more days ahead
+         * that the prefetch cannot serve is read on demand instead.
          *
          * @param forecastService assembles and triages the slot
          * @param location        the slot's location
          * @param failure         the failed request
          * @param model           the model the retry uses
-         * @return the result, or {@code null} to leave the slot failed because the blend could not answer
+         * @return the result, or {@code null} to leave the slot failed
          */
         ForecastPreEvalResult preEval(ForecastService forecastService, LocationEntity location,
                 RetrySelection.RetryFailure failure, EvaluationModel model) {
-            ForecastPreEvalResult pre = inputs == null ? null : forecastService.fetchWeatherAndTriageRescued(
-                    location, failure.date(), failure.targetType(), location.getTideType(), model, inputs)
-                    .orElse(null);
+            boolean further = furtherAhead.contains(failure.customId());
+            PrefetchedInputs source = inputs != null ? inputs : further ? PrefetchedInputs.NONE : null;
+            ForecastPreEvalResult pre = null;
+            if (source != null) {
+                try {
+                    pre = read(forecastService, location, failure, model, source);
+                } catch (WeatherDataFetchException e) {
+                    if (!further || source == PrefetchedInputs.NONE) {
+                        throw e;
+                    }
+                    pre = read(forecastService, location, failure, model, PrefetchedInputs.NONE);
+                }
+            }
             if (pre == null) {
-                LOG.warn("RETRY_FAILED: {} used the low-cloud blend and there is none for it now "
-                        + "— stays failed, not stood down", failure.customId());
+                LOG.warn("RETRY_FAILED: {} used the low-cloud blend and it cannot be retried without it "
+                        + "now — stays failed, not stood down", failure.customId());
             }
             return pre;
+        }
+
+        private static ForecastPreEvalResult read(ForecastService forecastService, LocationEntity location,
+                RetrySelection.RetryFailure failure, EvaluationModel model, PrefetchedInputs source) {
+            return forecastService.fetchWeatherAndTriageRescued(location, failure.date(), failure.targetType(),
+                    location.getTideType(), model, source).orElse(null);
         }
     }
 
     /**
-     * Finds the rescued slots among a retry pass's failures and prefetches for them. Never throws: a
-     * request whose precursor row cannot be read counts as rescued, so that it is left failed rather
-     * than stood down when the blend cannot answer.
+     * Finds the blend slots among a retry pass's failures and prefetches for them. Never throws: a
+     * request whose precursor row cannot be read counts as one, so that it is not stood down when the
+     * blend cannot answer.
      *
      * @param failures the failures the pass is about to reconstruct
      * @param jobRunId the job run the prefetch's calls are recorded on, or {@code null}
-     * @return the rescued custom ids and their prefetched inputs
+     * @return the custom ids that used the blend and their prefetched inputs
      */
     Prepared prepare(List<RetrySelection.RetryFailure> failures, Long jobRunId) {
-        if (!properties.isRescuing()) {
+        if (!properties.isRescuing() && !properties.isSwappingFurther()) {
             return Prepared.NONE;
         }
         Set<String> rescued = new HashSet<>();
+        Set<String> furtherAhead = new HashSet<>();
         List<RetrySelection.RetryFailure> slots = new ArrayList<>();
         for (RetrySelection.RetryFailure failure : failures) {
             if (usedBlend(failure)) {
                 rescued.add(failure.customId());
                 slots.add(failure);
+                if (LowCloudBlendProperties.isFurtherAhead(ForecastHorizon.daysAhead(failure.date(), clock))) {
+                    furtherAhead.add(failure.customId());
+                }
             }
         }
         if (rescued.isEmpty()) {
             return Prepared.NONE;
         }
-        return new Prepared(rescued, prefetch(slots, jobRunId));
+        return new Prepared(rescued, furtherAhead, prefetch(slots, jobRunId));
     }
 
     /**
-     * Whether the failed request's precursor row used the blend. Woodland requests carry no row, and a
-     * slot still two or more days ahead cannot have been rescued when it was submitted.
+     * Whether the failed request's precursor row used the blend. Woodland requests carry no row.
      */
     private boolean usedBlend(RetrySelection.RetryFailure failure) {
-        if (failure.precursorRowId() == null
-                || LowCloudBlendProperties.isFurtherAhead(ForecastHorizon.daysAhead(failure.date(), clock))) {
+        if (failure.precursorRowId() == null) {
             return false;
         }
         try {
             return evaluationRepository.findById(failure.precursorRowId())
                     .map(ForecastEvaluationEntity::usedLowCloudBlend).orElse(false);
         } catch (RuntimeException e) {
-            LOG.warn("RETRY_FAILED: precursor row of {} could not be read, treating it as rescued: {}",
+            LOG.warn("RETRY_FAILED: precursor row of {} could not be read, treating it as on the blend: {}",
                     failure.customId(), e.getMessage());
             return true;
         }
     }
 
-    /** The cycle's weather and four-model cloud prefetch for the rescued slots, or {@code null}. */
+    /** The cycle's weather and four-model cloud prefetch for the blend slots, or {@code null}. */
     private PrefetchedInputs prefetch(List<RetrySelection.RetryFailure> slots, Long jobRunId) {
         List<PrefetchCall> calls = new ArrayList<>();
         try {
@@ -178,7 +201,7 @@ public class RescueRetryPrefetch {
             CloudPointCache cloud = prefetcher.prefetchBatchCloudPoints(candidates, weather, calls::add);
             return new PrefetchedInputs(weather, cloud, null, null);
         } catch (Exception e) {
-            LOG.warn("RETRY_FAILED: prefetch for {} rescued slot(s) failed, leaving them failed: {}",
+            LOG.warn("RETRY_FAILED: prefetch for {} blend slot(s) failed: {}",
                     slots.size(), e.getMessage());
             return null;
         } finally {

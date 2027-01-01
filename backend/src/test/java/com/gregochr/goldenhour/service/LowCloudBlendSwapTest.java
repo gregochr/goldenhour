@@ -121,7 +121,7 @@ class LowCloudBlendSwapTest {
                 .isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(UPWIND_BLEND));
         int upwind = LowCloudBlend.Tables.ONE_DAY.far(UPWIND_BLEND);
         assertThat(result.lowCloudBlend()).isEqualTo(new LowCloudBlendRecord(87, cone, far, true,
-                new LowCloudBlendRecord.Approach(cone, cone, cone, upwind, upwind)));
+                new LowCloudBlendRecord.Approach(cone, cone, cone, upwind, upwind), 83, true));
         assertThat(result.withDirectionalCloud(today.directionalCloud())
                 .withCloudApproach(today.cloudApproach()).withLowCloudBlend(null)).isEqualTo(today);
     }

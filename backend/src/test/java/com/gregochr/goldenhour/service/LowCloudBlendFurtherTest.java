@@ -70,20 +70,20 @@ import static org.mockito.Mockito.when;
 class LowCloudBlendFurtherTest {
 
     private static final LocalDateTime START = LocalDateTime.of(2030, 1, 13, 0, 0);
-    private static final LocalDateTime NOW = LocalDateTime.of(2030, 1, 13, 13, 0);
-    private static final LocalDate DATE = LocalDate.of(2030, 1, 15);
+    static final LocalDateTime NOW = LocalDateTime.of(2030, 1, 13, 13, 0);
+    static final LocalDate DATE = LocalDate.of(2030, 1, 15);
     private static final int HOURS = 72;
-    private static final int EVENT = 64;
-    private static final int MET = 85;
+    static final int EVENT = 64;
+    static final int MET = 85;
 
-    private static final LocationEntity LOCATION = location(LocationType.LANDSCAPE);
+    static final LocationEntity LOCATION = location(LocationType.LANDSCAPE);
 
-    private static LocationEntity location(LocationType type) {
+    static LocationEntity location(LocationType type) {
         return LocationEntity.builder().id(1L).name("Bamburgh").lat(LAT).lon(LON)
                 .locationType(Set.of(type)).build();
     }
 
-    private static List<Integer> series(Map<Integer, Integer> set, int otherwise) {
+    static List<Integer> series(Map<Integer, Integer> set, int otherwise) {
         List<Integer> values = new ArrayList<>(HOURS);
         for (int i = 0; i < HOURS; i++) {
             values.add(set.containsKey(i) ? set.get(i) : otherwise);
@@ -91,7 +91,7 @@ class LowCloudBlendFurtherTest {
         return values;
     }
 
-    private static OpenMeteoForecastResponse response(List<Integer> blend) {
+    static OpenMeteoForecastResponse response(List<Integer> blend) {
         OpenMeteoForecastResponse.Hourly hourly = new OpenMeteoForecastResponse.Hourly();
         List<String> times = new ArrayList<>();
         for (int i = 0; i < HOURS; i++) {
@@ -107,15 +107,15 @@ class LowCloudBlendFurtherTest {
         return response;
     }
 
-    private static List<Integer> coneSeries() {
+    static List<Integer> coneSeries() {
         return series(Map.of(EVENT - 3, 20, EVENT - 2, 25, EVENT - 1, 35, EVENT, 40), 99);
     }
 
-    private static double[] upwind(LocalDateTime now) {
+    static double[] upwind(LocalDateTime now) {
         return DirectionalSamplingGeometry.computeUpwindPoint(LAT, LON, WIND_FROM, WIND_SPEED, now, SUNSET);
     }
 
-    private static Map<String, OpenMeteoForecastResponse> cells(LocalDateTime now) {
+    static Map<String, OpenMeteoForecastResponse> cells(LocalDateTime now) {
         Map<String, OpenMeteoForecastResponse> cells = LowCloudBlendFixtures.cells(response(coneSeries()));
         LowCloudBlendFixtures.put(cells, points().get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX),
                 response(series(Map.of(EVENT, 45), 99)));
@@ -129,7 +129,7 @@ class LowCloudBlendFurtherTest {
                 WIND_SPEED);
     }
 
-    private static AtmosphericData data() {
+    static AtmosphericData data() {
         CloudApproachData approach = new CloudApproachData(
                 new SolarCloudTrend(List.of(new SolarCloudTrend.SolarCloudSlot(3, 97, 33, 34),
                         new SolarCloudTrend.SolarCloudSlot(0, 73, 33, 34))),
@@ -140,14 +140,14 @@ class LowCloudBlendFurtherTest {
                 .cloudApproach(approach).build();
     }
 
-    private static LowCloudBlendStep step(String mode, String further) {
+    static LowCloudBlendStep step(String mode, String further) {
         LowCloudBlendProperties properties = new LowCloudBlendProperties();
         properties.setMode(mode);
         properties.setFurtherMode(further);
         return new LowCloudBlendStep(properties, new WeatherTriageEvaluator());
     }
 
-    private static AtmosphericData apply(LowCloudBlendStep step, AtmosphericData data, LocationEntity location,
+    static AtmosphericData apply(LowCloudBlendStep step, AtmosphericData data, LocationEntity location,
             int daysAhead, LocalDateTime now, CloudPointCache cache) {
         return step.apply(data, location, daysAhead,
                 new ForecastDataAugmentor.SolarPoint(LAT, LON, AZIMUTH, SUNSET), now, cache);
@@ -249,7 +249,37 @@ class LowCloudBlendFurtherTest {
         "record, record, 0, true, false", "record, record, 1, true, false", "record, record, 2, true, false",
         "record, record, 3, true, false", "record, record, 4, false, false",
         "rescue, record, 0, true, true", "rescue, record, 1, true, true", "rescue, record, 2, true, false",
-        "rescue, record, 3, true, false", "rescue, record, 4, false, false"
+        "rescue, record, 3, true, false", "rescue, record, 4, false, false",
+        "off, two-days, 0, false, false",
+        "off, two-days, 1, false, false",
+        "off, two-days, 2, true, true",
+        "off, two-days, 3, true, false",
+        "off, two-days, 4, false, false",
+        "record, two-days, 0, true, false",
+        "record, two-days, 1, true, false",
+        "record, two-days, 2, true, true",
+        "record, two-days, 3, true, false",
+        "record, two-days, 4, false, false",
+        "rescue, two-days, 0, true, true",
+        "rescue, two-days, 1, true, true",
+        "rescue, two-days, 2, true, true",
+        "rescue, two-days, 3, true, false",
+        "rescue, two-days, 4, false, false",
+        "off, two-and-three-days, 0, false, false",
+        "off, two-and-three-days, 1, false, false",
+        "off, two-and-three-days, 2, true, true",
+        "off, two-and-three-days, 3, true, true",
+        "off, two-and-three-days, 4, false, false",
+        "record, two-and-three-days, 0, true, false",
+        "record, two-and-three-days, 1, true, false",
+        "record, two-and-three-days, 2, true, true",
+        "record, two-and-three-days, 3, true, true",
+        "record, two-and-three-days, 4, false, false",
+        "rescue, two-and-three-days, 0, true, true",
+        "rescue, two-and-three-days, 1, true, true",
+        "rescue, two-and-three-days, 2, true, true",
+        "rescue, two-and-three-days, 3, true, true",
+        "rescue, two-and-three-days, 4, false, false"
     })
     @DisplayName("every pair of settings on days 0 to 4: recorded or not, swapped or not")
     void matrix(String mode, String further, int daysAhead, boolean recorded, boolean swapped) {
@@ -259,6 +289,9 @@ class LowCloudBlendFurtherTest {
                 new CloudPointCache(cells(NOW)));
 
         assertThat(result.lowCloudBlend() != null).isEqualTo(recorded);
+        if (recorded) {
+            assertThat(result.lowCloudBlend().used()).isEqualTo(swapped);
+        }
         assertThat(!result.directionalCloud().equals(today.directionalCloud())).isEqualTo(swapped);
         assertThat(!result.cloudApproach().equals(today.cloudApproach())).isEqualTo(swapped);
         if (!recorded) {
@@ -273,9 +306,8 @@ class LowCloudBlendFurtherTest {
                 new CloudPointCache(cells(NOW))).lowCloudBlend();
 
         assertThat(record).isEqualTo(new LowCloudBlendRecord(MET, 42, 53, null,
-                new LowCloudBlendRecord.Approach(14, 22, 35, 81, 71)));
+                new LowCloudBlendRecord.Approach(14, 22, 35, 81, 71), MET, false));
         assertThat(LowCloudBlendDetails.from(record).getRescue()).isNull();
-        assertThat(LowCloudBlendRecord.usedBlend(record.rescue(), record.blendSolarLowCloud(), MET)).isFalse();
     }
 
     @Test
@@ -283,7 +315,8 @@ class LowCloudBlendFurtherTest {
     void noBlendOrNoUpwind() {
         LowCloudBlendStep step = step("off", "record");
         LocalDateTime late = NOW.plusHours(1);
-        LowCloudBlendRecord none = new LowCloudBlendRecord(MET, null, null, null);
+        LowCloudBlendRecord none = new LowCloudBlendRecord(MET, null, null, null,
+                LowCloudBlendRecord.Approach.NONE, MET, false);
         Map<String, OpenMeteoForecastResponse> noUpwind = cells(NOW);
         noUpwind.remove(CloudPointCache.gridKey(upwind(NOW)[0], upwind(NOW)[1]));
 
@@ -292,7 +325,7 @@ class LowCloudBlendFurtherTest {
         assertThat(apply(step, data(), LOCATION, 2, NOW, null).lowCloudBlend()).isEqualTo(none);
         assertThat(apply(step, data(), LOCATION, 2, NOW, new CloudPointCache(noUpwind)).lowCloudBlend())
                 .isEqualTo(new LowCloudBlendRecord(MET, 42, 53, null,
-                        new LowCloudBlendRecord.Approach(14, 22, 35, null, null)));
+                        new LowCloudBlendRecord.Approach(14, 22, 35, null, null), MET, false));
     }
 
     @Test
