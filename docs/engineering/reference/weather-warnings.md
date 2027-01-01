@@ -117,7 +117,7 @@ checked 3 h ago, may be out of date" and suppress the "none" state (frontend, W2
 `furtherDetails`, `updateDescription`, `updated`, `affectedAreas` (region codes such as NE, NW, YH), `geometry`,
 `upgradedFrom`, `upgradedAt`, `locationIds`, `regions`, `affectedAreaNames`. There is no per-warning URL in the feed, so the response carries
 `metOfficeUrl` (`photocast.warnings.public-url`, default the Met Office public warnings page) and `attribution`
-(`photocast.warnings.attribution`, default "Met Office Weather Warnings \u00a9 Crown Copyright 2026"), both present even
+(built by `WarningAttribution`: "Met Office Weather Warnings © Crown Copyright <year>", the latest UK issue year among the served warnings, the current year with none; each `WarningDto` also carries its own `attribution`; never configured), both present even
 when the feature is off. `/api/warnings` is revalidated (ETag), never given a browser max-age, for the licence timeliness rule.
 
 **Which PhotoCast regions a warning covers (WW1).** Two serve-time fields, computed per serve with no new query and never
@@ -396,30 +396,31 @@ is drawn on the map**. The server still stores geometry and does all matching.
 
 | Piece | Role |
 |---|---|
-| `components/map/MapWarningChips.jsx` | A row of its own inside `.wf-map-chrome-tl`, **under the toolbar, which holds the hot-topic chips (`wf-topics`) since Fell F5j T3: never inside that chips row**, in one `rounded-[10px]` box that is `w-full` of the `w-0 min-w-full` wrapper (the width of the event bar, adding none of its own). **Each warning is one disclosure row** (map-warning-row-plan.md M1-M4): a full-width `<button type="button" aria-expanded aria-controls>` at least 36 px tall holding the level chip as **text** (`WarningChip` with no `href`, since a link never sits in a button), the compact validity (`validityCompact`: `Fri 04:00–14:00`, or `Fri 18:00 – Sat 12:00` across UK midnight; `whitespace-nowrap`, dropping whole under the chip when narrow) with, under the chip and validity, a **second meta line** (WW2: the first two served region names joined ", " and " +N" when there are more, `min-w-0 truncate`, one line, `aria-hidden`, absent when `regions` is empty or absent) and an sr-only ", covers N PhotoCast regions" in the button's text (never an `aria-label`) and a drawn 14 px chevron pinned right that turns 180 degrees when open (150 ms, none under `prefers-reduced-motion`). The row's accessible name is the warning label plus "valid ... UK time" and, when it has regions, ", covers N PhotoCast regions". Rows are divided by a 1 px `line` rule; hover and open use `chip`; the focus ring sits inside the row. Opening a row expands the warning **in place directly under it** in a `role="region"` (a unique id per warning, `max-h-[300px]`, `max-sm:max-h-[44vh]`, scrolling): the full validity with "(UK time)", "What's changed" if updated, the headline and what to expect (`WarningDetail` with `bare`, no chip), then "Read it on the Met Office site" and the style guide's "What should I do" link. Same on laptop and phone: there is no side panel, no `BottomSheet` and no history entry. State is `MapView`'s `openWarningId`: one open at a time, exclusive with every menu, closed by one Escape (focus returns to the row), and cleared when the active map event changes. More than three warnings show three rows, then a `+N more warnings` row that reveals the rest. The `WarningFooter` sits at the bottom of the box with the `?` at the far right (`guideAtEnd`). The stale-only line (no warning) has nothing to expand and prints only the footer: the stale line, then the attribution link (so the reader still has a way to the Met Office) and the ?. |
+| `components/map/MapWarningChips.jsx` | **One chip per warning** (WC1, 2027-01-01, plan section 18; it replaced the box of rows from map-warning-row-plan.md), in served order, never merged: `WarningChip` as text (never a link, since it sits in a button), the compact validity (`validityCompact`, spoken "valid ... UK time") and a caret (C3: a caret opens a popover). On a laptop or tablet the chips are in `MapToolbar`, after Filters and before the topic chips; on a phone (no toolbar) they are a wrapping row in `.wf-map-chrome-tl`, with the `compact` chip ("Warning: rain", the level in its spoken name). Every chip is drawn unless they take more than two lines at the measured width; only then does `visibleWarnings` cap them (3, 2 on a phone) behind "+N more warnings". A stale feed prints its stale line under the chips, and with no warning prints only that line. |
+| The popover (`.wf-warning-pop`) | The warning in full, a `role="region"` straight after its chip in DOM order, hanging under the toolbar or the phone's chip row: the Where row (regions, count, Show on map), the full validity, "Issued ..." (and "Updated ..." for an update), `WarningDetail` with `bare`, the two Met Office links, and the full footer with this warning's own year. Opaque, scrolls inside, fitted by `useFitToFrame`. Not a dialog: no `BottomSheet`, Back layer or history entry. State is `MapView`'s `openWarningId`: one open at a time, exclusive with every menu, cleared when the window changes. |
 | `utils/warnings.js` `warningsForMapWindow(served, {event, locations})` | The warnings for the active EV row: the union over the **whole roster** (`MapView`'s `locations`, not the filtered pins, so a star floor or type filter never makes the chip flicker) of `warningsForWindow`, i.e. the W2/W3 rule: the polled list's `locationIds` (compared as numbers) and validity span at the window's event instant, in the style guide's order. Each place's instant comes from the **one shared helper** `utils/locationSheet.js` `warningInputsFor(location, event, slotIndex, scoreIndex)` that `MapCallout` also uses: the place's own stored row's `solarEventTime`, else its own briefing slot's `eventTime`, else the instant of its own score row; a place with none is not matched (no borrowing from another place or from the window's tide), so the chip and the callout never disagree about a place. `MapView` passes its `slotIndex` and `scoreIndex` to `MapWarningChips`. |
 
 **Scope.** Solar windows only, not past (the server keys a warning to a sunrise or sunset; same gate as the callout). A night, High
 water or past window prints nothing at all, not even the stale line. Always matched against the polled list (2-minute poll), never a
 stored row's ids, so a withdrawn warning leaves at the next poll (the licence's 10-minute bound). Lite sees what Pro sees.
 
-**Behaviour.** Each chip is a link to the Met Office page (`target=_blank`, `rel="noopener noreferrer"`); the chip opens no dialog of
-ours, so there is no history entry, no Escape rule and no stacked-dialog change (`mapForeignModal.js`, `dialogHistory.js` untouched).
-The full headline, "What to expect" and matrix are on the Map's expanded warning; the Map chip carries the weather type and level in
-text (visible on first access), "Updated", the attribution "Met Office Weather Warnings © Crown Copyright 2026" and the Met Office
-link. When the feed is stale the stale line prints (with its date if not today's) and the chips stay; with no warning on a fresh feed
-nothing prints, never "no warnings" or an all-clear. A warning never changes a rating, the heat field, a verdict or a pick.
+**Closing it: one tap, one layer.** The chip again, Escape, or a tap anywhere else. A tap on the bare map closes the popover and leaves the
+selected place alone (a branch in the Leaflet ground-click controller); a tap on a place label closes it and selects; a tap on other chrome
+closes it through a document `click`; outside the frame `useOutsideDismiss` applies. This is the one map panel a press on the map closes
+(owner, 2027-01-01). ⚠️ Never close it from a document `mousedown` on the map: that commits before Leaflet's click, so the same tap would
+also deselect the place. A drag, zoom or Home leaves it open. Focus returns to the chip unless the tap put it on another control.
 
-**Layout.** The chrome group is shrink-to-fit with a measured 504px label-obstacle bound (`index.css`). The row is
-`pointer-events: none; width: 24rem; min-width: 100%; max-width: 100%` with an auto-pointer box inside: it asks the group for 384px (so a wide
-laptop, where the window control is in the screen head and the group is only as wide as the topic pill, still gives the row room), never less than the group (the
-control's width when the control is in the group) and never more than the group's own cap, so the obstacle stays inside its 504px bound, and its gaps do
-not swallow map drags. Height changes (a chip arriving, leaving, wrapping, the stale line) are published by `useChromeTlHeight`'s
-`ResizeObserver` as `--wf-chrome-tl-h` and its repaint nonce, which re-places `MapLabels` and the panels hung under the group. **An open
-`MapCallout` measures that group as its top band bar**, so the same nonce is passed to it as `chromeKey` and sits in its repaint
-dependencies: a poll that adds a warning for another place grows the group and the card is re-placed off the new band (before this it
-kept its old band until a pan or zoom and painted over the chips). Tests: `MapCalloutWarnings.test.jsx`. On the phone the group already spans the width (`left/right: 8px`) and the same row renders;
-it is the same code path on every size (not phone-only), so desktop and tablet gain the chip only when a warning applies.
+**The credit is in the map's credit bar** (owner, 2027-01-01: it must be visible whenever a warning shows; neither the licence nor style guide
+v1.4 has an adjacency rule). While a chip, a region label's warning line or the lens strip shows, the Leaflet attribution's prefix
+(`setPrefix`, which survives a basemap swap; an appended node would not) begins with the served line, linked to the Met Office warnings page.
+The text is escaped and the URL must be http(s). It is never truncated, faded or behind a tap. Its height is published as `--wf-credit-h`:
+off the phone the legend and the scored toast rise by it; **on a phone it is the foot of the map and the peek bar and place sheet stand on it**
+(`--psh` includes it). Only a modal `BottomSheet` covers it, and that covers the chips as well. With no warning every figure is as before.
+
+**Layout.** The popover is absolutely placed, so opening it never changes the height of `.wf-map-chrome-tl`. ⚠️ `chromeBottom` (`useSheetPan.js`)
+and `placePanelObstacles.js` read any descendant of that group and must go on excluding `.wf-warning-pop`, or an open warning pans the map. The
+group is raised to 1500 while it is open, or the legend and sheets paint over it. Chip and stale-line height changes are still published by
+`useChromeTlHeight`. A warning never changes a rating, the heat field, a verdict or a pick.
 
 Tests: `warningsMapWindow.test.js`, `MapWarningChips.test.jsx`, `MapViewWarnings.test.jsx`.
 
@@ -471,7 +472,7 @@ Pinned by `warningLensCascade.test.jsx`.
 filters` counts only covered places the reader's own filters hide (star floor, drive, dark sky, Find area, subject chips), never a place held back
 for the role or not rated, and never calls those filters. Announced politely in the tab's one status region ("Showing 23 places inside the Yellow
 warning of rain"). An entry that had to step the window parks the sentence
-(`pendingTopicAnnounce`), so the row change's own clear cannot wipe it. When the warning rows' own box is not on screen the strip carries the attribution footer itself. Screen-spec section 4: the
+(`pendingTopicAnnounce`), so the row change's own clear cannot wipe it. The credit bar carries the attribution (WC1); the strip prints only the stale line, and only when the chips' row is not drawn. Screen-spec section 4: the
 strip is one 36 px row added to the top-left chrome group (it displaces the label obstacle by that height and nothing else; the group's width bound
 is untouched because the row takes the warning rows' own width).
 
@@ -497,16 +498,13 @@ released for it exactly as for the picks and stood-down variants, the chip opts 
 has a dark 1 px edge, and no fade (warning lens, topic dim, Ask) targets a region label. An Amber or Red warning on a region suppresses its `data-hot`
 (brighter "hottest region") ink (3.1c, an open owner question). The level colour is on the chip only.
 
-**WG2, the Where row.** Under each warning's disclosure button in the Map's warning box sits a **sibling** row (`map-warning-where`): the
+**WG2, the Where row.** The first content of an open warning (`map-warning-where`; on every width since WC1, and no longer shown closed): the
 first two region names plus "+N" (`regionsSummary`, wrapping, never truncated), the count "23 places" (`locationIds.length`; with the reader's
 filters hiding some, "23 places · 5 hidden", the `hiddenByFilters` number, per warning, from `useWarningLensFacts`' `warnHiddenById`), and a
-**`Show on map`** chip with `aria-pressed` (pressed = the lens is on for that warning, pending or region-narrowed included). The row carries the spoken
-sentence, "Yellow warning of rain covers 9 of its 31 places in The Lake District", one per covered region (sr-only; the labels stay silent). One press turns the WW3 lens on for the whole
-warning, the same press, the strip's ✕ or Back clears it (the lens is still not a Back layer), and a press on another warning's toggle replaces it. The toggle path
-(`useWarningLens`'s `toggleWarnLens`) neither collapses the open row nor moves focus; the older "Pick out these N places" door still does both. The row tints
-neutrally when on (no level colour). It replaced WW2's collapsed meta line, so the disclosure button's name no longer carries ", covers …".
-
-**On a phone (PT1, 2026-12-01, `useIsMobile`)** the box collapses to the rows and the footer: each warning is one disclosure row of at least 44px with the short chip (`Warning: rain`, `cardMarker`'s words via `WarningChip compact` and `shortWarningText`, no level word since 2026-12-31; the button's spoken name begins "Warning: rain, yellow"), the Updated tag, the compact validity and the chevron, two rows before "+N more warning(s)" (three elsewhere). The Where row is not drawn collapsed: it is the first content inside the opened `map-warning-region` (names, then `N places · M hidden` under them, **Show on map** on the right as a 34px secondary `rounded-ctl` button, still `aria-pressed`, same testids), then the full validity, the detail and the two Met Office links. The attribution footer stays under the rows, open or closed. A laptop or tablet draws the WG2 row under the disclosure button exactly as above.
+**`Show on map`** button with `aria-pressed` (pressed = the lens is on for that warning, pending or region-narrowed included). The row carries the spoken
+sentence, "Yellow warning of rain covers 9 of its 31 places in The Lake District", one per covered region (sr-only; the labels stay silent). One press
+turns the WW3 lens on for the whole warning; the same press, the strip's ✕ or Back clears it, and another warning's toggle replaces it. The toggle
+(`useWarningLens`'s `toggleWarnLens`) neither closes the popover nor moves focus; "Pick out these N places" does both.
 
 Tests: `MapLabelsRegionWarnings.test.jsx`, `regionLabelWarningCss.test.jsx`, `MapWarningChips.test.jsx`, `MapViewWarningLens.test.jsx`,
 `warningLens.test.js`, `warnings.test.js`, `MapLegendPanel.test.jsx`, `WarningRegionsTest` (backend `totalPlaces`).
