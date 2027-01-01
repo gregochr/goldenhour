@@ -177,15 +177,15 @@ function spokenNight(label) {
  * @param {Array<object>} nights served nights
  * @param {?string} date
  * @param {string} todayStr
- * @returns {{label: string, name: string, kind: ?string}}
+ * @returns {{name: string, kind: ?string}}
  */
 export function nightSegment(nights, date, todayStr) {
   const night = (nights ?? []).find((n) => n.date === date);
   const kind = night?.nightEvent?.kind ?? null;
   const word = kind ? EVENT_LABEL[kind] : null;
-  if (!word) return { label: 'Night', name: 'Night', kind: null };
+  if (!word) return { name: 'Night', kind: null };
   const when = spokenNight(nightLabel(date, todayStr));
-  return { label: `Night · ${word}`, name: `Night, ${word.toLowerCase()} forecast ${when}`, kind };
+  return { name: `Night, ${word.toLowerCase()} forecast ${when}`, kind };
 }
 
 /** What of a layer's block moves the rows a night fetch returns: not the best, verdict or tiers, which are the reader's. */

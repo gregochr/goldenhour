@@ -1328,6 +1328,8 @@
      backstop for the case where the pill is narrower than this item's own content. */
   flex: 1 0 auto;
 }
+/* Sunrise or sunset, drawn against the time it belongs to (a negative margin closes half the pill's gap). */
+.wf-win-pill .wf-win-sun { width: 16px; height: 16px; margin-right: -3px; }
 .wf-win-time {
   font-size: var(--fs-row);
   color: var(--color-ink-2);
@@ -1374,6 +1376,8 @@
      is the desktop treatment arriving on a phone that asked to be centred. */
   .wf-win-pill { min-height: 40px; flex: 1; justify-content: center; width: auto; }
   .wf-win-label { flex: 0 1 auto; }
+  /* The phone pill has no room for "sunrise" beside its time; the glyph says which (the name says it in words). */
+  .wf-win-kind { display: none; }
 }
 
 /* The dropdown. `max-height` is a flat px figure rather than the bundle's `calc(100% - 88px)`,
@@ -6224,22 +6228,17 @@
   }
 }
 
-/* The Sun | Night switch inside the window control (night-nav-plan.md, B2). A fixed width, so a date whose
-   night event has a longer name does not move the steppers. */
-/* A least width that holds "Night · Noctilucent cloud", so the arrows stay put when the night's event changes. */
-.wf-sun-night { flex: none; min-width: 236px; }
+/* The Day | Night switch inside the window control (night-nav-plan.md, B2): two equal segments, as wide as "Night"
+   needs, whatever the night's event, so the arrows stay put. */
+.wf-sun-night { display: grid; grid-template-columns: 1fr 1fr; flex: none; }
 .wf-sun-night > .wf-seg-btn {
   display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
   align-items: center;
   justify-content: center;
   gap: 5px;
   padding: 0 8px;
 }
-.wf-sun-night > .wf-seg-btn:first-child { flex: none; }
 .wf-sun-night-ico { width: 14px; height: 14px; flex: none; }
-.wf-sun-night-words { display: flex; min-width: 0; white-space: pre; }
 /* With the switch the control takes what its slot gives, up to 708px (504 and the switch). The slot keeps its
    504px basis, so the header wraps where it did without the switch; the title block takes the free space of a
    shared row, and a slot with a row to itself (or a screen with room to spare) grows to the full width. */
@@ -6255,6 +6254,8 @@
   .wf-map-screen-window:has(.wf-sun-night) { flex-basis: 100%; max-width: none; }
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-control:has(.wf-sun-night) { width: 100%; max-width: none; flex-wrap: wrap; }
   .wf-win-control:has(.wf-sun-night) .wf-win-pill { flex: 1 1 3.75em; min-width: 0; padding-inline: 5px; }
+  /* A timed pill holds only its glyph, time and chevron: where enlarged text cannot fit them, it takes its own line. */
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill[data-time] { flex-basis: min-content; }
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time] :is(.wf-win-label, .wf-win-pick, .wf-win-verdict) {
     position: absolute;
     width: 1px;
@@ -6264,30 +6265,34 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-}
-/* A phone: a least width for "Night · Aurora" and "Night · Meteors" from 390px; "Noctilucent cloud" needs 440. A name
-   that does not fit is dropped whole, never cut: the icon and "Night" stay, and the accessible name keeps the event. */
-@media (max-width: 439px) {
-  .wf-sun-night { min-width: 184px; }
-  .wf-sun-night[data-night='NLC'] .wf-sun-night-event { display: none; }
-  .wf-sun-night > .wf-seg-btn { padding: 0 7px; }
-}
-@media (max-width: 389px) {
-  .wf-sun-night { min-width: 0; }
-  .wf-sun-night-event { display: none; }
+  /* A past window has two things to draw beside the glyph: the tag goes under the time, so both fit. */
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-past) {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    grid-template-areas: 'sun time chev' 'sun past chev';
+    align-content: center;
+    justify-items: center;
+    align-items: center;
+    row-gap: 0;
+  }
+  .wf-win-pill[data-time]:has(.wf-win-past) .wf-win-sun { grid-area: sun; }
+  .wf-win-pill[data-time]:has(.wf-win-past) .wf-win-time { grid-area: time; line-height: 1.2; }
+  .wf-win-pill[data-time]:has(.wf-win-past) .wf-win-past { grid-area: past; line-height: 1.2; padding-block: 0; }
+  .wf-win-pill[data-time]:has(.wf-win-past) .wf-chev { grid-area: chev; }
 }
 /* A night row in the window menu and the phone's list says its words and nothing else. */
 .wf-win-row.wf-win-row-night { display: block; min-height: 34px; font-size: var(--fs-row); }
 .wf-map-peek-wr-night { min-width: 0; text-align: left; }
-/* A 504px control shares its width with the switch: the pill keeps the day, the time and the verdict word. The rest
-   stays in the accessibility tree. */
+/* A 504px control shares its width with the switch: the pill keeps the day, sunrise or sunset, the time and the
+   verdict word. The rest stays in the accessibility tree. Measured against the widest content ("Wednesday sunrise"):
+   the region, scope and count fit whole from a 560px slot, the pick medallion beside them from 640px. */
 /* Never on a phone: beside an open place on a short phone the slot is content-sized, and containment would
    collapse it. */
 @media (min-width: 760px), (min-width: 640px) and (orientation: landscape) {
   .wf-map-screen-window:has(.wf-sun-night) { container: wf-window-slot / inline-size; }
 }
 @container wf-window-slot (max-width: 639px) {
-  .wf-win-control:has(.wf-sun-night) .wf-win-pill :is(.wf-win-verdict-region, .wf-win-verdict-scope, .wf-win-verdict-scope-sep, .wf-win-verdict-count, .wf-win-verdict-count-sep, .wf-win-pick) {
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill .wf-win-pick {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -6298,9 +6303,21 @@
   }
   .wf-win-control:has(.wf-sun-night) .wf-win-pill { padding-inline: 5px; gap: 4px; }
 }
+@container wf-window-slot (max-width: 559px) {
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill :is(.wf-win-verdict-region, .wf-win-verdict-scope, .wf-win-verdict-scope-sep, .wf-win-verdict-count, .wf-win-verdict-count-sep) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 /* A 320px screen keeps the picker on one row. */
 @media (max-width: 359px) {
-  .wf-sun-night > .wf-seg-btn { padding: 0 5px; }
+  .wf-sun-night > .wf-seg-btn { padding: 0 2px; gap: 3px; }
+  .wf-sun-night-ico { width: 12px; height: 12px; }
   .wf-win-control:has(.wf-sun-night) { gap: 2px; }
   .wf-win-control:has(.wf-sun-night) .wf-win-pill { padding-inline: 4px; gap: 3px; }
 }

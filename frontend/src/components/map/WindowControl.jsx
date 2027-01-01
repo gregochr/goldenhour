@@ -10,6 +10,7 @@ import { verdictScopeText } from '../../utils/reachLens.js';
 import { VERDICT_LABEL } from '../../utils/windowFirstCards.js';
 import Caret from '../shared/Caret.jsx';
 import Chevron from '../shared/Chevron.jsx';
+import { SunDown, SunUp } from '../shared/SunGlyphs.jsx';
 import WindowMenu from './WindowControlMenu.jsx';
 import RowClock from './RowClock.jsx';
 import SunNightSwitch from './SunNightSwitch.jsx';
@@ -310,7 +311,6 @@ function ModeSwitch({ nightNav, todayStr, setOpen, pillRef }) {
     <SunNightSwitch
       mode={nightNav.mode}
       onChange={(mode) => { setOpen(false); nightNav.setMode(mode); }}
-      nightLabel={segment.label}
       nightName={segment.name}
       nightKind={segment.kind}
       unmountFocusRef={pillRef}
@@ -488,15 +488,22 @@ PillBody.propTypes = PillBodyPropTypes;
 
 /** The pill's content for the window on screen: day, time, pick medallion, and past tag or verdict. */
 function ActivePillContent({ active, activeVerdict, scopeIsArea, thinCounts }) {
+  // A Sun row also draws which it is: the glyph at every width, the word where the frame has room (map.css).
+  const solar = active.kind === 'solar';
+  const Glyph = active.eventType === 'SUNRISE' ? SunUp : SunDown;
   return (
     <>
-      {/* The view's title names the kind on screen; here it is spoken, so the pill's name still says which window. */}
+      {/* The kind, spoken in its place at the head of the name; the drawn word and glyph below are aria-hidden. */}
       <span className="sr-only">{kindText(active)}</span>
       {' '}
       {/* The day-only form, `dayLabel`: the kind is said above (`label` repeats it). Falls back to `label` for a
           caller that predates the field, rather than rendering nothing. */}
-      <span className="wf-win-label">{active.dayLabel ?? active.label}</span>
+      <span className="wf-win-label">
+        {active.dayLabel ?? active.label}
+        {solar && <span className="wf-win-kind" aria-hidden="true">{` ${kindText(active).toLowerCase()}`}</span>}
+      </span>
       {' '}
+      {solar && <Glyph className="wf-win-sun" />}
       <RowClock time={active.time} pending={active.timePending} className="wf-win-time" />
       {/* ⚠️ Defensive, not load-bearing in a browser. The glued reading "20:28Also goodWorth
           iteverywhere in your area" is jsdom's: it computes no layout, so these flex items

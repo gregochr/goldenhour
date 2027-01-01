@@ -86,10 +86,14 @@ describe('the switch and the two sequences', () => {
     expect(pill().textContent).toBe(left);
   });
 
-  it('names the night\'s event on the Night segment', () => {
+  it('says the night\'s event by the Night segment\'s icon, name and tooltip, not by drawn words', () => {
     render(view());
     expect(radio('night')).toHaveAccessibleName('Night, aurora forecast tonight');
-    expect(radio('night')).toHaveTextContent('Night · Aurora');
+    expect(radio('night')).toHaveAttribute('title', 'Night, aurora forecast tonight');
+    expect(radio('night').querySelector('svg')).toHaveClass('wf-topic-ico', 'wf-sun-night-ico');
+    expect(radio('night')).toHaveTextContent(/^Night$/);
+    expect(radio('sun')).toHaveTextContent(/^Day$/);
+    expect(radio('sun')).not.toHaveAttribute('title');
   });
 
   it('moves between the two with the arrow keys', async () => {

@@ -1,5 +1,5 @@
 /**
- * The Sun / Night walks (night-nav-plan.md, PROMPT-B section 8): the switch and arrows by keyboard, Back, the screen
+ * The Day / Night walks (night-nav-plan.md, PROMPT-B section 8): the switch and arrows by keyboard, Back, the screen
  * sizes in both themes, and a 320px phone with large text. The served nights and the reader's interests are injected,
  * so every night is offered whatever date the run falls on.
  */
@@ -58,7 +58,7 @@ async function openMap(page) {
   await expect(page.getByTestId('map-screen')).toBeVisible();
 }
 
-const sun = (page) => page.getByRole('radio', { name: 'Sun' });
+const sun = (page) => page.getByRole('radio', { name: 'Day' });
 const night = (page) => page.getByRole('radio', { name: /^Night/ });
 
 const fitsWidth = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);

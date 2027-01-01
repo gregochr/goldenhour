@@ -33,10 +33,10 @@ function control(props = {}) {
 const next = () => screen.getByTestId('wf-win-next');
 const radios = () => screen.getAllByTestId('sun-night-option');
 
-describe('the Sun | Night switch in the window control', () => {
+describe('the Day | Night switch in the window control', () => {
   it('is a radio group before the steppers, checked on the mode', () => {
     control();
-    const group = screen.getByRole('radiogroup', { name: 'Sun or night' });
+    const group = screen.getByRole('radiogroup', { name: 'Day or night' });
     expect(radios().map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true']);
     expect(group.compareDocumentPosition(screen.getByTestId('wf-win-prev')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -58,7 +58,7 @@ describe('the Sun | Night switch in the window control', () => {
 
   it('stays when there is no window at all, with no steppers or pill', () => {
     control({ events: [], activeIndex: -1 });
-    expect(screen.getByRole('radiogroup', { name: 'Sun or night' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Day or night' })).toBeInTheDocument();
     expect(screen.queryByTestId('wf-win-prev')).not.toBeInTheDocument();
     expect(screen.queryByTestId('wf-win-pill')).not.toBeInTheDocument();
   });

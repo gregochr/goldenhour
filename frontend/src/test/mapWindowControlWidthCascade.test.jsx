@@ -446,3 +446,53 @@ describe('a phone pill with a verdict gives up its spare spacing', () => {
     expect(inPill('tiny', '.wf-win-label').flexShrink).toBe('999');
   });
 });
+
+/**
+ * Sunrise or sunset on the pill (WindowControl): the glyph at every width, the word wherever there is room for it whole,
+ * which is every layout but the phone's. Its width is the frame's, measured in `night-header.spec.js`.
+ */
+describe('sunrise or sunset on the pill', () => {
+  const inPill = (viewport, needle) => computedStyleFor(
+    extractRules([needle], viewport), needle.slice(1), ['wf-win-pill'],
+  );
+
+  it('draws the word everywhere but the phone', () => {
+    expect(inPill('desktop', '.wf-win-kind').display).not.toBe('none');
+    expect(inPill('tablet', '.wf-win-kind').display).not.toBe('none');
+    expect(inPill('phone', '.wf-win-kind').display).toBe('none');
+  });
+
+  it('stacks the past tag under the time on the phone only', () => {
+    const blocksFor = (viewport) => extractRules(['.wf-win-past'], viewport);
+    expect(blocksFor('phone')).toContain("grid-template-areas: 'sun time chev' 'sun past chev'");
+    expect(blocksFor('desktop')).not.toContain('grid-template-areas');
+  });
+
+  it('sizes the glyph against the time, on every layout', () => {
+    for (const viewport of ['desktop', 'phone']) {
+      const style = inPill(viewport, '.wf-win-sun');
+      expect(style.width).toBe('16px');
+      expect(style.marginRight).toBe('-3px');
+    }
+  });
+});
+
+describe('the Day | Night switch is two equal segments', () => {
+  it('is a two-column grid that never stretches or shrinks', () => {
+    const blocks = flattenRules(readCss(), () => false).filter((b) => b.selector === '.wf-sun-night');
+    const style = computedStyleFor(blocksText(blocks), 'wf-sun-night');
+    expect(style.display).toBe('grid');
+    expect(style.gridTemplateColumns).toBe('1fr 1fr');
+    expect(style.minWidth).toBe('auto');
+  });
+
+  it('gives the pill\'s verdict region and count back before the pick medallion', () => {
+    const containers = topLevelBlocks(readCss()).filter((b) => b.selector.startsWith('@container wf-window-slot'));
+    const hiddenAt = (needle) => containers
+      .filter((b) => topLevelBlocks(b.body).some((r) => r.selector.includes(needle)))
+      .map((b) => b.selector);
+    expect(hiddenAt('.wf-win-pick')).toEqual(['@container wf-window-slot (max-width: 639px)']);
+    expect(hiddenAt('.wf-win-verdict-region')).toEqual(['@container wf-window-slot (max-width: 559px)']);
+    expect(hiddenAt('.wf-win-verdict-count')).toEqual(['@container wf-window-slot (max-width: 559px)']);
+  });
+});

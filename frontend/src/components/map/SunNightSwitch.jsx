@@ -27,11 +27,11 @@ OptionIcon.propTypes = { option: PropTypes.oneOf(OPTIONS).isRequired, kind: Prop
 
 /**
  * The Sun / Night switch (night-nav-plan.md "Navigation"): a radio group of two inside the window control, the arrow
- * keys moving between them. The Night segment names the night's event; at the narrowest widths the name is dropped
- * from the drawing and stays in the accessible name.
+ * keys moving between them. The segments read Day and Night (`sun` in the code) and are the same size. A night with an
+ * event draws its icon for the moon, and names it in the accessible name and the tooltip.
  */
 export default function SunNightSwitch({
-  mode, onChange, nightLabel = 'Night', nightName = 'Night', nightKind = null, unmountFocusRef = null,
+  mode, onChange, nightName = 'Night', nightKind = null, unmountFocusRef = null,
 }) {
   const rootRef = useRef(null);
   // The switch can leave while it holds focus (the arrows go to Sun for a reader Night is otherwise not offered
@@ -51,16 +51,13 @@ export default function SunNightSwitch({
     onChange(next);
     event.currentTarget.parentElement?.querySelector(`[data-option="${next}"]`)?.focus();
   }
-  // "Night · Aurora": the word always drawn, the event after it.
-  const eventWords = nightLabel.startsWith('Night') ? nightLabel.slice('Night'.length) : '';
   return (
     <div
       ref={rootRef}
       className="wf-seg wf-sun-night"
       role="radiogroup"
-      aria-label="Sun or night"
+      aria-label="Day or night"
       data-testid="sun-night-switch"
-      data-night={nightKind ?? undefined}
     >
       {OPTIONS.map((option) => (
         <button
@@ -71,18 +68,14 @@ export default function SunNightSwitch({
           data-option={option}
           aria-checked={mode === option}
           aria-label={option === 'night' ? nightName : undefined}
+          title={option === 'night' && nightKind ? nightName : undefined}
           tabIndex={mode === option ? 0 : -1}
           className={`wf-seg-btn${mode === option ? ' on' : ''}`}
           onClick={() => onChange(option)}
           onKeyDown={onKeyDown}
         >
           <OptionIcon option={option} kind={nightKind} />
-          {option === 'sun' ? 'Sun' : (
-            <span className="wf-sun-night-words">
-              Night
-              {eventWords && <span className="wf-sun-night-event">{eventWords}</span>}
-            </span>
-          )}
+          {option === 'sun' ? 'Day' : 'Night'}
         </button>
       ))}
     </div>
@@ -92,7 +85,6 @@ export default function SunNightSwitch({
 SunNightSwitch.propTypes = {
   mode: PropTypes.oneOf(OPTIONS).isRequired,
   onChange: PropTypes.func.isRequired,
-  nightLabel: PropTypes.string,
   nightName: PropTypes.string,
   nightKind: PropTypes.string,
   unmountFocusRef: PropTypes.shape({ current: PropTypes.any }),
