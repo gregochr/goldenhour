@@ -28,10 +28,12 @@ replace the entry rather than adding a second one.
 - The hint held no more often against ERA5 (310 of 762).
 - These counts are forecast answers, not events: one sunrise or sunset counts at up to three leads. The 308 and 89
   "Promising" answers cover 254 and 73 distinct sunrises or sunsets.
-- "Earlier low-cloud forecasts differed more the further ahead they were": `vs_same_day` in `by-day.json`. In
+- Supporting the FAQ's "A forecast can still change as the day gets closer" (not a sentence on this page):
+  `vs_same_day` in `by-day.json`. In
   percentage points for days 0 to 6: 18.9, 21.5, 27.0, 29.1, 32.7, 35.4, 37.0 (day 0 is the 00 UTC run against the
   same-day forecast).
-- "An average gap of 42 percentage points": `reference_vs_era5` in `by-day.json`.
+- The different-day figure of 42, shown on the dashed line and explained in the caption: `reference_vs_era5` in
+  `by-day.json`.
 
 **Source.** `scripts/measurements/early-look/leads.py` over the archived Open-Meteo runs of the check in
 `early-look-check-plan.md`: 127 runs (every second day from 2026-04-02), 20 viewpoints in four northern England
