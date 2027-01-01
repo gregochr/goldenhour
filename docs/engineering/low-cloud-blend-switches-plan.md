@@ -19,7 +19,7 @@ A ladder: ticking a box ticks those above it; unticking one unticks those below 
 Under the boxes:
 - Near-term: "Starts with the next forecast run."
 - Far-term: "Starts with the next overnight run. Settled areas may keep their current rating for up to a day and a half."
-- Both tabs, for **both** halves (UK time): "Today and tomorrow: last changed 4 Jan 2027, 09:12" / "Two and three days ahead: never changed". The owner keeps the two switch-ons at least 3 days apart, so both must be in sight.
+- Both tabs, for **both** halves (UK time): "Today and tomorrow: last changed 4 Jan 2027, 09:12" / "Two and three days ahead: never changed". Both are shown so the owner can see when each half went on.
 - Once any setting has changed ratings: "First changed ratings from 4 Jan 2027, 09:12".
 
 ## 2. Storage
@@ -51,4 +51,4 @@ The hook lives in `ModelSelectionView`, so changing tab keeps its state. While a
 
 ## 6. Not included
 
-No confirmation dialog: switching the model, which changes every rating, has none. The 3-day gap is shown, not enforced. All-days plan §7a (`FULL`) would be one more near-term box.
+No confirmation dialog: switching the model, which changes every rating, has none. No gap between the two switch-ons is needed (all-days plan §10). All-days plan §7a (`FULL`) would be one more near-term box.
