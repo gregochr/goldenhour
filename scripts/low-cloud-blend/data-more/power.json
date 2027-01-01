@@ -1,0 +1,48 @@
+{
+ "candidates": {
+  "A": {
+   "all: changed": 240,
+   "all: let back in": 78,
+   "all: newly stood down": 162,
+   "rescue: changed": 130,
+   "rescue: let back in": 43,
+   "rescue: newly stood down": 87
+  },
+  "B": {
+   "all: changed": 613,
+   "all: let back in": 291,
+   "all: newly stood down": 322,
+   "rescue: changed": 323,
+   "rescue: let back in": 163,
+   "rescue: newly stood down": 160
+  },
+  "C": {
+   "all: changed": 332,
+   "all: let back in": 159,
+   "all: newly stood down": 173,
+   "rescue: changed": 157,
+   "rescue: let back in": 95,
+   "rescue: newly stood down": 62
+  },
+  "D": {
+   "all: changed": 659,
+   "all: let back in": 317,
+   "all: newly stood down": 342,
+   "rescue: changed": 354,
+   "rescue: let back in": 181,
+   "rescue: newly stood down": 173
+  },
+  "E": {
+   "all: changed": 594,
+   "all: let back in": 332,
+   "all: newly stood down": 262,
+   "rescue: changed": 326,
+   "rescue: let back in": 209,
+   "rescue: newly stood down": 117
+  }
+ },
+ "days": 43,
+ "now_stood_down": 6842,
+ "now_stood_down_rescue": 6039,
+ "units": 11825
+}

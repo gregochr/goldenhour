@@ -203,7 +203,7 @@ def spot_values(fs, group):
                     value = np.asarray(reader[0:1, cell:cell + 1, :], float).ravel()
                 else:
                     value = np.asarray(reader[cell // nx, cell % nx, :], float).ravel()
-                x = common.value_at(times, value, hour)
+                x = mc.value_at(model, times, value, hour)
                 total += 1
                 equal += int(int(r[f"{model}_{p}"]) == int(cc.round_half_up(x)))
         out[model] = f"{equal}/{total}"
@@ -233,7 +233,7 @@ def part_a_reproduced(fs, units=40):
             got = np.unique(wanted)
             times, values = series(fs, model, mc.ALL_MODELS[model], run, "cloud_cover_low", got)
             read[(model, run)] = selector.index[model][run]["key"]
-            fresh = mc.point_values(times, values, got, wanted, hour)
+            fresh = mc.point_values(model, times, values, got, wanted, hour)
             out[model][0] += sum(int(row[f"{model}_{p}"]) == x for p, x in zip(cc.POINTS, fresh))
             out[model][1] += len(cc.POINTS)
     print("part A reproduced", out, flush=True)

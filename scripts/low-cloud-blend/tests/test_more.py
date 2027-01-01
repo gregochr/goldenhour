@@ -128,19 +128,19 @@ class BucketFieldTest(unittest.TestCase):
 
 
 class ChoiceAndValueTest(unittest.TestCase):
-    def test_six_hourly_values_are_interpolated_and_rounded_half_up(self):
+    def test_linear_values_are_interpolated_and_rounded_half_up(self):
         times = [at(10, 6), at(10, 12)]
         values = np.array([[0.0, 100.0], [10.0, 13.0]], dtype="float32")
         cells = np.array([3, 8])
-        self.assertEqual([50, 12], mc.point_values(times, values, cells, [3, 8], at(10, 9)))  # 11.5 -> 12
-        self.assertIsNone(mc.point_values(times, values, cells, [3], at(10, 13)))
-        self.assertIsNone(mc.point_values(times, values, cells, [3, mc.OFF_GRID], at(10, 9)))
+        self.assertEqual([50, 12], mc.point_values("ecmwf", times, values, cells, [3, 8], at(10, 9)))  # 11.5 -> 12
+        self.assertIsNone(mc.point_values("ecmwf", times, values, cells, [3], at(10, 13)))
+        self.assertIsNone(mc.point_values("ecmwf", times, values, cells, [3, mc.OFF_GRID], at(10, 9)))
         with self.assertRaises(KeyError):
-            mc.point_values(times, values, cells, [4], at(10, 9))
+            mc.point_values("ecmwf", times, values, cells, [4], at(10, 9))
 
     def test_a_missing_value_stays_missing(self):
         values = np.array([[np.nan, 100.0]], dtype="float32")
-        self.assertIsNone(mc.point_values([at(10, 6), at(10, 12)], values, np.array([1]), [1], at(10, 9)))
+        self.assertIsNone(mc.point_values("dmi", [at(10, 6), at(10, 12)], values, np.array([1]), [1], at(10, 9)))
 
     def test_a_run_starting_after_the_hour_is_passed_over(self):
         def run(init, first):
@@ -153,6 +153,42 @@ class ChoiceAndValueTest(unittest.TestCase):
         with mock.patch.object(me, "stored", return_value=(np.array([1, 2]), None, None)):
             self.assertEqual([], me.lacking(None, {("dmi", "r"): {2}}))
             self.assertEqual([("dmi", "r", [1, 2, 5])], me.lacking(None, {("dmi", "r"): {5}}))
+
+
+class HermiteTest(unittest.TestCase):
+    TIMES = [at(10, 0) + timedelta(hours=6 * k) for k in range(5)]
+
+    def test_midway_uses_the_two_steps_each_side(self):
+        # halfway the curve is (-A + 9B + 9C - E) / 16
+        self.assertAlmostEqual((-10 + 9 * 20 + 9 * 60 - 30) / 16,
+                               mc.hermite_at(self.TIMES, [10, 20, 60, 30, 0], at(10, 9)))
+
+    def test_an_uneven_fraction_by_hand(self):
+        # A 0, B 0, C 100, E 100 at f = 1/6: a = -100, b = 150, c = 50
+        self.assertAlmostEqual(-100 / 216 + 150 / 36 + 50 / 6, mc.hermite_at(self.TIMES, [0, 0, 100, 100, 0], at(10, 7)))
+
+    def test_ends_repeat_the_nearest_step(self):
+        self.assertAlmostEqual((-20 + 9 * 20 + 9 * 60 - 30) / 16, mc.hermite_at(self.TIMES, [20, 60, 30, 0, 0], at(10, 3)))
+        self.assertAlmostEqual((-30 + 9 * 20 + 9 * 60 - 60) / 16, mc.hermite_at(self.TIMES, [0, 0, 30, 20, 60], at(10, 21)))
+
+    def test_clamped_on_steps_and_outside(self):
+        self.assertEqual(100.0, mc.hermite_at(self.TIMES, [0, 100, 100, 0, 0], at(10, 9)))
+        self.assertEqual(0.0, mc.hermite_at(self.TIMES, [100, 0, 0, 100, 0], at(10, 9)))
+        self.assertEqual(60.0, mc.hermite_at(self.TIMES, [10, 20, 60, np.nan, 0], at(10, 12)))
+        self.assertIsNone(mc.hermite_at(self.TIMES, [10, 20, 60, 30, 0], at(11, 1)))
+
+    def test_a_missing_neighbour_invents_nothing(self):
+        for k in range(4):
+            values = [10.0, 20.0, 60.0, 30.0, 0.0]
+            values[k] = np.nan
+            self.assertIsNone(mc.hermite_at(self.TIMES, values, at(10, 9)))
+
+    def test_only_the_six_hourly_ai_models_use_it(self):
+        values = [0.0, 0.0, 100.0, 100.0, 0.0]
+        for model in ("aifs", "aigfs"):
+            self.assertAlmostEqual(12.037, mc.value_at(model, self.TIMES, values, at(10, 7)), places=3)
+        for model in ("ecmwf", "ecmwf9", "dmi", "ukmo"):
+            self.assertAlmostEqual(100 / 6, mc.value_at(model, self.TIMES, values, at(10, 7)))
 
 
 class Runs:

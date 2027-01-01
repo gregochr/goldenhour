@@ -1,6 +1,6 @@
 # Would more weather models improve the low-cloud blend?
 
-**Status:** M1 (forecast collection) done on 2026-12-31 (§11); nothing scored. Plan of 2026-12-31, revised after one adversarial review (§10). **Measurement only:** no production code, no Claude spend, no "How was it?" ratings needed, and no calls on production's
+**Status:** M1 (forecast collection) done on 2026-12-31 (§11); M2 (live API check) done on 2027-01-01 (§12); the M3 scorer is written and the choice is not made yet. Nothing scored. Plan of 2026-12-31, revised after one adversarial review (§10). **Measurement only:** no production code, no Claude spend, no "How was it?" ratings needed, and no calls on production's
 Open-Meteo allowance. Follows `low-cloud-blend-at-our-places-plan.md` (Part A, passed). It changes nothing in `low-cloud-blend-fresh-days-plan.md` or `low-cloud-blend-rescue-plan.md`: their models, table,
 marks and dates stand.
 
@@ -157,3 +157,36 @@ Forecasts only; no forecast was compared with any airport report. Counts are of 
 - Part A's own values for the four current models, at 40 sampled units, are reproduced exactly by the new read path (636 of 636 values).
 
 **For M2.** The replay takes the nearest cell. Open-Meteo's source (`GaussianGrid.swift`) can instead pick a neighbour by terrain height or for the sea, and measures distance in plain degrees (copied here; it differs from great-circle nearest at 5 of 200 sampled points).
+
+## 12. M2 result (2027-01-01) and what the scorer fixes
+
+**All four new models are served**, in one reply with the current four, with low cloud for today and tomorrow and no blanks (24 cone points, 48 hours each). No candidate leaves §3.
+
+| Against the newest archived run, future hours | Result |
+|---|---|
+| On each model's own steps, `cell_selection=nearest` | DMI, ECMWF 9 km, AIFS and AIGFS: every value equal |
+| Between AIFS's six-hour steps | a cubic Hermite curve: 960 of 960 values equal. A straight line, which M1 used, matches 37%, worst 10 points |
+| Between AIGFS's steps | the same curve: 93% equal, worst 6 points (shown only) |
+| Between steps of ECMWF 0.25°, which "Now" uses | the same curve: 768 of 768 equal; a straight line 36%, worst 10 points |
+| Default cell, which the app uses | not always the nearest: different at 3 (ICON-EU), 5 (ARPEGE) and 6 (ECMWF 0.25°) of 24 points |
+
+- **Changed:** AIFS and AIGFS are refilled with that curve, from the saved downloads. AIFS moves by 2.4 points on average, 11 at most.
+- **Not changed:** "Now" keeps Part A's frozen method, a straight line between ECMWF's three-hour steps, and B and C share it. A, D and E use the hourly ECMWF, which needs no filling in. So a small part of any gain for those
+  three could come from that line (at most about 2.5 points in the blend), not from the sharper model.
+- **Not changed:** every model is read at its nearest cell. The live blend will use the default cell. `low-cloud-blend-rescue-plan.md` carries its own mark for that difference.
+- The live blend also leaves out points where `best_match` is not the Met Office's 2 km model (south of 50.0°N, east of about 1.6°E, and a corner between).
+
+**Changed calls, from forecasts alone** (11,825 units on the choosing days, before missing reports; `data-more/power.json`). This replaces §4's guess of about 500:
+
+| Candidate | Changed, blend decides | Changed, rescue form |
+|---|---|---|
+| A | 240 | 130 |
+| B | 613 | 323 |
+| C | 332 | 157 |
+| D | 659 | 354 |
+| E | 594 | 326 |
+
+To make 3% fewer wrong calls (about 73), A needs about 65% of its changed calls to be right, C about 61%, and B, D and E about 56%. A is the only one that fits the free service, and it has the steepest climb.
+
+**Readings of §4 and §6 that the scorer fixes**, written before any candidate was scored: the 3% and 98% steps compare wrong calls with the blend deciding, and rescue form only drops candidates; models shown on the side get
+their own tables; "disagreement" is the spread between the four current cones; a scored day is a date with at least one scored unit; and the proof takes only the form January allows.
