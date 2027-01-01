@@ -1,6 +1,6 @@
 # Letting sunrises and sunsets back in with the low-cloud blend
 
-**Status:** plan, 2026-12-31, revised after one adversarial review (§8). B0 passed 1 January 2027 (§5). B1 built (PR #2879, merge pending); B2 (`rescue`) built on top of it, not merged. Follows `low-cloud-blend-at-our-places-plan.md` (Parts A and B, passed) and `low-cloud-blend-fresh-days-plan.md` (January's marks).
+**Status:** plan, 2026-12-31, revised after one adversarial review (§8). B0 passed 1 January 2027 (§5). B1 merged 1 January (#2879); B2 (mode `rescue`) built. Follows `low-cloud-blend-at-our-places-plan.md` (Parts A and B, passed) and `low-cloud-blend-fresh-days-plan.md` (January's marks).
 
 **Two and three days ahead:** `low-cloud-blend-all-days-plan.md` adds a second setting on top of this build. It changes nothing here, except that its §4 sets a cut-off for the 27 January drift rerun at the first switch-on.
 
@@ -147,6 +147,10 @@ going through means the cost claim is right. If it is refused, look again from a
 - between 4% and 15% of today's and tomorrow's slots would have been rescued (9% on past days);
 - the stored blend and the archive replay of the same slots fall on the same side of 60 at least 90% of the time;
 - the thin-strip slots among them are counted and shown.
+- the drift rerun's cut-off (step D0 in `low-cloud-blend-all-days-plan.md`) is on `main`, and the switch-on date is written at the top of this plan.
+
+**Reading the tables after the switch.** A rescued row's `solar_low_cloud`, `far_solar_low_cloud`, trend and upwind columns hold the blend. Any export that treats them as today's forecast (`scripts/far-cloud-p1/`, `scripts/canvas-sampling/`,
+`scripts/low-cloud-blend/ours_extract.py`, `scripts/measurements/`) must drop rows where `blend_rescue AND solar_low_cloud <> met_solar_low_cloud`, or end before the switch-on date. `slot_atmosphere` keeps today's numbers.
 
 A few days cannot show whether the blend is right about the sky; that is January's job.
 
