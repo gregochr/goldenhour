@@ -49,6 +49,10 @@ describe('how-its-built.html#second-opinion', () => {
     expect(stoodDownRight / stoodDown).toBeLessThan(blendRight / flips);
   });
 
+  it('says the rule holds only where all four forecasts are available', () => {
+    expect(text()).toContain('where all four are available, PhotoCast only rules out a sunrise or sunset');
+  });
+
   it('makes no accuracy claim and quotes no percentage', () => {
     expect(text()).not.toMatch(/%|per ?cent|accura|reliab|proven/i);
   });

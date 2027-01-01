@@ -100,8 +100,10 @@ that file.
 **What the app does.**
 - Only the let-through half is shipped. The 17% fewer wrong calls counts both directions, so it is not used.
 - Rain or poor visibility can still rule a place out.
-- Where the four forecasts are unavailable (the far south coast and the south-east corner,
-  `low-cloud-blend-rescue-plan.md` §2, or a model missing), the single forecast decides alone.
+- Where the four forecasts are unavailable, the single forecast decides alone; the page's "where all four are
+  available" covers this. That is any point read south of 50°N, in the south-east corner or from 1.6°E
+  (`low-cloud-blend-rescue-plan.md` §2), which means many east coast sunrises (they look up to 226 km out over the
+  North Sea), not only the far south, and also a missing model.
 
 **Switched on** 1 January 2027 (v2.48.1).
 
