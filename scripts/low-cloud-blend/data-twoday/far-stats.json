@@ -1,0 +1,57 @@
+{
+ "cells": {
+  "arpege": {
+   "cells": 943,
+   "points_outside_grid": 0,
+   "points_whose_cell_changed": 1025,
+   "share_changed": 0.1109
+  },
+  "ecmwf": {
+   "cells": 367,
+   "points_outside_grid": 0,
+   "points_whose_cell_changed": 919,
+   "share_changed": 0.0995
+  },
+  "glob": {
+   "cells": 854,
+   "points_outside_grid": 0,
+   "points_whose_cell_changed": 1135,
+   "share_changed": 0.1228
+  },
+  "icon": {
+   "cells": 1366,
+   "points_outside_grid": 0,
+   "points_whose_cell_changed": 1041,
+   "share_changed": 0.1127
+  },
+  "ukmo": {
+   "cells": 4074,
+   "points_outside_grid": 0,
+   "points_whose_cell_changed": 492,
+   "share_changed": 0.0532
+  }
+ },
+ "missing": {
+  "lead 2 icon: no run": 330,
+  "lead 3 icon: no run": 440
+ },
+ "missing_by_day": {
+  "lead 2 icon 2026-10-06": 110,
+  "lead 2 icon 2026-10-07": 110,
+  "lead 2 icon 2026-10-08": 110,
+  "lead 3 icon 2026-10-06": 110,
+  "lead 3 icon 2026-10-07": 110,
+  "lead 3 icon 2026-10-08": 110,
+  "lead 3 icon 2026-10-09": 110
+ },
+ "points": 9240,
+ "rows": {
+  "lead 1": 9240,
+  "lead 2": 9240,
+  "lead 3": 9240
+ },
+ "window": {
+  "first": "2026-10-06",
+  "last": "2026-12-28"
+ }
+}
