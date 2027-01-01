@@ -14,13 +14,13 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * The local twin of Flyway's {@code V255} seed and the {@code V257} and {@code V263} removals, which local H2 runs never apply
- * ({@code ddl-auto: update}). When the {@code season} table is empty it first adds the bluebell row and links every
- * location typed {@code BLUEBELL}; then it removes what {@code V257} removes, which an old file may still hold and the
- * code can no longer read: those type rows (locations load their types eagerly, so one would fail every location read),
- * the retired score, job-run and model rows, and the old exposure column. Once any season exists it seeds nothing, so a
- * developer's own edits stay. Under the {@code local} profile only, it does nothing unless the database is H2, and it
- * never fails startup.
+ * The local twin of Flyway's {@code V255} seed and the {@code V257} and {@code V263} removals, which local H2 runs
+ * never apply ({@code ddl-auto: update}). When the {@code season} table is empty it first adds the bluebell row and
+ * links every location typed {@code BLUEBELL}; then it removes what {@code V257} removes, which an old file may still
+ * hold and the code can no longer read: those type rows (locations load their types eagerly, so one would fail every
+ * location read), the retired score, job-run and model rows, and the old exposure column. Once any season exists it
+ * seeds nothing, so a developer's own edits stay. Under the {@code local} profile only, it does nothing unless the
+ * database is H2, and it never fails startup.
  */
 @Component
 @Profile("local")
