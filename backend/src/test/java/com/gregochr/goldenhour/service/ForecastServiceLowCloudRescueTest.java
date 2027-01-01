@@ -122,7 +122,7 @@ class ForecastServiceLowCloudRescueTest {
 
         assertThat(result.triaged()).isFalse();
         assertThat(result.atmosphericData().directionalCloud().solarLowCloudPercent())
-                .isEqualTo(LowCloudBlend.viaConeTable(30));
+                .isEqualTo(LowCloudBlend.Tables.ONE_DAY.cone(30));
         ArgumentCaptor<AtmosphericData> reading = ArgumentCaptor.forClass(AtmosphericData.class);
         verify(writer, org.mockito.Mockito.times(2)).write(eq(LOCATION), eq(DATE), eq(TargetType.SUNSET),
                 reading.capture());
@@ -148,7 +148,7 @@ class ForecastServiceLowCloudRescueTest {
 
         assertThat(result.triaged()).isFalse();
         assertThat(result.atmosphericData().directionalCloud().solarLowCloudPercent())
-                .isEqualTo(LowCloudBlend.viaConeTable(30));
+                .isEqualTo(LowCloudBlend.Tables.ONE_DAY.cone(30));
     }
 
     @Test

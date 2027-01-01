@@ -5,12 +5,15 @@ import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -24,8 +27,13 @@ class OpenMeteoServiceBlendModeTest {
     private final OpenMeteoForecastResponse cell = new OpenMeteoForecastResponse();
 
     private CloudPointCache prefetch(String mode) {
+        return prefetch(mode, "off");
+    }
+
+    private CloudPointCache prefetch(String mode, String further) {
         LowCloudBlendProperties properties = new LowCloudBlendProperties();
         properties.setMode(mode);
+        properties.setFurtherMode(further);
         OpenMeteoService service = new OpenMeteoService(client, mock(JobRunService.class), properties);
         return service.prefetchCloudBatch(coords, null);
     }
@@ -61,5 +69,16 @@ class OpenMeteoServiceBlendModeTest {
         assertThat(prefetch("rescue").get(55.0, -1.5)).isSameAs(cell);
 
         verify(client, never()).fetchCloudOnlyBatch(org.mockito.ArgumentMatchers.anyList());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"off, off, false", "record, off, true", "rescue, off, true",
+        "off, record, true", "record, record, true", "rescue, record, true"})
+    @DisplayName("the four-model request goes out when either setting needs it")
+    void eitherSetting(String mode, String further, boolean blended) {
+        prefetch(mode, further);
+
+        verify(client, times(blended ? 1 : 0)).fetchBlendedCloudBatch(org.mockito.ArgumentMatchers.anyList());
+        verify(client, times(blended ? 0 : 1)).fetchCloudOnlyBatch(org.mockito.ArgumentMatchers.anyList());
     }
 }

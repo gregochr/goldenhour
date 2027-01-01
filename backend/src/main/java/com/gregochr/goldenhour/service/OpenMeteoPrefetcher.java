@@ -267,9 +267,9 @@ final class OpenMeteoPrefetcher {
         }
     }
 
-    /** Today's cloud-only request, or the four-model one when the blend is being recorded. */
+    /** Today's cloud-only request, or the four-model one when either blend setting needs it. */
     private List<OpenMeteoForecastResponse> fetchCloud(List<double[]> coords) {
-        return blendProperties.isRecording()
+        return blendProperties.isRequestingBlend()
                 ? openMeteoClient.fetchBlendedCloudBatch(coords)
                 : openMeteoClient.fetchCloudOnlyBatch(coords);
     }

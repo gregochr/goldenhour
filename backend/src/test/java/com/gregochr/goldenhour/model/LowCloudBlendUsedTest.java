@@ -31,7 +31,7 @@ class LowCloudBlendUsedTest {
     @Test
     @DisplayName("a row needs both the blend record and a directional reading")
     void entity() {
-        LowCloudBlendDetails blend = new LowCloudBlendDetails(85, 40, 22, true);
+        LowCloudBlendDetails blend = new LowCloudBlendDetails(85, 40, 22, true, null, null, null, null, null);
         DirectionalCloudDetails used = DirectionalCloudDetails.builder().solarLow(40).build();
 
         assertThat(ForecastEvaluationEntity.builder().lowCloudBlend(blend).directionalCloud(used).build()

@@ -2,16 +2,75 @@ package com.gregochr.goldenhour.model;
 
 /**
  * What the low-cloud blend said about one slot, recorded beside today's figure. The record itself is
- * never prompted or served (low-cloud-blend-rescue-plan.md §4).
+ * never prompted or served (low-cloud-blend-rescue-plan.md §4, low-cloud-blend-all-days-plan.md §3).
  *
  * @param metSolarLowCloud      today's solar-horizon cone low cloud (percent), before any swap
  * @param blendSolarLowCloud    the blended cone after its table, or {@code null} when there was no blend
  * @param blendFarSolarLowCloud the blended far point (226 km) after its table, or {@code null}
  * @param rescue                whether the slot would have been rescued, or {@code null} when there
- *                              was no blend
+ *                              was no blend or the slot is two or three days ahead, which is never
+ *                              rescued
+ * @param approach              the blend's trend hours and upwind point, {@link Approach#NONE} when
+ *                              there was no blend
  */
 public record LowCloudBlendRecord(Integer metSolarLowCloud, Integer blendSolarLowCloud,
-        Integer blendFarSolarLowCloud, Boolean rescue) {
+        Integer blendFarSolarLowCloud, Boolean rescue, Approach approach) {
+
+    /**
+     * A record with no trend hours or upwind point: the one for a slot with no blend.
+     *
+     * @param metSolarLowCloud      today's solar-horizon cone low cloud
+     * @param blendSolarLowCloud    the blended cone, or {@code null}
+     * @param blendFarSolarLowCloud the blended far point, or {@code null}
+     * @param rescue                the rescue flag, or {@code null}
+     */
+    public LowCloudBlendRecord(Integer metSolarLowCloud, Integer blendSolarLowCloud,
+            Integer blendFarSolarLowCloud, Boolean rescue) {
+        this(metSolarLowCloud, blendSolarLowCloud, blendFarSolarLowCloud, rescue, Approach.NONE);
+    }
+
+    /**
+     * The blend's low cloud on the approach to the event, after its table. The event hour itself is
+     * not here: it is the cone.
+     *
+     * @param trendThreeHoursBefore the cone three hours before the event, or {@code null}
+     * @param trendTwoHoursBefore   the cone two hours before, or {@code null}
+     * @param trendOneHourBefore    the cone one hour before, or {@code null}
+     * @param upwindNow             the upwind point now, or {@code null} when there is no blended
+     *                              upwind sample
+     * @param upwindAtEvent         the upwind point at the event hour, or {@code null} likewise
+     */
+    public record Approach(Integer trendThreeHoursBefore, Integer trendTwoHoursBefore,
+            Integer trendOneHourBefore, Integer upwindNow, Integer upwindAtEvent) {
+
+        /** No figures. */
+        public static final Approach NONE = new Approach(null, null, null, null, null);
+
+        /**
+         * The approach figures of a blend.
+         *
+         * @param blend the blended readings
+         * @return its trend hours before the event and its upwind sample
+         */
+        public static Approach of(BlendedCloud blend) {
+            UpwindCloudSample upwind = blend.upwind();
+            return new Approach(trendAt(blend.trend(), 3), trendAt(blend.trend(), 2), trendAt(blend.trend(), 1),
+                    upwind == null ? null : upwind.currentLowCloudPercent(),
+                    upwind == null ? null : upwind.eventLowCloudPercent());
+        }
+
+        private static Integer trendAt(SolarCloudTrend trend, int hoursBefore) {
+            if (trend == null) {
+                return null;
+            }
+            for (SolarCloudTrend.SolarCloudSlot slot : trend.slots()) {
+                if (slot.hoursBeforeEvent() == hoursBefore) {
+                    return slot.lowCloudPercent();
+                }
+            }
+            return null;
+        }
+    }
 
     /**
      * Whether a slot's readings are the blend's and not today's: the one definition. Derived, not

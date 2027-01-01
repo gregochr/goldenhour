@@ -268,7 +268,7 @@ class CloudVerificationRepositoryTest {
     @DisplayName("findVerifiedPairs projects the blend columns, null on a row without them")
     void findVerifiedPairs_projectsTheBlend() {
         ForecastEvaluationEntity rescuedRow = evaluation(DATE, 40, true);
-        rescuedRow.setLowCloudBlend(new LowCloudBlendDetails(85, 40, 22, true));
+        rescuedRow.setLowCloudBlend(new LowCloudBlendDetails(85, 40, 22, true, null, null, null, null, null));
         rescuedRow = evaluationRepository.save(rescuedRow);
         repository.save(verification(rescuedRow.getId(), 80, 55, 40));
         ForecastEvaluationEntity plain = evaluationRepository.save(evaluation(DATE, 30, true));

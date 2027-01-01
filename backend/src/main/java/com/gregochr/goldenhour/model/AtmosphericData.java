@@ -40,7 +40,7 @@ import java.time.LocalDateTime;
  * @param coastalMist             the coastal mist carrier (band and the readings it came from), or null when
  *                                the check did not run (switch off, inland, or a {@code mist_prone} site);
  *                                appended last, read by the coastal mist path only, never by valley mist
- * @param lowCloudBlend           what the low-cloud blend said (record mode), or null; carried to the
+ * @param lowCloudBlend           what the low-cloud blend said (when it was recorded), or null; carried to the
  *                                stored row only, never prompted, never serialised
  */
 public record AtmosphericData(

@@ -169,8 +169,8 @@ class ForecastServiceLowCloudBlendTest {
         assertThat(off.row().getLowCloudBlend()).isNull();
         LowCloudBlendDetails details = record.row().getLowCloudBlend();
         assertThat(details.getMetSolarLowCloud()).isEqualTo(85);
-        assertThat(details.getBlendSolarLowCloud()).isEqualTo(LowCloudBlend.viaConeTable(30));
-        assertThat(details.getBlendFarSolarLowCloud()).isEqualTo(LowCloudBlend.viaFarTable(30));
+        assertThat(details.getBlendSolarLowCloud()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.cone(30));
+        assertThat(details.getBlendFarSolarLowCloud()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(30));
         assertThat(details.getRescue()).isTrue();
         assertThat(record.row().getDirectionalCloud().getSolarLow()).isEqualTo(85);
     }

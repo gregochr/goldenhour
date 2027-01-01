@@ -219,7 +219,7 @@ public class ForecastEvaluationEntity {
     @Embedded
     private DirectionalCloudDetails directionalCloud;
 
-    /** What the low-cloud blend said (V258), or {@code null} when it was not recorded. Never served. */
+    /** What the low-cloud blend said (V258, V260), or {@code null} when it was not recorded. Never served. */
     @Embedded
     private LowCloudBlendDetails lowCloudBlend;
 
