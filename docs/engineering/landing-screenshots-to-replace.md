@@ -12,7 +12,7 @@ each now dark and light) are local sample captures. They replace the production 
 below until the release allows production captures again.
 
 - [x] Final sample set taken with the chip fixes in, on the real basemap (`landing/README.md`, "Light pictures")
-- [ ] Captions and alt texts: say "Example forecast.", and name the window each picture now opens
+- [x] Captions and alt texts: say "Example forecast.", and name the window each picture now opens
 - [ ] After release, retake from production, dark and light
 
 ## Production captures of 2026-12-31 (app v2.47.7)
