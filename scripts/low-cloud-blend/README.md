@@ -138,7 +138,9 @@ Readings of the plan that the code fixes:
 
 - A model is present in a unit only with all four points; otherwise its cells and run are blank.
 - DMI: nearest cell in projected metres. ECMWF 9 km: Open-Meteo's own nearest point on the O1280 grid (distance in plain degrees).
-- Run availability, interpolation in time (six-hourly for AIFS and AIGFS) and rounding are Part A's.
+- Run availability and rounding are Part A's. Between steps AIFS and AIGFS (six-hourly) follow Open-Meteo's
+  cubic Hermite (Catmull-Rom) curve held within 0 to 100, checked against its API on 2027-01-01 (AIFS exact, AIGFS
+  93%); every other model, including the three-hourly ECMWF 0.25 degrees of "Now", is linear.
 - ECMWF 9 km files (about 600 MB) are read by range through a 32 KB block cache, never downloaded whole; the others are downloaded whole.
 - ECMWF 9 km stores `pressure_msl` in pascals (only the proofs read it).
 - Irish airports are scored apart and take no part in choosing (plan §6).

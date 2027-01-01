@@ -26,6 +26,9 @@ DECIDING = ["dmi", "aifs", "ecmwf9"]
 CURRENT_MODELS = {m: common.MODELS[m] for m in cc.MODELS}
 ALL_MODELS = {**CURRENT_MODELS, **NEW_MODELS}
 OFF_GRID = -1
+# Open-Meteo fills between these models' six-hour steps with a cubic curve (checked against its API, 2027-01-01).
+# The hourly models, and ECMWF 0.25 degrees as the frozen "Now" defines it, stay linear.
+HERMITE_MODELS = ("aifs", "aigfs")
 
 # ---------------------------------------------------------------- DMI: Lambert conformal conic on a sphere
 
@@ -170,7 +173,36 @@ def segments(indexes, gap: int):
 # ---------------------------------------------------------------- values
 
 
-def point_values(times, stored, cells, wanted, hour):
+def hermite_at(times, values, hour):
+    """Value at ``hour`` on a Catmull-Rom curve through the stored steps, held within 0 to 100.
+
+    With B the last step at or before ``hour`` and C the next, A is the step before B (B if none) and E the
+    step after C (C if none). On a step the value is B. Any value used that is missing (NaN) makes it None.
+    """
+    if not times or hour < times[0] or hour > times[-1]:
+        return None
+    k = max(i for i, t in enumerate(times) if t <= hour)
+    b = float(values[k])
+    if times[k] == hour:
+        return None if math.isnan(b) else b
+    a = float(values[k - 1]) if k else b
+    c = float(values[k + 1])
+    e = float(values[k + 2]) if k + 2 < len(times) else c
+    if any(math.isnan(x) for x in (a, b, c, e)):
+        return None
+    f = (hour - times[k]) / (times[k + 1] - times[k])
+    cubic = -a / 2 + 1.5 * b - 1.5 * c + e / 2
+    square = a - 2.5 * b + 2 * c - e / 2
+    slope = -a / 2 + c / 2
+    return min(100.0, max(0.0, ((cubic * f + square) * f + slope) * f + b))
+
+
+def value_at(model, times, values, hour):
+    """One model's value at ``hour``, filled between steps as that model is."""
+    return (hermite_at if model in HERMITE_MODELS else common.value_at)(times, values, hour)
+
+
+def point_values(model, times, stored, cells, wanted, hour):
     """Whole percents at the wanted cells and hour, or None where any is missing (off grid or NaN).
 
     ``stored`` is [cell, time] for the sorted ``cells``.
@@ -182,7 +214,7 @@ def point_values(times, stored, cells, wanted, hour):
         k = int(np.searchsorted(cells, cell))
         if k >= len(cells) or cells[k] != cell:
             raise KeyError(f"cell {cell} not fetched")
-        out.append(common.value_at(times, stored[k], hour))
+        out.append(value_at(model, times, stored[k], hour))
     if any(x is None or np.isnan(x) for x in out):
         return None
     return [int(x) for x in cc.round_half_up(out)]

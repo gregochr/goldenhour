@@ -403,7 +403,7 @@ def assemble(group, views, cells, models, selector):
                 if have is None:
                     raise SystemExit(f"run not fetched: {model} {run['run']} (run fetch again)")
                 init, reason = run["init"], "value_missing"
-                values = mc.point_values(have[2], have[1], have[0], wanted, hour)
+                values = mc.point_values(model, have[2], have[1], have[0], wanted, hour)
                 if model == "ukmo":
                     source = "om"
             if model == "ukmo" and look == "afternoon":
@@ -416,7 +416,7 @@ def assemble(group, views, cells, models, selector):
                         raise SystemExit(f"bucket file not fetched: {extract.stamp(hourly)} {extract.stamp(hour)}")
                     with np.load(path) as z:
                         init, source, reason = hourly, "bucket", "value_missing"
-                        values = mc.point_values([hour], z["values"][:, None], z["cells"], wanted, hour)
+                        values = mc.point_values(model, [hour], z["values"][:, None], z["cells"], wanted, hour)
             if mc.OFF_GRID in wanted:
                 reason = "off_grid"
             counts[model][f"{look} needed"] += 1
