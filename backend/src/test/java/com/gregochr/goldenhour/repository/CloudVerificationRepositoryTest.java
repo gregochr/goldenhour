@@ -268,7 +268,8 @@ class CloudVerificationRepositoryTest {
     @DisplayName("findVerifiedPairs projects the blend columns, null on a row without them")
     void findVerifiedPairs_projectsTheBlend() {
         ForecastEvaluationEntity rescuedRow = evaluation(DATE, 40, true);
-        rescuedRow.setLowCloudBlend(new LowCloudBlendDetails(85, 40, 22, true, null, null, null, null, null));
+        rescuedRow.setLowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(85).blendSolarLowCloud(40)
+                .blendFarSolarLowCloud(22).rescue(true).build());
         rescuedRow = evaluationRepository.save(rescuedRow);
         repository.save(verification(rescuedRow.getId(), 80, 55, 40));
         ForecastEvaluationEntity plain = evaluationRepository.save(evaluation(DATE, 30, true));
@@ -280,6 +281,19 @@ class CloudVerificationRepositoryTest {
                         CloudVerificationPair::blendRescue, CloudVerificationPair::metSolarLowCloud,
                         CloudVerificationPair::usedBlend)
                 .containsExactlyInAnyOrder(tuple(40, true, 85, true), tuple(30, null, null, false));
+    }
+
+    @Test
+    @DisplayName("findVerifiedPairs projects the used flag, which answers for an equal figure and no rescue")
+    void findVerifiedPairs_projectsTheUsedFlag() {
+        ForecastEvaluationEntity swapped = evaluation(DATE, 40, true);
+        swapped.setLowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(40).used(true).build());
+        swapped = evaluationRepository.save(swapped);
+        repository.save(verification(swapped.getId(), 80, 55, 40));
+
+        assertThat(repository.findVerifiedPairs(DATE, DATE))
+                .extracting(CloudVerificationPair::blendUsed, CloudVerificationPair::usedBlend)
+                .containsExactly(tuple(true, true));
     }
 
     /** Same shape as the default evaluation, but at the given location. */

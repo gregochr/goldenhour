@@ -12,9 +12,13 @@ package com.gregochr.goldenhour.model;
  *                              rescued
  * @param approach              the blend's trend hours and upwind point, {@link Approach#NONE} when
  *                              there was no blend
+ * @param metFarSolarLowCloud   today's far point (226 km) low cloud, before any swap, or {@code null}
+ * @param used                  whether the slot's sun-side readings were replaced by the blend's;
+ *                              {@code null} only on a record that does not say (older rows)
  */
 public record LowCloudBlendRecord(Integer metSolarLowCloud, Integer blendSolarLowCloud,
-        Integer blendFarSolarLowCloud, Boolean rescue, Approach approach) {
+        Integer blendFarSolarLowCloud, Boolean rescue, Approach approach, Integer metFarSolarLowCloud,
+        Boolean used) {
 
     /**
      * A record with no trend hours or upwind point: the one for a slot with no blend.
@@ -27,6 +31,30 @@ public record LowCloudBlendRecord(Integer metSolarLowCloud, Integer blendSolarLo
     public LowCloudBlendRecord(Integer metSolarLowCloud, Integer blendSolarLowCloud,
             Integer blendFarSolarLowCloud, Boolean rescue) {
         this(metSolarLowCloud, blendSolarLowCloud, blendFarSolarLowCloud, rescue, Approach.NONE);
+    }
+
+    /**
+     * A record that says nothing about today's far point or whether the blend was used.
+     *
+     * @param metSolarLowCloud      today's solar-horizon cone low cloud
+     * @param blendSolarLowCloud    the blended cone, or {@code null}
+     * @param blendFarSolarLowCloud the blended far point, or {@code null}
+     * @param rescue                the rescue flag, or {@code null}
+     * @param approach              the blend's trend hours and upwind point
+     */
+    public LowCloudBlendRecord(Integer metSolarLowCloud, Integer blendSolarLowCloud,
+            Integer blendFarSolarLowCloud, Boolean rescue, Approach approach) {
+        this(metSolarLowCloud, blendSolarLowCloud, blendFarSolarLowCloud, rescue, approach, null, null);
+    }
+
+    /**
+     * This record, marked as having replaced the slot's readings.
+     *
+     * @return a copy with {@code used} true
+     */
+    public LowCloudBlendRecord markedUsed() {
+        return new LowCloudBlendRecord(metSolarLowCloud, blendSolarLowCloud, blendFarSolarLowCloud, rescue,
+                approach, metFarSolarLowCloud, true);
     }
 
     /**
@@ -73,17 +101,23 @@ public record LowCloudBlendRecord(Integer metSolarLowCloud, Integer blendSolarLo
     }
 
     /**
-     * Whether a slot's readings are the blend's and not today's: the one definition. Derived, not
-     * stored: the slot would be rescued, and the solar-horizon figure it used differs from today's
-     * (which is always over 60 for a rescue, and the blend's 60 or less). In {@code record} mode the
-     * two are equal, so {@code rescue} there means "would have".
+     * Whether a slot's readings are the blend's and not today's: the one definition. The recorded flag
+     * answers wherever there is one. A row written before the flag (V261) is derived as it was: the slot
+     * would be rescued, and the solar-horizon figure it used differs from today's (which is always over
+     * 60 for a rescue, and the blend's 60 or less; in {@code record} mode the two are equal, so
+     * {@code rescue} there means "would have").
      *
+     * @param used              the recorded flag, or {@code null}
      * @param rescue            the recorded rescue flag
      * @param usedSolarLowCloud the solar-horizon low cloud triage and the prompt read
      * @param metSolarLowCloud  today's figure
      * @return true when the blend's figures were used
      */
-    public static boolean usedBlend(Boolean rescue, Integer usedSolarLowCloud, Integer metSolarLowCloud) {
+    public static boolean usedBlend(Boolean used, Boolean rescue, Integer usedSolarLowCloud,
+            Integer metSolarLowCloud) {
+        if (used != null) {
+            return used;
+        }
         return Boolean.TRUE.equals(rescue) && usedSolarLowCloud != null && metSolarLowCloud != null
                 && !usedSolarLowCloud.equals(metSolarLowCloud);
     }

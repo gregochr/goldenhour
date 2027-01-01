@@ -412,7 +412,8 @@ class ForecastHistoryBuilderTest {
     /** A row the blend rescued: today's figure was 85, the row holds the blend's {@code solarLow}. */
     private static ForecastEvaluationEntity rescued(double hours, int stars, int solarLow) {
         ForecastEvaluationEntity row = row(hours, stars, null, solarLow);
-        row.setLowCloudBlend(new LowCloudBlendDetails(85, solarLow, 20, true, null, null, null, null, null));
+        row.setLowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(85).blendSolarLowCloud(solarLow)
+                .blendFarSolarLowCloud(20).rescue(true).build());
         return row;
     }
 
@@ -456,11 +457,44 @@ class ForecastHistoryBuilderTest {
                 first < second ? ForecastHistoryBuilder.MORE_LOW_CLOUD : ForecastHistoryBuilder.LESS_LOW_CLOUD);
     }
 
+    /** A further-ahead row the blend replaced: no rescue flag, and the figure may equal today's. */
+    private static ForecastEvaluationEntity swapped(double hours, int stars, int solarLow, int met) {
+        ForecastEvaluationEntity row = row(hours, stars, null, solarLow);
+        row.setLowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(met).blendSolarLowCloud(solarLow)
+                .used(true).build());
+        return row;
+    }
+
+    @ParameterizedTest
+    @CsvSource({"40, 85", "40, 40"})
+    @DisplayName("further ahead, a used row and today's row give no cloud reason, even with an equal cone")
+    void noCloudReasonForASwappedRow(int solarLow, int met) {
+        ForecastEvaluationEntity refused = row(30, 2, null, 85);
+        ForecastEvaluationEntity after = swapped(5, 4, solarLow, met);
+        ForecastEvaluationEntity earlier = swapped(30, 4, solarLow, met);
+        ForecastEvaluationEntity later = row(5, 2, null, 85);
+
+        assertThat(build(shows(after), refused, after).reason()).isNull();
+        assertThat(build(shows(later), earlier, later).reason()).isNull();
+    }
+
+    @Test
+    @DisplayName("a further-ahead row the blend did not replace compares as today's")
+    void notUsedRowsCompareAsBefore() {
+        ForecastEvaluationEntity before = row(30, 2, null, 85);
+        ForecastEvaluationEntity after = row(5, 4, null, 40);
+        after.setLowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(40).blendSolarLowCloud(30)
+                .used(false).build());
+
+        assertThat(build(shows(after), before, after).reason())
+                .isEqualTo(ForecastHistoryBuilder.LESS_LOW_CLOUD);
+    }
+
     @Test
     @DisplayName("a row that only would have been rescued (record mode) compares as today's")
     void recordModeRowsCompareAsBefore() {
         ForecastEvaluationEntity before = row(30, 2, null, 85);
-        before.setLowCloudBlend(new LowCloudBlendDetails(85, 40, 20, true, null, null, null, null, null));
+        before.setLowCloudBlend(new LowCloudBlendDetails(85, 40, 20, true, null, null, null, null, null, null, null));
         ForecastEvaluationEntity after = row(5, 4, null, 40);
 
         assertThat(build(shows(after), before, after).reason())

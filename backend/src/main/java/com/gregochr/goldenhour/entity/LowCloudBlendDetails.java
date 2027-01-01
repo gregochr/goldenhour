@@ -9,9 +9,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * The low-cloud blend columns of a forecast evaluation (V258 and V260,
+ * The low-cloud blend columns of a forecast evaluation (V258, V260 and V261,
  * low-cloud-blend-rescue-plan.md §4, low-cloud-blend-all-days-plan.md §3):
- * never prompted and never served. Read back only to tell a rescued row from one on today's figures
+ * never prompted and never served. Read back only to tell a blend row from one on today's figures
  * ({@link LowCloudBlendRecord#usedBlend}). All columns are null when the blend was not recorded, in which case
  * Hibernate materialises the embeddable as {@code null}.
  */
@@ -58,6 +58,14 @@ public class LowCloudBlendDetails {
     @Column(name = "blend_upwind_event_low_cloud")
     private Integer blendUpwindAtEvent;
 
+    /** Today's far-point (226 km) low cloud, before any swap (V261). */
+    @Column(name = "met_far_solar_low_cloud")
+    private Integer metFarSolarLowCloud;
+
+    /** Whether the row's sun-side readings are the blend's (V261); null on older rows. */
+    @Column(name = "blend_used")
+    private Boolean used;
+
     /**
      * Maps the in-memory record to its columns.
      *
@@ -72,6 +80,6 @@ public class LowCloudBlendDetails {
         return new LowCloudBlendDetails(record.metSolarLowCloud(), record.blendSolarLowCloud(),
                 record.blendFarSolarLowCloud(), record.rescue(), approach.trendThreeHoursBefore(),
                 approach.trendTwoHoursBefore(), approach.trendOneHourBefore(), approach.upwindNow(),
-                approach.upwindAtEvent());
+                approach.upwindAtEvent(), record.metFarSolarLowCloud(), record.used());
     }
 }

@@ -136,6 +136,13 @@ public class ForecastRunDispositionEntity {
     @Column(name = "blend_rescue")
     private Boolean blendRescue;
 
+    /**
+     * Whether the candidate's sun-side low cloud was the blend's (V261), or {@code null} when the blend
+     * was not recorded. Never served.
+     */
+    @Column(name = "blend_used")
+    private Boolean blendUsed;
+
     /** Set by the DB default at insert time. */
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;

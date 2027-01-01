@@ -135,6 +135,7 @@ class ForecastDispositionServiceTest {
         ForecastRunDispositionEntity e = captor.getValue().get(0);
         assertThat(e.getBlendSolarLowCloud()).isEqualTo(41);
         assertThat(e.getBlendRescue()).isTrue();
+        assertThat(e.getBlendUsed()).isNull();
         assertThat(e.getSolarLowCloud()).isEqualTo(85);
         assertThat(e.getMetSolarLowCloud()).isEqualTo(85);
     }
@@ -154,6 +155,22 @@ class ForecastDispositionServiceTest {
         ForecastRunDispositionEntity e = captor.getValue().get(0);
         assertThat(e.getSolarLowCloud()).isEqualTo(41);
         assertThat(e.getMetSolarLowCloud()).isEqualTo(85);
+    }
+
+    @Test
+    @DisplayName("persist: maps whether the blend was used, with no rescue flag two days ahead")
+    void persist_mapsTheUsedFlag() {
+        CandidateDisposition d = new CandidateDisposition(
+                42L, "Hotbank Crags", TODAY.plusDays(2), TargetType.SUNSET, 2,
+                DispositionCategory.EVALUATED, null, 41, 22, 12,
+                new LowCloudBlendRecord(85, 41, 22, null).markedUsed());
+
+        service.persist(7L, List.of(d));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ForecastRunDispositionEntity>> captor = ArgumentCaptor.forClass(List.class);
+        verify(repository).saveAll(captor.capture());
+        assertThat(captor.getValue().get(0).getBlendUsed()).isTrue();
     }
 
     @Test

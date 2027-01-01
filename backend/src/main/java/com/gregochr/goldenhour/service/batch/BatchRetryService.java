@@ -67,9 +67,11 @@ import java.util.Objects;
  * once (no retry loops), bounding the per-cycle cost to
  * {@code <= cap requests x 1 retry}.
  *
- * <p><b>A retry never undoes a rescue.</b> A sky slot whose first request used the low-cloud blend is
- * reconstructed from the four-model prefetch ({@link RescueRetryPrefetch}); when the blend cannot be
- * read for it now, it is left failed, with no stand-down row and no disposition.
+ * <p><b>A retry never stands a slot down for lack of the blend.</b> A sky slot whose first request used
+ * the low-cloud blend is reconstructed from the four-model prefetch ({@link RescueRetryPrefetch}). When
+ * the blend cannot be read for it now, a slot for today or tomorrow is left failed; a slot still two or
+ * more days ahead is retried on today's number unless that number would stand it down on low cloud.
+ * A slot left failed has no stand-down row and no disposition.
  *
  * <p><b>The retry-triage disposition write is not best-effort.</b> A retried sky slot that triages
  * away records a {@code SKIPPED_TRIAGED} disposition so the location auto-disable sees the place
@@ -111,7 +113,7 @@ public class BatchRetryService {
      * @param evaluationService       submits the reconstructed requests as one retry batch
      * @param dispositionService      records a {@code SKIPPED_TRIAGED} disposition for a retried
      *                                slot whose fresh weather stands it down
-     * @param rescuePrefetch          prefetches for the slots the low-cloud blend rescued
+     * @param rescuePrefetch          prefetches for the slots that used the low-cloud blend
      * @param failureCap              per-cycle retry cap
      * @param clock                   supplies "today" for the retried request's model-tier
      *                                horizon, resolved in {@code Europe/London} by {@link ForecastHorizon}

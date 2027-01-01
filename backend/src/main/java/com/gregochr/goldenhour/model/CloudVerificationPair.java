@@ -60,6 +60,8 @@ import java.time.LocalDateTime;
  * @param blendRescue           whether the low-cloud blend would have rescued the slot, or {@code null}
  * @param metSolarLowCloud      today's solar-horizon low cloud where the blend was recorded, or
  *                              {@code null}
+ * @param blendUsed             whether the row's sun-side low cloud was the blend's, or {@code null}
+ *                              on a row that does not say
  */
 public record CloudVerificationPair(
         String locationName,
@@ -86,7 +88,8 @@ public record CloudVerificationPair(
         Integer visibilityMetres,
         LocalDateTime forecastRunAt,
         Boolean blendRescue,
-        Integer metSolarLowCloud) {
+        Integer metSolarLowCloud,
+        Boolean blendUsed) {
 
     /**
      * Creates a pair for a row with no low-cloud blend recorded.
@@ -127,17 +130,17 @@ public record CloudVerificationPair(
                 observedGapLow, forecastCanvasMid, forecastCanvasHigh, observedCanvasMid,
                 observedCanvasHigh, solarTrendBuilding, upwindCurrentLowCloud, upwindDistanceKm,
                 windDirection, azimuthDeg, forecastFarLow, observedGapLowMin, observedGapLowMax,
-                observedFarLow, precipitationMm, visibilityMetres, forecastRunAt, null, null);
+                observedFarLow, precipitationMm, visibilityMetres, forecastRunAt, null, null, null);
     }
 
     /**
      * Whether this row's forecast figures are the blend's and not today's
      * ({@link LowCloudBlendRecord#usedBlend}).
      *
-     * @return true for a rescued row
+     * @return true for a row whose figures are the blend's
      */
     public boolean usedBlend() {
-        return LowCloudBlendRecord.usedBlend(blendRescue, forecastGapLow, metSolarLowCloud);
+        return LowCloudBlendRecord.usedBlend(blendUsed, blendRescue, forecastGapLow, metSolarLowCloud);
     }
 
     /**

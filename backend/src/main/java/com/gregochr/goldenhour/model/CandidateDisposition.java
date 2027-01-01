@@ -139,6 +139,15 @@ public record CandidateDisposition(
     }
 
     /**
+     * Whether the blend's figures were used for this candidate.
+     *
+     * @return the flag, or {@code null} when the blend was not recorded
+     */
+    public Boolean blendUsed() {
+        return blend == null ? null : blend.used();
+    }
+
+    /**
      * Whether the blend would have rescued this candidate.
      *
      * @return the flag, or {@code null} when the blend was not recorded, there was none, or the slot is two

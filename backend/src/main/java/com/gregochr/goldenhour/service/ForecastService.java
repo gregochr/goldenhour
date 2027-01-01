@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.config.AppBuild;
+import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.BatchState;
 import com.gregochr.goldenhour.entity.CloudApproachDetails;
@@ -98,8 +99,8 @@ public class ForecastService {
      *                                {@code Europe/London} by {@link ForecastHorizon}
      * @param appBuild                the running build, stamped on every row that gets a rating or a
      *                                triage reason (V182)
-     * @param lowCloudBlendStep       records what the low-cloud blend said about a slot and, in
-     *                                {@code rescue} mode, uses it for a rescued one
+     * @param lowCloudBlendStep       records what the low-cloud blend said about a slot and, where its
+     *                                day's setting says so, uses it
      */
     public ForecastService(SolarService solarService, OpenMeteoService openMeteoService,
             ForecastDataAugmentor augmentor,
@@ -203,37 +204,50 @@ public class ForecastService {
 
     /**
      * As {@link #fetchWeatherAndTriage}, for a retried slot whose first request used the low-cloud
-     * blend (low-cloud-blend-rescue-plan.md §4). When the blend cannot be read for it now, or a rescue
-     * could not be applied, nothing is triaged and no row is saved: a rescued slot is never stood down
-     * for lack of data. The slot's readings are still recorded. When the blend is there and now says
-     * no, triage answers as usual.
+     * blend (low-cloud-blend-rescue-plan.md §4, low-cloud-blend-all-days-plan.md §3). It is retried
+     * only where that cannot stand it down for lack of the blend; otherwise nothing is triaged and no
+     * row is saved, though the slot's readings are still recorded.
+     *
+     * <p>Today or tomorrow: the blend must be there, with any rescue it calls for applied. Two or three
+     * days ahead: a slot with no blend now is triaged on today's number, unless that number would stand
+     * it down on low cloud. Where the blend answers, triage answers as usual.
      *
      * @param location   the location entity
      * @param date       the target date
      * @param targetType SUNRISE or SUNSET
      * @param tideTypes  tide preferences for the location
      * @param model      evaluation model to use
-     * @param prefetched the retry's prefetched inputs, with the four-model cloud cache
-     * @return the pre-evaluation result, or empty when the blend was not there to answer
+     * @param prefetched the retry's prefetched inputs, with the four-model cloud cache, or
+     *                   {@link PrefetchedInputs#NONE} to read on demand, with no blend
+     * @return the pre-evaluation result, or empty when the slot must be left as it was
      */
     public Optional<ForecastPreEvalResult> fetchWeatherAndTriageRescued(LocationEntity location,
             LocalDate date, TargetType targetType, Set<TideType> tideTypes,
             EvaluationModel model, PrefetchedInputs prefetched) {
         PreEvalSlot slot = openSlot(location, date, targetType, tideTypes, model, null);
         Assembled assembled = assemble(slot, prefetched);
-        if (!blendAnswered(assembled.data())) {
+        if (!retryAnswered(assembled.data(), slot.daysAhead())) {
             return Optional.empty();
         }
         return Optional.of(triage(slot, assembled.azimuth(), assembled.data(), assembled.response()));
     }
 
-    /** Whether there is a blend for the slot, and any rescue it calls for has been applied. */
-    private static boolean blendAnswered(AtmosphericData data) {
+    /** Whether a retried slot that used the blend may be triaged on what has now been read. */
+    private boolean retryAnswered(AtmosphericData data, int daysAhead) {
+        if (LowCloudBlendProperties.isFurtherAhead(daysAhead)) {
+            return usedBlend(data) || !weatherTriageEvaluator.refusesLowCloud(data, daysAhead);
+        }
         LowCloudBlendRecord blend = data.lowCloudBlend();
         if (blend == null || blend.blendSolarLowCloud() == null) {
             return false;
         }
-        return !Boolean.TRUE.equals(blend.rescue()) || LowCloudBlendRecord.usedBlend(blend.rescue(),
+        return !Boolean.TRUE.equals(blend.rescue()) || usedBlend(data);
+    }
+
+    /** {@link LowCloudBlendRecord#usedBlend} for data that has been through the blend step. */
+    private static boolean usedBlend(AtmosphericData data) {
+        LowCloudBlendRecord blend = data.lowCloudBlend();
+        return blend != null && LowCloudBlendRecord.usedBlend(blend.used(), blend.rescue(),
                 data.directionalCloud().solarLowCloudPercent(), blend.metSolarLowCloud());
     }
 
