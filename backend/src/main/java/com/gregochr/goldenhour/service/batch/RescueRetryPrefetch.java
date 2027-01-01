@@ -1,13 +1,16 @@
 package com.gregochr.goldenhour.service.batch;
 
 import com.gregochr.goldenhour.config.LowCloudBlendProperties;
+import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.CloudPointCache;
+import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
+import com.gregochr.goldenhour.service.ForecastService;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.OpenMeteoService;
 import com.gregochr.goldenhour.service.PrefetchedInputs;
@@ -85,6 +88,27 @@ public class RescueRetryPrefetch {
         /** Copies the ids. */
         public Prepared {
             rescued = Set.copyOf(rescued);
+        }
+
+        /**
+         * Reconstructs a rescued slot from the prefetch.
+         *
+         * @param forecastService assembles and triages the slot
+         * @param location        the slot's location
+         * @param failure         the failed request
+         * @param model           the model the retry uses
+         * @return the result, or {@code null} to leave the slot failed because the blend could not answer
+         */
+        ForecastPreEvalResult preEval(ForecastService forecastService, LocationEntity location,
+                RetrySelection.RetryFailure failure, EvaluationModel model) {
+            ForecastPreEvalResult pre = inputs == null ? null : forecastService.fetchWeatherAndTriageRescued(
+                    location, failure.date(), failure.targetType(), location.getTideType(), model, inputs)
+                    .orElse(null);
+            if (pre == null) {
+                LOG.warn("RETRY_FAILED: {} used the low-cloud blend and there is none for it now "
+                        + "— stays failed, not stood down", failure.customId());
+            }
+            return pre;
         }
     }
 

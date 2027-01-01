@@ -14,7 +14,6 @@ import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.ForecastService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
-import com.gregochr.goldenhour.service.PrefetchedInputs;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import com.gregochr.goldenhour.service.evaluation.CustomIdFactory;
 import com.gregochr.goldenhour.service.evaluation.EvaluationHandle;
@@ -318,7 +317,7 @@ public class BatchRetryService {
             }
             EvaluationModel model = modelFor(failure.date());
             ForecastPreEvalResult pre = prepared.rescued().contains(failure.customId())
-                    ? rescuedPreEval(location, failure, model, prepared.inputs())
+                    ? prepared.preEval(forecastService, location, failure, model)
                     : forecastService.fetchWeatherAndTriage(location, failure.date(),
                             failure.targetType(), location.getTideType(), model, null);
             if (pre == null) {
@@ -356,22 +355,6 @@ public class BatchRetryService {
                     failure.customId(), e.getMessage());
             return null;
         }
-    }
-
-    /**
-     * Reconstructs a rescued slot from the prefetch, or {@code null} to leave it failed because the
-     * blend could not answer for it.
-     */
-    private ForecastPreEvalResult rescuedPreEval(LocationEntity location,
-            RetrySelection.RetryFailure failure, EvaluationModel model, PrefetchedInputs inputs) {
-        ForecastPreEvalResult pre = inputs == null ? null : forecastService.fetchWeatherAndTriageRescued(
-                location, failure.date(), failure.targetType(), location.getTideType(), model, inputs)
-                .orElse(null);
-        if (pre == null) {
-            LOG.warn("RETRY_FAILED: {} used the low-cloud blend and there is none for it now "
-                    + "— stays failed, not stood down", failure.customId());
-        }
-        return pre;
     }
 
     /**

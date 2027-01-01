@@ -11,7 +11,8 @@ import lombok.NoArgsConstructor;
 /**
  * The low-cloud blend columns of a forecast evaluation (V258, low-cloud-blend-rescue-plan.md §4):
  * never prompted and never served. Read back only to tell a rescued row from one on today's figures
- * ({@link LowCloudBlendRecord#usedBlend}). All columns are null when the blend was not recorded, in which case Hibernate materialises the embeddable as {@code null}.
+ * ({@link LowCloudBlendRecord#usedBlend}). All columns are null when the blend was not recorded, in which case
+ * Hibernate materialises the embeddable as {@code null}.
  */
 @Embeddable
 @Getter
