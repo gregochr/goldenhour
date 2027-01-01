@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.config.AppBuild;
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
@@ -34,6 +33,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Set;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.fixed;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.AZIMUTH;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.LAT;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.LON;
@@ -109,8 +109,6 @@ class ForecastServiceLowCloudBlendTest {
 
     /** Runs fetch and triage, then stores the row a submitted or stood-down slot stores. */
     private static Run run(String mode, int met) {
-        LowCloudBlendProperties properties = new LowCloudBlendProperties();
-        properties.setMode(mode);
         SolarService solar = mock(SolarService.class);
         when(solar.sunsetUtc(LAT, LON, DATE)).thenReturn(SUNSET);
         when(solar.sunsetAzimuthDeg(LAT, LON, DATE)).thenReturn(AZIMUTH);
@@ -128,7 +126,7 @@ class ForecastServiceLowCloudBlendTest {
                     saved.setId(1L);
                     return saved;
                 });
-        LowCloudBlendStep recorder = spy(new LowCloudBlendStep(properties, new WeatherTriageEvaluator()));
+        LowCloudBlendStep recorder = spy(new LowCloudBlendStep(fixed(mode, "off"), new WeatherTriageEvaluator()));
         ForecastService service = new ForecastService(solar, openMeteo, augmentor, repository,
                 mock(ApplicationEventPublisher.class), new WeatherTriageEvaluator(),
                 mock(SlotAtmosphereWriter.class),

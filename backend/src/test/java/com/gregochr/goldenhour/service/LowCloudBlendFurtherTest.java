@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.config.AppBuild;
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
@@ -43,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.fixed;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.AZIMUTH;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.LAT;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.LON;
@@ -141,10 +141,7 @@ class LowCloudBlendFurtherTest {
     }
 
     static LowCloudBlendStep step(String mode, String further) {
-        LowCloudBlendProperties properties = new LowCloudBlendProperties();
-        properties.setMode(mode);
-        properties.setFurtherMode(further);
-        return new LowCloudBlendStep(properties, new WeatherTriageEvaluator());
+        return new LowCloudBlendStep(fixed(mode, further), new WeatherTriageEvaluator());
     }
 
     static AtmosphericData apply(LowCloudBlendStep step, AtmosphericData data, LocationEntity location,

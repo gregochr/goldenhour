@@ -1,7 +1,6 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.config.AppBuild;
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.BatchState;
 import com.gregochr.goldenhour.entity.CloudApproachDetails;
@@ -26,6 +25,7 @@ import com.gregochr.goldenhour.model.ForecastRequest;
 import com.gregochr.goldenhour.model.LocationTaskEvent;
 import com.gregochr.goldenhour.model.LocationTaskState;
 import com.gregochr.goldenhour.model.LowCloudBlendRecord;
+import com.gregochr.goldenhour.model.LowCloudBlendSettings;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.model.TriageReason;
@@ -228,7 +228,7 @@ public class ForecastService {
             EvaluationModel model, PrefetchedInputs prefetched) {
         PreEvalSlot slot = openSlot(location, date, targetType, tideTypes, model, null);
         Assembled assembled = assemble(slot, prefetched);
-        if (LowCloudBlendProperties.isFurtherAhead(slot.daysAhead()) && assembled.data().directionalCloud() == null) {
+        if (LowCloudBlendSettings.isFurtherAhead(slot.daysAhead()) && assembled.data().directionalCloud() == null) {
             assembled = readAgainOnDemand(slot, prefetched);
         }
         if (assembled == null || !retryAnswered(assembled.data(), slot.daysAhead())) {
@@ -260,7 +260,7 @@ public class ForecastService {
 
     /** Whether a retried slot that used the blend may be triaged on what has now been read. */
     private boolean retryAnswered(AtmosphericData data, int daysAhead) {
-        if (LowCloudBlendProperties.isFurtherAhead(daysAhead)) {
+        if (LowCloudBlendSettings.isFurtherAhead(daysAhead)) {
             return usedBlend(data) || !weatherTriageEvaluator.refusesLowCloud(data, daysAhead);
         }
         LowCloudBlendRecord blend = data.lowCloudBlend();

@@ -2,6 +2,8 @@
 
 **Status:** plan, 2026-12-31, revised after one adversarial review (§8). B0 passed 1 January 2027 (§5). B1 merged 1 January (#2879); B2 (mode `rescue`) built. Follows `low-cloud-blend-at-our-places-plan.md` (Parts A and B, passed) and `low-cloud-blend-fresh-days-plan.md` (January's marks).
 
+**Settings moved (2027-01-01):** `low-cloud-blend-switches-plan.md` replaces the configuration key of §4 with a checkbox on Operations, Model Config, saved in `low_cloud_blend_change`. Where this plan says to set or unset the mode and restart, tick or untick the box; no restart. The switch-on time is in that table, not written here.
+
 **Two and three days ahead:** `low-cloud-blend-all-days-plan.md` adds a second setting on top of this build. It changes nothing here, except that its §4 sets a cut-off for the 27 January drift rerun at the first switch-on.
 
 ## 1. What the reader gets

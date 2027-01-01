@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import useHashSelection from '../hooks/useHashSelection.js';
 import useSettledPress from '../hooks/useSettledPress.js';
 import useModelConfig from '../hooks/useModelConfig.js';
+import useLowCloudBlend from '../hooks/useLowCloudBlend.js';
 import ModelConfigBody from './modelSelection/ModelConfigBody.jsx';
 import { CONFIG_TABS } from './modelSelection/modelConfig.js';
 
@@ -27,6 +28,8 @@ export default function ModelSelectionView() {
     format: formatTab,
   });
   const config = useModelConfig();
+  // Held here, so that changing tab keeps it.
+  const blend = useLowCloudBlend();
   // A tab press rewrites the entry, so it waits out a closing dialog (`useSettledPress`).
   const press = useSettledPress();
   const selectTab = useCallback((key, options) => press(() => selectHashTab(key, options)), [press, selectHashTab]);
@@ -51,5 +54,7 @@ export default function ModelSelectionView() {
     );
   }
 
-  return <ModelConfigBody config={config} activeTab={activeTab} isAdmin={isAdmin} onSelectTab={selectTab} />;
+  return (
+    <ModelConfigBody config={config} blend={blend} activeTab={activeTab} isAdmin={isAdmin} onSelectTab={selectTab} />
+  );
 }
