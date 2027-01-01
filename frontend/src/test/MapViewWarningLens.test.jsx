@@ -1052,3 +1052,17 @@ describe('what dismissing the lens does with focus and words', () => {
     expect(strip()).not.toHaveFocus();
   });
 });
+
+describe('a warning withdrawn while its popover holds focus', () => {
+  it('moves focus to the map, not the page body', async () => {
+    const view = await renderPane(response([RAIN]));
+    await openChip();
+    const inside = within(screen.getByTestId('map-warning-region')).getByTestId('map-warning-source-link');
+    act(() => inside.focus());
+    expect(inside).toHaveFocus();
+    getWarnings.mockResolvedValue(response([]));
+    await act(async () => { await refreshWarnings(); });
+    expect(screen.queryByTestId('map-warning-region')).toBeNull();
+    expect(view.container.querySelector('.wf-map-tab')).toHaveFocus();
+  });
+});

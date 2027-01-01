@@ -145,3 +145,114 @@ test('a window with no warning has no chip and no credit', async ({ page }) => {
   await expect(page.getByTestId('map-warning-chip')).toHaveCount(0);
   await expect(page.getByTestId('wf-map-credit')).toHaveCount(0);
 });
+
+const KINDS = ['WIND', 'RAIN', 'SNOW', 'ICE', 'FOG', 'THUNDERSTORM', 'LIGHTNING', 'HEAT'];
+const LEVELS = ['RED', 'AMBER', 'YELLOW'];
+
+/** Opens the Map with `count` warnings in force on every window, each the seeded warning under another name. */
+async function openMany(page, size, count) {
+  await page.route('**/api/warnings', async (route) => {
+    const served = await (await route.fetch()).json();
+    const warnings = KINDS.slice(0, count).map((kind, i) => ({
+      ...served.warnings[0],
+      warningId: `many-${i}`,
+      level: LEVELS[i % LEVELS.length],
+      weatherTypes: [kind],
+      validFrom: '2000-01-01T00:00:00Z',
+      validTo: '2100-01-01T00:00:00Z',
+    }));
+    await route.fulfill({ json: { ...served, warnings } });
+  });
+  await page.setViewportSize(size);
+  await loginAndWaitForForecast(page);
+  await openMapView(page, 2, { plain: true });
+  await expect(page.getByTestId('map-warning-chip').first()).toBeVisible();
+  await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
+  await expect(page.getByTestId('wf-map-credit')).toBeVisible();
+  // A peek section left open by the entry would stand where the popover is judged.
+  const section = page.getByTestId('wf-map-peek-body');
+  if (await section.isVisible()) await page.keyboard.press('Escape');
+}
+
+/** Draws every chip: "+N more" pressed, where it is there. */
+async function showAll(page) {
+  const more = page.getByTestId('map-warning-more');
+  if (await more.count()) await more.click();
+  await expect(more).toHaveCount(0);
+}
+
+/**
+ * The open popover is inside the map, never over the credit, on top at its foot, and at least 240px tall, or the whole
+ * room between the map's top and the credit where that is less.
+ */
+async function expectPopoverInFrame(page) {
+  await expect.poll(() => page.getByTestId('map-warning-region').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const pane = el.closest('.wf-map-tab').getBoundingClientRect();
+    const credit = document.querySelector('[data-testid="wf-map-credit"]')
+      .closest('.leaflet-control-attribution').getBoundingClientRect();
+    const bottom = Math.min(pane.bottom, window.innerHeight);
+    const room = credit.top - Math.max(pane.top, 0);
+    if (box.top < pane.top - 1 || box.left < pane.left - 1 || box.right > pane.right + 1 || box.bottom > bottom + 1) {
+      return `outside the map ${JSON.stringify({ box, pane })}`;
+    }
+    if (box.bottom > credit.top + 1) return `over the credit: ${box.bottom} > ${credit.top}`;
+    if (box.height < Math.min(240, room) - 2) return `short: ${box.height} in ${room}`;
+    const foot = document.elementFromPoint(box.left + box.width / 2, box.bottom - 4);
+    return el.contains(foot) ? 'in frame' : `covered at its foot by ${foot?.outerHTML.slice(0, 120)}`;
+  })).toBe('in frame');
+}
+
+test('a phone turned on its side with a popover open keeps it in the frame and off the credit', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openMany(page, { width: 390, height: 844 }, 3);
+  await page.getByTestId('map-warning-chip').first().click();
+  await expectPopoverInFrame(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  const region = page.getByTestId('map-warning-region');
+  await expect(region).toBeVisible();
+  await expect.poll(() => region.evaluate((el) => [el.style.getPropertyValue('--wf-fit-room') !== '', el.style.left !== '']))
+    .toEqual([true, true]);
+  await expectPopoverInFrame(page);
+  await expectCreditOnTop(page);
+});
+
+test('"+N more" pressed under an open popover moves it without losing the credit', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openMany(page, { width: 900, height: 560 }, 8);
+  await page.getByTestId('map-warning-chip').first().click();
+  await expectPopoverInFrame(page);
+  const before = await page.getByTestId('map-warning-chip').count();
+  await page.getByTestId('map-warning-more').click();
+  await expect(page.getByTestId('map-warning-chip')).not.toHaveCount(before);
+  await expect(page.getByTestId('map-warning-region')).toBeVisible();
+  await expectPopoverInFrame(page);
+  await expectCreditOnTop(page);
+});
+
+for (const [width, height, count] of [[568, 320, 3], [320, 480, 3], [320, 480, 5], [375, 553, 5], [320, 568, 5]]) {
+  test(`${width}x${height}, ${count} warnings: the popover keeps its height, clear of the credit`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await openMany(page, { width, height }, count);
+    await showAll(page);
+    const chip = page.getByTestId('map-warning-chip').first();
+    await chip.click();
+    await expectPopoverInFrame(page);
+    await expectCreditOnTop(page);
+    await expectNoSidewaysScroll(page);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('map-warning-region')).toHaveCount(0);
+    await expect(chip).toBeFocused();
+  });
+}
+
+test('on a short phone a tap outside a raised popover still closes it', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openMany(page, { width: 320, height: 568 }, 5);
+  await page.getByTestId('map-warning-chip').first().click();
+  await expectPopoverInFrame(page);
+  // Any bare ground or chrome the popover leaves: the header above the map is always there.
+  const title = await page.locator('.wf-map-tab').boundingBox();
+  await page.mouse.click(title.x + title.width / 2, Math.max(title.y - 10, 2));
+  await expect(page.getByTestId('map-warning-region')).toHaveCount(0);
+});

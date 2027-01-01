@@ -426,8 +426,6 @@ export function normaliseWarnings(body) {
       headline: typeof w.headline === 'string' && w.headline.trim() !== '' ? w.headline : null,
       updated: w.updated === true,
       // The warning's own credit line and issue instants, where the server sends them (its year in the credit).
-      attribution: typeof w.attribution === 'string' ? w.attribution : null,
-      issuedAt: w.issuedAt ?? null,
     }));
   if (items.length === 0) return null;
   return {

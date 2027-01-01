@@ -532,6 +532,9 @@ function MapView(props) {
     && mapWarnings.some((w) => w.warningId === openWarningId);
   useEffect(() => {
     if (openWarningId == null || warningShown) return;
+    // The popover has gone with its warning (a poll withdrew it): focus that went with it lands on the map.
+    const active = document.activeElement;
+    if (!active || active === document.body) mapPaneRef.current?.focus({ preventScroll: true });
     void (async () => { setOpenWarningId(null); })();
   }, [openWarningId, warningShown, setOpenWarningId]);
   const [yieldSeenRowId, setYieldSeenRowId] = useState(activeMapEventId);

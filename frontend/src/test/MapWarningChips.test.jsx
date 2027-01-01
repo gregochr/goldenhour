@@ -387,3 +387,90 @@ describe('prop types', () => {
     spy.mockRestore();
   });
 });
+
+describe('the popover places itself', () => {
+  const rect = (top, bottom) => ({
+    top, bottom, left: 0, right: 400, width: 400, height: bottom - top,
+  });
+  let restore = [];
+  /** jsdom has no layout: the few boxes the popover reads, and the parts it measures them from. */
+  function layout({ panelTop = 200 } = {}) {
+    const define = (name, get) => {
+      const was = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name);
+      Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get });
+      restore.push(() => {
+        if (was) Object.defineProperty(HTMLElement.prototype, name, was);
+        else delete HTMLElement.prototype[name];
+      });
+    };
+    define('offsetParent', function holder() { return this.parentElement; });
+    define('offsetLeft', () => 12);
+    define('offsetWidth', () => 100);
+    define('offsetHeight', () => 240);
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+      if (this.classList.contains('wf-map-tab')) return rect(0, 320);
+      if (this.classList.contains('wf-warnpop')) return rect(panelTop, panelTop + 100);
+      return rect(0, 40);
+    });
+    restore.push(() => spy.mockRestore());
+  }
+  afterEach(() => { restore.reverse().forEach((undo) => undo()); restore = []; vi.unstubAllGlobals(); });
+
+  const pane = () => screen.getByTestId('map-container');
+
+  it('measures when the chip and the popover mount together, as after a breakpoint crossing', async () => {
+    layout({ panelTop: 40 });
+    await mount(response([YELLOW]), { initial: 'y' });
+    expect(popover().style.getPropertyValue('--wf-fit-room')).not.toBe('');
+    expect(popover().style.left).toBe('12px');
+  });
+
+  it('measures again when its containing block grows, or the pane publishes a new figure', async () => {
+    const seen = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback) { this.callback = callback; }
+      observe(node) { seen.push([node, this.callback]); }
+      disconnect() { this.callback = () => {}; }
+    });
+    layout({ panelTop: 40 });
+    await mount(response([YELLOW]), { initial: 'y' });
+    const holder = popover().parentElement;
+    const watched = seen.find(([node]) => node === holder);
+    expect(watched).toBeDefined();
+    const roomOf = () => popover().style.getPropertyValue('--wf-fit-room');
+    expect(roomOf()).toBe('272px');
+    // The credit's height arrives on the pane: less room, with nothing resized.
+    await act(async () => { pane().style.setProperty('--wf-credit-h', '30px'); });
+    expect(roomOf()).toBe('242px');
+  });
+
+  it('writes no floor where there is room', async () => {
+    layout({ panelTop: 20 });
+    await mount(response([YELLOW]), { initial: 'y' });
+    expect(popover().style.maxHeight).toBe('');
+    expect(popover().style.marginTop).toBe('');
+  });
+
+  it('on a short phone stands 240px, over the peek bar and up over the chips, its foot at the credit', async () => {
+    installViewport(390, 320);
+    layout({ panelTop: 200 });
+    await mount(response([YELLOW]), { initial: 'y' });
+    await act(async () => {
+      pane().style.setProperty('--wf-credit-h', '30px');
+      pane().style.setProperty('--psh', '104px');
+    });
+    // The credit's top is 290 (320 less 30): 240 of height from there ends 150 above the natural top.
+    expect(popover().style.maxHeight).toBe('240px');
+    expect(popover().style.marginTop).toBe('-150px');
+    expect(popover().style.left).toBe('');
+  });
+
+  it('runs down to the credit without moving where that alone is enough', async () => {
+    installViewport(390, 320);
+    layout({ panelTop: 40 });
+    await mount(response([YELLOW]), { initial: 'y' });
+    await act(async () => { pane().style.setProperty('--psh', '74px'); });
+    expect(popover().style.maxHeight).toBe('280px');
+    expect(popover().style.marginTop).toBe('0px');
+  });
+});

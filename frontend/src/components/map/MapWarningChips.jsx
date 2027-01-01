@@ -45,11 +45,10 @@ export function useMapWarnings({
 function ChipItem({
   warning, uid, phone, open, onToggle, popoverProps,
 }) {
-  const anchorRef = useRef(null);
   const id = regionDomId(uid, warning.warningId);
   const validity = validityCompact(warning);
   return (
-    <span ref={anchorRef} className="wf-warnchip">
+    <span className="wf-warnchip">
       <button
         type="button"
         data-testid="map-warning-chip"
@@ -68,7 +67,7 @@ function ChipItem({
         )}
         <Caret />
       </button>
-      {open && <MapWarningPopover id={id} anchorRef={anchorRef} warning={warning} {...popoverProps} />}
+      {open && <MapWarningPopover id={id} warning={warning} {...popoverProps} />}
     </span>
   );
 }

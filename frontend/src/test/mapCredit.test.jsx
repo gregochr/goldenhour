@@ -156,6 +156,31 @@ describe('useChipOverflow', () => {
     vi.restoreAllMocks();
   });
 
+  it('measures again when the docked panel or the topic column changes the room, both ways', async () => {
+    observers();
+    let perLine = 2;
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function top() {
+      return Math.floor([...this.parentElement.children].indexOf(this) / perLine) * 30;
+    });
+    const { container } = render(<Chips ids="a,b,c,d,e" pane />);
+    const pane = container.querySelector('.wf-map-tab');
+    expect(screen.getByRole('status')).toHaveTextContent('true');
+
+    perLine = 5;
+    await act(async () => { pane.style.setProperty('--wf-place-w', '384px'); });
+    expect(screen.getByRole('status')).toHaveTextContent('false');
+    perLine = 2;
+    await act(async () => { pane.style.removeProperty('--wf-place-w'); });
+    expect(screen.getByRole('status')).toHaveTextContent('true');
+    perLine = 5;
+    await act(async () => { pane.dataset.topicColumn = 'true'; });
+    expect(screen.getByRole('status')).toHaveTextContent('false');
+    perLine = 2;
+    await act(async () => { delete pane.dataset.topicColumn; });
+    expect(screen.getByRole('status')).toHaveTextContent('true');
+    vi.restoreAllMocks();
+  });
+
   it('judges a group outside any map, and one with no observer to hand', () => {
     vi.stubGlobal('ResizeObserver', undefined);
     render(<Chips ids="a" pane />).unmount();

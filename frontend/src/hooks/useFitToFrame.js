@@ -10,6 +10,9 @@ export const FRAME_GAP_PX = 8;
  */
 export const FIT_ROOM_PROPERTY = '--wf-fit-room';
 
+/** The map pane's attributes that change the room inside it (`--wf-place-w` hangs off `data-place-panel`). */
+export const PANE_ATTRIBUTES = ['style', 'data-place-panel', 'data-topic-column', 'data-credit'];
+
 /** The 36px window control, the top-left group's height while its own height is unpublished. */
 const TL_FALLBACK_PX = 36;
 /** Air kept between a `clearTopChrome` panel and the top-left chrome group. */
@@ -48,6 +51,56 @@ function paneOf(anchor) {
   return { pane, inPane: inside != null };
 }
 
+/** The room a panel has between its anchored edge and the frame's edge it grows toward, less the gap. */
+function roomFor({
+  panel, pane, frame, direction, clearTopChrome,
+}) {
+  const frameRect = frame.getBoundingClientRect();
+  const panelRect = panel.getBoundingClientRect();
+  const tl = Number.parseFloat(frame.style?.getPropertyValue?.('--wf-chrome-tl-h')) || TL_FALLBACK_PX;
+  const ceiling = Math.max(frameRect.top, 0) + (clearTopChrome ? tl + TL_CLEARANCE_PX : 0);
+  // The Met Office credit bar stands at the map's foot while a warning shows (`--wf-credit-h`, on the pane).
+  const credit = Number.parseFloat(pane.style?.getPropertyValue?.('--wf-credit-h')) || 0;
+  return direction === 'up'
+    ? panelRect.bottom - ceiling - FRAME_GAP_PX
+    : Math.min(frameRect.bottom, window.innerHeight) - panelRect.top - FRAME_GAP_PX - credit;
+}
+
+/** Takes back what a self-placing panel wrote, so it is measured where the stylesheet puts it. */
+function clearPlacement(panel) {
+  panel.style.marginTop = '';
+  panel.style.maxHeight = '';
+}
+
+/**
+ * Runs {@code fit} again on a window resize and whenever the frame or the anchor's own box changes size. A panel that
+ * places itself is also re-measured when its containing block grows (a chip row gaining a line) and when the pane's
+ * published figures change (the credit's height, the docked panel), none of which resizes the frame.
+ *
+ * @returns {function(): void} stops all of it
+ */
+function remeasureOnChange({
+  panel, pane, frame, chrome, fit, withTopChrome, selfPlacing,
+}) {
+  window.addEventListener('resize', fit);
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+  observer?.observe(frame);
+  observer?.observe(chrome);
+  const topChrome = withTopChrome ? frame.querySelector?.('[data-testid="wf-map-chrome-tl"]') : null;
+  if (topChrome) observer?.observe(topChrome);
+  let attributes = null;
+  if (selfPlacing) {
+    if (panel.offsetParent) observer?.observe(panel.offsetParent);
+    attributes = new MutationObserver(fit);
+    attributes.observe(pane, { attributes: true, attributeFilter: PANE_ATTRIBUTES });
+  }
+  return () => {
+    window.removeEventListener('resize', fit);
+    observer?.disconnect();
+    attributes?.disconnect();
+  };
+}
+
 /**
  * Caps a Map tab panel to the room its map frame has for it (less the credit bar's, `--wf-credit-h`, for a 'down' panel) (owner report, 2026-10-08: the Filters
  * popover ran past the bottom of a short frame, the frame clipped it, and its last rows could not
@@ -75,6 +128,10 @@ function paneOf(anchor) {
  *   bounded by the viewport, to panel bottom)
  * @param {boolean} options.open whether the panel is showing
  * @param {boolean} [options.disabled] true where the panel is something else (a phone sheet)
+ * @param {function(HTMLElement): void} [options.onFit] for a panel that places itself further: called after each measure.
+ *   The hook then also re-measures when the panel's containing block, the top-left chrome or the map pane's own
+ *   attributes change, and clears the panel's inline {@code max-height} and {@code margin-top} before each measure.
+ *   Must be a stable function.
  * @param {boolean} [options.clearTopChrome] for an 'up' panel: stop the room at the top-left chrome
  *   group's bottom edge plus 16px ({@code --wf-chrome-tl-h}, 36 while unpublished) rather than at the
  *   frame's top, so a tall bottom-left stack (the four-day strip) cannot let the panel grow over the
@@ -84,7 +141,7 @@ export function useFitToFrame(
   panelRef,
   anchorRef,
   {
-    direction = 'down', open, disabled = false, clearTopChrome = false,
+    direction = 'down', open, disabled = false, clearTopChrome = false, onFit = undefined,
   },
 ) {
   useLayoutEffect(() => {
@@ -99,27 +156,16 @@ export function useFitToFrame(
     // header's chrome is no positioned frame to measure.
     const frame = inPane ? frameOf(chrome, pane) : pane;
     const fit = () => {
-      const frameRect = frame.getBoundingClientRect();
-      const panelRect = panel.getBoundingClientRect();
-      const tl = Number.parseFloat(frame.style?.getPropertyValue?.('--wf-chrome-tl-h')) || TL_FALLBACK_PX;
-      const ceiling = Math.max(frameRect.top, 0) + (clearTopChrome ? tl + TL_CLEARANCE_PX : 0);
-      // The Met Office credit bar stands at the map's foot while a warning shows (`--wf-credit-h`, on the pane).
-      const credit = Number.parseFloat(pane.style?.getPropertyValue?.('--wf-credit-h')) || 0;
-      const room = direction === 'up'
-        ? panelRect.bottom - ceiling - FRAME_GAP_PX
-        : Math.min(frameRect.bottom, window.innerHeight) - panelRect.top - FRAME_GAP_PX - credit;
+      if (onFit) clearPlacement(panel);
+      const room = roomFor({
+        panel, pane, frame, direction, clearTopChrome,
+      });
       panel.style.setProperty(FIT_ROOM_PROPERTY, `${Math.max(Math.floor(room), 0)}px`);
+      onFit?.(panel);
     };
     fit();
-    window.addEventListener('resize', fit);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
-    observer?.observe(frame);
-    observer?.observe(chrome);
-    const topChrome = clearTopChrome ? frame.querySelector?.('[data-testid="wf-map-chrome-tl"]') : null;
-    if (topChrome) observer?.observe(topChrome);
-    return () => {
-      window.removeEventListener('resize', fit);
-      observer?.disconnect();
-    };
-  }, [panelRef, anchorRef, direction, open, disabled, clearTopChrome]);
+    return remeasureOnChange({
+      panel, pane, frame, chrome, fit, withTopChrome: clearTopChrome || onFit != null, selfPlacing: onFit != null,
+    });
+  }, [panelRef, anchorRef, direction, open, disabled, clearTopChrome, onFit]);
 }

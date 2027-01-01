@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useState } from 'react';
 import { MAX_CHIP_LINES } from '../components/map/mapWarningChipsModel.js';
+import { PANE_ATTRIBUTES } from './useFitToFrame.js';
 
 /** What the chips have to wrap in: the map's width, the docked place panel's and the phone's topic column. */
 function widthKey(group) {
@@ -44,7 +45,13 @@ export function useChipOverflow(groupRef, ids) {
     if (!pane || typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(() => remeasure());
     observer.observe(pane);
-    return () => observer.disconnect();
+    // The docked place panel and the topic column change the room without resizing the pane.
+    const attributes = new MutationObserver(() => remeasure());
+    attributes.observe(pane, { attributes: true, attributeFilter: PANE_ATTRIBUTES });
+    return () => {
+      observer.disconnect();
+      attributes.disconnect();
+    };
   }, [groupRef, ids]);
 
   return fit.key?.startsWith(`${ids}|`) === true && fit.collapsed;

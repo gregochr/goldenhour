@@ -4,7 +4,6 @@ import WarningChip, { WarningFooter } from '../WarningChip.jsx';
 import { useWarnings } from '../../context/WarningsContext.jsx';
 import { appNow } from '../../utils/rewind.js';
 import { instantMs, validityText, warningLabel } from '../../utils/warnings.js';
-import { creditFor } from '../../utils/warningCredit.js';
 
 /** How long an answer's warning facts stand unconfirmed: the licence's ten-minute bound (plan §12). */
 const FACTS_FRESH_MS = 10 * 60 * 1000;
@@ -145,7 +144,7 @@ export default function AskWarnings({ warnings }) {
           These warnings may be out of date. Check the Met Office.
         </p>
       )}
-      <WarningFooter showAttribution stale={false} attribution={creditFor(warnings.items, warnings.attribution)} href={warnings.url} />
+      <WarningFooter showAttribution stale={false} attribution={warnings.attribution} href={warnings.url} />
     </div>
   );
 }

@@ -27,7 +27,6 @@ const ALERT_LEVEL_WORDS = {
   QUIET: 'Quiet', MINOR: 'Minor', MODERATE: 'Moderate', STRONG: 'Strong',
 };
 
-/** The window's weather warnings, their own line: a warning never changes a rating. Solar windows not past only. */
 /** The place panel's credit line, drawn apart from its chips: the latest-issued warning's own line. */
 function PlaceCredit({ warnings }) {
   const served = useWarnings();
@@ -36,6 +35,7 @@ function PlaceCredit({ warnings }) {
 
 PlaceCredit.propTypes = { warnings: PropTypes.arrayOf(PropTypes.object).isRequired };
 
+/** The window's weather warnings, their own line: a warning never changes a rating. Solar windows not past only. */
 function Warnings({ event, state, credit }) {
   const served = useWarnings();
   if (event?.kind !== 'solar' || event.past) return null;

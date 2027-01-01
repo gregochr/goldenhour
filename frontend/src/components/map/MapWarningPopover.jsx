@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
 import { creditFor, issuedLines } from '../../utils/warningCredit.js';
@@ -14,35 +14,47 @@ import {
 
 /** The gap kept between the popover and the map's edges. */
 const EDGE_PX = 8;
+/** The least the popover stands, where the map has that much room above the credit. */
+const MIN_HEIGHT_PX = 240;
+
+/** A pixel figure off the pane, 0 where it is not published. */
+const px = (value) => Number.parseFloat(value) || 0;
 
 /**
  * Keeps the popover's left edge at its chip's, clamped to the map's room: the frame less the docked place panel. On a
  * phone the stylesheet gives it the chip row's full width instead.
  */
-function useClampedLeft(panelRef, anchorRef, phone) {
-  useLayoutEffect(() => {
-    const panel = panelRef.current;
-    const anchor = anchorRef.current;
-    if (!panel || !anchor) return undefined;
-    if (phone) {
-      panel.style.left = '';
-      return undefined;
-    }
-    const clamp = () => {
-      const pane = anchor.closest('.wf-map-tab');
-      const holder = anchor.offsetParent;
-      if (!pane || !holder) return;
-      const paneRect = pane.getBoundingClientRect();
-      const placeWidth = Number.parseFloat(getComputedStyle(pane).getPropertyValue('--wf-place-w')) || 0;
-      const origin = holder.getBoundingClientRect().left;
-      const room = paneRect.right - placeWidth - EDGE_PX - origin - panel.offsetWidth;
-      const floor = paneRect.left + EDGE_PX - origin;
-      panel.style.left = `${Math.max(floor, Math.min(anchor.offsetLeft, room))}px`;
-    };
-    clamp();
-    window.addEventListener('resize', clamp);
-    return () => window.removeEventListener('resize', clamp);
-  }, [panelRef, anchorRef, phone]);
+function clampLeft(panel, pane, phone) {
+  const anchor = panel.parentElement;
+  const holder = anchor?.offsetParent;
+  if (phone || !holder) {
+    panel.style.left = '';
+    return;
+  }
+  const paneRect = pane.getBoundingClientRect();
+  const placeWidth = px(getComputedStyle(pane).getPropertyValue('--wf-place-w'));
+  const origin = holder.getBoundingClientRect().left;
+  const room = paneRect.right - placeWidth - EDGE_PX - origin - panel.offsetWidth;
+  const floor = paneRect.left + EDGE_PX - origin;
+  panel.style.left = `${Math.max(floor, Math.min(anchor.offsetLeft, room))}px`;
+}
+
+/**
+ * The popover's floor where the stylesheet's cap would leave it a sliver (a short phone, a tall chip row): never under
+ * {@link MIN_HEIGHT_PX}, or the room between the pane's top and the credit if that is less. It first runs over the peek
+ * bar down to the credit, and if that is still not enough it is pulled up over the chip rows so that its foot stands at
+ * the credit's top. It never covers the credit or leaves the pane. Nothing is written where there is room.
+ */
+function floorHeight(panel, pane, phone) {
+  const paneRect = pane.getBoundingClientRect();
+  const credit = px(pane.style.getPropertyValue('--wf-credit-h'));
+  const creditTop = Math.min(paneRect.bottom, window.innerHeight) - credit;
+  const peek = phone ? Math.max(px(getComputedStyle(pane).getPropertyValue('--psh')) - credit, 0) : 0;
+  const floor = Math.min(MIN_HEIGHT_PX, creditTop - Math.max(paneRect.top, 0));
+  const top = panel.getBoundingClientRect().top;
+  if (floor <= 0 || creditTop - peek - EDGE_PX - top >= floor) return;
+  panel.style.maxHeight = `${Math.floor(Math.max(floor, creditTop - top))}px`;
+  panel.style.marginTop = `${Math.floor(Math.min(0, creditTop - top - panel.offsetHeight))}px`;
 }
 
 /**
@@ -123,13 +135,21 @@ OutLink.propTypes = {
  * top-left group, and a label obstacle of its own.
  */
 export default function MapWarningPopover({
-  id, anchorRef, warning, served, locations = undefined, openPlaceId = undefined, onPickPlaces = undefined,
+  id, warning, served, locations = undefined, openPlaceId = undefined, onPickPlaces = undefined,
   hiddenById = undefined, lensWarningId = null, onToggleLens = undefined,
 }) {
   const panelRef = useRef(null);
   const phone = useIsMobile();
-  useFitToFrame(panelRef, anchorRef, { direction: 'down', open: true });
-  useClampedLeft(panelRef, anchorRef, phone);
+  // The anchor is the panel's own parent, read when asked: a ref held by the parent is not yet attached when the chip
+  // and the popover mount together (a breakpoint crossing), since a child's layout effects run first.
+  const anchorRef = useMemo(() => ({ get current() { return panelRef.current?.parentElement ?? null; } }), []);
+  const place = useCallback((panel) => {
+    const pane = panel.closest('.wf-map-tab');
+    if (!pane) return;
+    clampLeft(panel, pane, phone);
+    floorHeight(panel, pane, phone);
+  }, [phone]);
+  useFitToFrame(panelRef, anchorRef, { direction: 'down', open: true, onFit: place });
   const full = validityText(warning);
   // In place (no mark): the doors act on this very map, so they are quiet buttons, never a ›.
   const placesDoor = onPickPlaces
@@ -184,7 +204,6 @@ export default function MapWarningPopover({
 
 MapWarningPopover.propTypes = {
   id: PropTypes.string.isRequired,
-  anchorRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
   warning: PropTypes.object.isRequired,
   served: PropTypes.shape({ metOfficeUrl: PropTypes.string, attribution: PropTypes.string }).isRequired,
   locations: PropTypes.arrayOf(PropTypes.object),
