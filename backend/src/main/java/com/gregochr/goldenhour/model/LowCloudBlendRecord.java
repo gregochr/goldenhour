@@ -104,7 +104,7 @@ public record LowCloudBlendRecord(Integer metSolarLowCloud, Integer blendSolarLo
      * Whether a slot's readings are the blend's and not today's: the one definition. The recorded flag
      * answers wherever there is one. A row written before the flag (V261) is derived as it was: the slot
      * would be rescued, and the solar-horizon figure it used differs from today's (which is always over
-     * 60 for a rescue, and the blend's 60 or less; in {@code record} mode the two are equal, so
+     * 60 for a rescue, and the blend's 60 or less; at {@code RECORD} the two are equal, so
      * {@code rescue} there means "would have").
      *
      * @param used              the recorded flag, or {@code null}

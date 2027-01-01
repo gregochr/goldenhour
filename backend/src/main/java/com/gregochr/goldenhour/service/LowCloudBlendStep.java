@@ -1,12 +1,12 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.BlendedCloud;
 import com.gregochr.goldenhour.model.CloudApproachData;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.LowCloudBlendRecord;
+import com.gregochr.goldenhour.model.LowCloudBlendSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -16,9 +16,9 @@ import java.util.Optional;
 
 /**
  * Decides what the low-cloud blend says about one slot, records it, and swaps the slot's sun-side low
- * cloud for the blend's: for a rescued slot today or tomorrow in {@code rescue} mode
+ * cloud for the blend's: for a rescued slot today or tomorrow at {@code RESCUE}
  * (low-cloud-blend-rescue-plan.md §2 and §3), and for every slot two (or two and three) days ahead
- * when {@code further-mode} says so (low-cloud-blend-all-days-plan.md, step T2). Otherwise no reading
+ * when the further setting says so (low-cloud-blend-all-days-plan.md, step T2). Otherwise no reading
  * changes. Never throws; a failure never leaves half a swap.
  */
 @Service
@@ -29,25 +29,26 @@ public class LowCloudBlendStep {
     /** The blended cone must be this or less for a rescue. */
     private static final int RESCUE_MAX_CONE = 60;
 
-    private final LowCloudBlendProperties properties;
+    private final LowCloudBlendSettingsService settingsService;
     private final WeatherTriageEvaluator triageEvaluator;
 
     /**
      * Constructs the step.
      *
-     * @param properties      the blend mode
+     * @param settingsService the blend settings, read once per slot
      * @param triageEvaluator supplies triage rule 1's answer on today's figure
      */
-    public LowCloudBlendStep(LowCloudBlendProperties properties, WeatherTriageEvaluator triageEvaluator) {
-        this.properties = properties;
+    public LowCloudBlendStep(LowCloudBlendSettingsService settingsService,
+            WeatherTriageEvaluator triageEvaluator) {
+        this.settingsService = settingsService;
         this.triageEvaluator = triageEvaluator;
     }
 
     /**
-     * Attaches the blend record to the slot's data and, for a rescued slot in {@code rescue} mode or a
-     * slot whose day {@link LowCloudBlendProperties#swapsSlot swaps}, replaces the sun-side low cloud
+     * Attaches the blend record to the slot's data and, for a rescued slot at {@code RESCUE} or a
+     * slot whose day {@link LowCloudBlendSettings#swapsSlot swaps}, replaces the sun-side low cloud
      * with the blend's and marks the record used. A wood, a slot its day's setting does not record
-     * ({@link LowCloudBlendProperties#recordsSlot}) and a slot with no directional reading are returned
+     * ({@link LowCloudBlendSettings#recordsSlot}) and a slot with no directional reading are returned
      * unchanged. A slot two or three days ahead is never "rescued": its rescue flag is {@code null}.
      *
      * @param data       the augmented data, as triage will read it
@@ -61,7 +62,8 @@ public class LowCloudBlendStep {
      */
     public AtmosphericData apply(AtmosphericData data, LocationEntity location, int daysAhead,
             ForecastDataAugmentor.SolarPoint sunPoint, LocalDateTime now, CloudPointCache cloudCache) {
-        if (!properties.recordsSlot(daysAhead)) {
+        LowCloudBlendSettings settings = settingsService.current();
+        if (!settings.recordsSlot(daysAhead)) {
             return data;
         }
         try {
@@ -76,7 +78,7 @@ public class LowCloudBlendStep {
                         LowCloudBlendRecord.Approach.NONE,
                         data.directionalCloud().farSolarLowCloudPercent(), false));
             }
-            return recordBlend(data, location, daysAhead, blend.get());
+            return recordBlend(settings, data, location, daysAhead, blend.get());
         } catch (Exception e) {
             LOG.warn("Low-cloud blend not recorded for {}: {}", location.getName(), e.getMessage());
             return data;
@@ -84,16 +86,16 @@ public class LowCloudBlendStep {
     }
 
     /** Records the blend, and swaps it in for a slot that uses it. */
-    private AtmosphericData recordBlend(AtmosphericData data, LocationEntity location, int daysAhead,
-            BlendedCloud cloud) {
-        Boolean rescue = LowCloudBlendProperties.isFurtherAhead(daysAhead) ? null
+    private AtmosphericData recordBlend(LowCloudBlendSettings settings, AtmosphericData data,
+            LocationEntity location, int daysAhead, BlendedCloud cloud) {
+        Boolean rescue = LowCloudBlendSettings.isFurtherAhead(daysAhead) ? null
                 : wouldRescue(data, daysAhead, cloud);
         AtmosphericData recorded = data.withLowCloudBlend(new LowCloudBlendRecord(
                 data.directionalCloud().solarLowCloudPercent(), cloud.cone(), cloud.far(), rescue,
                 LowCloudBlendRecord.Approach.of(cloud), data.directionalCloud().farSolarLowCloudPercent(),
                 false));
-        boolean uses = properties.swapsSlot(daysAhead)
-                || Boolean.TRUE.equals(rescue) && properties.isRescuing();
+        boolean uses = settings.swapsSlot(daysAhead)
+                || Boolean.TRUE.equals(rescue) && settings.isRescuing();
         return uses ? swap(recorded, cloud, location) : recorded;
     }
 

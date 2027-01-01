@@ -1,7 +1,6 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.model.AtmosphericData;
@@ -15,6 +14,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Set;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.fixed;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.AZIMUTH;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.LAT;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.LON;
@@ -24,6 +24,8 @@ import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.cells;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.flat;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.response;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 /**
  * Unit tests for {@link LowCloudBlendStep}: each condition of the rescue rule on its own.
@@ -40,9 +42,7 @@ class LowCloudBlendStepTest {
     private static final int BLEND_GIVING_61 = 49;
 
     private static LowCloudBlendStep recorder(String mode) {
-        LowCloudBlendProperties properties = new LowCloudBlendProperties();
-        properties.setMode(mode);
-        return new LowCloudBlendStep(properties, new WeatherTriageEvaluator());
+        return new LowCloudBlendStep(fixed(mode, "off"), new WeatherTriageEvaluator());
     }
 
     private static LocationEntity location(LocationType... types) {
@@ -130,6 +130,18 @@ class LowCloudBlendStepTest {
                 new ForecastDataAugmentor.SolarPoint(LAT, LON, AZIMUTH, SUNSET), NOW, cache(BLEND_GIVING_60));
 
         assertThat(result).isSameAs(data);
+    }
+
+    @Test
+    @DisplayName("one slot reads the settings once, so a save mid-slot cannot mix them")
+    void oneSnapshotPerSlot() {
+        LowCloudBlendSettingsService source = fixed("rescue", "off");
+
+        new LowCloudBlendStep(source, new WeatherTriageEvaluator()).apply(data(85, 85),
+                location(LocationType.LANDSCAPE), 0,
+                new ForecastDataAugmentor.SolarPoint(LAT, LON, AZIMUTH, SUNSET), NOW, cache(BLEND_GIVING_60));
+
+        verify(source, times(1)).current();
     }
 
     @Test

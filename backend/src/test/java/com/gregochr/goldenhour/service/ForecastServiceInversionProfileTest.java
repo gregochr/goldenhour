@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.config.AppBuild;
 import com.gregochr.goldenhour.entity.EvaluationModel;
@@ -34,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.off;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
@@ -88,7 +88,7 @@ class ForecastServiceInversionProfileTest {
 
     @org.mockito.Spy
     private LowCloudBlendStep lowCloudBlendStep =
-            new LowCloudBlendStep(new LowCloudBlendProperties(), new WeatherTriageEvaluator());
+            new LowCloudBlendStep(off(), new WeatherTriageEvaluator());
 
     @InjectMocks
     private ForecastService forecastService;
