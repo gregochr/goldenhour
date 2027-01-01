@@ -38,7 +38,7 @@ below 1,500 m, or fog). ERA5 is not used: it would favour the coarser model, and
 | Models | `ukmo_uk_deterministic_2km` (T+1 only), `ukmo_global_deterministic_10km` (new), `dwd_icon_eu_native`, `meteofrance_arpege_europe`, `ecmwf_ifs025` |
 | Look | the overnight run as documented: **Durham sunrise minus 255 minutes, on the look's own day** (about 02:10 UTC in early October, 04:15 in late December), for events 1, 2 and 3 days ahead. A fixed 02:50 is shown as a sensitivity. Not the earlier studies' 05:00, which would hand the blend newer runs than production had |
 | Run used | newest available 15 minutes before the look whose file covers the event hour, each model for itself. The start time used is reported by model and lead |
-| Between steps | **Amended (§10):** Open-Meteo's own curve, a four-point cubic held between 0 and 100, wherever a model's steps are wider than an hour: the 10 km model beyond 54 hours, ICON-EU beyond 78, ECMWF throughout, and the thinned G1 |
+| Between steps | **Amended (§10):** Open-Meteo's own curve, a four-point cubic held between 0 and 100, for the 10 km model beyond 54 hours, ECMWF throughout, and the thinned G1. ICON-EU beyond 78 hours is filled linearly, as Open-Meteo does |
 | Grid cell | **Amended (§10):** the cell Open-Meteo would answer from, its default land preference, for every model |
 | Tuning days | events 9 October to 14 November (10 October three days ahead: ICON-EU's archive begins with the 06 UTC run of 6 October) |
 | Test days | events 15 November to 28 December, the last day with reports, scored once |
@@ -158,6 +158,9 @@ The live check of §3 was run on 1 January at Whitby, Derwentwater, Bamburgh and
 
 So §3 now follows Open-Meteo on both, for every model, because that is what production receives and what a blend requested from it would receive. A build that read the public archive directly would need the same two rules.
 The earlier blend studies used the nearest cell and straight lines. They are not re-scored, and January's one-day marks (`low-cloud-blend-fresh-days-plan.md`) keep their frozen method.
+
+**All five models, same day, before scoring:** 36 varied horizon points each (coastal, sea, high ground), cells and on-step values equal for every model; values between steps within 1 point. That check
+showed Open-Meteo fills ICON-EU's low cloud with a straight line, not the curve, so that row was corrected too. Record: `scripts/low-cloud-blend/data-twoday/live_proof.json`.
 
 **Last test day:** 28 December, the plan's words taken literally, not the 27th used by the earlier studies.
 
