@@ -7,7 +7,8 @@
 //   node scripts/guide-shots/capture.mjs [shot-name ...]                 # no names = every shot but the production ones
 //   node scripts/guide-shots/capture.mjs --warnings                      # every shot that shows a weather warning
 // A shot in WARNING_SHOTS (shots.mjs) is taken twice, dark then light; the light picture is written beside the dark one
-// with a `-light` suffix.
+// with a `-light` suffix. Those shots also draw the real basemap, so that run needs to reach server.arcgisonline.com
+// (through HTTPS_PROXY where set); every other shot stubs the tiles with a flat colour.
 // Needs `cwebp` (libwebp), found by absolute path: $CWEBP (absolute) or /opt/homebrew/bin, /usr/local/bin, /usr/bin. Writes the webp files in place (same names, so the pages are untouched) and PNG copies
 // to $GUIDE_SHOTS_TMP (default: a private mkdtemp directory, removed at the end of the run). Never touches landing/field-*.webp (genuine photographs).
 //
@@ -18,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { launch, openSession } from './session.mjs';
+import { closeTiles, launch, openSession, settleTiles } from './session.mjs';
 import * as M from './mock-data.mjs';
 import { SHOTS, WARNING_SHOTS } from './shots.mjs';
 
@@ -73,10 +74,10 @@ const PRODUCTION_CAPTURES = new Set(['this-week-phone', 'shot-ahead']);
 const browser = await launch();
 
 /** What a shot is handed: its sessions and its saved files follow the theme it is being taken in. */
-function contextFor(theme) {
+function contextFor(theme, realTiles) {
   return {
     browser,
-    openSession: (b, opts) => openSession(b, { ...opts, colorScheme: theme }),
+    openSession: (b, opts) => openSession(b, { ...opts, colorScheme: theme, realTiles }),
     M,
     LANDING,
     TMP,
@@ -91,6 +92,7 @@ async function save(page, name, clip, { file, size, quality = 80, pad = null, th
   const png = path.join(TMP, `${label}.png`);
   // A map view is a fixed overlay: a full-page capture would stretch it, so clip the viewport instead.
   const overlay = (await page.getByTestId('map-screen').count()) > 0;
+  await settleTiles(page);
   await page.screenshot({ path: png, clip, fullPage: !overlay });
   // A pad (CSS px per side) adds guide-crop background around the capture, so annotation pins can sit beside content.
   if (pad) await padPng(png, await page.evaluate(() => window.devicePixelRatio), pad);
@@ -153,7 +155,7 @@ try {
     if (wanted.length ? !wanted.includes(name) : PRODUCTION_CAPTURES.has(name)) continue;
     for (const theme of WARNING_SHOTS.includes(name) ? ['dark', 'light'] : ['dark']) {
       try {
-        await fn(contextFor(theme));
+        await fn(contextFor(theme, WARNING_SHOTS.includes(name)));
       } catch (e) {
         console.error(`FAILED ${name} (${theme}): ${e.message.split('\n')[0]}`);
         process.exitCode = 1;
@@ -161,6 +163,8 @@ try {
     }
   }
   await browser.close();
+  const tiles = await closeTiles();
+  if (tiles) console.log(`basemap tiles fetched: ${tiles}`);
 } finally {
   cleanTmp();
 }

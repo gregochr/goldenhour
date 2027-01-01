@@ -409,13 +409,13 @@ export const SHOTS = {
     const popover = page.getByTestId('map-warning-region');
     await popover.waitFor();
     await page.waitForTimeout(1000);
-    // From the chips to as far down as the picture's 630 x 864 shape reaches at the popover's width.
+    // The whole width of the phone, from just above the chips to the foot of the map, so the credit bar is in it.
     const c = await page.getByTestId('map-warning-chips').boundingBox();
-    const b = await popover.boundingBox();
-    const width = b.width + 16;
-    const clip = { x: b.x - 8, y: c.y - 8, width, height: Math.round((width * 864) / 630) };
-    console.log(`warn-where: popover ends ${Math.round(b.y + b.height - clip.y)} of ${clip.height} css px`);
-    await ctx.save(page, 'warn-where', clip, { size: [630, 864] });
+    const y = c.y - 8;
+    const clip = { x: 0, y, width: 375, height: Math.round(741 - y) };
+    const size = [630, Math.round((clip.height * 630) / clip.width)];
+    console.log(`warn-where: ${size[0]} x ${size[1]} px`);
+    await ctx.save(page, 'warn-where', clip, { size });
   },
   async 'warn-places'(ctx) {
     const page = await std(ctx, { w: 1600, h: 900, scale: 1 });

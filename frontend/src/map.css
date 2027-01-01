@@ -1166,6 +1166,9 @@
   color: var(--color-ink-2);
 }
 .wf-map-peek-body {
+  /* A containing block for its rows' `sr-only` words (absolutely placed): without one they escape this scroller, stretch
+     the map view's `overflow: hidden` body, and anything that brings one into view scrolls the whole map up. */
+  position: relative;
   border-top: 1px solid var(--color-line);
   padding: 4px 14px 14px;
   overflow: auto;

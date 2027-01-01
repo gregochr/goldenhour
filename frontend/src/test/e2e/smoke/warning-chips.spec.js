@@ -256,3 +256,20 @@ test('on a short phone a tap outside a raised popover still closes it', async ({
   await page.mouse.click(title.x + title.width / 2, Math.max(title.y - 10, 2));
   await expect(page.getByTestId('map-warning-region')).toHaveCount(0);
 });
+
+// The window list's rows carry screen-reader words, absolutely placed. If they escape the section's scroller they
+// stretch the map view's `overflow: hidden` body, and bringing one into view drags the whole map under the header.
+for (const size of SIZES.slice(1)) {
+  test(`${size.width}: the open window list gives the map view nothing to scroll`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await openWarned(page, size);
+    // Choosing the window through the phone's pill can leave the section open: open it if it is not.
+    const section = page.getByTestId('wf-map-peek-body');
+    if (!(await section.isVisible())) await page.getByTestId('wf-map-peek-btn-win').click();
+    await expect(section.getByTestId('wf-map-peek-win-row').first()).toBeAttached();
+    // Once the sheet's slide has ended. The one pixel is the map's counts footer, which sits that much low with the
+    // section closed too.
+    await expect.poll(() => page.locator('.wf-map-screen-body')
+      .evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  });
+}

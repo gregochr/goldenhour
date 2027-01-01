@@ -11,7 +11,7 @@ The pictures in which a weather warning shows (`WARNING_SHOTS` in `frontend/scri
 each now dark and light) are local sample captures. They replace the production ones of 2026-12-31 and later entries
 below until the release allows production captures again.
 
-- [ ] Retake the final sample set once the chip fixes are in (`landing/README.md`, "Light pictures")
+- [x] Final sample set taken with the chip fixes in, on the real basemap (`landing/README.md`, "Light pictures")
 - [ ] Captions and alt texts: say "Example forecast.", and name the window each picture now opens
 - [ ] After release, retake from production, dark and light
 

@@ -212,6 +212,12 @@ Then stop the two background jobs (`kill %1 %2`). Where Playwright's own Chromiu
 a Yellow rain warning on tomorrow's sunset and an Amber wind warning on the sunset after, so the shots open those
 windows. Their issue and update times are the moment the backend was seeded.
 
+These pictures draw the **real Esri basemap** (the other shots keep a flat stub), so the run needs to reach
+`server.arcgisonline.com`. Node fetches each tile once per run and hands it to the browser, through `HTTPS_PROXY`
+where one is set (a proxy with its own certificate authority needs `NODE_EXTRA_CA_CERTS`), and each shot waits until
+every tile has arrived; a tile that cannot be fetched fails the shot. The run opens 22 sessions and takes several
+minutes.
+
 **Production captures.** In `guide/shots/`, `tide-match.webp` (2026-12-23) is taken from production, as is
 `landing/shot-ahead.webp` (2026-12-30); `this-week-phone` was once one and has since been retaken locally. The script
 never takes `tide-match`. It does know `shot-ahead` and `this-week-phone`, so a run with no names skips them
