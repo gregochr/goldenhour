@@ -11,7 +11,7 @@ import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { locations, TODAY, TOMORROW } from './mapViewGlanceFixtures.js';
 import { reachLensStub } from './reachLensStub.js';
 import {
-  night as servedNight, NIGHTS_PENDING, readyNights, switchSequence,
+  night as servedNight, NIGHTS_PENDING, darkSkyBlock, readyNights, switchSequence,
 } from './nightFixtures.js';
 import { DEFAULT_MIN_STARS } from '../hooks/useMapFilters.js';
 import { ANY_TIER_ID } from '../utils/reachLens.js';
@@ -729,5 +729,220 @@ describe('Clear drops the door itself, so none of its words stand or come back',
     await night.serve();
 
     onANight();
+  });
+});
+
+/** Nights with no scores yet, which draw every dark-sky place whatever the rating floor. */
+const unscoredNights = (blocks = {}) => ({
+  nights: readyNights([TODAY, TOMORROW].map((date) => servedNight(date, {
+    darkSky: darkSkyBlock({ scored: false }), ...blocks,
+  }))),
+  interests: { nightSkyEvents: true, darkSkyNights: true },
+});
+/** Opens the Filters panel on a night too, where the dark-sky toggle `openFilters` looks for is not drawn. */
+const openPanel = async () => {
+  if (screen.getByTestId('wf-filters-chip').getAttribute('aria-expanded') !== 'true') await press('wf-filters-chip');
+};
+
+describe('a night ignores the subject filters a door set', () => {
+  it('draws every dark-sky place, counts no subject and words none, then puts the door back in Sun', async () => {
+    await open(door({ filterAction: 'SEASCAPE', minRating: 3 }), unscoredNights());
+    const sun = { drawn: drawn(), badge: badge() };
+    await openPanel();
+    expect(note()).toBe('Carrying Maybe and up · coastal spots');
+
+    await switchSequence('night');
+    await openPanel();
+
+    expect(drawn().length).toBeGreaterThan(sun.drawn.length);
+    expect(drawn()).toEqual(expect.arrayContaining(['Bamburgh']));
+    expect(note()).toBe('Carrying Maybe and up');
+    expect(badge()).toBe(0);
+
+    await switchSequence('sun');
+    await openPanel();
+
+    expect(drawn()).toEqual(sun.drawn);
+    expect(badge()).toBe(sun.badge);
+    expect(subjectOn('SEASCAPE')).toBe(true);
+    expect(note()).toBe('Carrying Maybe and up · coastal spots');
+  });
+
+  it('does the same for a door that names a night and carries a type', async () => {
+    await open(
+      door({
+        eventType: null, minRating: 3, filterAction: 'SEASCAPE', night: { date: TODAY, layer: 'ASTRO' },
+      }),
+      unscoredNights(),
+    );
+    await openPanel();
+
+    expect(screen.getByTestId('wf-win-pill').textContent).toContain('Tonight');
+    expect(drawn()).toEqual(expect.arrayContaining(['Bamburgh']));
+    expect(note()).toBe('Carrying Maybe and up');
+    expect(badge()).toBe(0);
+
+    await switchSequence('sun');
+    await openPanel();
+
+    expect(subjectOn('SEASCAPE')).toBe(true);
+    expect(note()).toBe('Carrying Maybe and up · coastal spots');
+  });
+
+  it.each([
+    ['floor', { minRating: 3 }, 'star-filter-4', 'star-filter-3'],
+    ['drive tier', { limitMinutes: 45 }, 'drive-time-filter-90', 'drive-time-filter-45'],
+  ])('drops a door whose %s the reader moved, so a night "Clear all" cannot bring its words back', async (
+    _, extra, moved, doorsOwn,
+  ) => {
+    const props = { ...unscoredNights(), ...reach() };
+    const view = await open(null, props);
+    await openFilters();
+    await press('location-type-filter-LANDSCAPE');
+    await view.again(door(extra), props);
+    await switchSequence('night');
+    await openPanel();
+    await press(moved);
+
+    await press('clear-all-filters');
+    await openPanel();
+
+    expect(note()).toBeNull();
+    // Nor does choosing the door's own value again: the door is gone, not merely unworded.
+    await press(doorsOwn);
+    await openPanel();
+    expect(note()).toBeNull();
+
+    await switchSequence('sun');
+    await openPanel();
+
+    expect(note()).toBeNull();
+    expect(subjectOn('LANDSCAPE')).toBe(true);
+  });
+
+  it('keeps the reader\'s own type and takes the door\'s on a night "Clear all" when no words are showing', async () => {
+    const view = await open(null, unscoredNights());
+    await openFilters();
+    await press('location-type-filter-LANDSCAPE');
+    await view.again(door({ filterAction: 'SEASCAPE' }), unscoredNights());
+    await switchSequence('night');
+    await openPanel();
+    await press('star-filter-4');
+
+    await press('clear-all-filters');
+    await switchSequence('sun');
+    await openPanel();
+
+    expect(subjectOn('LANDSCAPE')).toBe(true);
+    expect(subjectOn('SEASCAPE')).toBe(false);
+    expect(note()).toBeNull();
+  });
+
+  it('takes off only the door\'s own type when a night "Clear all" lifts a door that still narrows', async () => {
+    const view = await open(null, unscoredNights());
+    await openPanel();
+    await press('location-type-filter-LANDSCAPE');
+    await view.again(door({ filterAction: 'SEASCAPE', region: 'North East', focusNames: ['Bamburgh'] }), unscoredNights());
+    await switchSequence('night');
+    await openPanel();
+    expect(note()).not.toBeNull();
+
+    await press('clear-all-filters');
+    await switchSequence('sun');
+    await openPanel();
+
+    expect(subjectOn('LANDSCAPE')).toBe(true);
+    expect(subjectOn('SEASCAPE')).toBe(false);
+    expect(note()).toBeNull();
+  });
+
+  it('turns off the reader\'s own dark-sky filter on a night "Clear all" that lifts a door', async () => {
+    const view = await open(null, unscoredNights());
+    await openFilters();
+    await press('dark-sky-filter-toggle');
+    await view.again(door({ filterAction: 'SEASCAPE', focusNames: ['Bamburgh'] }), unscoredNights());
+    await switchSequence('night');
+    await openPanel();
+
+    await press('clear-all-filters');
+    await switchSequence('sun');
+    await openPanel();
+
+    expect(darkOn()).toBe(false);
+  });
+
+  it('takes both the door\'s dark-sky filter and its type on a night "Clear all"', async () => {
+    await open(door({ darkSky: true, filterAction: 'SEASCAPE' }), unscoredNights());
+    await switchSequence('night');
+    await openPanel();
+    expect(badge()).toBe(1);
+
+    await press('clear-all-filters');
+    await switchSequence('sun');
+    await openPanel();
+
+    expect(darkOn()).toBe(false);
+    expect(subjectOn('SEASCAPE')).toBe(false);
+    expect(note()).toBeNull();
+  });
+});
+
+describe('what else a night "Clear all" takes of a door, and what it leaves', () => {
+  const clearOnANight = async () => {
+    await switchSequence('night');
+    await openPanel();
+    // A floor of the reader's own gives the night something to clear.
+    await press('star-filter-4');
+    await press('clear-all-filters');
+    await openPanel();
+  };
+
+  it('takes down the region the door jumped to, with the scope that jump widened', async () => {
+    await open(door({ region: 'The Borders', minRating: 4 }), unscoredNights());
+    await openFilters();
+    expect(hasClass('wf-filters-scope-home', 'on')).toBe(false);
+
+    await clearOnANight();
+
+    expect(hasClass('wf-filters-scope-home', 'on')).toBe(true);
+  });
+
+  it('leaves a scope the reader chose', async () => {
+    await open(door({ minRating: 4 }), unscoredNights());
+    await openFilters();
+    await press('wf-filters-scope-all');
+
+    await clearOnANight();
+
+    expect(hasClass('wf-filters-scope-home', 'on')).toBe(false);
+  });
+
+  it('leaves an area the reader picked in Find over the door', async () => {
+    const d = door({ minRating: 4 });
+    const view = await open(d, unscoredNights());
+    await view.again(d, {
+      ...unscoredNights(), findPick: { kind: 'area', ids: [1, 2], name: 'The coast', nonce: 5 },
+    });
+
+    await clearOnANight();
+
+    expect(drawn()).toEqual(['Bamburgh']);
+  });
+});
+
+describe('a Find pick on a night', () => {
+  it('leaves the stored subjects as they were, and says nothing of them', async () => {
+    const view = await open(null, unscoredNights());
+    await openPanel();
+    await press('location-type-filter-LANDSCAPE');
+    await switchSequence('night');
+
+    await view.again(null, { findPick: { kind: 'place', id: 2, name: 'Tynemouth', nonce: 1 } });
+
+    expect(screen.queryByTestId('map-find-note')?.textContent ?? '').not.toContain('place-type');
+    await switchSequence('sun');
+    await openPanel();
+    expect(subjectOn('LANDSCAPE')).toBe(true);
+    expect(subjectOn('SEASCAPE')).toBe(false);
   });
 });
