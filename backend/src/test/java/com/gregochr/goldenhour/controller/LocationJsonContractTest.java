@@ -79,8 +79,8 @@ class LocationJsonContractTest extends AbstractControllerTest {
     }
 
     @Test
-    @WithMockUser
-    @DisplayName("GET /api/locations renders the exact pinned JSON contract")
+    @WithMockUser(roles = "PRO_USER")
+    @DisplayName("GET /api/locations renders the exact pinned JSON contract, highlights included for Pro")
     void getLocations_rendersExactJsonContract() throws Exception {
         RegionEntity region = RegionEntity.builder()
                 .id(9L).name("Lake District").enabled(true)

@@ -423,7 +423,7 @@ function MapView(props) {
   // The seasons on for the window's date, and the subject choices that filter anything then (none on a night).
   const isNightMap = isAuroraMode || isAstroMode;
   const { seasonsInDate, subjectFilters } = useMapSeasons({
-    date: isNightMap ? nightDate : date, activeTypeFilters, isNight: isNightMap,
+    date: isNightMap ? nightDate : date, activeTypeFilters, isNight: isNightMap, role,
   });
 
   // The place pools: typed, drawn and scoped, with their counts.

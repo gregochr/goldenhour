@@ -5,6 +5,8 @@ import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AddLocationRequest;
+import com.gregochr.goldenhour.model.LocationDto;
+import com.gregochr.goldenhour.model.PlaceSeason;
 import com.gregochr.goldenhour.model.LocationEnrichmentResult;
 import com.gregochr.goldenhour.exception.UpstreamLookupException;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
@@ -13,8 +15,11 @@ import com.gregochr.goldenhour.model.ValleyFloorCandidates;
 import com.gregochr.goldenhour.model.ValleyFloorCell;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -22,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import java.util.NoSuchElementException;
@@ -34,6 +40,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -49,6 +56,97 @@ class LocationControllerTest extends AbstractControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private LocationController locationController;
+
+    /** An invented place of each kind: both highlights, words only, seasons only, neither, and blank words. */
+    private void stubHighlightedRoster() {
+        when(locationService.findAll()).thenReturn(List.of(
+                highlighted(1L, "Example Castle", "Still water at dawn"),
+                highlighted(2L, "Example Wood", "Old oaks"),
+                highlighted(3L, "Example Fell", null),
+                highlighted(4L, "Example Quay", null),
+                highlighted(5L, "Example Ford", "   ")));
+        when(seasonCalendar.byLocation()).thenReturn(Map.of(
+                1L, List.of(new PlaceSeason("MOSSFORTNIGHT", "Best by the north gate")),
+                3L, List.of(new PlaceSeason("MOSSFORTNIGHT", null))));
+    }
+
+    private LocationEntity highlighted(Long id, String name, String knownFor) {
+        LocationEntity entity = buildEntity(id, name, 54.43, -2.96);
+        entity.setKnownFor(knownFor);
+        return entity;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LITE_USER", "SOMETHING_ELSE"})
+    @DisplayName("a caller without Pro gets no highlights, and a door flag only where there were some")
+    void getLocations_notPro_withholdsHighlights(String role) throws Exception {
+        stubHighlightedRoster();
+
+        String body = mockMvc.perform(get("/api/locations").with(user("reader").roles(role)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].knownFor").value(nullValue()))
+                .andExpect(jsonPath("$[0].seasons").isEmpty())
+                .andExpect(jsonPath("$[0].highlightsLocked").value(true))
+                .andExpect(jsonPath("$[1].knownFor").value(nullValue()))
+                .andExpect(jsonPath("$[1].highlightsLocked").value(true))
+                .andExpect(jsonPath("$[2].seasons").isEmpty())
+                .andExpect(jsonPath("$[2].highlightsLocked").value(true))
+                .andExpect(jsonPath("$[3].highlightsLocked").doesNotExist())
+                .andExpect(jsonPath("$[4].highlightsLocked").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("Still water at dawn", "Old oaks", "MOSSFORTNIGHT", "north gate");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PRO_USER", "ADMIN"})
+    @DisplayName("Pro and Admin get the highlights as stored, with no door flag anywhere")
+    void getLocations_pro_keepsHighlights(String role) throws Exception {
+        stubHighlightedRoster();
+
+        String body = mockMvc.perform(get("/api/locations").with(user("reader").roles(role)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].knownFor").value("Still water at dawn"))
+                .andExpect(jsonPath("$[0].seasons[0].code").value("MOSSFORTNIGHT"))
+                .andExpect(jsonPath("$[0].seasons[0].note").value("Best by the north gate"))
+                .andExpect(jsonPath("$[1].knownFor").value("Old oaks"))
+                .andExpect(jsonPath("$[2].seasons[0].code").value("MOSSFORTNIGHT"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("highlightsLocked");
+    }
+
+    @Test
+    @DisplayName("no authentication at all is treated as Lite")
+    void getLocations_nullAuthentication_withholdsHighlights() {
+        stubHighlightedRoster();
+
+        List<LocationDto> served = locationController.getLocations(null);
+
+        assertThat(served).extracting(LocationDto::knownFor).containsExactly(null, null, null, null, "   ");
+        assertThat(served).allSatisfy(location -> assertThat(location.seasons()).isEmpty());
+        assertThat(served).extracting(LocationDto::highlightsLocked)
+                .containsExactly(true, true, true, null, null);
+    }
+
+    @Test
+    @DisplayName("the Pro and Lite bodies carry different ETags, so a Lite request never revalidates a Pro body")
+    void getLocations_etagDiffersByRole() throws Exception {
+        stubHighlightedRoster();
+
+        String proEtag = mockMvc.perform(get("/api/locations").with(user("reader").roles("PRO_USER")))
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        String liteEtag = mockMvc.perform(get("/api/locations").with(user("reader").roles("LITE_USER"))
+                        .header(HttpHeaders.IF_NONE_MATCH, proEtag))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+
+        assertThat(proEtag).isNotBlank();
+        assertThat(liteEtag).isNotBlank().isNotEqualTo(proEtag);
+    }
 
     @Test
     @WithMockUser

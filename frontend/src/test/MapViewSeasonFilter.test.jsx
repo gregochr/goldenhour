@@ -131,6 +131,27 @@ describe('MapView season filter', () => {
 
     expect(chip()).toBeDisabled();
     expect(chip()).toHaveAttribute('title', 'The Moss fortnight filter is part of Pro');
+    expect(shown()).toBe(3);
+  });
+
+  it('keeps every place when a Pro season choice is still held after the role drops to Lite', async () => {
+    const map = (locations) => (
+      <SeasonsProvider>
+        <MapView locations={locations} date={TODAY} forecastDates={[TODAY]} autoEventType={null} heat={HEAT} />
+      </SeasonsProvider>
+    );
+    let view;
+    await act(async () => { view = render(map(LOCATIONS)); });
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    fireEvent.click(chip());
+    expect(shown()).toBe(2);
+
+    // A Lite reader's rows carry no seasons.
+    auth.role = 'LITE_USER';
+    await act(async () => { view.rerender(map(LOCATIONS.map((row) => ({ ...row, seasons: [] })))); });
+
+    expect(chip()).toBeDisabled();
+    expect(shown()).toBe(3);
   });
 });
 
