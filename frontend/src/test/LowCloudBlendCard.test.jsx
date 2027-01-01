@@ -232,6 +232,17 @@ describe('a save that fails', () => {
     expect(box('RECORD')).toHaveAttribute('aria-disabled', 'false');
   });
 
+  it('does not go on saying "Saved" from the press before', async () => {
+    setLowCloudBlend.mockResolvedValueOnce(held('RECORD')).mockRejectedValue({ response: { status: 500 } });
+    await mount(NEAR);
+    await press('RECORD');
+
+    await press('RESCUE');
+
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByTestId('low-cloud-blend-status')).toBeEmptyDOMElement();
+  });
+
   it('says it is checking, not saving, while it reads the setting back', async () => {
     const back = deferred();
     getLowCloudBlend.mockResolvedValueOnce(held()).mockReturnValue(back.promise);
