@@ -14,7 +14,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * The local twin of Flyway's {@code V255} seed and {@code V257} removal, which local H2 runs never apply
+ * The local twin of Flyway's {@code V255} seed and the {@code V257} and {@code V263} removals, which local H2 runs never apply
  * ({@code ddl-auto: update}). When the {@code season} table is empty it first adds the bluebell row and links every
  * location typed {@code BLUEBELL}; then it removes what {@code V257} removes, which an old file may still hold and the
  * code can no longer read: those type rows (locations load their types eagerly, so one would fail every location read),
