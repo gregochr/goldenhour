@@ -44,7 +44,7 @@ More guidebooks will bring more seasons. So the acceptance test for this whole s
 | D4 | **Seasons and weather are two things.** A season is a calendar and a place. Mist, frost and snow need a forecast detector, so they are never season rows. |
 | D5 | **`mist_prone` stays as it is.** It is a physical input to the forecast and the rating. Nothing here sets it. |
 | D6 | **A season never touches a rating, verdict or pick, and never raises a hot topic by the calendar alone.** |
-| D7 | Every role sees seasons and highlights; writes are ADMIN. |
+| D7 | Season names and dates are for every role. A place's highlights (its seasons, their notes and *Known for*) are Pro and Admin (owner, 2027-01-01): `GET /api/locations` withholds them from anyone else and the card draws a Pro door. Writes are ADMIN. |
 | D8 | **⚠️ No real highlight text in this repository.** It is public. Season names and dates are general knowledge and may be seeded. |
 
 **When something new earns code**

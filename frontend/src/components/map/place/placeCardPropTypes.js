@@ -30,6 +30,8 @@ export const placeCardPropTypes = {
     /** The place's season ticks and what it is known for (place-highlights-plan): the Highlights block. */
     seasons: PropTypes.arrayOf(PropTypes.shape({ code: PropTypes.string.isRequired, note: PropTypes.string })),
     knownFor: PropTypes.string,
+    /** Served true to a reader without Pro where the place has highlights: the block is a Pro door. */
+    highlightsLocked: PropTypes.bool,
     /** The other places to park (parking-spots-plan): the card's own block. */
     parkingSpots: PropTypes.arrayOf(PropTypes.shape({
       name: PropTypes.string.isRequired,

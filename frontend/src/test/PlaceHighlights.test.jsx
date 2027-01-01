@@ -2,7 +2,9 @@
 import {
   describe, it, expect, vi, beforeEach,
 } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import {
+  act, fireEvent, render, screen, within,
+} from '@testing-library/react';
 import { SeasonsProvider } from '../context/SeasonsContext.jsx';
 import PlaceHighlights from '../components/map/place/PlaceHighlights.jsx';
 import { fetchSeasons } from '../api/seasons.js';
@@ -82,5 +84,45 @@ describe('PlaceHighlights', () => {
 
     expect(screen.queryByTestId('map-callout-highlight')).toBeNull();
     expect(screen.getByTestId('map-callout-known-for')).toBeInTheDocument();
+  });
+});
+
+/** A Lite reader's row: the server has emptied both and marked it. */
+const LOCKED = { seasons: [], knownFor: null, highlightsLocked: true };
+
+describe('PlaceHighlights for a reader without Pro', () => {
+  it('draws one Pro door and none of the block', async () => {
+    await mount({ location: LOCKED });
+
+    expect(block()).toBeNull();
+    const trigger = screen.getByTestId('wf-highlights-upsell-trigger');
+    expect(trigger).toHaveAccessibleName('Highlights Pro');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('wf-highlights-upsell-popover')).toBeNull();
+  });
+
+  it('says what Pro shows when opened, with no upgrade control', async () => {
+    await mount({ location: LOCKED });
+    fireEvent.click(screen.getByTestId('wf-highlights-upsell-trigger'));
+
+    const popover = screen.getByTestId('wf-highlights-upsell-popover');
+    expect(popover).toHaveAccessibleName('Highlights');
+    expect(popover).toHaveAccessibleDescription(
+      'See what a place is known for, and when something special is in season there, '
+      + 'such as bluebells or autumn colour.',
+    );
+    expect(within(popover).queryByRole('link')).toBeNull();
+    expect(within(popover).getAllByRole('button').map((b) => b.textContent)).toEqual(['Not now']);
+  });
+
+  it.each([
+    ['a past window', { event: { ...EVENT, past: true } }],
+    ['an aurora night', { event: { ...EVENT, kind: 'aur' } }],
+    ['a place without the flag and nothing to say', { location: { seasons: [], knownFor: null } }],
+  ])('draws no door on %s', async (_name, props) => {
+    await mount({ location: LOCKED, ...props });
+
+    expect(screen.queryByTestId('map-callout-highlights-door')).toBeNull();
+    expect(block()).toBeNull();
   });
 });

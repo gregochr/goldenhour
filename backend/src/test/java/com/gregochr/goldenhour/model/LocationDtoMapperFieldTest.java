@@ -115,6 +115,8 @@ class LocationDtoMapperFieldTest {
         expected.put("parkingSpots", spots);
         expected.put("seasons", seasons);
         expected.put("knownFor", "known-for");
+        // Set only by LocationDto.withoutHighlights, never by the mapper.
+        expected.put("highlightsLocked", null);
 
         assertThat(components(dto)).containsExactlyEntriesOf(expected);
     }
