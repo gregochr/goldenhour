@@ -39,6 +39,13 @@ calls a point, not 1.2. B0 mapped where the two differ, and **a point there has 
 
 Most of the south coast's winter horizon points are in there. The hidden days count how many places this leaves out.
 
+**Two smaller differences from the test,** measured on 1 January by the session behind `low-cloud-more-models-plan.md`. Both are accepted, not corrected:
+
+- between ECMWF's three-hour steps the live service draws a curve where the test drew a straight line: 95% of hours within 5 points, 10 at worst, so at most about 2.5 in the blend;
+- the live service picks a land cell where the test took the nearest one: different at 3 to 6 of 24 points, depending on the model. Asking for the nearest cell would change today's number too.
+
+Either can move a slot sitting near 60. So the hidden days compare the stored blend with the replay (§6).
+
 ## 3. What Claude is told
 
 Letting a slot in while telling Claude "low cloud 85%" would only earn it one star. So for a **rescued slot only**, every low-cloud figure from the sun's side comes from the blend
@@ -138,6 +145,7 @@ going through means the cost claim is right. If it is refused, look again from a
 - no cloud request refused for the limit, and no more than 1% of chunks falling back;
 - the day's total stays under 9,500 calls, and the blend adds no more than 1,000;
 - between 4% and 15% of today's and tomorrow's slots would have been rescued (9% on past days);
+- the stored blend and the archive replay of the same slots fall on the same side of 60 at least 90% of the time;
 - the thin-strip slots among them are counted and shown.
 
 A few days cannot show whether the blend is right about the sky; that is January's job.
