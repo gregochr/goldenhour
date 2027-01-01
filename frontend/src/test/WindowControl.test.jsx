@@ -158,6 +158,7 @@ describe('WindowControl — disclosure semantics (map-tab-v2-plan.md §3 P12 a11
     const pill = screen.getByTestId('wf-win-pill');
     fireEvent.click(pill);
     const menu = screen.getByTestId('wf-win-menu');
+    expect(menu).toHaveAttribute('data-map-obstacle', 'box');
     expect(menu).not.toHaveAttribute('aria-modal');
     // Tab still reaches the rest of the page — no `tabindex`-manipulating containment here at all,
     // the app-wide rule `useDialogFocus`'s own class doc records (this component never calls it).

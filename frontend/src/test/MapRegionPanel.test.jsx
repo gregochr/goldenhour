@@ -536,3 +536,10 @@ describe('MapRegionPanel — what it announces', () => {
     expect(swatches[0]).not.toBe(swatches[1]);
   });
 });
+
+describe('MapRegionPanel as a map obstacle', () => {
+  it('declares itself, so no label is drawn under it', () => {
+    renderPanel();
+    expect(screen.getByTestId('wf-reg-panel')).toHaveAttribute('data-map-obstacle', 'box');
+  });
+});

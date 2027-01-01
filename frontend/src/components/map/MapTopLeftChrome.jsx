@@ -156,7 +156,7 @@ export default function MapTopLeftChrome({
     content: <MapPulldownBlock {...parts} onOriginPress={() => closeAfterOriginPress(onOpenChange)} />,
   } : null;
   return (
-    <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl">
+    <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl" data-map-obstacle="rows">
       {/* The desktop/tablet toolbar (Fell F5f, D7) is the group's first row; the phone passes none. */}
       {toolbar}
       {/* The Sun / Night switch and the Night notes (night-nav-plan.md B0). */}

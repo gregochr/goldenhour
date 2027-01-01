@@ -256,9 +256,10 @@ function useUnmountHandoff(rootRef, unmountFocusRef) {
  * @param {?object} props.guide - see the door's own prop
  * @param {string} props.testIdPrefix - see the door's own prop
  * @param {Function} props.onDismiss - "Not now"
+ * @param {boolean} props.mapObstacle - see the door's {@code popoverIsMapObstacle}
  */
 function UpsellPopover({
-  ids, popRef, headingRef, triggerRef, heading, body, note, guide, testIdPrefix, onDismiss,
+  ids, popRef, headingRef, triggerRef, heading, body, note, guide, testIdPrefix, onDismiss, mapObstacle,
 }) {
   return (
     <div
@@ -270,6 +271,7 @@ function UpsellPopover({
       aria-describedby={note ? `${ids.body} ${ids.note}` : ids.body}
       className="wf-pro-upsell"
       data-testid={`${testIdPrefix}-popover`}
+      data-map-obstacle={mapObstacle ? 'box' : undefined}
     >
       <ProUpsellContent
         heading={heading}
@@ -320,6 +322,7 @@ UpsellPopover.propTypes = {
   guide: PropTypes.shape({ section: PropTypes.string, page: PropTypes.string }),
   testIdPrefix: PropTypes.string.isRequired,
   onDismiss: PropTypes.func.isRequired,
+  mapObstacle: PropTypes.bool.isRequired,
 };
 
 /**
@@ -345,7 +348,7 @@ UpsellPopover.propTypes = {
  */
 export default function ProUpsellDoor({
   label, heading, body, testIdPrefix, className = '', unmountFocusRef = null,
-  note = null, guide = null,
+  note = null, guide = null, popoverIsMapObstacle = false,
 }) {
   const [open, setOpen] = useState(false);
   const uid = useId();
@@ -410,6 +413,7 @@ export default function ProUpsellDoor({
           guide={guide}
           testIdPrefix={testIdPrefix}
           onDismiss={() => close(true)}
+          mapObstacle={popoverIsMapObstacle}
         />
       )}
     </div>
@@ -432,4 +436,6 @@ ProUpsellDoor.propTypes = {
    * Pass it only where the door is the lock, which is the only place this component is rendered.
    */
   guide: PropTypes.shape({ section: PropTypes.string, page: PropTypes.string }),
+  /** The open popover hides map labels (it stands over the map): it declares itself to the label placer. */
+  popoverIsMapObstacle: PropTypes.bool,
 };

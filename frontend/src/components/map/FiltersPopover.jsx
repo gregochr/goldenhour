@@ -138,13 +138,13 @@ export default function FiltersPopover({
           reserveCloseStrip
           restoreFallback={restoreFallback}
         >
-          <div ref={panelRef} id="wf-filters-panel" data-testid="wf-filters-panel" className="wf-filters-sheet">
+          <div ref={panelRef} id="wf-filters-panel" data-testid="wf-filters-panel" data-map-obstacle="box" className="wf-filters-sheet">
             {panelBody}
           </div>
         </BottomSheet>
       ) : (
         open && (
-          <div ref={panelRef} id="wf-filters-panel" data-testid="wf-filters-panel" className="wf-filters-panel" role="dialog" aria-label="Map filters">
+          <div ref={panelRef} id="wf-filters-panel" data-testid="wf-filters-panel" data-map-obstacle="box" className="wf-filters-panel" role="dialog" aria-label="Map filters">
             {panelBody}
           </div>
         )

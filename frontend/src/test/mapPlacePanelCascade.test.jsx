@@ -161,7 +161,8 @@ describe('the right-hand and centred chrome clear the panel (K1, section 6 #10)'
 
   it.each([
     ['.wf-map-tab .leaflet-right', 'right', 'var(--wf-place-w, 0px)'],
-    ['.wf-map-scored-legend', 'right', 'calc(54px + var(--wf-place-w, 0px))'],
+    ['.wf-map-scored-legend', 'right', 'calc(var(--wf-toast-rest-right) + var(--wf-place-w, 0px))'],
+    ['.wf-map-scored-legend', '--wf-toast-rest-right', '54px'],
     ['.wf-map-empty', 'right', 'var(--wf-place-w, 0px)'],
   ])('%s reads --wf-place-w for %s', (selector, prop, value) => {
     expect(declared(selector, prop)).toBe(value);

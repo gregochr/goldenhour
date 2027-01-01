@@ -348,7 +348,7 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   newly selected place to the centre of the clear area (the map less 60px on every side and less the panel), or null.
   `MapPlacePanel` (`usePlacePanelPan`) runs it **once per newly selected place** (keyed on the place's id), with `panelWidth = min(384, size.x / 2)`
   computed (never read), obstacles = the right-hand controls at their RESTING positions (width and height from the live box, the
-  horizontal place computed from the stylesheet's `right` offset plus the panel, so a pick inside the 350ms slide never reads a
+  horizontal place computed from the stylesheet's resting offset plus the panel, so a pick inside the 350ms slide never reads a
   half-way rect), each inflated by 24px (the ring's radius and a gap) before the test so a ring never sits against a control. It is held, not spent, on a zero-width container or while a door's fly is in flight (`flyInFlightRef`, from `hooks/useMapCamera.js`), and
   runs on the map's next `moveend`/`resize` or when the container shows (a ResizeObserver). A door's own fly aims half the
   panel's width to the right of the place (`components/map/camera/FlyToController.jsx`'s `placePanelOpen`) so it lands in the clear centre. It
@@ -434,7 +434,7 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   `--wf-place-w: min(384px, 50%)`. Leaflet's right corner (`.leaflet-right`), the scored-locations
   toast (`.wf-map-scored-legend`, no longer a Tailwind `right-[54px]`; `components/map/MapScoredToast.jsx`) and `.wf-map-empty` (`MapEmptyPills.jsx`) move by it
   with a 350ms transition (none under reduced motion); `.wf-map-chrome-tl` (the toolbar's group), the left drilldown panels and the bottom-left
-  legend bar subtract it from their width bounds. `MapLabels` treats the panel as an obstacle (`obstacleSelector()` in `utils/mapLabelPlacement.js`, formerly the `OBSTACLE_SELECTOR` constant in `MapLabels.jsx`) and its
+  legend bar subtract it from their width bounds. `MapLabels` treats the panel as an obstacle (its own `data-map-obstacle`; see *Label obstacles declare themselves*) and its
   `chromeKey` carries the open flag (the nonce that a top-right `right` transition used to bump is now a constant 0). The tooltip (z 1400) may paint over
   the panel edge; below a 280px bound the panel (z 1350) overlaps the left drilldowns. Both accepted.
 - **The side-column scale (K6, defined here for P3).** `--side-k` 10px, `--side-val` 11px, `--side-row` 13px,
@@ -760,7 +760,15 @@ phones only, from `useIsMobile`) puts its top inset under the foot of `wf-map-ch
 rows are inside it), 44px below, because a place label stands about 35px above its point. It is capped so 90px stay for the
 places. If the chrome's height changes within 10 s (warnings arriving late) it fits once more (`useChromeRefit`, driven by
 `useChromeTlHeight`'s nonce), but never after any pointer, wheel or key press, a selection, or the map leaving the screen.
-The faded scored toast (`.wf-map-scored-legend-gone`, phones only) is no label obstacle, and its fade re-places the labels.
+The faded scored toast (it declares `toast-faded`, phones only) is no label obstacle, and its fade re-places the labels.
+
+**Label obstacles declare themselves** (`utils/mapLabelPlacement.js`, `obstacleSelector()`). A surface drawn over the map
+puts `data-map-obstacle` on its own element; the placement code names no component, so a class or test id can be renamed
+freely and a new panel needs one attribute. Values: `box` (its own rect), `rows` (each child, never the group: the top-left
+group), `toast` / `toast-faded` (the scored toast; the faded one hides no label, but the docked panel's pan still counts it
+and reads its resting offset from `--wf-toast-rest-right` in `map.css`). An absolutely positioned dropdown or panel needs
+its own attribute even inside an obstacle group. The docked place panel declares itself and the phone's card does not.
+The one exception is Leaflet's bottom-right corner, which Leaflet builds: it is queried by class inside the map container.
 Measured limit: at 320x568 with two warnings, 2 of 4 far-apart places get a label. Desktop and tablet fit as before.
 
 ## Places forecast for one light only (one-light-places-plan.md, 2026-12-30)

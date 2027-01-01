@@ -306,7 +306,7 @@ export default function MapTideStrip(props) {
   return (
     <div
       className="wf-map-tide-strip" ref={setNode} tabIndex={-1}
-      role="group" aria-label="Tide" data-testid="wf-tide-strip"
+      role="group" aria-label="Tide" data-testid="wf-tide-strip" data-map-obstacle="box"
     >
       <TideStripBody
         model={model} tide={tide} activeRow={activeRow} sunriseTime={sunriseTime}

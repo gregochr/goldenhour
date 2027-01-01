@@ -5,7 +5,7 @@ import CloseButton from '../shared/CloseButton.jsx';
 /** The LITE viewline-upsell chip: the Pro door and its dismiss cross. */
 export default function ViewlineUpsellChip({ onDismiss, mapPaneRef }) {
   return (
-    <div data-testid="viewline-upsell-chip" className="wf-viewline-upsell">
+    <div data-testid="viewline-upsell-chip" data-map-obstacle="box" className="wf-viewline-upsell">
       {/* The door's popover opens UPWARD (this column hugs the map's bottom edge). If the alert
           ends while focus is inside the door, or the cross is pressed, focus goes to the map pane
           root (tabIndex -1), not <body>, where the pane's Escape handler would never hear it. */}
@@ -14,6 +14,7 @@ export default function ViewlineUpsellChip({ onDismiss, mapPaneRef }) {
         heading={AURORA_UPSELL_HEADING}
         body={AURORA_UPSELL_BODY}
         testIdPrefix="viewline-upsell"
+        popoverIsMapObstacle
         className="wf-pro-upsell-door--up"
         unmountFocusRef={mapPaneRef}
         guide={{ section: 'auroraMap' }}

@@ -471,6 +471,7 @@ export default function MapRegionPanel({
     <div
       ref={rootRef}
       data-testid="wf-reg-panel"
+      data-map-obstacle="box"
       className="wf-win-panel wf-reg-panel"
       role="dialog"
       // Programmatically focusable, not a tab stop — `RegionsJump`'s dialog does the same.

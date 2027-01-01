@@ -33,6 +33,7 @@ export default function MapEmptyPills({
         <div className={hidesOnlyForecast ? 'wf-map-empty wf-map-empty-low' : 'wf-map-empty'}>
           <div
             data-testid="wf-map-no-forecast"
+            data-map-obstacle="box"
             className={hidesOnlyForecast ? 'wf-map-key wf-map-key-wrap' : 'wf-map-key'}
           >
             {hidesOnlyForecast
@@ -47,7 +48,7 @@ export default function MapEmptyPills({
           same centre pill as above, never stacked on it. */}
       {!heatOffered && placesCount > 0 && !noForecastLineShown && !hideDayCard && (
         <div className="wf-map-empty">
-          <div data-testid="wf-map-no-places" className="wf-map-key">
+          <div data-testid="wf-map-no-places" data-map-obstacle="box" className="wf-map-key">
             No places to draw on the map yet
           </div>
         </div>

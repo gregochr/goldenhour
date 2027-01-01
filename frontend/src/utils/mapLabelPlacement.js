@@ -21,18 +21,24 @@ import {
 
 /**
  * Live chrome to seed as obstacles (README §6: "the window bar, toolbar (Regions, List, Tide, Filters),
- * legend bar, zoom group, the open callout and any open menu") — every piece of
- * chrome this tab actually ships, live TODAY. Queried each placement pass from
+ * legend bar, zoom group, the open callout and any open menu"). <b>Each surface declares itself</b> with a
+ * `data-map-obstacle` attribute on its own element; nothing here names a component. Queried each placement pass from
  * `map.getContainer().parentElement` — the wrapper `MapView` renders both the Leaflet container and
- * these React-rendered siblings into.
+ * these React-rendered siblings into. The values:
+ * <ul>
+ *   <li>`box`: the element's own rect;</li>
+ *   <li>`rows`: each of the element's children, not the element (the top-left group);</li>
+ *   <li>`toast` / `toast-faded`: the scored-locations toast, shown or faded away (only the former hides labels).</li>
+ * </ul>
  *
- * <p>`wf-jump-menu` (P11) is the Regions jump list's own open dropdown, and needs its OWN entry for
- * the same reason `wf-win-menu`/`wf-filters-panel` already do despite nesting inside
- * `wf-map-chrome-tl`: an absolutely-positioned dropdown overflows its trigger
- * chip's own layout box, so the chrome wrapper's `getBoundingClientRect()` does not cover it — only
- * the panel's own rect does. The closed chip needs no entry of its own; the wrapper already covers it.
+ * <p><b>An absolutely positioned dropdown or panel needs its own attribute</b> even when it nests inside a group that
+ * has one: it overflows its trigger's layout box, so the group's `getBoundingClientRect()` does not cover it. A
+ * surface that hugs the frame (the drilldown panels) is several hundred pixels tall and nothing else covers it.
+ * Of the place card's two shapes only the docked panel declares itself: the phone's floating card follows its point.
+ * The empty state declares its CHIP, never the `inset: 0` wrapper, which would seed the whole frame and drop every
+ * label (measured before seeding: a region name overlapped the chip by 311px²).
  *
- * <h2>⚠️ Adding to this list is not free — measure it</h2>
+ * <h2>⚠️ Adding an obstacle is not free — measure it</h2>
  *
  * <p>The escape ladder is anchor-relative and its reach is small and asymmetric. Measured from the
  * SEEDED (5px-padded) rect's edge: <b>~27.5px vertically</b> for a 17px chip
@@ -60,7 +66,7 @@ import {
  * the obvious cure is a proven no-op: `placeLabelPass` only grows its `boxes` list, so a retry pass
  * after the greedy one recovers nothing by construction.
  *
- * <p>⚠️ <b>A fifth entry deserves a run of the harness rather than an argument</b>
+ * <p>⚠️ <b>A new obstacle deserves a run of the harness rather than an argument</b>
  * (`scripts/measurements/label-obstacle/`) — and read that section's FINDINGS rather than quoting
  * its counts. Those counts moved on all eight of this PR's review rounds, every time because the
  * instrument got more faithful, never because this code changed.
@@ -68,57 +74,22 @@ import {
 // A function, not a module constant: built per placement pass so no static table sits at module level.
 export function obstacleSelector() {
   return [
-    // The top-left group's CHILD ROWS, one obstacle each, never the group's own box (Fell F5j T3): the toolbar row now
-    // carries the hot-topic chips and can be as wide as the map, so one rectangle around the group would also blank
-    // the air beside the narrower warning and Find rows under it. The rows are the toolbar, the whole-sky lines, the
-    // window control (when not in the view's header), the Best bet line, the warning rows, the lens strip and the Find rows.
-    '[data-testid="wf-map-chrome-tl"] > *',
-    '[data-testid="wf-map-chrome-bl"]',
-    // The phone's topic column (Fell F5j T3): a frame-level sibling of the chrome groups at the map's right edge,
-    // 36px buttons the labels must not run under. It is the container's own box, wide as one button (the container is
-    // `pointer-events: none` and shrink-to-fit), so it costs little.
-    '[data-testid="wf-topics-column"]',
-    // The tide strip (tide-window-plan.md T6/T7): since Fell F5f it opens as a menu under the toolbar, an absolutely
-    // positioned child of the toolbar, so the group's rect does not cover it and it needs its own entry. The Lite
-    // reader's Pro explainer hangs from the same place for the same reason.
-    '[data-testid="wf-tide-strip"]',
-    '[data-testid="wf-tide-upsell"]',
-    // The empty state's CHIP, centred in the map body — never its `inset: 0` wrapper, which would
-    // seed the whole frame and drop every label. Present in the DOM only while the map has no
-    // forecast for the window on screen, i.e. only while the rating gate has already removed every
-    // rated chip, so on any populated map this entry matches nothing and costs the placer nothing.
-    // Measured before seeding: a region name overlapped it by 311px², its bottom edge under the chip.
-    '[data-testid="wf-map-no-forecast"]',
-    '[data-testid="wf-map-no-places"]',
-    '[data-testid="wf-win-menu"]',
-    '[data-testid="wf-jump-menu"]',
-    '[data-testid="wf-filters-panel"]',
-    '[data-testid="wf-legend-panel"]',
-    // The drilldown's two levels (map-landing-plan.md §3 L5, L6). ⚠️ **Each needs its OWN entry**,
-    // and the first cut of this comment gave the wrong reason for it — it said the panel "nests
-    // inside `wf-map-chrome-tl`", which was true for about an hour: L5's review moved it out to
-    // frame level at z-index 1150 and the note did not follow. The standing reason is simpler and
-    // survives that move — a panel is its own absolutely-positioned element, several hundred pixels
-    // tall, and nothing else in this list has a rect that covers it. Without an entry the obstacle
-    // stayed the ~504×40px window control while the panel covered chips the placer believed were
-    // clear, and perversely SHRANK at the moment the panel replaced the menu. The two levels are
-    // mutually exclusive, so at most one of these ever matches.
-    '[data-testid="wf-win-panel"]',
-    '[data-testid="wf-reg-panel"]',
-    '[data-testid="viewline-upsell-chip"]',
-    '[data-testid="viewline-upsell-popover"]',
-    // Not once it has faded (phones only, `MapScoredToast`): an invisible chip must not hide a label.
-    '[data-testid="photocast-scored-legend"]:not(.wf-map-scored-legend-gone)',
-    // The docked place panel (map-place-panel-plan.md K1, section 6 #9): full height down the map's right edge, so a label
-    // placed under it would be hidden. The phone's floating card is not an obstacle (it follows its point), only the
-    // panel, which is why the entry names the variant.
-    '[data-testid="map-callout"][data-variant="panel"]',
+    '[data-map-obstacle="box"]',
+    // A group whose CHILD ROWS count, one obstacle each, never its own box (Fell F5j T3): the top-left group's toolbar
+    // row carries the hot-topic chips and can be as wide as the map, so one rectangle around the group would also
+    // blank the air beside the narrower warning and Find rows under it.
+    '[data-map-obstacle="rows"] > *',
+    // The scored-locations toast. It declares `toast-faded` once it has faded (phones only, `MapScoredToast`): an
+    // invisible chip must not hide a label.
+    '[data-map-obstacle="toast"]',
   ].join(', ');
 }
 
 /**
  * Leaflet's OWN bottom-right corner container — the zoom control and the centre-on-home control share it, and
- * it is a child of the map's container rather than a sibling, so the sibling selector cannot reach it.
+ * it is a child of the map's container rather than a sibling, so the sibling selector cannot reach it. It is the one
+ * obstacle named by class rather than by attribute: Leaflet creates this corner element itself, and shares it between
+ * whatever controls are added to it, so no line of ours builds it.
  */
 const LEAFLET_CORNER_SELECTOR = '.leaflet-bottom.leaflet-right';
 

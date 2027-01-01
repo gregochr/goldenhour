@@ -307,3 +307,10 @@ describe('MapTopLeftChrome — clearing Find\'s area row', () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe('MapTopLeftChrome as a map obstacle', () => {
+  it('declares its CHILD ROWS as the obstacles, never its own box', () => {
+    render(<MapTopLeftChrome {...props()} />);
+    expect(screen.getByTestId('wf-map-chrome-tl')).toHaveAttribute('data-map-obstacle', 'rows');
+  });
+});

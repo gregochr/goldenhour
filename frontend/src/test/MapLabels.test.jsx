@@ -1100,7 +1100,7 @@ describe('MapLabels — obstacle seeding from the live chrome', () => {
     // Leaflet container inside the SAME wrapper `MapView` renders both into.
     // The group's CHILD ROW is the obstacle (Fell F5j T3), never the group's own box.
     const group = document.createElement('div');
-    group.setAttribute('data-testid', 'wf-map-chrome-tl');
+    group.setAttribute('data-map-obstacle', 'rows');
     const chrome = document.createElement('div');
     group.appendChild(chrome);
     currentMap.wrap.appendChild(group);
@@ -1122,32 +1122,30 @@ describe('MapLabels — obstacle seeding from the live chrome', () => {
     expect(home.style.display).toBe('none');
   });
 
-  // map-tab-v2-plan.md §3 P8 review: the selector was missing four pieces of chrome that are LIVE
-  // TODAY (P7), not merely a future phase's — each covered here individually so a regression on
-  // any one piece fails its own case rather than a single combined test that could pass by
-  // accident on the others.
+  // The placer reads the `data-map-obstacle` values; that each real surface carries one is pinned on the real
+  // components (`mapObstacles.test.jsx` and the component suites). The rows below name the surfaces by value.
   it.each([
-    ['the LITE viewline upsell chip', 'viewline-upsell-chip'],
-    ['the LITE viewline door\'s open popover', 'viewline-upsell-popover'],
-    ['the scored-locations legend', 'photocast-scored-legend'],
+    ['the LITE viewline upsell chip', 'box'],
+    ['the LITE viewline door\'s open popover', 'box'],
+    ['the scored-locations legend', 'toast'],
     // map-tab-v2-plan.md §3 P11 — the Regions jump list's own open dropdown, added to
     // `OBSTACLE_SELECTOR` alongside `wf-win-menu`/`wf-filters-panel` for the identical reason: it
     // overflows its trigger chip's own layout box, so `wf-map-chrome-tr`'s rect does not cover it.
-    ['the Regions jump menu', 'wf-jump-menu'],
+    ['the Regions jump menu', 'box'],
     // map-landing-plan.md §3 L5/L6 — BOTH drilldown levels. ⚠️ Neither
     // panel was in this list's coverage when it was added; a review lens measured that deleting
     // both entries from `MapLabels` left every one of their specs green, so the
     // placer would happily put a chip under a several-hundred-pixel panel with nothing failing.
-    ['the window panel', 'wf-win-panel'],
-    ['the region panel', 'wf-reg-panel'],
+    ['the window panel', 'box'],
+    ['the region panel', 'box'],
     // tide-window-plan.md T7 — on the phone the strip is a SIBLING of `.wf-map-chrome-bl`, not a
     // child of it (unlike the desktop mount, already covered via that entry), so it needs its own.
-    ['the tide strip', 'wf-tide-strip'],
-  ])('seeds %s as an obstacle', async (_label, testid) => {
+    ['the tide strip', 'box'],
+  ])('seeds %s as an obstacle', async (_label, value) => {
     h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
     const chrome = document.createElement('div');
-    chrome.setAttribute('data-testid', testid);
+    chrome.setAttribute('data-map-obstacle', value);
     currentMap.wrap.appendChild(chrome);
     stubRect(currentMap.container, WHOLE_FRAME);
     stubRect(chrome, EVERYTHING);
@@ -1162,7 +1160,7 @@ describe('MapLabels — obstacle seeding from the live chrome', () => {
     h.measure(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
     const panel = document.createElement('div');
-    panel.setAttribute('data-testid', 'wf-filters-panel');
+    panel.setAttribute('data-map-obstacle', 'box');
     currentMap.wrap.appendChild(panel);
     stubRect(currentMap.container, WHOLE_FRAME);
     stubRect(panel, EVERYTHING);

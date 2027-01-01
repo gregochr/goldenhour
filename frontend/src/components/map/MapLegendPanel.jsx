@@ -435,7 +435,7 @@ export default function MapLegendPanel({
       </button>
 
       {open && (
-        <div ref={panelRef} id="wf-legend-panel" data-testid="wf-legend-panel" className="wf-legend-panel" role="dialog" aria-label="Map legend">
+        <div ref={panelRef} id="wf-legend-panel" data-testid="wf-legend-panel" data-map-obstacle="box" className="wf-legend-panel" role="dialog" aria-label="Map legend">
           <LegendPanelBody
             {...body}
             ramp={ramp}
