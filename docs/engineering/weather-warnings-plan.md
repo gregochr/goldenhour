@@ -631,7 +631,9 @@ moves to the map's credit bar. No flag, one PR. This supersedes the map parts of
 2. **Off the phone** the credit is its own block line, allowed to wrap (the docked panel's `nowrap` rule must not reach
    it), and `.wf-map-chrome-bl` and `.wf-map-scored-legend` rise by `--wf-credit-h`, so neither the legend nor the toast
    covers it. Panels fitted to the frame (`useFitToFrame`) subtract it from their room.
-3. **Exception:** a modal `BottomSheet` (a phone's Regions or Filters) dims and covers the whole map, chips included.
+3. **Exception:** a layer over the whole map covers it, chips included: a phone's modal `BottomSheet` (Regions or Filters), the
+   List dialog's scrim, and a tablet's Ask sheet. And on a short phone (under 620px tall) with the place sheet open, the tile
+   credit's line goes and the Met Office line stays: the sheet covered the tile credit there before.
 4. Ink and ground need rules stronger than the attribution's own `!important` 9 px ones. The prefix is saved and put back.
 
 **The popover**
@@ -664,3 +666,11 @@ moves to the map's credit bar. No flag, one PR. This supersedes the map parts of
 13. Ask carries each warning's own line and prints the latest among the warnings its answer attaches.
 14. `NO_WARNINGS` is a module constant, so its `attribution` becomes a getter.
 15. The stale line is printed once: by the chips' row when it draws, else by the lens strip.
+
+**From the review of the build**
+16. The popover is never squeezed out on a short screen: it is at least 240px tall, or all the room between the map's top and
+    the credit when that is less. It runs over the peek bar first, then up over the chip rows; never over the credit.
+17. Its room and left edge are measured again whenever the toolbar or chip row it hangs from changes size ("+N more",
+    topic chips arriving) and after the phone breakpoint remounts it. The two-line limit is judged again when the docked
+    place panel or the topic column comes or goes.
+18. When the poll withdraws the open warning with focus inside its popover, focus goes to the pane.
