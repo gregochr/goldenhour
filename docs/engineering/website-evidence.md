@@ -10,7 +10,8 @@ replace the entry rather than adding a second one.
 **What it shows.**
 - The average absolute difference in low cloud at sunrise and sunset, past forecast against ERA5, by days ahead. In
   percentage points for days 0 to 6: 25.5, 25.7, 24.4, 24.9, 29.3, 30.8, 33.6. A forecast for another day in the same
-  month (same viewpoint and event) differs by 42.0.
+  month (same viewpoint and event) differs by 42.0. A recorded measurement, no longer
+  shown on the page (removed 2027-01-01 at the owner's request: it needed explaining and added little).
 - The step from day 3 to day 4 is +4.4 (95% +1.8 to +6.7). The steps within days 0 to 3 all straddle zero.
 - "What I hadn't expected was that even a single word would be wrong most of the time. By the final forecast on the day,
   only 309 of 762 hints still held. Of the 308 that originally said 'promising', just 89 held." The early-look check's screen-level
@@ -32,8 +33,8 @@ replace the entry rather than adding a second one.
   `vs_same_day` in `by-day.json`. In
   percentage points for days 0 to 6: 18.9, 21.5, 27.0, 29.1, 32.7, 35.4, 37.0 (day 0 is the 00 UTC run against the
   same-day forecast).
-- The different-day figure of 42, shown on the dashed line and explained in the caption: `reference_vs_era5` in
-  `by-day.json`.
+- The different-day figure of 42: `reference_vs_era5` in `by-day.json`. A recorded measurement, no longer shown on the
+  page (removed 2027-01-01 at the owner's request: it needed explaining and added little).
 
 **Source.** `scripts/measurements/early-look/leads.py` over the archived Open-Meteo runs of the check in
 `early-look-check-plan.md`: 127 runs (every second day from 2026-04-02), 20 viewpoints in four northern England
@@ -49,9 +50,15 @@ was forecast, but the recorded weather shows 35%" is a worked example of a gap o
 
 **The graph.** Two drawings of the same data (a wide one and a phone one; `docs/design/forecast-horizon/`): a path whose
 height is the `vs_era5` gap on a zero-based axis, through each of the seven values (26, 26, 24, 25, 29, 31, 34 printed),
-solid for days 0 to 3 and dotted and hatched beyond, with a dashed line at 41.97 (printed 42) labelled "A different
-day's forecast, same month". The curve between the points is smoothing only. The photographer is illustration, not a
-measurement. `landingForecastHorizon.test.js` pins the numbers and heights to `by-day.json`.
+solid for days 0 to 3 and dotted and hatched beyond. A dashed line for the different-day figure (41.97, printed 42)
+was removed on 2027-01-01 at the owner's request: it needed explaining and added little. The curve between the points
+is smoothing only. The photographer is illustration, not a measurement. `landingForecastHorizon.test.js` pins the numbers and heights to `by-day.json`.
+
+**The sample.** The page prints, in the paragraph introducing the comparison, that it covers 20 viewpoints across
+northern England. These are on record here but no longer printed on the page (the closing note was removed 2027-01-01 at
+the owner's request): 127 archived forecasts, taken every second day; target dates 2 April to 24 December 2026; sunrise
+and sunset, but not January to March; and that the recorded weather is partly an estimate too, so not all of the gap is
+necessarily a mistake in the forecast.
 
 **What it does not show.**
 - How accurate PhotoCast's ratings are. Ratings themselves were not tested, only the weather forecast they start from.

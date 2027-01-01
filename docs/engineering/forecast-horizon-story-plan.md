@@ -3,6 +3,13 @@
 **Status: approved in outline by the owner 2026-12-31 ("FAQ and full story"), after seeing the draft and graph.**
 Short answer in the FAQ, graph and fuller story on Behind the forecast. No app change; the horizon stays as it is.
 
+**Amendment, 2027-01-01 (owner).** Three changes to the page. The dashed "A different day's forecast, same month: 42"
+line has gone from both drawings, along with its sentence in the caption and in each drawing's description: it needed
+explaining and added little. The closing note on the sample (127 archived forecasts, the dates, no January to March, the
+recorded weather being partly an estimate) has gone too. The paragraph introducing the comparison now says it covers "20
+viewpoints across northern England". The figure of 42.0 and the sample facts stay on record, here and in
+`website-evidence.md`. What follows describes the page as first built.
+
 ## 1. Numbers
 
 Average absolute difference in low cloud, forecast against ERA5, at the event hour, over the 20 viewpoints and both

@@ -68,14 +68,14 @@
 <p>Knowing that it might be dry later in the week is useful. For sunrise or sunset photography, I also want to know where the low cloud is likely to be as the sun meets the horizon. A small shift in that cloud can be the difference between a sky full of colour and a grey one.</p>
 <p>I wanted to know whether PhotoCast could offer something useful by looking further ahead. I'd expected longer-range forecasts to be less accurate, so I tested a potential new feature that kept things simple: one word for each sunrise and sunset four to six days ahead, rather than a detailed forecast. It would say promising, unclear or poor.</p>
 <p>What I hadn't expected was that even a single word would be wrong most of the time. By the final forecast on the day, only 309 of 762 hints still held. Of the 308 that originally said "promising", just 89 held. That fell short of the standard I'd set beforehand, so I decided not to build the feature.</p>
-<p>Then I compared nearly nine months of low-cloud forecasts at sunrise and sunset with the recorded weather, pieced together afterwards from observations and a weather model. The average gap was similar from today to three days ahead. At four days ahead it was wider, and at six days ahead wider still. This checks only the low-cloud forecast, not PhotoCast's ratings. Low cloud is just one of the many pieces of weather data PhotoCast uses to produce a rating.</p>
+<p>Then I compared nearly nine months of low-cloud forecasts for 20 viewpoints across northern England, at sunrise and sunset, with the recorded weather, pieced together afterwards from observations and a weather model. The average gap was similar from today to three days ahead. At four days ahead it was wider, and at six days ahead wider still. This checks only the low-cloud forecast, not PhotoCast's ratings. Low cloud is just one of the many pieces of weather data PhotoCast uses to produce a rating.</p>
 <figure class="ev-chart fh-chart">
-<svg class="fh-wide" viewBox="0 0 660 248" role="img" aria-labelledby="fh-wide-title" aria-describedby="fh-wide-desc">
+<svg class="fh-wide" viewBox="0 24 660 224" role="img" aria-labelledby="fh-wide-title" aria-describedby="fh-wide-desc">
 <title id="fh-wide-title">Low-cloud forecast gap by days ahead</title>
-<desc id="fh-wide-desc">Average gap in low cloud between the forecast and the recorded weather, pieced together afterwards, in percentage points: today 26, tomorrow 26, 2 days ahead 24, 3 days ahead 25. These four are rated by PhotoCast. Not rated: 4 days ahead 29, 5 days ahead 31, 6 days ahead 34. Using a different day's forecast from the same month gave an average gap of 42.</desc>
-<rect class="fh-bg" width="660" height="248" rx="16"/>
+<desc id="fh-wide-desc">Average gap in low cloud between the forecast and the recorded weather, pieced together afterwards, in percentage points: today 26, tomorrow 26, 2 days ahead 24, 3 days ahead 25. These four are rated by PhotoCast. Not rated: 4 days ahead 29, 5 days ahead 31, 6 days ahead 34.</desc>
+<rect class="fh-bg" y="24" width="660" height="224" rx="16"/>
 <defs><pattern id="fh-wide-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="fh-hatch-bg" width="6" height="6"/><line class="fh-hatch-line" x1="0" y1="0" x2="0" y2="6" stroke-width="2"/></pattern></defs>
-<text class="fh-muted fh-12" x="40" y="22">How far the low-cloud forecast was from the recorded weather, on average</text>
+<text class="fh-muted fh-12" x="40" y="46">How far the low-cloud forecast was from the recorded weather, on average</text>
 <line class="fh-base" x1="40" y1="214.0" x2="646" y2="214.0" stroke-width="1"/>
 <text class="fh-muted fh-11" x="34" y="218.0" text-anchor="end">0</text>
 <line class="fh-grid" x1="40" y1="178.3" x2="646" y2="178.3" stroke-width="1"/>
@@ -86,9 +86,6 @@
 <text class="fh-muted fh-11" x="34" y="110.9" text-anchor="end">30</text>
 <line class="fh-grid" x1="40" y1="71.1" x2="646" y2="71.1" stroke-width="1"/>
 <text class="fh-muted fh-11" x="34" y="75.1" text-anchor="end">40</text>
-<rect class="fh-cloud" x="40" y="38" width="606" height="26.1"/>
-<line class="fh-limit" x1="40" y1="64.1" x2="646" y2="64.1" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text class="fh-ref fh-12" x="50" y="56.0">A different day's forecast, same month: 42</text>
 <path class="fh-rated" d="M83.3 122.86 C112.1 122.66 141.0 122.30 169.9 122.30 C198.7 122.30 227.6 126.72 256.4 126.72 C285.3 126.72 314.1 126.98 343.0 125.18 L343.0 214 L83.3 214 Z"/>
 <path d="M343.0 125.18 C371.9 123.38 400.7 112.89 429.6 109.39 C458.4 105.79 487.3 106.59 516.1 103.99 C545.0 101.39 573.9 97.42 602.7 94.12 L602.7 214 L343.0 214 Z" fill="url(#fh-wide-hatch)"/>
 <path class="fh-line" d="M83.3 122.86 C112.1 122.66 141.0 122.30 169.9 122.30 C198.7 122.30 227.6 126.72 256.4 126.72 C285.3 126.72 314.1 126.98 343.0 125.18" fill="none" stroke-width="3" stroke-linecap="round"/>
@@ -112,12 +109,12 @@
 <text class="fh-day-far fh-12" x="516.1" y="234" text-anchor="middle">5 days</text>
 <text class="fh-day-far fh-12" x="602.7" y="234" text-anchor="middle">6 days</text>
 </svg>
-<svg class="fh-phone" viewBox="0 0 335 256" role="img" aria-labelledby="fh-phone-title" aria-describedby="fh-phone-desc">
+<svg class="fh-phone" viewBox="0 24 335 232" role="img" aria-labelledby="fh-phone-title" aria-describedby="fh-phone-desc">
 <title id="fh-phone-title">Low-cloud forecast gap by days ahead</title>
-<desc id="fh-phone-desc">Average gap in low cloud between the forecast and the recorded weather, pieced together afterwards, in percentage points: today 26, tomorrow 26, 2 days ahead 24, 3 days ahead 25. These four are rated by PhotoCast. Not rated: 4 days ahead 29, 5 days ahead 31, 6 days ahead 34. Using a different day's forecast from the same month gave an average gap of 42.</desc>
-<rect class="fh-bg" width="335" height="256" rx="16"/>
+<desc id="fh-phone-desc">Average gap in low cloud between the forecast and the recorded weather, pieced together afterwards, in percentage points: today 26, tomorrow 26, 2 days ahead 24, 3 days ahead 25. These four are rated by PhotoCast. Not rated: 4 days ahead 29, 5 days ahead 31, 6 days ahead 34.</desc>
+<rect class="fh-bg" y="24" width="335" height="232" rx="16"/>
 <defs><pattern id="fh-phone-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="fh-hatch-bg" width="6" height="6"/><line class="fh-hatch-line" x1="0" y1="0" x2="0" y2="6" stroke-width="2"/></pattern></defs>
-<text class="fh-muted fh-11" x="30" y="18">How far the low-cloud forecast was</text><text class="fh-muted fh-11" x="30" y="33">from the recorded weather, on average</text>
+<text class="fh-muted fh-11" x="30" y="42">How far the low-cloud forecast was</text><text class="fh-muted fh-11" x="30" y="57">from the recorded weather, on average</text>
 <line class="fh-base" x1="30" y1="206.0" x2="325" y2="206.0" stroke-width="1"/>
 <text class="fh-muted fh-11" x="24" y="210.0" text-anchor="end">0</text>
 <line class="fh-grid" x1="30" y1="175.0" x2="325" y2="175.0" stroke-width="1"/>
@@ -128,9 +125,6 @@
 <text class="fh-muted fh-11" x="24" y="117.1" text-anchor="end">30</text>
 <line class="fh-grid" x1="30" y1="82.2" x2="325" y2="82.2" stroke-width="1"/>
 <text class="fh-muted fh-11" x="24" y="86.2" text-anchor="end">40</text>
-<rect class="fh-cloud" x="30" y="52" width="295" height="24.1"/>
-<line class="fh-limit" x1="30" y1="76.1" x2="325" y2="76.1" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text class="fh-ref fh-11" x="40" y="68.0">A different day's forecast, same month: 42</text>
 <path class="fh-rated" d="M51.1 127.01 C65.1 126.81 79.2 126.53 93.2 126.53 C107.3 126.53 121.3 130.35 135.4 130.35 C149.4 130.35 163.5 130.62 177.5 129.02 L177.5 206 L51.1 206 Z"/>
 <path d="M177.5 129.02 C191.5 127.52 205.6 118.44 219.6 115.34 C233.7 112.34 247.7 112.85 261.8 110.65 C275.8 108.35 289.9 105.00 303.9 102.10 L303.9 206 L177.5 206 Z" fill="url(#fh-phone-hatch)"/>
 <path class="fh-line" d="M51.1 127.01 C65.1 126.81 79.2 126.53 93.2 126.53 C107.3 126.53 121.3 130.35 135.4 130.35 C149.4 130.35 163.5 130.62 177.5 129.02" fill="none" stroke-width="3" stroke-linecap="round"/>
@@ -155,11 +149,10 @@
 <text class="fh-day-far fh-11" x="303.9" y="226" text-anchor="middle">6</text>
 <text class="fh-muted fh-11" x="177.5" y="244" text-anchor="middle">Days ahead</text>
 </svg>
-<figcaption>A gap of 25 could mean 60% low cloud was forecast, but the recorded weather shows 35%. Lower is better. The dashed line is the gap when I used the forecast for a different day in the same month. The dotted path is further ahead than PhotoCast rates. The photographer is only there for illustration.</figcaption>
+<figcaption>A gap of 25 could mean 60% low cloud was forecast, but the recorded weather shows 35%. Lower is better. The dotted path is further ahead than PhotoCast rates. The photographer is only there for illustration.</figcaption>
 </figure>
 <p>I want PhotoCast to make the most of the weather information available, without suggesting more certainty than the forecast can offer. It continues to rate today and tomorrow, and the two days after that when the weather is settled enough. Beyond that, Further ahead lists what can be known in advance, such as notable tides, meteor showers and eclipses.</p>
 <p>No weather forecast will ever be right every time. I keep looking for other sources of forecast data that could help make PhotoCast's forecasts better.</p>
-<p class="ev-note">Based on 127 archived forecasts, taken every second day, for 20 viewpoints across northern England, from 2 April to 24 December 2026. It covers sunrise and sunset, but not January to March. The recorded weather is partly an estimate too, so not all of the gap is necessarily a mistake in the forecast.</p>
 </div>
 <div class="qa" id="sky-check">
 <h3>A weekly sky check</h3>
