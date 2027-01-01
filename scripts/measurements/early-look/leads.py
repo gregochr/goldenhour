@@ -5,6 +5,8 @@ Exploratory: worked out after the early-look check, not part of its pass mark. F
 absolute difference in low cloud at the event hour, forecast against ERA5 and against the same-day forecast, over the
 archived runs, the viewpoints and both events.
 
+The "hint" block counts the early-look check's screen-level answers at leads 4 to 6, and how many matched each outcome.
+
 Usage: leads.py. Reads ``fetch.CACHE_DIR`` and writes by-day.json to ``fetch.OUT_DIR``.
 """
 from __future__ import annotations
@@ -27,6 +29,8 @@ SEED = 7
 DRAWS = 1000
 BLOCK_RUNS = 4
 COMPARISONS = ("vs_era5", "vs_same_day")
+HINT_LEADS = (4, 5, 6)
+HINT_WORDS = ("Promising", "Unclear", "Grim")  # in class-code order: 0, 1, 2
 STEPS = ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (3, 6))
 
 
@@ -139,6 +143,19 @@ def reference(data: score.Data, start: date, end: date) -> Tally:
     return out
 
 
+def hint_counts(samples: List[score.Sample]) -> dict:
+    """Screen-level answers at leads 4 to 6 with forecast and both outcomes present: how many were shown and held."""
+    usable = [s for s in samples if s.region == score.SCREEN and s.lead in HINT_LEADS
+              and None not in (s.fc, s.a, s.b)]
+
+    def counts(group: List[score.Sample]) -> Dict[str, int]:
+        return {"shown": len(group), "held_final_forecast": sum(1 for s in group if s.a == s.fc),
+                "held_era5": sum(1 for s in group if s.b == s.fc)}
+
+    return {"leads": list(HINT_LEADS), "overall": counts(usable),
+            "words": {word: counts([s for s in usable if s.fc == code]) for code, word in enumerate(HINT_WORDS)}}
+
+
 def analyse(data: score.Data, runs: List[date], start: date, end: date, draws: int = DRAWS) -> dict:
     """Everything written to by-day.json, apart from the description of the inputs."""
     tallies = run_tallies(data, runs)
@@ -189,6 +206,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "reference_dates": [start.isoformat(), end.isoformat()],
     }
     result.update(analyse(data, runs, start, end))
+    result["hint"] = hint_counts(score.build_samples(data, start, end)[0])
     os.makedirs(fetch.OUT_DIR, exist_ok=True)
     fetch.atomic_write_json(os.path.join(fetch.OUT_DIR, "by-day.json"), result)
     return 0

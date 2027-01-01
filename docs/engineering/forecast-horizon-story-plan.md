@@ -32,29 +32,25 @@ First and last paragraphs stay as they are.
 
 **Heading:** Could PhotoCast look further ahead?
 
-> Knowing that Thursday might be dry is useful. For sunrise or sunset photography, I also want to know where the low cloud
-> is likely to be as the sun meets the horizon. A small shift in that cloud can be the difference between a sky full of
-> colour and a grey one.
+> Knowing that it might be dry later in the week is useful. For sunrise or sunset photography, I also want to know
+> where the low cloud is likely to be as the sun meets the horizon. A small shift in that cloud can be the
+> difference between a sky full of colour and a grey one.
 >
-> I wanted to know whether PhotoCast could offer something useful further ahead. I first tried a simple hint for four to six
-> days ahead: promising, unclear or grim.
+> I wanted to know whether PhotoCast could offer something useful by looking further ahead. I'd expected longer-range
+> forecasts to be less accurate, so I tested a potential new feature that kept things simple: one word for each sunrise
+> and sunset four to six days ahead, rather than a detailed forecast. It would say promising, unclear or poor.
 >
-> The hint said "promising" in 308 forecasts. By the final forecast on the day, only 89 of them still counted as promising.
-> That fell short of the standard I'd set beforehand, so I left the hint out.
+> What I hadn't expected was that even a single word would be wrong most of the time. By the final forecast on the day, only
+> 309 of 762 hints still held. Of the 308 that originally said "promising", just 89 held. That fell short of the
+> standard I'd set beforehand, so I decided not to build the feature.
 >
 > Then I compared nearly nine months of low-cloud forecasts at sunrise and sunset with the recorded weather, pieced
-> together afterwards from observations and a weather model. The average gap was similar from today to three days ahead. At four days ahead it was wider, and at six days ahead
-> wider still. This checks the low-cloud forecast PhotoCast starts from, not its ratings.
+> together afterwards from observations and a weather model. The average gap was similar from today to three days
+> ahead. At four days ahead it was wider, and at six days ahead wider still. This checks only the low-cloud forecast,
+> not PhotoCast's ratings. Low cloud is just one of the many pieces of weather data PhotoCast uses to produce a rating.
 
 [graph]
 
-> There's a sizeable gap even on the day itself. The recorded weather is partly an estimate too, so not all of that gap is
-> necessarily a mistake in the forecast. For comparison, using the forecast for a different day in the same month gave an
-> average gap of 42 percentage points.
->
-> A similar average doesn't mean a forecast stays the same. Compared with the forecast on the day itself, earlier low-cloud
-> forecasts differed more the further ahead they were. That's why it's worth checking again as the day gets closer.
->
 > I want PhotoCast to make the most of the weather information available, without suggesting more certainty than the
 > forecast can offer. It continues to rate today and tomorrow, and the two days after that when the weather is settled
 > enough. Beyond that, Further ahead lists what can be known in advance, such as notable tides, meteor showers and eclipses.
@@ -63,7 +59,8 @@ First and last paragraphs stay as they are.
 > PhotoCast's forecasts better.
 
 Note (`ev-note`): Based on 127 archived forecasts, taken every second day, for 20 viewpoints across northern England, from
-2 April to 24 December 2026. It covers sunrise and sunset, but not January to March.
+2 April to 24 December 2026. It covers sunrise and sunset, but not January to March. The recorded weather is partly an
+estimate too, so not all of the gap is necessarily a mistake in the forecast.
 
 Graph caption: written with the graph (§5). It must say the numbers are average gaps in low cloud in percentage points.
 
@@ -106,8 +103,9 @@ zero line (wide). Changes from the handoff:
 Heading inside the graph (the owner asked what the handoff's one meant): "How far the low-cloud forecast was from the
 recorded weather, on average". On the phone it breaks after "forecast was".
 
-Caption: "A gap of 25 could mean 60% low cloud was forecast, but the recorded weather shows 35%. Lower is better. The dotted
-path is further ahead than PhotoCast rates. The photographer is only there for illustration."
+Caption: "A gap of 25 could mean 60% low cloud was forecast, but the recorded weather shows 35%. Lower is better. The dashed
+line is the gap when I used the forecast for a different day in the same month. The dotted path is further ahead than
+PhotoCast rates. The photographer is only there for illustration."
 
 **"Recorded weather", not "reconstruction"** (owner, 2026-12-31): plainer for photographers. This section says once how it
 is put together, and never calls it observations or what actually happened. The page's older sections keep "reconstruction".
