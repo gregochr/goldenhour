@@ -51,6 +51,7 @@ describe('MapBottomLeftChrome wrapper condition', () => {
     const props = makeProps(overrides);
     render(<MapBottomLeftChrome {...props} />);
     expect(screen.getByTestId(WRAPPER)).toBeInTheDocument();
+    expect(screen.getByTestId(WRAPPER)).toHaveAttribute('data-map-obstacle', 'box');
   });
 
   it('attaches chromeBlRef to the wrapper', () => {

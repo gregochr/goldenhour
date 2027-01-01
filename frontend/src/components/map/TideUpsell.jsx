@@ -175,6 +175,7 @@ export default function TideUpsellPopover({
         aria-describedby={bodyId}
         className="wf-tide-upsell"
         data-testid="wf-tide-upsell"
+        data-map-obstacle="box"
         onKeyDown={onKeyDown}
         onBlur={onBlur}
       >

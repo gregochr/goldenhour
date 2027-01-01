@@ -244,6 +244,7 @@ describe('MapWindowPanel — the region rows', () => {
     renderPanel({ focusRegion: 'Somewhere Else' });
 
     expect(document.activeElement).toBe(screen.getByTestId('wf-win-panel'));
+    expect(screen.getByTestId('wf-win-panel')).toHaveAttribute('data-map-obstacle', 'box');
   });
 
   /**

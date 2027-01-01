@@ -296,6 +296,7 @@ describe('Map tide lock — the desktop Tide button (§5.2; Fell F5f moved the t
     await act(async () => { fireEvent.click(screen.getByTestId('map-tide-button')); });
     expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
     expect(screen.getByTestId('wf-tide-upsell')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-tide-upsell')).toHaveAttribute('data-map-obstacle', 'box');
   });
 
   it('PRO (the positive half): the same fixture draws the full strip, from the Tide button, with its toggle, chart and footer', async () => {
@@ -310,6 +311,7 @@ describe('Map tide lock — the desktop Tide button (§5.2; Fell F5f moved the t
     await act(async () => { fireEvent.click(button); });
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('wf-tide-strip-toggle')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-tide-strip')).toHaveAttribute('data-map-obstacle', 'box');
     expect(screen.getByTestId('wf-tide-strip-chart')).toBeInTheDocument();
     expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent(/1 of 2 coastal spots needs high water instead/);
     expect(screen.getByTestId('wf-tide-strip')).toHaveTextContent(HEIGHT);

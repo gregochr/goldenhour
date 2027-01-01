@@ -406,7 +406,7 @@ export default function RegionsJump({
           reserveCloseStrip
           restoreFallback={restoreFallback}
         >
-          <div id="wf-jump-menu" data-testid="wf-jump-menu" className="wf-jump-sheet">
+          <div id="wf-jump-menu" data-testid="wf-jump-menu" data-map-obstacle="box" className="wf-jump-sheet">
             {listBody}
           </div>
         </BottomSheet>
@@ -416,7 +416,7 @@ export default function RegionsJump({
             ref={popoverRef}
             tabIndex={-1}
             id="wf-jump-menu"
-            data-testid="wf-jump-menu"
+            data-testid="wf-jump-menu" data-map-obstacle="box"
             className="wf-jump-menu"
             role="dialog"
             aria-label="Jump to a region"

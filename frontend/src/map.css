@@ -5847,7 +5847,10 @@
   display: none;
 }
 .wf-map-scored-legend {
-  right: calc(54px + var(--wf-place-w, 0px));
+  /* The toast's resting offset from the map's right edge, clear of Leaflet's zoom/home column. The place panel's pan
+     reads it from here (`utils/placePanelObstacles.js`): it is not transitioned, so it is right mid-slide too. */
+  --wf-toast-rest-right: 54px;
+  right: calc(var(--wf-toast-rest-right) + var(--wf-place-w, 0px));
   transition: right 350ms ease;
 }
 .wf-map-tab[data-place-panel="open"] .wf-map-chrome-bl {

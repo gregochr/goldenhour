@@ -99,6 +99,7 @@ export default function MapTopicChips({
       className={`wf-topics wf-topics--${column ? 'column' : 'row'}`}
       data-layout={column ? 'column' : 'row'}
       data-testid={column ? 'wf-topics-column' : 'wf-topics'}
+      data-map-obstacle={column ? 'box' : undefined}
     >
       {chips.map((chip) => {
         const isLocked = lockedTopicTypes.includes(chip.type);

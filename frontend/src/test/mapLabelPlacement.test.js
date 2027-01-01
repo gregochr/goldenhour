@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   bottomInsetRect, chipMeasurer, collectObstacles, fallbackChipsFor, measureFrame, measureItem, obstacleSelector,
@@ -39,26 +41,18 @@ const spot = (name, over = {}) => ({ name, rid: 'R', rating: 3, ...over });
 const chip = (name, x, y, over = {}) => ({ spot: spot(name, over), x, y });
 
 describe('obstacleSelector', () => {
-  it('lists every piece of chrome the label placer works around, joined for one query', () => {
+  it('queries what surfaces declare about themselves: a box, a group\'s rows, and the toast while it shows', () => {
     expect(obstacleSelector().split(', ')).toEqual([
-      '[data-testid="wf-map-chrome-tl"] > *',
-      '[data-testid="wf-map-chrome-bl"]',
-      '[data-testid="wf-topics-column"]',
-      '[data-testid="wf-tide-strip"]',
-      '[data-testid="wf-tide-upsell"]',
-      '[data-testid="wf-map-no-forecast"]',
-      '[data-testid="wf-map-no-places"]',
-      '[data-testid="wf-win-menu"]',
-      '[data-testid="wf-jump-menu"]',
-      '[data-testid="wf-filters-panel"]',
-      '[data-testid="wf-legend-panel"]',
-      '[data-testid="wf-win-panel"]',
-      '[data-testid="wf-reg-panel"]',
-      '[data-testid="viewline-upsell-chip"]',
-      '[data-testid="viewline-upsell-popover"]',
-      '[data-testid="photocast-scored-legend"]:not(.wf-map-scored-legend-gone)',
-      '[data-testid="map-callout"][data-variant="panel"]',
+      '[data-map-obstacle="box"]',
+      '[data-map-obstacle="rows"] > *',
+      '[data-map-obstacle="toast"]',
     ]);
+  });
+
+  it('names no surface in the placement code: only Leaflet\'s own corner, which nothing of ours builds', () => {
+    const source = readFileSync(resolve(__dirname, '../utils/mapLabelPlacement.js'), 'utf8');
+    expect(source).not.toMatch(/data-testid|data-variant|wf-map-scored-legend|\[class/);
+    expect(source.match(/'\.[a-z][\w.-]*'/g)).toEqual(["'.leaflet-bottom.leaflet-right'"]);
   });
 });
 
@@ -106,9 +100,9 @@ describe('collectObstacles', () => {
     container.getBoundingClientRect = rect(5, 7, 800, 500);
     return { wrap, container, map: { getContainer: () => container } };
   }
-  const addChrome = (parent, testid, at) => {
+  const addChrome = (parent, value, at) => {
     const el = document.createElement('div');
-    el.setAttribute('data-testid', testid);
+    if (value) el.setAttribute('data-map-obstacle', value);
     el.getBoundingClientRect = at;
     parent.appendChild(el);
     return el;
@@ -122,7 +116,7 @@ describe('collectObstacles', () => {
 
   it('pads each chrome rect by 5px, relative to the frame', () => {
     const { wrap, map } = dom();
-    addChrome(wrap, 'wf-map-chrome-bl', rect(15, 17, 200, 40));
+    addChrome(wrap, 'box', rect(15, 17, 200, 40));
     expect(collectObstacles(map, 0, 64)).toEqual([{
       x: 5, y: 5, w: 210, h: 50,
     }]);
@@ -130,7 +124,7 @@ describe('collectObstacles', () => {
 
   it('seeds the top-left group\'s CHILD ROWS, one obstacle each, never the group\'s own box (Fell F5j T3)', () => {
     const { wrap, map } = dom();
-    const group = addChrome(wrap, 'wf-map-chrome-tl', rect(15, 17, 600, 100));
+    const group = addChrome(wrap, 'rows', rect(15, 17, 600, 100));
     const toolbar = document.createElement('div');
     toolbar.getBoundingClientRect = rect(15, 17, 600, 36);
     const warning = document.createElement('div');
@@ -148,7 +142,7 @@ describe('collectObstacles', () => {
 
   it('seeds the phone\'s topic column, a frame-level sibling of the groups', () => {
     const { wrap, map } = dom();
-    addChrome(wrap, 'wf-topics-column', rect(750, 17, 44, 120));
+    addChrome(wrap, 'box', rect(750, 17, 44, 120));
     expect(collectObstacles(map, 0, 64)).toEqual([{
       x: 740, y: 5, w: 54, h: 130,
     }]);
@@ -156,8 +150,8 @@ describe('collectObstacles', () => {
 
   it('reads the siblings first, then Leaflet\'s own corner inside the container, then the sheet', () => {
     const { wrap, container, map } = dom();
-    addChrome(wrap, 'wf-win-menu', rect(105, 107, 10, 20));
-    addChrome(wrap, 'wf-map-chrome-bl', rect(15, 17, 200, 40));
+    addChrome(wrap, 'box', rect(105, 107, 10, 20));
+    addChrome(wrap, 'box', rect(15, 17, 200, 40));
     const corner = document.createElement('div');
     corner.className = 'leaflet-bottom leaflet-right';
     corner.getBoundingClientRect = rect(745, 417, 50, 80);
@@ -178,13 +172,11 @@ describe('collectObstacles', () => {
     ]);
   });
 
-  it('ignores an element the selector does not name, and the phone\'s callout card but not the docked panel', () => {
+  it('ignores an element that declares nothing, or declares the faded toast', () => {
     const { wrap, map } = dom();
-    addChrome(wrap, 'some-other-thing', rect(15, 17, 200, 40));
-    const card = addChrome(wrap, 'map-callout', rect(300, 300, 100, 100));
-    card.setAttribute('data-variant', 'card');
-    const panel = addChrome(wrap, 'map-callout', rect(600, 0, 200, 500));
-    panel.setAttribute('data-variant', 'panel');
+    addChrome(wrap, null, rect(15, 17, 200, 40));
+    addChrome(wrap, 'toast-faded', rect(300, 300, 100, 100));
+    addChrome(wrap, 'box', rect(600, 0, 200, 500));
     expect(collectObstacles(map, 0, 64)).toEqual([{
       x: 590, y: -12, w: 210, h: 510,
     }]);

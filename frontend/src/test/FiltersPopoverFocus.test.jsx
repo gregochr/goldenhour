@@ -351,3 +351,10 @@ describe('FiltersPopover — the phone sheet\'s own set-up', () => {
     fallback.remove();
   });
 });
+
+describe('FiltersPopover as a map obstacle', () => {
+  it('declares its open panel', () => {
+    host({ initial: { open: true } });
+    expect(testId('wf-filters-panel')).toHaveAttribute('data-map-obstacle', 'box');
+  });
+});

@@ -201,6 +201,7 @@ export default function WindowMenu({
       ref={menuRef}
       id="wf-win-menu"
       data-testid="wf-win-menu"
+      data-map-obstacle="box"
       className={split ? 'wf-win-menu wf-win-menu-split' : 'wf-win-menu'}
     >
       {/* The pull-down block (Fell F5e): the window's light and "Tide this window". Like the EARLIER head below it sits

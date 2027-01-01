@@ -107,7 +107,7 @@ export default function MapBottomLeftChrome({
     isMobile, heatOffered, viewlineUpsell, topicSky, layerNote,
   })) return null;
   return (
-    <div ref={chromeBlRef} className="wf-map-chrome-bl" data-testid="wf-map-chrome-bl">
+    <div ref={chromeBlRef} className="wf-map-chrome-bl" data-testid="wf-map-chrome-bl" data-map-obstacle="box">
       {layerNote}
       {viewlineUpsell.show && (
         <ViewlineUpsellChip onDismiss={viewlineUpsell.onDismiss} mapPaneRef={mapPaneRef} />

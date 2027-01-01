@@ -288,7 +288,7 @@ describe('MapLabels — big-seas chips', () => {
     currentMap.latLngToContainerPoint = () => ({ x: 160, y: 12 });
     // The group's CHILD ROW is the obstacle (Fell F5j T3), never the group's own box.
     const group = document.createElement('div');
-    group.setAttribute('data-testid', 'wf-map-chrome-tl');
+    group.setAttribute('data-map-obstacle', 'rows');
     const chrome = document.createElement('div');
     group.appendChild(chrome);
     currentMap.getContainer().parentElement.appendChild(group);
