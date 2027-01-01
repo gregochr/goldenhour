@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service.evaluation;
 
+import com.gregochr.goldenhour.service.LowCloudBlendRecorder;
+import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.config.AppBuild;
 import com.gregochr.goldenhour.entity.BatchState;
@@ -81,7 +83,8 @@ class ForecastResultHandlerInversionPersistenceTest {
         AppBuild appBuild = new AppBuild("v2.47.3");
         forecastService = new ForecastService(mock(SolarService.class), mock(OpenMeteoService.class),
                 mock(ForecastDataAugmentor.class), repository, mock(ApplicationEventPublisher.class),
-                mock(WeatherTriageEvaluator.class), mock(SlotAtmosphereWriter.class), CLOCK, appBuild);
+                mock(WeatherTriageEvaluator.class), mock(SlotAtmosphereWriter.class), CLOCK, appBuild,
+                new LowCloudBlendRecorder(new LowCloudBlendProperties(), new WeatherTriageEvaluator()));
         ObjectMapper mapper = JsonMapper.builder().build();
         handler = new ForecastResultHandler(mock(BriefingEvaluationService.class),
                 mock(JobRunService.class), mapper, new RatingCombiner(List.of(new SkyVisitor())),

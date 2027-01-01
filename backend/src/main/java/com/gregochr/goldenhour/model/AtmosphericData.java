@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.gregochr.goldenhour.entity.ForecastStability;
 import com.gregochr.goldenhour.entity.TargetType;
 
@@ -39,6 +40,8 @@ import java.time.LocalDateTime;
  * @param coastalMist             the coastal mist carrier (band and the readings it came from), or null when
  *                                the check did not run (switch off, inland, or a {@code mist_prone} site);
  *                                appended last, read by the coastal mist path only, never by valley mist
+ * @param lowCloudBlend           what the low-cloud blend said (record mode), or null; carried to the
+ *                                stored row only, never prompted, never serialised
  */
 public record AtmosphericData(
         String locationName,
@@ -63,7 +66,52 @@ public record AtmosphericData(
         Double mistScore,
         MistPotential mistPotential,
         InversionV2Result inversionV2,
-        CoastalMistResult coastalMist) {
+        CoastalMistResult coastalMist,
+        @JsonIgnore LowCloudBlendRecord lowCloudBlend) {
+
+    /**
+     * Backward-compatible constructor at the arity that predates the low-cloud blend carrier: it reads
+     * as absent.
+     *
+     * @param locationName            human-readable location name
+     * @param solarEventTime          UTC time of the solar event
+     * @param targetType              SUNRISE or SUNSET
+     * @param cloud                   observer-point cloud cover
+     * @param weather                 core weather observations
+     * @param aerosol                 aerosol measurements
+     * @param comfort                 comfort metrics
+     * @param directionalCloud        directional cloud data, or null
+     * @param tide                    tide snapshot, or null
+     * @param cloudApproach           cloud approach data, or null
+     * @param mistTrend               mist trend, or null
+     * @param locationOrientation     orientation hint, or null
+     * @param surge                   storm surge breakdown, or null
+     * @param adjustedRangeMetres     surge-adjusted tidal range, or null
+     * @param astronomicalRangeMetres astronomical tidal range, or null
+     * @param inversionScore          cloud inversion score, or null
+     * @param stability               forecast stability, or null
+     * @param stabilityReason         stability signal summary, or null
+     * @param pressureTrend           pressure trend, or null
+     * @param mistScore               valley mist score, or null
+     * @param mistPotential           valley mist band, or null
+     * @param inversionV2             the v2 inversion carrier, or null
+     * @param coastalMist             the coastal mist carrier, or null
+     */
+    public AtmosphericData(
+            String locationName, LocalDateTime solarEventTime, TargetType targetType,
+            CloudData cloud, WeatherData weather, AerosolData aerosol, ComfortData comfort,
+            DirectionalCloudData directionalCloud, TideSnapshot tide,
+            CloudApproachData cloudApproach, MistTrend mistTrend, String locationOrientation,
+            StormSurgeBreakdown surge, Double adjustedRangeMetres, Double astronomicalRangeMetres,
+            Double inversionScore, ForecastStability stability, String stabilityReason, PressureTrend pressureTrend,
+            Double mistScore, MistPotential mistPotential, InversionV2Result inversionV2,
+            CoastalMistResult coastalMist) {
+        this(locationName, solarEventTime, targetType, cloud, weather, aerosol, comfort,
+                directionalCloud, tide, cloudApproach, mistTrend, locationOrientation, surge,
+                adjustedRangeMetres, astronomicalRangeMetres, inversionScore, stability, stabilityReason,
+                pressureTrend, mistScore,
+                mistPotential, inversionV2, coastalMist, null);
+    }
 
     /**
      * Backward-compatible constructor at the arity that predates the coastal mist carrier: it reads as absent.
@@ -248,7 +296,7 @@ public record AtmosphericData(
                 cloud, weather, aerosol, comfort, dc, tide, cloudApproach, mistTrend,
                 locationOrientation, surge, adjustedRangeMetres, astronomicalRangeMetres,
                 inversionScore, stability, stabilityReason,
-                pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
+                pressureTrend, mistScore, mistPotential, inversionV2, coastalMist, lowCloudBlend);
     }
 
     /**
@@ -262,7 +310,8 @@ public record AtmosphericData(
                 cloud, weather, aerosol, comfort, directionalCloud, tideSnapshot, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
                 astronomicalRangeMetres, inversionScore,
-                stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
+                stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2,
+                coastalMist, lowCloudBlend);
     }
 
     /**
@@ -276,7 +325,7 @@ public record AtmosphericData(
                 cloud, weather, aerosol, comfort, directionalCloud, tide, approach, mistTrend,
                 locationOrientation, surge, adjustedRangeMetres, astronomicalRangeMetres,
                 inversionScore, stability, stabilityReason,
-                pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
+                pressureTrend, mistScore, mistPotential, inversionV2, coastalMist, lowCloudBlend);
     }
 
     /**
@@ -290,7 +339,7 @@ public record AtmosphericData(
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, orientation, surge, adjustedRangeMetres, astronomicalRangeMetres,
                 inversionScore, stability, stabilityReason,
-                pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
+                pressureTrend, mistScore, mistPotential, inversionV2, coastalMist, lowCloudBlend);
     }
 
     /**
@@ -307,7 +356,7 @@ public record AtmosphericData(
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surgeBreakdown, adjustedRange, astronomicalRange,
                 inversionScore, stability, stabilityReason,
-                pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
+                pressureTrend, mistScore, mistPotential, inversionV2, coastalMist, lowCloudBlend);
     }
 
     /**
@@ -321,7 +370,8 @@ public record AtmosphericData(
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
                 astronomicalRangeMetres, score,
-                stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
+                stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2,
+                coastalMist, lowCloudBlend);
     }
 
     /**
@@ -336,7 +386,8 @@ public record AtmosphericData(
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
                 astronomicalRangeMetres, inversionScore,
-                forecastStability, reason, pressureTrend, mistScore, mistPotential, inversionV2, coastalMist);
+                forecastStability, reason, pressureTrend, mistScore, mistPotential, inversionV2, coastalMist,
+                lowCloudBlend);
     }
 
     /**
@@ -351,7 +402,7 @@ public record AtmosphericData(
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
                 astronomicalRangeMetres, inversionScore,
-                stability, stabilityReason, pressureTrend, score, potential, inversionV2, coastalMist);
+                stability, stabilityReason, pressureTrend, score, potential, inversionV2, coastalMist, lowCloudBlend);
     }
 
     /**
@@ -365,7 +416,7 @@ public record AtmosphericData(
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
                 astronomicalRangeMetres, inversionScore,
-                stability, stabilityReason, pressureTrend, mistScore, mistPotential, v2, coastalMist);
+                stability, stabilityReason, pressureTrend, mistScore, mistPotential, v2, coastalMist, lowCloudBlend);
     }
 
     /**
@@ -379,6 +430,22 @@ public record AtmosphericData(
                 cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
                 mistTrend, locationOrientation, surge, adjustedRangeMetres,
                 astronomicalRangeMetres, inversionScore,
-                stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2, result);
+                stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2, result,
+                lowCloudBlend);
+    }
+
+    /**
+     * Returns a copy carrying what the low-cloud blend said.
+     *
+     * @param record the record, or null
+     * @return a new instance with the record populated
+     */
+    public AtmosphericData withLowCloudBlend(LowCloudBlendRecord record) {
+        return new AtmosphericData(locationName, solarEventTime, targetType,
+                cloud, weather, aerosol, comfort, directionalCloud, tide, cloudApproach,
+                mistTrend, locationOrientation, surge, adjustedRangeMetres,
+                astronomicalRangeMetres, inversionScore,
+                stability, stabilityReason, pressureTrend, mistScore, mistPotential, inversionV2, coastalMist,
+                record);
     }
 }

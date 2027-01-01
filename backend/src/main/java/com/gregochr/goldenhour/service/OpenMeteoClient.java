@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
@@ -389,7 +390,30 @@ public class OpenMeteoClient {
     @CircuitBreaker(name = "open-meteo")
     @RateLimiter(name = "open-meteo")
     public List<OpenMeteoForecastResponse> fetchCloudOnlyBatch(List<double[]> coords) {
-        return fetchForecastBatchInternal(coords, CLOUD_ONLY_PARAMS, forecastRestClient);
+        return fetchForecastBatchInternal(coords,
+                chunk -> fetchForecastChunk(chunk, CLOUD_ONLY_PARAMS, forecastRestClient));
+    }
+
+    /**
+     * As {@link #fetchCloudOnlyBatch}, asking for four models at once so each point also carries the
+     * low-cloud blend (low-cloud-blend-rescue-plan.md). The layers read today are the
+     * {@code best_match} member's. A chunk that is refused as invalid, unreadable or lacks
+     * {@code best_match} values is asked again in today's form, as is every later chunk of this call;
+     * see {@link BlendedCloudFetch}.
+     *
+     * @param coords list of [lat, lon] pairs
+     * @return list of length {@code coords.size()} — {@code null} where a chunk failed
+     */
+    @Retry(name = "open-meteo")
+    @CircuitBreaker(name = "open-meteo")
+    @RateLimiter(name = "open-meteo")
+    public List<OpenMeteoForecastResponse> fetchBlendedCloudBatch(List<double[]> coords) {
+        BlendedCloudFetch fetch = new BlendedCloudFetch(objectMapper,
+                chunk -> requestForecastJson(chunk, CLOUD_ONLY_PARAMS, forecastRestClient, null, null,
+                        false, BlendedCloudFetch.MODELS),
+                chunk -> fetchForecastChunk(chunk, CLOUD_ONLY_PARAMS, forecastRestClient),
+                () -> sleeper.accept(interChunkDelayMs));
+        return fetchForecastBatchInternal(coords, fetch::chunk);
     }
 
     /**
@@ -568,7 +592,8 @@ public class OpenMeteoClient {
     @CircuitBreaker(name = "open-meteo")
     @RateLimiter(name = "open-meteo")
     public List<OpenMeteoForecastResponse> fetchForecastBatch(List<double[]> coords) {
-        return fetchForecastBatchInternal(coords, FORECAST_PARAMS, forecastRestClient);
+        return fetchForecastBatchInternal(coords,
+                chunk -> fetchForecastChunk(chunk, FORECAST_PARAMS, forecastRestClient));
     }
 
     /**
@@ -721,15 +746,16 @@ public class OpenMeteoClient {
      * their positions. If a 429 rate-limit response is detected, a {@value #RATE_LIMIT_BACKOFF_MS}
      * ms backoff is applied before the next chunk. Callers must guard against {@code null} entries.
      *
+     * @param chunkFetcher fetches one chunk's responses, in order
      * @return list of length {@code coords.size()} — {@code null} where a chunk failed
      */
-    private List<OpenMeteoForecastResponse> fetchForecastBatchInternal(
-            List<double[]> coords, String hourlyParams, RestClient client) {
+    private List<OpenMeteoForecastResponse> fetchForecastBatchInternal(List<double[]> coords,
+            Function<List<double[]>, List<OpenMeteoForecastResponse>> chunkFetcher) {
         if (coords.isEmpty()) {
             return new ArrayList<>();
         }
         if (coords.size() <= BATCH_COORD_LIMIT) {
-            return fetchForecastChunk(coords, hourlyParams, client);
+            return chunkFetcher.apply(coords);
         }
 
         int totalChunks = (int) Math.ceil((double) coords.size() / BATCH_COORD_LIMIT);
@@ -752,8 +778,7 @@ public class OpenMeteoClient {
             int end = Math.min(i + BATCH_COORD_LIMIT, coords.size());
             List<double[]> chunk = coords.subList(i, end);
             try {
-                List<OpenMeteoForecastResponse> chunkResults =
-                        fetchForecastChunk(chunk, hourlyParams, client);
+                List<OpenMeteoForecastResponse> chunkResults = chunkFetcher.apply(chunk);
                 for (int j = 0; j < chunkResults.size(); j++) {
                     results.set(i + j, chunkResults.get(j));
                 }
@@ -805,6 +830,17 @@ public class OpenMeteoClient {
     private List<OpenMeteoForecastResponse> fetchForecastChunk(
             List<double[]> coords, String hourlyParams, RestClient client, List<String> elevations,
             Integer pastDays, boolean quietConcurrentRefusal) {
+        return parseArrayResponse(requestForecastJson(coords, hourlyParams, client, elevations, pastDays,
+                quietConcurrentRefusal, null), OpenMeteoForecastResponse.class);
+    }
+
+    /**
+     * Sends one chunk's request and returns the raw reply. {@code models} is a comma-separated model
+     * list, or null to send none; each model asked for counts as its own set of variables.
+     */
+    private String requestForecastJson(
+            List<double[]> coords, String hourlyParams, RestClient client, List<String> elevations,
+            Integer pastDays, boolean quietConcurrentRefusal, String models) {
         String elevationList = elevations == null ? null : String.join(",", elevations);
         String latitudes = coords.stream()
                 .map(c -> String.valueOf(c[0])).collect(Collectors.joining(","));
@@ -812,7 +848,8 @@ public class OpenMeteoClient {
                 .map(c -> String.valueOf(c[1])).collect(Collectors.joining(","));
 
         coolOff.requireNoCoolOff();
-        usage.record(coords.size(), hourlyParams.split(",").length,
+        int modelCount = models == null ? 1 : models.split(",").length;
+        usage.record(coords.size(), hourlyParams.split(",").length * modelCount,
                 DEFAULT_FORECAST_DAYS + (pastDays == null ? 0 : pastDays));
         LOG.debug("Open-Meteo batch forecast chunk: {} points, params={}",
                 coords.size(), hourlyParams.substring(0, Math.min(30, hourlyParams.length())) + "...");
@@ -833,6 +870,9 @@ public class OpenMeteoClient {
                         if (pastDays != null) {
                             uriBuilder.queryParam("past_days", pastDays);
                         }
+                        if (models != null) {
+                            uriBuilder.queryParam("models", models);
+                        }
                         return uriBuilder.build();
                     })
                     .retrieve()
@@ -844,7 +884,7 @@ public class OpenMeteoClient {
             throw e;
         }
 
-        return parseArrayResponse(json, OpenMeteoForecastResponse.class);
+        return json;
     }
 
     /**

@@ -113,6 +113,20 @@ public class ForecastRunDispositionEntity {
     @Column(name = "low_cloud")
     private Integer lowCloud;
 
+    /**
+     * The blended solar-cone low cloud (percent) for this candidate (V258), or {@code null} when the
+     * blend was not recorded. Never served.
+     */
+    @Column(name = "blend_solar_low_cloud")
+    private Integer blendSolarLowCloud;
+
+    /**
+     * Whether the blend would have rescued the candidate (V258), or {@code null} when there was no
+     * blend. Never served.
+     */
+    @Column(name = "blend_rescue")
+    private Boolean blendRescue;
+
     /** Set by the DB default at insert time. */
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;

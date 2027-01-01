@@ -1,6 +1,6 @@
 # Letting sunrises and sunsets back in with the low-cloud blend
 
-**Status:** plan, 2026-12-31, revised after one adversarial review (§8). Nothing built. Follows `low-cloud-blend-at-our-places-plan.md` (Parts A and B, passed) and `low-cloud-blend-fresh-days-plan.md` (January's marks).
+**Status:** plan, 2026-12-31, revised after one adversarial review (§8). B0 passed 1 January 2027 (§5). B1 in build. Follows `low-cloud-blend-at-our-places-plan.md` (Parts A and B, passed) and `low-cloud-blend-fresh-days-plan.md` (January's marks).
 
 **Two and three days ahead:** `low-cloud-blend-all-days-plan.md` adds a second setting on top of this build. It changes nothing here, except that its §4 sets a cut-off for the 27 January drift rerun at the first switch-on.
 
@@ -18,7 +18,7 @@ so between one in five and one in three will still have low cloud in the way.
 
 A slot is **rescued** when all hold:
 
-0. it is an ordinary sky place: never a wood or a bluebell slot, whose messages do not read the horizon;
+0. it is an ordinary sky place: never a wood, whose message does not read the horizon;
 1. it is for today or tomorrow (`daysAhead` 0 or 1; a retried past slot is never rescued);
 2. triage rule 1 refuses it on today's number, exactly as now (over 60, or over 80 for a thin strip), read from the solar horizon and not from the observer's own cloud;
 3. the four models are all present at the event's hour at all three cone points **and** the far point;
@@ -31,7 +31,20 @@ half up; the cone is the integer mean of its three points rounded down; then `ta
 
 **One difference from the test.** The live request uses `best_match` as the Met Office member, so today's number is byte for byte what it is now and the request stays at twelve
 variables. `best_match` is the Met Office 2 km model over nearly all our area, but switches model near the south coast and east of 1.8°E. Naming the Met Office model as a fifth would cost 1.5
-calls a point, not 1.2. B0 (§5) counts the places affected; there the blend may count one model twice, so **they are not rescued** if B0 shows the two differ.
+calls a point, not 1.2. B0 mapped where the two differ, and **a point there has no blend**, so a slot reading one is never rescued and keeps today's answer:
+
+- south of 50.0°N, all the way from Scilly to the Strait of Dover;
+- east of 1.6°E, at every latitude;
+- the corner between: south of 51°N and east of `2 × (latitude - 50) - 0.3` degrees.
+
+Most of the south coast's winter horizon points are in there. The hidden days count how many places this leaves out.
+
+**Two smaller differences from the test,** measured on 1 January by the session behind `low-cloud-more-models-plan.md`. Both are accepted, not corrected:
+
+- between ECMWF's three-hour steps the live service draws a curve where the test drew a straight line: 95% of hours within 5 points, 10 at worst, so at most about 2.5 in the blend;
+- the live service picks a land cell where the test took the nearest one: different at 3 to 6 of 24 points, depending on the model. Asking for the nearest cell would change today's number too.
+
+Either can move a slot sitting near 60. So the hidden days compare the stored blend with the replay (§6).
 
 ## 3. What Claude is told
 
@@ -116,6 +129,14 @@ If any of these is common, it is fixed before the blend stays on for good.
 going through means the cost claim is right. If it is refused, look again from another address, because this one is shared. **If four models really cost four calls a point, stop:** that is about
 10,500 more a day, over the free allowance, and becomes a question of paying.
 
+**B0 result (2027-01-01, 00:13 to 00:25 UTC): passed.** All five requests were accepted, and a sixth, 600 points in 12 seconds.
+
+- Four calls a point is ruled out: that would have been 2,400 against a limit of 600 a minute, a limit production has met before.
+- It is not an exact measurement. 600 points at 1.2 is 720, already a little over, and was not refused, so the limit has some slack or the cost is lower. A longer burst meant to find the refusal failed on a bad connection.
+  The hidden days remain the real test.
+- One reply holds all four models, with every hour filled for four days.
+- `best_match` inside it equals today's plain request exactly at all four places compared.
+
 ## 6. Marks for the hidden days and the first live days
 
 **From `record` to `rescue`,** over at least 3 full days, all of:
@@ -124,6 +145,7 @@ going through means the cost claim is right. If it is refused, look again from a
 - no cloud request refused for the limit, and no more than 1% of chunks falling back;
 - the day's total stays under 9,500 calls, and the blend adds no more than 1,000;
 - between 4% and 15% of today's and tomorrow's slots would have been rescued (9% on past days);
+- the stored blend and the archive replay of the same slots fall on the same side of 60 at least 90% of the time;
 - the thin-strip slots among them are counted and shown.
 
 A few days cannot show whether the blend is right about the sky; that is January's job.

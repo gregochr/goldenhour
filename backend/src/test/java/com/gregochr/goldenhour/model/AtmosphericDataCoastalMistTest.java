@@ -26,7 +26,8 @@ class AtmosphericDataCoastalMistTest {
 
     private static AtmosphericData base() {
         return TestAtmosphericData.builder().inversionScore(7.0).mistScore(5.5)
-                .mistPotential(MistPotential.POSSIBLE).build().withCoastalMist(CARRIER);
+                .mistPotential(MistPotential.POSSIBLE).build().withCoastalMist(CARRIER)
+                .withLowCloudBlend(new LowCloudBlendRecord(85, 40, 30, true));
     }
 
     /** The names of the record components whose values differ between two instances. */
@@ -57,12 +58,13 @@ class AtmosphericDataCoastalMistTest {
     }
 
     @Test
-    @DisplayName("the carrier is the last record component, so every older positional constructor is untouched")
+    @DisplayName("later carriers are appended, so every older positional constructor is untouched")
     void carrierIsLast() {
         RecordComponent[] components = AtmosphericData.class.getRecordComponents();
 
-        assertThat(components[components.length - 1].getName()).isEqualTo("coastalMist");
-        assertThat(components[components.length - 2].getName()).isEqualTo("inversionV2");
+        assertThat(components[components.length - 1].getName()).isEqualTo("lowCloudBlend");
+        assertThat(components[components.length - 2].getName()).isEqualTo("coastalMist");
+        assertThat(components[components.length - 3].getName()).isEqualTo("inversionV2");
     }
 
     @Test
@@ -152,6 +154,12 @@ class AtmosphericDataCoastalMistTest {
         assertThat(differing(before, after)).containsExactly("coastalMist");
         assertThat(cleared.coastalMist()).isNull();
         assertThat(differing(before, cleared)).containsExactly("coastalMist");
+    }
+
+    @Test
+    @DisplayName("withLowCloudBlend changes only the blend record")
+    void withLowCloudBlend() throws Exception {
+        assertChangesOnly(d -> d.withLowCloudBlend(null), "lowCloudBlend");
     }
 
     @Test

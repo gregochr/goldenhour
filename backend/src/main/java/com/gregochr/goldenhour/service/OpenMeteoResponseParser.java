@@ -501,7 +501,7 @@ public final class OpenMeteoResponseParser {
      * @param targetTime the target time
      * @return the index of the nearest slot
      */
-    private static int findNearestIndex(List<String> times, LocalDateTime targetTime) {
+    static int findNearestIndex(List<String> times, LocalDateTime targetTime) {
         int bestIdx = 0;
         long minDiff = Long.MAX_VALUE;
         for (int i = 0; i < times.size(); i++) {

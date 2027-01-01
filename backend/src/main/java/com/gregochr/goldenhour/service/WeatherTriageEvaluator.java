@@ -100,11 +100,8 @@ public class WeatherTriageEvaluator {
         boolean mistCandidate = data.mistPotential() == MistPotential.LIKELY;
         // Rule 1: Solar low cloud over the horizon's cut (prefer directional, fall back to observer)
         boolean usedDirectional = data.directionalCloud() != null;
-        int lowCloud = usedDirectional
-                ? data.directionalCloud().solarLowCloudPercent()
-                : data.cloud().lowCloudPercent();
-        int cut = cloudCut(data, daysAhead);
-        if (lowCloud > cut) {
+        if (refusesLowCloud(data, daysAhead)) {
+            int lowCloud = ruleOneLowCloud(data);
             String prefix = usedDirectional ? SOLAR_LOW_CLOUD_PREFIX : OBSERVER_LOW_CLOUD_PREFIX;
             TriageResult refusal = new TriageResult(
                     prefix + lowCloud + LOW_CLOUD_SUFFIX, TriageRule.HIGH_CLOUD);
@@ -140,6 +137,24 @@ public class WeatherTriageEvaluator {
         }
 
         return Optional.empty();
+    }
+
+    /**
+     * Whether rule 1 refuses this slot on the figure it reads today: the solar horizon's low cloud
+     * (the observer's own when there is no directional reading) over {@link #evaluate}'s cut.
+     *
+     * @param data      the atmospheric data
+     * @param daysAhead days from today to the event (UK civil date)
+     * @return true when rule 1 stands the slot down
+     */
+    public boolean refusesLowCloud(AtmosphericData data, int daysAhead) {
+        return ruleOneLowCloud(data) > cloudCut(data, daysAhead);
+    }
+
+    private static int ruleOneLowCloud(AtmosphericData data) {
+        return data.directionalCloud() != null
+                ? data.directionalCloud().solarLowCloudPercent()
+                : data.cloud().lowCloudPercent();
     }
 
     /**

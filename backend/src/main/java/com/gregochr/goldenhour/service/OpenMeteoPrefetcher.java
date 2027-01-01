@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
@@ -33,13 +34,17 @@ final class OpenMeteoPrefetcher {
 
     private final OpenMeteoClient openMeteoClient;
 
+    private final LowCloudBlendProperties blendProperties;
+
     /**
      * Creates a prefetcher over the client.
      *
      * @param openMeteoClient resilient client for Open-Meteo API calls
+     * @param blendProperties whether the cloud pre-fetch asks for the four-model blend
      */
-    OpenMeteoPrefetcher(OpenMeteoClient openMeteoClient) {
+    OpenMeteoPrefetcher(OpenMeteoClient openMeteoClient, LowCloudBlendProperties blendProperties) {
         this.openMeteoClient = openMeteoClient;
+        this.blendProperties = blendProperties;
     }
 
     /** One Open-Meteo call that threw before the client recorded a chunk for it. */
@@ -250,8 +255,7 @@ final class OpenMeteoPrefetcher {
         CallClock clock = CallClock.start("batch-prefetch cloud points (" + cells.coords().size() + ")",
                 cells.coords().size());
         try {
-            Map<String, OpenMeteoForecastResponse> cacheMap =
-                    cells.answered(openMeteoClient.fetchCloudOnlyBatch(cells.coords()));
+            Map<String, OpenMeteoForecastResponse> cacheMap = cells.answered(fetchCloud(cells.coords()));
             reportCloudAnswer(clock, cacheMap.size(), out);
             return new CloudPointCache(cacheMap, pressureLevels(farCoords, out));
         } catch (Exception e) {
@@ -261,6 +265,13 @@ final class OpenMeteoPrefetcher {
             recordSafely(out, clock.failed(e, durationMs));
             return new CloudPointCache(Map.of());
         }
+    }
+
+    /** Today's cloud-only request, or the four-model one when the blend is being recorded. */
+    private List<OpenMeteoForecastResponse> fetchCloud(List<double[]> coords) {
+        return blendProperties.isRecording()
+                ? openMeteoClient.fetchBlendedCloudBatch(coords)
+                : openMeteoClient.fetchCloudOnlyBatch(coords);
     }
 
     /** Logs how many grid cells the cloud call filled and hands its row to the sink. */

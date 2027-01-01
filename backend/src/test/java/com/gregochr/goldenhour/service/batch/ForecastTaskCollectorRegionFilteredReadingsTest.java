@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service.batch;
 
+import com.gregochr.goldenhour.service.LowCloudBlendRecorder;
+import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
@@ -157,7 +159,8 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
         ForecastService realForecastService = new ForecastService(
                 solarService, openMeteoService, augmentor, forecastEvaluationRepository,
                 eventPublisher, weatherTriageEvaluator, slotAtmosphereWriter, CLOCK,
-                new com.gregochr.goldenhour.config.AppBuild("v2.28.0"));
+                new com.gregochr.goldenhour.config.AppBuild("v2.28.0"),
+                new LowCloudBlendRecorder(new LowCloudBlendProperties(), new WeatherTriageEvaluator()));
 
         collector = new ForecastTaskCollector(
                 locationService, briefingService, briefingEvaluationService,

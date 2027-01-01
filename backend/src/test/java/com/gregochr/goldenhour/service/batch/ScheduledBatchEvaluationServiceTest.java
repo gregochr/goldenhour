@@ -16,6 +16,7 @@ import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.LowCloudBlendRecord;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.CandidateDisposition;
 import com.gregochr.goldenhour.model.PrefetchCall;
@@ -900,6 +901,38 @@ class ScheduledBatchEvaluationServiceTest {
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
                 DispositionCategory.SUBMISSION_FAILED,
                 "near-term inland batch submission failed");
+        verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(999L), eq(List.of(expected)));
+    }
+
+    @Test
+    @DisplayName("submitForecastBatch: a rewritten disposition keeps what the low-cloud blend said")
+    void submitForecastBatch_rewrittenDisposition_keepsTheBlendRecord() {
+        LocationEntity location = buildLocation("Durham UK");
+        EvaluationTask.Forecast task = new EvaluationTask.Forecast(
+                location, TEST_DATE, TargetType.SUNRISE,
+                EvaluationModel.HAIKU, buildAtmospheric());
+        LowCloudBlendRecord blend = new LowCloudBlendRecord(85, 40, 30, true);
+        CandidateDisposition dispo = new CandidateDisposition(
+                42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
+                DispositionCategory.EVALUATED, null, 85, 20, 5, blend);
+        when(forecastTaskCollector.collectScheduledBatches(
+                NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE,
+                false))
+                .thenReturn(new ScheduledBatchTasks(
+                        List.of(task), List.of(), List.of(), List.of(), List.of(),
+                        List.of(dispo)));
+        when(evaluationService.submit(eq(List.of(task)), eq(BatchTriggerSource.SCHEDULED),
+                eq(PIPELINE_RUN_ID)))
+                .thenReturn(EvaluationHandle.empty());
+        when(jobRunService.startDispositionAnchorRun(1)).thenReturn(999L);
+
+        service.submitForecastBatchForPipelineRun(PIPELINE_RUN_ID);
+
+        CandidateDisposition expected = new CandidateDisposition(
+                42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
+                DispositionCategory.SUBMISSION_FAILED,
+                "near-term inland batch submission failed", 85, 20, 5, blend);
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(999L), eq(List.of(expected)));
     }
 

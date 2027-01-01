@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.DispositionCategory;
 import com.gregochr.goldenhour.entity.ForecastRunDispositionEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.CandidateDisposition;
+import com.gregochr.goldenhour.model.LowCloudBlendRecord;
 import com.gregochr.goldenhour.model.DispositionBreakdownResponse;
 import com.gregochr.goldenhour.repository.ForecastRunDispositionRepository;
 import com.gregochr.goldenhour.repository.PipelineRunRepository;
@@ -95,6 +96,8 @@ class ForecastDispositionServiceTest {
         assertThat(e.getSolarLowCloud()).isNull();
         assertThat(e.getFarSolarLowCloud()).isNull();
         assertThat(e.getLowCloud()).isNull();
+        assertThat(e.getBlendSolarLowCloud()).isNull();
+        assertThat(e.getBlendRescue()).isNull();
     }
 
     @Test
@@ -113,6 +116,25 @@ class ForecastDispositionServiceTest {
         assertThat(e.getSolarLowCloud()).isEqualTo(71);
         assertThat(e.getFarSolarLowCloud()).isEqualTo(64);
         assertThat(e.getLowCloud()).isEqualTo(12);
+    }
+
+    @Test
+    @DisplayName("persist: maps the blended cone and the rescue flag onto the entity")
+    void persist_mapsTheBlendRecord() {
+        CandidateDisposition d = new CandidateDisposition(
+                42L, "Hotbank Crags", TODAY.plusDays(1), TargetType.SUNSET, 1,
+                DispositionCategory.SKIPPED_TRIAGED, "Solar horizon low cloud 85% — sun blocked", 85, 64, 12,
+                new LowCloudBlendRecord(85, 41, 22, true));
+
+        service.persist(7L, List.of(d));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ForecastRunDispositionEntity>> captor = ArgumentCaptor.forClass(List.class);
+        verify(repository).saveAll(captor.capture());
+        ForecastRunDispositionEntity e = captor.getValue().get(0);
+        assertThat(e.getBlendSolarLowCloud()).isEqualTo(41);
+        assertThat(e.getBlendRescue()).isTrue();
+        assertThat(e.getSolarLowCloud()).isEqualTo(85);
     }
 
     @Test

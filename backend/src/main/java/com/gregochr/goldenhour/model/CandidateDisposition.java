@@ -40,6 +40,8 @@ import java.time.LocalDate;
  *                        {@code null} when triage did not run or the point was not sampled
  * @param lowCloud        observer-point low cloud (percent) triage read, or {@code null} when triage
  *                        did not run
+ * @param blend           what the low-cloud blend said about the candidate, or {@code null} when it was
+ *                        not recorded
  */
 public record CandidateDisposition(
         Long locationId,
@@ -51,7 +53,29 @@ public record CandidateDisposition(
         String detail,
         Integer solarLowCloud,
         Integer farSolarLowCloud,
-        Integer lowCloud) {
+        Integer lowCloud,
+        LowCloudBlendRecord blend) {
+
+    /**
+     * Constructor at the arity that predates the low-cloud blend: {@code blend} is {@code null}.
+     *
+     * @param locationId       resolved location id, or {@code null}
+     * @param locationName     location name from the briefing slot
+     * @param evaluationDate   date of the briefing slot
+     * @param eventType        SUNRISE or SUNSET
+     * @param daysAhead        days from today to {@code evaluationDate}, may be null
+     * @param category         disposition outcome
+     * @param detail           human-readable reason, or {@code null}
+     * @param solarLowCloud    low cloud at the solar-horizon point, or {@code null}
+     * @param farSolarLowCloud low cloud at the far solar point, or {@code null}
+     * @param lowCloud         observer-point low cloud, or {@code null}
+     */
+    public CandidateDisposition(Long locationId, String locationName, LocalDate evaluationDate,
+            TargetType eventType, Integer daysAhead, DispositionCategory category, String detail,
+            Integer solarLowCloud, Integer farSolarLowCloud, Integer lowCloud) {
+        this(locationId, locationName, evaluationDate, eventType, daysAhead, category, detail,
+                solarLowCloud, farSolarLowCloud, lowCloud, null);
+    }
 
     /**
      * Convenience constructor for a disposition triage never ran for: the three low-cloud readings
@@ -68,7 +92,7 @@ public record CandidateDisposition(
     public CandidateDisposition(Long locationId, String locationName, LocalDate evaluationDate,
             TargetType eventType, Integer daysAhead, DispositionCategory category, String detail) {
         this(locationId, locationName, evaluationDate, eventType, daysAhead, category, detail,
-                null, null, null);
+                null, null, null, null);
     }
 
     /**
@@ -91,6 +115,25 @@ public record CandidateDisposition(
                 category, detail,
                 directional == null ? null : Integer.valueOf(directional.solarLowCloudPercent()),
                 directional == null ? null : directional.farSolarLowCloudPercent(),
-                data.cloud() == null ? null : Integer.valueOf(data.cloud().lowCloudPercent()));
+                data.cloud() == null ? null : Integer.valueOf(data.cloud().lowCloudPercent()),
+                data.lowCloudBlend());
+    }
+
+    /**
+     * The blended cone for this candidate.
+     *
+     * @return the percent, or {@code null} when the blend was not recorded or there was none
+     */
+    public Integer blendSolarLowCloud() {
+        return blend == null ? null : blend.blendSolarLowCloud();
+    }
+
+    /**
+     * Whether the blend would have rescued this candidate.
+     *
+     * @return the flag, or {@code null} when the blend was not recorded or there was none
+     */
+    public Boolean blendRescue() {
+        return blend == null ? null : blend.rescue();
     }
 }
