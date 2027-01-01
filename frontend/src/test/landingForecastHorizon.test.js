@@ -46,7 +46,7 @@ describe('how-its-built.html#how-far-ahead', () => {
     );
   });
 
-  it('leaves the gap on the day and the different-day figure to the graph and its caption', () => {
+  it('leaves the gap on the day to the graph', () => {
     expect(text()).not.toContain('sizeable gap');
   });
 
@@ -58,10 +58,12 @@ describe('how-its-built.html#how-far-ahead', () => {
     expect(gaps.slice(1).filter((gap, i) => !(gap > gaps[i]))).toEqual([]);
   });
 
-  it('dates the comparison from the recorded target dates', () => {
-    const [from, to] = byDay.target_dates.map((iso) => new Date(`${iso}T12:00:00Z`));
-    const day = (d) => `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })}`;
-    expect(text()).toContain(`from ${day(from)} to ${day(to)} ${to.getUTCFullYear()}.`);
+  it('calls the comparison nearly nine months only while the recorded target dates span that', () => {
+    const [from, to] = byDay.target_dates.map((iso) => Date.parse(`${iso}T12:00:00Z`));
+    const months = (to - from) / 86_400_000 / (365.25 / 12);
+    expect(text()).toContain('Then I compared nearly nine months of low-cloud forecasts');
+    expect(months).toBeGreaterThan(8.5);
+    expect(months).toBeLessThan(9);
   });
 
   it('calls the gap similar to three days, wider at four and wider still at six only while the figures say so', () => {
@@ -86,17 +88,21 @@ describe('how-its-built.html#how-far-ahead', () => {
     );
   });
 
-  it('states the number of forecasts and viewpoints behind the comparison', () => {
-    expect(block.querySelector('p.ev-note').textContent).toContain(
-      `Based on ${byDay.run_count} archived forecasts, taken every second day, for ${byDay.viewpoints.length} viewpoints`,
+  it('says in the comparison paragraph how many viewpoints it covers, and where', () => {
+    expect(text()).toContain(
+      `Then I compared nearly nine months of low-cloud forecasts for ${byDay.viewpoints.length} viewpoints across northern `
+        + 'England, at sunrise and sunset, with the recorded weather, pieced together afterwards',
     );
-    expect(block.querySelector('p.ev-note').textContent).toContain(
-      'The recorded weather is partly an estimate too, so not all of the gap is necessarily a mistake in the forecast.',
-    );
+  });
+
+  it('closes without a note on the sample behind the comparison', () => {
+    expect(block.querySelector('.ev-note')).toBeNull();
+    expect(text()).not.toMatch(/archived forecasts|January to March|partly an estimate/);
   });
 });
 
-// Each drawing's zero line and vertical scale (user units per percentage point): 42 points are 150 units wide, 130 on a phone.
+// Each drawing's zero line and vertical scale (user units per percentage point). They were drawn so that 42 points span
+// 150 units of height on the wide drawing and 130 on the phone one.
 const DRAWINGS = [
   ['wide', { zero: 214, scale: 150 / 42 }],
   ['phone', { zero: 206, scale: 130 / 42 }],
@@ -119,21 +125,17 @@ describe.each(DRAWINGS)('the %s drawing', (size, { zero, scale }) => {
   const height = (value) => zero - value * scale;
   const gaps = byDay.leads.map((lead) => lead.vs_era5.value);
 
-  it('prints the rounded value for each day ahead, and for the different-day forecast', () => {
+  it('prints the rounded value for each day ahead', () => {
     const printed = [...svg.querySelectorAll('text.fh-val, text.fh-val-far')].map((t) => t.textContent);
     expect(printed).toEqual(byDay.leads.map((lead) => String(lead.vs_era5.rounded)));
-    expect(svg.querySelector('text.fh-ref').textContent).toBe(
-      `A different day's forecast, same month: ${byDay.reference_vs_era5.rounded}`,
-    );
   });
 
-  it('describes every value, which days are rated and the different-day figure', () => {
+  it('describes every value and which days are rated', () => {
     const [a, b, c, d, e, f, g] = byDay.leads.map((lead) => lead.vs_era5.rounded);
     expect(svg.querySelector('desc').textContent).toBe(
       'Average gap in low cloud between the forecast and the recorded weather, pieced together afterwards, in percentage points: '
         + `today ${a}, tomorrow ${b}, 2 days ahead ${c}, 3 days ahead ${d}. These four are rated by PhotoCast. `
-        + `Not rated: 4 days ahead ${e}, 5 days ahead ${f}, 6 days ahead ${g}. Using a different day's forecast `
-        + `from the same month gave an average gap of ${byDay.reference_vs_era5.rounded}.`,
+        + `Not rated: 4 days ahead ${e}, 5 days ahead ${f}, 6 days ahead ${g}.`,
     );
   });
 
@@ -167,13 +169,6 @@ describe.each(DRAWINGS)('the %s drawing', (size, { zero, scale }) => {
     points.forEach(([, y], i) => expect(Math.abs(y - height(gaps[i])), `day ${i}`).toBeLessThanOrEqual(0.1));
   });
 
-  it('draws the dashed line at the reference value', () => {
-    const line = svg.querySelector('line.fh-limit');
-    for (const attr of ['y1', 'y2']) {
-      expect(Math.abs(num(line, attr) - height(byDay.reference_vs_era5.value))).toBeLessThanOrEqual(0.1);
-    }
-  });
-
   it('starts the axis at zero, with every tick at its height', () => {
     const lines = [svg.querySelector('line.fh-base'), ...svg.querySelectorAll('line.fh-grid')];
     const ticks = [...svg.querySelectorAll('text[text-anchor="end"]')].map((t) => Number(t.textContent));
@@ -191,12 +186,19 @@ describe.each(DRAWINGS)('the %s drawing', (size, { zero, scale }) => {
   });
 });
 
-it('captions the graph with a worked gap, the dashed line, the dotted path and the photographer', () => {
+it('captions the graph with a worked gap, the dotted path and the photographer', () => {
   expect(block.querySelector('figure.ev-chart figcaption').textContent).toBe(
-    'A gap of 25 could mean 60% low cloud was forecast, but the recorded weather shows 35%. Lower is better. The dashed '
-      + 'line is the gap when I used the forecast for a different day in the same month. The dotted path is further ahead '
-      + 'than PhotoCast rates. The photographer is only there for illustration.',
+    'A gap of 25 could mean 60% low cloud was forecast, but the recorded weather shows 35%. Lower is better. The dotted '
+      + 'path is further ahead than PhotoCast rates. The photographer is only there for illustration.',
   );
+});
+
+it('shows no different-day forecast, in either drawing or anywhere else in the section', () => {
+  expect(text()).not.toMatch(/different day/i);
+  const svgs = [...block.querySelectorAll('figure.ev-chart svg')];
+  expect(svgs).toHaveLength(2);
+  svgs.forEach((svg) => expect(svg.textContent).not.toMatch(/different day/i));
+  expect(block.querySelectorAll('.fh-limit, .fh-ref, .fh-cloud')).toHaveLength(0);
 });
 
 it('calls it recorded weather throughout the new copy, and says once how it was made', () => {

@@ -10,7 +10,8 @@ replace the entry rather than adding a second one.
 **What it shows.**
 - The average absolute difference in low cloud at sunrise and sunset, past forecast against ERA5, by days ahead. In
   percentage points for days 0 to 6: 25.5, 25.7, 24.4, 24.9, 29.3, 30.8, 33.6. A forecast for another day in the same
-  month (same viewpoint and event) differs by 42.0.
+  month (same viewpoint and event) differs by 42.0. A recorded measurement, no longer
+  shown on the page (removed 2027-01-01 at the owner's request: it needed explaining and added little).
 - The step from day 3 to day 4 is +4.4 (95% +1.8 to +6.7). The steps within days 0 to 3 all straddle zero.
 - "What I hadn't expected was that even a single word would be wrong most of the time. By the final forecast on the day,
   only 309 of 762 hints still held. Of the 308 that originally said 'promising', just 89 held." The early-look check's screen-level
@@ -32,8 +33,8 @@ replace the entry rather than adding a second one.
   `vs_same_day` in `by-day.json`. In
   percentage points for days 0 to 6: 18.9, 21.5, 27.0, 29.1, 32.7, 35.4, 37.0 (day 0 is the 00 UTC run against the
   same-day forecast).
-- The different-day figure of 42, shown on the dashed line and explained in the caption: `reference_vs_era5` in
-  `by-day.json`.
+- The different-day figure of 42: `reference_vs_era5` in `by-day.json`. A recorded measurement, no longer shown on the
+  page (removed 2027-01-01 at the owner's request: it needed explaining and added little).
 
 **Source.** `scripts/measurements/early-look/leads.py` over the archived Open-Meteo runs of the check in
 `early-look-check-plan.md`: 127 runs (every second day from 2026-04-02), 20 viewpoints in four northern England
@@ -49,9 +50,15 @@ was forecast, but the recorded weather shows 35%" is a worked example of a gap o
 
 **The graph.** Two drawings of the same data (a wide one and a phone one; `docs/design/forecast-horizon/`): a path whose
 height is the `vs_era5` gap on a zero-based axis, through each of the seven values (26, 26, 24, 25, 29, 31, 34 printed),
-solid for days 0 to 3 and dotted and hatched beyond, with a dashed line at 41.97 (printed 42) labelled "A different
-day's forecast, same month". The curve between the points is smoothing only. The photographer is illustration, not a
-measurement. `landingForecastHorizon.test.js` pins the numbers and heights to `by-day.json`.
+solid for days 0 to 3 and dotted and hatched beyond. A dashed line for the different-day figure (41.97, printed 42)
+was removed on 2027-01-01 at the owner's request: it needed explaining and added little. The curve between the points
+is smoothing only. The photographer is illustration, not a measurement. `landingForecastHorizon.test.js` pins the numbers and heights to `by-day.json`.
+
+**The sample.** The page prints, in the paragraph introducing the comparison, that it covers 20 viewpoints across
+northern England. These are on record here but no longer printed on the page (the closing note was removed 2027-01-01 at
+the owner's request): 127 archived forecasts, taken every second day; target dates 2 April to 24 December 2026; sunrise
+and sunset, but not January to March; and that the recorded weather is partly an estimate too, so not all of the gap is
+necessarily a mistake in the forecast.
 
 **What it does not show.**
 - How accurate PhotoCast's ratings are. Ratings themselves were not tested, only the weather forecast they start from.
@@ -68,6 +75,50 @@ measurement. `landingForecastHorizon.test.js` pins the numbers and heights to `b
   of weather model within `best_match`). Correlation with ERA5 is also flat to three days ahead and then falls (.584,
   .565, .568, .558, .422, .380, .306 for days 0 to 6), so the finding does not rest on the average gap alone. These
   offset and correlation figures come from the review's independent recalculation, not from `leads.py`.
+
+## Behind the forecast: "A second opinion on low cloud" (`landing/how-its-built.html#second-opinion`)
+
+**What it shows.**
+- 43 test days, 15 November to 27 December 2026 (`low-cloud-blend-plan.md` §3: test days from 15 November, 43 of
+  them to 27 December), and 55 airports' reports at sunrise and sunset.
+- 859 "newly let through": the Met Office forecast alone was over the 60% rule and the four-model blend was not.
+  The blend was right on 582 and the Met Office on 277. "About one in three of those second opinions was wrong" is
+  277 of 859, and is about this direction only.
+- 786 "newly stood down": the blend alone was over the rule. The blend was right on 494, across the same 55
+  airports. Near our own places (10 airports) the figure was 54%; that was noticed after the result, so it is a
+  lead and not a finding (`low-cloud-blend-at-our-places-plan.md` §11).
+
+**Source.** `scripts/low-cloud-blend/data-cone/result.md`, "Flips";
+`low-cloud-blend-at-our-places-plan.md` §10. `landingSecondOpinion.test.js` pins 859, 582, 494, 786, 55 and 43 to
+that file.
+
+**What the counts are.**
+- 859 and 786 count looks, not distinct sunrises or sunsets: one event can count at each look made for it.
+- The viewpoints are made up, each 113 km from its airport so that the middle horizon point lands on it. These are
+  not PhotoCast's places.
+- The truth is broken or overcast cloud below 1,500 m, or fog, at the airport. "Right" means that the forecast was
+  right about low cloud being there or not. It says nothing about stars or colour.
+- The flips are counted under the plain 60% rule, without the thin-strip exemption the app also applies.
+- The test days are the ones the blend had already passed on directly over the airports, so this shows that the gain
+  survives the app's geometry, not that it repeats on fresh days.
+
+**Why airports and not ERA5.** ERA5 is ECMWF's model, and ECMWF is one of the four (`low-cloud-blend-plan.md` §2).
+
+**What the app does.**
+- Only the let-through half is shipped. The 17% fewer wrong calls counts both directions, so it is not used.
+- Rain or poor visibility can still rule a place out.
+- Where the four forecasts are unavailable, the single forecast decides alone; the page's "where all four are
+  available" covers this. That is any point read south of 50°N, in the south-east corner or from 1.6°E
+  (`low-cloud-blend-rescue-plan.md` §2), which means many east coast sunrises (they look up to 226 km out over the
+  North Sea), not only the far south, and also a missing model.
+
+**Switched on** 1 January 2027 (v2.48.1).
+
+**To update.**
+- January's weather scores both halves, with marks fixed beforehand (`low-cloud-blend-fresh-days-plan.md` §3).
+  After 30 January 2027 the last paragraph ("I'm checking it again on January's weather") must be replaced with the
+  result, whichever way it goes, and the paragraph on leaving ruling out aside re-read against it.
+- If the second opinion is switched off, rewrite the last three paragraphs.
 
 ## Behind the forecast: "From the field to the forecast" (`landing/how-its-built.html#field-to-forecast`)
 

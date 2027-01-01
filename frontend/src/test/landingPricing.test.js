@@ -47,6 +47,7 @@ const PRO_MAP = {
   'Preferred tides matched': ['Tide at the light'],
   'Favourite places, watched dates and departure planning': ['Your places:', 'Personalised drive times'],
   'Compare a few places': ['Plan: compare up to four places'],
+  'What places are known for': ['Highlights:'],
   'Ask PhotoCast': ['Ask PhotoCast'],
   'Aurora forecasts': ['Aurora forecasts'],
 };
