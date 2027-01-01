@@ -42,6 +42,9 @@ final class BlendedCloudFetch {
     /** What a chunk holding an eastern point asks for. */
     static final String EASTERN_MODELS = MODELS + "," + NAMED_MET;
 
+    /** Hours from 00:00 UTC today an eastern point is blended for, so a cell it shares gives no later day. */
+    static final int EASTERN_BLEND_HOURS = 48;
+
     private static final String[] MEMBERS = MODELS.split(",");
 
     private static final String[] LAYERS = {"cloud_cover_low", "cloud_cover_mid", "cloud_cover_high"};
@@ -157,7 +160,8 @@ final class BlendedCloudFetch {
 
     /**
      * The per-hour blend; every entry null for a masked point or where any model is missing. An eastern
-     * point reads the named model's column, so it has none from a four-model reply.
+     * point reads the named model's column, so it has none from a four-model reply, and has none from
+     * {@link #EASTERN_BLEND_HOURS} on (the series starts at 00:00 UTC today: no past days are asked).
      */
     private static List<Integer> blend(JsonNode hourly, int hours, double[] coord) {
         boolean eastern = LowCloudBlend.inEasternArea(coord[0], coord[1]);
@@ -166,7 +170,8 @@ final class BlendedCloudFetch {
         List<Integer> blend = new ArrayList<>(hours);
         for (int hour = 0; hour < hours; hour++) {
             Integer[] values = new Integer[MEMBERS.length];
-            for (int member = 0; member < MEMBERS.length && blendable; member++) {
+            boolean open = blendable && (!eastern || hour < EASTERN_BLEND_HOURS);
+            for (int member = 0; member < MEMBERS.length && open; member++) {
                 String model = member == 0 ? met : MEMBERS[member];
                 values[member] = percent(hourly.path(LAYERS[0] + "_" + model).path(hour));
             }

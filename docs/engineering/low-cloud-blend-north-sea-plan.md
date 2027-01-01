@@ -35,7 +35,7 @@ test at our own places took the Met Office model by name at every point, the eas
 1. Today's number stays `best_match` everywhere, byte for byte.
 2. The five-model request is used only for a chunk holding an eastern point (1.6°E and beyond, 51°N and north). Cells are ordered west first, so at most one chunk mixes. Every other chunk sends exactly today's request.
 3. If a five-model chunk is refused or unreadable, it and later eastern chunks are asked as four models. The land blend is never lost to an eastern failure. If the named model has no value, that point has no blend.
-4. The far point may be in the east for today and tomorrow only. Two and three days ahead keep the old mask: their Met Office member is another model with its own tables.
+4. The far point may be in the east for today and tomorrow only. Two and three days ahead keep the old mask: their Met Office member is another model with its own tables. An eastern point is blended only for the first 48 hours of its series (from 00:00 UTC today), so a western point sharing its 0.1 degree cell gets nothing on later days.
 5. The cone and the upwind point keep the old mask.
 6. The Model Config checkbox already in place switches it, with the rest of the blend. No new setting, column or prompt wording.
 
