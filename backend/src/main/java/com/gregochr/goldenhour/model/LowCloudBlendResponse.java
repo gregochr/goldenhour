@@ -11,7 +11,7 @@ import java.time.Instant;
  * @param further            two and three days ahead
  * @param firstRatingChangeAt when a setting that changes ratings was first saved, or null if never
  */
-public record LowCloudBlendResponse(Scope near, Scope further, Instant firstRatingChangeAt) {
+public record LowCloudBlendResponse(ScopeState near, ScopeState further, Instant firstRatingChangeAt) {
 
     /**
      * One scope's setting and its last change.
@@ -20,6 +20,6 @@ public record LowCloudBlendResponse(Scope near, Scope further, Instant firstRati
      * @param changedAt when it was saved, or null when it has never been changed
      * @param changedBy who saved it, or null
      */
-    public record Scope(LowCloudBlendSetting setting, Instant changedAt, String changedBy) {
+    public record ScopeState(LowCloudBlendSetting setting, Instant changedAt, String changedBy) {
     }
 }

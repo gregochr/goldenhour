@@ -88,8 +88,8 @@ class LowCloudBlendSettingsStoreTest {
     void noRows() {
         assertThat(service.current()).isEqualTo(LowCloudBlendSettings.ALL_OFF);
         assertThat(service.describe()).isEqualTo(new LowCloudBlendResponse(
-                new LowCloudBlendResponse.Scope(LowCloudBlendSetting.OFF, null, null),
-                new LowCloudBlendResponse.Scope(LowCloudBlendSetting.OFF, null, null), null));
+                new LowCloudBlendResponse.ScopeState(LowCloudBlendSetting.OFF, null, null),
+                new LowCloudBlendResponse.ScopeState(LowCloudBlendSetting.OFF, null, null), null));
     }
 
     @Test
@@ -117,7 +117,7 @@ class LowCloudBlendSettingsStoreTest {
 
         assertThat(repository.count()).isEqualTo(1);
         assertThat(service.describe().near()).isEqualTo(
-                new LowCloudBlendResponse.Scope(LowCloudBlendSetting.RECORD, TIME, "greg"));
+                new LowCloudBlendResponse.ScopeState(LowCloudBlendSetting.RECORD, TIME, "greg"));
     }
 
     @Test

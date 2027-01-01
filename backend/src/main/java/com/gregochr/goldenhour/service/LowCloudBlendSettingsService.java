@@ -145,9 +145,9 @@ public class LowCloudBlendSettingsService {
         return latest.map(LowCloudBlendChangeEntity::getSetting).orElse(LowCloudBlendSetting.OFF);
     }
 
-    private LowCloudBlendResponse.Scope state(LowCloudBlendScope scope) {
+    private LowCloudBlendResponse.ScopeState state(LowCloudBlendScope scope) {
         Optional<LowCloudBlendChangeEntity> latest = latest(scope);
-        return new LowCloudBlendResponse.Scope(inForce(latest),
+        return new LowCloudBlendResponse.ScopeState(inForce(latest),
                 latest.map(LowCloudBlendChangeEntity::getChangedAt).orElse(null),
                 latest.map(LowCloudBlendChangeEntity::getChangedBy).orElse(null));
     }
