@@ -254,8 +254,10 @@ class LocationServiceTest {
         long e2 = epoch.current();
         locationService.setEnabled(1L, false);
         long e3 = epoch.current();
+        org.mockito.Mockito.clearInvocations(seasonCalendar);
         locationService.resetFailures("Durham UK");
         long e4 = epoch.current();
+        verify(seasonCalendar).invalidate();
 
         assertThat(e1).isGreaterThan(e0);
         assertThat(e2).isGreaterThan(e1);

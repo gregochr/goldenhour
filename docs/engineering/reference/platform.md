@@ -114,7 +114,13 @@ rename or base save cannot write a stale value back over a concurrent turn-on; `
 is a no-op, never a 409. No migration (`updatable = false` is a JPA mapping only):
 existing half-off data is left as is. The checks are check-then-write, not atomic against a concurrent toggle.
 
-## Seasons (place-highlights-plan.md S2)
+## Seasons (place-highlights-plan.md S2, S4)
+
+An "out" report belongs to the year whose usual first day is nearest it, "over" to the nearest usual last day, so one can
+cross New Year; a date inside the usual dates belongs to its own year. Outside them, more than 60 days from that day
+(`SeasonRules.MAX_REPORT_DAYS`) it is refused by `SeasonService` (400; on update only if that date or the usual dates
+changed), and ignored if a row holds it anyway: move a season by changing its dates. Operations reads which reports
+still count from the server (`currentOutOn`, `currentOverOn`).
 
 A season is a row (`season`), a place has it by a link (`location_season`), and `SeasonCalendar` is the one answer to
 "is it on?". It holds one in-memory snapshot, reloaded after a season, link, or location-switch write commits
@@ -122,6 +128,7 @@ A season is a row (`season`), a place has it by a link (`location_season`), and 
 switched off by another path, appear within a minute. A row that cannot be read is skipped with a WARN (the admin list
 still shows it). Local H2 files never run V255: `LocalH2SeasonSeeder` (`src/local/java`) seeds bluebells and links the
 places an old file typed as bluebell when the `season` table is empty, then removes what V257 removes.
+Further ahead shows each served window as a row (`SeasonAlmanacSource`; see `api-endpoints.md`, "Season entries").
 
 **Seasons and Known for (`place-highlights-plan.md` S3).** Operations → Places → Seasons (`SeasonsAdminView`, an ordinary pane: no `#manage` dialog) lists, adds, edits, switches off and deletes seasons through `/api/admin/seasons` (a 409 delete is worded as "can't be deleted while N places have it"), with "Out now" / "Over" reporting today and clearing this year's report. The add and edit location forms carry one tick per season, an optional 90-character note for each, and "Known for" (200); a field left alone is not sent, `[]` or blank clears it. Saving a place re-reads the served season list.
 

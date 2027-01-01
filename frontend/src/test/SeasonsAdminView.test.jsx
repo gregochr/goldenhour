@@ -17,7 +17,8 @@ vi.mock('../api/seasons.js', () => ({
 
 const ROW = {
   code: 'MOSSFORTNIGHT', label: 'Moss fortnight', icon: 'leaf', when: 'Mid-April to early May', startDay: '04-10',
-  endDay: '05-05', outOn: null, overOn: null, enabled: true, placeCount: 3,
+  endDay: '05-05', outOn: null, overOn: null, currentOutOn: null, currentOverOn: null,
+  enabled: true, placeCount: 3,
 };
 const BODY = {
   label: 'Moss fortnight', icon: 'leaf', startDay: '04-10', endDay: '05-05', outOn: null, overOn: null, enabled: true,
@@ -116,13 +117,38 @@ describe('the Seasons panel', () => {
     expect(updateSeason).toHaveBeenCalledWith('MOSSFORTNIGHT', { ...BODY, ...change });
   });
 
-  it('clears a report made this year', async () => {
-    fetchAdminSeasons.mockResolvedValue([{ ...ROW, outOn: '2026-04-02' }]);
+  it('clears a current report', async () => {
+    fetchAdminSeasons.mockResolvedValue([{ ...ROW, outOn: '2026-04-02', currentOutOn: '2026-04-02' }]);
     await mount();
     expect(screen.getByTestId('season-out-MOSSFORTNIGHT')).toHaveTextContent('Reported out on 2 April');
     await press('season-out-now-MOSSFORTNIGHT');
 
     expect(updateSeason).toHaveBeenCalledWith('MOSSFORTNIGHT', { ...BODY, outOn: null });
+  });
+
+  it('shows a report the server still counts, whatever year it is dated', async () => {
+    fetchAdminSeasons.mockResolvedValue([{ ...ROW, outOn: '2025-12-28', currentOutOn: '2025-12-28' }]);
+    await mount();
+    expect(screen.getByTestId('season-out-MOSSFORTNIGHT')).toHaveTextContent('Reported out on 28 December 2025');
+    expect(screen.getByTestId('season-out-now-MOSSFORTNIGHT')).toHaveTextContent('Clear');
+  });
+
+  it('offers "Out now" once the season is over, and drops the reached "over" with it', async () => {
+    fetchAdminSeasons.mockResolvedValue([{
+      ...ROW, outOn: '2026-04-02', overOn: '2026-04-11', currentOverOn: '2026-04-11',
+    }]);
+    await mount();
+    expect(screen.queryByTestId('season-out-MOSSFORTNIGHT')).toBeNull();
+    await press('season-out-now-MOSSFORTNIGHT');
+    expect(updateSeason).toHaveBeenCalledWith('MOSSFORTNIGHT', { ...BODY, outOn: '2026-04-12', overOn: null });
+  });
+
+  it('keeps an "over" still to come when "Out now" is pressed', async () => {
+    fetchAdminSeasons.mockResolvedValue([{ ...ROW, overOn: '2026-04-30', currentOverOn: '2026-04-30' }]);
+    await mount();
+    expect(screen.getByTestId('season-over-MOSSFORTNIGHT')).toHaveTextContent('Reported over on 30 April');
+    await press('season-out-now-MOSSFORTNIGHT');
+    expect(updateSeason).toHaveBeenCalledWith('MOSSFORTNIGHT', { ...BODY, outOn: '2026-04-12', overOn: '2026-04-30' });
   });
 
   it('deletes after a confirmation', async () => {
@@ -201,7 +227,7 @@ describe('the other fields and answers', () => {
   });
 
   it('words a switched-off row with one place and a report it is over', async () => {
-    fetchAdminSeasons.mockResolvedValue([{ ...ROW, enabled: false, placeCount: 1, overOn: '2026-04-11' }]);
+    fetchAdminSeasons.mockResolvedValue([{ ...ROW, enabled: false, placeCount: 1, overOn: '2026-04-11', currentOverOn: '2026-04-11' }]);
     await mount();
     const row = screen.getByTestId('season-row-MOSSFORTNIGHT');
 

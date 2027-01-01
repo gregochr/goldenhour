@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.model.AlmanacEvent;
 import com.gregochr.goldenhour.model.comingup.ComingUpAction;
 import com.gregochr.goldenhour.model.comingup.ComingUpFact;
 import com.gregochr.goldenhour.service.MeteorMoonGate;
+import com.gregochr.goldenhour.service.SeasonAlmanacSource;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_EQUINOX;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_LUNAR_ECLIPSE;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_METEOR;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_NLC_SEASON;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_SEASON;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_SOLSTICE;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_SUPERMOON;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.isMinorMeteor;
@@ -28,7 +30,7 @@ import static com.gregochr.goldenhour.service.comingup.EventFacts.withoutKeys;
 
 /**
  * The sky half of the "Coming up" feed: grows the {@link StagedEntry} of a meteor shower, supermoon,
- * solar turning point, noctilucent cloud season or eclipse with its score, figures and fact rows.
+ * solar turning point, noctilucent cloud season, eclipse or season with its score, figures and fact rows.
  * Built and called by {@link ComingUpAssembler}. It reads only the event and the scoring properties.
  */
 final class SkyEntryEnricher {
@@ -61,6 +63,7 @@ final class SkyEntryEnricher {
             case TYPE_NLC_SEASON -> enrichNlcSeason(event, s);
             case TYPE_ECLIPSE -> enrichEclipse(event, s);
             case TYPE_LUNAR_ECLIPSE -> enrichLunarEclipse(event, s);
+            case TYPE_SEASON -> enrichSeason(event, s);
             default -> enrichUnknown(event, s);
         }
     }
@@ -202,7 +205,22 @@ final class SkyEntryEnricher {
     }
 
     /**
-     * Unreachable in production — the seven real {@code AlmanacSource} types are matched explicitly
+     * A season, whichever it is: its own family, a score below the announce edge so it never raises the NEW badge,
+     * and no door. The season's code goes into the id, since two seasons may share their dates.
+     */
+    private void enrichSeason(AlmanacEvent event, StagedEntry s) {
+        s.rarityIsStatable = false;
+        s.family = "season";
+        s.rarityBits = SurpriseScore.rarity(scoringProperties.getRarity().getSeasonMeanGapDays());
+        s.magnitudeBits = SurpriseScore.DEFAULT_MAGNITUDE_BITS;
+        s.bits = s.rarityBits + s.magnitudeBits;
+        s.id = event.type() + ":" + event.meta().get(SeasonAlmanacSource.META_CODE) + ":" + event.startDate()
+                + ":" + event.endDate();
+        s.action = null;
+    }
+
+    /**
+     * Unreachable in production — the real {@code AlmanacSource} types are matched explicitly
      * by the two switches. Exists only so a type this class does not recognise degrades to a plausible score
      * rather than throwing.
      */

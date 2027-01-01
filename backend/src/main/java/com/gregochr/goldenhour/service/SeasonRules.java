@@ -11,6 +11,7 @@ import java.time.format.ResolverStyle;
 import java.time.format.TextStyle;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * The date rules of a season, with no repository and no clock: reading a {@code MM-dd} day, merging one year's report
@@ -23,6 +24,9 @@ final class SeasonRules {
 
     /** The last day of a month that reads as "mid". */
     private static final int LAST_MID_DAY = 20;
+
+    /** The furthest a report may be from the usual day it moves; further off, it is the dates that are wrong. */
+    static final int MAX_REPORT_DAYS = 60;
 
     private static final DateTimeFormatter MONTH_DAY =
             DateTimeFormatter.ofPattern("MM-dd", Locale.UK).withResolverStyle(ResolverStyle.STRICT);
@@ -50,32 +54,64 @@ final class SeasonRules {
     }
 
     /**
-     * The dates a season is on in one year. A report applies only to the year it is dated in: "out" moves the start,
-     * and "over" ends the season the day before. A report of "out" after the usual end keeps the season's usual
-     * length from that day, within the year. "29 February" reads as 28 February in other years.
+     * The year a report belongs to. A date inside the season's own usual dates belongs to that year. Otherwise it is
+     * the year whose usual day is closest, so that an early report in late December belongs to January's season,
+     * and a late "over" in January to December's; more than {@link #MAX_REPORT_DAYS} days from that day it belongs
+     * to none, and is ignored.
+     *
+     * @param start    usual first day
+     * @param end      usual last day, not before {@code start}
+     * @param measured the usual day distance is measured from: {@code start} for "out", {@code end} for "over"
+     * @param reported the day reported
+     * @return the reported day's year, or the one before or after it; empty when the report is too far off
+     */
+    static OptionalInt reportYear(MonthDay start, MonthDay end, MonthDay measured, LocalDate reported) {
+        int year = reported.getYear();
+        if (!reported.isBefore(start.atYear(year)) && !reported.isAfter(end.atYear(year))) {
+            return OptionalInt.of(year);
+        }
+        for (int other : new int[] {year - 1, year + 1}) {
+            if (daysApart(measured.atYear(other), reported) < daysApart(measured.atYear(year), reported)) {
+                year = other;
+            }
+        }
+        return daysApart(measured.atYear(year), reported) > MAX_REPORT_DAYS
+                ? OptionalInt.empty() : OptionalInt.of(year);
+    }
+
+    private static long daysApart(LocalDate a, LocalDate b) {
+        return Math.abs(a.toEpochDay() - b.toEpochDay());
+    }
+
+    /**
+     * The dates a season is on in one year, the year being that of its usual dates. A report applies only to the
+     * year it belongs to ({@link #reportYear}): "out" moves the start, and "over" ends the season the day before. A
+     * report of "out" after the usual end keeps the season's usual length from that day, within that day's year.
+     * "29 February" reads as 28 February in other years.
      *
      * @param start  usual first day
      * @param end    usual last day, not before {@code start}
      * @param outOn  reported out, or null
      * @param overOn reported over, or null
      * @param year   the year asked about
-     * @return the window, or empty when the report leaves no day on
+     * @return the window, marked when "out" set its start, or empty when the report leaves no day on
      */
     static Optional<SeasonWindow> window(MonthDay start, MonthDay end, LocalDate outOn, LocalDate overOn,
             int year) {
         LocalDate usualFirst = start.atYear(year);
         LocalDate usualLast = end.atYear(year);
-        LocalDate first = outOn != null && outOn.getYear() == year ? outOn : usualFirst;
+        boolean out = outOn != null && reportYear(start, end, start, outOn).equals(OptionalInt.of(year));
+        LocalDate first = out ? outOn : usualFirst;
         LocalDate last = usualLast;
         if (first.isAfter(last)) {
             last = first.plusDays(usualLast.toEpochDay() - usualFirst.toEpochDay());
-            LocalDate yearEnd = LocalDate.of(year, Month.DECEMBER, 31);
+            LocalDate yearEnd = LocalDate.of(first.getYear(), Month.DECEMBER, 31);
             last = last.isAfter(yearEnd) ? yearEnd : last;
         }
-        if (overOn != null && overOn.getYear() == year) {
+        if (overOn != null && reportYear(start, end, end, overOn).equals(OptionalInt.of(year))) {
             last = overOn.minusDays(1);
         }
-        return last.isBefore(first) ? Optional.empty() : Optional.of(new SeasonWindow(first, last));
+        return last.isBefore(first) ? Optional.empty() : Optional.of(new SeasonWindow(first, last, out));
     }
 
     /**
@@ -104,13 +140,14 @@ final class SeasonRules {
     }
 
     /**
-     * This year's report in words.
+     * The report in words. "This year" is said only while it is still that year.
      *
      * @param outOn the day reported
-     * @return e.g. "Began on 4 August this year"
+     * @param today the day it is read
+     * @return e.g. "Began on 4 August this year", or "Began on 28 December" read in January
      */
-    static String beganOn(LocalDate outOn) {
-        return "Began on " + DAY_AND_MONTH.format(outOn) + " this year";
+    static String beganOn(LocalDate outOn, LocalDate today) {
+        return "Began on " + DAY_AND_MONTH.format(outOn) + (outOn.getYear() == today.getYear() ? " this year" : "");
     }
 
     private static String month(MonthDay day) {

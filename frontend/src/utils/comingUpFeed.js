@@ -462,6 +462,22 @@ function singleDoor(action, dayChips, forecastDates) {
 }
 
 /**
+ * What a season's row changes; nothing for any other entry. Every season shares one wire type. Its row carries the
+ * served icon key, and has no New tag and no "In next 4 days" (the four-day tiles carry no season). A season under
+ * way says "now" only when the server says it was reported: the usual dates alone are no claim that it is out.
+ */
+function seasonView(entry, rail) {
+  if (entry.type !== 'season') return {};
+  const unclaimed = rail.countdown === 'now' && entry.meta?.reported !== 'true';
+  return {
+    seasonIcon: entry.meta?.icon ?? null,
+    inNext4Days: false,
+    isNew: false,
+    rail: unclaimed ? { ...rail, countdown: null } : rail,
+  };
+}
+
+/**
  * Whether an entry is one day that has passed: a meteor shower still listed after midnight. It draws no door at all
  * (not a disabled chip, not a live button): the map refuses a past date.
  */
@@ -538,6 +554,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
   const action = entry.action ?? { label: '', kind: null, date: entry.startDate };
   const { doorless, dayChips, door } = doorsOf(entry, action, todayStr, forecastDates);
   const rangeAverage = typeof entry.rangeAverageMetres === 'number' ? entry.rangeAverageMetres : null;
+  const rail = buildDateRail(entry.startDate, entry.endDate, todayStr);
   return {
     id: entry.id,
     type: entry.type,
@@ -549,7 +566,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
     inNext4Days: overlapsNext4Days(entry, todayStr),
     family: entry.family,
     isForecast: entry.kind === 'FORECAST',
-    rail: buildDateRail(entry.startDate, entry.endDate, todayStr),
+    rail,
     title: entry.title,
     superlative: entry.superlative ?? null,
     metric: entry.metric ?? null,
@@ -587,6 +604,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
       isNew: false,
       interactive: false, dayChips: null, rangeScale: null, doorNoun: null, actionWithheld: false, actionNote: null,
     } : {}),
+    ...seasonView(entry, rail),
   };
 }
 

@@ -76,7 +76,7 @@ public class SeasonService {
     @Transactional
     public AdminSeasonDto create(SeasonRequest request) {
         SeasonEntity season = new SeasonEntity();
-        String label = requireValid(request);
+        String label = requireValid(request, null);
         requireFreeLabel(label);
         season.setCode(codeFor(label));
         apply(season, request, label);
@@ -98,7 +98,7 @@ public class SeasonService {
     @Transactional
     public AdminSeasonDto update(String code, SeasonRequest request) {
         SeasonEntity season = find(code);
-        String label = requireValid(request);
+        String label = requireValid(request, season);
         if (!label.equalsIgnoreCase(season.getLabel())) {
             requireFreeLabel(label);
         }
@@ -134,7 +134,7 @@ public class SeasonService {
                 .orElseThrow(() -> new NoSuchElementException("No season '" + code + "'"));
     }
 
-    private static String requireValid(SeasonRequest request) {
+    private static String requireValid(SeasonRequest request, SeasonEntity stored) {
         String label = request.label() == null ? "" : request.label().strip();
         if (label.isEmpty() || label.length() > MAX_LABEL) {
             throw new IllegalArgumentException("The name must be 1 to " + MAX_LABEL + " characters");
@@ -150,11 +150,7 @@ public class SeasonService {
             throw new IllegalArgumentException("The first day must not be after the last: a season cannot cross "
                     + "New Year");
         }
-        if (request.outOn() != null && request.overOn() != null
-                && request.outOn().getYear() == request.overOn().getYear()
-                && request.overOn().isBefore(request.outOn())) {
-            throw new IllegalArgumentException("It cannot be over before it was out");
-        }
+        SeasonReportCheck.require(request, stored, start, end);
         return label;
     }
 
@@ -205,8 +201,10 @@ public class SeasonService {
 
     private AdminSeasonDto toAdmin(SeasonEntity row) {
         SeasonDto served = calendar.describe(row);
+        SeasonCalendar.CurrentReports current = calendar.currentReports(row);
         return new AdminSeasonDto(served.code(), served.label(), served.icon(), served.when(), served.reported(),
-                served.windows(), row.getStartDay(), row.getEndDay(), row.getOutOn(), row.getOverOn(),
+                served.windows(), row.getStartDay(), row.getEndDay(), row.getOutOn(), row.getOverOn(), current.outOn(),
+                current.overOn(),
                 row.isEnabled(), linkRepository.countBySeason(row.getId()));
     }
 }
