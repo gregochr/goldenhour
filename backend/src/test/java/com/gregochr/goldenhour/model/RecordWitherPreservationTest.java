@@ -67,7 +67,7 @@ class RecordWitherPreservationTest {
         }
     }
 
-    /** Every wither on the four guarded records (and {@code BriefingWindow.Pick}), by declaration. */
+    /** Every wither on the guarded records (and {@code BriefingWindow.Pick}), by declaration. */
     private static final List<Wither> WITHERS = List.of(
             Wither.of(DailyBriefingResponse.class, "withDays", "days"),
             Wither.of(DailyBriefingResponse.class, "withMovement", "days", "previousGeneratedAt"),
@@ -107,7 +107,19 @@ class RecordWitherPreservationTest {
             Wither.of(BriefingWindow.class, "withBadges", "badges"),
             Wither.of(BriefingWindow.class, "withWarnings", "warningIds", "warningPlaceCounts"),
             Wither.of(BriefingWindow.class, "withCoverage", "coverageReason", "fog", "sky", "changeable"),
-            Wither.of(BriefingSlot.class, "withDisposition", "disposition"));
+            Wither.of(BriefingSlot.class, "withDisposition", "disposition"),
+            Wither.of(HotTopic.class, "withEvent", "eventType", "eventTime"),
+            Wither.of(HotTopic.class, "withLocations", "locationNames"),
+            Wither.of(HotTopic.class, "withNlcWindows", "eveningWindow", "morningWindow"),
+            Wither.of(HotTopic.class, "withScience", "facts", "note"),
+            Wither.of(HotTopic.class, "withTideRun", "tideRun"),
+            Wither.of(HotTopic.class, "withSurgeRun", "surgeRun"),
+            Wither.of(HotTopic.class, "withRarity", "rarityNote"),
+            Wither.of(HotTopic.class, "withSafety", "safetyNote"),
+            Wither.of(HotTopic.class, "withGlance", "glance"),
+            Wither.of(HotTopic.class, "withShowerName", "showerName"),
+            Wither.of(HotTopic.class, "withLiteDetail", "liteDetail"),
+            Wither.of(HotTopic.class, "withDetail", "detail"));
 
     /**
      * Withers deliberately outside the table: {@code BriefingSlot.withClaudeScores} is overloaded
@@ -120,7 +132,7 @@ class RecordWitherPreservationTest {
     private static final List<Class<?>> GUARDED = List.of(
             DailyBriefingResponse.class, BriefingDay.class, BriefingRegion.class,
             BriefingEventSummary.class, BriefingWindow.class,
-            BriefingWindow.Pick.class, BriefingSlot.class);
+            BriefingWindow.Pick.class, BriefingSlot.class, HotTopic.class);
 
     @Test
     @DisplayName("every with* method on a guarded record is declared in the table, and vice versa")
@@ -350,7 +362,7 @@ class RecordWitherPreservationTest {
      * Per-type sentinel factory. Every value is non-null, non-empty and non-zero, and varies with
      * both the seed and the component name so two same-typed components never share a value.
      */
-    private static final class Sentinels {
+    static final class Sentinels {
 
         private static final int MAX_DEPTH = 2;
 
