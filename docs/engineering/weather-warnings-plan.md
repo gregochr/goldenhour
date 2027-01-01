@@ -616,3 +616,51 @@ moves to the map's credit bar. No flag, one PR. This supersedes the map parts of
   wholly inside the map and on top, including with a place sheet open on a phone.
 - `map.html`, `weather-warnings.html` and the home page's map picture are updated. The pictures are local sample captures
   ("Example forecast."), dark with a light twin, until the release allows production ones.
+
+### 18.7 Review amendments (2027-01-01; two adversarial reviews). These supersede 18.1–18.6 where they differ.
+
+**The credit's place**
+1. **Phone: the credit is the foot of the map, and the sheets stand on it** (lifting it above them cannot work: a full
+   place sheet stops 12 px under the chips). While a warning shows, the attribution control is measured and published on
+   the pane as `--wf-credit-h`. On a phone the corner drops its `--psh` padding and sits at the very bottom at z 1360
+   (above the peek bar 1120 and the place sheet 1350, below menus 1500; the `wf-attr-open` rule must not lower it);
+   `.wf-map-peek` stands on it (`bottom`), both its max-heights subtract it, and the published `--psh` is the resting
+   height **plus** it, so the place sheet, the fold split, the bottom-left chrome, the topic column, the peek target
+   and `askPlaceCover` all follow. The tile credit's old 14 px slot above the peek bar is given back meanwhile, so the
+   map loses about 14 px net. With no warning, every figure is exactly as before.
+2. **Off the phone** the credit is its own block line, allowed to wrap (the docked panel's `nowrap` rule must not reach
+   it), and `.wf-map-chrome-bl` and `.wf-map-scored-legend` rise by `--wf-credit-h`, so neither the legend nor the toast
+   covers it. Panels fitted to the frame (`useFitToFrame`) subtract it from their room.
+3. **Exception:** a modal `BottomSheet` (a phone's Regions or Filters) dims and covers the whole map, chips included.
+4. Ink and ground need rules stronger than the attribution's own `!important` 9 px ones. The prefix is saved and put back.
+
+**The popover**
+5. It hangs under the toolbar (or the phone's chip row), its left edge at its chip's, clamped to the room. Chip wrappers
+   are `position: static` and `pointer-events: none`; chips and popover are `auto`. On a phone it may run over the topic
+   column's 52 px. The group is raised to 1500 while it is open (the `:has()` list in `map.css`), else the legend, peek
+   and place sheet paint over it. It uses `useFitToFrame`, with `--psh` off the foot on a phone.
+6. It is excluded from `chromeBottom` (`useSheetPan.js`) and `placePanelObstacles.js`, which read any descendant of the group,
+   so an open popover never pans the map. `chromeKey` gains `openWarningId` and the credit's height, so labels re-place.
+   The lens's camera fit insets by the lower of the group and the popover.
+7. **Mark:** a caret (C3: a caret opens a popover), not a chevron.
+
+**Closing it**
+8. One tap closes one layer. Bare map: a branch in the Leaflet ground-click controller (`onBackgroundClick`) closes the
+   popover and leaves the selected place alone; Leaflet already drops a click after a drag. A place label or mark: closes
+   and selects. Other chrome in the frame: a document `click` that ignores the chips, the popover and the Leaflet
+   container. Outside the frame: `useOutsideDismiss` unchanged (Ask, guide and foreign modals stay exempt). Never a
+   document `mousedown` for the map: it commits before Leaflet's click, so one tap would also deselect. Zoom and Home leave
+   it open, as panning does.
+9. Focus returns to the chip when it is on `<body>`, the pane, the Leaflet container (which takes focus on any press) or
+   inside the popover. If the chip was remounted (the phone breakpoint), it is found by warning id.
+10. "+N more" moves focus to the first revealed chip, and the open warning's chip is never collapsed.
+
+**The year**
+11. An updated warning keeps its first issue date in the feed (v3.0 of the recorded sample: issued 15 Nov, modified 16 Nov), so
+    one issued on 31 December and updated on 1 January says 2026. The popover prints both: "Issued ..." and, when the
+    warning is an update, "Updated ...".
+12. One client helper, `creditFor(warnings, served)`, returns the served line of the latest-issued warning it is given. The
+    popover, the credit bar and the map's place panel use it. This week and Further ahead keep the response's line.
+13. Ask carries each warning's own line and prints the latest among the warnings its answer attaches.
+14. `NO_WARNINGS` is a module constant, so its `attribution` becomes a getter.
+15. The stale line is printed once: by the chips' row when it draws, else by the lens strip.
