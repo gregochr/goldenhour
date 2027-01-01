@@ -350,7 +350,8 @@ function lensText(carried, lensed) {
  *     `locations` and `getRatingForLocation`
  * @param {function} args.clearDoorLens the temporary lenses' own clear
  * @param {{mapScreen: ?object, mapPaneRef: {current: ?HTMLElement}}} args.focus where focus goes after Clear
- * @returns {{doorLens: ?{text: string, onClear: function}, doorLensStanding: boolean, liftDoorLens: function}}
+ * @returns {{doorLens: ?{text: string, onClear: function}, doorLensStanding: boolean, liftDoorLens: function,
+ *   dropDoorOnNight: function}}
  */
 export function buildDoorLens({
   planDoor, dropPlanDoor, filters, words, drive, scope, spots, clearDoorLens, focus,
@@ -366,7 +367,20 @@ export function buildDoorLens({
     clearDoorLens();
     dropPlanDoor();
   }
-  if (!planDoor) return { doorLens: null, doorLensStanding: false, liftDoorLens };
+  /**
+   * A night's "Clear all" drops the door, and everything it brought, whether or not its words are showing: a floor or
+   * tier moved since landing hides its clause, but a reset can bring the value (and so the words) straight back. The
+   * caller resets the floor, drive and dark sky; this puts the reader's own subjects back without the door's types,
+   * lifts the door's spots and takes down the region it jumped to. A scope the reader chose is left alone, and so is an
+   * area picked in Find, which ended the door's lens when it took over the named spots.
+   */
+  function dropDoorOnNight() {
+    if (!planDoor) return;
+    if (planDoor.region && scope.jumpFitOverride?.regionName === planDoor.region) scope.resetToMyArea();
+    if (!spots.findAreaShown) clearDoorLens();
+    dropPlanDoor();
+  }
+  if (!planDoor) return { doorLens: null, doorLensStanding: false, liftDoorLens, dropDoorOnNight };
   const carried = carryClauses({
     planDoor,
     minStars: filters.minStars,
@@ -377,7 +391,7 @@ export function buildDoorLens({
   const lensed = lensClauses({ planDoor, spots, filters });
   const doorLensStanding = carried.standing || lensed.standing;
   if (carried.clauses.length === 0 && lensed.clauses.length === 0) {
-    return { doorLens: null, doorLensStanding, liftDoorLens };
+    return { doorLens: null, doorLensStanding, liftDoorLens, dropDoorOnNight };
   }
   const doorLens = {
     text: lensText(carried.clauses, lensed.clauses),
@@ -389,5 +403,5 @@ export function buildDoorLens({
       else focus.mapPaneRef.current?.focus({ preventScroll: true });
     },
   };
-  return { doorLens, doorLensStanding, liftDoorLens };
+  return { doorLens, doorLensStanding, liftDoorLens, dropDoorOnNight };
 }

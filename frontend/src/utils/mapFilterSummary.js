@@ -10,7 +10,7 @@ import { DEFAULT_MIN_STARS } from '../hooks/useMapFilters.js';
 export function buildFilterSummary({
   minStars, activeTypeFilters, effectiveDriveTimeFilter, darkSkyFilter, doorLens, doorLensStanding,
   setActiveTypeFilters, resetMinStars, setDriveTimeFilter, setDarkSkyFilter, endDoorFilterLens, liftDoorLens,
-  isNight,
+  isNight, dropDoorOnNight,
 }) {
   // ── Map tab chrome: FiltersPopover + the legend popover's counts (map-tab-v2-plan.md §3 P7) ──
   // The popover's chip shows a COUNT, never a text summary, and the count deliberately EXCLUDES scope — switching "My area" ⇄
@@ -54,15 +54,14 @@ export function buildFilterSummary({
     if (doorLens) liftDoorLens();
   }
   /**
-   * "Clear all" on a night: the subject choices are not in force here, so they are left as the reader has them for
-   * Sun (`useMapSeasons`). A door's narrowing that is on show is lifted as always, which takes off only what the door
-   * itself added.
+   * "Clear all" on a night drops the door and everything the door brought (its floor, drive, dark sky, spots, scope and
+   * any type it set), whether or not its words are showing, and leaves the reader's own subject choices alone.
    */
   function clearNightFilters() {
     resetMinStars();
     setDriveTimeFilter(0);
-    if (doorLens) liftDoorLens();
-    // After the lift, which puts the reader's own dark-sky toggle back.
+    dropDoorOnNight();
+    // After the drop, which puts the reader's own dark-sky toggle back.
     setDarkSkyFilter(false);
   }
   /** The Filters count as the reader sees it: their filters, plus one while a door's named spots or region still narrow. */

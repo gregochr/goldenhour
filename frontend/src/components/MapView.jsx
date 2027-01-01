@@ -927,7 +927,7 @@ function MapView(props) {
     activeMapEvent, astroConditionsByDate, auroraNightRows, heat, regionBestIndex, activeDriveMap, jumpMenuRows,
   });
   // What the door narrowed the map by, in words, with the one Clear that lifts it (`buildDoorLens`).
-  const { doorLens, doorLensStanding, liftDoorLens } = buildDoorLens({
+  const { doorLens, doorLensStanding, liftDoorLens, dropDoorOnNight } = buildDoorLens({
     planDoor, dropPlanDoor, filters: { ...filters, activeTypeFilters: subjectFilters }, words: ratingWords,
     clearDoorLens,
     drive: { effectiveDriveTimeFilter, setDriveTimeFilter },
@@ -941,7 +941,7 @@ function MapView(props) {
   const { filterActiveCountWithDoor, clearAllMapFilters } = buildFilterSummary({
     minStars, activeTypeFilters: subjectFilters, effectiveDriveTimeFilter, darkSkyFilter, doorLens, doorLensStanding,
     setActiveTypeFilters, resetMinStars: filters.resetMinStars, setDriveTimeFilter, setDarkSkyFilter,
-    endDoorFilterLens, liftDoorLens, isNight: isNightMap,
+    endDoorFilterLens, liftDoorLens, isNight: isNightMap, dropDoorOnNight,
   });
 
   /** The visible selected chip, label or badges alone, or null. */

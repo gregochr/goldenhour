@@ -789,13 +789,44 @@ describe('a night ignores the subject filters a door set', () => {
     expect(note()).toBe('Carrying Maybe and up · coastal spots');
   });
 
-  it('keeps the reader\'s subjects through a night "Clear all" that lifts a door\'s floor', async () => {
-    await open(null, unscoredNights());
-    await openPanel();
+  it.each([
+    ['floor', { minRating: 3 }, 'star-filter-4', 'star-filter-3'],
+    ['drive tier', { limitMinutes: 45 }, 'drive-time-filter-90', 'drive-time-filter-45'],
+  ])('drops a door whose %s the reader moved, so a night "Clear all" cannot bring its words back', async (
+    _, extra, moved, doorsOwn,
+  ) => {
+    const props = { ...unscoredNights(), ...reach() };
+    const view = await open(null, props);
+    await openFilters();
     await press('location-type-filter-LANDSCAPE');
+    await view.again(door(extra), props);
     await switchSequence('night');
     await openPanel();
-    // A floor of the reader's own choosing gives the night something to clear.
+    await press(moved);
+
+    await press('clear-all-filters');
+    await openPanel();
+
+    expect(note()).toBeNull();
+    // Nor does choosing the door's own value again: the door is gone, not merely unworded.
+    await press(doorsOwn);
+    await openPanel();
+    expect(note()).toBeNull();
+
+    await switchSequence('sun');
+    await openPanel();
+
+    expect(note()).toBeNull();
+    expect(subjectOn('LANDSCAPE')).toBe(true);
+  });
+
+  it('keeps the reader\'s own type and takes the door\'s on a night "Clear all" when no words are showing', async () => {
+    const view = await open(null, unscoredNights());
+    await openFilters();
+    await press('location-type-filter-LANDSCAPE');
+    await view.again(door({ filterAction: 'SEASCAPE' }), unscoredNights());
+    await switchSequence('night');
+    await openPanel();
     await press('star-filter-4');
 
     await press('clear-all-filters');
@@ -803,13 +834,15 @@ describe('a night ignores the subject filters a door set', () => {
     await openPanel();
 
     expect(subjectOn('LANDSCAPE')).toBe(true);
+    expect(subjectOn('SEASCAPE')).toBe(false);
+    expect(note()).toBeNull();
   });
 
   it('takes off only the door\'s own type when a night "Clear all" lifts a door that still narrows', async () => {
     const view = await open(null, unscoredNights());
     await openPanel();
     await press('location-type-filter-LANDSCAPE');
-    await view.again(door({ filterAction: 'SEASCAPE', region: 'Northumberland', focusNames: ['Bamburgh'] }), unscoredNights());
+    await view.again(door({ filterAction: 'SEASCAPE', region: 'North East', focusNames: ['Bamburgh'] }), unscoredNights());
     await switchSequence('night');
     await openPanel();
     expect(note()).not.toBeNull();
@@ -838,7 +871,7 @@ describe('a night ignores the subject filters a door set', () => {
     expect(darkOn()).toBe(false);
   });
 
-  it('does not bring a dark-sky filter back after a night "Clear all", and keeps the door\'s type', async () => {
+  it('takes both the door\'s dark-sky filter and its type on a night "Clear all"', async () => {
     await open(door({ darkSky: true, filterAction: 'SEASCAPE' }), unscoredNights());
     await switchSequence('night');
     await openPanel();
@@ -849,6 +882,51 @@ describe('a night ignores the subject filters a door set', () => {
     await openPanel();
 
     expect(darkOn()).toBe(false);
+    expect(subjectOn('SEASCAPE')).toBe(false);
+    expect(note()).toBeNull();
+  });
+});
+
+describe('what else a night "Clear all" takes of a door, and what it leaves', () => {
+  const clearOnANight = async () => {
+    await switchSequence('night');
+    await openPanel();
+    // A floor of the reader's own gives the night something to clear.
+    await press('star-filter-4');
+    await press('clear-all-filters');
+    await openPanel();
+  };
+
+  it('takes down the region the door jumped to, with the scope that jump widened', async () => {
+    await open(door({ region: 'The Borders', minRating: 4 }), unscoredNights());
+    await openFilters();
+    expect(hasClass('wf-filters-scope-home', 'on')).toBe(false);
+
+    await clearOnANight();
+
+    expect(hasClass('wf-filters-scope-home', 'on')).toBe(true);
+  });
+
+  it('leaves a scope the reader chose', async () => {
+    await open(door({ minRating: 4 }), unscoredNights());
+    await openFilters();
+    await press('wf-filters-scope-all');
+
+    await clearOnANight();
+
+    expect(hasClass('wf-filters-scope-home', 'on')).toBe(false);
+  });
+
+  it('leaves an area the reader picked in Find over the door', async () => {
+    const d = door({ minRating: 4 });
+    const view = await open(d, unscoredNights());
+    await view.again(d, {
+      ...unscoredNights(), findPick: { kind: 'area', ids: [1, 2], name: 'The coast', nonce: 5 },
+    });
+
+    await clearOnANight();
+
+    expect(drawn()).toEqual(['Bamburgh']);
   });
 });
 
