@@ -922,7 +922,7 @@ class ScheduledBatchEvaluationServiceTest {
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(task), List.of(), List.of(), List.of(), List.of(),
                         List.of(dispo)));
-        when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
+        when(evaluationService.submit(eq(List.of(task)), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
                 .thenReturn(EvaluationHandle.empty());
         when(jobRunService.startDispositionAnchorRun(1)).thenReturn(999L);
