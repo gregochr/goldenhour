@@ -155,8 +155,10 @@ function Extras({
 
 /**
  * The card's first view: the window row, the verdict and what must show; then, except in the compact shape (where they
- * open the full view), the outside picks, the notes, the tide's cost and the topics. Both shapes keep the Pro words under
- * the verdict, the warnings, and a written why that those words make necessary.
+ * open the full view), the outside picks, the notes, the tide's cost and the topics. Both shapes keep the Pro words, the
+ * warnings, and a written why that those words make necessary. Where the why leads (`view.reasonLeads`) the order is
+ * verdict, warnings, why, words, so that prose never pushes a warning down; otherwise verdict, words, outside picks,
+ * warnings.
  *
  * <p>Where the phone sheet is tight (compact, or the Pro words above a warning), the warning's source line is drawn last,
  * so that the chip and what it sits beside come first, in the order a keyboard meets them too.
@@ -166,14 +168,16 @@ function Lead(props) {
     view, event, state, compact, arrange,
   } = props;
   const creditLast = Boolean(arrange) && (compact || view.hasWords);
+  const warnings = <Warnings event={event} state={state} credit={!creditLast} />;
   const head = (
     <>
       <Head {...props} />
+      {view.reasonLeads && warnings}
       <Reason view={view} lead />
       <PlaceScores fiery={view.fiery} golden={view.golden} tide={view.tide} />
     </>
   );
-  const mustShow = <Warnings event={event} state={state} credit={!creditLast} />;
+  const mustShow = view.reasonLeads ? null : warnings;
   const credit = creditLast && event?.kind === 'solar' && !event.past && <WarningCredit warnings={state.windowWarnings} />;
   if (compact) {
     return (
