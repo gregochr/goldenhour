@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   act, render, renderHook, screen, fireEvent, within,
 } from '@testing-library/react';
@@ -40,6 +40,13 @@ beforeEach(() => {
   measured.width = 800;
   mobile.value = false;
 });
+
+// The charts add the year to a date from another year, and these fixtures are 2026 dates: pin the clock (Date only).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-02T12:00:00Z'));
+});
+afterEach(() => vi.useRealTimers());
 
 describe('the period buttons', () => {
   it('offers 7, 14, 30, 60, 90 days and All time', () => {

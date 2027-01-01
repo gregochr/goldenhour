@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import WeatherCallsChart from '../components/runs/weather/WeatherCallsChart.jsx';
 import useMeasuredWidth from '../hooks/useMeasuredWidth.js';
@@ -8,6 +8,13 @@ import { noCountDay, weatherDay } from './runsWeatherFixtures.js';
 vi.mock('../hooks/useMeasuredWidth.js', () => ({ default: vi.fn() }));
 
 beforeEach(() => useMeasuredWidth.mockReturnValue([() => {}, 0]));
+
+// The charts add the year to a date from another year, and these fixtures are 2026 dates: pin the clock (Date only).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-02T12:00:00Z'));
+});
+afterEach(() => vi.useRealTimers());
 
 const days = (n) => Array.from({ length: n }, (_, i) => weatherDay(
   new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10),
