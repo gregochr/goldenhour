@@ -471,7 +471,7 @@ def run_choice_check(data=None):
     return {"compared": checked, "different": differ}
 
 
-def direct_reads(fs, window, per_group: int = 6):
+def direct_reads(fs, window, per_group: int = 12):
     """Random rows per lead and model: one cell's series by ranged reads from the bucket's source file."""
     selector = te.Selector(window.cache)
     cells = {(r["station"], r["date"], r["event"]): r for r in common.read_csv_gz(data_file(CELLS))}
