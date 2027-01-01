@@ -305,12 +305,12 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   place; a whole-sky type, or an unknown one, everywhere; any other badge is joined to the window's served topics
   (`topicIndex`) by exact type and label, over all matches, and kept only when a match names the place in
   `locationNames`, or when there is no match or a match lists no places. Place, not region: two places in one region
-  can differ. Accepted: the backend narrows inversion (the day's strongest tier) lists, so a lesser qualifying place loses that topic on its card, as in the map's topic marks), the written why as a paragraph or the best-bet section. The Pro words (`PlaceScores`, directly under the verdict in both parents and in the sheet's first view at every size, no bars or numbers,
+  can differ. Accepted: the backend narrows inversion (the day's strongest tier) lists, so a lesser qualifying place loses that topic on its card, as in the map's topic marks), the written why as a paragraph or the best-bet section. The Pro words (`PlaceScores`, directly under the verdict (or a warning and the lifted reason) in both parents and in the sheet's first view at every size, no bars or numbers,
   `verdict-words-plan.md` R4, R5: one line `Red Sky Strong · Golden Hour Moderate`, cut at 4 and 3 on the colour
   scale by `scoreWord`, and one `Tide Good`/`Off` from the served `tideGood` with the served `fitPhrase` whole on it,
   nothing where unknown; a Lite reader gets one `ProUpsellDoor`, `PlaceScoresDoor`, after the written why, never in the first view). Where `scoresClash` holds (a Poor place with a Strong word,
-  a Worth it place with both Weak) the place's own summary is drawn under the words instead, directly after any
-  warning, and nowhere else (R7; never the region's gloss, and a Lite reader has no words to clash). Then light times, the eclipse
+  a Worth it place with neither word Strong and at least one Weak) the place's own summary is drawn **above** the words
+  instead, under the verdict and any warning: verdict, warning, reason, words, so prose never pushes a warning down (2027-01-01, owner; before: under the words, and both had to be Weak), and nowhere else (R7; never the region's gloss, and a Lite reader has no words to clash). Then light times, the eclipse
   line, one conditions box (the sky symbol and word only for rain, showers, drizzle, sleet, snow, thunder, fog or mist,
   then one weather line from the slot and the served detail badges; the detail is fetched
   only while the box is mounted; no line is held for the badges, most windows having none) and the stamp `Forecast 22 Dec 05:04` from the score row's

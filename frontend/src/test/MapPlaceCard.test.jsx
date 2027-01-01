@@ -319,6 +319,24 @@ describe('a written why the sky words make necessary', () => {
   });
 
   it.each([
+    ['Worth it with Weak and Moderate', 4, 52, 60],
+    ['Worth it with Moderate and Weak', 4, 60, 40],
+    ['Worth it with both Weak', 5, 20, 30],
+    ['Poor with a Strong word', 2, 20, 80],
+  ])('is read before the sky words: %s', async (_, rating, fierySkyPotential, goldenHourPotential) => {
+    const row = scoreRow({ rating, fierySkyPotential, goldenHourPotential });
+    await mount({ rating, scoreIndex: buildScoreIndex([row]) });
+    expect(summary()).toHaveLength(1);
+    expect(follows(summary()[0], screen.getByTestId('map-callout-scores'))).toBe(true);
+  });
+
+  it('stays after the sky words where Worth it has two Moderates', async () => {
+    const row = scoreRow({ rating: 4, fierySkyPotential: 60, goldenHourPotential: 60 });
+    await mount({ rating: 4, scoreIndex: buildScoreIndex([row]) });
+    expect(follows(screen.getByTestId('map-callout-scores'), summary()[0])).toBe(true);
+  });
+
+  it.each([
     ['the words agree', { rating: 4 }, strong],
     ['the reader is Lite', { rating: 2, userRole: 'LITE_USER' }, strong],
   ])('stays in its usual place when %s', async (_, props, row) => {

@@ -11,8 +11,8 @@ import PropTypes from 'prop-types';
  * @param {?('best'|'also')} props.pickKind the served pick kind, or null for the "Early promise" notch (a served
  *   qualifier on a thin "Worth it", never a pick: muted ink, no ring)
  * @param {boolean} [props.bestWeek] true on the week's best window: the notch then reads "Best this week"
- * @param {boolean} [props.ringed] true where that window is Worth it and wears the ring: the notch takes its accent,
- *   else it stays quiet
+ * @param {boolean} [props.ringed] true where that window is Worth it and wears the amber ring: the notch takes its accent,
+ *   else it stays quiet (and the card's ring is grey)
  */
 export default function HeatPickLegend({ pickKind, bestWeek = false, ringed = false }) {
   // No pick to name: the notch carries the quiet "Early promise" qualifier (the card body mounts it only then).

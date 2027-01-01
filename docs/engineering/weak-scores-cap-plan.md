@@ -218,3 +218,19 @@ reads that table, with the threshold rule as a pure static method.
 **Checking it later needs no ratings.** From V252 a capped row is `sky_rating_uncapped IS NOT NULL`. `weak-scores-cap.sql`
 reads Claude's own star through that column, so it can be re-run as it is. If capped skies
 prove as clear as sound 4s over ten dates, turn the cap off and look at the scores instead.
+
+## 12. Weak with Moderate, measured 2027-01-01: not capped
+
+Owner-run on production. Of 355 Worth it skies on `HAIKU_55_T` (14 days back and the days ahead), 55 had a Strong score,
+152 both Moderate, 125 Weak + Moderate and 23 both Weak.
+
+Observed horizon low cloud of 60% or more, each date counted once, over 30 days:
+
+| Model | Weak + Moderate | Compared with |
+|---|---|---|
+| Haiku 5.5 (thinking) | 0% (49 slots, 2 dates) | Maybe 43% (3 dates) |
+| Sonnet 5.5 | 23% (11 dates) | both Moderate 10% (11 dates), Maybe 24% (15 dates) |
+
+Capping Weak + Moderate would take some Worth it skies from 31 of 40 region windows, and all of them from 9. Two dates
+is too few to decide for the current model. **Re-measure from mid-January.** Until then the place card gives its written
+reason before the words (`verdict-words-plan.md` R7).
