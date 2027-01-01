@@ -29,9 +29,8 @@ Triage's 80% line, the stored reading and Claude's message all see it. Any of th
 
 - **The mean** is the rescue plan's: four whole percents averaged, rounded half up, then the cone's integer mean. `best_match` is the Met Office member; from the overnight look, at the event hour, October to March, it *is* the 10 km model (checked live, `two-day-low-cloud-plan.md` §10). The 2 km model reaches 54 hours, so a daytime run, or a summer sunrise, can still be on it. Admin region runs therefore keep today's number, and this is rechecked before April.
 - **The tables are not the rescue plan's.** Each day ahead has its own, frozen in `scripts/low-cloud-blend/data-twoday/choice.json` (sha256 `b398278a…d39e`, `table_blend`). Using the one-day table would be wrong.
-- **The far point (226 km) has no table yet.** Only the cone was extracted. Step T0 makes one per day ahead, on the same tuning days, from forecasts alone. Its target is the cone table's: the 2 km model's far point seen **one day ahead**. It needs the four models' far point at two and three days
+- **The far point (226 km) has its own table per day ahead,** made by step T0 on 2027-01-01 because only the cone had been extracted: on the same tuning days, from forecasts alone. Its target is the cone table's: the 2 km model's far point seen **one day ahead**. It needs the four models' far point at two and three days
   and the 2 km model's at one, read by the land-cell and gap rules of `two-day-low-cloud-plan.md` §10. It goes in a **new file**, `data-twoday/far-choice.json`, because January's scorer refuses to run if `choice.json` changes. It has had no skill test and January will not give it one.
-  **T0 must run before about 8 January**, when the source starts deleting the tuning days.
 - **Places where `best_match` is not the Met Office** (the far south and south-east, as the rescue build works out) keep today's number.
 
 | Reading | Two and three days ahead |
@@ -79,7 +78,7 @@ points included. If January ends the rescue and keeps this, the extra fifth of a
 
 | Step | What | Who | Gate |
 |---|---|---|---|
-| T0 | Far-point tables for two and three days, from the archive, tuning days only, forecasts only. Python vectors for the Java tests | PR | by 8 January; CI, Codex |
+| T0 (**done** 2027-01-01, `data-twoday/far-choice.json`) | Far-point tables for two and three days, from the archive, tuning days only, forecasts only. Python vectors for the Java tests | PR | by 8 January; CI, Codex |
 | N1 | The first build's hidden mode | the other session | as its plan |
 | D0 | The drift rerun's cut-off date in `drift.py`, with tests | PR | before the first switch-on |
 | N2 | The first build's `rescue` mode, with its retry, history and verification changes | the other session | as its plan |
