@@ -92,7 +92,8 @@ public class ForecastRunDispositionEntity {
     private String detail;
 
     /**
-     * Low cloud (percent) at the solar-horizon point (113 km) that triage read for this candidate, or
+     * Low cloud (percent) at the solar-horizon point (113 km) that triage read for this candidate (the
+     * blend's for a rescued one), or
      * {@code null} when triage did not run, the place had no directional-cloud sample, or the row
      * predates V236. Insert-only, like every column here.
      */
@@ -112,6 +113,14 @@ public class ForecastRunDispositionEntity {
      */
     @Column(name = "low_cloud")
     private Integer lowCloud;
+
+    /**
+     * Today's solar-horizon low cloud (percent) (V259), or {@code null} when the blend was not
+     * recorded. For a rescued candidate {@code solarLowCloud} holds the blend, so this is where today's
+     * number survives. Never served.
+     */
+    @Column(name = "met_solar_low_cloud")
+    private Integer metSolarLowCloud;
 
     /**
      * The blended solar-cone low cloud (percent) for this candidate (V258), or {@code null} when the

@@ -140,6 +140,7 @@ public class ForecastDispositionService {
                     .solarLowCloud(d.solarLowCloud())
                     .farSolarLowCloud(d.farSolarLowCloud())
                     .lowCloud(d.lowCloud())
+                    .metSolarLowCloud(d.metSolarLowCloud())
                     .blendSolarLowCloud(d.blendSolarLowCloud())
                     .blendRescue(d.blendRescue())
                     .build());

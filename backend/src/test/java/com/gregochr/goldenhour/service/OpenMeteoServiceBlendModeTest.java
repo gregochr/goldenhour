@@ -51,4 +51,15 @@ class OpenMeteoServiceBlendModeTest {
 
         verify(client, never()).fetchBlendedCloudBatch(org.mockito.ArgumentMatchers.anyList());
     }
+
+    @Test
+    @DisplayName("rescue asks for the four models, as record does")
+    void rescue() {
+        when(client.fetchBlendedCloudBatch(org.mockito.ArgumentMatchers.argThat(c -> c.size() == 1
+                && c.get(0)[0] == 55.0 && c.get(0)[1] == -1.5))).thenReturn(List.of(cell));
+
+        assertThat(prefetch("rescue").get(55.0, -1.5)).isSameAs(cell);
+
+        verify(client, never()).fetchCloudOnlyBatch(org.mockito.ArgumentMatchers.anyList());
+    }
 }

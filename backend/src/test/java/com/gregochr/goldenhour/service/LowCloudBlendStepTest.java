@@ -26,12 +26,12 @@ import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.response;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Unit tests for {@link LowCloudBlendRecorder}: each condition of the rescue rule on its own.
+ * Unit tests for {@link LowCloudBlendStep}: each condition of the rescue rule on its own.
  *
  * <p>With every cone point blending to 48 the cone table gives exactly 60, and 49 gives 61
  * ({@code table_cone[48] = 60}).
  */
-class LowCloudBlendRecorderTest {
+class LowCloudBlendStepTest {
 
     /** {@code table_cone[48] = 60}. */
     private static final int BLEND_GIVING_60 = 48;
@@ -39,10 +39,10 @@ class LowCloudBlendRecorderTest {
     /** {@code table_cone[49] = 61}. */
     private static final int BLEND_GIVING_61 = 49;
 
-    private static LowCloudBlendRecorder recorder(String mode) {
+    private static LowCloudBlendStep recorder(String mode) {
         LowCloudBlendProperties properties = new LowCloudBlendProperties();
         properties.setMode(mode);
-        return new LowCloudBlendRecorder(properties, new WeatherTriageEvaluator());
+        return new LowCloudBlendStep(properties, new WeatherTriageEvaluator());
     }
 
     private static LocationEntity location(LocationType... types) {
@@ -60,7 +60,7 @@ class LowCloudBlendRecorderTest {
     }
 
     private static LowCloudBlendRecord record(AtmosphericData data, int daysAhead, CloudPointCache cache) {
-        return recorder("record").record(data, location(LocationType.LANDSCAPE), daysAhead,
+        return recorder("record").apply(data, location(LocationType.LANDSCAPE), daysAhead,
                 new ForecastDataAugmentor.SolarPoint(LAT, LON, AZIMUTH, SUNSET), NOW, cache).lowCloudBlend();
     }
 
@@ -124,7 +124,7 @@ class LowCloudBlendRecorderTest {
     void woodland() {
         AtmosphericData data = data(85, 85);
 
-        AtmosphericData result = recorder("record").record(data, location(LocationType.WOODLAND), 0,
+        AtmosphericData result = recorder("record").apply(data, location(LocationType.WOODLAND), 0,
                 new ForecastDataAugmentor.SolarPoint(LAT, LON, AZIMUTH, SUNSET), NOW, cache(BLEND_GIVING_60));
 
         assertThat(result).isSameAs(data);
@@ -135,7 +135,7 @@ class LowCloudBlendRecorderTest {
     void off() {
         AtmosphericData data = data(85, 85);
 
-        AtmosphericData result = recorder("off").record(data, location(LocationType.LANDSCAPE), 0,
+        AtmosphericData result = recorder("off").apply(data, location(LocationType.LANDSCAPE), 0,
                 new ForecastDataAugmentor.SolarPoint(LAT, LON, AZIMUTH, SUNSET), NOW, cache(BLEND_GIVING_60));
 
         assertThat(result).isSameAs(data);
@@ -147,7 +147,7 @@ class LowCloudBlendRecorderTest {
         // No sun point: building the query fails.
         AtmosphericData data = data(85, 85);
 
-        AtmosphericData result = recorder("record").record(data, location(LocationType.LANDSCAPE), 0, null, NOW,
+        AtmosphericData result = recorder("record").apply(data, location(LocationType.LANDSCAPE), 0, null, NOW,
                 cache(BLEND_GIVING_60));
 
         assertThat(result).isSameAs(data);

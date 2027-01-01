@@ -10,8 +10,9 @@ import lombok.NoArgsConstructor;
 
 /**
  * The low-cloud blend columns of a forecast evaluation (V258, low-cloud-blend-rescue-plan.md §4):
- * recorded for the hidden days, never prompted and never served. All columns are null when the blend
- * was not recorded, in which case Hibernate materialises the embeddable as {@code null}.
+ * never prompted and never served. Read back only to tell a rescued row from one on today's figures
+ * ({@link LowCloudBlendRecord#usedBlend}). All columns are null when the blend was not recorded, in which case
+ * Hibernate materialises the embeddable as {@code null}.
  */
 @Embeddable
 @Getter
@@ -20,7 +21,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class LowCloudBlendDetails {
 
-    /** Today's solar-horizon cone low cloud, as triage read it. */
+    /** Today's solar-horizon cone low cloud, before any swap. */
     @Column(name = "met_solar_low_cloud")
     private Integer metSolarLowCloud;
 

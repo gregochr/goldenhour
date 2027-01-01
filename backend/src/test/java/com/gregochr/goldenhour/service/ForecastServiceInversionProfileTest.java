@@ -87,8 +87,8 @@ class ForecastServiceInversionProfileTest {
     private AppBuild appBuild = new AppBuild("v2.0.0");
 
     @org.mockito.Spy
-    private LowCloudBlendRecorder lowCloudBlendRecorder =
-            new LowCloudBlendRecorder(new LowCloudBlendProperties(), new WeatherTriageEvaluator());
+    private LowCloudBlendStep lowCloudBlendStep =
+            new LowCloudBlendStep(new LowCloudBlendProperties(), new WeatherTriageEvaluator());
 
     @InjectMocks
     private ForecastService forecastService;

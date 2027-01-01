@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.entity;
 
+import com.gregochr.goldenhour.model.LowCloudBlendRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -315,5 +316,17 @@ public class ForecastEvaluationEntity {
      */
     public String getLocationName() {
         return location != null ? location.getName() : null;
+    }
+
+    /**
+     * Whether this row's low-cloud readings are the blend's
+     * ({@link com.gregochr.goldenhour.model.LowCloudBlendRecord#usedBlend}).
+     *
+     * @return true for a rescued row
+     */
+    public boolean usedLowCloudBlend() {
+        return lowCloudBlend != null && directionalCloud != null
+                && LowCloudBlendRecord.usedBlend(lowCloudBlend.getRescue(), directionalCloud.getSolarLow(),
+                        lowCloudBlend.getMetSolarLowCloud());
     }
 }
