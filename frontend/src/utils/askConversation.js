@@ -1,5 +1,5 @@
 import { KIND } from './askModel.js';
-import { DEFAULT_ATTRIBUTION, DEFAULT_MET_OFFICE_URL } from './warnings.js';
+import { defaultAttribution, DEFAULT_MET_OFFICE_URL } from './warnings.js';
 
 /**
  * Ask PhotoCast's conversation as a pure reducer (`docs/engineering/ask-photocast-plan.md` §2.6, "As
@@ -430,7 +430,7 @@ export function normaliseWarnings(body) {
   return {
     stale: body.stale === true,
     attribution: typeof body.attribution === 'string' && body.attribution !== ''
-      ? body.attribution : DEFAULT_ATTRIBUTION,
+      ? body.attribution : defaultAttribution(),
     url: typeof body.url === 'string' && body.url !== '' ? body.url : DEFAULT_MET_OFFICE_URL,
     // When the server last read the Met Office feed for these facts: orders them against the polled list.
     checkedAt: typeof body.checkedAt === 'string' && body.checkedAt !== '' ? body.checkedAt : null,

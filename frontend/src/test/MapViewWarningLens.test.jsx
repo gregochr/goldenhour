@@ -22,7 +22,7 @@ import { WarningsProvider, useWarnings } from '../context/WarningsContext.jsx';
 import { windowKey } from '../utils/windowKeys.js';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { levelClasses } from '../utils/warnings.js';
-import { response, warning } from './warningsFixture.js';
+import { ATTRIBUTION, response, warning } from './warningsFixture.js';
 
 const TODAY = '2026-10-22';
 const NEXT = '2026-10-23';
@@ -190,11 +190,20 @@ async function renderPane(served, props = {}) {
 const clickAct = async (node) => { await act(async () => { fireEvent.click(node); }); };
 
 /** The warning's row, by its words (the rows stand in the style guide's order: Amber before Yellow). */
-const rowOf = (word) => screen.getAllByTestId('map-warning-row').find((row) => row.textContent.includes(word));
+const rowOf = (word) => screen.getAllByTestId('map-warning-chip').find((row) => row.textContent.includes(word));
 
-/** Opens the warning's row (the only one, by default) and presses its whole-warning door. */
+/** Opens a warning's popover from its chip (the Where row is inside it). */
+async function openChip(index = 0) {
+  const chip = screen.getAllByTestId('map-warning-chip')[index];
+  if (chip.getAttribute('aria-expanded') !== 'true') await clickAct(chip);
+}
+
+/** The credit bar's text, as the map hands it to Leaflet's attribution control. */
+const creditBar = () => mapViewState.attribution.prefix;
+
+/** Opens the warning's popover (the only one, by default) and presses its whole-warning door. */
 async function pickOutFromRow(word = null) {
-  await clickAct(word ? rowOf(word) : screen.getByTestId('map-warning-row'));
+  await clickAct(word ? rowOf(word) : screen.getByTestId('map-warning-chip'));
   await clickAct(screen.getByTestId('window-warning-places-door'));
 }
 
@@ -227,7 +236,7 @@ describe('the warning lens from the Map\'s own warning row', () => {
     expect(screen.getByTestId('wf-map-pane')).not.toHaveAttribute('data-warn-lens');
     expect(mapViewState.labelProps.warnCovered).toBeNull();
 
-    await clickAct(screen.getByTestId('map-warning-row'));
+    await clickAct(screen.getByTestId('map-warning-chip'));
     expect(screen.getByTestId('window-warning-places-door')).toHaveTextContent('Pick out these 3 places');
     await clickAct(screen.getByTestId('window-warning-places-door'));
 
@@ -256,7 +265,7 @@ describe('the warning lens from the Map\'s own warning row', () => {
 
   it('a region row narrows the lens to that region, with the served count', async () => {
     await renderPane(response([RAIN]));
-    await clickAct(screen.getByTestId('map-warning-row'));
+    await clickAct(screen.getByTestId('map-warning-chip'));
     const doors = screen.getAllByTestId('window-warning-region-door');
     expect(doors[0]).toHaveTextContent('North East');
     // In place, so no › mark on a door that acts on this very map.
@@ -270,7 +279,7 @@ describe('the warning lens from the Map\'s own warning row', () => {
   it('keeps the other warnings\' rows on the Map while the lens is on', async () => {
     await renderPane(response([RAIN, SNOW]));
     await pickOutFromRow('rain');
-    expect(screen.getAllByTestId('map-warning-row')).toHaveLength(2);
+    expect(screen.getAllByTestId('map-warning-chip')).toHaveLength(2);
     expect(strip()).toBeInTheDocument();
   });
 
@@ -388,9 +397,9 @@ describe('the door from Further ahead (planHandoff.warnFilter)', () => {
     expect(mapViewState.labelProps.warnCovered).toBeNull();
     expect(mapViewState.labelProps.spots.some((s) => s.warnIn)).toBe(false);
     expect(screen.getByTestId('wf-map-pane')).not.toHaveAttribute('data-warn-lens');
-    // The warning rows' own box is not on screen, so the strip carries the licence's attribution itself.
-    expect(screen.queryByTestId('wf-map-warnings')).toBeNull();
-    expect(within(strip()).getByTestId('warning-attribution')).toBeInTheDocument();
+    // No chip draws for this window, so the credit bar carries the licence line, for the strip alone.
+    expect(screen.queryByTestId('map-warning-chips')).toBeNull();
+    expect(creditBar()).toContain(ATTRIBUTION);
   });
 
   it('the lens ends when the map closes (the handoff is withdrawn)', async () => {
@@ -405,15 +414,22 @@ describe('the door from Further ahead (planHandoff.warnFilter)', () => {
 });
 
 describe('the strip', () => {
-  it('never shows without the attribution: the warning rows carry it, else the strip does', async () => {
+  it('a warning chip or a lens strip never shows without the credit in the credit bar', async () => {
     await renderPane(response([RAIN]));
+    expect(screen.getByTestId('map-warning-chip')).toBeInTheDocument();
+    expect(creditBar()).toContain(ATTRIBUTION);
     await pickOutFromRow();
-    expect(screen.getAllByTestId('warning-attribution').length).toBeGreaterThan(0);
-    // With the rows on screen the footer is the rows' own and the strip adds none.
+    expect(creditBar()).toContain(ATTRIBUTION);
     expect(within(strip()).queryByTestId('warning-attribution')).toBeNull();
   });
 
-  it('a stale feed with no warning for the window keeps the attribution in the rows\' box alone', async () => {
+  it('prints no credit where nothing of a warning is on the map', async () => {
+    await renderPane(response([NIGHT]));
+    expect(screen.queryByTestId('map-warning-chip')).toBeNull();
+    expect(creditBar()).not.toContain('Met Office');
+  });
+
+  it('a stale feed with no warning for the window keeps the source line in the chips\' own box alone', async () => {
     await renderPane(response([NIGHT], { stale: true }), {
       planHandoff: {
         source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
@@ -421,22 +437,23 @@ describe('the strip', () => {
       },
     });
     expect(screen.getByTestId('wf-map-warnings')).toBeInTheDocument();
-    expect(screen.getAllByTestId('warning-attribution')).toHaveLength(1);
-    expect(within(strip()).queryByTestId('warning-attribution')).toBeNull();
+    expect(screen.getAllByTestId('warning-stale')).toHaveLength(1);
+    expect(within(strip()).queryByTestId('warning-stale')).toBeNull();
   });
 
-  it('takes the attribution over when the window passes under the lens, even over a stale feed', async () => {
+  it('takes the stale line over when the window passes under the lens, and the credit stays', async () => {
     const live = heatProp();
     const { rerender } = await renderPane(response([RAIN], { stale: true }), { heat: live });
     await pickOutFromRow();
-    expect(within(strip()).queryByTestId('warning-attribution')).toBeNull();
+    expect(within(strip()).queryByTestId('warning-stale')).toBeNull();
     // Half an hour after sunset the served lists move today's window from the forecast to the past ones.
     vi.setSystemTime(new Date(`${TODAY}T18:30:00Z`));
     const later = { ...live, windows: live.windows.filter((w) => w.date !== TODAY) };
     const gone = [{ date: TODAY, targetType: 'SUNSET', earliestEventTime: `${TODAY}T17:12:00` }];
     await act(async () => { rerender(<Pane locations={roster()} heat={later} pastSolarWindows={gone} />); });
-    expect(screen.queryByTestId('wf-map-warnings')).toBeNull();
-    expect(within(strip()).getByTestId('warning-attribution')).toBeInTheDocument();
+    expect(screen.queryByTestId('map-warning-chip')).toBeNull();
+    expect(within(strip()).getByTestId('warning-stale')).toBeInTheDocument();
+    expect(creditBar()).toContain(ATTRIBUTION);
   });
 
   it('says how many covered places the reader\'s own filters hide, and never counts the unrated ones', async () => {
@@ -540,6 +557,7 @@ describe('what the lens never draws', () => {
   it('puts the level colour on the warning chips only, in the whole map pane', async () => {
     await renderPane(response([RAIN, SNOW]));
     await pickOutFromRow('snow');
+    await openChip(0);
     const pane = screen.getByTestId('wf-map-pane');
     const colours = ['YELLOW', 'AMBER', 'RED'].flatMap((level) => levelClasses(level).split(' '));
     // The allowed set (plan 17.4 item 9): the row chip, the strip chip and the region-label chips (the labels are a probe
@@ -567,6 +585,7 @@ describe('the Where row toggle (WG2): one press, the same press clears', () => {
 
   it('one press turns the lens on, the same press clears it, and the toggle says so with aria-pressed', async () => {
     await renderPane(response([RAIN]));
+    await openChip();
     expect(toggleOf()).toHaveAttribute('aria-pressed', 'false');
     await clickAct(toggleOf());
     expect(toggleOf()).toHaveAttribute('aria-pressed', 'true');
@@ -582,20 +601,24 @@ describe('the Where row toggle (WG2): one press, the same press clears', () => {
 
   it("the strip's X clears it and the toggle reads unpressed again", async () => {
     await renderPane(response([RAIN]));
+    await openChip();
     await clickAct(toggleOf());
     await clickAct(screen.getByTestId('map-warn-lens-clear'));
     expect(screen.queryByTestId('map-warn-lens')).toBeNull();
+    // The strip's ✕ is a tap elsewhere, so the popover closed with it.
+    expect(screen.queryByTestId('map-warning-region')).toBeNull();
+    await openChip();
     expect(toggleOf()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('leaves an open row open and keeps focus on the toggle (the toggle path moves nothing)', async () => {
     await renderPane(response([RAIN]));
-    await clickAct(screen.getByTestId('map-warning-row'));
+    await clickAct(screen.getByTestId('map-warning-chip'));
     expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
     toggleOf().focus();
     await clickAct(toggleOf());
     expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
-    expect(screen.getByTestId('map-warning-row')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('map-warning-chip')).toHaveAttribute('aria-expanded', 'true');
     expect(toggleOf()).toHaveFocus();
     expect(strip()).not.toHaveFocus();
     await clickAct(toggleOf());
@@ -607,14 +630,16 @@ describe('the Where row toggle (WG2): one press, the same press clears', () => {
     await pickOutFromRow();
     expect(screen.queryByTestId('map-warning-region')).toBeNull();
     expect(strip()).toHaveFocus();
+    await openChip();
     expect(toggleOf()).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('a region-narrowed lens counts as pressed, and the toggle press then clears it', async () => {
     await renderPane(response([RAIN]));
-    await clickAct(screen.getByTestId('map-warning-row'));
+    await clickAct(screen.getByTestId('map-warning-chip'));
     await clickAct(screen.getAllByTestId('window-warning-region-door')[0]);
     expect(covered()).toEqual(['Bamburgh', 'Dunstanburgh']);
+    await openChip();
     expect(toggleOf()).toHaveAttribute('aria-pressed', 'true');
     await clickAct(toggleOf());
     expect(screen.queryByTestId('map-warn-lens')).toBeNull();
@@ -622,19 +647,22 @@ describe('the Where row toggle (WG2): one press, the same press clears', () => {
 
   it("pressing another warning's toggle replaces the lens, and only that toggle reads pressed", async () => {
     await renderPane(response([RAIN, SNOW]));
-    const toggles = () => screen.getAllByTestId('map-warning-where-toggle');
-    // Rows stand most severe first: SNOW (Amber), then RAIN (Yellow).
-    await clickAct(toggles()[1]);
+    // Chips stand most severe first: SNOW (Amber), then RAIN (Yellow).
+    await openChip(1);
+    await clickAct(toggleOf());
     expect(covered()).toEqual(['Bamburgh', 'Dunstanburgh', 'Tarn Hows']);
-    expect(toggles().map((t) => t.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-    await clickAct(toggles()[0]);
+    expect(toggleOf()).toHaveAttribute('aria-pressed', 'true');
+    await openChip(0);
+    expect(toggleOf()).toHaveAttribute('aria-pressed', 'false');
+    await clickAct(toggleOf());
     expect(covered()).toEqual(['Bamburgh']);
-    expect(toggles().map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    expect(toggleOf()).toHaveAttribute('aria-pressed', 'true');
     expect(within(strip()).getByTestId('warning-chip')).toHaveTextContent('Amber warning of snow');
   });
 
   it('prints the same hidden count as the strip', async () => {
     await renderPane(response([RAIN]), { locations: roster({ 1: 2, 3: null }) });
+    await openChip();
     expect(screen.getByTestId('map-warning-where-count')).toHaveTextContent('3 places · 1 hidden');
     await clickAct(toggleOf());
     expect(stripText()).toBe('3 places inside · 1 hidden by filters');
@@ -643,21 +671,25 @@ describe('the Where row toggle (WG2): one press, the same press clears', () => {
 
   it("prints no hidden wording when the reader's filters hide none", async () => {
     await renderPane(response([RAIN]));
+    await openChip();
     expect(screen.getByTestId('map-warning-where-count')).toHaveTextContent(/^3 places$/);
   });
 
   it('closing the view (Back) clears the lens and the toggle with it', async () => {
     const { rerender } = await renderPane(response([RAIN]), { screenOpen: true });
+    await openChip();
     await clickAct(toggleOf());
     expect(strip()).toBeInTheDocument();
     await act(async () => { rerender(<Pane locations={roster()} screenOpen={false} />); });
     expect(screen.queryByTestId('map-warn-lens')).toBeNull();
     await act(async () => { rerender(<Pane locations={roster()} screenOpen />); });
+    await openChip();
     expect(toggleOf()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('a stepped-to window the warning does not apply to removes the row, the lens and the pressed state', async () => {
     await renderPane(response([SNOW]));
+    await openChip();
     await clickAct(toggleOf());
     await clickAct(screen.getByTestId('wf-win-next'));
     expect(screen.queryByTestId('map-warn-lens')).toBeNull();
@@ -693,6 +725,7 @@ describe("the region labels' warning lines (WG1), as the pane hands them to the 
     // The label layer is handed a line for it, but the roster has no spot in that region, so no label exists to carry it.
     expect(linesOf().has('Offshore Isles')).toBe(true);
     expect(mapViewState.labelProps.spots.some((s) => s.rid === 'Offshore Isles')).toBe(false);
+    await openChip();
     const where = screen.getByTestId('map-warning-where');
     expect(where).toHaveTextContent('Yellow warning of rain covers 2 of its 5 places in Offshore Isles.');
     expect(screen.getByTestId('map-warning-regions')).toHaveTextContent('North East, Lake District +1');
@@ -783,6 +816,7 @@ describe('who the warning fit answers to', () => {
 
   it('a press on the Where row\'s toggle takes it too', async () => {
     await renderPane(response([RAIN]));
+    await openChip();
     await clickAct(screen.getAllByTestId('map-warning-where-toggle')[0]);
     expect(mapViewState.fits).toHaveLength(1);
     expect(taken()).toBe(1);
@@ -819,7 +853,7 @@ describe('the lens follows what is under it', () => {
   it('narrows to the second region pressed, while already on for the first', async () => {
     await renderPane(response([RAIN]));
     const region = async (name) => {
-      await clickAct(screen.getByTestId('map-warning-row'));
+      await clickAct(screen.getByTestId('map-warning-chip'));
       await clickAct(screen.getAllByTestId('window-warning-region-door').find((d) => d.textContent.includes(name)));
     };
     await region('North East');
@@ -841,12 +875,12 @@ describe('the lens follows what is under it', () => {
     const locations = roster().map((p) => (p.name === 'Tarn Hows' ? { ...p, forecastsByDate: new Map() } : p));
     await renderPane(response([RAIN]), { locations });
     await pickOutFromRow();
-    await clickAct(screen.getByTestId('map-warning-row'));
+    await clickAct(screen.getByTestId('map-warning-chip'));
     expect(screen.getByTestId('map-warning-where-count')).not.toHaveTextContent('hidden');
     await pressSeascape();
     expect(stripText()).toBe('3 places inside · 2 hidden by filters');
     if (screen.queryByTestId('map-warning-where-count') == null) {
-      await clickAct(screen.getByTestId('map-warning-row'));
+      await clickAct(screen.getByTestId('map-warning-chip'));
     }
     expect(screen.getByTestId('map-warning-where-count')).toHaveTextContent('3 places · 2 hidden');
   });
@@ -1016,5 +1050,19 @@ describe('what dismissing the lens does with focus and words', () => {
     next.focus();
     await clickAct(next);
     expect(strip()).not.toHaveFocus();
+  });
+});
+
+describe('a warning withdrawn while its popover holds focus', () => {
+  it('moves focus to the map, not the page body', async () => {
+    const view = await renderPane(response([RAIN]));
+    await openChip();
+    const inside = within(screen.getByTestId('map-warning-region')).getByTestId('map-warning-source-link');
+    act(() => inside.focus());
+    expect(inside).toHaveFocus();
+    getWarnings.mockResolvedValue(response([]));
+    await act(async () => { await refreshWarnings(); });
+    expect(screen.queryByTestId('map-warning-region')).toBeNull();
+    expect(view.container.querySelector('.wf-map-tab')).toHaveFocus();
   });
 });

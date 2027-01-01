@@ -13,9 +13,9 @@ import { openPlaceFromFind } from './sheet-helpers.js';
  *
  * <p>No spec leans on the first window (it may be passing) and none asserts a fixed count or star. The window a card
  * opens is read back from the card's own accessible name and the pill's menu, never re-derived. The warning
- * row opens in place on the first of the two Met Office warnings the seeded fixture carries (`E2eWarningFixture`): a
+ * chip opens its popover on the first of the two Met Office warnings the seeded fixture carries (`E2eWarningFixture`): a
  * Yellow rain warning over the Lake District's six places, valid only for the T+1 sunset window, so the spec opens
- * the Map on exactly that window by its `data-ev-id`, where it is the only row. The second (updated, Amber, three
+ * the Map on exactly that window by its `data-ev-id`, where it is the only chip. The second (updated, Amber, three
  * regions) is valid for the T+2 sunset window only and never overlaps T+1; the user guide's shots use it.
  */
 /** Tomorrow's UK civil date as YYYY-MM-DD (the fixture's T+1), computed in Europe/London so no UTC day-lag shows. */
@@ -28,7 +28,7 @@ function nextUkDay() {
 
 /**
  * Opens the Map's window on the T+1 sunset (the one window the fixture's warning is valid for) and waits for the warning
- * row and the placed labels.
+ * chip and the placed labels.
  *
  * @returns {Promise<string>} the window's id
  */
@@ -37,7 +37,7 @@ async function openWarnedWindow(page) {
   await page.getByTestId('wf-win-pill').click();
   await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
   await expect(page.getByTestId('wf-win-menu')).toBeHidden();
-  await expect(page.getByTestId('map-warning-row')).toHaveCount(1);
+  await expect(page.getByTestId('map-warning-chip')).toHaveCount(1);
   await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
   return target;
 }
@@ -152,7 +152,7 @@ test.describe('Glance to Map', () => {
     expect(await visibleChips(page).count()).toBeGreaterThan(0);
   });
 
-  test('the warning row opens and closes the warning in full, in place', async ({ page }) => {
+  test('the warning chip opens and closes the warning in full', async ({ page }) => {
     test.setTimeout(90_000);
     await loginAndWaitForForecast(page);
     await openMapView(page);
@@ -165,20 +165,18 @@ test.describe('Glance to Map', () => {
     await expect(page.getByTestId('wf-win-menu')).toBeHidden();
     expect(await activeWindowId(page), 'the Map is on the warned window').toBe(target);
 
-    const chips = page.getByTestId('map-warning-chips');
-    await expect(chips, 'the seeded warning shows as a row on the Map').toBeVisible();
-    await expect(chips).toContainText(/rain/i);
-    await expect(page.getByTestId('warning-stale'), 'the seeded feed is fresh').toHaveCount(0);
-    await expect(page.getByTestId('wf-map-warnings').getByTestId('warning-attribution')).toBeVisible();
-
-    const row = page.getByTestId('map-warning-row');
+    const row = page.getByTestId('map-warning-chip');
+    await expect(row, 'the seeded warning shows as a chip on the Map').toContainText(/rain/i);
+    await expect(page.getByTestId('map-warning-stale-line'), 'the seeded feed is fresh').toHaveCount(0);
+    await expect(page.getByTestId('warning-stale')).toHaveCount(0);
+    await expect(page.getByTestId('wf-map-credit')).toContainText(/Met Office/);
     await expect(row).toHaveCount(1);
     const region = page.getByTestId('map-warning-region');
     await expect(row).toHaveAttribute('aria-expanded', 'false');
     await expect(row).toHaveAccessibleName(/UK time/);
     await expect(region).toHaveCount(0);
 
-    // Open in place, then close with the row itself.
+    // Open, then close with the chip itself.
     await row.click();
     await expect(row).toHaveAttribute('aria-expanded', 'true');
     await expect(row).toHaveAttribute('aria-controls', /.+/);
@@ -188,35 +186,34 @@ test.describe('Glance to Map', () => {
     await expect(region.getByTestId('window-warning-expect'))
       .toContainText('Spray and standing water could make some fell roads and bridges difficult to use.');
     await expect(region.getByTestId('map-warning-source-link')).toBeVisible();
-    await expect(page.getByTestId('wf-map-warnings').getByTestId('warning-attribution')).toBeVisible();
+    await expect(region.getByTestId('warning-attribution')).toBeVisible();
     await row.click();
     await expect(row).toHaveAttribute('aria-expanded', 'false');
     await expect(region).toHaveCount(0);
 
-    // Open, then one Escape closes it (map-tab.md: before anything else), focus returns to the row and the row stays.
+    // Open, then one Escape closes it (map-tab.md: before anything else), focus returns to the chip and the chip stays.
     await row.click();
     await expect(region).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(region).toHaveCount(0);
     await expect(row).toHaveAttribute('aria-expanded', 'false');
     await expect(row).toBeVisible();
-    await expect(chips).toBeVisible();
-    await expect(page.getByTestId('warning-stale')).toHaveCount(0);
+    await expect(row).toBeFocused();
   });
 
-  test('the warning row picks out its places: the strip, the fade, and ✕ puts it back', async ({ page }) => {
+  test('the warning popover picks out its places: the strip, the fade, and ✕ puts it back', async ({ page }) => {
     test.setTimeout(90_000);
     await loginAndWaitForForecast(page);
     await openMapView(page);
 
     const target = await openWarnedWindow(page);
 
-    await page.getByTestId('map-warning-row').click();
+    await page.getByTestId('map-warning-chip').click();
     const door = page.getByTestId('window-warning-places-door');
     await expect(door).toHaveText(/^Pick out these \d+ places$/);
     await door.click();
 
-    // The row closes, focus goes to the strip, and the strip says how many places are inside.
+    // The popover closes, focus goes to the strip, and the strip says how many places are inside.
     const strip = page.getByTestId('map-warn-lens');
     await expect(strip).toBeVisible();
     await expect(strip).toBeFocused();
@@ -240,7 +237,7 @@ test.describe('Glance to Map', () => {
     await expect(page.locator('[data-testid="map-label-chip"][data-warn]')).toHaveCount(0);
   });
 
-  test('the Where row says what is under the warning: the region label chip, and one press of Show on map', async ({ page }) => {
+  test('the Where row, in the popover, says what is under the warning: the region label chip, and one press of Show on map', async ({ page }) => {
     test.setTimeout(90_000);
     await loginAndWaitForForecast(page);
     await openMapView(page);
@@ -252,7 +249,8 @@ test.describe('Glance to Map', () => {
     await expect(chip).toHaveText(/^Warning: rain$/);
     await expect(page.getByTestId('map-label-region-count').first()).toHaveText(/^\d+ of \d+ places$/);
 
-    // The Where row is the guaranteed carrier: names, count, and a pressed-state toggle.
+    // The popover's Where row is the guaranteed carrier: names, count, and a pressed-state toggle.
+    await page.getByTestId('map-warning-chip').click();
     const where = page.getByTestId('map-warning-where');
     await expect(where).toContainText('Lake District');
     const toggle = page.getByTestId('map-warning-where-toggle');
@@ -279,7 +277,7 @@ function overlaps(a, b) {
 async function chromeBoxes(page) {
   const ids = [
     'wf-jump-chip', 'map-list-button', 'map-tide-button', 'wf-filters-chip', 'wf-legend-chip',
-    'map-best-bet-why', 'map-warning-row', 'photocast-scored-legend',
+    'map-best-bet-why', 'map-warning-chip', 'photocast-scored-legend',
   ];
   const boxes = {};
   for (const id of ids) {

@@ -55,7 +55,6 @@
     "stale" : true,
     "items" : [ ],
     "url" : null,
-    "attribution" : null,
     "checkedAt" : null
   }
 }

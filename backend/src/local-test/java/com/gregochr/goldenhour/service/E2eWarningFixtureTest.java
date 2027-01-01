@@ -211,7 +211,7 @@ class E2eWarningFixtureTest {
 
     private WarningDto warning(String id, Set<Long> ids) {
         return new WarningDto(id, "1.0", "YELLOW", List.of("RAIN"), 2, 2, NOW, NOW, NOW, NOW, "h", List.of(), null,
-                null, null, false, List.of(), null, null, null, ids, false, null, null);
+                null, null, false, List.of(), null, null, null, ids, false, null, null, "attribution");
     }
 
     private WarningDto secondWarning(boolean updated, int regionCount, int areaCount) {
@@ -227,7 +227,7 @@ class E2eWarningFixtureTest {
         List<String> areas = List.of("North East England", "Yorkshire & Humber").subList(0, areaCount);
         return new WarningDto(E2eWarningFixture.WARNING_ID_2, "2.0", "AMBER", List.of("WIND"), 3, 3, validFrom,
                 validFrom.plusSeconds(3600), NOW, NOW, "h", List.of(), null, "Upgraded", null, updated,
-                List.of("NE", "YH"), null, null, null, ids, false, regions, areas);
+                List.of("NE", "YH"), null, null, null, ids, false, regions, areas, "attribution");
     }
 
     private List<WarningDto> both(WarningDto second) {

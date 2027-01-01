@@ -1,7 +1,9 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import CloseButton from '../shared/CloseButton.jsx';
-import WarningChip, { ServedWarningFooter } from '../WarningChip.jsx';
+import WarningChip from '../WarningChip.jsx';
+import { useWarnings } from '../../context/WarningsContext.jsx';
+import { staleLine } from '../../utils/warnings.js';
 import { lensStripModel } from '../../utils/warningLens.js';
 
 /**
@@ -11,28 +13,29 @@ import { lensStripModel } from '../../utils/warningLens.js';
  * filters}.
  *
  * <p>⚠️ Screen-spec section 4, a new element on the map: it is ONE row of {@code --h-row} (36 px) inside
- * {@code .wf-map-chrome-tl}, under the warning rows (and beside the Find-area row, which may stand with it), so the
+ * {@code .wf-map-chrome-tl}, under the warning chips (and beside the Find-area row, which may stand with it), so the
  * group's height observer re-places the labels when it appears; it displaces the label obstacle by that 36 px and
- * nothing else, and the group's own width bound (504 px on a laptop) is not touched, because the row takes the width
- * of the warning rows' box ({@code w-[24rem] min-w-full max-w-full}). A long line wraps rather than truncating.
+ * nothing else, and the group's own width bound (504 px on a laptop) is not touched, because the row is
+ * {@code w-[24rem] min-w-full max-w-full}. A long line wraps rather than truncating.
  *
  * <p>The level colour is on the chip only. The strip draws no area, outline or shading; the chip is text.
- * The licence's attribution is owed wherever a warning shows, so when the warning rows' own box is not on screen (the
- * warning does not apply to this window) the strip prints the footer itself.
+ * The licence's attribution is the credit bar's, which shows while this strip does. The stale line is printed once: by
+ * the chips' row where it draws, else here.
  *
  * @param {object} props
  * @param {object} props.warning the polled warning
  * @param {?(string|number)} [props.regionId] the region the lens is filtered to
  * @param {boolean} props.applies whether the warning applies to the window on screen
  * @param {number} [props.hidden] covered places the reader's own filters hide
- * @param {boolean} props.showFooter whether the strip carries the attribution itself
+ * @param {boolean} props.showStale whether the strip carries the stale line (no chips row draws it)
  * @param {function} props.onClear stops showing the warning's places
  * @param {object} [props.ref] forwarded to the strip's box (React 19 ref-as-prop), so the press that turns the lens on can
  *        move focus to it
  */
 export default function MapWarningLens({
-  warning, regionId = null, applies, hidden = 0, showFooter, onClear, ref = undefined,
+  warning, regionId = null, applies, hidden = 0, showStale, onClear, ref = undefined,
 }) {
+  const { lastCheckedAt } = useWarnings();
   const model = lensStripModel({
     warning, regionId, applies, hidden,
   });
@@ -46,7 +49,7 @@ export default function MapWarningLens({
         data-testid="map-warn-lens"
         role="group"
         aria-label="Places inside the warning"
-        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-line bg-surface/90"
+        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-line bg-surface"
       >
         {/* The ✕ is pinned to the right edge, so the chip and the words wrap around it: one 36px row where they fit, and
             the words drop under the chip (never over the ✕) where the chip is wide, as an Amber "Updated" one is. */}
@@ -66,8 +69,10 @@ export default function MapWarningLens({
             onClick={onClear}
           />
         </div>
-        {showFooter && (
-          <ServedWarningFooter showAttribution guideAtEnd className="border-t border-line px-2 py-1.5" />
+        {showStale && (
+          <p data-testid="warning-stale" className="border-t border-line px-2 py-1.5 tabular-nums text-kicker text-ink-2">
+            {staleLine(lastCheckedAt)}
+          </p>
         )}
       </div>
     </div>
@@ -79,7 +84,7 @@ MapWarningLens.propTypes = {
   regionId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   applies: PropTypes.bool.isRequired,
   hidden: PropTypes.number,
-  showFooter: PropTypes.bool.isRequired,
+  showStale: PropTypes.bool.isRequired,
   onClear: PropTypes.func.isRequired,
   ref: PropTypes.oneOfType([PropTypes.func, PropTypes.object]),
 };

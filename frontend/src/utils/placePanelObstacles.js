@@ -37,6 +37,8 @@ export function controlObstacles(container, size, panelWidth) {
     ...[...container.querySelectorAll(LEAFLET_CORNER_SELECTOR)].map((el) => [el, 0]),
   ];
   const leftRects = LEFT_OBSTACLES.flatMap((selector) => [...(parent ? parent.querySelectorAll(selector) : [])])
+    // An open warning's popover is not chrome the panel's pan must clear.
+    .filter((el) => !el.closest('.wf-warnpop'))
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.width > 1 && r.height > 1)
     .map((r) => ({

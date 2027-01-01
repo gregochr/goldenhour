@@ -43,9 +43,6 @@ public class WarningsProperties {
     /** The public Met Office warnings page every warning links to (the feed carries no per-warning URL). */
     private String publicUrl = "https://www.metoffice.gov.uk/public/weather/warnings/";
 
-    /** The attribution text served with the warnings (required by the NSWWS licence). */
-    private String attribution = "Met Office Weather Warnings \u00a9 Crown Copyright 2026";
-
     /** Minutes after the last successful poll at which {@code GET /api/warnings} reports {@code stale}. */
     @Min(1)
     private int pollStaleMinutes = 10;

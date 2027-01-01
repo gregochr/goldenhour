@@ -232,15 +232,18 @@ WarningCredit.propTypes = {
  *
  * @param {object} props
  * @param {boolean} props.showAttribution whether warnings are shown here (attribution is owed with them)
+ * @param {?string} [props.attribution] the credit line to print instead of the response's (a warning's own year)
  */
-export function ServedWarningFooter({ showAttribution, guideAtEnd = false, className = '' }) {
+export function ServedWarningFooter({
+  showAttribution, guideAtEnd = false, className = '', attribution = null,
+}) {
   const served = useWarnings();
   return (
     <WarningFooter
       showAttribution={showAttribution}
       stale={served.stale}
       lastCheckedAt={served.lastCheckedAt}
-      attribution={served.attribution}
+      attribution={attribution ?? served.attribution}
       href={served.metOfficeUrl}
       guideAtEnd={guideAtEnd}
       className={className}
@@ -250,6 +253,7 @@ export function ServedWarningFooter({ showAttribution, guideAtEnd = false, class
 
 ServedWarningFooter.propTypes = {
   showAttribution: PropTypes.bool.isRequired,
+  attribution: PropTypes.string,
   guideAtEnd: PropTypes.bool,
   className: PropTypes.string,
 };

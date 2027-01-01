@@ -1,5 +1,7 @@
 # Map warning row (M1–M4) — plan
 
+> **Superseded 2027-01-01** by `weather-warnings-plan.md` section 18: the rows and their box are now chips with a popover.
+
 Source: the owner's design handoff `design_handoff_map_warning` (2026-11-28), reproduced below verbatim, followed by the planner's notes on how it meets the map's code.
 
 

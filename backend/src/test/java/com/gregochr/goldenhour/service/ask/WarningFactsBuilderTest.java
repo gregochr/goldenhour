@@ -90,9 +90,9 @@ class WarningFactsBuilderTest {
     @DisplayName("blank expectation lines and a missing headline are left out, and an update is marked")
     void blankLinesAndAMissingHeadlineAreOmitted() throws Exception {
         AskSnapshot.Warning update = new AskSnapshot.Warning("W-UPD", "2.0", "AMBER", List.of("SNOW"), FROM, TO,
-                null, List.of("   ", "Real line."), true, Set.of(1L));
+                null, List.of("   ", "Real line."), true, Set.of(1L), ATTRIBUTION);
         AskSnapshot snapshot = twoRegions().withWarnings(
-                new AskSnapshot.Warnings(true, false, List.of(update), URL, ATTRIBUTION));
+                new AskSnapshot.Warnings(true, false, List.of(update), URL));
 
         JsonNode item = facts(snapshot).get("inForce").get(0);
 

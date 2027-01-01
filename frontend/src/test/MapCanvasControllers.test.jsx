@@ -42,13 +42,15 @@ describe('ChromeControllers', () => {
     resetToMyArea: vi.fn(),
     onOpenSettings: vi.fn(),
     handleTideBounds: vi.fn(),
+    credit: { line: 'Met Office', url: 'https://example.test/' },
+    onCreditHeight: vi.fn(),
   };
 
   it('mounts the trackers, home control, zoom positioner and attribution toggle in order', () => {
     const { container } = render(<ChromeControllers chrome={chrome} isMobile />);
 
     expect(testIds(container)).toEqual([
-      'map-name', 'zoom-tracker', 'centre-home', 'zoom-positioner', 'attribution', 'bounds-tracker',
+      'map-name', 'zoom-tracker', 'centre-home', 'zoom-positioner', 'attribution', 'map-credit', 'bounds-tracker',
     ]);
   });
 
@@ -59,6 +61,8 @@ describe('ChromeControllers', () => {
     expect(seen['centre-home'].onResetScope).toBe(chrome.resetToMyArea);
     expect(seen['centre-home'].onOpenSettings).toBe(chrome.onOpenSettings);
     expect(seen.attribution.enabled).toBe(true);
+    expect(seen['map-credit'].credit).toBe(chrome.credit);
+    expect(seen['map-credit'].onHeight).toBe(chrome.onCreditHeight);
     unmount();
 
     render(<ChromeControllers chrome={chrome} isMobile={false} />);
@@ -93,6 +97,16 @@ describe('DismissControllers', () => {
     expect(host.dataset.readerTouched).toBe(marked);
     unmount();
     host.remove();
+  });
+
+  it('closes an open warning popover on a bare-map click, and leaves the selected place', () => {
+    const dismiss = { ...dismissProps(), warningShown: true, closeWarning: vi.fn() };
+    render(<DismissControllers dismiss={dismiss} isMobile={false} />);
+
+    seen['background-click'].onBackgroundClick();
+
+    expect(dismiss.closeWarning).toHaveBeenCalledTimes(1);
+    expect(dismiss.setSelectedLocationName).not.toHaveBeenCalled();
   });
 
   it('collapses the open menu from the sheet dismissal', () => {

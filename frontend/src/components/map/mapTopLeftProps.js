@@ -1,6 +1,6 @@
 /**
  * `MapTopLeftChrome`'s props, all but its `toolbar` element, built from the Map's own state each render
- * (mapview-split-plan.md M24): the window control's row, the Best bet pill, the pull-down, the warning rows and lens,
+ * (mapview-split-plan.md M24): the window control's row, the Best bet pill, the pull-down, the warning chips and lens,
  * and the Find rows.
  */
 import { NO_TOPIC_CHIPS } from '../../utils/mapViewConstants.js';
@@ -36,10 +36,10 @@ function pulldownProps({
   };
 }
 
-/** The Met Office warning rows' inputs. */
+/** The Met Office warning chips' inputs. */
 function warningRowProps({
   activeMapEventId, activeMapEvent, locations, slotIndex, scoreIndex, openWarningId, selectedLoc, toggleWarning,
-  pickOutWarning, warnFilter, warnHiddenById, toggleWarnLens,
+  pickOutWarning, warnFilter, warnHiddenById, toggleWarnLens, closeWarning,
 }) {
   return {
     eventKey: activeMapEventId ?? 'none',
@@ -50,6 +50,7 @@ function warningRowProps({
     openId: openWarningId,
     openPlaceId: selectedLoc?.id ?? undefined,
     onToggle: toggleWarning,
+    onClose: closeWarning,
     onPickPlaces: pickOutWarning,
     lensWarningId: warnFilter?.warningId ?? null,
     hiddenById: warnHiddenById,
@@ -59,7 +60,7 @@ function warningRowProps({
 
 /** The warning lens strip, or null while no lens stands. */
 function lensStripProps({
-  lensWarning, warnStripRef, warnFilter, warnApplies, warnHidden, mapWarningsApply, mapWarnings, mapServed,
+  lensWarning, warnStripRef, warnFilter, warnApplies, warnHidden, mapWarningsApply, mapServed,
   clearWarnLens,
 }) {
   if (!lensWarning) return null;
@@ -69,7 +70,7 @@ function lensStripProps({
     regionId: warnFilter.regionId,
     applies: warnApplies,
     hidden: warnHidden,
-    showFooter: !(mapWarningsApply && (mapWarnings.length > 0 || mapServed.stale)),
+    showStale: Boolean(mapServed.stale) && !mapWarningsApply,
     onClear: clearWarnLens,
   };
 }

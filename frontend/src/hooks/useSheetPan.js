@@ -14,10 +14,12 @@ export function restingPeek(container) {
   return psh > 0 ? psh : PEEK_HEIGHT.resting;
 }
 
-/** The lowest edge of the top chrome, in container pixels; 0 when none is measured. */
+/** The lowest edge of the top chrome, in container pixels; 0 when none is measured. A warning's popover is not chrome. */
 export function chromeBottom(container) {
   const origin = container.getBoundingClientRect().top;
   return [...(container.parentElement?.querySelectorAll(TOP_CHROME_SELECTOR) ?? [])]
+    // An open warning's popover is over the map for a moment: it never pans it.
+    .filter((el) => !el.closest('.wf-warnpop'))
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.width > 1 && r.height > 1)
     .reduce((lowest, r) => Math.max(lowest, r.bottom - origin), 0);

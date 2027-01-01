@@ -210,7 +210,6 @@ photocast:
   #     api-key: ""                 # PHOTOCAST_WARNINGS_API_KEY; empty = dormant, never calls the Met Office
   #     api-key-header: apikey      # the header name the key is sent in
   #     public-url: https://www.metoffice.gov.uk/public/weather/warnings/   # the Met Office link on every warning
-  #     attribution: "Met Office Weather Warnings © Crown Copyright 2026"   # served beside warning text
   #     poll-stale-minutes: 10     # GET /api/warnings reports stale when the last good poll is older (min 1)
   # CI test spend (docs/engineering/ci-spend-plan.md, C2 and C4). Off by default. When enabled with a GitHub
   # token, the hourly ci_spend_poll job reads the token-count artifacts the paid CI suites upload (the sky and ask

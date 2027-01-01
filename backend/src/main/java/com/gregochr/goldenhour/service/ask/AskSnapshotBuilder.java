@@ -331,15 +331,15 @@ public class AskSnapshotBuilder {
                     if (w != null && w.warningId() != null && !w.simulated()) {
                         items.add(new AskSnapshot.Warning(w.warningId(), w.warningVersion(), w.level(),
                                 w.weatherTypes(), w.validFrom(), w.validTo(), w.headline(), w.whatToExpect(),
-                                w.updated(), w.locationIds()));
+                                w.updated(), w.locationIds(), w.attribution()));
                     }
                 }
             }
             return new AskSnapshot.Warnings(true, served.stale(), items, served.metOfficeUrl(),
-                    served.attribution(), served.lastCheckedAt());
+                    served.lastCheckedAt());
         } catch (RuntimeException e) {
             LOG.warn("[ASK] Could not read the weather warnings for the snapshot: {}", e.toString());
-            return new AskSnapshot.Warnings(true, true, List.of(), null, null);
+            return new AskSnapshot.Warnings(true, true, List.of(), null);
         }
     }
 

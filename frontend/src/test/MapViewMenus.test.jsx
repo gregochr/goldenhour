@@ -52,7 +52,7 @@ const renderWithWaitingDoor = async () => {
 describe('Escape, two layers at once', () => {
   it('takes the selected topic first and the warning lens on the next press', async () => {
     await renderMap({ hotTopics: dust() });
-    await click(get('map-warning-row'));
+    await click(get('map-warning-chip'));
     await click(get('window-warning-places-door'));
     await click(get('wf-topic-chip-DUST'));
     expect(get('wf-topic-chip-DUST')).toHaveAttribute('aria-pressed', 'true');
@@ -90,7 +90,7 @@ describe('Escape, one rung at a time', () => {
   const card = () => q('probe-callout-name');
   const bestBet = () => q('map-best-bet-body');
   const pickOut = async () => {
-    await click(get('map-warning-row'));
+    await click(get('map-warning-chip'));
     await click(get('window-warning-places-door'));
   };
   const dustTopic = () => get('wf-topic-chip-DUST');
@@ -130,7 +130,7 @@ describe('Escape, one rung at a time', () => {
   it('closes the warning, or the Best bet reason, before a selected topic', async () => {
     await renderMap({ ...regionOnly, hotTopics: dust() });
     await click(dustTopic());
-    await click(get('map-warning-row'));
+    await click(get('map-warning-chip'));
 
     await escape();
     expect(q('map-warning-region')).toBeNull();

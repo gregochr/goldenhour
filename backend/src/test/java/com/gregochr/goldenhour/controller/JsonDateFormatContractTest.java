@@ -20,11 +20,15 @@ import com.gregochr.goldenhour.model.runs.RunListStatus;
 import com.gregochr.goldenhour.model.runs.RunListSummary;
 import com.gregochr.goldenhour.model.runs.RunRange;
 import com.gregochr.goldenhour.model.Verdict;
+import com.gregochr.goldenhour.model.WarningDto;
+import com.gregochr.goldenhour.model.WarningsResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,6 +36,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
@@ -73,6 +78,24 @@ class JsonDateFormatContractTest extends AbstractControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JsonMapper jsonMapper;
+
+    @Test
+    @DisplayName("the mapper that serves GET /api/warnings writes an attribution line on each warning")
+    void warnings_carryAttributionPerWarning() {
+        WarningDto warning = new WarningDto("W1", "1.0", "AMBER", List.of("SNOW"), 3, 2, null, null,
+                Instant.parse("2027-01-01T00:00:00Z"), null, "H", List.of(), null, null, null, false, List.of(),
+                null, null, null, java.util.Set.of(7L), false, null, null,
+                "Met Office Weather Warnings © Crown Copyright 2027");
+
+        JsonNode served = jsonMapper.valueToTree(new WarningsResponse(true, null, false, List.of(warning),
+                "https://example.test/", "Met Office Weather Warnings © Crown Copyright 2027"));
+
+        assertThat(served.get("warnings").get(0).get("attribution").asString())
+                .isEqualTo("Met Office Weather Warnings © Crown Copyright 2027");
+    }
 
     @Test
     @WithMockUser

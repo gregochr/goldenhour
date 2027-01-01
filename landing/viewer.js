@@ -23,7 +23,9 @@
     if (!link) return;
     e.preventDefault();
     var inner = link.querySelector('img');
-    img.src = link.getAttribute('href');
+    // A picture with a light twin enlarges as the twin on a light system, as the page shows it.
+    var light = link.querySelector('source[media]');
+    img.src = light && window.matchMedia(light.media).matches ? light.getAttribute('srcset') : link.getAttribute('href');
     img.alt = inner ? inner.alt : '';
     opener = link;
     dialog.showModal();

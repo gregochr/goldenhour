@@ -12,6 +12,7 @@ import {
 import { sheetCover } from '../utils/placeSheet.js';
 import { sheetShape } from '../utils/sheetShape.js';
 import { peekRestingHeight } from '../utils/askPeek.js';
+import { restingPeek } from './useSheetPan.js';
 
 /**
  * Whether a door drops the place already selected: one from This week that names no place (a forecast card over the
@@ -226,10 +227,14 @@ function doorPlaceWriter({
   function mapFrameHeight() {
     return mapPaneRef.current?.querySelector('[data-testid="map-container"]')?.offsetHeight ?? 0;
   }
+  /** The peek bar's published height (`--psh`), which stands higher by the Met Office credit while a warning shows. */
+  function publishedPeek() {
+    return mapPaneRef.current ? restingPeek(mapPaneRef.current) : peekRestingHeight();
+  }
   /** What the phone's place sheet covers of the frame's bottom, peek bar included: measured, else its cap. 0 off the phone. */
   function phoneSheetCover() {
     return isMobile ? sheetCover(
-      mapFrameHeight(), peekRestingHeight(), placeSheetHeight,
+      mapFrameHeight(), publishedPeek(), placeSheetHeight,
       sheetShape(window.innerWidth, window.innerHeight) === 'split' ? window.innerHeight : 0,
     ) : 0;
   }

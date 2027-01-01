@@ -2,6 +2,16 @@ import { hotTopics, mapTopics, moreTopics, nightTopics, WINDOWS, tomorrowTide } 
 // One function per screenshot. Each opens its own signed-in page (session.mjs), shapes the screen, and calls save().
 // Sizes are the originals' pixel sizes (CSS px x 2), so the pages' width/height attributes still hold.
 
+/**
+ * The shots in which a Met Office warning shows on the map. Each is taken dark and light (capture.mjs), and the pages
+ * serve the light file to a light system. Each opens a warned window of E2eWarningFixture: tomorrow's sunset (Yellow
+ * rain, the Lake District) or day 2's sunset (an updated Amber wind, three regions).
+ */
+export const WARNING_SHOTS = [
+  'map-phone', 'map-phone-home', 'map-split', 'map-sunset', 'open-map', 'warn-map-chips', 'warn-map-open', 'warn-where',
+  'warn-places', 'warn-region-label', 'warn-callout',
+];
+
 /** A signed-in page with a home postcode, light, bookmarks and (optionally) illustrative briefing content. */
 async function std(ctx, { scale = 2, now = null, w = 840, h = 900, hint = false, briefing = {}, favDates = [], extra = {}, extraReplace = {}, force = null, noHome = false } = {}) {
   const { M } = ctx;
@@ -179,11 +189,12 @@ export const SHOTS = {
     await ctx.save(page, 'map-hot-topics', clip, { size });
   },
   async 'open-map'(ctx) {
-    const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1600, h: 900, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
-    await openCard(page, cardLabel(ctx.M, 0, 'sunset'));
+    const page = await std(ctx, { w: 1600, h: 900, force: coastTomorrowSunset(ctx.M), briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
+    await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
-    // A 1600-wide window, so the header is one row; written at the original's 1600 x 376.
-    await ctx.save(page, 'open-map', { x: 0, y: 0, width: 1600, height: 376 }, { size: [1600, 376] });
+    await fillWindow(page);
+    // A 1600-wide window, so the header is one row; the whole window, written at the page's 1600 x 900.
+    await ctx.save(page, 'open-map', { x: 0, y: 0, width: 1600, height: 900 }, { size: [1600, 900] });
   },
   async 'map-window'(ctx) {
     // A 1600-wide window, where the Best bet pill shows its words and Find follows the next arrow on the same row.
@@ -367,29 +378,44 @@ export const SHOTS = {
     await ctx.save(page, 'this-week-warning', { x: 0, y: top, width: 800, height: Math.ceil(Math.max(...ends) + 10 - top) });
   },
   async 'warn-map-chips'(ctx) {
-    const page = await std(ctx, { w: 800, h: 571 });
+    // The window is the picture's own size, so the credit bar at its foot is in it.
+    const page = await std(ctx, { w: 800, h: 342 });
     await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
+    await page.getByTestId('map-warning-chip').first().waitFor();
+    await fillWindow(page);
     await ctx.save(page, 'warn-map-chips', { x: 0, y: 0, width: 800, height: 342 });
   },
   async 'warn-map-open'(ctx) {
-    // Tall enough that the open text ends above the Legend and the tide strip at the foot of the map.
-    const page = await std(ctx, { w: 800, h: 700 });
+    // The popover scrolls inside itself, so it ends above the credit bar at whatever height the window is.
+    const page = await std(ctx, { w: 800, h: 560 });
     await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
-    await page.getByTestId('map-warning-row').first().click();
+    await fillWindow(page);
+    await page.getByTestId('map-warning-chip').first().click();
+    await page.getByTestId('map-warning-region').waitFor();
     await page.waitForTimeout(1000);
     await ctx.save(page, 'warn-map-open', { x: 0, y: 0, width: 800, height: 560 });
   },
   async 'warn-where'(ctx) {
-    // The Amber wind warning (the backend's real T+2 sunset) open on a phone: its row, the Where row, then the full text.
-    const page = await std(ctx, { w: 375, h: 812, favDates: [], extraReplace: {} });
+    // The Amber wind warning (the backend's real T+2 sunset) open on a phone: its chip, then the popover with the Where row
+    // and the full text.
+    // The window's height keeps the whole popover, its foot included, inside the picture's shape.
+    const page = await std(ctx, { w: 375, h: 741 });
     await openCard(page, cardLabel(ctx.M, 2, 'sunset'));
     await page.waitForTimeout(3500);
-    await page.getByTestId('map-warning-row').first().click();
+    const chip = page.getByTestId('map-warning-chip').first();
+    await chip.click();
+    const popover = page.getByTestId('map-warning-region');
+    await popover.waitFor();
     await page.waitForTimeout(1000);
-    const b = await page.getByTestId('wf-map-warnings').boundingBox();
-    await ctx.save(page, 'warn-where', { x: b.x, y: b.y, width: b.width, height: 500 }, { size: [718, 957] });
+    // The whole width of the phone, from just above the chips to the foot of the map, so the credit bar is in it.
+    const c = await page.getByTestId('map-warning-chips').boundingBox();
+    const y = c.y - 8;
+    const clip = { x: 0, y, width: 375, height: Math.round(741 - y) };
+    const size = [630, Math.round((clip.height * 630) / clip.width)];
+    console.log(`warn-where: ${size[0]} x ${size[1]} px`);
+    await ctx.save(page, 'warn-where', clip, { size });
   },
   async 'warn-places'(ctx) {
     const page = await std(ctx, { w: 1600, h: 900, scale: 1 });
@@ -398,8 +424,11 @@ export const SHOTS = {
     // The guide's alt text for this shot names no weekday for that reason.
     await openCard(page, cardLabel(ctx.M, 2, 'sunset'));
     await page.waitForTimeout(3500);
-    // One press on the Where row's "Show on map" picks the places out.
-    await page.getByTestId('map-warning-where-toggle').first().click();
+    // The chip opens the popover; "Pick out these N places" in it turns the lens on and closes it, so the lens strip
+    // and the places it picks out are in clear view.
+    await fillWindow(page);
+    await page.getByTestId('map-warning-chip').first().click();
+    await page.getByRole('button', { name: /^Pick out these/ }).first().click();
     await page.waitForTimeout(2500);
     await ctx.save(page, 'warn-places', { x: 0, y: 0, width: 1600, height: 900 }, { size: [1600, 900] });
   },
@@ -410,8 +439,11 @@ export const SHOTS = {
     await page.waitForTimeout(4000);
     const label = page.getByTestId('map-label-region').filter({ hasText: 'Lake District' }).first();
     const b = await label.boundingBox();
-    const clip = { x: Math.max(0, b.x - 150), y: Math.max(0, b.y - 70), width: b.width + 300, height: b.height + 150 };
-    await ctx.save(page, 'warn-region-label', clip);
+    // Centred on the label, at the picture's 902 x 358 shape.
+    const width = Math.max(451, Math.ceil(b.width + 120));
+    const height = Math.round((width * 358) / 902);
+    const clip = { x: Math.max(0, b.x + b.width / 2 - width / 2), y: Math.max(0, b.y + b.height / 2 - height / 2), width, height };
+    await ctx.save(page, 'warn-region-label', clip, { size: [902, 358] });
   },
   async 'warn-callout'(ctx) {
     const page = await std(ctx, { w: 1564, h: 864, briefing: { summaries: ctx.M.SUMMARIES } });
@@ -419,7 +451,10 @@ export const SHOTS = {
     await page.waitForTimeout(3000);
     await page.getByTestId('map-label-chip').filter({ hasText: 'Coniston Old Man' }).first().click({ force: true });
     await page.waitForTimeout(2500);
-    await ctx.save(page, 'warn-callout', { x: 1161, y: 92, width: 384, height: 319.5 }, { size: [768, 639] });
+    // The docked panel from its own top edge, at the picture's 768 x 638 shape.
+    const p = await page.getByTestId('map-callout').boundingBox();
+    console.log(`warn-callout panel: ${p.x},${p.y} ${p.width} x ${p.height} css`);
+    await ctx.save(page, 'warn-callout', { x: p.x + (p.width - 384) / 2, y: p.y, width: 384, height: 319 }, { size: [768, 638] });
   },
   async 'quiet-days'(ctx) {
     // Today is quiet, so the Best bet moves to tomorrow's sunrise.
@@ -449,8 +484,8 @@ export const SHOTS = {
     await ctx.save(page, 'aurora-strip', { x: 0, y: b.y - 8, width: 800, height: b.height + 16 });
   },
   async 'map-sunset'(ctx) {
-    const page = await std(ctx, { w: 1000, h: 615, force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: COAST_SUNRISE } });
-    await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
+    const page = await std(ctx, { w: 1000, h: 615, force: coastTomorrowSunset(ctx.M) });
+    await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
     // A desktop opens the window's best place by itself; the picture is of the whole map.
     const close = page.getByTestId('map-callout-close');
@@ -462,6 +497,7 @@ export const SHOTS = {
       await page.setViewportSize({ width: 1000, height: 615 });
       await page.waitForTimeout(2000);
     }
+    await fillWindow(page);
     await ctx.save(page, 'map-sunset', { x: 0, y: 0, width: 1000, height: 615 });
   },
   // A folding phone's open screen (foldable-layout-plan.md §7.5): sideways as a book, upright split at the fold.
@@ -469,7 +505,7 @@ export const SHOTS = {
     await openPlaceAt(ctx, 'map-book', 951, 585);
   },
   async 'map-split'(ctx) {
-    await openPlaceAt(ctx, 'map-split', 669, 867);
+    await openPlaceAt(ctx, 'map-split', 669, 867, { day: 1, kind: 'sunset' });
   },
   async 'ask-on-map'(ctx) {
     const page = await std(ctx, { w: 1280, h: 786, force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: COAST_SUNRISE } });
@@ -532,8 +568,8 @@ export const SHOTS = {
   },
   async 'map-phone-home'(ctx) {
     // The home page's phone picture (landing/map-phone.webp): 426 x 822 css px at 1.5x is its 639 x 1233.
-    // Today's sunset, so the other window in the sheet is tonight's aurora.
-    const page = await tonightSunset(ctx, { w: 426, h: 822, scale: 1.5 });
+    // Tomorrow's sunset, the seeded Yellow rain warning's window.
+    const page = await tomorrowSunset(ctx, { w: 426, h: 822, scale: 1.5 });
     await page.waitForTimeout(6000);
     await ctx.save(page, 'map-phone-home', { x: 0, y: 0, width: 426, height: 822 }, { file: 'map-phone.webp' });
   },
@@ -593,9 +629,9 @@ function coastTomorrow(M) {
   return { [`${M.dayIso(1)}:SUNRISE`]: COAST_SUNRISE };
 }
 
-/** Today's sunset with the coast best. */
-function coastToday(M) {
-  return { [`${M.dayIso(0)}:SUNSET`]: COAST_SUNRISE };
+/** Tomorrow's sunset with the coast best. */
+function coastTomorrowSunset(M) {
+  return { [`${M.dayIso(1)}:SUNSET`]: COAST_SUNRISE };
 }
 
 /**
@@ -627,7 +663,7 @@ async function mapOn(ctx, { day, kind, force, now = null, w, h, scale = 2, extra
 
 const tomorrowSunrise = (ctx, opts) => mapOn(ctx, { day: 1, kind: 'sunrise', force: coastTomorrow(ctx.M), ...opts });
 
-const tonightSunset = (ctx, opts) => mapOn(ctx, { day: 0, kind: 'sunset', force: coastToday(ctx.M), now: ctx.M.DAYTIME, ...opts });
+const tomorrowSunset = (ctx, opts) => mapOn(ctx, { day: 1, kind: 'sunset', force: coastTomorrowSunset(ctx.M), ...opts });
 
 /** Takes away the map view's margin and rounded corners, so none of the page behind it is in the picture. */
 async function fillWindow(page) {
@@ -645,13 +681,16 @@ async function openPlace(page, name) {
 const SHARED_SUNSET = { 'Craster Rocks': 5, 'Druridge Bay': 4, 'Bamburgh Beach': 4 };
 
 /**
- * Today's sunrise from its card (the window `map-sunset` shows: no weather warning), with the 5★ place open, at a folding
- * phone's size. The write-up and the two earlier forecasts are made up to agree with that rating.
+ * A window from its card, with the 5★ place open, at a folding phone's size: today's sunrise (no weather warning) unless
+ * another is named. The write-up and the two earlier forecasts are made up to agree with that rating.
  */
-async function openPlaceAt(ctx, name, width, height) {
+async function openPlaceAt(ctx, name, width, height, { day = 0, kind = 'sunrise' } = {}) {
   const summaries = {
-    'Coniston Old Man': 'Clear horizon at first light with thin high cloud over the fells, so the colour should build. '
-      + 'The sky looks likely to warm well before the sun is up and to hold its colour for a while afterwards.',
+    'Coniston Old Man': kind === 'sunrise'
+      ? 'Clear horizon at first light with thin high cloud over the fells, so the colour should build. '
+        + 'The sky looks likely to warm well before the sun is up and to hold its colour for a while afterwards.'
+      : 'Clear western horizon with thin high cloud over the fells, so the colour should build. '
+        + 'The sky looks likely to warm well before the sun goes down and to hold its colour for a while afterwards.',
   };
   const rated = (daysAgo, stars) => ({
     at: new Date(Date.parse(ctx.M.NOW) - daysAgo * 86400000).toISOString(), state: 'RATED', stars, tooChangeable: false,
@@ -663,9 +702,9 @@ async function openPlaceAt(ctx, name, width, height) {
   });
   const page = await std(ctx, {
     w: width, h: height, briefing: { summaries }, extraReplace: { '/forecast/history': history },
-    force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: LAKES_SUNRISE },
+    force: { [`${ctx.M.dayIso(day)}:${kind.toUpperCase()}`]: LAKES_SUNRISE },
   });
-  await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
+  await openCard(page, cardLabel(ctx.M, day, kind));
   await page.waitForTimeout(6000);
   await page.getByTestId('map-label-chip').filter({ hasText: 'Coniston Old Man' }).first().click({ force: true });
   await page.waitForTimeout(3000);

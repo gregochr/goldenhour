@@ -322,10 +322,10 @@
       "headline" : "Snow",
       "whatToExpect" : [ "Heavy snow." ],
       "updated" : true,
-      "locationIds" : [ 1 ]
+      "locationIds" : [ 1 ],
+      "attribution" : "attribution"
     } ],
     "url" : "https://example.test/warnings",
-    "attribution" : "attribution",
     "checkedAt" : "2026-10-05T11:55:00Z"
   }
 }

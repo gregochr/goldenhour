@@ -1,6 +1,6 @@
 /**
  * The warning lens's strip as a component (weather-warnings-plan.md section 16.6, WW3): the chip, the counts, the ✕, and
- * the attribution the licence owes wherever a warning shows.
+ * the stale line it prints where no chips row does.
  */
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
@@ -18,7 +18,7 @@ const W = warning({
 
 const draw = (props = {}) => {
   const onClear = vi.fn();
-  render(<MapWarningLens warning={W} applies showFooter={false} onClear={onClear} {...props} />);
+  render(<MapWarningLens warning={W} applies showStale={false} onClear={onClear} {...props} />);
   return { onClear };
 };
 
@@ -48,13 +48,16 @@ describe('MapWarningLens', () => {
     expect(screen.getByTestId('map-warn-lens-text')).toHaveTextContent(/^Not in force at this sunrise or sunset$/);
   });
 
-  it('carries the attribution itself when asked, and not otherwise', () => {
-    draw({ showFooter: true });
-    expect(within(screen.getByTestId('map-warn-lens')).getByTestId('warning-attribution')).toBeInTheDocument();
+  it('says the feed is stale only when no chips row does, and never prints a footer of its own', () => {
+    draw({ showStale: true });
+    expect(within(screen.getByTestId('map-warn-lens')).getByTestId('warning-stale')).toBeInTheDocument();
+    expect(screen.queryByTestId('warning-attribution')).toBeNull();
+    expect(screen.queryByTestId('warning-footer')).toBeNull();
   });
 
-  it('carries none of its own when the warning rows\' box does', () => {
-    draw({ showFooter: false });
+  it('prints no stale line otherwise: the credit bar carries the licence line', () => {
+    draw({ showStale: false });
+    expect(screen.queryByTestId('warning-stale')).toBeNull();
     expect(screen.queryByTestId('warning-attribution')).toBeNull();
   });
 

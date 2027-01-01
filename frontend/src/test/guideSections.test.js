@@ -184,8 +184,9 @@ describe('the weather warnings guide (docs/engineering/weather-warnings-plan.md,
   });
 
   it('carries the Met Office attribution, the official colours, the stale line and the two Met Office links', () => {
-    expect(page).toContain('Met Office Weather Warnings © Crown Copyright 2026');
-    expect(page).toContain('Powered by Met Office data');
+    // No year in the guide's own line: the app's credit carries the year each warning was issued.
+    expect(page).toContain('Met Office Weather Warnings © Crown Copyright. Powered by Met Office data. '
+      + 'In the app, the credit carries the year the warning was issued.');
     ['#ca0a37', '#ff9900', '#ffe923'].forEach((hex) => expect(page).toContain(hex));
     expect(page).toContain('https://www.metoffice.gov.uk/public/weather/warnings/');
     expect(page).toContain('https://www.metoffice.gov.uk/weather/warnings-and-advice/seasonal-advice');
@@ -197,6 +198,10 @@ describe('the weather warnings guide (docs/engineering/weather-warnings-plan.md,
     const images = [...page.matchAll(/<img[^>]*>/gi)].map((m) => m[0]);
     expect(images).toHaveLength(1);
     expect(images[0]).toContain('src="shots/warn-where.webp"');
+    // Its one other file is the light twin of that same capture, never a second picture.
+    const sources = [...page.matchAll(/<source[^>]*>/gi)].map((m) => m[0]);
+    expect(sources).toHaveLength(1);
+    expect(sources[0]).toContain('srcset="shots/warn-where-light.webp"');
   });
 
   it.each([
