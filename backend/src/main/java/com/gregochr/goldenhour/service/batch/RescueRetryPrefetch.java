@@ -1,18 +1,19 @@
 package com.gregochr.goldenhour.service.batch;
 
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.exception.WeatherDataFetchException;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.ForecastPreEvalResult;
+import com.gregochr.goldenhour.model.LowCloudBlendSettings;
 import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.ForecastService;
 import com.gregochr.goldenhour.service.JobRunService;
+import com.gregochr.goldenhour.service.LowCloudBlendSettingsService;
 import com.gregochr.goldenhour.service.OpenMeteoService;
 import com.gregochr.goldenhour.service.PrefetchedInputs;
 import com.gregochr.goldenhour.service.RecentAirQualityCache;
@@ -33,8 +34,8 @@ import java.util.Set;
 
 /**
  * What a retry pass needs so that it cannot stand down a slot the low-cloud blend let through
- * (low-cloud-blend-rescue-plan.md §4, low-cloud-blend-all-days-plan.md §3). In {@code rescue} mode,
- * or when {@code further-mode} swaps, it picks out the failed sky requests whose first attempt used
+ * (low-cloud-blend-rescue-plan.md §4, low-cloud-blend-all-days-plan.md §3). At {@code RESCUE},
+ * or when the further setting swaps, it picks out the failed sky requests whose first attempt used
  * the blend and makes the cycle's own four-model prefetch, once, for those slots alone. An on-demand
  * read has no blend: a slot for today or tomorrow is then left failed, and a slot still two or more
  * days ahead is read on demand and kept only if today's number would not stand it down on low cloud.
@@ -44,7 +45,7 @@ public class RescueRetryPrefetch {
 
     private static final Logger LOG = LoggerFactory.getLogger(RescueRetryPrefetch.class);
 
-    private final LowCloudBlendProperties properties;
+    private final LowCloudBlendSettingsService settingsService;
     private final ForecastEvaluationRepository evaluationRepository;
     private final LocationRepository locationRepository;
     private final JobRunService jobRunService;
@@ -54,7 +55,7 @@ public class RescueRetryPrefetch {
     /**
      * Constructs the retry prefetch.
      *
-     * @param properties            the blend mode
+     * @param settingsService       the blend settings, read once per pass
      * @param evaluationRepository  reads a failed request's precursor row
      * @param locationRepository    resolves the rescued slots' locations
      * @param jobRunService         records the prefetch's Open-Meteo calls
@@ -65,12 +66,12 @@ public class RescueRetryPrefetch {
      * @param recentCloudCache      receives fetched cloud cells, as in a collection
      * @param recentAirQualityCache air quality held per grid cell
      */
-    public RescueRetryPrefetch(LowCloudBlendProperties properties,
+    public RescueRetryPrefetch(LowCloudBlendSettingsService settingsService,
             ForecastEvaluationRepository evaluationRepository, LocationRepository locationRepository,
             JobRunService jobRunService, OpenMeteoService openMeteoService, SolarService solarService,
             Clock clock, RecentForecastCache recentForecastCache, RecentCloudCache recentCloudCache,
             RecentAirQualityCache recentAirQualityCache) {
-        this.properties = properties;
+        this.settingsService = settingsService;
         this.evaluationRepository = evaluationRepository;
         this.locationRepository = locationRepository;
         this.jobRunService = jobRunService;
@@ -147,7 +148,8 @@ public class RescueRetryPrefetch {
      * @return the custom ids that used the blend and their prefetched inputs
      */
     Prepared prepare(List<RetrySelection.RetryFailure> failures, Long jobRunId) {
-        if (!properties.isRescuing() && !properties.isSwappingFurther()) {
+        LowCloudBlendSettings settings = settingsService.current();
+        if (!settings.isRescuing() && !settings.isSwappingFurther()) {
             return Prepared.NONE;
         }
         Set<String> rescued = new HashSet<>();
@@ -157,7 +159,7 @@ public class RescueRetryPrefetch {
             if (usedBlend(failure)) {
                 rescued.add(failure.customId());
                 slots.add(failure);
-                if (LowCloudBlendProperties.isFurtherAhead(ForecastHorizon.daysAhead(failure.date(), clock))) {
+                if (LowCloudBlendSettings.isFurtherAhead(ForecastHorizon.daysAhead(failure.date(), clock))) {
                     furtherAhead.add(failure.customId());
                 }
             }

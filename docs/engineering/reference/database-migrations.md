@@ -138,6 +138,7 @@
 | V259 | nullable `forecast_run_disposition.met_solar_low_cloud INTEGER` (`low-cloud-blend-rescue-plan.md` §3): today's solar-horizon low cloud, which `solar_low_cloud` no longer holds for a rescued candidate. Written only when a low-cloud blend setting records the slot's day; never served |
 | V260 | nullable `INTEGER` on `forecast_evaluation`: `blend_trend_t3_low_cloud`, `blend_trend_t2_low_cloud`, `blend_trend_t1_low_cloud`, `blend_upwind_now_low_cloud`, `blend_upwind_event_low_cloud` (`low-cloud-blend-all-days-plan.md`, step T1): the blend's trend hours before the event (the event hour is `blend_solar_low_cloud`) and its upwind point. Written when a `low-cloud-blend` setting records the slot's day; never served |
 | V261 | nullable `forecast_evaluation.blend_used` (`BOOLEAN`) and `met_far_solar_low_cloud` (`INTEGER`), and `forecast_run_disposition.blend_used` (`low-cloud-blend-all-days-plan.md`, step T2): whether the row's sun-side low cloud is the blend's (older rows: null, still derived from the rescue), and today's far point before any swap. Never served |
+| V262 | `low_cloud_blend_change` (`low-cloud-blend-switches-plan.md`): the append-only saves of the two low-cloud blend settings (`scope`, `setting`, `changed_at`, `changed_by`); no seed rows, no row means off |
 | **latest** | **Deliberately not written down — every number recorded here has rotted.** Read it from the tree before adding a migration: `ls backend/src/main/resources/db/migration/ \| sort -V \| tail -1` |
 
 ---

@@ -79,9 +79,10 @@ public class ForecastTaskCollector {
      * The days-ahead threshold separating near-term from far-term batches.
      * Tasks with {@code daysAhead <= NEAR_TERM_MAX_DAYS} go to the near-term
      * batch; tasks with {@code daysAhead > NEAR_TERM_MAX_DAYS} go to the
-     * far-term batch (subject to stability gating).
+     * far-term batch (subject to stability gating). Public because the run-cost profile
+     * attributes a logged call to the same two lanes.
      */
-    static final int NEAR_TERM_MAX_DAYS = 1;
+    public static final int NEAR_TERM_MAX_DAYS = 1;
 
     private final CollectorParts parts;
 

@@ -11,6 +11,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
 
 /**
  * Unit tests for {@link LunarPhaseService}.
@@ -338,6 +340,39 @@ class LunarPhaseServiceTest {
             for (int i = 0; i < 5; i++) {
                 assertThat(service.daysFromNearestPerigee(date)).isEqualTo(first);
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("supermoon: a full moon within three days of perigee")
+    class SupermoonTests {
+
+        private static final LocalDate DAY = LocalDate.of(2026, 1, 3);
+
+        /** The real service with the two readings the definition combines fixed, for exact boundaries. */
+        private LunarPhaseService reading(boolean fullMoon, double daysFromPerigee) {
+            LunarPhaseService stubbed = spy(new LunarPhaseService(new LunarCalculator()));
+            doReturn(fullMoon).when(stubbed).isFullMoon(DAY);
+            doReturn(daysFromPerigee).when(stubbed).daysFromNearestPerigee(DAY);
+            return stubbed;
+        }
+
+        @Test
+        @DisplayName("exactly three days from perigee counts")
+        void atTheBoundaryCounts() {
+            assertThat(reading(true, 3.0).isSupermoon(DAY)).isTrue();
+        }
+
+        @Test
+        @DisplayName("just beyond three days from perigee does not")
+        void justBeyondTheBoundary() {
+            assertThat(reading(true, 3.01).isSupermoon(DAY)).isFalse();
+        }
+
+        @Test
+        @DisplayName("a moon at perigee that is not full does not")
+        void notFullAtPerigee() {
+            assertThat(reading(false, 0.0).isSupermoon(DAY)).isFalse();
         }
     }
 }

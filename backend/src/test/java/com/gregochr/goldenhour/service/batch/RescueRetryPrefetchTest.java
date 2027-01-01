@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.batch;
 
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.DirectionalCloudDetails;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
@@ -17,6 +16,7 @@ import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.ForecastService;
 import com.gregochr.goldenhour.service.JobRunService;
+import com.gregochr.goldenhour.service.LowCloudBlendSettingsService;
 import com.gregochr.goldenhour.service.PrefetchedInputs;
 import com.gregochr.goldenhour.service.OpenMeteoService;
 import com.gregochr.goldenhour.service.RecentAirQualityCache;
@@ -46,6 +46,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.fixed;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -90,10 +91,7 @@ class RescueRetryPrefetchTest {
     }
 
     private RescueRetryPrefetch prefetch(String mode, String further) {
-        LowCloudBlendProperties properties = new LowCloudBlendProperties();
-        properties.setMode(mode);
-        properties.setFurtherMode(further);
-        return new RescueRetryPrefetch(properties, evaluationRepository, locationRepository, jobRunService,
+        return new RescueRetryPrefetch(fixed(mode, further), evaluationRepository, locationRepository, jobRunService,
                 openMeteoService, solarService, Clock.fixed(Instant.parse("2030-01-15T09:00:00Z"),
                         ZoneOffset.UTC), recentForecastCache, recentCloudCache, recentAirQualityCache);
     }
@@ -383,4 +381,18 @@ class RescueRetryPrefetchTest {
 
         assertThat(prefetch("rescue").prepare(List.of(tomorrow), 7L).rescued()).containsExactly("a");
     }
+    @Test
+    @DisplayName("one pass reads the settings once, whatever it finds")
+    void oneSnapshotPerPass() {
+        LowCloudBlendSettingsService source = fixed("rescue", "two-days");
+        RescueRetryPrefetch pass = new RescueRetryPrefetch(source, evaluationRepository, locationRepository,
+                jobRunService, openMeteoService, solarService,
+                Clock.fixed(Instant.parse("2030-01-15T09:00:00Z"), ZoneOffset.UTC), recentForecastCache,
+                recentCloudCache, recentAirQualityCache);
+
+        pass.prepare(List.of(failure("a", 1L, null)), 7L);
+
+        verify(source, times(1)).current();
+    }
+
 }

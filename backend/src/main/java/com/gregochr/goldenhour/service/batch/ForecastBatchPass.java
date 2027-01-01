@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service.batch;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.messages.Message;
-import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.Usage;
 import com.anthropic.models.messages.batches.MessageBatchIndividualResponse;
 import com.gregochr.goldenhour.entity.EvaluationModel;
@@ -17,6 +16,7 @@ import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.evaluation.ClaudeBatchOutcome;
+import com.gregochr.goldenhour.service.evaluation.ClaudeStopOutcome;
 import com.gregochr.goldenhour.service.evaluation.EvaluationAbandonmentService;
 import com.gregochr.goldenhour.service.evaluation.ForecastResultHandler;
 import com.gregochr.goldenhour.service.evaluation.ForecastResultHandler.BatchSuccess;
@@ -234,8 +234,8 @@ final class ForecastBatchPass {
     }
 
     /**
-     * Fails a response whose stop reason is {@code max_tokens}, {@code refusal} or
-     * {@code schema_enforcement_failed}.
+     * Fails a response whose stop reason is {@code max_tokens},
+     * {@code model_context_window_exceeded}, {@code refusal} or {@code schema_enforcement_failed}.
      *
      * @param customId      the request's custom id
      * @param message       the response message
@@ -245,52 +245,63 @@ final class ForecastBatchPass {
      */
     private boolean rejectedStopReason(String customId, Message message,
             EvaluationModel responseModel, TokenUsage responseUsage) {
-        // Reject a max_tokens truncation as a failure, not a partial success. The
-        // parser's regex-salvage fallback can reconstruct a valid-looking evaluation
-        // from a truncated prefix (rating, potentials, closed summary) when the cut
-        // lands before optional fields — so without this check a truncated response
-        // is persisted as a complete forecast. Checked before text is even extracted:
-        // content is irrelevant once Anthropic itself reports the cut. Counted as
-        // errored so the RETRY_FAILED phase (selecting from failed api_call_log rows)
-        // picks it back up.
-        if (StopReason.MAX_TOKENS.equals(message.stopReason().orElse(null))) {
-            LOG.warn("Forecast batch: response truncated at max_tokens for '{}'", customId);
-            errored++;
-            router.inlineFailureLog(context, customId,
-                    "truncation_error",
-                    "Claude's response was truncated at the max_tokens limit "
-                            + "(stop_reason=max_tokens)", null, null,
-                    ModelUsage.batch(responseModel, responseUsage, CacheDiagnostics.from(message)));
-            return true;
-        }
+        return switch (ClaudeStopOutcome.of(message.stopReason().orElse(null))) {
+            // Reject a max_tokens truncation as a failure, not a partial success. The
+            // parser's regex-salvage fallback can reconstruct a valid-looking evaluation
+            // from a truncated prefix (rating, potentials, closed summary) when the cut
+            // lands before optional fields — so without this check a truncated response
+            // is persisted as a complete forecast. Checked before text is even extracted:
+            // content is irrelevant once Anthropic itself reports the cut. Counted as
+            // errored so the RETRY_FAILED phase (selecting from failed api_call_log rows)
+            // picks it back up.
+            case MAX_TOKENS -> {
+                LOG.warn("Forecast batch: response truncated at max_tokens for '{}'", customId);
+                yield failRejected(customId, message, responseModel, responseUsage,
+                        "truncation_error",
+                        "Claude's response was truncated at the max_tokens limit "
+                                + "(stop_reason=max_tokens)");
+            }
+            // Cut short the same way as max_tokens, so rejected the same way.
+            case CONTEXT_WINDOW_EXCEEDED -> {
+                LOG.warn("Forecast batch: response cut short by the context window for '{}'", customId);
+                yield failRejected(customId, message, responseModel, responseUsage,
+                        "truncation_error",
+                        "Claude's response was cut short by the context window limit "
+                                + "(stop_reason=model_context_window_exceeded)");
+            }
+            // Output that does not match the schema arrives as a succeeded, billed result: it is
+            // never parsed.
+            case SCHEMA_ENFORCEMENT_FAILED -> {
+                LOG.warn("Forecast batch: schema enforcement failed for '{}'", customId);
+                yield failRejected(customId, message, responseModel, responseUsage,
+                        EvaluationFailure.TYPE_REPLY_UNREADABLE,
+                        "Claude's response did not match the requested output schema "
+                                + "(stop_reason=schema_enforcement_failed)");
+            }
+            // A refusal arrives as a succeeded batch result (stop_reason=refusal), so it
+            // is failed here under its own recognisable error type instead of reaching
+            // the parser as an empty or partial reply.
+            case REFUSAL -> {
+                LOG.warn("Forecast batch: Claude refused '{}'", customId);
+                yield failRejected(customId, message, responseModel, responseUsage,
+                        EvaluationFailure.TYPE_REFUSAL,
+                        "Claude refused to evaluate this forecast (stop_reason=refusal)");
+            }
+            case OTHER -> false;
+        };
+    }
 
-        // Output that does not match the schema arrives as a succeeded, billed result: it is
-        // never parsed.
-        if (StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(message.stopReason().orElse(null))) {
-            LOG.warn("Forecast batch: schema enforcement failed for '{}'", customId);
-            errored++;
-            router.inlineFailureLog(context, customId,
-                    EvaluationFailure.TYPE_REPLY_UNREADABLE,
-                    "Claude's response did not match the requested output schema "
-                            + "(stop_reason=schema_enforcement_failed)", null, null,
-                    ModelUsage.batch(responseModel, responseUsage, CacheDiagnostics.from(message)));
-            return true;
-        }
-
-        // A refusal arrives as a succeeded batch result (stop_reason=refusal), so it
-        // is failed here under its own recognisable error type instead of reaching
-        // the parser as an empty or partial reply.
-        if (StopReason.REFUSAL.equals(message.stopReason().orElse(null))) {
-            LOG.warn("Forecast batch: Claude refused '{}'", customId);
-            errored++;
-            router.inlineFailureLog(context, customId,
-                    EvaluationFailure.TYPE_REFUSAL,
-                    "Claude refused to evaluate this forecast (stop_reason=refusal)",
-                    null, null,
-                    ModelUsage.batch(responseModel, responseUsage, CacheDiagnostics.from(message)));
-            return true;
-        }
-        return false;
+    /**
+     * Counts a rejected response and writes its failure row, carrying the usage Anthropic billed.
+     *
+     * @return always true, the "rejected" answer of {@link #rejectedStopReason}
+     */
+    private boolean failRejected(String customId, Message message, EvaluationModel responseModel,
+            TokenUsage responseUsage, String errorType, String reason) {
+        errored++;
+        router.inlineFailureLog(context, customId, errorType, reason, null, null,
+                ModelUsage.batch(responseModel, responseUsage, CacheDiagnostics.from(message)));
+        return true;
     }
 
     /**

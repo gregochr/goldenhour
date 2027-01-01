@@ -7,6 +7,10 @@ vi.mock('../api/modelsApi', () => ({
   setActiveModel: vi.fn(),
 }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
+vi.mock('../api/lowCloudBlendApi.js', () => ({
+  getLowCloudBlend: vi.fn(() => new Promise(() => {})),
+  setLowCloudBlend: vi.fn(),
+}));
 
 import { getAvailableModels } from '../api/modelsApi';
 import { useAuth } from '../context/AuthContext.jsx';

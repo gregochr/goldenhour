@@ -56,8 +56,8 @@ class MarksTest(unittest.TestCase):
         self.assertEqual(judged(size=30)[0], "pass")
 
     def test_verdict_lines(self):
-        self.assertTrue(an.verdict_line("pass", "pass").startswith("SWITCH ON two-and-three-days"))
-        self.assertIn("two-days only (three days ahead failed)", an.verdict_line("pass", "fail"))
+        self.assertTrue(an.verdict_line("pass", "pass").startswith("SWITCH ON two and three days ahead"))
+        self.assertIn("two days ahead only (three days ahead failed)", an.verdict_line("pass", "fail"))
         self.assertIn("has no verdict", an.verdict_line("pass", "none"))
         self.assertTrue(an.verdict_line("stop", "pass").startswith("STOP"))
         self.assertTrue(an.verdict_line("none", "pass").startswith("NO VERDICT"))

@@ -1,6 +1,8 @@
 # The low-cloud blend for every day we rate: one build
 
 **Status:** plan, 2027-01-01, revised the same day after an adversarial review (§9). Steps T0, T1 and T2 are built; nothing else here is (the release, the hidden days and every switch are still to come). It joins two things: `low-cloud-blend-rescue-plan.md` (today and tomorrow, **being built now in another session, hidden mode first**)
+
+**Settings moved (2027-01-01):** `low-cloud-blend-switches-plan.md` replaces both configuration keys with checkboxes on Operations, Model Config, saved in `low_cloud_blend_change`. Where this plan says to set `further-mode` (or `mode`) to a value, tick the matching box; no restart is needed and no key or environment variable exists.
 and the two-days-ahead pass in `two-day-low-cloud-plan.md` §11. That first build is not reopened: this plan is the layer on top of it.
 
 **⚠️ The order of the switch-ons changed later on 2027-01-01: §10 replaces the waits in §5 and §6, the three-days-ahead rule in §7, and the hidden days in `low-cloud-blend-rescue-plan.md` §6.**

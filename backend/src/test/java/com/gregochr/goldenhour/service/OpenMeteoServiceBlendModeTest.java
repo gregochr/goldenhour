@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import org.junit.jupiter.api.DisplayName;
@@ -10,6 +9,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.fixed;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -36,10 +36,7 @@ class OpenMeteoServiceBlendModeTest {
     }
 
     private CloudPointCache prefetch(String mode, String further) {
-        LowCloudBlendProperties properties = new LowCloudBlendProperties();
-        properties.setMode(mode);
-        properties.setFurtherMode(further);
-        OpenMeteoService service = new OpenMeteoService(client, mock(JobRunService.class), properties);
+        OpenMeteoService service = new OpenMeteoService(client, mock(JobRunService.class), fixed(mode, further));
         return service.prefetchCloudBatch(coords, null);
     }
 

@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service.batch;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.messages.Message;
-import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.Usage;
 import com.anthropic.models.messages.batches.MessageBatchIndividualResponse;
 import com.gregochr.goldenhour.entity.AlertLevel;
@@ -20,6 +19,7 @@ import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.evaluation.AuroraResultHandler;
 import com.gregochr.goldenhour.service.evaluation.AuroraResultHandler.AuroraBatchOutcome;
 import com.gregochr.goldenhour.service.evaluation.ClaudeBatchOutcome;
+import com.gregochr.goldenhour.service.evaluation.ClaudeStopOutcome;
 import com.gregochr.goldenhour.service.evaluation.ResultContext;
 
 import java.time.Instant;
@@ -135,7 +135,7 @@ final class AuroraBatchPass {
 
     /**
      * Records the message's text, model, diagnostics and usage, then rejects a refused,
-     * truncated or schema-mismatched answer.
+     * cut-short or schema-mismatched answer.
      *
      * @return false when the response was rejected and the batch failed
      */
@@ -153,10 +153,9 @@ final class AuroraBatchPass {
         // A refused, truncated or schema-mismatched aurora answer was still billed, so its usage is
         // costed on the batch and logged on a failed row before the batch is
         // failed. A truncated array must never reach the parser, for any model.
-        StopReason stop = message.stopReason().orElse(null);
-        if (StopReason.REFUSAL.equals(stop) || StopReason.MAX_TOKENS.equals(stop)
-                || StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(stop)) {
-            failRejectedResponse(message, stop);
+        Rejection rejection = Rejection.of(ClaudeStopOutcome.of(message.stopReason().orElse(null)));
+        if (rejection != null) {
+            failRejectedResponse(message, rejection);
             return false;
         }
         return true;
@@ -210,14 +209,13 @@ final class AuroraBatchPass {
     }
 
     /**
-     * Fails the batch for a single response that was refused, cut off at max_tokens, or did not
-     * match the output schema: logs a failed {@code api_call_log} row (error type
-     * {@link EvaluationFailure#TYPE_REFUSAL}, {@code truncation_error} or
+     * Fails the batch for a single response that was refused, cut off (at max_tokens or by the
+     * context window), or did not match the output schema: logs a failed {@code api_call_log} row
+     * (error type {@link EvaluationFailure#TYPE_REFUSAL}, {@code truncation_error} or
      * {@link EvaluationFailure#TYPE_REPLY_UNREADABLE}) carrying the response's real usage, costs the
      * batch, and marks it FAILED.
      */
-    private void failRejectedResponse(Message message, StopReason stop) {
-        Rejection rejection = Rejection.of(stop);
+    private void failRejectedResponse(Message message, Rejection rejection) {
         String errorType = rejection.errorType();
         String reason = rejection.reason();
         BatchResultProcessor.LOG.warn("Aurora batch: {} for '{}'", rejection.logText(), customId);
@@ -246,22 +244,26 @@ final class AuroraBatchPass {
     /** How each rejected stop reason is logged and stored. */
     private record Rejection(String errorType, String reason, String logText) {
 
-        private static Rejection of(StopReason stop) {
-            if (StopReason.REFUSAL.equals(stop)) {
-                return new Rejection(EvaluationFailure.TYPE_REFUSAL,
+        /** The rejection for an outcome, or null when the reply goes on to the parser. */
+        private static Rejection of(ClaudeStopOutcome outcome) {
+            return switch (outcome) {
+                case REFUSAL -> new Rejection(EvaluationFailure.TYPE_REFUSAL,
                         "Claude refused to interpret the aurora conditions (stop_reason=refusal)",
                         "Claude refused");
-            }
-            if (StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(stop)) {
-                return new Rejection(EvaluationFailure.TYPE_REPLY_UNREADABLE,
+                case SCHEMA_ENFORCEMENT_FAILED -> new Rejection(EvaluationFailure.TYPE_REPLY_UNREADABLE,
                         "Claude's aurora response did not match the requested output schema "
                                 + "(stop_reason=schema_enforcement_failed)",
                         "schema enforcement failed");
-            }
-            return new Rejection("truncation_error",
-                    "Claude's aurora response was truncated at the max_tokens limit "
-                            + "(stop_reason=max_tokens)",
-                    "response truncated");
+                case MAX_TOKENS -> new Rejection("truncation_error",
+                        "Claude's aurora response was truncated at the max_tokens limit "
+                                + "(stop_reason=max_tokens)",
+                        "response truncated");
+                case CONTEXT_WINDOW_EXCEEDED -> new Rejection("truncation_error",
+                        "Claude's aurora response was cut short by the context window limit "
+                                + "(stop_reason=model_context_window_exceeded)",
+                        "response cut short by the context window");
+                case OTHER -> null;
+            };
         }
     }
 }

@@ -6,8 +6,7 @@ import com.gregochr.goldenhour.model.TokenUsage;
  * Thrown by the synchronous forecast scorer when Claude answered (and billed) but the answer cannot be
  * scored: a refusal, a reply cut short or not matching the schema, no text, or JSON the parser rejects.
  *
- * <p>Carries the billed tokens and a status name (the batch path's where it has one;
- * {@code CONTEXT_WINDOW_EXCEEDED} and {@code NO_TEXT} are this path's own), so the
+ * <p>Carries the billed tokens and a status name (the Sky Eval batch's), so the
  * Sky-Rating Eval can record it as a non-pass instead of failing the whole run. API errors and an open
  * circuit breaker are not this type. Still an {@link IllegalStateException}, with the original
  * exception's message, and with that exception as its cause.

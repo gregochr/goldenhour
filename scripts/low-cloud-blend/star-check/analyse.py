@@ -141,15 +141,20 @@ def judge(result):
     return two, three, checks
 
 
+FAR_TAB = "the Batch Far-Term tab of Model Config"
+
+
 def verdict_line(two, three):
     if two == "stop":
-        return "STOP: do not switch on. Leave further-mode at record and look."
+        return f'STOP: do not switch on. On {FAR_TAB}, keep only "Record what it says" ticked, and look.'
     if two == "none":
-        return "NO VERDICT: leave further-mode at record."
+        return f'NO VERDICT: on {FAR_TAB}, keep only "Record what it says" ticked.'
     if three == "pass":
-        return "SWITCH ON two-and-three-days."
+        return (f'SWITCH ON two and three days ahead: on {FAR_TAB}, tick "Use it two days ahead" and '
+                '"Use it three days ahead as well".')
     why = "failed" if three == "fail" else "has no verdict"
-    return f"SWITCH ON two-days only (three days ahead {why})."
+    return (f'SWITCH ON two days ahead only (three days ahead {why}): on {FAR_TAB}, tick "Use it two days '
+            'ahead" and leave "Use it three days ahead as well" unticked.')
 
 
 def table(header, rows):

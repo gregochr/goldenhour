@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.LocalDateTime;
 import java.util.List;
+import lombok.Builder;
 
 /**
  * One shooting window — a single solar event on a single date — as the window-first Plan tab reads
@@ -110,6 +111,7 @@ import java.util.List;
  * @param placeCount    that region's {@link BriefingRegion#placeCount}, on the same terms as {@code worthItCount}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
+@Builder(toBuilder = true)
 public record BriefingWindow(
         @JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime eventTime,
         DisplayVerdict verdict,
@@ -237,9 +239,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withCoverage(CoverageReason newCoverageReason, Boolean newFog, SkyCondition newSky,
             Boolean newChangeable) {
-        return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts,
-                warningIds, warningPlaceCounts, newCoverageReason, newFog, newSky, newChangeable, earlyPromise,
-                worthItCount, placeCount);
+        return toBuilder().coverageReason(newCoverageReason).fog(newFog).sky(newSky).changeable(newChangeable).build();
     }
 
     /**
@@ -286,9 +286,7 @@ public record BriefingWindow(
      * @return the copy
      */
     public BriefingWindow withTide(BriefingWindowTide newTide) {
-        return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges,
-                newTide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
-                worthItCount, placeCount);
+        return toBuilder().tide(newTide).build();
     }
 
     /**
@@ -298,9 +296,7 @@ public record BriefingWindow(
      * @return the copy
      */
     public BriefingWindow withTideFacts(List<LocationTideFact> newTideFacts) {
-        return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges,
-                tide, newTideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
-                worthItCount, placeCount);
+        return toBuilder().tideFacts(newTideFacts).build();
     }
 
     /**
@@ -310,9 +306,7 @@ public record BriefingWindow(
      * @return this window with only {@code badges} replaced
      */
     public BriefingWindow withBadges(List<Badge> newBadges) {
-        return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, newBadges,
-                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
-                worthItCount, placeCount);
+        return toBuilder().badges(newBadges).build();
     }
 
     /**
@@ -323,9 +317,7 @@ public record BriefingWindow(
      * @return this window with only {@code bestRating} replaced
      */
     public BriefingWindow withBestRating(Integer newBestRating) {
-        return new BriefingWindow(eventTime, verdict, newBestRating, confidence, pick, badges,
-                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
-                worthItCount, placeCount);
+        return toBuilder().bestRating(newBestRating).build();
     }
 
     /**
@@ -335,9 +327,7 @@ public record BriefingWindow(
      * @return the copy
      */
     public BriefingWindow withPick(Pick newPick) {
-        return new BriefingWindow(eventTime, verdict, bestRating, confidence, newPick, badges,
-                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
-                worthItCount, placeCount);
+        return toBuilder().pick(newPick).build();
     }
 
     /**
@@ -348,9 +338,7 @@ public record BriefingWindow(
      * @return the copy
      */
     public BriefingWindow withWarnings(List<String> newWarningIds, List<WarningPlaceCount> newWarningPlaceCounts) {
-        return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts,
-                newWarningIds, newWarningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
-                worthItCount, placeCount);
+        return toBuilder().warningIds(newWarningIds).warningPlaceCounts(newWarningPlaceCounts).build();
     }
 
     /**
@@ -361,9 +349,7 @@ public record BriefingWindow(
      * @return the copy
      */
     public BriefingWindow withPlaceCounts(Integer newWorthItCount, Integer newPlaceCount) {
-        return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts,
-                warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise,
-                newWorthItCount, newPlaceCount);
+        return toBuilder().worthItCount(newWorthItCount).placeCount(newPlaceCount).build();
     }
 
     /** Which of the forecast's two picks this is. */
@@ -425,6 +411,7 @@ public record BriefingWindow(
      * @param locationId    that location's id, or null on a slot cached before slots carried one
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @Builder(toBuilder = true)
     public record Pick(
             PickKind kind,
             String regionName,
@@ -444,8 +431,7 @@ public record BriefingWindow(
          * @return a copy carrying the kind
          */
         public Pick withKind(PickKind awarded) {
-            return new Pick(awarded, regionName, headline, detail, averageRating,
-                    locationName, locationId);
+            return toBuilder().kind(awarded).build();
         }
     }
 

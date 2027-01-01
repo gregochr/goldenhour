@@ -193,7 +193,7 @@ class StarCheckTest {
         String report = python("analyse.py", run.toString(), "--runs", run.resolve("fake/runs.csv").toString());
 
         assertThat(prompts).hasSize(2 * (50 * 4 + 20 * 2));
-        assertThat(report).contains("SWITCH ON two-and-three-days.", "Actual cost");
+        assertThat(report).contains("SWITCH ON two and three days ahead:", "Actual cost");
         assertThat(console.toString()).contains("480 requests on HAIKU_55_T", "Estimated cost $0.");
         System.out.println(console);
         System.out.println(report);
