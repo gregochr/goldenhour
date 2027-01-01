@@ -173,13 +173,13 @@ Scoring, thresholds, prompts, Ask, and sunrise and sunset maps beyond removing t
   `WindowSpotSheet`, `WindowSpotCard`, `windowSpotBrowse`, `mapListReason`, `mapList` and the `WindowFirstShell` wiring for them.
 - **Standout.** Pass `eventType` through the header, the night card and `WindowSpotCard`: an astro 5 is Worth it (N10), an aurora 5 is Standout. Aurora badges carry `data-night="aurora"`.
 - **Not scored yet** comes from `scored` in `/api/nights`, never from an empty rows answer; a failed rows request on a scored night keeps its retry line. Dark-sky places
-  (`isDarkSkyLocation`) are drawn unrated whatever the rating floor; type, drive and scope still apply. The old "not scored" line and the whole legend are hidden.
+  (`isDarkSkyLocation`) are drawn unrated whatever the rating floor; drive and scope still apply. *(Amended 2027-01-01, owner: the subject filters, types and seasons, do not apply on any night.)* The old "not scored" line and the whole legend are hidden.
 - **Dark base.** One `isNight` drives both switches (the surface theme and the CSS token block). The legend bar, its popover and the phone key use the surface ramp. Extend
   `nightMarkContrast` to the ordinary, unrated and outside marks and names on the dark base from a light page.
 - **Lines under the chips** are always shown, from the night's served topic: `showerName` and `glance` for meteors; the aurora line on the Aurora layer only, with
   "cloud not forecast yet, rated as half cloud" when `cloudAssumed`. No served `glance`, no line. AURORA and METEOR leave the night's topic chips.
 - **Header** reads `byTier[active tier]` for verdict and best together; a tier with no best prints its verdict and no place. Any, unmeasured and LITE use the top level.
-  Rating floor, type, dark-sky and scope filters never change it; List applies them. `useNights` sends the active `origin`.
+  Rating floor, type, dark-sky and scope filters never change it; List applies them (not type: *amended 2027-01-01*, as above). `useNights` sends the active `origin`.
 - **LITE door** shows on a night whose event is AURORA, labelled from that night's date. The door in the window list goes.
 
 ### This week cards (B4)

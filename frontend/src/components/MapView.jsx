@@ -420,9 +420,10 @@ function MapView(props) {
     ratingRetrying, getTideOnLightForLocation,
   } = ratings;
 
-  // The seasons on for the window's date, and the subject choices that filter anything then.
+  // The seasons on for the window's date, and the subject choices that filter anything then (none on a night).
+  const isNightMap = isAuroraMode || isAstroMode;
   const { seasonsInDate, subjectFilters } = useMapSeasons({
-    date: isAuroraMode || isAstroMode ? nightDate : date, activeTypeFilters,
+    date: isNightMap ? nightDate : date, activeTypeFilters, isNight: isNightMap,
   });
 
   // The place pools: typed, drawn and scoped, with their counts.
@@ -927,7 +928,8 @@ function MapView(props) {
   });
   // What the door narrowed the map by, in words, with the one Clear that lifts it (`buildDoorLens`).
   const { doorLens, doorLensStanding, liftDoorLens } = buildDoorLens({
-    planDoor, dropPlanDoor, filters, words: ratingWords, clearDoorLens,
+    planDoor, dropPlanDoor, filters: { ...filters, activeTypeFilters: subjectFilters }, words: ratingWords,
+    clearDoorLens,
     drive: { effectiveDriveTimeFilter, setDriveTimeFilter },
     scope: { jumpFitOverride, resetToMyArea },
     spots: {
@@ -939,7 +941,7 @@ function MapView(props) {
   const { filterActiveCountWithDoor, clearAllMapFilters } = buildFilterSummary({
     minStars, activeTypeFilters: subjectFilters, effectiveDriveTimeFilter, darkSkyFilter, doorLens, doorLensStanding,
     setActiveTypeFilters, resetMinStars: filters.resetMinStars, setDriveTimeFilter, setDarkSkyFilter,
-    endDoorFilterLens, liftDoorLens,
+    endDoorFilterLens, liftDoorLens, isNight: isNightMap,
   });
 
   /** The visible selected chip, label or badges alone, or null. */

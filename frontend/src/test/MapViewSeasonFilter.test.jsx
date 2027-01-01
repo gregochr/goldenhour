@@ -15,7 +15,7 @@ import MapView from '../components/MapView.jsx';
 import { SeasonsProvider } from '../context/SeasonsContext.jsx';
 import { fetchSeasons } from '../api/seasons.js';
 import {
-  darkSkyBlock, night, readyNights, switchSequence,
+  auroraBlock, darkSkyBlock, night, readyNights, switchSequence,
 } from './nightFixtures.js';
 
 // A container with a parent is what lets the place card mount.
@@ -173,7 +173,7 @@ async function there(choose) {
     return {
       badge: filtersChip().textContent,
       shown: shown(),
-      chips: choose.map((id) => screen.queryByTestId(id)?.getAttribute('aria-pressed') ?? null),
+      chips: choose.map((id) => screen.queryByTestId(id)?.classList.contains('on') ?? null),
       clear: screen.queryByTestId('clear-all-filters') != null,
     };
   };
@@ -185,36 +185,41 @@ async function there(choose) {
 }
 
 describe('MapView season filter in Sun and Night', () => {
-  it('treats a chosen season exactly as it treats chosen types', async () => {
-    const season = await there(['season-filter-MOSSFORTNIGHT']);
-    document.body.innerHTML = '';
-    localStorage.clear();
-    const types = await there(['location-type-filter-LANDSCAPE']);
+  it.each([
+    ['a season it has never heard of', 'season-filter-MOSSFORTNIGHT', 2],
+    ['a type', 'location-type-filter-LANDSCAPE', 1],
+  ])('ignores %s on a night and brings it back in Sun', async (_, id, sunShown) => {
+    const { sun, dark, back } = await there([id]);
 
-    // Night draws no Subject row for either; the choice still narrows, is counted, and Clear all reaches it.
-    expect(season.dark.chips).toEqual([null]);
-    expect(types.dark.chips).toEqual([null]);
-    expect(season.dark).toMatchObject({ shown: 2, badge: season.sun.badge, clear: true });
-    expect(types.dark).toMatchObject({ shown: 1, badge: types.sun.badge, clear: true });
-    expect(season.back).toEqual(season.sun);
-    expect(season.back.chips).toEqual(['true']);
+    expect(sun).toMatchObject({ shown: sunShown, chips: [true], clear: true });
+    // Night draws no Subject row, so nothing is narrowed, counted or offered to be cleared.
+    expect(dark).toEqual({ badge: 'Filters', shown: 3, chips: [null], clear: false });
+    expect(back).toEqual(sun);
   });
 
-  it('does not filter or count a season that is not on at the night on screen', async () => {
-    await nightMap();
+  it('ignores them on the aurora layer too', async () => {
+    const nights = readyNights([night(TODAY, { aurora: auroraBlock(), darkSky: darkSkyBlock() })]);
+    await nightMap({ nights });
     openFilters();
     fireEvent.click(chip());
-    const chosen = filtersChip().textContent;
     await switchSequence('night');
-    fetchSeasons.mockResolvedValue([{ ...SEASON, windows: [{ start: TODAY, end: TODAY }] }]);
-    await act(async () => { window.dispatchEvent(new Event('focus')); });
-    await toTomorrowNight();
-    expect(screen.getByTestId('wf-win-pill').textContent).toContain('Tomorrow night');
+    expect(screen.getByTestId('wf-win-pill').textContent).toMatch(/Tonight/);
     openFilters();
 
-    expect(shown()).toBe(3);
-    expect(filtersChip().textContent).not.toBe(chosen);
+    expect(chip()).toBeNull();
+    expect(filtersChip().textContent).toBe('Filters');
     expect(screen.queryByTestId('clear-all-filters')).toBeNull();
+  });
+
+  it('opens the List on every place, whatever subject is chosen in Sun', async () => {
+    const onOpenList = vi.fn(() => true);
+    await nightMap({ onOpenList });
+    openFilters();
+    fireEvent.click(chip());
+    await switchSequence('night');
+    await act(async () => { fireEvent.click(screen.getByTestId('map-list-button')); });
+
+    expect(onOpenList.mock.calls.at(-1)[0].spotKeys.size).toBe(3);
   });
 
   it("gives the card's Highlights the date on screen, sun or night", async () => {
