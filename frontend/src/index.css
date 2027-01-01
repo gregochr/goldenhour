@@ -2692,7 +2692,7 @@ button.wf-wlane:focus-visible {
    glows, its notch in the accent (`.wf-hc-bestweek > .wf-hc-lg`). The ring is the card's own border plus an inset
    1px, so the card's box does not move. The selectors out-rank every hover arm above, so the ring survives a pointer. */
 .wf-hc.wf-hc.wf-hc-bestweek,
-div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
+div.wf-hc.wf-hc.wf-hc-bestweek:hover {
   border-color: var(--color-ring-best);
   box-shadow: inset 0 0 0 1px var(--color-ring-best), 0 0 22px var(--color-ring-best-glow);
 }
@@ -3180,12 +3180,11 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   line-height: 16px;
   white-space: nowrap;
 }
-.wf-hc-lg[data-pick="best"] { color: var(--color-verdict-5); }
-.wf-hc-lg[data-pick="also"] { color: var(--color-verdict-5); font-weight: 600; }
-.wf-hc-lg[data-early] { color: var(--color-ink-2); font-weight: 600; }
+.wf-hc-lg[data-pick] { color: var(--color-verdict-5); }
+.wf-hc-lg[data-early], .wf-hc-lg[data-pick="also"] { font-weight: 600; }
 /* The week's best window: its notch says "Best this week", quiet (11/700 ink-2) unless the card wears the ring (Worth it),
    where it takes the ring's own colour (14:1 on the card). */
-.wf-hc-lg[data-best-week] { color: var(--color-ink-2); }
+.wf-hc-lg[data-early], .wf-hc-lg[data-best-week] { color: var(--color-ink-2); }
 .wf-hc-bestweek > .wf-hc-lg { color: var(--color-accent); }
 .wf-hstrip-foot:empty { display: none; }
 .wf-hstrip-foot {

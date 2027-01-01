@@ -57,7 +57,7 @@ describe('the week\'s best ring', () => {
   it('survives a pointer: both rings out-rank the control card\'s hover', () => {
     // Amber names its hover arm; grey is three classes, above `div.wf-hc:where([data-control]):hover` (0,2,1).
     const rules = ringRules().join('\n');
-    expect(rules).toContain('div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover');
+    expect(rules).toContain('div.wf-hc.wf-hc.wf-hc-bestweek:hover');
     expect(rules).toContain('.wf-hc.wf-hc.wf-hc-bestquiet {');
   });
 });
