@@ -33,7 +33,7 @@ describe('how-its-built.html#how-far-ahead', () => {
     const words = ['sunrise', 'sunset'].map((e) => check.events[e].main.screen.pooled.Promising);
     const shown = words.reduce((n, w) => n + w.shown, 0);
     const held = words.reduce((n, w) => n + Math.round(w.shown * w.observed_a), 0);
-    expect(text()).toContain(`Of the ${shown} that said "promising", just ${held} did.`);
+    expect(text()).toContain(`Of the ${shown} that originally said "promising", just ${held} held.`);
   });
 
   it('describes the days four to six hint as a potential new feature', () => {

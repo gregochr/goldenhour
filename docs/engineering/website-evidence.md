@@ -13,7 +13,7 @@ replace the entry rather than adding a second one.
   month (same viewpoint and event) differs by 42.0.
 - The step from day 3 to day 4 is +4.4 (95% +1.8 to +6.7). The steps within days 0 to 3 all straddle zero.
 - "What I hadn't expected was that even a single word would be wrong most of the time. By the final forecast on the day,
-  only 309 of 762 hints still held. Of the 308 that said 'promising', just 89 did." The early-look check's screen-level
+  only 309 of 762 hints still held. Of the 308 that originally said 'promising', just 89 held." The early-look check's screen-level
   answers for days 4 to 6, sunrise and sunset added. "Held" means the same word came out on outcome A, the page's "final
   forecast on the day". "The standard I'd set beforehand" is the pass mark in `early-look-check-plan.md` section 5.
 

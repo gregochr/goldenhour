@@ -41,8 +41,8 @@ First and last paragraphs stay as they are.
 > and sunset four to six days ahead, rather than a detailed forecast. It would say promising, unclear or grim.
 >
 > What I hadn't expected was that even a single word would be wrong most of the time. By the final forecast on the day, only
-> 309 of 762 hints still held. Of the 308 that said "promising", just 89 did. That fell short of the standard I'd set
-> beforehand, so I left the hint out.
+> 309 of 762 hints still held. Of the 308 that originally said "promising", just 89 held. That fell short of the
+> standard I'd set beforehand, so I left the hint out.
 >
 > Then I compared nearly nine months of low-cloud forecasts at sunrise and sunset with the recorded weather, pieced
 > together afterwards from observations and a weather model. The average gap was similar from today to three days ahead. At four days ahead it was wider, and at six days ahead
