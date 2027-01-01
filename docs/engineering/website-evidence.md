@@ -24,6 +24,7 @@ replace the entry rather than adding a second one.
   | Grim | 140 | 67 | 74 |
   | Overall | 762 | 309 | 310 |
 
+- The page says "poor" for the check's "Grim".
 - The hint held no more often against ERA5 (310 of 762).
 - These counts are forecast answers, not events: one sunrise or sunset counts at up to three leads. The 308 and 89
   "Promising" answers cover 254 and 73 distinct sunrises or sunsets.

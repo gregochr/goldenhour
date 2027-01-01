@@ -40,6 +40,7 @@ describe('how-its-built.html#how-far-ahead', () => {
     expect(text()).toContain(
       'I tested a potential new feature that kept things simple: one word for each sunrise and sunset four to six days ahead',
     );
+    expect(text()).toContain('It would say promising, unclear or poor.');
   });
 
   it('quotes the different-day comparison as the rounded reference', () => {
