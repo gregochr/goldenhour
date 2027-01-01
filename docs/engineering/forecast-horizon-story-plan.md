@@ -36,9 +36,9 @@ First and last paragraphs stay as they are.
 > is likely to be as the sun meets the horizon. A small shift in that cloud can be the difference between a sky full of
 > colour and a grey one.
 >
-> I wanted to know whether PhotoCast could offer something useful further ahead. I'd expected longer-range forecasts to be
-> less accurate, so I tested a potential new feature that kept things simple: one word for each sunrise and sunset four to
-> six days ahead, rather than a detailed forecast. It would say promising, unclear or grim.
+> I wanted to know whether PhotoCast could offer something useful by looking further ahead. I'd expected longer-range
+> forecasts to be less accurate, so I tested a potential new feature that kept things simple: one word for each sunrise
+> and sunset four to six days ahead, rather than a detailed forecast. It would say promising, unclear or grim.
 >
 > What I hadn't expected was that even a single word would be wrong most of the time. By the final forecast on the day, only
 > 309 of 762 hints still held. Of the 308 that said "promising", just 89 did. That fell short of the standard I'd set
