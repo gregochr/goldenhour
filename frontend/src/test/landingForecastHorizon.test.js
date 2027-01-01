@@ -22,21 +22,38 @@ describe('how-its-built.html#how-far-ahead', () => {
     expect(built.getElementById('when-wrong').nextElementSibling).toBe(block);
   });
 
+  it('quotes the overall count, and says "most of the time" only while under half of the hints held', () => {
+    const { shown, held_final_forecast: held } = byDay.hint.overall;
+    expect(text()).toContain('even a single word would be wrong most of the time.');
+    expect(text()).toContain(`By the final forecast on the day, only ${held} of ${shown} hints still held.`);
+    expect(held).toBeLessThan(shown / 2);
+  });
+
   it('quotes the Promising counts recorded by the early-look check', () => {
     const words = ['sunrise', 'sunset'].map((e) => check.events[e].main.screen.pooled.Promising);
     const shown = words.reduce((n, w) => n + w.shown, 0);
     const held = words.reduce((n, w) => n + Math.round(w.shown * w.observed_a), 0);
-    expect(text()).toContain(`The hint said "promising" in ${shown} forecasts.`);
-    expect(text()).toContain(`By the final forecast on the day, only ${held} of them still counted as promising.`);
+    expect(text()).toContain(`Of the ${shown} that originally said "promising", just ${held} held.`);
   });
 
-  it('quotes the different-day comparison as the rounded reference', () => {
-    expect(text()).toContain(`gave an average gap of ${byDay.reference_vs_era5.rounded} percentage points.`);
+  it('describes the days four to six hint as a potential new feature', () => {
+    expect(text()).toContain(
+      'I tested a potential new feature that kept things simple: one word for each sunrise and sunset four to six days ahead',
+    );
+    expect(text()).toContain('It would say promising, unclear or poor.');
+    expect(text()).toContain(
+      "That fell short of the standard I'd set beforehand, so I decided not to build the feature.",
+    );
   });
 
-  it('claims earlier forecasts differed more only while the same-day gap rises at every step', () => {
+  it('leaves the gap on the day and the different-day figure to the graph and its caption', () => {
+    expect(text()).not.toContain('sizeable gap');
+  });
+
+  it('has a FAQ that says a forecast can still change only while the same-day gap rises at every step', () => {
     const gaps = byDay.leads.map((lead) => lead.vs_same_day.value);
-    expect(text()).toContain('earlier low-cloud forecasts differed more the further ahead they were.');
+    const answer = [...page('faq.html').querySelectorAll('.qa')].find((qa) => qa.querySelector('a[href$="#how-far-ahead"]'));
+    expect(answer.textContent).toContain('A forecast can still change as the day gets closer');
     expect(gaps).toHaveLength(7);
     expect(gaps.slice(1).filter((gap, i) => !(gap > gaps[i]))).toEqual([]);
   });
@@ -62,9 +79,19 @@ describe('how-its-built.html#how-far-ahead', () => {
     expect(gaps[6]).toBeGreaterThan(gaps[4]);
   });
 
+  it('says the comparison checks only the low-cloud forecast, not the ratings', () => {
+    expect(text()).toContain(
+      "This checks only the low-cloud forecast, not PhotoCast's ratings. Low cloud is just one of the many pieces of "
+        + 'weather data PhotoCast uses to produce a rating.',
+    );
+  });
+
   it('states the number of forecasts and viewpoints behind the comparison', () => {
     expect(block.querySelector('p.ev-note').textContent).toContain(
       `Based on ${byDay.run_count} archived forecasts, taken every second day, for ${byDay.viewpoints.length} viewpoints`,
+    );
+    expect(block.querySelector('p.ev-note').textContent).toContain(
+      'The recorded weather is partly an estimate too, so not all of the gap is necessarily a mistake in the forecast.',
     );
   });
 });
@@ -164,10 +191,11 @@ describe.each(DRAWINGS)('the %s drawing', (size, { zero, scale }) => {
   });
 });
 
-it('captions the graph with a worked gap, the dotted path and the photographer', () => {
+it('captions the graph with a worked gap, the dashed line, the dotted path and the photographer', () => {
   expect(block.querySelector('figure.ev-chart figcaption').textContent).toBe(
-    'A gap of 25 could mean 60% low cloud was forecast, but the recorded weather shows 35%. Lower is better. The dotted '
-      + 'path is further ahead than PhotoCast rates. The photographer is only there for illustration.',
+    'A gap of 25 could mean 60% low cloud was forecast, but the recorded weather shows 35%. Lower is better. The dashed '
+      + 'line is the gap when I used the forecast for a different day in the same month. The dotted path is further ahead '
+      + 'than PhotoCast rates. The photographer is only there for illustration.',
   );
 });
 
