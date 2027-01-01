@@ -79,6 +79,13 @@ describe('how-its-built.html#how-far-ahead', () => {
     expect(gaps[6]).toBeGreaterThan(gaps[4]);
   });
 
+  it('says the comparison checks only the low-cloud forecast, not the ratings', () => {
+    expect(text()).toContain(
+      "This checks only the low-cloud forecast, not PhotoCast's ratings. Low cloud is just one of the many pieces of "
+        + 'weather data PhotoCast uses to produce a rating.',
+    );
+  });
+
   it('states the number of forecasts and viewpoints behind the comparison', () => {
     expect(block.querySelector('p.ev-note').textContent).toContain(
       `Based on ${byDay.run_count} archived forecasts, taken every second day, for ${byDay.viewpoints.length} viewpoints`,

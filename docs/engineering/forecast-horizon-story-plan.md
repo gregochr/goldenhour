@@ -45,8 +45,9 @@ First and last paragraphs stay as they are.
 > standard I'd set beforehand, so I decided not to build the feature.
 >
 > Then I compared nearly nine months of low-cloud forecasts at sunrise and sunset with the recorded weather, pieced
-> together afterwards from observations and a weather model. The average gap was similar from today to three days ahead. At four days ahead it was wider, and at six days ahead
-> wider still. This checks the low-cloud forecast PhotoCast starts from, not its ratings.
+> together afterwards from observations and a weather model. The average gap was similar from today to three days
+> ahead. At four days ahead it was wider, and at six days ahead wider still. This checks only the low-cloud forecast,
+> not PhotoCast's ratings. Low cloud is just one of the many pieces of weather data PhotoCast uses to produce a rating.
 
 [graph]
 
