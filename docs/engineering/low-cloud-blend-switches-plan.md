@@ -1,6 +1,6 @@
 # Low-cloud blend switches on Model Config
 
-**Status:** built 2027-01-01 (not yet released). Asked for by the owner the same day, revised after one read-only review. Replaces the two configuration keys of `low-cloud-blend-rescue-plan.md` §3 and `low-cloud-blend-all-days-plan.md` §3, none of which has been in a release (latest: v2.47.8).
+**Status:** built 2027-01-01 (not yet released). Asked for by the owner the same day, revised after one read-only review. Replaces the two configuration keys of `low-cloud-blend-rescue-plan.md` §3 and `low-cloud-blend-all-days-plan.md` §3, which were in v2.48.0 only, off by default.
 
 ## 1. What the owner gets
 
@@ -45,7 +45,7 @@ The hook lives in `ModelSelectionView`, so changing tab keeps its state. While a
 
 ## 5. Docs and tests
 
-- `application-example.yml`, `reference/configuration.md`, `pipeline.md`, `database-migrations.md`, `api-endpoints.md`, `platform.md`, `screen-spec.md` C5, both blend plans, `scripts/far-cloud-p1/README.md` (where the switch-on time comes from), and the four unreleased `20270101-low-cloud-blend-*.md` changelog entries, which name keys that will never ship.
+- `application-example.yml`, `reference/configuration.md`, `pipeline.md`, `database-migrations.md`, `api-endpoints.md`, `platform.md`, `screen-spec.md` C5, both blend plans, `scripts/far-cloud-p1/README.md` (where the switch-on time comes from), and the changelog: v2.48.0 was cut first, so its entries name keys that will never ship.
 - **Never edit V258 to V261**, comments included: it changes their checksums.
 - A Testcontainers test for the migration; a test that a change takes effect without a restart; a context test that the app starts.
 
