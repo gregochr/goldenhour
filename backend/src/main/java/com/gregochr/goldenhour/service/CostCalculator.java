@@ -38,10 +38,11 @@ public class CostCalculator {
         if (usage == null || model == null) {
             return 0;
         }
-        long cost = microDollarsForTokens(usage.inputTokens(), getInputRate(model))
-                + microDollarsForTokens(usage.outputTokens(), getOutputRate(model))
-                + cacheWriteMicroDollars(model, usage)
-                + microDollarsForTokens(usage.cacheReadInputTokens(), getCacheReadRate(model));
+        ModelRates rates = ratesFor(model);
+        long cost = microDollarsForTokens(usage.inputTokens(), rates.inputUsdPerMtok())
+                + microDollarsForTokens(usage.outputTokens(), rates.outputUsdPerMtok())
+                + cacheWriteMicroDollars(rates, usage)
+                + microDollarsForTokens(usage.cacheReadInputTokens(), rates.cacheReadUsdPerMtok());
         return isBatch ? cost / 2 : cost;
     }
 
@@ -71,14 +72,41 @@ public class CostCalculator {
     }
 
     /**
-     * Reads the rates a model is priced at, from the same getters the cost calculation uses.
+     * Reads the rates a model is priced at: the one place a pricing tier is turned into rates, used
+     * by the cost calculation itself.
      *
      * @param model the Anthropic model
      * @return its five per-million-token rates (all zero for a free model)
      */
     public ModelRates ratesFor(EvaluationModel model) {
-        return new ModelRates(getInputRate(model), getOutputRate(model), getCacheWriteRate(model),
-                getCacheWrite1hRate(model), getCacheReadRate(model));
+        return switch (model.pricingTier()) {
+            case HAIKU -> new ModelRates(costProperties.getHaikuInputUsdPerMtok(),
+                    costProperties.getHaikuOutputUsdPerMtok(),
+                    costProperties.getHaikuCacheWriteUsdPerMtok(),
+                    costProperties.getHaikuCacheWrite1hUsdPerMtok(),
+                    costProperties.getHaikuCacheReadUsdPerMtok());
+            case SONNET -> new ModelRates(costProperties.getSonnetInputUsdPerMtok(),
+                    costProperties.getSonnetOutputUsdPerMtok(),
+                    costProperties.getSonnetCacheWriteUsdPerMtok(),
+                    costProperties.getSonnetCacheWrite1hUsdPerMtok(),
+                    costProperties.getSonnetCacheReadUsdPerMtok());
+            case SONNET_55 -> new ModelRates(costProperties.getSonnet55InputUsdPerMtok(),
+                    costProperties.getSonnet55OutputUsdPerMtok(),
+                    costProperties.getSonnet55CacheWriteUsdPerMtok(),
+                    costProperties.getSonnet55CacheWrite1hUsdPerMtok(),
+                    costProperties.getSonnet55CacheReadUsdPerMtok());
+            case HAIKU_55 -> new ModelRates(costProperties.getHaiku55InputUsdPerMtok(),
+                    costProperties.getHaiku55OutputUsdPerMtok(),
+                    costProperties.getHaiku55CacheWriteUsdPerMtok(),
+                    costProperties.getHaiku55CacheWrite1hUsdPerMtok(),
+                    costProperties.getHaiku55CacheReadUsdPerMtok());
+            case OPUS -> new ModelRates(costProperties.getOpusInputUsdPerMtok(),
+                    costProperties.getOpusOutputUsdPerMtok(),
+                    costProperties.getOpusCacheWriteUsdPerMtok(),
+                    costProperties.getOpusCacheWrite1hUsdPerMtok(),
+                    costProperties.getOpusCacheReadUsdPerMtok());
+            case FREE -> new ModelRates(0.0, 0.0, 0.0, 0.0, 0.0);
+        };
     }
 
     /**
@@ -121,69 +149,14 @@ public class CostCalculator {
      * remainder at the 5-minute rate (1.25x input). The 1-hour portion is clamped into the total
      * so a malformed breakdown can never price more tokens than were written.
      */
-    private long cacheWriteMicroDollars(EvaluationModel model, TokenUsage usage) {
+    private long cacheWriteMicroDollars(ModelRates rates, TokenUsage usage) {
         long total = Math.max(0, usage.cacheCreationInputTokens());
         long oneHour = Math.max(0, Math.min(usage.cacheCreationOneHourTokens(), total));
-        return microDollarsForTokens(oneHour, getCacheWrite1hRate(model))
-                + microDollarsForTokens(total - oneHour, getCacheWriteRate(model));
+        return microDollarsForTokens(oneHour, rates.cacheWrite1hUsdPerMtok())
+                + microDollarsForTokens(total - oneHour, rates.cacheWriteUsdPerMtok());
     }
 
     private long microDollarsForTokens(long tokens, double usdPerMTok) {
         return Math.round((double) tokens * usdPerMTok);
-    }
-
-    private double getInputRate(EvaluationModel model) {
-        return switch (model.pricingTier()) {
-            case HAIKU -> costProperties.getHaikuInputUsdPerMtok();
-            case SONNET -> costProperties.getSonnetInputUsdPerMtok();
-            case SONNET_55 -> costProperties.getSonnet55InputUsdPerMtok();
-            case HAIKU_55 -> costProperties.getHaiku55InputUsdPerMtok();
-            case OPUS -> costProperties.getOpusInputUsdPerMtok();
-            case FREE -> 0.0;
-        };
-    }
-
-    private double getOutputRate(EvaluationModel model) {
-        return switch (model.pricingTier()) {
-            case HAIKU -> costProperties.getHaikuOutputUsdPerMtok();
-            case SONNET -> costProperties.getSonnetOutputUsdPerMtok();
-            case SONNET_55 -> costProperties.getSonnet55OutputUsdPerMtok();
-            case HAIKU_55 -> costProperties.getHaiku55OutputUsdPerMtok();
-            case OPUS -> costProperties.getOpusOutputUsdPerMtok();
-            case FREE -> 0.0;
-        };
-    }
-
-    private double getCacheWriteRate(EvaluationModel model) {
-        return switch (model.pricingTier()) {
-            case HAIKU -> costProperties.getHaikuCacheWriteUsdPerMtok();
-            case SONNET -> costProperties.getSonnetCacheWriteUsdPerMtok();
-            case SONNET_55 -> costProperties.getSonnet55CacheWriteUsdPerMtok();
-            case HAIKU_55 -> costProperties.getHaiku55CacheWriteUsdPerMtok();
-            case OPUS -> costProperties.getOpusCacheWriteUsdPerMtok();
-            case FREE -> 0.0;
-        };
-    }
-
-    private double getCacheWrite1hRate(EvaluationModel model) {
-        return switch (model.pricingTier()) {
-            case HAIKU -> costProperties.getHaikuCacheWrite1hUsdPerMtok();
-            case SONNET -> costProperties.getSonnetCacheWrite1hUsdPerMtok();
-            case SONNET_55 -> costProperties.getSonnet55CacheWrite1hUsdPerMtok();
-            case HAIKU_55 -> costProperties.getHaiku55CacheWrite1hUsdPerMtok();
-            case OPUS -> costProperties.getOpusCacheWrite1hUsdPerMtok();
-            case FREE -> 0.0;
-        };
-    }
-
-    private double getCacheReadRate(EvaluationModel model) {
-        return switch (model.pricingTier()) {
-            case HAIKU -> costProperties.getHaikuCacheReadUsdPerMtok();
-            case SONNET -> costProperties.getSonnetCacheReadUsdPerMtok();
-            case SONNET_55 -> costProperties.getSonnet55CacheReadUsdPerMtok();
-            case HAIKU_55 -> costProperties.getHaiku55CacheReadUsdPerMtok();
-            case OPUS -> costProperties.getOpusCacheReadUsdPerMtok();
-            case FREE -> 0.0;
-        };
     }
 }

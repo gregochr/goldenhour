@@ -65,7 +65,7 @@ class RunCostProfileServiceTest {
         costCalculator = new CostCalculator(costProperties);
         clock = new MutableClock(NOW);
         service = new RunCostProfileService(apiCallLogRepository, jobRunRepository, costCalculator,
-                costProperties, clock);
+                clock);
     }
 
     @AfterEach
@@ -340,7 +340,7 @@ class RunCostProfileServiceTest {
         }
         ApiCallLogRepository repo = org.mockito.Mockito.mock(ApiCallLogRepository.class);
         when(repo.findCostRowsSince(WINDOW_START)).thenReturn(list);
-        return new RunCostProfileService(repo, jobRunRepository, costCalculator, costProperties,
+        return new RunCostProfileService(repo, jobRunRepository, costCalculator,
                 new MutableClock(NOW)).costProfiles().get("BATCH_NEAR_TERM");
     }
 
