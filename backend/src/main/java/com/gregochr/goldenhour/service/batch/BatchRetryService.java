@@ -14,6 +14,7 @@ import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.ForecastService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
+import com.gregochr.goldenhour.service.PrefetchedInputs;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import com.gregochr.goldenhour.service.evaluation.CustomIdFactory;
 import com.gregochr.goldenhour.service.evaluation.EvaluationHandle;
@@ -67,6 +68,10 @@ import java.util.Objects;
  * once (no retry loops), bounding the per-cycle cost to
  * {@code <= cap requests x 1 retry}.
  *
+ * <p><b>A retry never undoes a rescue.</b> A sky slot whose first request used the low-cloud blend is
+ * reconstructed from the four-model prefetch ({@link RescueRetryPrefetch}); when the blend cannot be
+ * read for it now, it is left failed, with no stand-down row and no disposition.
+ *
  * <p><b>The retry-triage disposition write is not best-effort.</b> A retried sky slot that triages
  * away records a {@code SKIPPED_TRIAGED} disposition so the location auto-disable sees the place
  * was answered; if that insert fails it escapes {@link #submitRetry} as a
@@ -86,6 +91,7 @@ public class BatchRetryService {
     private final ModelSelectionService modelSelectionService;
     private final EvaluationService evaluationService;
     private final ForecastDispositionService dispositionService;
+    private final RescueRetryPrefetch rescuePrefetch;
 
     /**
      * Per-cycle retry cap — both the budget ceiling and the systematic-failure
@@ -106,6 +112,7 @@ public class BatchRetryService {
      * @param evaluationService       submits the reconstructed requests as one retry batch
      * @param dispositionService      records a {@code SKIPPED_TRIAGED} disposition for a retried
      *                                slot whose fresh weather stands it down
+     * @param rescuePrefetch          prefetches for the slots the low-cloud blend rescued
      * @param failureCap              per-cycle retry cap
      * @param clock                   supplies "today" for the retried request's model-tier
      *                                horizon, resolved in {@code Europe/London} by {@link ForecastHorizon}
@@ -117,6 +124,7 @@ public class BatchRetryService {
             ModelSelectionService modelSelectionService,
             EvaluationService evaluationService,
             ForecastDispositionService dispositionService,
+            RescueRetryPrefetch rescuePrefetch,
             @Value("${photocast.batch.retry-failure-cap:5}") int failureCap,
             java.time.Clock clock) {
         this.forecastBatchRepository = forecastBatchRepository;
@@ -126,6 +134,7 @@ public class BatchRetryService {
         this.modelSelectionService = modelSelectionService;
         this.evaluationService = evaluationService;
         this.dispositionService = dispositionService;
+        this.rescuePrefetch = rescuePrefetch;
         this.failureCap = failureCap;
         this.clock = clock;
     }
@@ -251,9 +260,11 @@ public class BatchRetryService {
                 .map(ForecastBatchEntity::getJobRunId)
                 .filter(Objects::nonNull)
                 .findFirst().orElse(null);
+        RescueRetryPrefetch.Prepared prepared =
+                rescuePrefetch.prepare(selection.failures(), dispositionJobRunId);
         List<EvaluationTask.Forecast> tasks = new ArrayList<>();
         for (RetrySelection.RetryFailure failure : selection.failures()) {
-            EvaluationTask.Forecast task = reconstruct(failure, dispositionJobRunId);
+            EvaluationTask.Forecast task = reconstruct(failure, dispositionJobRunId, prepared);
             if (task != null) {
                 tasks.add(task);
             }
@@ -297,7 +308,7 @@ public class BatchRetryService {
      * case already did before this change.
      */
     private EvaluationTask.Forecast reconstruct(RetrySelection.RetryFailure failure,
-            Long dispositionJobRunId) {
+            Long dispositionJobRunId, RescueRetryPrefetch.Prepared prepared) {
         try {
             LocationEntity location = locationRepository.findById(failure.locationId()).orElse(null);
             if (location == null) {
@@ -306,9 +317,13 @@ public class BatchRetryService {
                 return null;
             }
             EvaluationModel model = modelFor(failure.date());
-            ForecastPreEvalResult pre = forecastService.fetchWeatherAndTriage(
-                    location, failure.date(), failure.targetType(), location.getTideType(),
-                    model, null);
+            ForecastPreEvalResult pre = prepared.rescued().contains(failure.customId())
+                    ? rescuedPreEval(location, failure, model, prepared.inputs())
+                    : forecastService.fetchWeatherAndTriage(location, failure.date(),
+                            failure.targetType(), location.getTideType(), model, null);
+            if (pre == null) {
+                return null;
+            }
             boolean woodland =
                     failure.promptKind() == EvaluationTask.Forecast.PromptKind.WOODLAND;
             if (pre.atmosphericData() == null || (pre.triaged() && !woodland)) {
@@ -341,6 +356,22 @@ public class BatchRetryService {
                     failure.customId(), e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * Reconstructs a rescued slot from the prefetch, or {@code null} to leave it failed because the
+     * blend could not answer for it.
+     */
+    private ForecastPreEvalResult rescuedPreEval(LocationEntity location,
+            RetrySelection.RetryFailure failure, EvaluationModel model, PrefetchedInputs inputs) {
+        ForecastPreEvalResult pre = inputs == null ? null : forecastService.fetchWeatherAndTriageRescued(
+                location, failure.date(), failure.targetType(), location.getTideType(), model, inputs)
+                .orElse(null);
+        if (pre == null) {
+            LOG.warn("RETRY_FAILED: {} used the low-cloud blend and there is none for it now "
+                    + "— stays failed, not stood down", failure.customId());
+        }
+        return pre;
     }
 
     /**

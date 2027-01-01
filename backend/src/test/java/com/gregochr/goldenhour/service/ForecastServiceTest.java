@@ -125,8 +125,8 @@ class ForecastServiceTest {
     private AppBuild appBuild = new AppBuild(BUILD);
 
     @org.mockito.Spy
-    private LowCloudBlendRecorder lowCloudBlendRecorder =
-            new LowCloudBlendRecorder(new LowCloudBlendProperties(), new WeatherTriageEvaluator());
+    private LowCloudBlendStep lowCloudBlendStep =
+            new LowCloudBlendStep(new LowCloudBlendProperties(), new WeatherTriageEvaluator());
 
     @InjectMocks
     private ForecastService forecastService;
@@ -520,7 +520,7 @@ class ForecastServiceTest {
                         realRepo, clock, false);
         ForecastService serviceWithFlagOff = new ForecastService(
                 solarService, openMeteoService, augmentor, repository, eventPublisher,
-                weatherTriageEvaluator, flagOffWriter, clock, new AppBuild(BUILD), lowCloudBlendRecorder);
+                weatherTriageEvaluator, flagOffWriter, clock, new AppBuild(BUILD), lowCloudBlendStep);
 
         when(solarService.sunsetUtc(DURHAM_LAT, DURHAM_LON, date)).thenReturn(sunset);
         when(solarService.sunsetAzimuthDeg(DURHAM_LAT, DURHAM_LON, date)).thenReturn(310);
@@ -1226,7 +1226,7 @@ class ForecastServiceTest {
 
             ForecastService service = new ForecastService(
                     solarService, openMeteoService, augmentor, repository, eventPublisher,
-                    weatherTriageEvaluator, slotAtmosphereWriter, at, new AppBuild(BUILD), lowCloudBlendRecorder);
+                    weatherTriageEvaluator, slotAtmosphereWriter, at, new AppBuild(BUILD), lowCloudBlendStep);
 
             service.fetchWeatherAndTriage(DURHAM_LOCATION, date, TargetType.SUNSET,
                     Set.of(), EvaluationModel.SONNET, null);
@@ -1254,7 +1254,7 @@ class ForecastServiceTest {
 
             ForecastService service = new ForecastService(
                     solarService, openMeteoService, augmentor, repository, eventPublisher,
-                    weatherTriageEvaluator, slotAtmosphereWriter, at, new AppBuild(BUILD), lowCloudBlendRecorder);
+                    weatherTriageEvaluator, slotAtmosphereWriter, at, new AppBuild(BUILD), lowCloudBlendStep);
 
             return service.fetchWeatherAndTriage(DURHAM_LOCATION, date, TargetType.SUNSET,
                     Set.of(), EvaluationModel.SONNET, null);

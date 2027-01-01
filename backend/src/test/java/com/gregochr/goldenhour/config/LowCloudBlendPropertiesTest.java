@@ -43,6 +43,17 @@ class LowCloudBlendPropertiesTest {
         assertThat(bind(value).isRecording()).isTrue();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"rescue", "RESCUE", " Rescue "})
+    @DisplayName("rescue records and rescues; record only records")
+    void rescue(String value) {
+        assertThat(bind(value).getMode()).isEqualTo(LowCloudBlendProperties.Mode.RESCUE);
+        assertThat(bind(value).isRecording()).isTrue();
+        assertThat(bind(value).isRescuing()).isTrue();
+        assertThat(bind("record").isRescuing()).isFalse();
+        assertThat(bind("off").isRescuing()).isFalse();
+    }
+
     @Test
     @DisplayName("off, and the boolean YAML makes of an unquoted off, are both off")
     void offAndYamlFalse() {
@@ -51,13 +62,14 @@ class LowCloudBlendPropertiesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"rescue", "on", "true", ""})
-    @DisplayName("any other value fails the binding, and so startup, including rescue for now")
+    @ValueSource(strings = {"rescued", "on", "true", ""})
+    @DisplayName("any other value fails the binding, and so startup")
     void unknownFailsStartup(String value) {
         assertThatThrownBy(() -> bind(value))
                 .isInstanceOf(BindException.class)
                 .hasRootCauseInstanceOf(IllegalArgumentException.class)
-                .hasRootCauseMessage("photocast.low-cloud-blend.mode must be off or record, not '" + value + "'");
+                .hasRootCauseMessage(
+                        "photocast.low-cloud-blend.mode must be off, record or rescue, not '" + value + "'");
     }
 
     @Test
@@ -65,6 +77,6 @@ class LowCloudBlendPropertiesTest {
     void nullValue() {
         assertThatThrownBy(() -> new LowCloudBlendProperties().setMode(null))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("photocast.low-cloud-blend.mode must be off or record, not 'null'");
+                .hasMessage("photocast.low-cloud-blend.mode must be off, record or rescue, not 'null'");
     }
 }

@@ -58,8 +58,8 @@ final class ForecastHistoryBuilder {
         static final Served NOTHING = new Served(State.NOT_RATED, null, null, null);
     }
 
-    /** A point with the low cloud toward the sun of the row behind it. */
-    private record Entry(Point point, Integer solarLow) {
+    /** A point with the low cloud toward the sun of the row behind it, and whether that was the blend's. */
+    private record Entry(Point point, Integer solarLow, boolean usedBlend) {
 
         boolean rated() {
             return point.state() == State.RATED;
@@ -134,7 +134,7 @@ final class ForecastHistoryBuilder {
             }
         }
         for (StabilitySkip skip : skips) {
-            entries.add(new Entry(new Point(skip.at(), State.NOT_RATED, null, tooChangeable(skip)), null));
+            entries.add(new Entry(new Point(skip.at(), State.NOT_RATED, null, tooChangeable(skip)), null, false));
         }
         Instant start = event.minus(WINDOW);
         entries.removeIf(e -> e.point().at().isBefore(start) || e.point().at().isAfter(event));
@@ -166,11 +166,16 @@ final class ForecastHistoryBuilder {
 
     private static Entry entryOf(ForecastEvaluationEntity row) {
         State state = row.getRating() != null ? State.RATED : State.STOOD_DOWN;
-        return new Entry(new Point(row.getScoredAt(), state, row.getRating(), false), solarLow(row));
+        return new Entry(new Point(row.getScoredAt(), state, row.getRating(), false), solarLow(row),
+                usedBlend(row));
     }
 
     private static Integer solarLow(ForecastEvaluationEntity row) {
         return row == null ? null : DirectionalCloudDetails.orEmpty(row.getDirectionalCloud()).getSolarLow();
+    }
+
+    private static boolean usedBlend(ForecastEvaluationEntity row) {
+        return row != null && row.usedLowCloudBlend();
     }
 
     /**
@@ -193,7 +198,7 @@ final class ForecastHistoryBuilder {
             return false;
         }
         entries.add(new Entry(new Point(served.at(), served.state(), served.stars(), false),
-                solarLow(served.row())));
+                solarLow(served.row()), usedBlend(served.row())));
         return true;
     }
 
@@ -236,7 +241,8 @@ final class ForecastHistoryBuilder {
     }
 
     private static String reason(Entry from, Entry to) {
-        if (from.solarLow() == null || to.solarLow() == null) {
+        // A blended figure and one of today's are not comparable, so a move between them has no cloud reason.
+        if (from.solarLow() == null || to.solarLow() == null || from.usedBlend() != to.usedBlend()) {
             return null;
         }
         int cloudChange = to.solarLow() - from.solarLow();

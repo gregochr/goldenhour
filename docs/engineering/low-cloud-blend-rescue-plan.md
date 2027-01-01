@@ -1,6 +1,6 @@
 # Letting sunrises and sunsets back in with the low-cloud blend
 
-**Status:** plan, 2026-12-31, revised after one adversarial review (§8). B0 passed 1 January 2027 (§5). B1 in build. Follows `low-cloud-blend-at-our-places-plan.md` (Parts A and B, passed) and `low-cloud-blend-fresh-days-plan.md` (January's marks).
+**Status:** plan, 2026-12-31, revised after one adversarial review (§8). B0 passed 1 January 2027 (§5). B1 built (PR #2879, merge pending); B2 (`rescue`) built on top of it, not merged. Follows `low-cloud-blend-at-our-places-plan.md` (Parts A and B, passed) and `low-cloud-blend-fresh-days-plan.md` (January's marks).
 
 **Two and three days ahead:** `low-cloud-blend-all-days-plan.md` adds a second setting on top of this build. It changes nothing here, except that its §4 sets a cut-off for the 27 January drift rerun at the first switch-on.
 

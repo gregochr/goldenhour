@@ -124,6 +124,24 @@ public record DirectionalCloudData(
     }
 
     /**
+     * Returns a copy with the sun-side low cloud replaced at the horizon and the far point; every
+     * other value is unchanged.
+     *
+     * @param solarLow    low cloud at the solar horizon point (113 km)
+     * @param farSolarLow low cloud at the far point (226 km)
+     * @return the copy
+     */
+    public DirectionalCloudData withSolarSideLowCloud(int solarLow, Integer farSolarLow) {
+        return new DirectionalCloudData(solarLow, solarMidCloudPercent, solarHighCloudPercent,
+                antisolarLowCloudPercent, antisolarMidCloudPercent, antisolarHighCloudPercent,
+                farSolarLow, farSolarMidCloudPercent, farSolarHighCloudPercent,
+                farSolarLowCloudPercentDarkHour, farSolarMidCloudPercentDarkHour,
+                farSolarHighCloudPercentDarkHour, farSolarCloud850hPa, farSolarCloud700hPa,
+                farSolarCloud600hPa, farSolarCloud500hPa, farSolarCloud400hPa, farSolarCloud300hPa,
+                farSolarCloud250hPa, farSolarCloud200hPa);
+    }
+
+    /**
      * Creates directional cloud data without the recorded pressure-level values, which are all
      * left {@code null}.
      *

@@ -212,6 +212,36 @@ class CloudVerificationServiceEdgeCasesTest {
     }
 
     @Test
+    @DisplayName("a rescued row is left out of today's-forecast figures and counted on its own line")
+    void report_rescuedRowsAreCountedApart() {
+        CloudVerificationPair today = pair(30, 80, 60, 40, true, 70, 240, 25, 30);
+        CloudVerificationPair rescued = blendPair(40, 95, true, 85);
+        CloudVerificationPair wouldHave = blendPair(85, 90, true, 85);
+        when(repository.findVerifiedPairs(FROM, TO)).thenReturn(List.of(today, rescued, wouldHave));
+        when(repository.countVerifiedInWindow(FROM, TO)).thenReturn(3L);
+
+        CloudVerificationReport report = service.report(FROM, TO);
+
+        assertThat(report.verifiedCount()).isEqualTo(3L);
+        assertThat(report.overall().sampleCount()).isEqualTo(2);
+        assertThat(report.vetoFired().sampleCount()).isEqualTo(2);
+        assertThat(report.byWindSunAngle()).extracting(CloudVerificationBucket::sampleCount)
+                .containsExactly(2, 0, 0);
+        assertThat(report.blendUsed().key()).isEqualTo("BLEND_USED");
+        assertThat(report.blendUsed().sampleCount()).isEqualTo(1);
+        assertThat(report.blendUsed().meanForecastGapLow()).isEqualTo(40.0);
+        assertThat(report.blendUsed().meanObservedGapLow()).isEqualTo(95.0);
+    }
+
+    /** A verified pair whose row recorded the blend, with today's figure {@code met}. */
+    private static CloudVerificationPair blendPair(int forecastGapLow, int observedGapLow, boolean rescue,
+            int met) {
+        return new CloudVerificationPair("Durham UK", DATE, TargetType.SUNSET, 0, 2, forecastGapLow,
+                observedGapLow, 60, 40, 55, 40, true, 70, 120, 240, 250, 25, null, null, 30, null, null, null,
+                rescue, met);
+    }
+
+    @Test
     @DisplayName("with no veto-fired pairs the veto and cap separations are null, not zero")
     void report_noVetoFiredPairs_separationsAreNull() {
         when(repository.findVerifiedPairs(FROM, TO)).thenReturn(List.of(

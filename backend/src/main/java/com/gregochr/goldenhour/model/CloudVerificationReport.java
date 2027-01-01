@@ -82,6 +82,8 @@ import java.util.List;
  * @param capSeparation   the same measure for {@code vetoUncapped} minus {@code vetoCapped}.
  *                        Positive means the veto only tracks reality below the 200 km cap — the
  *                        D7 signature.
+ * @param blendUsed       the rows whose forecast low cloud was the four-model blend's (rescued slots);
+ *                        they are in no other bucket, though {@code verifiedCount} includes them
  */
 public record CloudVerificationReport(
         LocalDate from,
@@ -98,7 +100,8 @@ public record CloudVerificationReport(
         List<CloudVerificationBucket> byTriageCut,
         List<CloudVerificationBucket> byPromptable,
         Double vetoSeparation,
-        Double capSeparation) {
+        Double capSeparation,
+        CloudVerificationBucket blendUsed) {
 
     /**
      * Compact constructor — defensive copies to satisfy SpotBugs EI_EXPOSE_REP.
@@ -118,6 +121,7 @@ public record CloudVerificationReport(
      * @param byPromptable    all-three-triage-rules veto, blocked and blanket metrics
      * @param vetoSeparation  fired-minus-not-fired observed cloud
      * @param capSeparation   uncapped-minus-capped observed cloud
+     * @param blendUsed       metrics for the rows that used the low-cloud blend
      */
     public CloudVerificationReport {
         byWindSunAngle = byWindSunAngle == null ? List.of() : List.copyOf(byWindSunAngle);

@@ -120,6 +120,16 @@ public record CandidateDisposition(
     }
 
     /**
+     * Today's solar-horizon low cloud for this candidate, which {@code solarLowCloud} no longer holds
+     * once a slot is rescued.
+     *
+     * @return the percent, or {@code null} when the blend was not recorded
+     */
+    public Integer metSolarLowCloud() {
+        return blend == null ? null : blend.metSolarLowCloud();
+    }
+
+    /**
      * The blended cone for this candidate.
      *
      * @return the percent, or {@code null} when the blend was not recorded or there was none

@@ -66,7 +66,7 @@ class ForecastServiceLowCloudBlendTest {
 
     /** What one run produced, and what was handed to the collaborators along the way. */
     private record Run(ForecastPreEvalResult result, ForecastEvaluationEntity row, AtmosphericData[] stages,
-            ForecastDataAugmentor augmentor, LowCloudBlendRecorder recorder, CloudPointCache cache) {
+            ForecastDataAugmentor augmentor, LowCloudBlendStep recorder, CloudPointCache cache) {
 
         /** What the last augmentation step returned. */
         AtmosphericData assembled() {
@@ -128,7 +128,7 @@ class ForecastServiceLowCloudBlendTest {
                     saved.setId(1L);
                     return saved;
                 });
-        LowCloudBlendRecorder recorder = spy(new LowCloudBlendRecorder(properties, new WeatherTriageEvaluator()));
+        LowCloudBlendStep recorder = spy(new LowCloudBlendStep(properties, new WeatherTriageEvaluator()));
         ForecastService service = new ForecastService(solar, openMeteo, augmentor, repository,
                 mock(ApplicationEventPublisher.class), new WeatherTriageEvaluator(),
                 mock(SlotAtmosphereWriter.class),
@@ -153,7 +153,7 @@ class ForecastServiceLowCloudBlendTest {
         ArgumentCaptor<LocalDateTime> now = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(record.augmentor()).augmentWithCloudApproach(same(record.stages()[1]), eq(SUN_POINT),
                 now.capture(), isNull(), same(record.cache()));
-        verify(record.recorder()).record(same(record.assembled()), same(LOCATION), eq(0), eq(SUN_POINT),
+        verify(record.recorder()).apply(same(record.assembled()), same(LOCATION), eq(0), eq(SUN_POINT),
                 same(now.getValue()), same(record.cache()));
     }
 

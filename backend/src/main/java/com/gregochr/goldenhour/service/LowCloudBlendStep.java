@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.BlendedCloud;
+import com.gregochr.goldenhour.model.CloudApproachData;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.LowCloudBlendRecord;
 import org.slf4j.Logger;
@@ -14,14 +15,15 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 /**
- * Decides, and records, what the low-cloud blend says about one slot
- * (low-cloud-blend-rescue-plan.md §2). In {@code record} mode only; it changes no reading, so triage
- * and the prompt are what they would have been. Never throws.
+ * Decides what the low-cloud blend says about one slot, records it, and in {@code rescue} mode swaps
+ * a rescued slot's sun-side low cloud for the blend's (low-cloud-blend-rescue-plan.md §2 and §3). In
+ * {@code record} mode, and for every slot not rescued, no reading changes. Never throws; a failure
+ * never leaves half a swap.
  */
 @Service
-public class LowCloudBlendRecorder {
+public class LowCloudBlendStep {
 
-    private static final Logger LOG = LoggerFactory.getLogger(LowCloudBlendRecorder.class);
+    private static final Logger LOG = LoggerFactory.getLogger(LowCloudBlendStep.class);
 
     /** The blended cone must be this or less for a rescue. */
     private static final int RESCUE_MAX_CONE = 60;
@@ -30,19 +32,20 @@ public class LowCloudBlendRecorder {
     private final WeatherTriageEvaluator triageEvaluator;
 
     /**
-     * Constructs the recorder.
+     * Constructs the step.
      *
      * @param properties      the blend mode
      * @param triageEvaluator supplies triage rule 1's answer on today's figure
      */
-    public LowCloudBlendRecorder(LowCloudBlendProperties properties, WeatherTriageEvaluator triageEvaluator) {
+    public LowCloudBlendStep(LowCloudBlendProperties properties, WeatherTriageEvaluator triageEvaluator) {
         this.properties = properties;
         this.triageEvaluator = triageEvaluator;
     }
 
     /**
-     * Attaches the blend record to the slot's data. A wood, a mode other than {@code record} and a slot
-     * with no directional reading are returned unchanged.
+     * Attaches the blend record to the slot's data and, for a rescued slot in {@code rescue} mode,
+     * replaces the sun-side low cloud with the blend's. A wood, mode {@code off} and a slot with no
+     * directional reading are returned unchanged.
      *
      * @param data       the augmented data, as triage will read it
      * @param location   the place
@@ -50,9 +53,10 @@ public class LowCloudBlendRecorder {
      * @param sunPoint   observer, solar azimuth and event time
      * @param now        the "now" the cloud approach was read with (places the upwind point)
      * @param cloudCache the cycle's cloud cache, or {@code null} when none was prefetched
-     * @return {@code data}, with the record attached when there is one to attach
+     * @return {@code data}, with the record attached when there is one to attach, and the blend's
+     *         readings for a rescued slot in {@code rescue} mode
      */
-    public AtmosphericData record(AtmosphericData data, LocationEntity location, int daysAhead,
+    public AtmosphericData apply(AtmosphericData data, LocationEntity location, int daysAhead,
             ForecastDataAugmentor.SolarPoint sunPoint, LocalDateTime now, CloudPointCache cloudCache) {
         if (!properties.isRecording()) {
             return data;
@@ -64,13 +68,39 @@ public class LowCloudBlendRecorder {
             Optional<BlendedCloud> blend = cloudCache == null ? Optional.empty()
                     : LowCloudBlendReader.read(cloudCache, query(data, sunPoint, now));
             int met = data.directionalCloud().solarLowCloudPercent();
-            return data.withLowCloudBlend(blend
-                    .map(b -> new LowCloudBlendRecord(met, b.cone(), b.far(),
-                            wouldRescue(data, daysAhead, b)))
-                    .orElseGet(() -> new LowCloudBlendRecord(met, null, null, null)));
+            if (blend.isEmpty()) {
+                return data.withLowCloudBlend(new LowCloudBlendRecord(met, null, null, null));
+            }
+            BlendedCloud cloud = blend.get();
+            boolean rescue = wouldRescue(data, daysAhead, cloud);
+            AtmosphericData recorded = data.withLowCloudBlend(
+                    new LowCloudBlendRecord(met, cloud.cone(), cloud.far(), rescue));
+            return rescue && properties.isRescuing() ? swap(recorded, cloud, location) : recorded;
         } catch (Exception e) {
             LOG.warn("Low-cloud blend not recorded for {}: {}", location.getName(), e.getMessage());
             return data;
+        }
+    }
+
+    /**
+     * Every sun-side low-cloud reading from the blend at once: the cone, the far point, the trend and
+     * the upwind point. Approach data that is null today stays null, as does a null trend or upwind
+     * sample; an upwind sample the blend lacks is dropped. A failure returns {@code recorded} whole.
+     */
+    static AtmosphericData swap(AtmosphericData recorded, BlendedCloud blend, LocationEntity location) {
+        try {
+            AtmosphericData swapped = recorded.withDirectionalCloud(
+                    recorded.directionalCloud().withSolarSideLowCloud(blend.cone(), blend.far()));
+            CloudApproachData approach = recorded.cloudApproach();
+            if (approach == null) {
+                return swapped;
+            }
+            return swapped.withCloudApproach(new CloudApproachData(
+                    approach.solarTrend() == null ? null : blend.trend(),
+                    approach.upwindSample() == null ? null : blend.upwind()));
+        } catch (Exception e) {
+            LOG.warn("Low-cloud blend not used for {}: {}", location.getName(), e.getMessage());
+            return recorded;
         }
     }
 

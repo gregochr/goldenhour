@@ -24,6 +24,7 @@ import com.gregochr.goldenhour.model.InversionV2Result;
 import com.gregochr.goldenhour.model.ForecastRequest;
 import com.gregochr.goldenhour.model.LocationTaskEvent;
 import com.gregochr.goldenhour.model.LocationTaskState;
+import com.gregochr.goldenhour.model.LowCloudBlendRecord;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.model.TriageReason;
@@ -78,7 +79,7 @@ public class ForecastService {
             slotAtmosphereWriter;
     private final Clock clock;
     private final AppBuild appBuild;
-    private final LowCloudBlendRecorder lowCloudBlendRecorder;
+    private final LowCloudBlendStep lowCloudBlendStep;
 
     /**
      * Constructs a {@code ForecastService} with all required dependencies.
@@ -97,8 +98,8 @@ public class ForecastService {
      *                                {@code Europe/London} by {@link ForecastHorizon}
      * @param appBuild                the running build, stamped on every row that gets a rating or a
      *                                triage reason (V182)
-     * @param lowCloudBlendRecorder   records what the low-cloud blend said about a slot, in
-     *                                {@code record} mode only
+     * @param lowCloudBlendStep       records what the low-cloud blend said about a slot and, in
+     *                                {@code rescue} mode, uses it for a rescued one
      */
     public ForecastService(SolarService solarService, OpenMeteoService openMeteoService,
             ForecastDataAugmentor augmentor,
@@ -106,7 +107,7 @@ public class ForecastService {
             ApplicationEventPublisher eventPublisher, WeatherTriageEvaluator weatherTriageEvaluator,
             com.gregochr.goldenhour.service.evaluation.SlotAtmosphereWriter
                     slotAtmosphereWriter,
-            Clock clock, AppBuild appBuild, LowCloudBlendRecorder lowCloudBlendRecorder) {
+            Clock clock, AppBuild appBuild, LowCloudBlendStep lowCloudBlendStep) {
         this.solarService = solarService;
         this.openMeteoService = openMeteoService;
         this.augmentor = augmentor;
@@ -116,7 +117,7 @@ public class ForecastService {
         this.slotAtmosphereWriter = slotAtmosphereWriter;
         this.clock = clock;
         this.appBuild = appBuild;
-        this.lowCloudBlendRecorder = lowCloudBlendRecorder;
+        this.lowCloudBlendStep = lowCloudBlendStep;
     }
 
     /**
@@ -196,19 +197,65 @@ public class ForecastService {
             LocalDate date, TargetType targetType, Set<TideType> tideTypes,
             EvaluationModel model, JobRunEntity jobRun, PrefetchedInputs prefetched) {
         PreEvalSlot slot = openSlot(location, date, targetType, tideTypes, model, jobRun);
+        Assembled assembled = assemble(slot, prefetched);
+        return triage(slot, assembled.azimuth(), assembled.data(), assembled.response());
+    }
+
+    /**
+     * As {@link #fetchWeatherAndTriage}, for a retried slot whose first request used the low-cloud
+     * blend (low-cloud-blend-rescue-plan.md §4). When the blend cannot be read for it now, or a rescue
+     * could not be applied, nothing is triaged and no row is saved: a rescued slot is never stood down
+     * for lack of data. The slot's readings are still recorded. When the blend is there and now says
+     * no, triage answers as usual.
+     *
+     * @param location   the location entity
+     * @param date       the target date
+     * @param targetType SUNRISE or SUNSET
+     * @param tideTypes  tide preferences for the location
+     * @param model      evaluation model to use
+     * @param prefetched the retry's prefetched inputs, with the four-model cloud cache
+     * @return the pre-evaluation result, or empty when the blend was not there to answer
+     */
+    public Optional<ForecastPreEvalResult> fetchWeatherAndTriageRescued(LocationEntity location,
+            LocalDate date, TargetType targetType, Set<TideType> tideTypes,
+            EvaluationModel model, PrefetchedInputs prefetched) {
+        PreEvalSlot slot = openSlot(location, date, targetType, tideTypes, model, null);
+        Assembled assembled = assemble(slot, prefetched);
+        if (!blendAnswered(assembled.data())) {
+            return Optional.empty();
+        }
+        return Optional.of(triage(slot, assembled.azimuth(), assembled.data(), assembled.response()));
+    }
+
+    /** Whether there is a blend for the slot, and any rescue it calls for has been applied. */
+    private static boolean blendAnswered(AtmosphericData data) {
+        LowCloudBlendRecord blend = data.lowCloudBlend();
+        if (blend == null || blend.blendSolarLowCloud() == null) {
+            return false;
+        }
+        return !Boolean.TRUE.equals(blend.rescue()) || LowCloudBlendRecord.usedBlend(blend.rescue(),
+                data.directionalCloud().solarLowCloudPercent(), blend.metSolarLowCloud());
+    }
+
+    /** Fetches and assembles the slot's data, records its readings and applies the blend step. */
+    private Assembled assemble(PreEvalSlot slot, PrefetchedInputs prefetched) {
         WeatherExtractionResult extraction = fetchWeather(slot, prefetched.weather());
-        int azimuth = targetType == TargetType.SUNRISE
-                ? solarService.sunriseAzimuthDeg(slot.lat(), slot.lon(), date)
-                : solarService.sunsetAzimuthDeg(slot.lat(), slot.lon(), date);
+        int azimuth = slot.targetType() == TargetType.SUNRISE
+                ? solarService.sunriseAzimuthDeg(slot.lat(), slot.lon(), slot.date())
+                : solarService.sunsetAzimuthDeg(slot.lat(), slot.lon(), slot.date());
         // Read once: the cloud approach and the blend's upwind point must agree on "now".
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         ForecastDataAugmentor.SolarPoint sunPoint = new ForecastDataAugmentor.SolarPoint(
                 slot.lat(), slot.lon(), azimuth, slot.eventTime());
         AtmosphericData augmented = augment(slot, sunPoint, now, extraction, prefetched);
         recordReading(slot, augmented);
-        AtmosphericData forecastData = lowCloudBlendRecorder.record(augmented, location, slot.daysAhead(),
+        AtmosphericData data = lowCloudBlendStep.apply(augmented, slot.location(), slot.daysAhead(),
                 sunPoint, now, prefetched.cloudCache());
-        return triage(slot, azimuth, forecastData, extraction.forecastResponse());
+        return new Assembled(azimuth, data, extraction.forecastResponse());
+    }
+
+    /** One slot's assembled data, with the solar azimuth and the forecast response behind it. */
+    private record Assembled(int azimuth, AtmosphericData data, OpenMeteoForecastResponse response) {
     }
 
     /** Computes the per-call context once: horizon, task key, run id and the solar event time. */

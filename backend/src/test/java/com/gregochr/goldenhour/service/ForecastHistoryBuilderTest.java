@@ -1,5 +1,8 @@
 package com.gregochr.goldenhour.service;
 
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import com.gregochr.goldenhour.entity.LowCloudBlendDetails;
 import com.gregochr.goldenhour.entity.BatchState;
 import com.gregochr.goldenhour.entity.DirectionalCloudDetails;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
@@ -404,5 +407,63 @@ class ForecastHistoryBuilderTest {
         assertThat(history.points()).hasSize(11);
         assertThat(history.points().getFirst().state()).isEqualTo(State.RATED);
         assertThat(history.points().getLast().at()).isEqualTo(rows.getLast().getScoredAt());
+    }
+
+    /** A row the blend rescued: today's figure was 85, the row holds the blend's {@code solarLow}. */
+    private static ForecastEvaluationEntity rescued(double hours, int stars, int solarLow) {
+        ForecastEvaluationEntity row = row(hours, stars, null, solarLow);
+        row.setLowCloudBlend(new LowCloudBlendDetails(85, solarLow, 20, true));
+        return row;
+    }
+
+    @Test
+    @DisplayName("a move between today's figure and a blended one has no cloud reason, either way round")
+    void noCloudReasonAcrossTheBlend() {
+        ForecastEvaluationEntity refused = row(30, 2, null, 85);
+        ForecastEvaluationEntity after = rescued(5, 4, 40);
+
+        ForecastHistory up = build(shows(after), refused, after);
+
+        assertThat(up.move()).isEqualTo(new Move(2, 4, hoursBefore(5), false));
+        assertThat(up.reason()).isNull();
+
+        ForecastEvaluationEntity before = rescued(30, 4, 40);
+        ForecastEvaluationEntity later = row(5, 2, null, 85);
+        assertThat(build(shows(later), before, later).reason()).isNull();
+    }
+
+    @Test
+    @DisplayName("a served state added at its own instant carries its row's blend with it")
+    void servedRowCarriesTheBlend() {
+        ForecastEvaluationEntity refused = row(30, 2, null, 85);
+
+        ForecastHistory history = build(shows(rescued(5, 4, 40)), refused);
+
+        assertThat(history.move()).isEqualTo(new Move(2, 4, hoursBefore(5), false));
+        assertThat(history.reason()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"30, 55", "55, 30"})
+    @DisplayName("two blended rows still give their cloud reason")
+    void cloudReasonBetweenTwoBlendedRows(int first, int second) {
+        int from = first < second ? 4 : 3;
+        int to = first < second ? 3 : 4;
+        ForecastEvaluationEntity before = rescued(30, from, first);
+        ForecastEvaluationEntity after = rescued(5, to, second);
+
+        assertThat(build(shows(after), before, after).reason()).isEqualTo(
+                first < second ? ForecastHistoryBuilder.MORE_LOW_CLOUD : ForecastHistoryBuilder.LESS_LOW_CLOUD);
+    }
+
+    @Test
+    @DisplayName("a row that only would have been rescued (record mode) compares as today's")
+    void recordModeRowsCompareAsBefore() {
+        ForecastEvaluationEntity before = row(30, 2, null, 85);
+        before.setLowCloudBlend(new LowCloudBlendDetails(85, 40, 20, true));
+        ForecastEvaluationEntity after = row(5, 4, null, 40);
+
+        assertThat(build(shows(after), before, after).reason())
+                .isEqualTo(ForecastHistoryBuilder.LESS_LOW_CLOUD);
     }
 }

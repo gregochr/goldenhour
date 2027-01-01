@@ -276,7 +276,7 @@ class ModelRecordNormalisationTest {
     @DisplayName("CloudVerificationReport defaults every absent bucket list to empty")
     void cloudVerificationReport_nullLists_becomeEmpty() {
         CloudVerificationReport report = new CloudVerificationReport(DAY, DAY, 0L, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
 
         assertThat(report.byWindSunAngle()).isEmpty();
         assertThat(report.byConeStructure()).isEmpty();
@@ -292,7 +292,7 @@ class ModelRecordNormalisationTest {
         List<CloudVerificationBucket> list = new ArrayList<>(List.of(bucket));
 
         CloudVerificationReport report = new CloudVerificationReport(DAY, DAY, 1L, null, null, null, null,
-                null, list, list, list, list, list, 0.5, 0.25);
+                null, list, list, list, list, list, 0.5, 0.25, null);
         list.clear();
 
         assertThat(report.byWindSunAngle()).containsExactly(bucket);

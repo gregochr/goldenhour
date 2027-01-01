@@ -19,7 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Proves V258 against a real Postgres: {@code forecast_evaluation} gains four nullable columns and
- * {@code forecast_run_disposition} two, and rows written before the migration read null in them.
+ * {@code forecast_run_disposition} two, and rows written before the migration read null in them; and
+ * V259, which adds today's figure to {@code forecast_run_disposition}.
  *
  * <p>CI-only: it starts its own Testcontainer; there is no Docker on the development machine.
  */
@@ -87,6 +88,32 @@ class LowCloudBlendRecordMigrationTest {
                 assertThat(rs.next()).as("the planted row survives").isTrue();
                 assertThat(rs.getObject("blend_solar_low_cloud")).isNull();
                 assertThat(rs.getObject("blend_rescue")).isNull();
+                assertThat(rs.next()).isFalse();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("V259 adds a nullable met_solar_low_cloud to the disposition and a V258 row reads null")
+    void addsTodaysFigureToTheDisposition() throws SQLException {
+        flyway("258").migrate();
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            st.executeUpdate("INSERT INTO forecast_run_disposition "
+                    + "(job_run_id, location_name, evaluation_date, event_type, disposition) "
+                    + "VALUES (1, 'Migration Test Point', DATE '2027-01-02', 'SUNSET', 'SKIPPED_TRIAGED')");
+        }
+
+        flyway("259").migrate();
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            assertThat(columns(st, "forecast_run_disposition")).containsExactly(
+                    "blend_rescue boolean YES",
+                    "blend_solar_low_cloud integer YES",
+                    "met_solar_low_cloud integer YES");
+            try (ResultSet rs = st.executeQuery(
+                    "SELECT met_solar_low_cloud FROM forecast_run_disposition")) {
+                assertThat(rs.next()).as("the planted row survives").isTrue();
+                assertThat(rs.getObject("met_solar_low_cloud")).isNull();
                 assertThat(rs.next()).isFalse();
             }
         }

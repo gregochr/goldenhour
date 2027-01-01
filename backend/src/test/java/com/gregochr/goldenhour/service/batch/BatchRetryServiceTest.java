@@ -1,5 +1,10 @@
 package com.gregochr.goldenhour.service.batch;
 
+import static org.mockito.Mockito.mock;
+import java.util.Map;
+import com.gregochr.goldenhour.service.PrefetchedInputs;
+import com.gregochr.goldenhour.model.CloudPointCache;
+import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -88,9 +93,19 @@ class BatchRetryServiceTest {
     private ForecastDispositionService dispositionService;
 
     private BatchRetryService service() {
+        return service(offPrefetch());
+    }
+
+    private BatchRetryService service(RescueRetryPrefetch rescuePrefetch) {
         return new BatchRetryService(forecastBatchRepository, apiCallLogRepository,
                 locationRepository, forecastService, modelSelectionService, evaluationService,
-                dispositionService, CAP, CLOCK);
+                dispositionService, rescuePrefetch, CAP, CLOCK);
+    }
+
+    /** The real retry prefetch with the blend off: it reads and fetches nothing. */
+    private static RescueRetryPrefetch offPrefetch() {
+        return new RescueRetryPrefetch(new LowCloudBlendProperties(), null, null, null, null, null, CLOCK,
+                null, null, null);
     }
 
     private static ForecastBatchEntity precursor(String anthropicBatchId) {
@@ -1032,5 +1047,102 @@ class BatchRetryServiceTest {
             rows.add(failedCall(customId, "msgbatch_A", "parse_error"));
         }
         return rows;
+    }
+
+    // ── rescued slots (low-cloud-blend-rescue-plan.md §4) ─────────────────────
+
+    private static final Long JOB_RUN = 900L;
+    private static final String RESCUED_ID = CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 555L);
+    private static final PrefetchedInputs INPUTS = new PrefetchedInputs(Map.of(),
+            new CloudPointCache(Map.of()), null, null);
+
+    private RetrySelection rescuedSelection(LocationEntity loc, RetrySelection.RetryFailure... failures) {
+        when(locationRepository.findById(loc.getId())).thenReturn(Optional.of(loc));
+        when(modelSelectionService.getActiveModel(RunType.BATCH_FAR_TERM)).thenReturn(EvaluationModel.HAIKU);
+        when(forecastBatchRepository.findByPipelineRunIdAndRetryTrue(RUN_ID)).thenReturn(List.of());
+        ForecastBatchEntity precursor = precursor("msgbatch_A");
+        precursor.setJobRunId(JOB_RUN);
+        when(forecastBatchRepository.findByPipelineRunIdAndRetryFalse(RUN_ID)).thenReturn(List.of(precursor));
+        return RetrySelection.retry(List.of(failures), CAP);
+    }
+
+    private static RetrySelection.RetryFailure rescuedFailure() {
+        return new RetrySelection.RetryFailure(RESCUED_ID, 42L, DATE, TargetType.SUNRISE, 555L);
+    }
+
+    private RescueRetryPrefetch prepared(RetrySelection.RetryFailure failure, PrefetchedInputs inputs) {
+        RescueRetryPrefetch prefetch = mock(RescueRetryPrefetch.class);
+        when(prefetch.prepare(List.of(failure), JOB_RUN))
+                .thenReturn(new RescueRetryPrefetch.Prepared(Set.of(failure.customId()), inputs));
+        return prefetch;
+    }
+
+    private void givenRescuedFetch(LocationEntity loc, Optional<ForecastPreEvalResult> result) {
+        when(forecastService.fetchWeatherAndTriageRescued(loc, DATE, TargetType.SUNRISE, loc.getTideType(),
+                EvaluationModel.HAIKU, INPUTS)).thenReturn(result);
+    }
+
+    @Test
+    @DisplayName("a rescued slot is reconstructed from the prefetch, never on demand")
+    void rescuedSlotUsesThePrefetch() {
+        LocationEntity loc = location(42L, "Bamburgh");
+        RetrySelection selection = rescuedSelection(loc, rescuedFailure());
+        ForecastPreEvalResult pre = preEval(loc, DATE, TargetType.SUNRISE, false);
+        givenRescuedFetch(loc, Optional.of(pre));
+        when(forecastService.persistPendingEvaluation(pre)).thenReturn(999L);
+        when(evaluationService.submit(List.of(new EvaluationTask.Forecast(loc, DATE, TargetType.SUNRISE,
+                        EvaluationModel.HAIKU, pre.atmosphericData(), EvaluationTask.Forecast.PromptKind.SKY,
+                        999L, false)), BatchTriggerSource.RETRY, RUN_ID, true))
+                .thenReturn(new EvaluationHandle(5L, "msgbatch_retry", 1));
+
+        RetrySubmitResult result = service(prepared(rescuedFailure(), INPUTS)).submitRetry(RUN_ID, selection);
+
+        assertThat(result.submittedCount()).isEqualTo(1);
+        verify(forecastService).markAbandoned(555L);
+        verify(forecastService, never()).fetchWeatherAndTriage(loc, DATE, TargetType.SUNRISE,
+                loc.getTideType(), EvaluationModel.HAIKU, null);
+    }
+
+    @Test
+    @DisplayName("a rescued slot with no blend stays failed: no stand-down row, no disposition, no submission")
+    void rescuedSlotWithoutABlendStaysFailed() {
+        LocationEntity loc = location(42L, "Bamburgh");
+        RetrySelection selection = rescuedSelection(loc, rescuedFailure());
+        givenRescuedFetch(loc, Optional.empty());
+
+        RetrySubmitResult result = service(prepared(rescuedFailure(), INPUTS)).submitRetry(RUN_ID, selection);
+
+        assertThat(result.submittedCount()).isZero();
+        verifyNoInteractions(evaluationService, dispositionService);
+        verify(forecastService, never()).markAbandoned(555L);
+        verify(forecastService, never()).fetchWeatherAndTriage(loc, DATE, TargetType.SUNRISE,
+                loc.getTideType(), EvaluationModel.HAIKU, null);
+    }
+
+    @Test
+    @DisplayName("a rescued slot whose prefetch failed is not read at all")
+    void rescuedSlotWithoutAPrefetchStaysFailed() {
+        LocationEntity loc = location(42L, "Bamburgh");
+        RetrySelection selection = rescuedSelection(loc, rescuedFailure());
+
+        service(prepared(rescuedFailure(), null)).submitRetry(RUN_ID, selection);
+
+        verifyNoInteractions(forecastService, evaluationService, dispositionService);
+    }
+
+    @Test
+    @DisplayName("a rescued slot the blend now refuses is stood down and recorded as usual")
+    void rescuedSlotTheBlendNowRefuses() {
+        LocationEntity loc = location(42L, "Bamburgh");
+        RetrySelection selection = rescuedSelection(loc, rescuedFailure());
+        givenRescuedFetch(loc, Optional.of(preEval(loc, DATE, TargetType.SUNRISE, true)));
+
+        service(prepared(rescuedFailure(), INPUTS)).submitRetry(RUN_ID, selection);
+
+        ArgumentCaptor<List<CandidateDisposition>> recorded = ArgumentCaptor.captor();
+        verify(dispositionService).persist(eq(JOB_RUN), recorded.capture());
+        assertThat(recorded.getValue()).extracting(CandidateDisposition::category)
+                .containsExactly(DispositionCategory.SKIPPED_TRIAGED);
+        verifyNoInteractions(evaluationService);
     }
 }
