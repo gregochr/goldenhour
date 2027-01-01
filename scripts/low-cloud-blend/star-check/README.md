@@ -2,7 +2,7 @@
 
 Before the low-cloud blend is switched on two and three days ahead, see what it does to stars. The plan is
 `docs/engineering/low-cloud-blend-all-days-plan.md` §6 and §10 (§10 wins). One night of stored two- and
-three-day sky requests made with `further-mode: record` is sent again to Haiku 5.5 (thinking), each with
+three-day sky requests made while "Record what it says" was ticked (the Batch Far-Term tab of Model Config) is sent again to Haiku 5.5 (thinking), each with
 today's figures and with the blend's. Nothing is shown to readers. **It spends real money: about $0.25,
 refused above an estimate of $1.**
 
@@ -35,8 +35,8 @@ On the production machine itself, drop the `ssh dockermacmini "…"` wrapper and
 `< export.sql > night1.jsonl`.
 
 - **A group is short** (step 2 says which): export the next night too (`-v night=…` into `night2.jsonl`) and run
-  `python3 -I choose.py night1.jsonl night2.jsonl --out run`. An extra night only works while two and three days
-  ahead are still on `record`: afterwards the stored messages already hold the blend and the export skips them.
+  `python3 -I choose.py night1.jsonl night2.jsonl --out run`. An extra night only works while only "Record what it
+  says" is ticked on that tab: afterwards the stored messages already hold the blend and the export skips them.
   So do not switch on before the check is finished.
 - **Step 4 stops or is interrupted:** run it again. The batch ids are kept in `run/batch/batches.json` and are
   collected, not sent again. Do not delete that file. Check out nothing else in between.
@@ -69,7 +69,7 @@ thinking and effort settings and `max_tokens`, model `HAIKU_55_T` only.
 - Moved-under-10 group: stop if stars change on 25 points or more above the chance group.
 - Blend 20+ higher: the average star must fall. Blend 20+ lower: it must rise. "Change" is the reply on the
   blend's message minus the reply on today's.
-- Three days: direction only, each group at least 10 usable, otherwise `two-days` only.
+- Three days: direction only, each group at least 10 usable, otherwise two days ahead only.
 - A two-day group with under 30 usable pairs: no verdict.
 
 Exit 0: two days passes. 1: stop. 2: bad input or no verdict.
