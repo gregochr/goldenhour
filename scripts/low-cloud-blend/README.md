@@ -145,3 +145,34 @@ Readings of the plan that the code fixes:
 - ECMWF 9 km stores `pressure_msl` in pascals (only the proofs read it).
 - Irish airports are scored apart and take no part in choosing (plan §6).
 
+
+### The scorer (`more_score.py`, plan §3 to §6)
+
+```bash
+$P more_score.py tune                     # tuning days, forecasts only: data-more/tables.json
+$P more_score.py power                    # choosing days, forecasts only: data-more/power.json
+$P more_score.py choose --rehearse        # the whole choice on shuffled (fake) truth; writes nothing
+$P more_score.py choose                   # once, after review and merge: data-more/choice.json, choice.md
+$P more_score.py prove --form all         # or rescue, as January allows; once: data-more/proof/result.md
+```
+
+`prove` reads three files that M4 collects into `data-more/proof/`, each covering every station, date, event and look
+of the window (`--start`, default 1 January 2027, 42 days):
+
+| File | Columns |
+|---|---|
+| `forecasts.csv.gz` | as `data-cone/forecasts.csv.gz` |
+| `forecasts_new.csv.gz` | as `data-more/forecasts_uk.csv.gz`, from `more_extract`'s assemble |
+| `observations.csv.gz` | `cone_observe.HEADER`, a row for every station, date and event |
+
+M4 downloads the airport reports once, when 50 airports hold the last day; `prove` does not check that.
+
+Readings of the plan that the code fixes:
+
+- Every set is translated by its own table, the models shown alone and Now with AIGFS too. "Now" keeps Part A's table.
+- The 98% step and the 3% cut compare wrong calls with the blend deciding; rescue form only drops candidates (step 1).
+- "Scored days" are dates with at least one scored unit.
+- `prove` takes only the form January's result allows, and refuses if January did not pass or had not enough data.
+- Since `choose` records the hashes of `more_score.py`, `cone_score.py`, `blend_score.py` and `cone_common.py`,
+  `prove` refuses if any of them changes afterwards.
+- A rehearsal shuffles the choosing days' reports between all their units.
