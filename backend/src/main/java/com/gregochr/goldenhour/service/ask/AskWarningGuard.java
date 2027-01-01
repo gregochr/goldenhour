@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service.ask;
 
 import com.gregochr.goldenhour.service.comingup.ComingUpWarningMerger;
+import com.gregochr.goldenhour.service.warnings.WarningAttribution;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -243,16 +244,19 @@ final class AskWarningGuard {
         }
         AskSnapshot.Warnings warnings = snapshot.warnings();
         List<AskAnswer.WarningCard> cards = new ArrayList<>();
+        List<String> attributions = new ArrayList<>();
         for (AskSnapshot.Warning w : warnings.items()) {
             if (shownIds.contains(w.id())) {
                 cards.add(card(w));
+                attributions.add(w.attribution());
             }
         }
         if (cards.isEmpty()) {
             return answer;
         }
         return answer.withWarnings(
-                new AskAnswer.WarningsCard(warnings.stale(), warnings.attribution(), warnings.url(), cards,
+                new AskAnswer.WarningsCard(warnings.stale(),
+                        WarningAttribution.latest(attributions).orElse(null), warnings.url(), cards,
                         warnings.checkedAt() == null ? null : warnings.checkedAt().toString()));
     }
 

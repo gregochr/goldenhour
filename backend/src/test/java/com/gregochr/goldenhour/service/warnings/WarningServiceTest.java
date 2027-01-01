@@ -15,6 +15,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -27,6 +29,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -142,7 +145,7 @@ class WarningServiceTest {
     }
 
     @Test
-    @DisplayName("the response carries the configured Met Office link and attribution, even when switched off")
+    @DisplayName("the response carries the Met Office link and, with no warnings, the clock's year, even switched off")
     void carriesLinkAndAttribution() {
         stubStoreAndLocations();
         WarningsResponse on = service.served();
@@ -150,9 +153,49 @@ class WarningServiceTest {
         WarningsResponse off = service.served();
 
         assertThat(on.metOfficeUrl()).isEqualTo("https://www.metoffice.gov.uk/public/weather/warnings/");
-        assertThat(on.attribution()).isEqualTo("Met Office Weather Warnings © Crown Copyright 2026");
+        assertThat(on.attribution()).isEqualTo("Met Office Weather Warnings © Crown Copyright 2031");
         assertThat(off.metOfficeUrl()).isEqualTo(on.metOfficeUrl());
         assertThat(off.attribution()).isEqualTo(on.attribution());
+    }
+
+    @ParameterizedTest(name = "issued {0}, modified {1}: {2}")
+    @CsvSource(nullValues = "-", value = {
+        "2026-12-31T23:59:59Z, -, 2026",
+        "2027-01-01T00:00:00Z, -, 2027",
+        "2026-12-31T10:00:00Z, 2027-01-01T09:00:00Z, 2026",
+        "-, 2025-03-01T00:00:00Z, 2025",
+        "-, -, 2031"
+    })
+    @DisplayName("each warning's line carries the UK year it was issued, else modified, else now")
+    void attributionYearFollowsTheIssueTime(Instant issuedAt, Instant modifiedAt, int year) {
+        var v = row("W1", 1, "Yellow", false);
+        v.setIssuedAt(issuedAt);
+        v.setModifiedAt(modifiedAt);
+        stubStoreAndLocations(v);
+
+        WarningsResponse response = service.served();
+
+        String line = "Met Office Weather Warnings © Crown Copyright " + year;
+        assertThat(response.warnings().get(0).attribution()).isEqualTo(line);
+        assertThat(response.attribution()).isEqualTo(line);
+    }
+
+    @Test
+    @DisplayName("with warnings from two years each keeps its own line and the response takes the latest")
+    void mixedYears() {
+        var old = row("W1", 1, "Amber", false);
+        old.setIssuedAt(Instant.parse("2026-12-31T12:00:00Z"));
+        var current = row("W2", 1, "Yellow", false);
+        current.setIssuedAt(Instant.parse("2027-01-01T06:00:00Z"));
+        stubStoreAndLocations(old, current);
+
+        WarningsResponse response = service.served();
+
+        assertThat(response.warnings()).extracting(WarningDto::warningId, WarningDto::attribution)
+                .containsExactlyInAnyOrder(
+                        tuple("W1", "Met Office Weather Warnings © Crown Copyright 2026"),
+                        tuple("W2", "Met Office Weather Warnings © Crown Copyright 2027"));
+        assertThat(response.attribution()).isEqualTo("Met Office Weather Warnings © Crown Copyright 2027");
     }
 
     @Test

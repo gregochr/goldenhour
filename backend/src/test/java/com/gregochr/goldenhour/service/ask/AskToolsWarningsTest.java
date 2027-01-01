@@ -218,7 +218,7 @@ class AskToolsWarningsTest {
         String longLine = "x".repeat(400);
         AskSnapshot.Warning wide = new AskSnapshot.Warning("W1", "3.0", "AMBER", List.of("SNOW"),
                 Instant.parse("2026-11-19T06:00:00Z"), null, longLine,
-                List.of("one", " ", "two", "three"), true, Set.of(1L, 2L, 3L, 4L, 5L, 6L, 7L));
+                List.of("one", " ", "two", "three"), true, Set.of(1L, 2L, 3L, 4L, 5L, 6L, 7L), null);
         Map<Long, AskLocationNames.Place> many = new HashMap<>();
         for (long id = 1; id <= 7; id++) {
             many.put(id, new AskLocationNames.Place("Place " + id, 54.0, -1.0));
@@ -241,7 +241,7 @@ class AskToolsWarningsTest {
     @DisplayName("a warning with no headline and no expectation lines carries neither, never an empty field")
     void sparseWarning_omitsEmptyFields() throws Exception {
         AskSnapshot.Warning sparse = new AskSnapshot.Warning("W1", "1.0", "YELLOW", List.of(), null, null, null,
-                List.of(), false, Set.of(1L));
+                List.of(), false, Set.of(1L), null);
         AskSnapshot snapshot = twoRegions().withWarnings(served(sparse));
 
         JsonNode item = json(typed(snapshot, AskScope.ALL).listWindows()).get("warnings").get("inForce").get(0);

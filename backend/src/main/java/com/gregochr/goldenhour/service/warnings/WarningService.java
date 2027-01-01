@@ -93,7 +93,7 @@ public class WarningService {
     public WarningsResponse served() {
         if (!properties.isActive()) {
             return new WarningsResponse(false, null, true, List.of(), properties.getPublicUrl(),
-                    properties.getAttribution());
+                    latestAttribution(List.of()));
         }
         List<WarningDto> warnings = new ArrayList<>();
         for (WarningDto dto : activeDtos(false)) {
@@ -103,7 +103,12 @@ public class WarningService {
         }
         Instant lastSuccess = status.lastSuccessAt();
         return new WarningsResponse(true, lastSuccess, isStale(lastSuccess), warnings, properties.getPublicUrl(),
-                properties.getAttribution());
+                latestAttribution(warnings));
+    }
+
+    private String latestAttribution(List<WarningDto> warnings) {
+        return WarningAttribution.latest(warnings.stream().map(WarningDto::attribution).toList())
+                .orElseGet(() -> WarningAttribution.line(null, null, clock.instant()));
     }
 
     /**
@@ -167,7 +172,7 @@ public class WarningService {
         epoch.bump();
         List<LocationEntity> enabled = enabledLocations();
         return toDto(new WarningTimeline.ActiveWarning(saved, null, null),
-                coverage.locationsByWarning(List.of(saved), enabled).get(saved.getWarningId()), byId(enabled));
+                coverage.locationsByWarning(List.of(saved), enabled).get(saved.getWarningId()), byId(enabled), now);
     }
 
     /**
@@ -200,7 +205,7 @@ public class WarningService {
         Map<Long, LocationEntity> byId = byId(enabled);
         List<WarningDto> out = new ArrayList<>();
         for (WarningTimeline.ActiveWarning a : active) {
-            out.add(toDto(a, covered.get(a.version().getWarningId()), byId));
+            out.add(toDto(a, covered.get(a.version().getWarningId()), byId, now));
         }
         return out;
     }
@@ -235,7 +240,7 @@ public class WarningService {
     }
 
     private static WarningDto toDto(WarningTimeline.ActiveWarning active, Set<Long> locationIds,
-                                    Map<Long, LocationEntity> byId) {
+                                    Map<Long, LocationEntity> byId, Instant now) {
         WeatherWarningVersionEntity v = active.version();
         List<String> areas = WarningFeedParser.stringList(v.getAffectedAreas());
         return new WarningDto(v.getWarningId(), formatVersion(v.getWarningVersion()), v.getWarningLevel(),
@@ -244,7 +249,8 @@ public class WarningService {
                 WarningFeedParser.stringList(v.getWhatToExpect()), v.getFurtherDetails(), v.getUpdateDescription(),
                 v.getWhatShouldIDo(), active.updated(), areas,
                 WarningGeometry.toMap(v.getSimplifiedGeometry()), active.upgradedFrom(), active.upgradedAt(),
-                locationIds, v.isSimulated(), WarningRegions.of(locationIds, byId), WarningRegions.names(areas));
+                locationIds, v.isSimulated(), WarningRegions.of(locationIds, byId), WarningRegions.names(areas),
+                WarningAttribution.line(v.getIssuedAt(), v.getModifiedAt(), now));
     }
 
     /** The version as the feed writes it: "3.0", "10.0", or "2.25" when a second decimal is significant. */
