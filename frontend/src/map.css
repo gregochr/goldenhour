@@ -1330,6 +1330,7 @@
 }
 /* Sunrise or sunset, drawn against the time it belongs to (a negative margin closes half the pill's gap). */
 .wf-win-pill .wf-win-sun { width: 16px; height: 16px; margin-right: -3px; }
+.wf-win-kindline { display: none; }
 .wf-win-time {
   font-size: var(--fs-row);
   color: var(--color-ink-2);
@@ -6265,20 +6266,55 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  /* A past window has two things to draw beside the glyph: the tag goes under the time, so both fit. */
-  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-past) {
+  /* A timed sunrise or sunset: the word over the time, the glyph to their left. */
+  .wf-win-kindline {
+    display: block;
+    min-width: 3.6em;
+    font-size: var(--fs-row);
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-kindline) {
     display: grid;
     grid-template-columns: repeat(3, auto);
-    grid-template-areas: 'sun time chev' 'sun past chev';
-    align-content: center;
-    justify-items: center;
-    align-items: center;
+    grid-template-areas: 'sun word chev' 'sun time chev';
+    place-content: center;
+    place-items: center;
     row-gap: 0;
   }
-  .wf-win-pill[data-time]:has(.wf-win-past) .wf-win-sun { grid-area: sun; }
-  .wf-win-pill[data-time]:has(.wf-win-past) .wf-win-time { grid-area: time; line-height: 1.2; }
-  .wf-win-pill[data-time]:has(.wf-win-past) .wf-win-past { grid-area: past; line-height: 1.2; padding-block: 0; }
-  .wf-win-pill[data-time]:has(.wf-win-past) .wf-chev { grid-area: chev; }
+  /* A past window has its tag beside the time. */
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-kindline):has(.wf-win-past) {
+    grid-template-columns: repeat(4, auto);
+    grid-template-areas: 'sun word word chev' 'sun time past chev';
+  }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-win-kindline { grid-area: word; }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-win-sun { grid-area: sun; }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-win-time { grid-area: time; line-height: 1.2; }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-win-past { grid-area: past; line-height: 1.2; padding-block: 0; }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-chev { grid-area: chev; }
+}
+/* A past window carries its tag as well: under 440px the glyph makes way for it. */
+@media (max-width: 439px) {
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-kindline):has(.wf-win-past) {
+    grid-template-columns: repeat(3, auto);
+    grid-template-areas: 'word word chev' 'time past chev';
+  }
+  .wf-win-pill[data-time]:has(.wf-win-kindline):has(.wf-win-past) .wf-win-sun { display: none; }
+}
+/* The narrowest phones have no room for the glyph beside the word, and the word is the one kept; a past window there
+   gives up its chevron too. */
+@media (max-width: 374px) {
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-kindline) {
+    grid-template-columns: repeat(2, auto);
+    grid-template-areas: 'word chev' 'time chev';
+  }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-kindline):has(.wf-win-past) {
+    grid-template-columns: repeat(2, auto);
+    grid-template-areas: 'word word' 'time past';
+  }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-win-sun { display: none; }
+  .wf-win-pill[data-time]:has(.wf-win-kindline):has(.wf-win-past) .wf-chev { display: none; }
 }
 /* A night row in the window menu and the phone's list says its words and nothing else. */
 .wf-win-row.wf-win-row-night { display: block; min-height: 34px; font-size: var(--fs-row); }

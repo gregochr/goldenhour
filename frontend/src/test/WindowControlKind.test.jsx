@@ -22,6 +22,7 @@ const draw = (events, props = {}) => render(
 const pill = () => screen.getByTestId('wf-win-pill');
 const glyph = () => pill().querySelector('svg.wf-win-sun');
 const word = () => pill().querySelector('.wf-win-kind');
+const line = () => pill().querySelector('.wf-win-kindline');
 
 describe('WindowControl: sunrise or sunset on the pill', () => {
   it.each([
@@ -40,6 +41,21 @@ describe('WindowControl: sunrise or sunset on the pill', () => {
     expect(word()).toHaveTextContent(kind);
     expect(word()).toHaveAttribute('aria-hidden', 'true');
     expect(pill().querySelector('.wf-win-label')).toHaveTextContent(`Tomorrow ${kind}`);
+  });
+
+  it.each([['Sunrise', row()], ['Sunset', sunset()], ['Sunrise', row({ past: true })]])(
+    'gives the phone its own "%s" line, unspoken and outside the label', (kind, event) => {
+      draw([event]);
+      expect(line()).toHaveTextContent(kind);
+      expect(line()).toHaveAttribute('aria-hidden', 'true');
+      expect(line().parentElement).toBe(pill());
+    },
+  );
+
+  it('draws no phone line while the time is still pending', () => {
+    draw([row({ time: null, timePending: true })]);
+    expect(line()).toBeNull();
+    expect(glyph()).not.toBeNull();
   });
 
   it('puts the glyph directly before the time', () => {
@@ -64,5 +80,6 @@ describe('WindowControl: sunrise or sunset on the pill', () => {
     draw(events, props);
     expect(glyph()).toBeNull();
     expect(word()).toBeNull();
+    expect(line()).toBeNull();
   });
 });

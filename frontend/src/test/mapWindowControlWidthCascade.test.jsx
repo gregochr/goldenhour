@@ -63,7 +63,7 @@ const NEEDLES = ['.wf-win-pill', '.wf-win-label', '.wf-win-control', '.wf-win-st
  * (389). `extractRules` concatenates every query at or below the requested width, in source order,
  * which is what the cascade resolves to.
  */
-const QUERIES = ['max-width: 811px', 'max-width: 639px', 'max-width: 389px'];
+const QUERIES = ['max-width: 811px', 'max-width: 639px', 'max-width: 439px', 'max-width: 389px', 'max-width: 374px'];
 
 /** Widths at which each viewport name resolves — only queries at or above the width apply. */
 const VIEWPORT_WIDTH = { desktop: 1280, tablet: 700, phone: 390, tiny: 320 };
@@ -456,16 +456,35 @@ describe('sunrise or sunset on the pill', () => {
     extractRules([needle], viewport), needle.slice(1), ['wf-win-pill'],
   );
 
-  it('draws the word everywhere but the phone', () => {
+  it('draws the word after the day everywhere but the phone', () => {
     expect(inPill('desktop', '.wf-win-kind').display).not.toBe('none');
     expect(inPill('tablet', '.wf-win-kind').display).not.toBe('none');
     expect(inPill('phone', '.wf-win-kind').display).toBe('none');
   });
 
-  it('stacks the past tag under the time on the phone only', () => {
-    const blocksFor = (viewport) => extractRules(['.wf-win-past'], viewport);
-    expect(blocksFor('phone')).toContain("grid-template-areas: 'sun time chev' 'sun past chev'");
+  it('draws the phone\'s own line only on the phone', () => {
+    expect(inPill('desktop', '.wf-win-kindline').display).toBe('none');
+    expect(inPill('tablet', '.wf-win-kindline').display).toBe('none');
+    expect(inPill('phone', '.wf-win-kindline').display).toBe('block');
+  });
+
+  it('stacks the word over the time on the phone, the past tag beside the time', () => {
+    const blocksFor = (viewport) => extractRules(['.wf-win-kindline'], viewport);
+    expect(blocksFor('phone')).toContain("grid-template-areas: 'sun word chev' 'sun time chev'");
+    expect(blocksFor('phone')).toContain("grid-template-areas: 'sun word word chev' 'sun time past chev'");
     expect(blocksFor('desktop')).not.toContain('grid-template-areas');
+  });
+
+  it('gives a past window\'s glyph up under 440px', () => {
+    const narrow = topLevelBlocks(readCss()).find((b) => b.selector === '@media (max-width: 439px)'
+      && b.body.includes('wf-win-kindline'));
+    expect(narrow.body).toContain(':has(.wf-win-past) .wf-win-sun { display: none; }');
+  });
+
+  it('gives up the glyph, never the word, under 375px', () => {
+    const narrow = topLevelBlocks(readCss()).find((b) => b.selector === '@media (max-width: 374px)');
+    expect(narrow.body).toContain('.wf-win-sun { display: none; }');
+    expect(narrow.body).not.toMatch(/wf-win-kindline \{[^}]*display: none/);
   });
 
   it('sizes the glyph against the time, on every layout', () => {

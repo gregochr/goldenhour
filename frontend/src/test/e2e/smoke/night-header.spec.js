@@ -62,23 +62,44 @@ function measure(page) {
 const switchWidth = (page) => page.getByTestId('sun-night-switch').evaluate((el) => el.getBoundingClientRect().width);
 const nextX = (page) => page.getByTestId('wf-win-next').evaluate((el) => el.getBoundingClientRect().x);
 
-/** The drawn kind of the window on screen: which glyph, and what the word says where it is drawn. */
+/**
+ * The drawn kind of the window on screen: which glyph, and what the word says where it is drawn. The phone draws its
+ * own line (`.wf-win-kindline`), every other layout the word after the day (`.wf-win-kind`).
+ */
 const drawnKind = (page) => page.getByTestId('wf-win-pill').evaluate((pill) => {
   const glyph = pill.querySelector('.wf-win-sun');
-  const word = pill.querySelector('.wf-win-kind');
-  const drawn = word && word.getBoundingClientRect().width > 0;
+  const word = [...pill.querySelectorAll('.wf-win-kindline, .wf-win-kind')]
+    .find((el) => el.getBoundingClientRect().width > 1 && el.parentElement.getBoundingClientRect().width > 1);
+  const box = pill.getBoundingClientRect();
+  const at = word?.getBoundingClientRect();
   return {
-    glyphShown: Boolean(glyph) && glyph.getBoundingClientRect().width > 0,
-    glyph: glyph?.querySelector('path').getAttribute('d').includes('L12 2.5L') ? 'sunrise' : 'sunset',
-    word: drawn ? word.textContent.trim() : null,
-    // Whole: the label holding it is not clipped, and the word ends inside the pill.
-    wordWhole: drawn
+    glyphShown: glyph.getBoundingClientRect().width > 0,
+    glyph: glyph.querySelector('path').getAttribute('d').includes('L12 2.5L') ? 'sunrise' : 'sunset',
+    word: word ? word.textContent.trim().toLowerCase() : null,
+    // Whole: neither the word nor what holds it is clipped, and it ends inside the pill.
+    wordWhole: Boolean(word)
+      && word.scrollWidth <= word.clientWidth + 1
       && word.parentElement.scrollWidth <= word.parentElement.clientWidth + 1
-      && word.getBoundingClientRect().right <= pill.getBoundingClientRect().right,
+      && at.left >= box.left && at.right <= box.right && at.top >= box.top && at.bottom <= box.bottom,
+    size: [Math.round(box.width), Math.round(box.height)],
   };
 });
 
-for (const [width, height, headerHeight] of [[320, 640, 109], [375, 812, 109], [1280, 900, 54]]) {
+const headerHeightOf = (page) => page.getByTestId('map-screen-header')
+  .evaluate((el) => Math.round(el.getBoundingClientRect().height));
+
+/** Steps back until the window on screen is a past one. */
+async function stepToPast(page) {
+  const past = page.getByTestId('wf-win-past');
+  for (let step = 0; step < 8 && !(await past.isVisible()); step += 1) {
+    await page.getByTestId('wf-win-prev').click();
+  }
+  await expect(past).toBeVisible();
+}
+
+const PHONES = [[320, 640], [360, 780], [375, 812], [390, 844], [440, 956]];
+
+for (const [width, height, headerHeight] of [...PHONES.map(([w, h]) => [w, h, 109]), [1280, 900, 54]]) {
   test.describe(`The map header with the Day | Night switch at ${width}`, () => {
     test.use({ viewport: { width, height } });
 
@@ -96,7 +117,7 @@ for (const [width, height, headerHeight] of [[320, 640, 109], [375, 812, 109], [
       await expect.poll(() => measure(page)).toEqual(whole);
     });
 
-    test('shows sunrise or sunset on the button without moving the arrows', async ({ page }) => {
+    test('says sunrise or sunset on the button without moving the arrows', async ({ page }) => {
       await serveNights(page);
       await loginAndWaitForForecast(page, 'pro');
       await openMapView(page, 0);
@@ -108,14 +129,41 @@ for (const [width, height, headerHeight] of [[320, 640, 109], [375, 812, 109], [
       await expect.poll(async () => (await drawnKind(page)).glyph).toBe(other);
       const second = await drawnKind(page);
       expect(await nextX(page)).toBe(x);
+      expect(second.size).toEqual(first.size);
+      expect(await headerHeightOf(page)).toBe(headerHeight);
       for (const kind of [first, second]) {
-        expect(kind.glyphShown).toBe(true);
-        if (width >= 1280) expect([kind.word, kind.wordWhole]).toEqual([kind.glyph, true]);
-        else expect(kind.word).toBeNull();
+        expect([kind.word, kind.wordWhole]).toEqual([kind.glyph, true]);
+        // Under 375 the word takes the glyph's room.
+        expect(kind.glyphShown).toBe(width >= 375);
       }
+
+      await stepToPast(page);
+      const past = await drawnKind(page);
+      expect([past.word, past.wordWhole]).toEqual([past.glyph, true]);
+      // Under 440 the tag takes the glyph's room.
+      expect(past.glyphShown).toBe(width >= 440);
+      expect(await headerHeightOf(page)).toBe(headerHeight);
     });
   });
 }
+
+test.describe('The window button with text at 200%', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test('still draws the word whole', async ({ page }) => {
+    await loginAndWaitForForecast(page, 'pro');
+    await openMapView(page, 0);
+    await page.evaluate(() => {
+      const root = document.documentElement;
+      for (const [name, px] of [['kicker', 10], ['meta', 11], ['row', 12.5], ['ctl', 13], ['read', 14], ['title', 16]]) {
+        root.style.setProperty(`--fs-${name}`, `${px * 2}px`);
+      }
+    });
+    await expect.poll(async () => (await drawnKind(page)).wordWhole).toBe(true);
+    await stepToPast(page);
+    expect((await drawnKind(page)).wordWhole).toBe(true);
+  });
+});
 
 test.describe('The Day | Night switch', () => {
   test.use({ viewport: { width: 1280, height: 900 } });

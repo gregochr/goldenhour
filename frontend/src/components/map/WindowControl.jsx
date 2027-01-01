@@ -503,6 +503,8 @@ function ActivePillContent({ active, activeVerdict, scopeIsArea, thinCounts }) {
         {solar && <span className="wf-win-kind" aria-hidden="true">{` ${kindText(active).toLowerCase()}`}</span>}
       </span>
       {' '}
+      {/* The phone clips the label, so it draws the kind as its own line over the time. */}
+      {solar && active.time && <span className="wf-win-kindline" aria-hidden="true">{kindText(active)}</span>}
       {solar && <Glyph className="wf-win-sun" />}
       <RowClock time={active.time} pending={active.timePending} className="wf-win-time" />
       {/* ⚠️ Defensive, not load-bearing in a browser. The glued reading "20:28Also goodWorth

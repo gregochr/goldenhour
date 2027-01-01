@@ -224,7 +224,9 @@ sunset).** This replaces the four bullets above except the last.
   whatever the night holds, so the arrows still never move. The event's name is drawn at no width: its icon takes the
   moon's place, and the accessible name ("Night, aurora forecast tonight") and the segment's `title` say it.
 - A Day row's pill draws a sun-up or sun-down glyph against the time at every width, and the word ("sunrise", "sunset")
-  after the day on every layout but the phone's, where the day itself is not drawn. Both are `aria-hidden`: the pill's
+  after the day on every wide layout. The phone, which draws no day, puts the word ("Sunrise") on its own line over
+  the time, with the Past tag beside the time on a past window; the glyph gives way before the word is cut (under
+  375px, under 440px on a past window, which under 375px gives up its chevron too). All are `aria-hidden`: the pill's
   name says the kind once, at its head, as before.
 - A 504px control now leaves about 293px for the pill, which holds "Wednesday sunrise", the time and the widest verdict
   word. The verdict's region, scope and rated count return from a 560px slot, the pick medallion from 640px.
