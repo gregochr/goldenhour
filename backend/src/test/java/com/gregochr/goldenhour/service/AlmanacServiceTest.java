@@ -20,6 +20,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -762,5 +763,97 @@ class AlmanacServiceTest {
         assertThat(response.counts().forecast()).isZero();
         assertThat(response.counts().byFamily()).containsEntry("night-sky", 1)
                 .containsEntry("eclipse", 1);
+    }
+
+    /** A source whose revision the test moves, or makes unreadable. */
+    private static final class RevisedSource implements AlmanacSource {
+        private final AtomicInteger calls = new AtomicInteger();
+        private Object revision = "one";
+        private boolean unreadable;
+        private boolean failing;
+
+        @Override
+        public List<AlmanacEvent> events(LocalDate from, LocalDate to) {
+            calls.incrementAndGet();
+            if (failing) {
+                throw new IllegalStateException("db down");
+            }
+            return List.of(event(from, from, "solstice"));
+        }
+
+        @Override
+        public Object revision() {
+            if (unreadable) {
+                throw new IllegalStateException("db down");
+            }
+            return revision;
+        }
+    }
+
+    @Test
+    @DisplayName("a changed revision rebuilds the cached feed once; an unreadable one says nothing")
+    void revisionDropsTheCachedFeed() {
+        RevisedSource source = new RevisedSource();
+        AlmanacService service = new AlmanacService(List.of(source), CLOCK, assembler(), Runnable::run);
+        service.getFeed();
+        service.getFeed();
+        assertThat(source.calls).hasValue(1);
+
+        source.revision = "two";
+        service.getFeed();
+        service.getFeed();
+        assertThat(source.calls).hasValue(2);
+
+        source.unreadable = true;
+        service.getFeed();
+        assertThat(source.calls).hasValue(2);
+    }
+
+    @Test
+    @DisplayName("a feed built from a newer revision replaces a fuller one built from the older")
+    void newerRevisionBeatsFullerFeed() {
+        RevisedSource source = new RevisedSource();
+        AlmanacService service = new AlmanacService(List.of(source), CLOCK, assembler(), Runnable::run);
+        assertThat(service.getFeed().entries()).hasSize(1);
+
+        source.revision = "two";
+        source.failing = true;
+        assertThat(service.getFeed().entries()).isEmpty();
+        assertThat(service.getFeed().entries()).isEmpty();
+        assertThat(source.calls).hasValue(2);
+    }
+
+    @Test
+    @DisplayName("after a change, a reader arriving mid-build does not stop the first build filling the cache")
+    void readerDuringARevisionRebuild() {
+        AtomicInteger calls = new AtomicInteger();
+        AtomicReference<Object> revision = new AtomicReference<>("one");
+        AtomicReference<Runnable> midBuild = new AtomicReference<>();
+        AlmanacSource source = new AlmanacSource() {
+            @Override
+            public List<AlmanacEvent> events(LocalDate from, LocalDate to) {
+                int call = calls.incrementAndGet();
+                Runnable arrives = midBuild.getAndSet(null);
+                if (arrives != null) {
+                    arrives.run();
+                }
+                return List.of(event(from, from.plusDays(call), "solstice"));
+            }
+
+            @Override
+            public Object revision() {
+                return revision.get();
+            }
+        };
+        AlmanacService service = new AlmanacService(List.of(source), CLOCK, assembler(), Runnable::run);
+        service.getFeed();
+        revision.set("two");
+        AtomicReference<ComingUpResponse> second = new AtomicReference<>();
+        midBuild.set(() -> second.set(service.getFeed()));
+
+        service.getFeed();
+
+        assertThat(service.getFeed()).as("the second reader's build finished first and stays").isSameAs(second.get());
+        assertThat(calls).hasValue(3);
     }
 }

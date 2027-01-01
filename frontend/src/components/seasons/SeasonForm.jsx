@@ -73,7 +73,7 @@ function IconPicker({ value, onChange }) {
 
 IconPicker.propTypes = { value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
 
-/** A report of this year: a date, or nothing. */
+/** A report: a date, or nothing. */
 function ReportField({ label, id, value, onChange }) {
   return (
     <div>
@@ -154,8 +154,8 @@ export default function SeasonForm({ season = null, onSave, onCancel, busy, erro
       <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
         <MonthDayField legend="Usual first day" value={values.startDay} onChange={(v) => set('startDay', v)} testId="season-start" />
         <MonthDayField legend="Usual last day" value={values.endDay} onChange={(v) => set('endDay', v)} testId="season-end" />
-        <ReportField label="Reported out on (this year)" id="season-out-on" value={values.outOn} onChange={(v) => set('outOn', v)} />
-        <ReportField label="Reported over on (this year)" id="season-over-on" value={values.overOn} onChange={(v) => set('overOn', v)} />
+        <ReportField label="Reported out on" id="season-out-on" value={values.outOn} onChange={(v) => set('outOn', v)} />
+        <ReportField label="Reported over on" id="season-over-on" value={values.overOn} onChange={(v) => set('overOn', v)} />
       </div>
       <label className="flex items-center gap-2 text-ctl text-ink phone:min-h-11">
         <input

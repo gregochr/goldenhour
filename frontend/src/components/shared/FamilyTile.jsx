@@ -3,13 +3,14 @@ import PropTypes from 'prop-types';
 import { WARNING_LEVELS } from '../../utils/warnings.js';
 import { almanacIconType } from '../../utils/almanacIcons.js';
 import TopicIcon from '../map/TopicIcon.jsx';
+import SeasonIcon from './SeasonIcon.jsx';
 
 /**
- * The seven date families the server serves on {@code ComingUpEntry.family} (Fell F5h, D12). The client never derives a
+ * The date families the server serves on {@code ComingUpEntry.family} (Fell F5h, D12). The client never derives a
  * family: it only draws the one the row carries, and an unknown value (a family added on the server first) falls back to
  * a plain calendar mark so a row is never left without a tile.
  */
-export const FAMILIES = ['coastal', 'aurora', 'air', 'night-sky', 'sun-moon', 'dust', 'eclipse'];
+export const FAMILIES = ['coastal', 'aurora', 'air', 'night-sky', 'sun-moon', 'dust', 'eclipse', 'season'];
 
 /**
  * The family a Met Office warning entry carries ({@code ComingUpWarningMerger.FAMILY}): an eighth tile, filled in the
@@ -17,6 +18,9 @@ export const FAMILIES = ['coastal', 'aurora', 'air', 'night-sky', 'sun-moon', 'd
  * forbids one, weather-warnings.md).
  */
 export const WARNING_FAMILY = 'warning';
+
+/** The family every season row carries: its tile draws the season's own served icon (SeasonIcon), not a family one. */
+export const SEASON_FAMILY = 'season';
 
 /** One path set per family, drawn on a 24 x 24 grid with a round 1.8 stroke. */
 const ICON_PATHS = {
@@ -85,6 +89,31 @@ const FALLBACK_PATHS = (
   </>
 );
 
+/** The mark inside the tile: a season's own icon, else the type's topic icon, else the family's (or the fallback). */
+function TileIcon({ family = undefined, icon = undefined, iconType = null }) {
+  if (family === SEASON_FAMILY) return <SeasonIcon icon={icon} />;
+  if (iconType) return <TopicIcon type={iconType} />;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      focusable="false"
+    >
+      {Object.hasOwn(ICON_PATHS, family ?? '') ? ICON_PATHS[family] : FALLBACK_PATHS}
+    </svg>
+  );
+}
+
+TileIcon.propTypes = {
+  family: PropTypes.string,
+  icon: PropTypes.string,
+  iconType: PropTypes.string,
+};
+
 /**
  * A tinted, rounded tile carrying the family's one icon. Decorative ({@code aria-hidden}): the row's own words name the
  * date, so the tile adds recognition and never a name. The tint comes from the family's topic colour through the
@@ -94,12 +123,13 @@ const FALLBACK_PATHS = (
  * @param {string} props.family the served family
  * @param {string} [props.type] the served wire type; a type with a topic line icon draws it (the warning family never does)
  * @param {string} [props.level] a warning's served level (`YELLOW`, `AMBER`, `RED`), for the warning tile
+ * @param {?string} [props.icon] a season row's served icon key
  * @param {string} [props.size] `sm` (32 px, the rows) or `lg` (44 px, the detail header)
  */
 export default function FamilyTile({
-  family, type = undefined, size = 'sm', level = undefined,
+  family, type = undefined, size = 'sm', level = undefined, icon = undefined,
 }) {
-  const known = Object.hasOwn(ICON_PATHS, family ?? '');
+  const known = family === SEASON_FAMILY || Object.hasOwn(ICON_PATHS, family ?? '');
   const isWarning = family === WARNING_FAMILY;
   // The row's own type picks the icon; a type with none falls back to its family's path below (never the family icon).
   const iconType = isWarning ? null : almanacIconType({ type });
@@ -116,21 +146,7 @@ export default function FamilyTile({
       data-testid="coming-up-tile"
       aria-hidden="true"
     >
-      {iconType ? (
-        <TopicIcon type={iconType} />
-      ) : (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          focusable="false"
-        >
-          {known ? ICON_PATHS[family] : FALLBACK_PATHS}
-        </svg>
-      )}
+      <TileIcon family={family} icon={icon} iconType={iconType} />
     </span>
   );
 }
@@ -140,4 +156,6 @@ FamilyTile.propTypes = {
   type: PropTypes.string,
   size: PropTypes.oneOf(['sm', 'lg']),
   level: PropTypes.string,
+  /** A season row's served icon key; anything unknown draws the flower. */
+  icon: PropTypes.string,
 };

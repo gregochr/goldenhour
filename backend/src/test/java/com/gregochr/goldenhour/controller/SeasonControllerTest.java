@@ -42,20 +42,22 @@ class SeasonControllerTest extends AbstractControllerTest {
             + "\"startDay\":\"08-10\",\"endDay\":\"09-15\",\"outOn\":\"2026-08-04\"}";
 
     private static final List<SeasonWindow> WINDOWS = List.of(
-            new SeasonWindow(LocalDate.of(2026, 8, 4), LocalDate.of(2026, 9, 15)),
-            new SeasonWindow(LocalDate.of(2027, 8, 10), LocalDate.of(2027, 9, 15)));
+            new SeasonWindow(LocalDate.of(2026, 8, 4), LocalDate.of(2026, 9, 15), true),
+            new SeasonWindow(LocalDate.of(2027, 8, 10), LocalDate.of(2027, 9, 15), false));
 
     private static final String PUBLIC_FIELDS = "\"code\":\"example-bloom\",\"label\":\"Example Bloom\","
             + "\"icon\":\"flower\",\"when\":\"Mid-August to mid-September\","
             + "\"reported\":\"Began on 4 August this year\",\"windows\":["
-            + "{\"start\":\"2026-08-04\",\"end\":\"2026-09-15\"},{\"start\":\"2027-08-10\",\"end\":\"2027-09-15\"}]";
+            + "{\"start\":\"2026-08-04\",\"end\":\"2026-09-15\",\"reported\":true},"
+            + "{\"start\":\"2027-08-10\",\"end\":\"2027-09-15\",\"reported\":false}]";
 
     @Autowired
     private MockMvc mockMvc;
 
     private static AdminSeasonDto row() {
         return new AdminSeasonDto("example-bloom", "Example Bloom", "flower", "Mid-August to mid-September",
-                "Began on 4 August this year", WINDOWS, "08-10", "09-15", LocalDate.of(2026, 8, 4), null, true, 3);
+                "Began on 4 August this year", WINDOWS, "08-10", "09-15", LocalDate.of(2026, 8, 4), null,
+                LocalDate.of(2026, 8, 4), null, true, 3);
     }
 
     @Test
@@ -86,7 +88,9 @@ class SeasonControllerTest extends AbstractControllerTest {
         mockMvc.perform(get("/api/admin/seasons"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[{" + PUBLIC_FIELDS + ",\"startDay\":\"08-10\",\"endDay\":\"09-15\","
-                        + "\"outOn\":\"2026-08-04\",\"overOn\":null,\"enabled\":true,\"placeCount\":3}]", true));
+                        + "\"outOn\":\"2026-08-04\",\"overOn\":null,"
+                        + "\"currentOutOn\":\"2026-08-04\","
+                        + "\"currentOverOn\":null,\"enabled\":true,\"placeCount\":3}]", true));
     }
 
     @Test
