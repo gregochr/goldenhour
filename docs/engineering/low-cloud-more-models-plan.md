@@ -1,6 +1,6 @@
 # Would more weather models improve the low-cloud blend?
 
-**Status:** M1 (forecast collection) done on 2026-12-31 (§11); M2 (live API check) done on 2027-01-01 (§12); the M3 scorer is written and the choice is not made yet. Nothing scored. Plan of 2026-12-31, revised after one adversarial review (§10). **Measurement only:** no production code, no Claude spend, no "How was it?" ratings needed, and no calls on production's
+**Status:** **E was chosen on 2027-01-01** (§13): a 4.0% cut when the blend decides everything, 2.6% in rescue form. It proves nothing yet. Next: M4 and M5, after January's verdict. M1 is in §11, M2 in §12. Plan of 2026-12-31, revised after one adversarial review (§10). **Measurement only:** no production code, no Claude spend, no "How was it?" ratings needed, and no calls on production's
 Open-Meteo allowance. Follows `low-cloud-blend-at-our-places-plan.md` (Part A, passed). It changes nothing in `low-cloud-blend-fresh-days-plan.md` or `low-cloud-blend-rescue-plan.md`: their models, table,
 marks and dates stand.
 
@@ -190,3 +190,36 @@ To make 3% fewer wrong calls (about 73), A needs about 65% of its changed calls 
 
 **Readings of §4 and §6 that the scorer fixes**, written before any candidate was scored: the 3% and 98% steps compare wrong calls with the blend deciding, and rescue form only drops candidates; models shown on the side get
 their own tables; "disagreement" is the spread between the four current cones; a scored day is a date with at least one scored unit; and the proof takes only the form January allows.
+
+## 13. The choice (2027-01-01)
+
+Run once, on the merged scorer (`53accfca5`). Full output: `data-more/choice.md`; frozen candidate and table: `data-more/choice.json`. 43 days, 55 airports, 11,623 units, 6,375 blocked. "Now" makes 2,445 wrong calls, the
+same as Part A published.
+
+| | Models | Wrong calls | Fewer than Now | Wrong, rescue form | Fewer than Now | |
+|---|---|---|---|---|---|---|
+| Now | 4 | 2,445 | | 2,647 | | |
+| A: ECMWF 9 km for 0.25° | 4 | 2,452 | -0.3% | 2,648 | 0.0% | dropped |
+| B: + DMI | 5 | 2,413 | 1.3% | 2,624 | 0.9% | dropped |
+| C: + AIFS | 5 | 2,384 | 2.5% | 2,620 | 1.0% | dropped |
+| D: A + DMI | 5 | 2,412 | 1.3% | 2,610 | 1.4% | dropped |
+| **E: A + DMI + AIFS** | 6 | **2,347** | **4.0%** | **2,578** | **2.6%** | **chosen** |
+
+**What it says**
+
+- E is the only candidate to clear the 3% bar. It is wrong 20.2% of the time, against 21.0% for "Now": about one call in 120.
+- **The sharper ECMWF gains nothing** (A). It was the only candidate that fits the free service, so no free improvement was found.
+- AIFS is the most useful single addition (C), although alone it is no better than the ECMWF model we use.
+- No model alone comes near the blend: the best is ECMWF 0.25°, at 2,669.
+- NOAA's AIGFS makes the blend worse.
+
+**How sure** (worked out after the choice, outside the scorer, deciding nothing; days resampled in blocks of 5): with the blend deciding, the cut is 4.0%, one-sided 95% bounds 1.6% and 6.2%. In rescue form it is 2.6%, bounds 1.5% and 3.8%.
+
+**Expect the proof to be hard, above all in rescue form.** E was the best of five on these days, so its true gain is probably a little smaller than it looks. The proof needs 3%, and in rescue form E made only 2.6% here:
+about a quarter of the resampled periods reached 3%. Rescue form is what is being built first, and it decides if January allows that use alone. The mark is not moved.
+
+**Cost.** Six models are over Open-Meteo's free allowance all year by §3's estimate, so E would need a paid plan. That is the owner's decision, and only if the proof passes.
+
+**Ireland**, scored apart: 430 units at two neighbouring airports, 86 wrong for E and 85 for "Now". No gain shown, and far too few to say more.
+
+**Do not edit** `more_score.py`, `cone_score.py`, `blend_score.py`, `cone_common.py`, `data-cone/` or `data-more/tables.json` before the proof: their hashes are frozen in `choice.json` and the proof refuses if any changes.
