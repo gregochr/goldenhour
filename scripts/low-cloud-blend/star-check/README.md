@@ -18,7 +18,7 @@ cd scripts/low-cloud-blend/star-check
 cat export.sql | ssh dockermacmini "docker exec -i goldenhour-db psql -X -At -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -v night=2027-01-02" > night1.jsonl
 
 # 2. Choose the slots.
-python3 -I select.py night1.jsonl --out run
+python3 -I choose.py night1.jsonl --out run
 
 # 3. Rewrite, check and price. Sends nothing.
 python3 -I send.py run
@@ -35,7 +35,9 @@ On the production machine itself, drop the `ssh dockermacmini "…"` wrapper and
 `< export.sql > night1.jsonl`.
 
 - **A group is short** (step 2 says which): export the next night too (`-v night=…` into `night2.jsonl`) and run
-  `python3 -I select.py night1.jsonl night2.jsonl --out run`.
+  `python3 -I choose.py night1.jsonl night2.jsonl --out run`. An extra night only works while two and three days
+  ahead are still on `record`: afterwards the stored messages already hold the blend and the export skips them.
+  So do not switch on before the check is finished.
 - **Step 4 stops or is interrupted:** run it again. The batch ids are kept in `run/batch/batches.json` and are
   collected, not sent again. Do not delete that file. Check out nothing else in between.
 - **A dry run** that sends nothing: `python3 -I send.py run --fake`, then

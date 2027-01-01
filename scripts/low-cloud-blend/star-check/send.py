@@ -30,7 +30,7 @@ def main(argv=None, runner=subprocess.call):
     parser.add_argument("--mvn-arg", action="append", default=[], help="extra Maven argument (repeatable)")
     args = parser.parse_args(argv)
     if not os.path.isfile(os.path.join(args.run_dir, "manifest.csv")):
-        print(f"error: {args.run_dir} has no manifest.csv; run select.py first", file=sys.stderr)
+        print(f"error: {args.run_dir} has no manifest.csv; run choose.py first", file=sys.stderr)
         return 2
     if args.confirm and not os.environ.get("ANTHROPIC_API_KEY"):
         print("error: export ANTHROPIC_API_KEY in this shell first", file=sys.stderr)

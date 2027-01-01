@@ -73,7 +73,7 @@ class StarCheckTest {
         return PromptHash.sha256Hex(new PromptBuilder().getSystemPrompt());
     }
 
-    /** A run folder as select.py writes one, with one slot per {group, todayCone, blendCone}. */
+    /** A run folder as choose.py writes one, with one slot per {group, todayCone, blendCone}. */
     private Path runDir(String hash, int recordedCone, String... groups) throws IOException {
         Path run = Files.createDirectories(dir.resolve("run"));
         Files.createDirectories(run.resolve("messages"));
@@ -180,14 +180,14 @@ class StarCheckTest {
     }
 
     @Test
-    @DisplayName("dry run: made-up export, select.py, rewrite, fake replies, analyse.py")
+    @DisplayName("dry run: made-up export, choose.py, rewrite, fake replies, analyse.py")
     void dryRun() throws Exception {
         assumeTrue(new ProcessBuilder("python3", "--version").start().waitFor() == 0);
         Path export = dir.resolve("night.jsonl");
         Files.write(export, madeUpExport());
         Path run = dir.resolve("run");
 
-        python("select.py", export.toString(), "--out", run.toString());
+        python("choose.py", export.toString(), "--out", run.toString());
         List<StoredPrompt> prompts = StarCheck.prepare(run);
         StarCheck.run(run, run.resolve("fake"), true, p -> StarCheckSendTest.fakeReplies(run, p), out);
         String report = python("analyse.py", run.toString(), "--runs", run.resolve("fake/runs.csv").toString());

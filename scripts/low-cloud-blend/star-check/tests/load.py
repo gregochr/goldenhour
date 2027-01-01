@@ -1,4 +1,4 @@
-"""Imports the scripts by path: "select" is also a builtin module, so it cannot be imported by name."""
+"""Imports the scripts by path, so the tests run from the folder above without making it a package."""
 import importlib.util
 import os
 

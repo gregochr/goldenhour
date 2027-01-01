@@ -174,5 +174,6 @@ The owner asked why parts already shown to work on past forecasts should wait, a
 - Three days ahead: up to 20 higher and 20 lower, judged by direction only. Fewer than 10 in either group: no verdict for three days ahead, and only `two-days` is switched on.
 - A group of two-day slots under 30 waits for the next night.
 - It uses the exact messages production sent, with only the sun-side low-cloud figures and the labels they drive replaced. Before anything is sent, rewriting each message with today's own figures must give back the same bytes.
+- The scripts and the commands are in `scripts/low-cloud-blend/star-check/README.md`. The chance group is drawn from the remaining two-day slots, whatever their move, and the estimated cost is about $0.25.
 
 **After switching on,** about 3 days in: the lists in §6 and in the rescue plan §6, as before.

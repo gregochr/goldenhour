@@ -7,7 +7,7 @@ import unittest
 
 from load import load
 
-sel = load("select")
+sel = load("choose")
 
 
 def row(i, today=20, blend=50, days=2, location=None, event="SUNSET", date="2027-01-10", message="m\né"):

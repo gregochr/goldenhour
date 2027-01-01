@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * The star check's preparation and gates: reads what {@code scripts/low-cloud-blend/star-check/select.py}
+ * The star check's preparation and gates: reads what {@code scripts/low-cloud-blend/star-check/choose.py}
  * chose, rewrites every message, proves the rewrite, prices the requests and refuses to send without
  * confirmation or above the cap. The sending itself is the replay harness's Batch mode.
  */

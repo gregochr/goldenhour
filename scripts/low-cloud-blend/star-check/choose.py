@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Choose the star check's slots (low-cloud-blend-all-days-plan.md §6 and §10) from one or more exports.
 
-Usage: python3 -I select.py night1.jsonl [night2.jsonl ...] --out run
+Usage: python3 -I choose.py night1.jsonl [night2.jsonl ...] --out run
 Writes run/manifest.csv, run/messages/<evaluation_id>.txt and run/selection.json. Exit 0 = selected,
 2 = a two-day group is under 30 (add the next night's export) or bad input. Nothing is written on exit 2.
-The file name shadows a stdlib module only by name: it is run as a script, never imported as "select".
 """
 import argparse
 import csv
