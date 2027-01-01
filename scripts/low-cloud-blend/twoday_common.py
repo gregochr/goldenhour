@@ -31,6 +31,7 @@ BEFORE_SUNRISE = timedelta(minutes=255)
 FIXED_LOOK = timedelta(hours=2, minutes=50)
 
 FIRST_EVENT = common.FIRST_DAY  # extraction starts here; tuning starts later (below)
+LAST_EVENT = date(2026, 12, 28)  # plan section 3: the last day with reports
 FIRST_TUNING = {1: date(2026, 10, 9), 2: date(2026, 10, 9), 3: date(2026, 10, 10)}
 LAST_TUNING = common.LAST_TUNING_DAY  # 14 November
 JANUARY_FIRST, JANUARY_LAST, JANUARY_EXTENDED = date(2027, 1, 1), date(2027, 1, 28), date(2027, 2, 11)
@@ -107,18 +108,6 @@ def same_start(ukmo_runs, glob_runs, look: datetime, hour: datetime):
     glob = {r["init"]: r for r in glob_runs if common.usable(r, look, hour)}
     shared = sorted(set(ukmo) & set(glob))
     return (ukmo[shared[-1]], glob[shared[-1]]) if shared else (None, None)
-
-
-def three_hour_bounds(hour: datetime):
-    """The UTC multiples of three hours on either side of ``hour`` (the same hour twice when on a step)."""
-    low = hour - timedelta(hours=hour.hour % 3)
-    return (low, low) if low == hour else (low, low + timedelta(hours=3))
-
-
-def thinned(a: float, b: float, hour: datetime) -> float:
-    """A value at ``hour`` from the two three-hourly steps only, linear in time."""
-    w = (hour.hour % 3) / 3
-    return a * (1 - w) + b * w
 
 
 # ---------------------------------------------------------------- the 10 km Met Office grid

@@ -1,0 +1,31 @@
+{
+ "models": {
+  "arpege": {
+   "cells": 801,
+   "points_whose_cell_changed": 2715,
+   "share_changed": 0.0979
+  },
+  "ecmwf": {
+   "cells": 309,
+   "points_whose_cell_changed": 2934,
+   "share_changed": 0.1058
+  },
+  "glob": {
+   "cells": 663,
+   "points_whose_cell_changed": 3113,
+   "share_changed": 0.1123
+  },
+  "icon": {
+   "cells": 1042,
+   "points_whose_cell_changed": 2975,
+   "share_changed": 0.1073
+  },
+  "ukmo": {
+   "cells": 3825,
+   "points_whose_cell_changed": 1412,
+   "share_changed": 0.0509
+  }
+ },
+ "points": 27720,
+ "target_at_zero": 4115
+}

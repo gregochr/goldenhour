@@ -132,11 +132,9 @@ def blend_cone(columns):
     return cc.cone_of(*mixed.T), ok
 
 
-def thinned_cone(columns, hours):
-    """G1 from the three-hourly steps only, filled linearly as G2 is."""
-    low, high = points(columns, "glob", "glob_low3"), points(columns, "glob", "glob_high3")
-    values = np.stack([tc.thinned(low[i], high[i], h) for i, h in enumerate(hours)]) if len(hours) else low
-    v, ok = whole(values)
+def thinned_cone(columns):
+    """G1 from its three-hourly steps only, filled by the curve as G2 is (made in assemble)."""
+    v, ok = whole(points(columns, "glob", "glob_thin"))
     return cc.cone_of(*v.T), ok
 
 
@@ -330,7 +328,7 @@ def cause_variants(window, data):
     sg1, sg1ok = cone(data[(1, tc.SAME)], "glob")
     su1, su1ok = cone(data[(1, tc.SAME)], "ukmo")
     out["G1 and U1 from the same start time"] = (g2, sg1, su1, days & g2ok & sg1ok & su1ok)
-    tg1, tg1ok = thinned_cone(data[(1, tc.MAIN)], hours)
+    tg1, tg1ok = thinned_cone(data[(1, tc.MAIN)])
     out["G1 thinned to three-hourly steps"] = (g2, tg1, u1, days & g2ok & tg1ok & u1ok)
     on_step = np.array([h.hour % 3 == 0 for h in hours], dtype=bool)
     out["event hours on a three-hourly step only"] = (g2, g1, u1, out["main"][3] & on_step)
@@ -362,6 +360,37 @@ def cause_compute(window, data):
             split = split_of(of(g2[mask]), of(g1[mask]), of(u1[mask]), data["date"][mask])
             out[stat][name] = (int(mask.sum()), int(len(np.unique(data["date"][mask]))), split, reading(split))
     return out
+
+
+def dropped_counts(window, data, seen, lead, first, last, variant=tc.MAIN):
+    """What leaves the units at one lead, by reason. A unit without two models counts under both."""
+    days = in_days(data["date"], first, last)
+    missing = {m: ~cone(data[(lead, variant)], m)[1] for m in tc.BLEND}
+    forecast_ok = days & ~np.logical_or.reduce(list(missing.values()))
+    has = truth_arrays(data["keys"], seen)[0]
+    return {"all": int(days.sum()), "missing": {m: int((v & days).sum()) for m, v in missing.items()},
+            "no_forecast": int((days & ~forecast_ok).sum()), "no_report": int((forecast_ok & ~has).sum()),
+            "scored": int((forecast_ok & has).sum()),
+            "scored_without_2km": int((forecast_ok & has & ~cone(data[(1, variant)], "ukmo")[1]).sum())}
+
+
+def dropped_lines(title, c):
+    each = ", ".join(f"{m} {n}" for m, n in c["missing"].items())
+    return [f"- {title}: {c['all']} units; {c['no_forecast']} dropped for a missing model ({each}); "
+            f"{c['no_report']} for no usable report; {c['scored']} scored, {c['scored_without_2km']} of them without "
+            "the 2 km model (left out of the promise's next-day column only)."]
+
+
+def cause_dropped_lines(window, data):
+    """Units of the days that each split leaves out for a missing value (reports play no part in question 1)."""
+    days = in_days(data["date"], tc.FIRST_TUNING[2], window.last)
+    out = ["## Dropped units", "", f"{int(days.sum())} units from {tc.FIRST_TUNING[2]} to {window.last}.", ""]
+    for name, (_, _, _, mask) in cause_variants(window, data).items():
+        out.append(f"- {name}: {int((days & ~mask).sum())} dropped, {int(mask.sum())} kept")
+    parts = {"G2": data[(2, tc.MAIN)], "G1": data[(1, tc.MAIN)]}
+    each = [f"{n} {int((days & ~cone(c, 'glob')[1]).sum())}" for n, c in parts.items()]
+    each.append(f"U1 {int((days & ~cone(data[(1, tc.MAIN)], 'ukmo')[1]).sum())}")
+    return out + ["", "In the main split, missing: " + ", ".join(each) + ".", ""]
 
 
 def cause_shown(window, data, seen):
@@ -423,6 +452,7 @@ def cause(window=None):
             text.append(f"| {name} | {n} | {days} | {fmt(split['jump'])} | {fmt(split['freshness'])} "
                         f"| {fmt(split['model'])} | {fmt(split['model_minus_freshness'])} | {read} |")
         text.append("")
+    text += cause_dropped_lines(window, data)
     text += cause_shown(window, data, observed(window)) + run_start_lines(window)
     text += ["", "## Inputs", ""] + [f"- {n}: sha256 {h}" for n, h in sorted(hashes(window).items())]
     body = "\n".join(text) + "\n"
@@ -589,8 +619,8 @@ def scored_units(window, data, seen, lead, first, last, frozen, variant=tc.MAIN)
     return translate(subset(units, units["has"]), frozen)
 
 
-def report_body(window, data, seen, choice, first, last, min_days):
-    """(lead 2 score, text) for the verdict and everything shown beside it."""
+def report_body(window, data, seen, choice, first, last, min_days, eligible=tuple(FIXES)):
+    """(lead 2 score, text) for the verdict and everything shown beside it. Only ``eligible`` fixes may PASS."""
     text, scores = [], {}
     for lead in (2, 3):
         frozen = choice["leads"][str(lead)]
@@ -598,8 +628,13 @@ def report_body(window, data, seen, choice, first, last, min_days):
         units = scored_units(window, data, seen, lead, start, last, frozen)
         truth = units["low"]
         scores[lead] = score(units, truth, frozen["own_line"], min_days)
+        for name in FIXES:
+            if lead == VERDICT_LEAD and name not in eligible and scores[lead][name]["outcome"] == "PASS":
+                scores[lead][name]["outcome"] = NO_VERDICT
         title = "Two days ahead (T+2): the verdict" if lead == VERDICT_LEAD else "Three days ahead (T+3): shown only"
-        text += ["## " + title, ""] + score_lines("The rules", scores[lead], lead == VERDICT_LEAD)
+        text += ["## " + title, ""] + dropped_lines("Dropped units", dropped_counts(window, data, seen, lead, start,
+                                                                                   last)) + [""]
+        text += score_lines("The rules", scores[lead], lead == VERDICT_LEAD)
         text += ["### Shown, unable to change the verdict", ""] if lead == VERDICT_LEAD else []
         text += promise_lines(units, truth) + alone_lines(units, truth, frozen["model_lines"])
         where = regions(units["station"])
@@ -612,6 +647,9 @@ def report_body(window, data, seen, choice, first, last, min_days):
         text += score_lines("A fixed 02:50 look (same tables and lines)",
                             score(fixed, fixed["low"], frozen["own_line"], min_days), False)
     return scores[VERDICT_LEAD], text
+
+
+NO_VERDICT = "NO VERDICT (did not pass in autumn)"
 
 
 def read_cause(window):
@@ -632,6 +670,8 @@ def run_test(window=None):
     if os.path.exists(md) or os.path.exists(js):
         raise SystemExit("result.md exists: the test days are scored once")
     choice = load_choice(window)
+    if read_cause(window) is None or not os.path.exists(window.file("cause.md")):
+        raise SystemExit("no cause.md: question 1 is answered (run cause) before the test days are scored")
     data = forecasts(window)
     assert_no_2km(window, data)
     first = splits(window, VERDICT_LEAD)["test"][0]
@@ -689,7 +729,8 @@ def run_january(window=None, frozen=None):
     assert_no_2km(window, data)
     seen = observed(window)
     last = january_last(window, data, seen)
-    lead2, body = report_body(window, data, seen, choice, tc.JANUARY_FIRST, last, MIN_JANUARY_DAYS)
+    passed = tuple(name for name in FIXES if autumn[name] == "PASS")
+    lead2, body = report_body(window, data, seen, choice, tc.JANUARY_FIRST, last, MIN_JANUARY_DAYS, passed)
     text = ["# Low cloud two days ahead: January", "",
             f"Events {tc.JANUARY_FIRST} to {last}. Tables and lines frozen from the autumn tuning days; no refit. "
             f"Bootstrap {DRAWS} draws of {bs.BLOCK_DAYS}-day blocks, seed {SEED}.", "", verdict_summary(lead2), "",

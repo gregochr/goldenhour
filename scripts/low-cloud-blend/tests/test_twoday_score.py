@@ -1,5 +1,6 @@
 """The two-day scorer on made-up data only."""
 import io
+import json
 import os
 import sys
 import tempfile
@@ -216,7 +217,7 @@ def make_window(folder, first, last, seed=1, leak_2km=False):
                         noise = 45 if model == "glob" else 25
                         value = np.clip(base + rng.normal(0, noise) + rng.normal(0, 5, 3), 0, 100)
                         row += [f"{day.isoformat()}T00:00:00Z"] + [te.number(v) for v in value]
-                    row += [te.number(float(base))] * 6 if (lead, variant) == (1, tc.MAIN) else [""] * 6
+                    row += [te.number(float(base))] * 3 if (lead, variant) == (1, tc.MAIN) else [""] * 3
                     rows.append(row)
         day += timedelta(days=1)
     common.write_csv_gz(window.file("forecasts.csv.gz"), te.header(), rows)
@@ -242,12 +243,43 @@ class EndToEndTest(unittest.TestCase):
         os.makedirs(folder)
         cls.window = make_window(folder, date(2026, 10, 6), date(2026, 12, 20))
         cls.choice = quiet(ts.tune, cls.window)
+        try:
+            ts.run_test(cls.window)
+        except SystemExit as err:
+            cls.refusal = str(err)
+        quiet(ts.cause, cls.window)
         cls.lead2 = quiet(ts.run_test, cls.window)
 
     @classmethod
     def tearDownClass(cls):
         cls.patch.stop()
         cls.tmp.cleanup()
+
+    def test_test_waits_for_cause(self):
+        self.assertIn("run cause", self.refusal)
+
+    def test_dropped_units_are_printed(self):
+        for name in ("cause.md", "result.md"):
+            with open(self.window.file(name)) as fh:
+                self.assertIn("Dropped units", fh.read())
+
+    def test_january_passes_only_a_fix_that_passed_in_autumn(self):
+        folder = os.path.join(self.tmp.name, "blend-only")
+        os.makedirs(folder)
+        frozen = tc.Window(self.window.first, self.window.last, folder, folder)
+        with open(self.window.file("choice.json")) as fh:
+            ts.write_json(frozen.file("choice.json"), json.load(fh))
+        ts.write_json(frozen.file("result.json"), {"blend": "PASS", "cheap": "WEAK",
+                                                   "choice_sha256": ts.bs.sha(frozen.file("choice.json"))})
+        window = self.january("jan-blend-only", date(2027, 1, 28))
+        real = ts.outcome
+
+        def every_fix_meets(result, needed, counts, min_days):
+            return "PASS" if min_days == ts.MIN_JANUARY_DAYS else real(result, needed, counts, min_days)
+        with mock.patch.object(ts, "outcome", every_fix_meets):
+            lead2 = quiet(ts.run_january, window, frozen)
+        self.assertEqual("PASS", lead2["blend"]["outcome"])
+        self.assertEqual(ts.NO_VERDICT, lead2["cheap"]["outcome"])
 
     def test_tune_keeps_to_tuning_days(self):
         self.assertEqual(37, self.choice["leads"]["2"]["tuning_days"])  # 9 October to 14 November

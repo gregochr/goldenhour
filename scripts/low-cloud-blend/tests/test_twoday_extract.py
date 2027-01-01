@@ -21,7 +21,7 @@ class RowTest(unittest.TestCase):
         values = np.array([np.arange(20) * 3.0 + c for c in range(4)])
         entry = {"times": times, "values": values}
         run = {m: {"run": "x", "init": START} for m in models}
-        cells = {m: np.array([[0, 1, 2, 3]]) for m in tc.MODELS}
+        cells = {m: np.array([[0, 1, 2]]) for m in tc.MODELS}
         day = datetime(2026, 10, 9).date()
         hour = datetime(2026, 10, 9, 7, tzinfo=timezone.utc)
         row = te.assemble_row(VIEW, day, hour, lead, variant, run, lambda m, r: entry, cells, 0)
@@ -33,13 +33,9 @@ class RowTest(unittest.TestCase):
         self.assertEqual(["43", "44", "45"], [r[f"icon_{p}"] for p in tc.POINTS])
         self.assertNotIn("icon_far", r)
 
-    def test_bounds_of_the_10km_model_reproduce_the_thinned_value(self):
-        r = self.row()
-        self.assertEqual("42", r["glob_low3_c1"])  # 06 UTC
-        self.assertEqual("45", r["glob_high3_c1"])  # 09 UTC
-        hour = datetime(2026, 10, 9, 7, tzinfo=timezone.utc)
-        self.assertAlmostEqual(43.0, tc.thinned(42, 45, hour))
-        self.assertEqual("", self.row(lead=2)["glob_low3_c1"])
+    def test_the_thinned_10km_value_is_made_for_lead_1_only(self):
+        self.assertEqual("43", self.row()["glob_thin_c1"])  # a straight series, so the curve gives the line
+        self.assertEqual("", self.row(lead=2)["glob_thin_c1"])
 
     def test_missing_models_are_blank(self):
         r = self.row(variant=tc.SAME, models=["ukmo", "glob"])

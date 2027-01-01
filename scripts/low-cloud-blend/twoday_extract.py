@@ -1,6 +1,7 @@
 """Step 1 of two-day-low-cloud-plan.md: five models at three leads. No observation is read here.
 
-``index``     the made-up viewpoints and their cells, and every run with its availability and own times.
+``index``     the made-up viewpoints, their cells (Open-Meteo's land rule, twoday_cells.py), and every run with its
+              availability and own times.
 ``fetch``     the runs the looks use (rerun until "remaining: 0").
 ``assemble``  forecasts.csv.gz, runs.csv.gz, extract_stats.json (counts only).
 ``proofs``    the 10 km grid's orientation, nearest cells and direct reads. Forecasts only.
@@ -25,11 +26,12 @@ import numpy as np
 from omfiles import OmFileReader
 
 import common
-import cone_common as cc
 import cone_extract as ce
 import extract
 import grids
 import more_extract
+import twoday_cells as cells_rule
+import twoday_curve as curve
 import omio
 import s3
 import twoday_common as tc
@@ -64,26 +66,69 @@ def run_times(fs, key: str):
     return [int((t - extract.EPOCH).total_seconds()) for t in times]
 
 
+def view_points(views):
+    return [(float(v[f"{p}_lat"]), float(v[f"{p}_lon"])) for v in views for p in tc.POINTS]
+
+
 def views_and_cells(window: tc.Window):
-    """viewpoints.csv.gz and the cells of every model (cone_extract's own code for the old four)."""
+    """viewpoints.csv.gz, then every model's cells by Open-Meteo's land rule (and the nearest, to count changes)."""
     with tc.part_a(window):
-        ce.cmd_viewpoints(None)
+        ce.cmd_viewpoints(None)  # its nearest cells are overwritten below
         views = ce.load_viewpoints()
-    points = [(float(v[f"{p}_lat"]), float(v[f"{p}_lon"])) for v in views for p in cc.POINTS]
-    each = [tc.glob_nearest(*p) for p in points]
-    cells = sorted(set(each))
-    where = {c: i for i, c in enumerate(cells)}
-    np.savez_compressed(window.raw("cells_glob.npz"), cells=np.array(cells),
-                        point=np.array([where[c] for c in each]).reshape(len(views), len(cc.POINTS)))
-    print("glob cells", len(cells))
+    points = view_points(views)
+    targets = cells_rule.target_elevations(points, window.raw("dem"))
+    table = {"target_m": [number(t) for t in targets]}
+    counts = {"points": len(points), "target_at_zero": int((targets == 0).sum()), "models": {}}
+    for model in tc.MODELS:
+        chosen = cells_rule.choose(model, window, points, targets)
+        each = [c for c, _ in chosen]
+        cells = sorted(set(each))
+        where = {c: i for i, c in enumerate(cells)}
+        np.savez_compressed(window.raw(f"cells_{model}.npz"), cells=np.array(cells),
+                            point=np.array([where[c] for c in each]).reshape(len(views), len(tc.POINTS)))
+        changed = sum(c != n for c, n in chosen)
+        counts["models"][model] = {"cells": len(cells), "points_whose_cell_changed": int(changed),
+                                   "share_changed": round(changed / len(points), 4)}
+        table[f"{model}_cell"] = [f"{c[0]}:{c[1]}" for c in each]
+        table[f"{model}_nearest"] = [f"{n[0]}:{n[1]}" for _, n in chosen]
+        print(model, counts["models"][model], flush=True)
+    keys = [(v["station"], v["date"], v["event"], p) for v in views for p in tc.POINTS]
+    common.write_csv_gz(window.file("cells.csv.gz"), ["station", "date", "event", "point", *table],
+                        [[*k, *(table[name][i] for name in table)] for i, k in enumerate(keys)])
+    with open(window.file("cell_stats.json"), "w") as fh:
+        json.dump(counts, fh, indent=1, sort_keys=True)
+    with open(window.raw(CELLS_META), "w") as fh:
+        json.dump(cache_meta(window), fh, sort_keys=True)
+
+
+CELLS_META = "cells_meta.json"
+
+
+def cache_meta(window):
+    return {"first": window.first.isoformat(), "last": window.last.isoformat(), "rule": cells_rule.CELL_RULE}
+
+
+def check_cache(window):
+    """Refuse cached cells or point values made for another last day or cell rule (they would be read silently)."""
+    root = window.raw()
+    names = os.listdir(root) if os.path.isdir(root) else []
+    points = window.raw("pts")
+    stale_files = [n for n in names if n.startswith("cells_") and n.endswith(".npz")]
+    stale_files += ["pts/"] if os.path.isdir(points) and os.listdir(points) else []
+    if not stale_files:
+        return
+    meta = extract.load_json(window.raw(CELLS_META), None)
+    if meta != cache_meta(window):
+        raise SystemExit(f"cached cells or values were made for {meta or 'an unknown window and rule'}, not "
+                         f"{cache_meta(window)}: delete cells_*.npz and pts/ in {root} (keep runs_*.json)")
 
 
 def cmd_index(window, a):
     os.makedirs(window.raw(), exist_ok=True)
+    check_cache(window)
     fs = omio.filesystem()
-    with tc.part_a(window):
-        omio.native_coordinates(fs, window.cache)
-    if not os.path.exists(window.raw("cells_glob.npz")):
+    omio.native_coordinates(fs, window.cache)
+    if not os.path.exists(window.raw(CELLS_META)):
         views_and_cells(window)
     for model in tc.MODELS:
         path = window.raw(f"runs_{model}.json")
@@ -210,6 +255,7 @@ def fetch_run(window, fs, selector, model, run, cells):
 
 
 def cmd_fetch(window, a):
+    check_cache(window)
     for name in ("pts", "tmp"):
         os.makedirs(window.raw(name), exist_ok=True)
     selector = Selector(window.cache)
@@ -256,26 +302,25 @@ def header():
     out = ["station", "date", "event", "lead", "variant", "look_time", "event_hour"]
     for model in tc.MODELS:
         out += [f"{model}_run"] + [f"{model}_{p}" for p in tc.POINTS]
-    return out + [f"glob_{s}_{p}" for s in ("low3", "high3") for p in tc.POINTS]
+    return out + [f"glob_thin_{p}" for p in tc.POINTS]
 
 
 def assemble_row(v, day, hour, lead, variant, run, data, cells, n):
     """One table row. ``data(model, run)`` gives the fetched entry, ``cells[model][n]`` this unit's cells."""
     look = tc.look_time(day, lead, tc.MAIN if variant == tc.SAME else variant)
     row = [v["station"], v["date"], v["event"], lead, variant, common.iso(look), v["event_hour"]]
-    bounds = ["", "", "", "", "", ""]
+    thin = ["", "", ""]
     for model in tc.MODELS:
         chosen = run.get(model)
         if not chosen:
             row += ["", "", "", ""]
             continue
         entry = data(model, chosen["run"])
-        series = [entry["values"][c] for c in cells[model][n][:len(tc.POINTS)]]  # not the far point
-        row += [common.iso(chosen["init"])] + [number(common.value_at(entry["times"], s, hour)) for s in series]
+        series = [entry["values"][c] for c in cells[model][n]]
+        row += [common.iso(chosen["init"])] + [number(curve.value_at(model, entry["times"], s, hour)) for s in series]
         if model == "glob" and lead == 1 and variant == tc.MAIN:
-            bounds = [number(common.value_at(entry["times"], s, t))
-                      for t in tc.three_hour_bounds(hour) for s in series]
-    return row + bounds
+            thin = [number(curve.thinned(entry["times"], s, hour)) for s in series]
+    return row + thin
 
 
 def counts_of(rows):
@@ -302,6 +347,7 @@ def counts_of(rows):
 
 
 def cmd_assemble(window, a):
+    check_cache(window)
     selector = Selector(window.cache)
     views = common.read_csv_gz(window.file("viewpoints.csv.gz"))
     cells = {m: load_cells(window, m)[1] for m in tc.MODELS}
@@ -337,10 +383,11 @@ def absent_runs(selector, window):
     out = {}
     for model in tc.MODELS:
         stamps = set(selector.index[model])
+        end = extract.from_stamp(max(stamps)).date()  # the lists end at the last look, not the last event
         hours = collections.Counter(s[8:] for s in stamps)
         usual = [h for h, c in hours.items() if c > 0.5 * max(hours.values())]
         first = extract.from_stamp(min(stamps))
-        gone = [f"{d:%Y%m%d}{h}" for d in common.days(first.date(), window.last) for h in sorted(usual)
+        gone = [f"{d:%Y%m%d}{h}" for d in common.days(first.date(), end) for h in sorted(usual)
                 if f"{d:%Y%m%d}{h}" not in stamps and f"{d:%Y%m%d}{h}" >= min(stamps)]
         out[model] = gone
     return out
@@ -418,19 +465,34 @@ def field_correlation(fs, window, selector):
     return out
 
 
+def direct_value(fs, model, key, cell, hour):
+    """One cell's value at ``hour``: its whole series by ranged reads from the bucket, filled as Open-Meteo does."""
+    reader = omio.open_om(fs, key)
+    times = omio.times_of(reader)
+    series = np.asarray(reader[cell[0], cell[1], :], dtype=float).ravel()
+    return curve.value_at(model, times, [float(x) for x in series], hour)
+
+
+def load_cell_table(window):
+    """{(station, date, event, point): row} of cells.csv.gz."""
+    return {(r["station"], r["date"], r["event"], r["point"]): r
+            for r in common.read_csv_gz(window.file("cells.csv.gz"))}
+
+
+def cell_of(text):
+    return tuple(int(i) for i in text.split(":"))
+
+
 def direct_reads(fs, window, selector):
     """Five random viewpoints, every model at lead 1 and the blend models at lead 2, straight from the bucket."""
-    views = {(v["station"], v["date"], v["event"]): v for v in common.read_csv_gz(window.file("viewpoints.csv.gz"))}
+    table = load_cell_table(window)
     rows = [r for r in common.read_csv_gz(window.file("forecasts.csv.gz"))
             if r["variant"] == tc.MAIN and r["lead"] in ("1", "2")]
-    with tc.part_a(window):
-        coords = omio.native_coordinates(fs, window.cache)
     rng = random.Random(20261231)
     values, units = [], set()
     for r in rng.sample(rows, len(rows)):
         if len(units) >= 10:
             break
-        v = views[(r["station"], r["date"], r["event"])]
         hour = common.parse_iso(r["event_hour"])
         got = []
         try:
@@ -441,9 +503,8 @@ def direct_reads(fs, window, selector):
                 for p in tc.POINTS:
                     if r[f"{model}_{p}"] == "":
                         continue
-                    lat, lon = float(v[f"{p}_lat"]), float(v[f"{p}_lon"])
-                    cell = brute_glob(lat, lon) if model == "glob" else ce.brute_cell(model, lat, lon, coords)
-                    x = ce.direct_value(fs, model, selector.index[model][run]["key"], cell, hour)
+                    cell = cell_of(table[(r["station"], r["date"], r["event"], p)][f"{model}_cell"])
+                    x = direct_value(fs, model, selector.index[model][run]["key"], cell, hour)
                     got.append({"model": model, "table": float(r[f"{model}_{p}"]), "bucket": round(float(x), 4)})
         except (FileNotFoundError, OSError, urllib.error.HTTPError) as err:
             print("skipped (gone from the bucket):", r["station"], r["date"], type(err).__name__)
@@ -456,30 +517,32 @@ def direct_reads(fs, window, selector):
 
 
 def cmd_proofs(window, a):
+    check_cache(window)
     fs = omio.filesystem()
     selector = Selector(window.cache)
     views = common.read_csv_gz(window.file("viewpoints.csv.gz"))
+    table = load_cell_table(window)
     rng = random.Random(20261231)
-    with tc.part_a(window):
-        coords = omio.native_coordinates(fs, window.cache)
-        checked, agree = collections.Counter(), collections.Counter()
-        for v in rng.sample(views, 40):
-            for p in tc.POINTS:
-                lat, lon = float(v[f"{p}_lat"]), float(v[f"{p}_lon"])
-                for model in tc.MODELS:
-                    checked[model] += 1
-                    if model == "glob":
-                        agree[model] += brute_glob(lat, lon) == tc.glob_nearest(lat, lon)
-                    else:
-                        agree[model] += ce.brute_cell(model, lat, lon, coords) == tuple(
-                            int(i) for i in ce.cells_of(model, [(lat, lon)])[0])
-    out = {"nearest_cell_brute_force": {m: f"{agree[m]}/{checked[m]}" for m in tc.MODELS},
+    coords = omio.native_coordinates(fs, window.cache)
+    checked, agree = collections.Counter(), collections.Counter()
+    for v in rng.sample(views, 40):
+        for p in tc.POINTS:
+            lat, lon = float(v[f"{p}_lat"]), float(v[f"{p}_lon"])
+            row = table[(v["station"], v["date"], v["event"], p)]
+            for model in tc.MODELS:
+                brute = brute_glob(lat, lon) if model == "glob" else ce.brute_cell(model, lat, lon, coords)
+                checked[model] += 1
+                agree[model] += brute == cell_of(row[f"{model}_nearest"])
+    out = {"cell_rule": cells_rule.CELL_RULE,
+           "nearest_cell_brute_force": {m: f"{agree[m]}/{checked[m]}" for m in tc.MODELS},
+           "land_cells": extract.load_json(window.file("cell_stats.json"), None),
+           "live_api": extract.load_json(window.file("live_proof.json"), None),
            "glob_elevation": elevation_proof(fs, window),
            "glob_against_ecmwf_low_cloud": field_correlation(fs, window, selector),
            "direct_reads": direct_reads(fs, window, selector)}
     with open(window.file("proofs.json"), "w") as fh:
         json.dump(out, fh, indent=1, sort_keys=True)
-    print(json.dumps(out, indent=1))
+    print(json.dumps({k: v for k, v in out.items() if k not in ("live_api", "land_cells")}, indent=1))
 
 
 def main(argv=None):

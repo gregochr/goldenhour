@@ -14,7 +14,7 @@ import os
 import sys
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date
 
 import common
 import cone_common as cc
@@ -22,7 +22,7 @@ import cone_observe
 import s3
 import twoday_common as tc
 
-COMPLETE_AIRPORTS = 50  # the last day is the newest with a later report at this many airports
+COMPLETE_AIRPORTS = 50  # airports that must reach the last day (January: pass it)
 
 
 def station_file(folder: str, sid: str, year: int) -> str:
@@ -43,12 +43,9 @@ def judged(folder: str, sid: str, year: int):
     return cone_observe.judged_reports(path) if os.path.exists(path) else []
 
 
-def last_complete_day(newest_by_station) -> date:
-    """The latest day d with a report after d at ``COMPLETE_AIRPORTS`` airports."""
-    days = sorted((d for d in newest_by_station if d), reverse=True)
-    if len(days) < COMPLETE_AIRPORTS:
-        raise SystemExit("too few airports hold any report")
-    return days[COMPLETE_AIRPORTS - 1] - timedelta(days=1)
+def holding(newest_by_station, last: date, later: bool) -> int:
+    """Airports whose newest report is on ``last`` or later (``later``: strictly after it)."""
+    return sum(d is not None and (d > last if later else d >= last) for d in newest_by_station)
 
 
 def obs_folder(january: bool) -> str:
@@ -65,11 +62,12 @@ def download(january: bool, extended: bool) -> None:
     newest = [t.date() if t else None for t in newest]
     if january:
         first, last = tc.JANUARY_FIRST, tc.JANUARY_EXTENDED if extended else tc.JANUARY_LAST
-        holding = sum(d is not None and d >= last for d in newest)
-        if holding < COMPLETE_AIRPORTS:
-            raise SystemExit(f"only {holding} airports hold a report dated {last}: try another day")
     else:
-        first, last = tc.FIRST_EVENT, last_complete_day(newest)
+        first, last = tc.FIRST_EVENT, tc.LAST_EVENT
+    held = holding(newest, last, january)
+    if held < COMPLETE_AIRPORTS:
+        raise SystemExit(f"only {held} airports hold a report {'later than' if january else 'dated'} {last}: "
+                         "try another day")
     tc.save_window(january, first, last)
     print(f"window: events {first} to {last}")
 
