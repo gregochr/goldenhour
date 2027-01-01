@@ -2,9 +2,9 @@ import React, { createContext, useCallback, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useAuth } from './AuthContext.jsx';
 import { useViewlinePoll } from '../hooks/useViewlinePoll.js';
+import { isProRole } from '../utils/roles.js';
 
 /** The roles allowed the viewline endpoints (Pro and Admin). */
-const POLLING_ROLES = new Set(['PRO_USER', 'ADMIN']);
 
 /** The shared viewline, or null outside a provider ({@code useAuroraViewline} then polls for itself). */
 export const AuroraViewlineContext = createContext(null);
@@ -35,7 +35,7 @@ export function AuroraViewlineProvider({ children }) {
   }, []);
 
   // An allow-list: a null or unknown role, and Lite, never poll.
-  const { viewline, source } = useViewlinePoll(wanted > 0 && POLLING_ROLES.has(role));
+  const { viewline, source } = useViewlinePoll(wanted > 0 && isProRole(role));
 
   const value = useMemo(() => ({ register, viewline, source }), [register, viewline, source]);
   return <AuroraViewlineContext.Provider value={value}>{children}</AuroraViewlineContext.Provider>;

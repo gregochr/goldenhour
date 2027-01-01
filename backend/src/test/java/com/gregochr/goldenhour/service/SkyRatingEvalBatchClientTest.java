@@ -213,6 +213,18 @@ class SkyRatingEvalBatchClientTest {
     }
 
     @Test
+    @DisplayName("a context-window stop with partial text is a billed truncation failure, never scored")
+    void collectResultsContextWindowStopIsFailure() {
+        List<ClaudeBatchOutcome> outcomes =
+                collectWithStopReason(StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED, "{\"rating\":4,\"summ");
+
+        assertThat(outcomes).containsExactly(ClaudeBatchOutcome.failure("e_7_0_1", "CONTEXT_WINDOW_EXCEEDED",
+                "truncation_error", "Claude's response was cut short by the context window limit "
+                        + "(stop_reason=model_context_window_exceeded)",
+                new TokenUsage(900, 120, 300, 40, 0)));
+    }
+
+    @Test
     @DisplayName("a billed reply with no text block keeps its usage")
     void collectResultsNoTextKeepsUsage() {
         MessageBatchIndividualResponse response = mock(MessageBatchIndividualResponse.class);

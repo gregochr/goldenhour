@@ -58,7 +58,8 @@ def read_rows(paths):
                     raise BadInput(f"{path}: line {number} lacks {', '.join(missing)}")
                 rows.append(row)
     if not rows:
-        raise BadInput("the export is empty: check the night's date, and that further-mode was record")
+        raise BadInput('the export is empty: check the night\'s date, and that "Record what it says" was ticked on '
+                       'the Batch Far-Term tab of Model Config')
     return rows
 
 
@@ -126,7 +127,7 @@ def choose(rows):
     notes = []
     if min(len(groups["higher3"]), len(groups["lower3"])) < MIN_THREE_DAY:
         notes.append(f"Three days ahead: {len(groups['higher3'])} higher and {len(groups['lower3'])} lower, "
-                     f"under {MIN_THREE_DAY} in one: no verdict, only two-days can be switched on. None of "
+                     f"under {MIN_THREE_DAY} in one: no verdict, only two days ahead can be switched on. None of "
                      "them is sent. (Adding the next night's export may fill them.)")
         groups["higher3"], groups["lower3"] = [], []
     return groups, notes

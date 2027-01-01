@@ -80,10 +80,9 @@ class SupermoonHotTopicStrategyTest {
         return topic.facts().stream().filter(f -> key.equals(f.key())).findFirst().orElseThrow();
     }
 
-    /** Stubs the fire gate: a full moon two days from perigee over a coastal region. */
+    /** Stubs the fire gate: a supermoon over a coastal region. */
     private void stubFireGate() {
-        when(lunarPhaseService.isFullMoon(TODAY)).thenReturn(true);
-        when(lunarPhaseService.daysFromNearestPerigee(TODAY)).thenReturn(2.0);
+        when(lunarPhaseService.isSupermoon(TODAY)).thenReturn(true);
         when(locationRepository.findCoastalLocations()).thenReturn(coastalLocations());
     }
 
@@ -182,10 +181,9 @@ class SupermoonHotTopicStrategyTest {
     }
 
     @Test
-    @DisplayName("full moon within 3 days of perigee fires with priority 5, coastal regions + facts")
+    @DisplayName("a supermoon fires with priority 5, coastal regions + facts")
     void detect_fullMoonNearPerigee_fires() {
-        when(lunarPhaseService.isFullMoon(TODAY)).thenReturn(true);
-        when(lunarPhaseService.daysFromNearestPerigee(TODAY)).thenReturn(2.0);
+        when(lunarPhaseService.isSupermoon(TODAY)).thenReturn(true);
         when(locationRepository.findCoastalLocations()).thenReturn(coastalLocations());
         stubLunar(TODAY);
 
@@ -208,38 +206,9 @@ class SupermoonHotTopicStrategyTest {
     }
 
     @Test
-    @DisplayName("exactly 3 days from perigee still fires (boundary inclusive)")
-    void detect_exactlyThreeDaysFromPerigee_fires() {
-        when(lunarPhaseService.isFullMoon(TODAY)).thenReturn(true);
-        when(lunarPhaseService.daysFromNearestPerigee(TODAY)).thenReturn(3.0);
-        when(locationRepository.findCoastalLocations()).thenReturn(coastalLocations());
-        stubLunar(TODAY);
-
-        assertThat(strategy.detect(TODAY, TODAY)).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("just beyond 3 days from perigee does not fire (boundary)")
-    void detect_justBeyondPerigeeWindow_doesNotFire() {
-        when(lunarPhaseService.isFullMoon(TODAY)).thenReturn(true);
-        when(lunarPhaseService.daysFromNearestPerigee(TODAY)).thenReturn(3.01);
-
-        assertThat(strategy.detect(TODAY, TODAY)).isEmpty();
-    }
-
-    @Test
-    @DisplayName("full moon not at perigee does not fire")
-    void detect_fullMoonFarFromPerigee_doesNotFire() {
-        when(lunarPhaseService.isFullMoon(TODAY)).thenReturn(true);
-        when(lunarPhaseService.daysFromNearestPerigee(TODAY)).thenReturn(6.0);
-
-        assertThat(strategy.detect(TODAY, TODAY)).isEmpty();
-    }
-
-    @Test
-    @DisplayName("not a full moon does not fire even at perigee")
-    void detect_notFullMoon_doesNotFire() {
-        when(lunarPhaseService.isFullMoon(TODAY)).thenReturn(false);
+    @DisplayName("a day that is not a supermoon does not fire")
+    void detect_notSupermoon_doesNotFire() {
+        when(lunarPhaseService.isSupermoon(TODAY)).thenReturn(false);
 
         assertThat(strategy.detect(TODAY, TODAY)).isEmpty();
     }
@@ -248,9 +217,8 @@ class SupermoonHotTopicStrategyTest {
     @DisplayName("emits on the earliest qualifying day within the 4-day window")
     void detect_qualifyingDayMidWindow_datesToThatDay() {
         LocalDate tomorrow = TODAY.plusDays(1);
-        when(lunarPhaseService.isFullMoon(TODAY)).thenReturn(false);
-        when(lunarPhaseService.isFullMoon(tomorrow)).thenReturn(true);
-        when(lunarPhaseService.daysFromNearestPerigee(tomorrow)).thenReturn(1.0);
+        when(lunarPhaseService.isSupermoon(TODAY)).thenReturn(false);
+        when(lunarPhaseService.isSupermoon(tomorrow)).thenReturn(true);
         when(locationRepository.findCoastalLocations()).thenReturn(coastalLocations());
         stubLunar(tomorrow);
 

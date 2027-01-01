@@ -101,16 +101,18 @@ describe('the This week line and its card name one place', () => {
     expect(shown).not.toMatch(/★|\bstars?\b/);
   });
 
-  it('a Maybe best keeps its quiet "Best this week" and no amber ring', async () => {
+  it('a Maybe best keeps its quiet "Best this week", with the grey ring and no amber one', async () => {
     await renderBoth(card());
     expect(screen.getByTestId('wf-heat-legend')).toHaveAttribute('data-best-week', 'quiet');
     expect(screen.getByTestId('wf-heat-card')).not.toHaveClass('wf-hc-bestweek');
+    expect(screen.getByTestId('wf-heat-card')).toHaveClass('wf-hc-bestquiet');
     expect(screen.getByTestId('wf-heat-card-button')).toHaveAccessibleName(/^Best this week, /);
   });
 
   it('a Worth it best wears the ring', async () => {
     await renderBoth(card({ verdict: 'WORTH_IT', verdictLabel: 'Worth it' }));
     expect(screen.getByTestId('wf-heat-card')).toHaveClass('wf-hc-bestweek');
+    expect(screen.getByTestId('wf-heat-card')).not.toHaveClass('wf-hc-bestquiet');
   });
 
   it('names no place in either where nothing is in reach', async () => {

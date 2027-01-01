@@ -13,6 +13,9 @@ process.env.TZ = 'Pacific/Auckland';
 import { describe, it, expect } from 'vitest';
 import { departureWithDay, shortDow } from '../utils/locationSheet.js';
 
+/** A journey with no walk recorded unless one is named. */
+const trip = (driveMinutes, walkMinutes = null) => ({ driveMinutes, walkMinutes });
+
 describe('the zone fixture itself', () => {
   it('really is pinned east of the UK by more than twelve hours, or nothing below proves anything', () => {
     // ⚠️ Asserted outright, and it has to be: every function under test names `Europe/London` or
@@ -34,13 +37,13 @@ describe('the day words on a device abroad', () => {
   it('⚠️ names the DEPARTURE\'s day on the UK calendar', () => {
     // 05:38 BST sunrise − 5h30 − 20 min = 23:48 on Friday the 14th. Read on this device's calendar the same date renders
     // as Saturday, so the card would tell a reader to leave "Sat 23:48" for a Saturday sunrise.
-    const leave = departureWithDay('2026-08-15T04:38:00', 330);
+    const leave = departureWithDay('2026-08-15T04:38:00', trip(330));
     expect(leave).toMatchObject({ time: '23:48', date: '2026-08-14', dayWord: 'Fri' });
     // The device's own answer for the same date, which is what a lost `timeZone` would print.
     expect(new Date('2026-08-14T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short' })).toBe('Sat');
   });
 
   it('marks nothing for a departure that stays on the event\'s UK day', () => {
-    expect(departureWithDay('2026-08-15T04:38:00', 66)).toMatchObject({ time: '04:12', dayWord: null });
+    expect(departureWithDay('2026-08-15T04:38:00', trip(66))).toMatchObject({ time: '04:12', dayWord: null });
   });
 });

@@ -1,10 +1,10 @@
 package com.gregochr.goldenhour.service.batch;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.off;
 import static org.mockito.Mockito.mock;
 import java.util.Map;
 import com.gregochr.goldenhour.service.PrefetchedInputs;
 import com.gregochr.goldenhour.model.CloudPointCache;
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -104,7 +104,7 @@ class BatchRetryServiceTest {
 
     /** The real retry prefetch with the blend off: it reads and fetches nothing. */
     private static RescueRetryPrefetch offPrefetch() {
-        return new RescueRetryPrefetch(new LowCloudBlendProperties(), null, null, null, null, null, CLOCK,
+        return new RescueRetryPrefetch(off(), null, null, null, null, null, CLOCK,
                 null, null, null);
     }
 

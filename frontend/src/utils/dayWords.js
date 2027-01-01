@@ -7,7 +7,7 @@ import { parseUtcInstant, formatInstantUk } from './conversions.js';
 import { ukDateStr } from './mapDates.js';
 import { shortDow } from './locationSheet.js';
 
-/** One day, the age at which a bare time stops saying which day it was. */
+/** One day in milliseconds, the age past which movedWords.js tells a change differently. */
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The UK clock hour (0 to 23) of an instant. */
@@ -51,9 +51,18 @@ export function onDay(at, now) {
   return weekday ? `on ${word}` : word;
 }
 
-/** "02:00", and the day with it once the instant is a day or more old, when a bare time would not say which. */
+/**
+ * A UK clock time that always says which day, by UK civil date: "05:10 today", "21:13 yesterday", and older as
+ * "02:00 on Sat". An instant dated after {@code now} (a skewed clock at midnight) reads "today".
+ *
+ * @param {string} at the instant
+ * @param {Date} now
+ * @returns {string}
+ */
 export function stampWords(at, now) {
   const time = formatInstantUk(at, { hour: '2-digit', minute: '2-digit', hour12: false });
-  return now.getTime() - parseUtcInstant(at).getTime() < DAY_MS ? time : `${time} ${onDay(at, now)}`;
+  const day = ukDateStr(parseUtcInstant(at));
+  const today = ukDateStr(now);
+  if (day >= today) return `${time} today`;
+  return day === dayBefore(today) ? `${time} yesterday` : `${time} ${onDay(at, now)}`;
 }
-

@@ -16,6 +16,7 @@ import { ratingView, showsSeenChips } from '../components/map/OutcomeRatingBlock
 import { seenLabel } from '../components/map/outcomeRatingCopy.js';
 import { getRewindTo } from '../utils/rewind.js';
 import { isEventTimePast, AFTERGLOW_MS } from '../utils/briefingDisplay.js';
+import { isProRole } from '../utils/roles.js';
 
 /** Which place is selected, as far as the state resets care. */
 function selectionKey(location) {
@@ -43,7 +44,7 @@ function ratingKeyOf(location, event) {
 function ratingMounts({
   ratings, ratingKey, event, userRole, isHide, placeEventTime,
 }) {
-  const ratingRoleKnown = userRole === 'ADMIN' || userRole === 'PRO_USER' || userRole === 'LITE_USER';
+  const ratingRoleKnown = isProRole(userRole) || userRole === 'LITE_USER';
   return ratings != null && ratingKey != null && ratings.covers(event.date) && ratingRoleKnown
     && Boolean(event?.past) && !isHide && getRewindTo() == null && isEventTimePast(placeEventTime);
 }
@@ -136,7 +137,7 @@ function useNoteState(isAdmin, location, event, drawn, locKey) {
 
 /** Whether the card may show how the forecast has moved: Pro or Admin, a sunrise or sunset of a place with one. */
 function mayShowHistory({ userRole, location, event, isHide, travelDay }) {
-  if (userRole !== 'ADMIN' && userRole !== 'PRO_USER') return false;
+  if (!isProRole(userRole)) return false;
   if (event?.kind !== 'solar' || location?.id == null || isHide) return false;
   const types = [location.locationType ?? []].flat();
   return !travelDay && getRewindTo() == null && !types.some((t) => NO_HISTORY_TYPES.includes(t));

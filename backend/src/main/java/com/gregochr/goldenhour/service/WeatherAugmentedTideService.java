@@ -44,7 +44,7 @@ public class WeatherAugmentedTideService {
      * @param windSpeedMs          10m wind speed at time of next high tide (m/s)
      * @param windDirectionDegrees wind direction at time of next high tide (degrees FROM)
      * @param coastalParams        per-location coastal parameters
-     * @param lunarTideType        "KING_TIDE", "SPRING_TIDE", or "REGULAR_TIDE"
+     * @param bigWater             whether the high tide is big water by height at this location
      * @param astronomicalRangeM   predicted tidal range (m)
      * @param nextHighTideHeightM  predicted next high tide height (m)
      * @return result containing surge breakdown + adjusted values
@@ -54,13 +54,13 @@ public class WeatherAugmentedTideService {
             double windSpeedMs,
             double windDirectionDegrees,
             CoastalParameters coastalParams,
-            String lunarTideType,
+            boolean bigWater,
             double astronomicalRangeM,
             double nextHighTideHeightM) {
 
         StormSurgeBreakdown surge = stormSurgeService.calculate(
                 pressureHpa, windSpeedMs, windDirectionDegrees,
-                coastalParams, lunarTideType);
+                coastalParams, bigWater);
 
         double adjustedRange = astronomicalRangeM + surge.totalSurgeMetres();
         double adjustedHighTide = nextHighTideHeightM + surge.totalSurgeMetres();
@@ -91,19 +91,6 @@ public class WeatherAugmentedTideService {
          */
         public boolean hasMeaningfulSurge() {
             return surgeBreakdown.isSignificant();
-        }
-
-        /**
-         * Whether this combination represents a rare opportunity:
-         * spring/king tide with meaningful positive surge.
-         *
-         * @param lunarTideType the lunar tide classification string
-         * @return true if this is a rare spring/king + surge event
-         */
-        public boolean isRareOpportunity(String lunarTideType) {
-            return hasMeaningfulSurge()
-                    && ("KING_TIDE".equals(lunarTideType) || "SPRING_TIDE".equals(lunarTideType))
-                    && surgeBreakdown.totalSurgeMetres() >= 0.15;
         }
     }
 }

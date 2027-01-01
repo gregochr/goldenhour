@@ -258,7 +258,7 @@ describe('the full view', () => {
     fetchForecastHistory.mockResolvedValue({ points: [rated(AT, 3)], move: null, reason: null });
     await mount(panel());
     expect(screen.getByTestId('map-callout-moved-sentence'))
-      .toHaveTextContent('First forecast for this sunset, made at 02:00. Nothing to compare yet.');
+      .toHaveTextContent('First forecast for this sunset, made at 02:00 today. Nothing to compare yet.');
     expect(screen.queryByRole('img', { name: /Rating at each forecast/ })).toBeNull();
   });
 

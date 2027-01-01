@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.config.AppBuild;
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
@@ -33,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.fixed;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.AZIMUTH;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.LAT;
 import static com.gregochr.goldenhour.service.LowCloudBlendFixtures.LON;
@@ -72,9 +72,7 @@ class ForecastServiceLowCloudRescueTest {
     }
 
     private static LowCloudBlendStep step(String mode) {
-        LowCloudBlendProperties properties = new LowCloudBlendProperties();
-        properties.setMode(mode);
-        return new LowCloudBlendStep(properties, new WeatherTriageEvaluator());
+        return new LowCloudBlendStep(fixed(mode, "off"), new WeatherTriageEvaluator());
     }
 
     /** A service whose augmentation steps each hand on the data they were given. */

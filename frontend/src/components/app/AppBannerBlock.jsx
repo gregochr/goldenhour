@@ -4,6 +4,7 @@ import AuroraBannerRoot from '../AuroraBannerRoot.jsx';
 import NlcSightingBanner from '../NlcSightingBanner.jsx';
 import RewindPill from '../RewindPill.jsx';
 import BackendDownBanner from './BackendDownBanner.jsx';
+import { isProRole } from '../../utils/roles.js';
 
 /**
  * The banner block above {@code <main>} (shell-app-split-plan.md, step A9): the admin's rewind pill, then the banners
@@ -42,7 +43,7 @@ export default function AppBannerBlock({ mapViewOpen, mapOffered, isAdmin, role,
         />
         <div className="mt-2">
           {/* Inert: the window-first Plan has no Map tab to switch to and no route to give it. */}
-          <NlcSightingBanner eligible={role === 'PRO_USER' || role === 'ADMIN'} />
+          <NlcSightingBanner eligible={isProRole(role)} />
         </div>
       </div>
     </div>

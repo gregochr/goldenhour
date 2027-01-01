@@ -1,8 +1,8 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.model.CloudPointCache;
+import com.gregochr.goldenhour.model.LowCloudBlendSettings;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.PrefetchCall;
@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The batch pre-fetches {@link OpenMeteoService} offers a run: the resilient weather pre-fetch (forecast and
@@ -34,17 +35,17 @@ final class OpenMeteoPrefetcher {
 
     private final OpenMeteoClient openMeteoClient;
 
-    private final LowCloudBlendProperties blendProperties;
+    private final Supplier<LowCloudBlendSettings> blendSettings;
 
     /**
      * Creates a prefetcher over the client.
      *
      * @param openMeteoClient resilient client for Open-Meteo API calls
-     * @param blendProperties whether the cloud pre-fetch asks for the four-model blend
+     * @param blendSettings   says, at each pre-fetch, whether to ask for the four-model blend
      */
-    OpenMeteoPrefetcher(OpenMeteoClient openMeteoClient, LowCloudBlendProperties blendProperties) {
+    OpenMeteoPrefetcher(OpenMeteoClient openMeteoClient, Supplier<LowCloudBlendSettings> blendSettings) {
         this.openMeteoClient = openMeteoClient;
-        this.blendProperties = blendProperties;
+        this.blendSettings = blendSettings;
     }
 
     /** One Open-Meteo call that threw before the client recorded a chunk for it. */
@@ -269,7 +270,7 @@ final class OpenMeteoPrefetcher {
 
     /** Today's cloud-only request, or the four-model one when either blend setting needs it. */
     private List<OpenMeteoForecastResponse> fetchCloud(List<double[]> coords) {
-        return blendProperties.isRequestingBlend()
+        return blendSettings.get().isRequestingBlend()
                 ? openMeteoClient.fetchBlendedCloudBatch(coords)
                 : openMeteoClient.fetchCloudOnlyBatch(coords);
     }

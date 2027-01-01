@@ -20,6 +20,7 @@ vi.mock('../api/warningsApi.js', () => ({ getWarnings: vi.fn() }));
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
 import { setUpCallout } from './calloutMapKit.js';
+import { installViewport, resetViewport } from './askViewport.js';
 import { getWarnings } from '../api/warningsApi.js';
 import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { buildScoreIndex, buildSlotIndex } from '../utils/locationSheet.js';
@@ -62,10 +63,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   callout.restore();
+  resetViewport();
   currentMap = null;
 });
 
-async function mount(served, props = {}) {
+async function mount(served, props = {}, { first = false } = {}) {
   getWarnings.mockResolvedValue(served);
   await act(async () => {
     render(
@@ -74,7 +76,7 @@ async function mount(served, props = {}) {
       </WarningsProvider>,
     );
   });
-  openFullView();
+  if (!first) openFullView();
 }
 
 describe('MapCallout warnings', () => {
@@ -205,6 +207,36 @@ describe('MapCallout warnings', () => {
     const first = document.querySelector('.wf-psheet-first');
     expect(first.lastElementChild.contains(footer)).toBe(true);
     if (last) expect(first.lastElementChild).toBe(footer);
+  });
+
+  describe.each([['compact', 382, 580, true], ['full', 390, 844, false]])('in the %s shape', (_, width, height, compact) => {
+    const scored = (fierySkyPotential) => buildScoreIndex([{
+      locationName: 'Bamburgh', date: TODAY, targetType: 'SUNSET', rating: 4, summary: 'Low cloud hides it.',
+      fierySkyPotential, goldenHourPotential: 60,
+    }]);
+    const inOrder = (...ids) => {
+      const nodes = ids.map((id) => screen.getByTestId(id));
+      nodes.slice(1).forEach((node, i) => {
+        expect(nodes[i].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING, `${ids[i]} first`).toBeTruthy();
+      });
+    };
+
+    it.each([
+      ['a why that leads is read after the warning and before the words', 52,
+        ['warning-strip', 'map-callout-reason', 'map-callout-scores']],
+      ['a why that does not lead leaves the warning after the words', 60, ['map-callout-scores', 'warning-strip']],
+    ])('%s', async (_name, fiery, order) => {
+      installViewport(width, height);
+      await mount(response([YELLOW]), { userRole: 'PRO_USER', scoreIndex: scored(fiery) }, { first: true });
+      expect(screen.getByTestId('map-callout').hasAttribute('data-compact')).toBe(compact);
+      expect(screen.getAllByTestId('warning-strip')).toHaveLength(1);
+      inOrder(...order);
+      openFullView();
+      expect(screen.getAllByTestId('warning-strip')).toHaveLength(1);
+      inOrder(...order);
+      // The why that does not lead is in the full view, after the warning, as before.
+      if (order.length === 2) inOrder('warning-strip', 'map-callout-reason');
+    });
   });
 
   it('renders as before outside any provider', async () => {

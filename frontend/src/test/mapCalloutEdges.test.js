@@ -6,8 +6,11 @@ import { describe, it, expect } from 'vitest';
 import { calloutFacts } from '../utils/mapCallout.js';
 import { DARK_SKY_THRESHOLD } from '../utils/darkSky.js';
 
+/** A journey with no walk recorded unless one is named. */
+const trip = (driveMinutes, walkMinutes = null) => ({ driveMinutes, walkMinutes });
+
 describe('calloutFacts — the dark-sky threshold', () => {
-  const dark = (bortleClass) => calloutFacts({ driveMinutes: null, bortleClass })[0];
+  const dark = (bortleClass) => calloutFacts({ journey: trip(null), bortleClass })[0];
 
   it('labels a sky exactly at the threshold dark', () => {
     expect(dark(DARK_SKY_THRESHOLD)).toEqual({

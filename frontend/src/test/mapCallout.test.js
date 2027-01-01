@@ -17,19 +17,22 @@ import {
 // importers before the split; see that line's own note.
 import { regionGlossEntry } from '../utils/regionGloss.js';
 
+/** A journey with no walk recorded unless one is named. */
+const trip = (driveMinutes, walkMinutes = null) => ({ driveMinutes, walkMinutes });
+
 describe('calloutLeaveBy', () => {
   it('is null when the drive is unmeasured', () => {
-    expect(calloutLeaveBy('2026-06-15T04:30:00Z', null)).toBeNull();
-    expect(calloutLeaveBy('2026-06-15T04:30:00Z', undefined)).toBeNull();
+    expect(calloutLeaveBy('2026-06-15T04:30:00Z', trip(null))).toBeNull();
+    expect(calloutLeaveBy('2026-06-15T04:30:00Z', trip(undefined))).toBeNull();
   });
 
   it('is null when the event time is absent', () => {
-    expect(calloutLeaveBy(null, 60)).toBeNull();
+    expect(calloutLeaveBy(null, trip(60))).toBeNull();
   });
 
   it('carries no day word when the departure shares the event\'s UK day', () => {
     // 04:30 UTC on 15 June = 05:30 BST; a 60-minute drive + 20 setup leaves 03:50 BST, same day.
-    const leave = calloutLeaveBy('2026-06-15T04:30:00Z', 60);
+    const leave = calloutLeaveBy('2026-06-15T04:30:00Z', trip(60));
     expect(leave).not.toBeNull();
     expect(leave.dayWord).toBeNull();
   });
@@ -38,7 +41,7 @@ describe('calloutLeaveBy', () => {
     // 00:30 UTC on 15 June = 01:30 BST; a 100-minute drive + 20 setup (2h total) leaves 23:30 BST
     // on the 14th — the prototype's `m2hm` would silently wrap that to "23:30" with no day marker
     // at all (plan §4.12's own ban); this rule marks it instead of suppressing it.
-    const leave = calloutLeaveBy('2026-06-15T00:30:00Z', 100);
+    const leave = calloutLeaveBy('2026-06-15T00:30:00Z', trip(100));
     expect(leave).not.toBeNull();
     expect(leave.time).toBe('23:30');
     expect(leave.dayWord).not.toBeNull();
@@ -48,12 +51,12 @@ describe('calloutLeaveBy', () => {
 
 describe('calloutFacts', () => {
   it('omits Drive AND Leave by entirely when the drive is unmeasured', () => {
-    const facts = calloutFacts({ driveMinutes: null, bortleClass: 3 });
+    const facts = calloutFacts({ journey: trip(null), bortleClass: 3 });
     expect(facts.map((f) => f.key)).toEqual(['dark']);
   });
 
   it('shows a bare duration when miles are unknown (an away origin)', () => {
-    const facts = calloutFacts({ driveMinutes: 95, distanceMiles: null });
+    const facts = calloutFacts({ journey: trip(95), distanceMiles: null });
     const drive = facts.find((f) => f.key === 'drive');
     // No trailing "· N mi" clause at all — not merely "not a match", since "min" itself contains
     // the substring "mi" and would falsely pass a bare `/mi/` check.
@@ -62,64 +65,64 @@ describe('calloutFacts', () => {
   });
 
   it('appends straight-line miles only when they are known (home origin)', () => {
-    const facts = calloutFacts({ driveMinutes: 95, distanceMiles: 42 });
+    const facts = calloutFacts({ journey: trip(95), distanceMiles: 42 });
     const drive = facts.find((f) => f.key === 'drive');
     expect(drive.value).toBe('1h 35min · 42 mi');
   });
 
   it('names the drive point the minutes are to, and drops the miles measured to the pin', () => {
-    const facts = calloutFacts({ driveMinutes: 80, distanceMiles: 20, driveTo: 'Glenridding' });
+    const facts = calloutFacts({ journey: trip(80), distanceMiles: 20, driveTo: 'Glenridding' });
     expect(facts.find((f) => f.key === 'drive').value).toBe('1h 20min to Glenridding');
   });
 
   it('names the drive point under an away origin too (no miles there anyway)', () => {
-    const facts = calloutFacts({ driveMinutes: 45, distanceMiles: null, driveTo: 'Glenridding' });
+    const facts = calloutFacts({ journey: trip(45), distanceMiles: null, driveTo: 'Glenridding' });
     expect(facts.find((f) => f.key === 'drive').value).toBe('45 min to Glenridding');
   });
 
   it('keeps the Leave-by fact beside a drive point, and says nothing of it when the drive is unmeasured', () => {
-    const named = calloutFacts({ driveMinutes: 60, driveTo: 'Glenridding', eventTimeIso: '2026-06-15T04:30:00Z' });
+    const named = calloutFacts({ journey: trip(60), driveTo: 'Glenridding', eventTimeIso: '2026-06-15T04:30:00Z' });
     expect(named.map((f) => f.key)).toEqual(['drive', 'leave']);
-    expect(calloutFacts({ driveMinutes: null, driveTo: 'Glenridding' })).toEqual([]);
-    expect(calloutFacts({ driveMinutes: 60, driveTo: 'Glenridding', past: true })).toEqual([]);
+    expect(calloutFacts({ journey: trip(null), driveTo: 'Glenridding' })).toEqual([]);
+    expect(calloutFacts({ journey: trip(60), driveTo: 'Glenridding', past: true })).toEqual([]);
   });
 
   it('adds a Leave-by fact only when BOTH the drive and the event time are known', () => {
-    const withTime = calloutFacts({ driveMinutes: 60, eventTimeIso: '2026-06-15T04:30:00Z' });
+    const withTime = calloutFacts({ journey: trip(60), eventTimeIso: '2026-06-15T04:30:00Z' });
     expect(withTime.some((f) => f.key === 'leave')).toBe(true);
-    const withoutTime = calloutFacts({ driveMinutes: 60, eventTimeIso: null });
+    const withoutTime = calloutFacts({ journey: trip(60), eventTimeIso: null });
     expect(withoutTime.some((f) => f.key === 'leave')).toBe(false);
   });
 
   it('marks the dark-sky fact when the Bortle class is at or below the threshold', () => {
-    const dark = calloutFacts({ driveMinutes: null, bortleClass: 3 });
+    const dark = calloutFacts({ journey: trip(null), bortleClass: 3 });
     expect(dark.find((f) => f.key === 'dark').value).toBe('3 · dark');
   });
 
   it('does not claim dark-sky above the threshold', () => {
-    const notDark = calloutFacts({ driveMinutes: null, bortleClass: 7 });
+    const notDark = calloutFacts({ journey: trip(null), bortleClass: 7 });
     expect(notDark.find((f) => f.key === 'dark').value).toBe('7');
   });
 
   it('omits the dark-sky fact when the Bortle class is unknown', () => {
-    const facts = calloutFacts({ driveMinutes: null, bortleClass: null });
+    const facts = calloutFacts({ journey: trip(null), bortleClass: null });
     expect(facts.find((f) => f.key === 'dark')).toBeUndefined();
   });
 
   it('returns an empty array when nothing is known at all', () => {
-    expect(calloutFacts({ driveMinutes: null, bortleClass: null })).toEqual([]);
+    expect(calloutFacts({ journey: trip(null), bortleClass: null })).toEqual([]);
   });
 
   it('orders Drive, then Leave by, then Dark sky', () => {
     const facts = calloutFacts({
-      driveMinutes: 30, distanceMiles: 10, eventTimeIso: '2026-06-15T04:30:00Z', bortleClass: 2,
+      journey: trip(30), distanceMiles: 10, eventTimeIso: '2026-06-15T04:30:00Z', bortleClass: 2,
     });
     expect(facts.map((f) => f.key)).toEqual(['drive', 'leave', 'dark']);
   });
 
   describe('a PAST window (outcome-rating-plan.md §2 #2)', () => {
     const FULL = {
-      driveMinutes: 30, distanceMiles: 10, eventTimeIso: '2026-06-15T04:30:00Z', bortleClass: 2,
+      journey: trip(30), distanceMiles: 10, eventTimeIso: '2026-06-15T04:30:00Z', bortleClass: 2,
     };
 
     it('hides Drive AND Leave by, and keeps Dark sky', () => {
@@ -139,22 +142,22 @@ describe('calloutFacts', () => {
 
 describe('calloutLeaveBy — arrival', () => {
   it('carries the UK arrival time, SETUP_MINUTES before the event (GMT)', () => {
-    expect(calloutLeaveBy('2026-11-16T16:02:00', 22)).toMatchObject({ time: '15:20', arrive: '15:42' });
+    expect(calloutLeaveBy('2026-11-16T16:02:00', trip(22))).toMatchObject({ time: '15:20', arrive: '15:42' });
   });
 
   it('reads the arrival on the UK clock in summer (BST)', () => {
     // 20:11 UTC on 14 August is 21:11 BST; 20 minutes earlier is 20:51 BST.
-    expect(calloutLeaveBy('2026-08-14T20:11:00', 66).arrive).toBe('20:51');
+    expect(calloutLeaveBy('2026-08-14T20:11:00', trip(66)).arrive).toBe('20:51');
   });
 
   it('is null (no leave-by at all) for a null event', () => {
-    expect(calloutLeaveBy(null, 22)).toBeNull();
+    expect(calloutLeaveBy(null, trip(22))).toBeNull();
   });
 });
 
 describe('calloutFacts — the arrival on the leave fact', () => {
   const EVENT = '2026-11-16T16:02:00';
-  const leaveFact = (args) => calloutFacts({ driveMinutes: 22, eventTimeIso: EVENT, ...args })
+  const leaveFact = (args) => calloutFacts({ journey: trip(22), eventTimeIso: EVENT, ...args })
     .find((f) => f.key === 'leave');
 
   it('names the arrival and the sunset', () => {
@@ -175,7 +178,7 @@ describe('calloutFacts — the arrival on the leave fact', () => {
 
   it('has no leave fact for a past window or an unmeasured drive', () => {
     expect(leaveFact({ eventType: 'SUNSET', past: true })).toBeUndefined();
-    expect(leaveFact({ eventType: 'SUNSET', driveMinutes: null })).toBeUndefined();
+    expect(leaveFact({ eventType: 'SUNSET', journey: trip(null) })).toBeUndefined();
   });
 });
 
@@ -513,7 +516,7 @@ describe('panelFitPadding', () => {
 
 describe('calloutFacts, the leave-by arrival', () => {
   const base = {
-    driveMinutes: 47, distanceMiles: 25, eventTimeIso: '2026-06-15T03:52:00Z', eventType: 'SUNRISE',
+    journey: trip(47), distanceMiles: 25, eventTimeIso: '2026-06-15T03:52:00Z', eventType: 'SUNRISE',
   };
 
   it('keeps all three parts by default', () => {

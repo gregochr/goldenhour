@@ -9,6 +9,8 @@ import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.TideStatisticalSize;
 import com.gregochr.goldenhour.service.EvaluationViewService.LatestDisposition;
 
+import lombok.Builder;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -119,6 +121,7 @@ import java.util.List;
  *                            {@code @JsonIgnore}, never on the wire, never persisted
  */
 @JsonIgnoreProperties(value = {"forced", "triaged", "disposition"}, ignoreUnknown = true)
+@Builder(toBuilder = true)
 public record BriefingSlot(
         @JsonInclude(JsonInclude.Include.NON_NULL) Long locationId,
         String locationName,
@@ -153,7 +156,7 @@ public record BriefingSlot(
 
     /**
      * Twenty-component form, defaulting the {@link #disposition} stamp to null. Retained so every call site that
-     * predates it compiles unchanged; the withers thread the stamp through from {@code this}.
+     * predates it compiles unchanged; the withers carry the stamp through from {@code this}.
      *
      * @param locationId          database id of the location, or null
      * @param locationName        human-readable location name
@@ -266,10 +269,8 @@ public record BriefingSlot(
      * null, the "absent, not fabricated" convention for a field added after this record's first
      * release.
      *
-     * <p><b>Not used by the withers</b> — they must thread {@link #neighbourOutlier} through from
-     * {@code this}, or a flagged slot would silently lose its flag (the same "positional rebuild
-     * drops a field" defect {@link BriefingEventSummary#withWindow}'s own javadoc warns about).
-     * They call the 18-argument canonical form directly instead.
+     * <p><b>Not used by the withers</b> — they copy through {@code toBuilder()}, so a flagged slot
+     * keeps its flag.
      *
      * @param locationId          database id of the location, or null
      * @param locationName        human-readable location name
@@ -306,8 +307,8 @@ public record BriefingSlot(
      * {@link #eclipse} (and {@link #neighbourOutlier}) to null, the "absent, not fabricated"
      * convention for a field added after this record's first release.
      *
-     * <p><b>Not used by the withers</b> — they must thread every later component through from
-     * {@code this}. They call the canonical form directly instead.
+     * <p><b>Not used by the withers</b> — they copy through {@code toBuilder()}, which carries every
+     * later component.
      *
      * @param locationId          database id of the location, or null
      * @param locationName        human-readable location name
@@ -363,10 +364,7 @@ public record BriefingSlot(
      * @return a new slot, every other field unchanged
      */
     public BriefingSlot withTide(TideInfo newTide) {
-        return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, newTide,
-                flags, claudeRating, skyRating, fierySkyPotential,
-                goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged, disposition);
+        return toBuilder().tide(newTide).build();
     }
 
     /**
@@ -382,10 +380,7 @@ public record BriefingSlot(
      * @return a new slot, every other field unchanged
      */
     public BriefingSlot withEclipse(EclipseSight eclipse) {
-        return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
-                flags, claudeRating, skyRating, fierySkyPotential,
-                goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged, disposition);
+        return toBuilder().eclipse(eclipse).build();
     }
 
     /**
@@ -436,10 +431,7 @@ public record BriefingSlot(
      * @return a new slot, every other field unchanged
      */
     public BriefingSlot withFlags(List<String> newFlags) {
-        return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
-                newFlags, claudeRating, skyRating, fierySkyPotential,
-                goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged, disposition);
+        return toBuilder().flags(newFlags).build();
     }
 
     /**
@@ -451,10 +443,7 @@ public record BriefingSlot(
      * @return the stamped copy
      */
     public BriefingSlot withReachStamps(boolean newForced, boolean newTriaged) {
-        return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
-                flags, claudeRating, skyRating, fierySkyPotential,
-                goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, newForced, newTriaged, disposition);
+        return toBuilder().forced(newForced).triaged(newTriaged).build();
     }
 
     /**
@@ -464,10 +453,7 @@ public record BriefingSlot(
      * @return the stamped copy
      */
     public BriefingSlot withDisposition(LatestDisposition newDisposition) {
-        return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
-                flags, claudeRating, skyRating, fierySkyPotential,
-                goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged, newDisposition);
+        return toBuilder().disposition(newDisposition).build();
     }
 
     /**
@@ -479,10 +465,7 @@ public record BriefingSlot(
      * @return a new slot, every other field unchanged
      */
     public BriefingSlot withNeighbourOutlier(Boolean neighbourOutlier) {
-        return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
-                flags, claudeRating, skyRating, fierySkyPotential,
-                goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged, disposition);
+        return toBuilder().neighbourOutlier(neighbourOutlier).build();
     }
 
     /**
@@ -646,10 +629,15 @@ public record BriefingSlot(
      */
     public BriefingSlot withClaudeScores(Integer rating, Integer skyRating, Integer fierySky,
             Integer goldenHour, String summary, String headline) {
-        return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
-                flags, rating, skyRating, fierySky, goldenHour, summary,
-                DisplayVerdict.resolve(rating, verdict), headline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged, disposition);
+        return toBuilder()
+                .claudeRating(rating)
+                .skyRating(skyRating)
+                .fierySkyPotential(fierySky)
+                .goldenHourPotential(goldenHour)
+                .claudeSummary(summary)
+                .displayVerdict(DisplayVerdict.resolve(rating, verdict))
+                .claudeHeadline(headline)
+                .build();
     }
 
     /**

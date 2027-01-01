@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
 import { departureWithDay } from '../utils/locationSheet.js';
+import { journeyFrom } from '../utils/leaveBy.js';
 import { isBadgeRating } from '../utils/windowFirstSpots.js';
 import { ratingFace } from '../utils/ratingFace.js';
 import RatingText from './map/RatingText.jsx';
@@ -123,7 +124,7 @@ export default function WindowSpotCard({
   const outside = spot.gated === true;
   const badge = outside ? null : filterRankOf(spot.rating, spot.ruledOut);
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
-  const leave = departureWithDay(spot.solarEventTime, spot.driveMinutes, spot.walkMinutes);
+  const leave = departureWithDay(spot.solarEventTime, journeyFrom(spot));
   // The region and the types share one line and one separator, so a spot with no region still
   // reads `Seascape` rather than a leading gap. Both halves are independently absent.
   const meta = [spot.regionName, ...(typeLabels || [])].filter(Boolean);

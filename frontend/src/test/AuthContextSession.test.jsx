@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
 import * as AuthApi from '../api/authApi.js';
 import apiClient from '../api/axiosClient.js';
 import { modelSavesOut, sendModelSave } from '../utils/modelSaves.js';
+import { lowCloudBlendSaveOut, sendLowCloudBlendSave } from '../utils/lowCloudBlendSaves.js';
 import { shareWhileOut, writesStillOut } from '../api/sharedWrites.js';
 import {
   reportRefusal, setRemovalRefused, trackWrite, travelWrites,
@@ -277,6 +278,17 @@ describe('AuthContext.logout', () => {
     await click('do-logout');
 
     expect(modelSavesOut()).toEqual([]);
+    put.mockRestore();
+  });
+
+  it('forgets a low-cloud blend save still out, so the next account is held by none', async () => {
+    const put = vi.spyOn(apiClient, 'put').mockReturnValue(new Promise(() => {}));
+    sendLowCloudBlendSave('NEAR', 'RECORD');
+    renderProbe();
+
+    await click('do-logout');
+
+    expect(lowCloudBlendSaveOut()).toBeNull();
     put.mockRestore();
   });
 

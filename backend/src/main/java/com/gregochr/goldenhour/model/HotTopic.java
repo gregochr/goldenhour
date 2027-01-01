@@ -6,6 +6,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import lombok.Builder;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -74,6 +76,7 @@ import java.util.List;
  *                       tide-light-pro-plan.md section 2) rather than the Pro sentence
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
+@Builder(toBuilder = true)
 public record HotTopic(
         String type,
         String label,
@@ -283,10 +286,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with the event fields populated
      */
     public HotTopic withEvent(String eventType, String eventTime) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().eventType(eventType).eventTime(eventTime).build();
     }
 
     /**
@@ -297,10 +297,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code locationNames} set
      */
     public HotTopic withLocations(List<String> locationNames) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().locationNames(locationNames).build();
     }
 
     /**
@@ -311,10 +308,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with the NLC windows set
      */
     public HotTopic withNlcWindows(NlcWindow eveningWindow, NlcWindow morningWindow) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().eveningWindow(eveningWindow).morningWindow(morningWindow).build();
     }
 
     /**
@@ -326,10 +320,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with the facts and note set
      */
     public HotTopic withScience(List<HotTopicFact> facts, String note) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().facts(facts).note(note).build();
     }
 
     /**
@@ -339,10 +330,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code tideRun} set
      */
     public HotTopic withTideRun(TideRunDay tideRun) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().tideRun(tideRun).build();
     }
 
     /**
@@ -355,10 +343,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code surgeRun} set
      */
     public HotTopic withSurgeRun(SurgeRunDay surgeRun) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().surgeRun(surgeRun).build();
     }
 
     /**
@@ -369,10 +354,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code rarityNote} set
      */
     public HotTopic withRarity(String rarityNote) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().rarityNote(rarityNote).build();
     }
 
     /**
@@ -386,10 +368,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code safetyNote} set
      */
     public HotTopic withSafety(String safetyNote) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().safetyNote(safetyNote).build();
     }
 
     /**
@@ -399,10 +378,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code glance} set
      */
     public HotTopic withGlance(GlanceLine glance) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().glance(glance).build();
     }
 
     /**
@@ -412,10 +388,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code showerName} set
      */
     public HotTopic withShowerName(String showerName) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().showerName(showerName).build();
     }
 
     /**
@@ -426,10 +399,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code liteDetail} set
      */
     public HotTopic withLiteDetail(String liteDetail) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().liteDetail(liteDetail).build();
     }
 
     /**
@@ -439,10 +409,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code detail} replaced
      */
     public HotTopic withDetail(String newDetail) {
-        return new HotTopic(type, label, newDetail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, showerName, liteDetail);
+        return toBuilder().detail(newDetail).build();
     }
 
     /**

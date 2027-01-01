@@ -2688,15 +2688,21 @@ button.wf-wlane:focus-visible {
   gap: 5px;
   min-height: 19px;
 }
-/* The best window of the week, only where it is Worth it (Fell, README "best-window ring"; amber means worth going): a
-   2px ring in `ring-best` and its glow, the only card that glows; its notch tag reads "Best this week" in the accent
-   (`.wf-hc-bestweek > .wf-hc-lg`). The ring is the card's own border plus an inset
+/* The week's best window: a 2px ring. Worth it (amber means worth going): `ring-best` and its glow, the only card that
+   glows, its notch in the accent (`.wf-hc-bestweek > .wf-hc-lg`). The ring is the card's own border plus an inset
    1px, so the card's box does not move. The selectors out-rank every hover arm above, so the ring survives a pointer. */
 .wf-hc.wf-hc.wf-hc-bestweek,
-div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
+div.wf-hc.wf-hc.wf-hc-bestweek:hover {
   border-color: var(--color-ring-best);
   box-shadow: inset 0 0 0 1px var(--color-ring-best), 0 0 22px var(--color-ring-best-glow);
 }
+/* Any other week's best: the same ring in grey `edge`, no glow; (0,3,0) also beats the control card's hover. Its notch
+   has no fill above the border line (7px of its 8px overhang), so no tab shows outside the card. */
+.wf-hc.wf-hc.wf-hc-bestquiet {
+  border-color: var(--color-edge);
+  box-shadow: inset 0 0 0 1px var(--color-edge);
+}
+.wf-hc-bestquiet > .wf-hc-lg { background: linear-gradient(transparent 7px, var(--color-surface) 0); }
 /* The event as a WORD — now a tinted chip stating which end of the day this is (matrix-axis plan
    D13), so a card read alone, or on the phone where the row rails are dropped, still states its
    axis. Measured (getComputedStyle + manual ratio, browser-verified 2026-08-30): `am` chip ink on
@@ -3174,12 +3180,11 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   line-height: 16px;
   white-space: nowrap;
 }
-.wf-hc-lg[data-pick="best"] { color: var(--color-verdict-5); }
-.wf-hc-lg[data-pick="also"] { color: var(--color-verdict-5); font-weight: 600; }
-.wf-hc-lg[data-early] { color: var(--color-ink-2); font-weight: 600; }
+.wf-hc-lg[data-pick] { color: var(--color-verdict-5); }
+.wf-hc-lg[data-early], .wf-hc-lg[data-pick="also"] { font-weight: 600; }
 /* The week's best window: its notch says "Best this week", quiet (11/700 ink-2) unless the card wears the ring (Worth it),
    where it takes the ring's own colour (14:1 on the card). */
-.wf-hc-lg[data-best-week] { color: var(--color-ink-2); }
+.wf-hc-lg[data-early], .wf-hc-lg[data-best-week] { color: var(--color-ink-2); }
 .wf-hc-bestweek > .wf-hc-lg { color: var(--color-accent); }
 .wf-hstrip-foot:empty { display: none; }
 .wf-hstrip-foot {

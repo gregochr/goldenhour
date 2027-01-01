@@ -62,7 +62,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * {@code further-mode: two-days} and {@code two-and-three-days} (low-cloud-blend-all-days-plan.md, step
+ * The further setting at {@code TWO_DAYS} and {@code TWO_AND_THREE_DAYS} (low-cloud-blend-all-days-plan.md, step
  * T2): every slot of those days is triaged, stored and prompted on the blend's sun-side low cloud, in
  * both directions, and a retry of such a slot never stands it down for lack of the blend.
  *

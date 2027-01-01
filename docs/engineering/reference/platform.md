@@ -59,7 +59,7 @@ Worth knowing: the database container is never recreated. A saved `docker-compos
 
 ## Drive times from home are Pro (pro-features-gate-plan.md D1, 2026-10-25)
 
-The client half. `WindowFirstBriefingContext` publishes `driveLocked = role is not PRO_USER/ADMIN` (derived in `hooks/useReaderAccess.js`) (context default `false` for a provider-less render) and, when locked, **never calls `getReach()`** (`hooks/useHomeReach.js`); `reachById` stays empty, so every drive and leave line (spot card, peek, sheet meta and row leave, callout facts) goes absent exactly as for an account with no postcode. The away-origin swap to the region-base matrix (`effectiveReachById`) is unchanged, so a Lite reader keeps region-base minutes as lines. A stale demoted client that still thinks it is Pro gets a 403 from `/api/user/settings/reach`; the existing `.catch` empties the map (no error state, no retry). Settings hides the `Last calculated:` stamp for non-Pro (it goes stale once the nightly job stops measuring the account). `forecastApi.refreshDriveTimes` (dead, posted to the removed `/api/locations/drive-times`) was deleted. The server half is D2.
+The client half. `WindowFirstBriefingContext` publishes `driveLocked = role is not PRO_USER/ADMIN` (derived in `hooks/useReaderAccess.js`; "Pro or Admin" itself is `isProRole` in `utils/roles.js`, used everywhere the client asks) (context default `false` for a provider-less render) and, when locked, **never calls `getReach()`** (`hooks/useHomeReach.js`); `reachById` stays empty, so every drive and leave line (spot card, peek, sheet meta and row leave, callout facts) goes absent exactly as for an account with no postcode. The away-origin swap to the region-base matrix (`effectiveReachById`) is unchanged, so a Lite reader keeps region-base minutes as lines. A stale demoted client that still thinks it is Pro gets a 403 from `/api/user/settings/reach`; the existing `.catch` empties the map (no error state, no retry). Settings hides the `Last calculated:` stamp for non-Pro (it goes stale once the nightly job stops measuring the account). `forecastApi.refreshDriveTimes` (dead, posted to the removed `/api/locations/drive-times`) was deleted. The server half is D2.
 
 ## Lite sub-region picks and the change rule (sub-regions-plan S2)
 
@@ -389,6 +389,23 @@ it (the Operations pane and the Manage tab are withheld from them, and the endpo
 **Today's light in the masthead (Fell F5c, 2026-12-16).** `GET /api/user/settings/light` no longer computes the gradient `stops` (`TodaysLightResponse` is `label, shortLabel, civilDawn, sunrise, sunset, civilDusk`, and no `stops` field: the always-empty `stops: []` kept for one release against deploy skew was removed in F5d (Fell, 2026-12-16); `TodaysLightService` keeps only the civil dawn/dusk boundary for the blue-hour hint). `GET /api/user/settings/reach-verdicts?origin=` now answers 404 for a disabled region (`ReachVerdictService.requireEnabledOrigin`), matching the light. The masthead UI is described in `plan-tab.md`.
 
 ---
+
+## Operations → Runs → Model Config: the low-cloud blend checkboxes (low-cloud-blend-switches-plan.md)
+
+One card, "Low cloud from four weather models", under the model cards on the two batch tabs. Each tab's boxes are a
+ladder (ticking one ticks those above; unticking one unticks those below; none ticked is `OFF`), and a press saves at
+once through `PUT /api/models/low-cloud-blend`. The boxes are drawn from what the server holds, never from a press.
+While a save is out they are `aria-disabled` (focus stays); a save that outlives the screen is held by
+`utils/lowCloudBlendSaves.js` and cleared at sign-out. `hooks/useLowCloudBlend.js` lives in `ModelSelectionView`.
+A failed save names its half and is said on whichever run type tab is open; a failed first load is said on the card
+only. The status line says "Saving…", "Checking the current setting…" (the read after a failure) or "Saved".
+A failed settings read on the server answers the last settings known good, and `OFF` only if there have been none.
+
+The first switch-on that changed ratings (for `scripts/far-cloud-p1/drift.py --cutoff`, UTC):
+
+```sql
+SELECT to_char(date_trunc('second', min(changed_at AT TIME ZONE 'UTC')), 'YYYY-MM-DD"T"HH24:MI:SS') FROM low_cloud_blend_change WHERE setting IN ('RESCUE','TWO_DAYS','TWO_AND_THREE_DAYS');
+```
 
 ## Renewal allowance and why a refresh token was revoked (V242)
 

@@ -451,6 +451,40 @@ class BatchResultProcessorTest {
     }
 
     @Test
+    @DisplayName("FORECAST: context-window stop → never parsed, a billed truncation_error row, errored")
+    void forecast_contextWindowStop_logsInlineFailureAndDoesNotPersist() {
+        stubBatchService();
+        ForecastBatchEntity batch = buildBatchWithJobRun(BatchType.FORECAST, "msgbatch_fail", 1, 55L);
+
+        MessageBatchIndividualResponse response = succeededResponseWithStopReason(
+                "fc-42-2026-04-07-SUNRISE", StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED);
+        @SuppressWarnings("unchecked")
+        StreamResponse<MessageBatchIndividualResponse> streamResp = mock(StreamResponse.class);
+        when(streamResp.stream()).thenReturn(Stream.of(response));
+        when(batchService.resultsStreaming("msgbatch_fail")).thenReturn(streamResp);
+
+        processor.processResults(batch);
+
+        verifyNoInteractions(forecastResultHandler);
+        verify(jobRunService).logBatchResult(
+                eq(55L), eq("msgbatch_fail"), eq("fc-42-2026-04-07-SUNRISE"),
+                eq(new CallOutcome(false, "Claude's response was cut short by the context window limit "
+                        + "(stop_reason=model_context_window_exceeded)", "truncation_error")),
+                eq(ModelUsage.batch(EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0),
+                        CacheDiagnostics.EMPTY)),
+                eq(TargetEvent.NONE), eq(null));
+        verify(jobRunService).completeBatchRun(55L, 0, 1, 0L);
+        verifyNoMoreInteractions(jobRunService);
+
+        ArgumentCaptor<ForecastBatchEntity> captor =
+                ArgumentCaptor.forClass(ForecastBatchEntity.class);
+        verify(batchRepository).save(captor.capture());
+        assertThat(captor.getValue().getErroredCount()).isEqualTo(1);
+        assertThat(captor.getValue().getSucceededCount()).isZero();
+        assertThat(captor.getValue().getStatus()).isEqualTo(BatchStatus.FAILED);
+    }
+
+    @Test
     @DisplayName("FORECAST: schema_enforcement_failed → handler not called, no cache write, "
             + "a billed reply_unreadable row")
     void forecast_schemaEnforcementFailed_logsInlineFailureAndDoesNotPersist() {

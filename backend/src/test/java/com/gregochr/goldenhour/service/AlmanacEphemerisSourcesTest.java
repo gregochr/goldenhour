@@ -327,7 +327,7 @@ class AlmanacEphemerisSourcesTest {
                         break;
                     }
                 }
-                lenient().when(lunarPhaseService.isFullMoon(date)).thenReturn(hit);
+                lenient().when(lunarPhaseService.isSupermoon(date)).thenReturn(hit);
                 lenient().when(lunarPhaseService.daysFromNearestPerigee(date))
                         .thenReturn(hit ? 1.0 : 99.0);
             }
@@ -365,7 +365,7 @@ class AlmanacEphemerisSourcesTest {
         @DisplayName("the peak night named is the one nearest perigee, not the middle of the span")
         void namesTheNightNearestPerigee() {
             for (int i = 0; i < 3; i++) {
-                when(lunarPhaseService.isFullMoon(start.plusDays(i))).thenReturn(true);
+                when(lunarPhaseService.isSupermoon(start.plusDays(i))).thenReturn(true);
             }
             when(lunarPhaseService.daysFromNearestPerigee(start)).thenReturn(2.5);
             when(lunarPhaseService.daysFromNearestPerigee(start.plusDays(1))).thenReturn(1.4);
@@ -375,16 +375,6 @@ class AlmanacEphemerisSourcesTest {
                     .events(start, start.plusDays(2)).getFirst();
 
             assertThat(event.meta()).containsEntry("peakDate", start.plusDays(2).toString());
-        }
-
-        @Test
-        @DisplayName("a full moon outside the perigee window is not a supermoon")
-        void aFullMoonAloneDoesNotQualify() {
-            when(lunarPhaseService.isFullMoon(start)).thenReturn(true);
-            when(lunarPhaseService.daysFromNearestPerigee(start)).thenReturn(6.0);
-
-            assertThat(new SupermoonAlmanacSource(lunarPhaseService).events(start, start))
-                    .isEmpty();
         }
 
         @Test

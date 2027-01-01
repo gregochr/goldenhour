@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.CoastalStructure;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
+import lombok.Builder;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -71,6 +72,7 @@ import java.util.Set;
  * @param seasons                    the seasons this place has, never null; a role-free fact (ETag-safe)
  * @param knownFor                   what the place is known for, in words, or {@code null}
  */
+@Builder
 public record LocationDto(
         Long id,
         String name,

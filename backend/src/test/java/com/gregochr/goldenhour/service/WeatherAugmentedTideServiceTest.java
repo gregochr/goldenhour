@@ -35,7 +35,7 @@ class WeatherAugmentedTideServiceTest {
         @DisplayName("Adjusted range includes surge on top of astronomical range")
         void adjustedRangeAddsSurge() {
             AugmentedTideResult result = service.augment(
-                    985, 18, 80, CRASTER, "REGULAR_TIDE", 4.5, 5.0);
+                    985, 18, 80, CRASTER, false, 4.5, 5.0);
 
             assertThat(result.adjustedRangeMetres()).isGreaterThan(4.5);
             assertThat(result.adjustedRangeMetres())
@@ -46,7 +46,7 @@ class WeatherAugmentedTideServiceTest {
         @DisplayName("Adjusted high tide includes surge on top of predicted")
         void adjustedHighTideAddsSurge() {
             AugmentedTideResult result = service.augment(
-                    985, 18, 80, CRASTER, "REGULAR_TIDE", 4.5, 5.0);
+                    985, 18, 80, CRASTER, false, 4.5, 5.0);
 
             assertThat(result.adjustedHighTideMetres()).isGreaterThan(5.0);
             assertThat(result.adjustedHighTideMetres())
@@ -57,7 +57,7 @@ class WeatherAugmentedTideServiceTest {
         @DisplayName("Non-tidal location produces zero adjustment")
         void nonTidal() {
             AugmentedTideResult result = service.augment(
-                    960, 25, 80, CoastalParameters.NON_TIDAL, "REGULAR_TIDE", 4.0, 5.0);
+                    960, 25, 80, CoastalParameters.NON_TIDAL, false, 4.0, 5.0);
 
             assertThat(result.adjustedRangeMetres()).isEqualTo(4.0);
             assertThat(result.adjustedHighTideMetres()).isEqualTo(5.0);
@@ -68,7 +68,7 @@ class WeatherAugmentedTideServiceTest {
         @DisplayName("Calm conditions produce no meaningful surge")
         void calmConditions() {
             AugmentedTideResult result = service.augment(
-                    1018, 3, 180, CRASTER, "REGULAR_TIDE", 4.0, 5.0);
+                    1018, 3, 180, CRASTER, false, 4.0, 5.0);
 
             assertThat(result.hasMeaningfulSurge()).isFalse();
             assertThat(result.adjustedRangeMetres()).isCloseTo(4.0, within(0.05));
@@ -78,7 +78,7 @@ class WeatherAugmentedTideServiceTest {
         @DisplayName("Storm conditions produce meaningful surge")
         void stormConditions() {
             AugmentedTideResult result = service.augment(
-                    970, 22, 80, CRASTER, "SPRING_TIDE", 5.0, 5.5);
+                    970, 22, 80, CRASTER, true, 5.0, 5.5);
 
             assertThat(result.hasMeaningfulSurge()).isTrue();
             assertThat(result.surgeBreakdown().totalSurgeMetres()).isGreaterThan(0.3);
@@ -107,37 +107,6 @@ class WeatherAugmentedTideServiceTest {
             var result = new AugmentedTideResult(surge, 4.02, 5.02);
 
             assertThat(result.hasMeaningfulSurge()).isFalse();
-        }
-
-        @Test
-        @DisplayName("isRareOpportunity requires spring/king + meaningful surge >= 0.15")
-        void rareOpportunity() {
-            var surge = new StormSurgeBreakdown(0.15, 0.10, 0.25, 990, 15, 80, 0.9,
-                    TideRiskLevel.MODERATE, "test");
-            var result = new AugmentedTideResult(surge, 5.25, 5.75);
-
-            assertThat(result.isRareOpportunity("KING_TIDE")).isTrue();
-            assertThat(result.isRareOpportunity("SPRING_TIDE")).isTrue();
-            assertThat(result.isRareOpportunity("REGULAR_TIDE")).isFalse();
-        }
-
-        @Test
-        @DisplayName("isRareOpportunity requires surge >= 0.15m")
-        void rareOpportunityNeedsSufficientSurge() {
-            var surge = new StormSurgeBreakdown(0.05, 0.05, 0.10, 1005, 10, 80, 0.5,
-                    TideRiskLevel.LOW, "test");
-            var result = new AugmentedTideResult(surge, 4.1, 5.1);
-
-            assertThat(result.isRareOpportunity("KING_TIDE")).isFalse();
-        }
-
-        @Test
-        @DisplayName("isRareOpportunity false when not significant")
-        void rareOpportunityRequiresSignificance() {
-            var surge = StormSurgeBreakdown.none();
-            var result = new AugmentedTideResult(surge, 4.0, 5.0);
-
-            assertThat(result.isRareOpportunity("KING_TIDE")).isFalse();
         }
     }
 }

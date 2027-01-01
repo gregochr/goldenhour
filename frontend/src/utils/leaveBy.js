@@ -11,6 +11,13 @@ import { ukDateStr } from './mapDates.js';
  * ranking and becomes a shortlist of alarms. It is the same quantity on every surface, because all of
  * them call {@link leaveByParts}: a pure function of identical inputs cannot give two answers.
  *
+ * <h2>The journey is one thing</h2>
+ *
+ * <p>The drive and the walk from the drive point travel together, as {@code { driveMinutes, walkMinutes }}
+ * ({@link journeyFrom} builds one from a reach entry or a spot). A forgotten walk would print a departure that is too
+ * LATE, so {@code walkMinutes} has no default: {@code null} says no walk is recorded, and leaving it out throws under
+ * test (a reader gets the usual twenty minutes).
+ *
  * <h2>Null is the answer whenever any term is unknown — never a guess</h2>
  *
  * <p>Two of the three terms can be absent and each absence means something different, but both
@@ -74,26 +81,35 @@ export const SETUP_MINUTES = 20;
 const SETUP_AFTER_WALK_MINUTES = 10;
 
 /**
+ * The journey for a reach entry, a spot, or anything else that carries the reader's drive to a place with the walk
+ * from its drive point. Both are null where the source has none, which for the walk means "no walk recorded" (a
+ * reach entry or a spot carries the key only when there is one).
+ *
+ * @param {?{driveMinutes: ?number, walkMinutes: ?number}} source the reach entry or spot, or null for none
+ * @returns {{driveMinutes: ?number, walkMinutes: ?number}} the journey
+ */
+export function journeyFrom(source) {
+  return { driveMinutes: source?.driveMinutes ?? null, walkMinutes: source?.walkMinutes ?? null };
+}
+
+/**
  * The minutes to allow between parking and being ready: the walk from the drive point plus time to set up,
  * never less than {@link SETUP_MINUTES}. So a walk of up to ten minutes changes nothing
  * (parking-spots-plan.md "Leave by"; a client derivation licensed in `architecture-decisions.md`).
  *
- * @param {?number} walkMinutes the walk that goes with the drive minutes; null or non-finite when none is recorded
+ * <p>There is no default on purpose: a journey with no {@code walkMinutes} at all would otherwise print a time that
+ * ignores the walk, so it throws under test; a reader gets the usual twenty minutes.
+ *
+ * @param {{walkMinutes: ?number}} journey the journey; a null or non-finite walk is none recorded
  * @returns {number} the allowance in minutes
  */
-export function setupMinutesFor(walkMinutes) {
+export function setupMinutesFor(journey) {
+  const walkMinutes = journey?.walkMinutes;
+  if (walkMinutes === undefined && import.meta.env.MODE === 'test') {
+    throw new Error('leaveBy: journey.walkMinutes is required (null when no walk is recorded)');
+  }
   if (!Number.isFinite(walkMinutes)) return SETUP_MINUTES;
   return Math.max(SETUP_MINUTES, walkMinutes + SETUP_AFTER_WALK_MINUTES);
-}
-
-/**
- * The allowance a caller passed. There is no default on purpose: a caller that forgets it would otherwise
- * print a time that ignores the walk, so it throws under test; a reader gets the usual twenty minutes.
- */
-function givenSetup(setupMinutes) {
-  if (Number.isFinite(setupMinutes)) return setupMinutes;
-  if (import.meta.env.MODE === 'test') throw new Error('leaveBy: setupMinutes is required (setupMinutesFor(walk))');
-  return SETUP_MINUTES;
 }
 
 /** The one field set every rendering asks `Intl` for. */
@@ -121,11 +137,11 @@ function departure(eventTimeUtc, driveMinutes, setupMinutes) {
  * When you arrive: the event instant minus the setup buffer, on the UK clock.
  *
  * @param {string|Date|null} eventTimeUtc the slot's own {@code solarEventTime}
- * @param {number} setupMinutes minutes allowed on arrival, from {@link setupMinutesFor}
+ * @param {{walkMinutes: ?number}} journey the journey, whose walk sets the allowance ({@link setupMinutesFor})
  * @returns {?string} `HH:mm` on {@code Europe/London}, or null for an absent or unparseable event
  */
-export function arrivalTime(eventTimeUtc, setupMinutes) {
-  const setup = givenSetup(setupMinutes);
+export function arrivalTime(eventTimeUtc, journey) {
+  const setup = setupMinutesFor(journey);
   const event = parseUtcInstant(eventTimeUtc);
   if (!event) return null;
   return formatInstantUk(new Date(event.getTime() - setup * 60000), HH_MM);
@@ -148,15 +164,16 @@ export function arrivalTime(eventTimeUtc, setupMinutes) {
  * how a card ends up naming the wrong side of midnight, which is the whole failure this prevents.
  *
  * @param {string|Date|null} eventTimeUtc the slot's own {@code solarEventTime}
- * @param {?number} driveMinutes          this user's drive to the spot. Null, absent, non-numeric or negative yields
- *        null: an unmeasured or impossible drive is not a departure time
- * @param {number} setupMinutes           minutes to allow on arrival, from {@link setupMinutesFor}
+ * @param {{driveMinutes: ?number, walkMinutes: ?number}} journey this user's drive to the spot and the walk from its
+ *        end. A null, absent, non-numeric or negative drive yields null: an unmeasured or impossible drive is not a
+ *        departure time
  * @returns {?{time: string, date: string, sameDay: boolean}} the departure's UK clock time, the UK
  *          date it falls on, and whether that is the event's own date — or null when the drive or the event time is
  *          unknown
  */
-export function leaveByParts(eventTimeUtc, driveMinutes, setupMinutes) {
-  const moment = departure(eventTimeUtc, driveMinutes, givenSetup(setupMinutes));
+export function leaveByParts(eventTimeUtc, journey) {
+  const setup = setupMinutesFor(journey);
+  const moment = departure(eventTimeUtc, journey?.driveMinutes, setup);
   if (!moment) return null;
   const date = ukDateStr(moment.leave);
   return { time: formatInstantUk(moment.leave, HH_MM), date, sameDay: date === ukDateStr(moment.event) };

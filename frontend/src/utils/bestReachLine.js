@@ -2,6 +2,7 @@ import { buildSpread } from './windowFirstSpread.js';
 import { standoutLead } from './verdictWords.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { departureWithDay } from './locationSheet.js';
+import { journeyFrom } from './leaveBy.js';
 import { STATE_WORD } from './windowFirstRows.js';
 import { VERDICT_LABEL } from './windowFirstCards.js';
 import { restLineFor, topicsAllowRestLine } from './restLine.js';
@@ -260,7 +261,7 @@ const GOOD_WATER = 'good water here';
 
 /** When to leave for the best place, with the day word where that is not the UK day of the light; else null. */
 function leaveWords(best) {
-  const departure = departureWithDay(best.solarEventTime, best.driveMinutes, best.walkMinutes);
+  const departure = departureWithDay(best.solarEventTime, journeyFrom(best));
   if (!departure) return null;
   return departure.dayWord ? `${departure.time} (${departure.dayWord})` : departure.time;
 }

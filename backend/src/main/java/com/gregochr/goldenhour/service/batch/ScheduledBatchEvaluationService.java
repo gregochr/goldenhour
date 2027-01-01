@@ -325,14 +325,6 @@ public class ScheduledBatchEvaluationService {
     }
 
     /**
-     * The days-ahead threshold separating near-term from far-term batches.
-     * Tasks with {@code daysAhead <= NEAR_TERM_MAX_DAYS} go to the near-term batch;
-     * tasks with {@code daysAhead > NEAR_TERM_MAX_DAYS} go to the far-term batch
-     * (subject to stability gating).
-     */
-    static final int NEAR_TERM_MAX_DAYS = 1;
-
-    /**
      * Core forecast batch logic, split into two steps around a hook. Step 1
      * (collect) delegates briefing read, weather + cloud pre-fetch, triage,
      * stability re-classification + cost-gate, and bucketing to

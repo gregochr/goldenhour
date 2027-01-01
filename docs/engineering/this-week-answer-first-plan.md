@@ -170,7 +170,9 @@ spoken "best place Hasty Bank". Your places keeps its words. Read the stars belo
 
 `Best this week` stays on the best window's card and leads its accessible name. The amber ring and tab
 (`.wf-hc-bestweek`) are drawn only when that card's verdict is `WORTH_IT`; otherwise the same notch reads "Best this week" quietly (11/700
-ink-2, no ring). Two flags, not one: "is best" and "has the ring".
+ink-2). Two flags, not one: "is best" and "has the ring". *Amended 2027-01-01 (owner):* "no ring" meant no amber ring; any
+other best-week card wears a grey one (`.wf-hc-bestquiet`: the same 2px geometry in `--color-edge`, no glow), so the
+notch is not a tab on a borderless card.
 
 ## 10. Phases (built in parallel, merged one at a time)
 
