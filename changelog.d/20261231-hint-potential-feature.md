@@ -1,3 +1,3 @@
 ### Changed — the days four to six hint is described as a potential new feature
 
-Behind the forecast now says the hint was a potential new feature being tested, so nobody takes it for something PhotoCast already does. Wording only.
+Behind the forecast now calls the days four to six hint a potential new feature that was tested, and says plainly that even one word was wrong most of the time (309 of 762 hints held). No app change.

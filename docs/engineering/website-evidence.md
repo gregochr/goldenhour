@@ -12,12 +12,21 @@ replace the entry rather than adding a second one.
   percentage points for days 0 to 6: 25.5, 25.7, 24.4, 24.9, 29.3, 30.8, 33.6. A forecast for another day in the same
   month (same viewpoint and event) differs by 42.0.
 - The step from day 3 to day 4 is +4.4 (95% +1.8 to +6.7). The steps within days 0 to 3 all straddle zero.
-- "The hint said 'promising' in 308 forecasts ... only 89 of them still counted as promising": the early-look check's
-  screen-level "Promising" answers for days 4 to 6, sunrise and sunset added (130 and 178), and how many were "Good" on
-  outcome A, the page's "final forecast on the day" (37 and 52). "The standard I'd set beforehand" is the pass mark in
-  `early-look-check-plan.md` section 5.
-- The 308 and 89 count forecast answers, not events: one sunrise or sunset can count at more than one lead. They cover
-  254 and 73 distinct sunrises or sunsets.
+- "What I hadn't expected was that even a single word would be wrong most of the time. By the final forecast on the day,
+  only 309 of 762 hints still held. Of the 308 that said 'promising', just 89 did." The early-look check's screen-level
+  answers for days 4 to 6, sunrise and sunset added. "Held" means the same word came out on outcome A, the page's "final
+  forecast on the day". "The standard I'd set beforehand" is the pass mark in `early-look-check-plan.md` section 5.
+
+  | Word | Shown | Held on the final forecast | Held on ERA5 |
+  |---|---|---|---|
+  | Promising | 308 | 89 | 126 |
+  | Unclear | 314 | 153 | 110 |
+  | Grim | 140 | 67 | 74 |
+  | Overall | 762 | 309 | 310 |
+
+- The hint held no more often against ERA5 (310 of 762).
+- These counts are forecast answers, not events: one sunrise or sunset counts at up to three leads. The 308 and 89
+  "Promising" answers cover 254 and 73 distinct sunrises or sunsets.
 - "Earlier low-cloud forecasts differed more the further ahead they were": `vs_same_day` in `by-day.json`. In
   percentage points for days 0 to 6: 18.9, 21.5, 27.0, 29.1, 32.7, 35.4, 37.0 (day 0 is the 00 UTC run against the
   same-day forecast).
@@ -27,8 +36,9 @@ replace the entry rather than adding a second one.
 `early-look-check-plan.md`: 127 runs (every second day from 2026-04-02), 20 viewpoints in four northern England
 regions, both events, target dates 2026-04-02 to 2026-12-24. 131 runs were planned; 4 were not in the archive
 (11 June, 21 September, 1 October and 6 December). Its output is `evidence/forecast-by-day-2026-12-31/by-day.json`.
-The 308 and 89 come from `check-results.json` in the same folder (`score.py`'s results, run 2026-12-31). The plan for this
-page is `forecast-horizon-story-plan.md`.
+The 309 and 762 and the per-word table are the `hint` block of `by-day.json`. The 308 and 89 also appear in
+`check-results.json` in the same folder (`score.py`'s results, run 2026-12-31). The plan for this page is
+`forecast-horizon-story-plan.md`.
 
 **"The recorded weather" on the page** is ERA5, a reconstruction built afterwards from observations and a weather model. The
 graph is headed "How far the low-cloud forecast was from the recorded weather, on average". The caption's "60% low cloud

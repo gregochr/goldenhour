@@ -22,16 +22,24 @@ describe('how-its-built.html#how-far-ahead', () => {
     expect(built.getElementById('when-wrong').nextElementSibling).toBe(block);
   });
 
+  it('quotes the overall count, and says "most of the time" only while under half of the hints held', () => {
+    const { shown, held_final_forecast: held } = byDay.hint.overall;
+    expect(text()).toContain('even a single word would be wrong most of the time.');
+    expect(text()).toContain(`By the final forecast on the day, only ${held} of ${shown} hints still held.`);
+    expect(held).toBeLessThan(shown / 2);
+  });
+
   it('quotes the Promising counts recorded by the early-look check', () => {
     const words = ['sunrise', 'sunset'].map((e) => check.events[e].main.screen.pooled.Promising);
     const shown = words.reduce((n, w) => n + w.shown, 0);
     const held = words.reduce((n, w) => n + Math.round(w.shown * w.observed_a), 0);
-    expect(text()).toContain(`The hint said "promising" in ${shown} forecasts.`);
-    expect(text()).toContain(`By the final forecast on the day, only ${held} of them still counted as promising.`);
+    expect(text()).toContain(`Of the ${shown} that said "promising", just ${held} did.`);
   });
 
   it('describes the days four to six hint as a potential new feature', () => {
-    expect(text()).toContain('I first tested a potential new feature: a simple hint for four to six days ahead');
+    expect(text()).toContain(
+      'I tested a potential new feature that kept things simple: one word for each sunrise and sunset four to six days ahead',
+    );
   });
 
   it('quotes the different-day comparison as the rounded reference', () => {

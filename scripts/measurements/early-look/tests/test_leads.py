@@ -108,6 +108,38 @@ class Bootstrap(Patched):
         self.assertLess(low, high)
 
 
+def sample(fc, a, b, lead=4, region=score.SCREEN):
+    return score.Sample(START, lead, region, fetch.EVENTS[0], fc, None, None, a, b, None)
+
+
+class Hint(unittest.TestCase):
+    def test_hand_worked_counts_by_word_and_overall(self):
+        out = leads.hint_counts([
+            sample(0, 0, 1, lead=4), sample(0, 2, 0, lead=5), sample(0, 0, 0, lead=6),
+            sample(1, 1, 2, lead=4), sample(1, 0, 1, lead=5),
+            sample(2, 2, 2, lead=6),
+        ])
+        self.assertEqual(out["leads"], [4, 5, 6])
+        self.assertEqual(out["overall"], {"shown": 6, "held_final_forecast": 4, "held_era5": 4})
+        self.assertEqual(out["words"], {
+            "Promising": {"shown": 3, "held_final_forecast": 2, "held_era5": 2},
+            "Unclear": {"shown": 2, "held_final_forecast": 1, "held_era5": 1},
+            "Grim": {"shown": 1, "held_final_forecast": 1, "held_era5": 1},
+        })
+
+    def test_missing_values_other_leads_and_regions_are_left_out(self):
+        out = leads.hint_counts([
+            sample(0, 0, 0),
+            sample(None, 0, 0), sample(0, None, 0), sample(0, 0, None),
+            sample(0, 0, 0, lead=3), sample(0, 0, 0, lead=7),
+            sample(0, 0, 0, region="Testland"),
+        ])
+        one = {"shown": 1, "held_final_forecast": 1, "held_era5": 1}
+        none = {"shown": 0, "held_final_forecast": 0, "held_era5": 0}
+        self.assertEqual(out["overall"], one)
+        self.assertEqual(out["words"], {"Promising": one, "Unclear": none, "Grim": none})
+
+
 class Main(Patched):
     def test_reads_the_cache_folder_and_writes_the_out_folder(self):
         root = tempfile.mkdtemp()
@@ -134,6 +166,7 @@ class Main(Patched):
         self.assertEqual(doc["leads"][4]["vs_era5"]["value"], 20)
         self.assertEqual(doc["leads"][4]["vs_same_day"]["value"], 10)
         self.assertEqual(doc["reference_vs_era5"]["value"], 30)
+        self.assertEqual(doc["hint"]["overall"]["shown"], 0)  # one region, so no screen answer
 
 
 if __name__ == "__main__":
