@@ -50,6 +50,7 @@ export default function ModelSelectionView() {
       <div className="card border border-danger bg-danger/10">
         <p className="text-danger font-medium mb-2">Error loading models</p>
         <p className="text-danger-2 text-sm">{config.error}</p>
+        {blend.error && <p role="alert" className="text-danger-2 text-sm">{blend.error}</p>}
       </div>
     );
   }

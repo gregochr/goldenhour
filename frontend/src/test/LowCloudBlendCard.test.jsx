@@ -167,8 +167,25 @@ describe('while a save is out', () => {
     await act(async () => { out.resolve(held('RECORD')); });
     expect(box('RECORD')).toHaveFocus();
     expect(box('RECORD')).toHaveAttribute('aria-disabled', 'false');
-    expect(screen.getByTestId('low-cloud-blend-status')).toHaveTextContent('');
+    expect(screen.getByTestId('low-cloud-blend-status')).toHaveTextContent('Saved');
     expect(ticks(NEAR)).toEqual([true, false]);
+    // The other half was not saved, so its card does not say so.
+    await openTab(FAR);
+    expect(screen.getByTestId('low-cloud-blend-status')).toBeEmptyDOMElement();
+  });
+
+  it('drops "Saved" at the next press, and when the screen is left', async () => {
+    setLowCloudBlend.mockResolvedValueOnce(held('RECORD')).mockReturnValue(new Promise(() => {}));
+    await mount(NEAR);
+    await press('RECORD');
+
+    await press('RESCUE');
+    expect(screen.getByTestId('low-cloud-blend-status')).toHaveTextContent(/^Saving…$/);
+
+    cleanup();
+    forgetLowCloudBlendSaves();
+    await mount(NEAR);
+    expect(screen.getByTestId('low-cloud-blend-status')).toBeEmptyDOMElement();
   });
 
   it('holds the boxes after changing tab, on both tabs', async () => {
@@ -187,9 +204,9 @@ describe('while a save is out', () => {
 
 describe('a save that fails', () => {
   it.each([
-    ['a timeout', { code: 'ECONNABORTED', request: {} }, 'No answer came back, so the change may have been made'],
+    ['a timeout', { code: 'ECONNABORTED', request: {} }, 'No answer came back, so the change to the low-cloud setting for today and tomorrow may have been made'],
     ['a 409', { response: { status: 409, data: { error: 'A forecast run is sending its requests.' } } }, 'A forecast run is sending its requests.'],
-    ['a server error', { response: { status: 500 } }, 'The low-cloud setting could not be saved'],
+    ['a server error', { response: { status: 500 } }, 'The low-cloud setting for today and tomorrow could not be saved'],
   ])('says %s, reads the setting again and shows what the server holds', async (_name, error, message) => {
     // The change landed all the same (a timeout's case), so the server's answer differs from what was shown.
     getLowCloudBlend.mockResolvedValueOnce(held()).mockResolvedValue(held('RESCUE'));
@@ -215,6 +232,45 @@ describe('a save that fails', () => {
     expect(box('RECORD')).toHaveAttribute('aria-disabled', 'false');
   });
 
+  it('says it is checking, not saving, while it reads the setting back', async () => {
+    const back = deferred();
+    getLowCloudBlend.mockResolvedValueOnce(held()).mockReturnValue(back.promise);
+    setLowCloudBlend.mockRejectedValue({ response: { status: 500 } });
+    await mount(NEAR);
+
+    await press('RECORD');
+
+    expect(screen.getByTestId('low-cloud-blend-status')).toHaveTextContent(/^Checking the current setting…$/);
+    await act(async () => { back.resolve(held()); });
+    expect(screen.getByTestId('low-cloud-blend-status')).toBeEmptyDOMElement();
+  });
+
+  it('names the further half', async () => {
+    setLowCloudBlend.mockRejectedValue({ response: { status: 500 } });
+    await mount(FAR);
+
+    await press('RECORD');
+
+    expect(screen.getByRole('alert'))
+      .toHaveTextContent('The low-cloud setting for two and three days ahead could not be saved');
+  });
+
+  it('is said on a tab with no card, once on the page, when the tab is changed first', async () => {
+    const out = deferred();
+    setLowCloudBlend.mockReturnValue(out.promise);
+    await mount(NEAR);
+    await press('RECORD');
+    await openTab('AURORA_EVALUATION');
+
+    await act(async () => { out.reject({ response: { status: 500 } }); });
+
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert'))
+      .toHaveTextContent('The low-cloud setting for today and tomorrow could not be saved');
+    await openTab(NEAR);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
   it('clears the message on the next press', async () => {
     setLowCloudBlend.mockRejectedValueOnce({ response: { status: 500 } }).mockResolvedValue(held('RECORD'));
     await mount(NEAR);
@@ -236,6 +292,31 @@ describe('a read that fails', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByTestId('low-cloud-blend-history')).not.toBeInTheDocument();
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+  });
+
+  it('is said on the card only', async () => {
+    getLowCloudBlend.mockRejectedValue({ response: { status: 500 } });
+
+    await mount('AURORA_EVALUATION');
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('goes when a save from an earlier visit then succeeds', async () => {
+    const out = deferred();
+    setLowCloudBlend.mockReturnValue(out.promise);
+    await mount(NEAR);
+    await press('RECORD');
+    cleanup();
+    getLowCloudBlend.mockRejectedValue({ response: { status: 500 } });
+    await mount(NEAR);
+    expect(screen.getByRole('alert')).toHaveTextContent('The low-cloud settings could not be loaded');
+
+    await act(async () => { out.resolve(held('RECORD')); });
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(ticks(NEAR)).toEqual([true, false]);
+    expect(screen.getByTestId('low-cloud-blend-status')).toHaveTextContent('Saved');
   });
 
   it('says it is loading until the answer comes', async () => {
@@ -260,7 +341,7 @@ describe('the history lines', () => {
     const history = () => screen.getByTestId('low-cloud-blend-history');
     expect(history()).toHaveTextContent('Today and tomorrow: last changed 1 Jul 2027, 00:30');
     expect(history()).toHaveTextContent('Two and three days ahead: never changed');
-    expect(history()).not.toHaveTextContent('First changed ratings');
+    expect(history()).not.toHaveTextContent('First switched on');
     await openTab(FAR);
     expect(history()).toHaveTextContent('Today and tomorrow: last changed 1 Jul 2027, 00:30');
     expect(history()).toHaveTextContent('Two and three days ahead: never changed');
@@ -272,7 +353,7 @@ describe('the history lines', () => {
     await mount(NEAR);
 
     expect(screen.getByTestId('low-cloud-blend-history'))
-      .toHaveTextContent('First changed ratings from 4 Jan 2027, 09:12');
+      .toHaveTextContent('First switched on to change ratings: 4 Jan 2027, 09:12');
   });
 });
 
@@ -300,6 +381,16 @@ describe('a save that outlives the screen', () => {
     expect(box('RECORD')).toHaveAttribute('aria-disabled', 'false');
   });
 
+  it('that failed after the screen was left is said on the Aurora tab it opens on', async () => {
+    const out = await pressAndLeave();
+    await act(async () => { out.reject({ response: { status: 500 } }); });
+
+    await mount('AURORA_EVALUATION');
+
+    expect(screen.getByRole('alert'))
+      .toHaveTextContent('The low-cloud setting for today and tomorrow could not be saved');
+  });
+
   it('that fails while the next visit is up is said there, and the setting read again', async () => {
     const out = await pressAndLeave();
     await mount(NEAR);
@@ -307,7 +398,7 @@ describe('a save that outlives the screen', () => {
 
     await act(async () => { out.reject({ code: 'ECONNABORTED', request: {} }); });
 
-    expect(screen.getByRole('alert')).toHaveTextContent('No answer came back, so the change may have been made');
+    expect(screen.getByRole('alert')).toHaveTextContent('No answer came back, so the change to the low-cloud setting for today and tomorrow may have been made');
     expect(ticks(NEAR)).toEqual([true, false]);
     expect(box('RECORD')).toHaveAttribute('aria-disabled', 'false');
     cleanup();
@@ -321,7 +412,7 @@ describe('a save that outlives the screen', () => {
 
     await mount(NEAR);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('The low-cloud setting could not be saved');
+    expect(screen.getByRole('alert')).toHaveTextContent('The low-cloud setting for today and tomorrow could not be saved');
     expect(box('RECORD')).toHaveAttribute('aria-disabled', 'false');
     cleanup();
     await mount(NEAR);

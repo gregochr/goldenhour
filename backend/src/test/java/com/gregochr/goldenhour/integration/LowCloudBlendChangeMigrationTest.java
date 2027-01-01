@@ -78,6 +78,18 @@ class LowCloudBlendChangeMigrationTest {
                 }
             }
             assertThat(ids.get(1)).isGreaterThan(ids.get(0));
+
+            // The cut-off as the docs give it, in the form drift.py --cutoff accepts. The earlier RECORD row
+            // changed no rating, and the fraction of a second is dropped.
+            st.executeUpdate("INSERT INTO low_cloud_blend_change (scope, setting, changed_at) VALUES "
+                    + "('NEAR', 'RECORD', TIMESTAMPTZ '2027-01-01 00:00:00+00'), "
+                    + "('NEAR', 'RESCUE', TIMESTAMPTZ '2027-01-03 22:05:06.789+00')");
+            try (ResultSet rs = st.executeQuery("SELECT to_char(date_trunc('second', min(changed_at AT TIME ZONE "
+                    + "'UTC')), 'YYYY-MM-DD\"T\"HH24:MI:SS') FROM low_cloud_blend_change WHERE setting IN "
+                    + "('RESCUE','TWO_DAYS','TWO_AND_THREE_DAYS')")) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getString(1)).isEqualTo("2027-01-03T22:05:06");
+            }
         }
     }
 }

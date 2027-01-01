@@ -51,6 +51,13 @@ export default function ModelConfigBody({
 
       <ErrorBanner message={error} />
 
+      {/* A low-cloud save that failed: the batch tabs say it on their card, every other tab here */}
+      {!isBatchTab(activeTab) && blend.error && (
+        <div role="alert">
+          <ErrorBanner message={blend.error} data-testid="low-cloud-blend-error" />
+        </div>
+      )}
+
       {success && (
         <div className="bg-ok/15 border border-ok/50 text-ok px-4 py-3 rounded-lg text-sm">
           {success}

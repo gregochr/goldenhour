@@ -10,22 +10,28 @@ let unsaid = null;
 // Counts the times the store was forgotten, so an answer can tell it was sent before the last.
 let session = 0;
 
-/** What a save that failed is said as: no answer is no refusal, and a 409 carries the server's own sentence. */
-function failureOf(error) {
-  if (noAnswer(error)) return 'No answer came back, so the change may have been made';
+const HALF = { NEAR: 'today and tomorrow', FURTHER: 'two and three days ahead' };
+
+/**
+ * What a save that failed is said as, naming its half: no answer is no refusal, and a 409 carries the server's own
+ * sentence.
+ */
+function failureOf(error, scope) {
+  const setting = `the low-cloud setting for ${HALF[scope]}`;
+  if (noAnswer(error)) return `No answer came back, so the change to ${setting} may have been made`;
   const said = error?.response?.status === 409 ? error.response.data?.error : null;
-  return said || 'The low-cloud setting could not be saved';
+  return said || `The${setting.slice(3)} could not be saved`;
 }
 
 /**
  * Sends a save and keeps it until it settles.
  *
- * @returns {{save: Promise<object>, failure: (string|null)}} the save; one answered after the store was forgotten
+ * @returns {{scope: string, save: Promise<object>, failure: (string|null)}} the save; one answered after the store was forgotten
  *   never settles, so that nothing is said of it
  */
 export function sendLowCloudBlendSave(scope, setting) {
   const born = session;
-  const entry = { failure: null };
+  const entry = { scope, failure: null };
   const forgotten = () => new Promise(() => {});
   // A new try answers the last refusal.
   unsaid = null;
@@ -39,7 +45,7 @@ export function sendLowCloudBlendSave(scope, setting) {
     (error) => {
       if (born !== session) return forgotten();
       out = null;
-      entry.failure = failureOf(error);
+      entry.failure = failureOf(error, scope);
       unsaid = entry;
       throw error;
     },

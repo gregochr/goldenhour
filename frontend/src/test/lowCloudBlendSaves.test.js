@@ -7,6 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let store;
 let setLowCloudBlend;
 
+const NOT_SAVED = 'The low-cloud setting for today and tomorrow could not be saved';
+const NO_ANSWER = 'No answer came back, so the change to the low-cloud setting for today and tomorrow may have been made';
+
 beforeEach(async () => {
   vi.resetModules();
   vi.doMock('../api/lowCloudBlendApi.js', () => ({ setLowCloudBlend: vi.fn() }));
@@ -44,11 +47,11 @@ describe('the save on its way', () => {
   });
 
   it.each([
-    ['a timeout', { code: 'ECONNABORTED', request: {} }, 'No answer came back, so the change may have been made'],
-    ['a gateway', { response: { status: 504 } }, 'No answer came back, so the change may have been made'],
+    ['a timeout', { code: 'ECONNABORTED', request: {} }, NO_ANSWER],
+    ['a gateway', { response: { status: 504 } }, NO_ANSWER],
     ['a 409', { response: { status: 409, data: { error: 'A run is sending.' } } }, 'A run is sending.'],
-    ['a 409 with no sentence', { response: { status: 409, data: {} } }, 'The low-cloud setting could not be saved'],
-    ['a 400', { response: { status: 400, data: { error: 'Unknown' } } }, 'The low-cloud setting could not be saved'],
+    ['a 409 with no sentence', { response: { status: 409, data: {} } }, NOT_SAVED],
+    ['a 400', { response: { status: 400, data: { error: 'Unknown' } } }, NOT_SAVED],
   ])('says %s in its own words', async (_name, error, message) => {
     const entry = await refuse(error);
 
@@ -61,7 +64,7 @@ describe('a refusal nobody has said', () => {
   it('is handed over once', async () => {
     await refuse({ response: { status: 500 } });
 
-    expect(store.takeLowCloudBlendFailure()).toBe('The low-cloud setting could not be saved');
+    expect(store.takeLowCloudBlendFailure()).toBe(NOT_SAVED);
     expect(store.takeLowCloudBlendFailure()).toBeNull();
   });
 
@@ -78,7 +81,7 @@ describe('a refusal nobody has said', () => {
 
     store.lowCloudBlendFailureSaid({});
 
-    expect(store.takeLowCloudBlendFailure()).toBe('The low-cloud setting could not be saved');
+    expect(store.takeLowCloudBlendFailure()).toBe(NOT_SAVED);
   });
 
   it('is answered by a new try', async () => {

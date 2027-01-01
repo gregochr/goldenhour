@@ -67,6 +67,23 @@ describe('useLowCloudBlend', () => {
     expect(getLowCloudBlend).toHaveBeenCalledTimes(1);
   });
 
+  it('left while it reads back after an earlier save failed: nothing more is drawn', async () => {
+    const save = deferred();
+    const back = deferred();
+    lowCloudBlendSaveOut.mockReturnValue({ save: save.promise, failure: 'Failed' });
+    getLowCloudBlend.mockResolvedValueOnce(HELD).mockReturnValue(back.promise);
+    const { result, unmount } = renderHook(() => useLowCloudBlend());
+    await settle();
+    await act(async () => { save.reject(new Error('no')); });
+    expect(result.current.checking).toBe(true);
+
+    unmount();
+    await act(async () => { back.resolve(HELD); });
+
+    expect(result.current.checking).toBe(true);
+    expect(result.current.saving).toBe(true);
+  });
+
   it('refuses a second save asked for in the same instant', async () => {
     sendLowCloudBlendSave.mockReturnValue({ save: new Promise(() => {}), failure: null });
     const { result } = renderHook(() => useLowCloudBlend());

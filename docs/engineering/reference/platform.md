@@ -397,12 +397,14 @@ ladder (ticking one ticks those above; unticking one unticks those below; none t
 once through `PUT /api/models/low-cloud-blend`. The boxes are drawn from what the server holds, never from a press.
 While a save is out they are `aria-disabled` (focus stays); a save that outlives the screen is held by
 `utils/lowCloudBlendSaves.js` and cleared at sign-out. `hooks/useLowCloudBlend.js` lives in `ModelSelectionView`.
+A failed save names its half and is said on whichever run type tab is open; a failed first load is said on the card
+only. The status line says "Saving…", "Checking the current setting…" (the read after a failure) or "Saved".
+A failed settings read on the server answers the last settings known good, and `OFF` only if there have been none.
 
 The first switch-on that changed ratings (for `scripts/far-cloud-p1/drift.py --cutoff`, UTC):
 
 ```sql
-SELECT min(changed_at AT TIME ZONE 'UTC') FROM low_cloud_blend_change
- WHERE setting IN ('RESCUE','TWO_DAYS','TWO_AND_THREE_DAYS');
+SELECT to_char(date_trunc('second', min(changed_at AT TIME ZONE 'UTC')), 'YYYY-MM-DD"T"HH24:MI:SS') FROM low_cloud_blend_change WHERE setting IN ('RESCUE','TWO_DAYS','TWO_AND_THREE_DAYS');
 ```
 
 ## Renewal allowance and why a refresh token was revoked (V242)

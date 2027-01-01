@@ -574,7 +574,7 @@ verdict allowed yet" (before the 10th date, or a count gate unmet before day 28)
 `--forecasts` / `--dispositions` to join an earlier export (de-duplicated by id). Seed 20261217 and 2000 draws are fixed by the
 plan. Measurement only: it changes nothing in production. Tests: `python3 -m unittest tests.test_drift` from this directory.
 
-**The 27 January rerun** adds `--cutoff YYYY-MM-DDTHH:MM:SS` (UTC): the first low-cloud blend switch-on time. Read it from production's database: `SELECT min(changed_at AT TIME ZONE 'UTC') FROM low_cloud_blend_change WHERE setting IN ('RESCUE','TWO_DAYS','TWO_AND_THREE_DAYS');` (the Model Config card shows it too, in UK time). If it returns nothing, nothing has been switched on: leave the flag out.
+**The 27 January rerun** adds `--cutoff YYYY-MM-DDTHH:MM:SS` (UTC): the first low-cloud blend switch-on time. Read it from production's database: `SELECT to_char(date_trunc('second', min(changed_at AT TIME ZONE 'UTC')), 'YYYY-MM-DD"T"HH24:MI:SS') FROM low_cloud_blend_change WHERE setting IN ('RESCUE','TWO_DAYS','TWO_AND_THREE_DAYS');` (the Model Config card shows it too, in UK time). If it returns nothing, nothing has been switched on: leave the flag out.
 
 ## 9. Send back to Claude
 

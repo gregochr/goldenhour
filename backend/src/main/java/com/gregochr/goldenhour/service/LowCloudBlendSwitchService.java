@@ -11,8 +11,9 @@ import java.util.Arrays;
 
 /**
  * An admin's change to a low-cloud blend setting, used by the controller only: refused while a forecast run is
- * sending its requests, so that one run never mixes two settings. The guard is the submission's own, which the
- * nightly, intraday, evening and admin region runs hold; it is not atomic with the save.
+ * sending its requests, to keep a change from landing in the middle of one. The guard is the submission's own,
+ * which the nightly, intraday, evening and admin region runs hold. It is not atomic with the save, so it does not
+ * promise that a run never sees two settings.
  *
  * <p>Kept apart from {@link LowCloudBlendSettingsService}, which the batch classes depend on.
  */

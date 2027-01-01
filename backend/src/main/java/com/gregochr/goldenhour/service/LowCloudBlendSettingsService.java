@@ -9,6 +9,8 @@ import com.gregochr.goldenhour.repository.LowCloudBlendChangeRepository;
 import com.gregochr.goldenhour.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -25,7 +27,8 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * The two low-cloud blend settings (low-cloud-blend-switches-plan.md), kept as the append-only
  * {@code low_cloud_blend_change} rows and read through an in-memory snapshot, which a write drops (again when
- * its transaction ends). The app is single-instance, so that is enough.
+ * its transaction ends). The app is single-instance, so that is enough. The last settings known good are kept
+ * apart from the snapshot, for a read that fails while there is none.
  *
  * <p>Every consumer holds this service and calls {@link #current()} at the moment of use, so a save takes
  * effect without a restart. It depends on no batch class: a batch class depends on it.
@@ -45,7 +48,7 @@ public class LowCloudBlendSettingsService {
     private final TransactionTemplate writeTransaction;
 
     /** Each drop puts a new holder here, so a read that a write overtook is not kept. */
-    private final AtomicReference<Cached> snapshot = new AtomicReference<>(new Cached(null));
+    private final AtomicReference<Cached> snapshot = new AtomicReference<>(new Cached(null, null));
 
     /**
      * Constructs the service.
@@ -65,9 +68,15 @@ public class LowCloudBlendSettingsService {
         this.writeTransaction = new TransactionTemplate(transactionManager);
     }
 
+    /** Reads the settings once at startup, so that there are good ones to fall back on. */
+    @EventListener(ApplicationReadyEvent.class)
+    public void warm() {
+        current();
+    }
+
     /**
-     * The settings in force now. Never throws: a failed read is logged, answers both settings off and is not
-     * kept, so the next call reads again.
+     * The settings in force now. Never throws: a failed read is logged and is not kept, so the next call reads
+     * again. It answers the last settings known good, and both off only if there have never been any.
      *
      * @return the settings
      */
@@ -79,11 +88,14 @@ public class LowCloudBlendSettingsService {
         try {
             LowCloudBlendSettings loaded = readTransaction.execute(status -> new LowCloudBlendSettings(
                     inForce(latest(LowCloudBlendScope.NEAR)), inForce(latest(LowCloudBlendScope.FURTHER))));
-            snapshot.compareAndSet(before, new Cached(loaded));
+            snapshot.compareAndSet(before, new Cached(loaded, loaded));
             return loaded;
         } catch (RuntimeException e) {
-            LOG.warn("Low-cloud blend settings could not be read, treating both as off: {}", e.getMessage());
-            return LowCloudBlendSettings.ALL_OFF;
+            // Read again here: a save may have committed since this call began.
+            LowCloudBlendSettings lastGood = snapshot.get().lastGood();
+            LowCloudBlendSettings answer = lastGood != null ? lastGood : LowCloudBlendSettings.ALL_OFF;
+            LOG.warn("Low-cloud blend settings could not be read, using {}: {}", answer, e.getMessage());
+            return answer;
         }
     }
 
@@ -120,7 +132,7 @@ public class LowCloudBlendSettingsService {
             change.setChangedAt(clock.instant());
             change.setChangedBy(changedBy);
             repository.save(change);
-            invalidateSnapshot();
+            invalidateSnapshot(scope, setting);
             LOG.info("Low-cloud blend {} set to {} by {}", scope, setting, LogSanitizer.sanitize(changedBy));
         });
     }
@@ -142,21 +154,45 @@ public class LowCloudBlendSettingsService {
 
     /**
      * Drops the snapshot now, and again once the saving transaction ends, committed or rolled back: a reader
-     * that kept a value between the two is corrected by the second drop.
+     * that kept a value between the two is corrected by the second drop. Only a commit changes the last good
+     * settings.
      */
-    private void invalidateSnapshot() {
-        snapshot.set(new Cached(null));
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    snapshot.set(new Cached(null));
-                }
-            });
+    private void invalidateSnapshot(LowCloudBlendScope scope, LowCloudBlendSetting setting) {
+        drop();
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            remember(scope, setting);
+            return;
         }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_COMMITTED) {
+                    remember(scope, setting);
+                } else {
+                    drop();
+                }
+            }
+        });
     }
 
-    /** The snapshot's holder; {@code settings} is null until a read succeeds. Compared by identity. */
-    private record Cached(LowCloudBlendSettings settings) {
+    private void drop() {
+        snapshot.updateAndGet(cached -> new Cached(null, cached.lastGood()));
+    }
+
+    /** Drops the snapshot and puts a committed save into the last good settings; an unknown other scope is off. */
+    private void remember(LowCloudBlendScope scope, LowCloudBlendSetting setting) {
+        snapshot.updateAndGet(cached -> {
+            LowCloudBlendSettings base = cached.lastGood() != null ? cached.lastGood() : LowCloudBlendSettings.ALL_OFF;
+            return new Cached(null, scope == LowCloudBlendScope.NEAR
+                    ? new LowCloudBlendSettings(setting, base.further())
+                    : new LowCloudBlendSettings(base.near(), setting));
+        });
+    }
+
+    /**
+     * The snapshot's holder; {@code settings} is null until a read succeeds, {@code lastGood} until a read or a
+     * save first does. Compared by identity.
+     */
+    private record Cached(LowCloudBlendSettings settings, LowCloudBlendSettings lastGood) {
     }
 }

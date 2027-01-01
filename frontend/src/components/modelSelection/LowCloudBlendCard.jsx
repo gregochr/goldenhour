@@ -3,10 +3,23 @@ import {
   BLEND_CARDS, levelOf, settingAfterPress, ukWhen,
 } from './lowCloudBlend.js';
 
+/** A date and time, kept on one line. */
+function When({ value }) {
+  return <span className="whitespace-nowrap">{value}</span>;
+}
+
+When.propTypes = { value: PropTypes.string.isRequired };
+
 /** "last changed 4 Jan 2027, 09:12", or "never changed". */
 function changed(scope) {
   const when = ukWhen(scope.changedAt);
-  return when ? `last changed ${when}` : 'never changed';
+  if (!when) return 'never changed';
+  return (
+    <>
+      {'last changed '}
+      <When value={when} />
+    </>
+  );
 }
 
 /**
@@ -15,9 +28,12 @@ function changed(scope) {
  */
 export default function LowCloudBlendCard({ activeTab, blend }) {
   const {
-    served, saving, error, save,
+    served, saving, checking, saved, error, loadError, save,
   } = blend;
   const card = BLEND_CARDS[activeTab];
+  const failure = error ?? loadError;
+  const working = checking ? 'Checking the current setting…' : 'Saving…';
+  const done = saved === card.scope ? 'Saved' : '';
   const firstChange = ukWhen(served?.firstRatingChangeAt);
 
   return (
@@ -47,23 +63,23 @@ export default function LowCloudBlendCard({ activeTab, blend }) {
         </div>
       )}
 
-      {!served && !error && <p className="text-ink-3">Loading…</p>}
+      {!served && !failure && <p className="text-ink-3">Loading…</p>}
 
       <span className="block text-xs text-ink-3" aria-live="polite" data-testid="low-cloud-blend-status">
-        {served && saving ? 'Saving…' : ''}
+        {served && saving ? working : done}
       </span>
 
-      {error && (
-        <p role="alert" className="text-xs text-danger" data-testid="low-cloud-blend-error">{error}</p>
+      {failure && (
+        <p role="alert" className="text-xs text-danger" data-testid="low-cloud-blend-error">{failure}</p>
       )}
 
       <p className="text-xs text-ink-3">{card.starts}</p>
 
       {served && (
         <div className="text-xs text-ink-3 tabular-nums" data-testid="low-cloud-blend-history">
-          <p>{`Today and tomorrow: ${changed(served.near)}`}</p>
-          <p>{`Two and three days ahead: ${changed(served.further)}`}</p>
-          {firstChange && <p>{`First changed ratings from ${firstChange}`}</p>}
+          <p>Today and tomorrow: {changed(served.near)}</p>
+          <p>Two and three days ahead: {changed(served.further)}</p>
+          {firstChange && <p>First switched on to change ratings: <When value={firstChange} /></p>}
         </div>
       )}
     </div>
@@ -84,7 +100,10 @@ LowCloudBlendCard.propTypes = {
       firstRatingChangeAt: PropTypes.string,
     }),
     saving: PropTypes.bool.isRequired,
+    checking: PropTypes.bool.isRequired,
+    saved: PropTypes.string,
     error: PropTypes.string,
+    loadError: PropTypes.string,
     save: PropTypes.func.isRequired,
   }).isRequired,
 };
