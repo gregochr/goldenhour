@@ -2,7 +2,7 @@
 """Skipped-slot drift measurement for skipped-slot-drift-plan.md section 5 (Part C). No network, no spend.
 
 Usage: python3 drift.py --forecasts p1_forecasts.csv [more.csv ...] --dispositions p1_dispositions.csv [more.csv ...]
-                        --out out/ [--draws N] [--seed S]
+                        --out out/ [--draws N] [--seed S] [--cutoff YYYY-MM-DDTHH:MM:SS]
 
 Question: when a rated slot is left alone (a skip: SKIPPED_NO_REFRESH_NEEDED, SETTLED or the evening deferral) and its
 fresh solar low-cloud cone has risen at least 20 points above the cone of the rating readers saw (a drifted slot), is the
@@ -20,6 +20,14 @@ the 10th distinct such date, nor (day 1 .. day 27) while ANY count gate (populat
 day 28 it runs whatever the counts are, so rows 1, 3 and 4 decide (e.g. INCONCLUSIVE (counts)). The counts are printed either way. Exit code 3 means "no
 verdict yet".
 
+--cutoff (naive UTC; the first switch-on of a low-cloud blend, which changes which slots are skipped and how they end):
+only slots whose skip AND next look both come before it are used. A skip at or after it is never considered. The slot's
+unit is chosen by the usual rules, then dropped if its next look is at or after the cut-off, or if it has no next look
+and its event date is not before the cut-off's date; no later skip replaces it. These drops are counted on their own
+line and are outside the population. Neighbour marks, context and date counts use only dispositions before the cut-off;
+the day number still runs to the export's latest date, so from day 28 the counts no longer hold back a verdict. ERA5
+and other fields written later onto a row stay usable.
+
 ERA5 (item 5) is a ~31 km reanalysis, not an observation; it is a cross-check and never deciding.
 """
 from __future__ import annotations
@@ -28,6 +36,7 @@ import argparse
 import csv
 import math
 import os
+import re
 import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime
@@ -66,6 +75,9 @@ EVENTS = ('SUNRISE', 'SUNSET')
 # WeatherTriageEvaluator.isLowCloudReason: both rule-1 texts end with the suffix and start with one prefix.
 LOW_CLOUD_PREFIXES = ('Solar horizon low cloud ', 'Low cloud cover ')
 LOW_CLOUD_SUFFIX = '% \u2014 sun blocked'
+
+CUT_NEXT = 'next look at or after the cut-off'
+CUT_OPEN = 'no next look and the event not over at the cut-off'
 
 V_COUNTS, V_DRAWS, V_RARE, V_DRIFTED, V_MATTERS, V_HARMLESS, V_INCONCLUSIVE = range(1, 8)
 V_NAMES = {V_COUNTS: 'INCONCLUSIVE (counts)', V_DRAWS: 'INCONCLUSIVE (draws)', V_RARE: 'RARE',
@@ -218,6 +230,7 @@ def qualify(skip: Dict[str, object], rows: Sequence[Dict[str, object]]):
         'fresh': fresh, 'served_cone': sv['solar_low_cloud'], 'drift': fresh - sv['solar_low_cloud'],
         'served_rating': sv['rating'], 'band': band_of(fresh), 'served_model': sv['evaluation_model'],
         'region': sv['region_name'], 'outcome': outcome, 'next_model': nxt['evaluation_model'] if nxt else None,
+        'next_at': nxt['forecast_run_at'] if nxt else None,
         'next_triage': bool(nxt and nxt['rating'] is None),
         'stale_hours': (nxt['forecast_run_at'] - at).total_seconds() / 3600.0 if nxt else None,
         'era5': era5, 'job_run_id': skip['job_run_id'], 'neighbour': False,
@@ -229,9 +242,30 @@ def sky_of(r: Dict[str, object], loc: Dict[int, tuple]) -> bool:
     return premise.is_sky_location(types)
 
 
-def build_units(disps: Sequence[Dict[str, object]], by_slot, loc, keep=None):
+def parse_cutoff(text: str) -> datetime:
+    """Strictly YYYY-MM-DDTHH:MM:SS (naive UTC, zero-padded, no zone or fraction)."""
+    if re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}', text):
+        try:
+            return datetime.strptime(text, '%Y-%m-%dT%H:%M:%S')
+        except ValueError:
+            pass
+    raise argparse.ArgumentTypeError('not a naive UTC YYYY-MM-DDTHH:MM:SS: %r' % text)
+
+
+def cutoff_drop(u: Dict[str, object], cutoff: datetime) -> Optional[str]:
+    """Why the cut-off removes a chosen unit, or None. With no next look, the event must already have been over (its
+    date before the cut-off's), or a look at or after the cut-off could have been missed."""
+    if u['next_at'] is not None:
+        return CUT_NEXT if u['next_at'] >= cutoff else None
+    return None if u['date'] < cutoff.date().isoformat() else CUT_OPEN
+
+
+def build_units(disps: Sequence[Dict[str, object]], by_slot, loc, keep=None, cutoff: Optional[datetime] = None,
+                cut: Optional[Counter] = None):
     """One unit per slot: its FIRST qualifying skip (a later skip of the slot is not a new observation).
-    ``keep`` filters skips before the first is chosen. Returns (units, exclusion counts, slots with a skip)."""
+    ``keep`` filters skips before the first is chosen. With ``cutoff`` the caller passes only dispositions before it,
+    and a chosen unit that ``cutoff_drop`` rejects is counted in ``cut``, not replaced by a later skip. Returns (units,
+    exclusion counts, slots with a skip)."""
     skips: Dict[tuple, List[Dict[str, object]]] = defaultdict(list)
     for d in disps:
         if (d['disposition'] != SKIP or d['solar_low_cloud'] is None or d['event_type'] not in EVENTS
@@ -250,10 +284,14 @@ def build_units(disps: Sequence[Dict[str, object]], by_slot, loc, keep=None):
                 found = u
                 break
             first_reason = first_reason or why
-        if found is not None:
-            units.append(found)
-        else:
+        if found is None:
             excl[first_reason] += 1
+            continue
+        why_cut = cutoff_drop(found, cutoff) if cutoff is not None else None
+        if why_cut is None:
+            units.append(found)
+        elif cut is not None:
+            cut[why_cut] += 1
     mark_neighbours(units, disps)
     return units, excl, len(skips)
 
@@ -409,13 +447,15 @@ def decide(pop: int, pop_dates: int, steady: int, drifted: int, drifted_dates: i
     return V_INCONCLUSIVE
 
 
-def stopping_state(cone_dates: Sequence[date], counts_met: bool) -> Tuple[str, int, int]:
+def stopping_state(cone_dates: Sequence[date], counts_met: bool,
+                   latest: Optional[date] = None) -> Tuple[str, int, int]:
     """('wait_dates' | 'wait_gates' | 'run', distinct dates, day number). Day 1 is the first date with a non-null cone;
-    the day number is today's position since it (latest B date)."""
+    the day number is today's position since it (latest B date, or ``latest`` when a cut-off has trimmed
+    ``cone_dates``: time goes on after the cut-off although its data is not used)."""
     ds = sorted(set(cone_dates))
     if not ds:
         return 'wait_dates', 0, 0
-    day_no = (ds[-1] - ds[0]).days + 1
+    day_no = ((latest or ds[-1]) - ds[0]).days + 1
     if len(ds) < MIN_B_DATES:
         return 'wait_dates', len(ds), day_no
     if not counts_met and day_no < GIVE_UP_DAY:
@@ -511,16 +551,26 @@ def context_rows(disps, by_slot, loc):
     return buckets, cats, labels
 
 
-def render(frows, disps, null_id: int, draws: int, seed: int):
+def cone_dates_of(disps: Sequence[Dict[str, object]]) -> List[date]:
+    return sorted({d['created_at'].date() for d in disps if d['solar_low_cloud'] is not None})
+
+
+def render(frows, disps, null_id: int, draws: int, seed: int, cutoff: Optional[datetime] = None):
     """(report text, verdict row or None, state, units, details)."""
     by_slot, loc = forecast_index(frows)
-    units, excl, n_skip_slots = build_units(disps, by_slot, loc)
+    latest = None
+    if cutoff is not None:
+        all_dates = cone_dates_of(disps)
+        latest = all_dates[-1] if all_dates else None
+        disps = [d for d in disps if d['created_at'] < cutoff]
+    cut: Counter = Counter()
+    units, excl, n_skip_slots = build_units(disps, by_slot, loc, cutoff=cutoff, cut=cut)
     main = analyse(units, DRIFT_BAR, draws, seed)
     g = main['groups']
     counts_met = (main['pop'] >= MIN_POP and main['dates'] >= MIN_POP_DATES and g['steady'] >= MIN_STEADY
                   and g['drifted'] >= MIN_DRIFTED and main['drifted_dates'] >= MIN_DRIFTED_DATES)
-    cone_dates = sorted({d['created_at'].date() for d in disps if d['solar_low_cloud'] is not None})
-    state, n_dates, day_no = stopping_state(cone_dates, counts_met)
+    cone_dates = cone_dates_of(disps)
+    state, n_dates, day_no = stopping_state(cone_dates, counts_met, latest)
     dropped = max(main['dropped'][('delta_w', DECIDING_BLOCK)], main['dropped'][('pdown_drift', DECIDING_BLOCK)])
     row = None
     if state == 'run':
@@ -530,6 +580,11 @@ def render(frows, disps, null_id: int, draws: int, seed: int):
     A = []
     A.append('# Skipped-slot drift (plan section 5)')
     A.append('')
+    if cutoff is not None:
+        A.append('**Cut-off %s UTC:** only slots whose skip and next look both come before it are used, and only '
+                 'dispositions before it (the day number still runs to the latest export date). Fewer days may mean no '
+                 'verdict.' % cutoff.isoformat())
+        A.append('')
     if state == 'wait_dates':
         A.append('**NO VERDICT YET: %d distinct date(s) of disposition data with a non-null cone; the first verdict is '
                  'allowed on the %dth.**' % (n_dates, MIN_B_DATES))
@@ -552,6 +607,9 @@ def render(frows, disps, null_id: int, draws: int, seed: int):
              'excluded: %d.' % (SKIP, n_skip_slots, main['pop'], sum(excl.values())))
     for why, n in sorted(excl.items()):
         A.append('  - excluded, %s: %d' % (why, n))
+    if cutoff is not None:
+        A.append('- Dropped by the cut-off (outside the population, in no rate or gate): %d (%s: %d; %s: %d).' % (
+            sum(cut.values()), CUT_NEXT, cut[CUT_NEXT], CUT_OPEN, cut[CUT_OPEN]))
     A.append('- **Population gate** (>= %d slots on >= %d dates): %d slots on %d dates, %s.' % (
         MIN_POP, MIN_POP_DATES, main['pop'], main['dates'],
         'met' if main['pop'] >= MIN_POP and main['dates'] >= MIN_POP_DATES else 'NOT met'))
@@ -626,7 +684,7 @@ def render(frows, disps, null_id: int, draws: int, seed: int):
     for label, keep in (('SETTLED skips only', lambda d: EVENING_MARK not in (d['detail'] or '')),
                         ('evening deferrals only', lambda d: EVENING_MARK in (d['detail'] or '')),
                         ('sunsets only', lambda d: d['event_type'] == 'SUNSET')):
-        A.append(sens_line(label, build_units(disps, by_slot, loc, keep)[0], DRIFT_BAR, draws, seed))
+        A.append(sens_line(label, build_units(disps, by_slot, loc, keep, cutoff)[0], DRIFT_BAR, draws, seed))
     same = [u for u in units if u['next_triage'] or (u['served_model'] and u['served_model'] == u['next_model'])]
     A.append(sens_line('same model at served and next row', same, DRIFT_BAR, draws, seed))
     A.append('')
@@ -637,7 +695,7 @@ def render(frows, disps, null_id: int, draws: int, seed: int):
     A += split_table('By region', units, lambda u: u['region'] or 'unknown', DRIFT_BAR)
     A += split_table('By lead', units, lambda u: 'T+%s' % u['lead'], DRIFT_BAR)
     A.append('')
-    return '\n'.join(A) + '\n', row, state, units, {'excluded': excl, 'null_id': null_id, 'main': main}
+    return '\n'.join(A) + '\n', row, state, units, {'excluded': excl, 'cut': cut, 'null_id': null_id, 'main': main}
 
 
 def write_units(units, path: str) -> None:
@@ -665,6 +723,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument('--out', default='out')
     ap.add_argument('--draws', type=int, default=DRAWS)
     ap.add_argument('--seed', type=int, default=SEED)
+    ap.add_argument('--cutoff', type=parse_cutoff,
+                    help='naive UTC YYYY-MM-DDTHH:MM:SS: use only skips and next looks before it')
     args = ap.parse_args(argv)
     root = os.path.realpath(os.getcwd())
     try:
@@ -686,7 +746,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except (ValueError, OSError) as e:
         print('error: %s' % e, file=sys.stderr)
         return 2
-    report, row, state, units, _ = render(frows, disps, null_id, args.draws, args.seed)
+    report, row, state, units, _ = render(frows, disps, null_id, args.draws, args.seed, args.cutoff)
     os.makedirs(out_dir, exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         f.write(report)
