@@ -139,6 +139,8 @@ going through means the cost claim is right. If it is refused, look again from a
 
 ## 6. Marks for the hidden days and the first live days
 
+**Changed 2027-01-01 (owner):** no hidden days first. `rescue` goes on at release and the marks below are read on the first live nights instead; a miss means going back (`low-cloud-blend-all-days-plan.md` §10).
+
 **From `record` to `rescue`,** over at least 3 full days, all of:
 
 - all four models present for at least 95% of today's and tomorrow's slots;
