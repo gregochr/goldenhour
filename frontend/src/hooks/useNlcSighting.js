@@ -34,7 +34,7 @@ const POLL_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
  *
  * <p><b>`enabled` is the role gate.</b> The endpoint is `ADMIN` and `PRO_USER` only
  * (`NlcController`'s `@PreAuthorize`), so a Lite reader's request was always a 403. The caller
- * passes `role === 'PRO_USER' || role === 'ADMIN'` (the same predicate as the backend) and a
+ * passes `isProRole(role)` (the same predicate as the backend) and a
  * disabled hook makes no request, polls nothing and listens for no focus. Backend 403 remains the
  * real enforcement; this only stops the wasted round trip at startup.
  *
