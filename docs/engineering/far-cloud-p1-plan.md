@@ -945,3 +945,38 @@ vivid sky: orange and pink across most of the mid and high canvas. The owner jud
 - **22 Dec:** ERA5 shows an open horizon, no low cloud overhead and a high canvas, and the sky was still only a pale band.
   An ERA5 "good sky" is a cloud shape, not proof of colour (it bears on `cloud-approach-veto-fix.md` §11 too).
 - 25 Dec's ERA5 is still pending. Nothing changes.
+
+**Airport reports for the December cases (added 2027-01-01).** NOAA GHCNh airport reports (up to 65 minutes either side of the
+event) against the stored runs, and the four-model low-cloud blend replayed for each run with the today/tomorrow tables
+(`scripts/low-cloud-blend/`). Read-only; no production data was pulled. Copt Hill, last run before the event:
+
+| Event | Seen | Stored cone / far | Airports towards the sun | Blend cone / far |
+|---|---|---|---|---|
+| 16 Dec sunset | lit up well | 81 / 74, stood down | few or scattered at Leeming, Warton, Blackpool, Liverpool, Hawarden and Valley; Caernarfon broken at times | 71 / 52, stood down |
+| 17 Dec sunset | 1★ | 95 / 81, stood down | few or scattered to Lancashire and Hawarden; Valley overcast at 1,600–1,900 ft, Caernarfon broken | 71 / 78, stood down |
+| 18 Dec sunset | 1★ | 85 / 24, stood down | Leeming overcast at 1,900–2,000 ft; Blackpool broken, then scattered; Liverpool and Hawarden few or scattered; Valley and Caernarfon mostly broken or overcast | 89 / 61, stood down |
+| 21 Dec sunset | 1★ | 100 / 66, stood down | broken or overcast low cloud at nearly every airport | 100 / 76, stood down |
+| 22 Dec sunset | about 2★ | 45 / 38, rated 2★ | few or scattered, apart from showers near Liverpool; Valley overcast at 12,000–15,000 ft | 45 / 6, rated |
+| 25 Dec sunrise | better than forecast | 40 / 0, rated 3★ | Leconfield overcast 07:50, few 08:20, scattered 08:50; Humberside and Donna Nook clear to scattered | 67 / 68, would be stood down |
+
+- **16 Dec:** the low cloud the stand-down blamed was not reported. The blend would not have saved it: three of the four
+  models read 60 or more (Met Office 76, ICON 65, ARPEGE 60, ECMWF 34).
+- **17 Dec:** the cone was wrong but the call was right. The solid low cloud was about 270 km out, over Anglesey, which fits
+  ERA5 (cone 43, far 69) and the contrast with 16 Dec noted above.
+- **18 and 21 Dec:** fair stand-downs, 21 Dec clearly and 18 Dec less so.
+- **22 Dec:** the 05:04 run's stand-down (cone 65) becomes 43 on the blend, so `RESCUE` would have rated it.
+- **25 Dec:** the low cloud inland was real but breaking. Durham Tees Valley went from overcast (07:50) to few (08:50), with
+  sunrise at 08:29. `FULL` would have stood down a sunrise the owner judged underplayed; `RESCUE` cannot, as the
+  slot was not stood down.
+- **Hadrian's Wall, 18 Dec sunset** (`skipped-slot-drift-plan.md` §1), 13:14 run: Cawfields 71 becomes 47 and Hotbank 71 becomes
+  45, with Housesteads at 45, so all three would be rated. No outcome was seen, and the airports are mixed.
+
+Limits:
+- Airports rarely report mid and high cloud, so they cannot prove a rating.
+- The nearest airports to the cone are often 40–50 km from its points, and Valley is about 43 km from the far point.
+- Copt Hill's coordinates were the rounded ones in the repository.
+- The replayed Met Office cone is about 5 points from the stored one on average at the best-matching timing (15 minutes), which is
+  the one shown. The stand-down verdicts in the table are the same at 45 and 75 minutes.
+- These dates were already in the data used to test the blend, so they are examples, not new evidence.
+
+**Decision.** Nothing changes. 25 Dec is one case, and it supports keeping `FULL` for today and tomorrow waiting for January.
