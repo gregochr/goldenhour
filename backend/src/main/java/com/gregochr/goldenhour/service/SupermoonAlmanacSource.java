@@ -11,9 +11,8 @@ import java.util.List;
 /**
  * Every supermoon in the feed's range.
  *
- * <p>A full moon within {@value #PERIGEE_WINDOW_DAYS} days of perigee, matching
- * {@code SupermoonHotTopicStrategy}'s definition exactly — the two must agree or the Plan tab and
- * the feed would disagree about whether a given night qualifies.
+ * <p>A supermoon is {@link LunarPhaseService#isSupermoon}, the definition
+ * {@code SupermoonHotTopicStrategy} uses too.
  *
  * <p>It exists separately for the same reason {@link MeteorAlmanacSource} does: the strategy
  * returns on its first match, which is indistinguishable from "all of them" over four days and
@@ -29,9 +28,6 @@ public class SupermoonAlmanacSource implements AlmanacSource {
 
     /** Machine-readable discriminator. */
     static final String TYPE = "supermoon";
-
-    /** Maximum days from perigee for a full moon to count — matches the hot-topic strategy. */
-    private static final double PERIGEE_WINDOW_DAYS = 3.0;
 
     /** Safety bound on the outward walk that finds a span's true first and last night. */
     private static final int MAX_SPAN_WALK_DAYS = 10;
@@ -61,7 +57,7 @@ public class SupermoonAlmanacSource implements AlmanacSource {
         LocalDate spanEnd = null;
 
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
-            if (qualifies(date)) {
+            if (lunarPhaseService.isSupermoon(date)) {
                 if (spanStart == null) {
                     spanStart = date;
                 }
@@ -88,11 +84,11 @@ public class SupermoonAlmanacSource implements AlmanacSource {
      */
     private AlmanacEvent completeSpan(LocalDate firstSeen, LocalDate lastSeen) {
         LocalDate start = firstSeen;
-        for (int i = 0; i < MAX_SPAN_WALK_DAYS && qualifies(start.minusDays(1)); i++) {
+        for (int i = 0; i < MAX_SPAN_WALK_DAYS && lunarPhaseService.isSupermoon(start.minusDays(1)); i++) {
             start = start.minusDays(1);
         }
         LocalDate end = lastSeen;
-        for (int i = 0; i < MAX_SPAN_WALK_DAYS && qualifies(end.plusDays(1)); i++) {
+        for (int i = 0; i < MAX_SPAN_WALK_DAYS && lunarPhaseService.isSupermoon(end.plusDays(1)); i++) {
             end = end.plusDays(1);
         }
 
@@ -106,15 +102,6 @@ public class SupermoonAlmanacSource implements AlmanacSource {
             }
         }
         return toEvent(start, end, closest);
-    }
-
-    /**
-     * Full moon first: it excludes about twenty-six nights in twenty-nine, so the perigee distance
-     * is only worth computing for the handful that survive.
-     */
-    private boolean qualifies(LocalDate date) {
-        return lunarPhaseService.isFullMoon(date)
-                && lunarPhaseService.daysFromNearestPerigee(date) <= PERIGEE_WINDOW_DAYS;
     }
 
     private static AlmanacEvent toEvent(LocalDate start, LocalDate end, LocalDate closest) {

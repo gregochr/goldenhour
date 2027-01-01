@@ -54,9 +54,11 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -169,6 +171,25 @@ class BatchResultProcessorAuroraOrderTest {
                 "INFO Aurora batch complete: batchId=msgbatch_aurora, 4 scores written to state cache",
                 "INFO Batch cost summary [msgbatch_aurora]: model=claude-sonnet-4-6, input=0k, output=0k, "
                         + "cacheRead=1k, cacheCreate=0k, estimated cost=$0.002500 USD");
+    }
+
+    @Test
+    @DisplayName("a context-window stop is not rejected on the batch path: the reply reaches the handler")
+    void contextWindowStop_isHandedToTheHandler() {
+        MessageBatchIndividualResponse response =
+                succeeded("au-STRONG-2026-04-07", "[{\"score\":4}]", "claude-sonnet-4-6", 500, 200, 0, 1000);
+        Message message = response.result().succeeded().orElseThrow().message();
+        when(message.stopReason()).thenReturn(Optional.of(StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED));
+        stubStream(response);
+        when(auroraResultHandler.processBatchResponse(
+                eq(AlertLevel.STRONG), any(ClaudeBatchOutcome.class), any(ResultContext.class)))
+                .thenReturn(AuroraBatchOutcome.ok(4));
+
+        processor.processResults(batch);
+
+        verify(auroraResultHandler).processBatchResponse(
+                eq(AlertLevel.STRONG), any(ClaudeBatchOutcome.class), any(ResultContext.class));
+        assertThat(batch.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     }
 
     @Test

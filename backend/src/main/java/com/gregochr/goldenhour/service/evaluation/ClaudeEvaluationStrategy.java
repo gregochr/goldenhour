@@ -4,7 +4,6 @@ import com.anthropic.models.messages.CacheControlEphemeral;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
-import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.TextBlock;
 import com.anthropic.models.messages.TextBlockParam;
 import tools.jackson.databind.ObjectMapper;
@@ -128,20 +127,13 @@ public class ClaudeEvaluationStrategy implements EvaluationStrategy {
      * {@code CONTEXT_WINDOW_EXCEEDED} and {@code NO_TEXT} are this path's own.
      */
     private static String failureStatus(Message response) {
-        StopReason stopReason = response.stopReason().orElse(null);
-        if (StopReason.REFUSAL.equals(stopReason)) {
-            return "REFUSAL";
-        }
-        if (StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(stopReason)) {
-            return "SCHEMA_ENFORCEMENT_FAILED";
-        }
-        if (StopReason.MAX_TOKENS.equals(stopReason)) {
-            return "MAX_TOKENS";
-        }
-        if (StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED.equals(stopReason)) {
-            return "CONTEXT_WINDOW_EXCEEDED";
-        }
-        return "NO_TEXT";
+        return switch (ClaudeStopOutcome.of(response.stopReason().orElse(null))) {
+            case REFUSAL -> "REFUSAL";
+            case SCHEMA_ENFORCEMENT_FAILED -> "SCHEMA_ENFORCEMENT_FAILED";
+            case MAX_TOKENS -> "MAX_TOKENS";
+            case CONTEXT_WINDOW_EXCEEDED -> "CONTEXT_WINDOW_EXCEEDED";
+            case OTHER -> "NO_TEXT";
+        };
     }
 
     /**
@@ -173,25 +165,19 @@ public class ClaudeEvaluationStrategy implements EvaluationStrategy {
      * @param response the Claude API response
      */
     static void checkStopReason(Message response) {
-        StopReason stopReason = response.stopReason().orElse(null);
-        if (StopReason.REFUSAL.equals(stopReason)) {
-            throw new ClaudeRefusalException(
+        String unreadable = switch (ClaudeStopOutcome.of(response.stopReason().orElse(null))) {
+            case REFUSAL -> throw new ClaudeRefusalException(
                     "Claude refused to evaluate this forecast (stop_reason=refusal)");
-        }
-        if (StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED.equals(stopReason)) {
-            throw new ClaudeReplyUnreadableException(
-                    "Claude's response was cut short by the context window limit "
-                            + "(stop_reason=model_context_window_exceeded)");
-        }
-        if (StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(stopReason)) {
-            throw new ClaudeReplyUnreadableException(
-                    "Claude's response did not match the requested output schema "
-                            + "(stop_reason=schema_enforcement_failed)");
-        }
-        if (StopReason.MAX_TOKENS.equals(stopReason)) {
-            throw new ClaudeReplyUnreadableException(
-                    "Claude's response was truncated at the max_tokens limit "
-                            + "(stop_reason=max_tokens)");
+            case CONTEXT_WINDOW_EXCEEDED -> "Claude's response was cut short by the context window limit "
+                    + "(stop_reason=model_context_window_exceeded)";
+            case SCHEMA_ENFORCEMENT_FAILED -> "Claude's response did not match the requested output schema "
+                    + "(stop_reason=schema_enforcement_failed)";
+            case MAX_TOKENS -> "Claude's response was truncated at the max_tokens limit "
+                    + "(stop_reason=max_tokens)";
+            case OTHER -> null;
+        };
+        if (unreadable != null) {
+            throw new ClaudeReplyUnreadableException(unreadable);
         }
     }
 

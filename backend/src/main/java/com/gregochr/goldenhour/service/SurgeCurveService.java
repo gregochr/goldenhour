@@ -57,13 +57,13 @@ public class SurgeCurveService {
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
     /**
-     * Passed as the lunar tide type. It reaches only the risk classification inside
+     * Passed as {@code bigWater}. It reaches only the risk classification inside
      * {@link StormSurgeService}, never {@code calculatePressureRise} or {@code calculateWindSetup},
-     * so it cannot affect a single metre this class emits. Naming it here rather than threading the
-     * real classification avoids an uncached three-query lookup per location, one of which
-     * materialises every stored high-water extreme.
+     * so it cannot affect a single metre this class emits. Naming it here rather than looking it up
+     * avoids an uncached three-query lookup per location, one of which materialises every stored
+     * high-water extreme.
      */
-    private static final String NEUTRAL_TIDE_TYPE = "REGULAR_TIDE";
+    private static final boolean NEUTRAL_BIG_WATER = false;
 
     /** Metres precision retained per hour — beyond this the chart is drawing model noise. */
     private static final int METRES_SCALE = 3;
@@ -228,7 +228,7 @@ public class SurgeCurveService {
             return null;
         }
         StormSurgeBreakdown breakdown = stormSurgeService.calculate(
-                pressure, windSpeed, windDirection, params, NEUTRAL_TIDE_TYPE);
+                pressure, windSpeed, windDirection, params, NEUTRAL_BIG_WATER);
         // The UNCLAMPED residual, not totalSurgeMetres(). That field is Math.max(0, pressure +
         // wind), which is right for a risk classification — there is no such thing as negative
         // risk — but wrong for a curve: it turns every below-prediction hour into exactly 0.000,

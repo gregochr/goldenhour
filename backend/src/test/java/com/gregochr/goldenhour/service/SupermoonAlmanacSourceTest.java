@@ -29,7 +29,7 @@ class SupermoonAlmanacSourceTest {
     }
 
     private void qualifying(LocalDate date, double daysFromPerigee) {
-        when(lunar.isFullMoon(date)).thenReturn(true);
+        when(lunar.isSupermoon(date)).thenReturn(true);
         when(lunar.daysFromNearestPerigee(date)).thenReturn(daysFromPerigee);
     }
 
@@ -51,28 +51,6 @@ class SupermoonAlmanacSourceTest {
         assertThat(event.type()).isEqualTo("supermoon");
         assertThat(event.title()).isEqualTo("Supermoon");
         assertThat(event.meta()).containsEntry("peakDate", DAY.toString());
-    }
-
-    @Test
-    @DisplayName("a full moon more than three days from perigee is not a supermoon")
-    void events_fullMoonFarFromPerigee_none() {
-        when(lunar.isFullMoon(DAY)).thenReturn(true);
-        when(lunar.daysFromNearestPerigee(DAY)).thenReturn(3.01);
-
-        assertThat(source.events(DAY, DAY)).isEmpty();
-    }
-
-    @Test
-    @DisplayName("a full moon exactly three days from perigee still counts")
-    void events_fullMoonAtTheBoundary_counts() {
-        qualifying(DAY, 3.0);
-
-        List<AlmanacEvent> events = source.events(DAY, DAY);
-
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).startDate()).isEqualTo(DAY);
-        assertThat(events.get(0).endDate()).isEqualTo(DAY);
-        assertThat(events.get(0).meta()).containsEntry("peakDate", DAY.toString());
     }
 
     @Test

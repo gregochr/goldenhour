@@ -237,7 +237,7 @@ class ForecastDataAugmentorEdgeCasesTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats));
         StormSurgeBreakdown surge = new StormSurgeBreakdown(
                 0.23, 0.12, 0.35, 990.0, 15.0, 60.0, 0.85, TideRiskLevel.MODERATE, "Test surge");
-        when(weatherAugmentedTideService.augment(990.0, 15.0, 60.0, CRASTER, "REGULAR_TIDE",
+        when(weatherAugmentedTideService.augment(990.0, 15.0, 60.0, CRASTER, false,
                 4.8 - 1.2, 4.8)).thenReturn(new WeatherAugmentedTideService.AugmentedTideResult(surge, 3.95, 5.15));
 
         AtmosphericData result = augmentor.augmentWithStormSurge(base, CRASTER, 1L, "Craster",
@@ -257,7 +257,7 @@ class ForecastDataAugmentorEdgeCasesTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats));
         StormSurgeBreakdown surge = new StormSurgeBreakdown(
                 0.23, 0.12, 0.35, 990.0, 15.0, 60.0, 0.85, TideRiskLevel.MODERATE, "Test surge");
-        when(weatherAugmentedTideService.augment(990.0, 15.0, 60.0, CRASTER, "REGULAR_TIDE",
+        when(weatherAugmentedTideService.augment(990.0, 15.0, 60.0, CRASTER, false,
                 4.8 - 1.2, 4.8)).thenReturn(new WeatherAugmentedTideService.AugmentedTideResult(surge, 3.95, 5.15));
 
         AtmosphericData result = augmentor.augmentWithStormSurge(base, CRASTER, 1L, "Craster",

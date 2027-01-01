@@ -94,6 +94,12 @@ public class LunarPhaseService {
     static final double PERIGEE_WINDOW_DAYS = 1.5;
 
     /**
+     * Maximum days from perigee for a full moon to count as a supermoon. Wider than
+     * {@link #PERIGEE_WINDOW_DAYS}, which belongs to the king tide and is a different question.
+     */
+    static final double SUPERMOON_PERIGEE_WINDOW_DAYS = 3.0;
+
+    /**
      * Half-width of the new-moon and full-moon searches, in days.
      *
      * <p>Sized on the <b>synodic</b> month, not on the syzygy interval. New moons and full moons
@@ -203,6 +209,18 @@ public class LunarPhaseService {
      */
     public boolean isFullMoon(LocalDate date) {
         return daysFromNearestFullMoon(date) <= NEW_FULL_MOON_WINDOW_DAYS;
+    }
+
+    /**
+     * Returns true when the date is a full moon ({@link #isFullMoon}) within
+     * {@value #SUPERMOON_PERIGEE_WINDOW_DAYS} days of perigee. The one definition the supermoon hot
+     * topic and the almanac feed share, so they cannot disagree about a night.
+     *
+     * @param date the calendar date
+     * @return true if the date is a supermoon
+     */
+    public boolean isSupermoon(LocalDate date) {
+        return isFullMoon(date) && daysFromNearestPerigee(date) <= SUPERMOON_PERIGEE_WINDOW_DAYS;
     }
 
     /**

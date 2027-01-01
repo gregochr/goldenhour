@@ -51,8 +51,7 @@ class SupermoonHotTopicStrategyBranchTest {
     }
 
     private ZonedDateTime stubSupermoonOnSaturdayWithNoCoast() {
-        when(lunarPhaseService.isFullMoon(SATURDAY)).thenReturn(true);
-        when(lunarPhaseService.daysFromNearestPerigee(SATURDAY)).thenReturn(1.5);
+        when(lunarPhaseService.isSupermoon(SATURDAY)).thenReturn(true);
         when(locationRepository.findCoastalLocations()).thenReturn(List.of());
         ZonedDateTime moonrise = SATURDAY.atTime(21, 38).atZone(LONDON);
         when(moonriseMoonsetCalculator.calculate(SATURDAY, UK_CENTRE_LAT, UK_CENTRE_LON, LONDON))
@@ -87,8 +86,7 @@ class SupermoonHotTopicStrategyBranchTest {
     @DisplayName("a supermoon tomorrow is labelled 'tomorrow'")
     void detect_tomorrowLabel() {
         LocalDate tomorrow = TODAY.plusDays(1);
-        when(lunarPhaseService.isFullMoon(tomorrow)).thenReturn(true);
-        when(lunarPhaseService.daysFromNearestPerigee(tomorrow)).thenReturn(1.5);
+        when(lunarPhaseService.isSupermoon(tomorrow)).thenReturn(true);
         when(locationRepository.findCoastalLocations()).thenReturn(List.of());
         when(moonriseMoonsetCalculator.calculate(tomorrow, UK_CENTRE_LAT, UK_CENTRE_LON, LONDON))
                 .thenReturn(new MoonriseMoonset(Optional.empty(), Optional.empty()));

@@ -94,8 +94,7 @@ public class StormSurgeService {
      * @param windDirectionDegrees wind direction, meteorological convention:
      *                             direction wind is blowing FROM (0=N, 90=E, etc.)
      * @param coastalParams        per-location coastal parameters
-     * @param lunarTideType        lunar tide classification:
-     *                             KING_TIDE, SPRING_TIDE, or REGULAR_TIDE
+     * @param bigWater             whether the high tide is big water by height at this location
      * @return breakdown of pressure + wind surge components with risk level
      */
     public StormSurgeBreakdown calculate(
@@ -103,7 +102,7 @@ public class StormSurgeService {
             double windSpeedMs,
             double windDirectionDegrees,
             CoastalParameters coastalParams,
-            String lunarTideType) {
+            boolean bigWater) {
 
         if (!coastalParams.isCoastalTidal()) {
             return StormSurgeBreakdown.none();
@@ -119,7 +118,7 @@ public class StormSurgeService {
         // Additive upper bound — tide-surge interaction typically reduces combined peak
         double totalSurge = Math.max(0, pressureRise + windRise);
 
-        TideRiskLevel risk = classifyRisk(totalSurge, lunarTideType);
+        TideRiskLevel risk = classifyRisk(totalSurge, bigWater);
 
         String explanation = buildExplanation(
                 pressureRise, windRise, totalSurge, pressureHpa,
@@ -200,32 +199,29 @@ public class StormSurgeService {
     // ── Risk classification ──────────────────────────────────────────
 
     /**
-     * Classify surge risk based on magnitude and lunar tide type.
+     * Classify surge risk based on magnitude and the size of the water.
      *
-     * <p>Risk escalates when surge coincides with spring or king tides.
+     * <p>Risk escalates when surge coincides with big water.
      *
      * @param totalSurgeMetres combined surge magnitude
-     * @param lunarTideType    KING_TIDE, SPRING_TIDE, or REGULAR_TIDE
+     * @param bigWater         whether the high tide is big water by height at this location
      * @return risk classification
      */
-    TideRiskLevel classifyRisk(double totalSurgeMetres, String lunarTideType) {
+    TideRiskLevel classifyRisk(double totalSurgeMetres, boolean bigWater) {
         if (totalSurgeMetres < 0.10) {
             return TideRiskLevel.NONE;
         }
-
-        boolean isSpringOrKing = "KING_TIDE".equals(lunarTideType)
-                || "SPRING_TIDE".equals(lunarTideType);
 
         if (totalSurgeMetres >= 0.60) {
             return TideRiskLevel.HIGH;
         }
 
         if (totalSurgeMetres >= 0.30) {
-            return isSpringOrKing ? TideRiskLevel.HIGH : TideRiskLevel.MODERATE;
+            return bigWater ? TideRiskLevel.HIGH : TideRiskLevel.MODERATE;
         }
 
         // 0.10–0.30m range
-        return isSpringOrKing ? TideRiskLevel.MODERATE : TideRiskLevel.LOW;
+        return bigWater ? TideRiskLevel.MODERATE : TideRiskLevel.LOW;
     }
 
     // ── Explanation builder ──────────────────────────────────────────

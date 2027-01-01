@@ -213,6 +213,16 @@ class SkyRatingEvalBatchClientTest {
     }
 
     @Test
+    @DisplayName("a context-window stop with text is not rejected on the batch path: the text is handed on")
+    void collectResultsContextWindowStopIsNotRejected() {
+        ClaudeBatchOutcome outcome =
+                collectWithStopReason(StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED, "{\"rating\":4}").get(0);
+
+        assertThat(outcome.succeeded()).isTrue();
+        assertThat(outcome.rawText()).isEqualTo("{\"rating\":4}");
+    }
+
+    @Test
     @DisplayName("a billed reply with no text block keeps its usage")
     void collectResultsNoTextKeepsUsage() {
         MessageBatchIndividualResponse response = mock(MessageBatchIndividualResponse.class);

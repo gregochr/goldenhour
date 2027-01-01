@@ -3,7 +3,6 @@ package com.gregochr.goldenhour.service;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.Message;
-import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.TextBlock;
 import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.anthropic.models.messages.batches.MessageBatch;
@@ -11,6 +10,7 @@ import com.anthropic.models.messages.batches.MessageBatchIndividualResponse;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.batch.AnthropicBatchClient;
 import com.gregochr.goldenhour.service.evaluation.ClaudeBatchOutcome;
+import com.gregochr.goldenhour.service.evaluation.ClaudeStopOutcome;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -123,21 +123,20 @@ public class SkyRatingEvalBatchClient {
         // batch result), so each carries its usage; errored/expired/canceled results above were
         // never billed and carry none.
         TokenUsage billed = TokenUsage.from(message.usage());
-        StopReason stopReason = message.stopReason().orElse(null);
-        if (StopReason.REFUSAL.equals(stopReason)) {
-            return ClaudeBatchOutcome.failure(customId, "REFUSAL", EvaluationFailure.TYPE_REFUSAL,
+        ClaudeBatchOutcome rejected = switch (ClaudeStopOutcome.of(message.stopReason().orElse(null))) {
+            case REFUSAL -> ClaudeBatchOutcome.failure(customId, "REFUSAL", EvaluationFailure.TYPE_REFUSAL,
                     "Claude refused to evaluate this fixture (stop_reason=refusal)", billed);
-        }
-        if (StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(stopReason)) {
-            return ClaudeBatchOutcome.failure(customId, "SCHEMA_ENFORCEMENT_FAILED",
+            case SCHEMA_ENFORCEMENT_FAILED -> ClaudeBatchOutcome.failure(customId, "SCHEMA_ENFORCEMENT_FAILED",
                     EvaluationFailure.TYPE_REPLY_UNREADABLE,
                     "Claude's response did not match the requested output schema "
                             + "(stop_reason=schema_enforcement_failed)", billed);
-        }
-        if (StopReason.MAX_TOKENS.equals(stopReason)) {
-            return ClaudeBatchOutcome.failure(customId, "MAX_TOKENS", "truncation_error",
+            case MAX_TOKENS -> ClaudeBatchOutcome.failure(customId, "MAX_TOKENS", "truncation_error",
                     "Claude's response was truncated at the max_tokens limit "
                             + "(stop_reason=max_tokens)", billed);
+            case CONTEXT_WINDOW_EXCEEDED, OTHER -> null;
+        };
+        if (rejected != null) {
+            return rejected;
         }
         String text = message.content().stream()
                 .filter(ContentBlock::isText)
