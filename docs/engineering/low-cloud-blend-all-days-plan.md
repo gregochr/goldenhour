@@ -3,6 +3,8 @@
 **Status:** plan, 2027-01-01, revised the same day after an adversarial review (§9). Steps T0, T1 and T2 are built; nothing else here is (the release, the hidden days and every switch are still to come). It joins two things: `low-cloud-blend-rescue-plan.md` (today and tomorrow, **being built now in another session, hidden mode first**)
 and the two-days-ahead pass in `two-day-low-cloud-plan.md` §11. That first build is not reopened: this plan is the layer on top of it.
 
+**⚠️ The order of the switch-ons changed later on 2027-01-01: §10 replaces the waits in §5 and §6, the three-days-ahead rule in §7, and the hidden days in `low-cloud-blend-rescue-plan.md` §6.**
+
 **Order of work, accepted by the owner on 2027-01-01:** build now, run hidden, switch on if it looks right, and let January decide whether it stays. The owner makes each switch. This replaces "nothing is built before January" in `two-day-low-cloud-plan.md` §11.
 
 ## 1. What the reader gets
@@ -147,3 +149,30 @@ Owner, 2027-01-01. `low-cloud-blend-fresh-days-plan.md` §3 already tests both h
 
 One adversarial reviewer checked the draft against the code. Changed: settled regions that are not re-rated; the drift rerun's cut-off; the step order; the far table's target and its own file; the one-day table for "upwind now"; daytime admin runs; an 8-point mark that past days would have failed 30 times in 79; the star
 check's size and what has to be recorded for it; the label at 60; and wording that claimed too much about stars. Confirmed: the swap point reaches triage, the stored row and Claude's message; the 80 line; nothing in skipping, retraction or stability breaks when a slot goes from two days to one.
+
+## 10. Faster order (owner, 2027-01-01)
+
+The owner asked why parts already shown to work on past forecasts should wait, and accepted this order. January confirms what is already on; it no longer allows it.
+
+| When | What | First |
+|---|---|---|
+| Release day | `rescue` for today and tomorrow | nothing: `rescue` records the same figures as `record`, so the hidden-day marks of the rescue plan §6 are read while it is live |
+| Release day | `record` for two and three days ahead | nothing |
+| The next day | `two-and-three-days` | the star check below, on that night's slots |
+| After January | the blend for every slot, today and tomorrow (§7a) | unchanged: ruling out was right only 54% of the time near our places, 51% at sunrise |
+
+**Why the waits go.**
+- *Three hidden days:* every row keeps today's figure, the blend's and which one was used, whichever mode is on. §6's marks are checked on the first live nights. A miss means the setting goes back.
+- *Three days between the two switches:* that was to tell their effects apart. `blend_used` and `days_ahead` on each row do it.
+- *Three days ahead waiting for January:* a settled region rated three days ahead is often not rated again at two, so leaving it off would keep today's number on some two-day stars (§1, "Settled weather").
+  It made 19.9% fewer wrong calls on past days by the same method, **but its pass mark was not set beforehand**, so this is a judgement and not a pass. If its own January result fails the five rules of §7 it goes back to `two-days`, even if two days ahead passes.
+
+**What it costs.** The drift rerun on 27 January can use only slots whose skip and next look both came before the first switch-on, so it will probably have no answer. Accepted.
+
+**The star check, as now run.** One night is enough if the groups fill; otherwise the next night is added. Marks as in §6, on Haiku 5.5 (thinking), up to $1 approved.
+- Two days ahead: 50 slots where the blend is at least 20 points higher, 50 at least 20 lower, 50 that moved by under 10, and 50 sent twice on today's number for chance. At most 80 on both numbers.
+- Three days ahead: up to 20 higher and 20 lower, judged by direction only. Fewer than 10 in either group: no verdict for three days ahead, and only `two-days` is switched on.
+- A group of two-day slots under 30 waits for the next night.
+- It uses the exact messages production sent, with only the sun-side low-cloud figures and the labels they drive replaced. Before anything is sent, rewriting each message with today's own figures must give back the same bytes.
+
+**After switching on,** about 3 days in: the lists in §6 and in the rescue plan §6, as before.
