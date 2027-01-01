@@ -150,7 +150,7 @@ const GUIDE_PHRASES = {
   ],
   map: [
     `sunrise or sunset is ${poor} and a nearby one is better`,
-    `Best bet, ${WORTH_IT} for the Northumberland Coast`,
+    `Best bet, ${WORTH_IT} for the Lake District`,
     `showing ${WORTH_IT} for the Yorkshire Dales`,
     `running from ${STAND_DOWN} to ${WORTH_IT}.`,
     `${LEGEND_ENDS} on the legend bar`,

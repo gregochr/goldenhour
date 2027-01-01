@@ -655,10 +655,10 @@ describe('MapView heat — which window the field paints', () => {
     // Tightened: `toHaveTextContent('Tonight')` alone passes whether the label is the day-only
     // "Tonight" or the pre-dedup "Tonight sunset" (WINDOWS[1].label), since both CONTAIN
     // "Tonight" — it cannot tell the deduped pill from the old one. Pin the day-only form
-    // specifically: the label span excludes the word the separate kind chip states.
-    expect(pill.querySelector('.wf-win-label')).toHaveTextContent('Tonight');
-    expect(pill.querySelector('.wf-win-label')).not.toHaveTextContent(/sunset/i);
-    expect(pill).toHaveTextContent('Sunset'); // the kind chip states it, just not in the label span
+    // specifically: the label span holds the day and the drawn, unspoken "sunset" once, never a second "Sunset".
+    expect(pill.querySelector('.wf-win-label').textContent).toBe('Tonight sunset');
+    expect(pill.querySelector('.wf-win-kind')).toHaveAttribute('aria-hidden', 'true');
+    expect(pill).toHaveTextContent('Sunset'); // the spoken kind, at the head of the pill
   });
 
   it('moves the map’s DATE when the window control picks a window on another day', async () => {

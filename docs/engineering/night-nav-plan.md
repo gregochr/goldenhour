@@ -214,4 +214,19 @@ The name is drawn whole or not at all, never cut: the icon and "Night" stay, and
 - Desktop and tablet: the switch is at least 236px, which holds "Night · Noctilucent cloud", so the arrows never move.
 - Phone from 440px: the same. 390 to 439: "Aurora" and "Meteors" whole (at least 184px), "Noctilucent cloud" dropped.
 - Phone under 390px: no event name.
-- The pill gives the width: where the control is 504px it shows day, time and verdict word.
+- The pill gives the width: where the control is 504px it shows day, sunrise or sunset, time and verdict word (see the amendment below).
+
+**Amendment, 2027-01-01 (owner: the switch was "massive" and unbalanced, and the window button did not say sunrise or
+sunset).** This replaces the four bullets above except the last.
+- The switch reads **Day | Night**. The code still calls the first mode `sun` (`mode === 'sun'`, `data-option="sun"`,
+  `SunNightSwitch`, class names, addresses), so no link or stored state changed.
+- Its two segments are equal, each as wide as the icon and "Night" need (about 67px, 51px under 360px), and the same
+  whatever the night holds, so the arrows still never move. The event's name is drawn at no width: its icon takes the
+  moon's place, and the accessible name ("Night, aurora forecast tonight") and the segment's `title` say it.
+- A Day row's pill draws a sun-up or sun-down glyph against the time at every width, and the word ("sunrise", "sunset")
+  after the day on every wide layout. The phone, which draws no day, puts the word ("Sunrise") on its own line over
+  the time, with the Past tag beside the time on a past window; the glyph gives way before the word is cut (under
+  375px, under 440px on a past window, which under 375px gives up its chevron too). All are `aria-hidden`: the pill's
+  name says the kind once, at its head, as before.
+- A 504px control now leaves about 293px for the pill, which holds "Wednesday sunrise", the time and the widest verdict
+  word. The verdict's region, scope and rated count return from a 560px slot, the pick medallion from 640px.

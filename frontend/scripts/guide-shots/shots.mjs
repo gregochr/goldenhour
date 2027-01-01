@@ -199,7 +199,6 @@ export const SHOTS = {
     const pad = { top: 50, bottom: 70 };
     const total = { w: clip.width, h: clip.height + pad.top + pad.bottom };
     const pill = await bx(page.getByTestId('wf-win-pill'));
-    const pillBox = (t) => bx(page.getByTestId('wf-win-pill').getByText(t, { exact: true }).first());
     // Each pin's class name is printed (percentages of the saved image), measured from the elements, never guessed.
     const f = (v) => v.toFixed(1).replace('.', '_').replace(/_0$/, '');
     const cls = (n, x, y) => console.log(`map-window pin ${n}: xy-${f(((x - clip.x) / total.w) * 100)}-${f((y / total.h) * 100)}`);
@@ -209,7 +208,7 @@ export const SHOTS = {
     const modes = await bx(page.getByTestId('sun-night-switch'));
     const prev = await bx(page.getByTestId('wf-win-prev'));
     const next = await bx(page.getByTestId('wf-win-next'));
-    const when = await bx(page.getByTestId('wf-win-pill').getByText(/^(Tonight|Today)$/).first());
+    const when = await bx(page.getByTestId('wf-win-pill').locator('.wf-win-label'));
     const pick = await bx(page.getByTestId('wf-win-pick-words'));
     const verdict = await bx(page.getByTestId('wf-win-pill').getByText('Worth it').first());
     const region = await bx(page.getByTestId('wf-win-verdict-region'));

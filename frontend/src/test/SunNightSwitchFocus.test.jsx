@@ -20,7 +20,7 @@ Host.propTypes = { shown: PropTypes.bool.isRequired };
 describe('SunNightSwitch leaving', () => {
   it('hands focus to the named control when it held focus', () => {
     const { rerender } = render(<Host shown />);
-    screen.getByRole('radio', { name: 'Sun' }).focus();
+    screen.getByRole('radio', { name: 'Day' }).focus();
     rerender(<Host shown={false} />);
     expect(screen.getByRole('button', { name: 'window' })).toHaveFocus();
   });

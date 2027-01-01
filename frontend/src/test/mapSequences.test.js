@@ -95,9 +95,9 @@ describe('sequences', () => {
   });
 
   it('names the night segment by the served event of the date shown', () => {
-    expect(nightSegment(NIGHTS, TODAY, TODAY)).toEqual({ label: 'Night · Aurora', name: 'Night, aurora forecast tonight', kind: 'AURORA' });
-    expect(nightSegment(NIGHTS, '2027-01-02', TODAY).label).toBe('Night · Meteors');
-    expect(nightSegment(NIGHTS, '2027-01-01', TODAY)).toEqual({ label: 'Night', name: 'Night', kind: null });
+    expect(nightSegment(NIGHTS, TODAY, TODAY)).toEqual({ name: 'Night, aurora forecast tonight', kind: 'AURORA' });
+    expect(nightSegment(NIGHTS, '2027-01-02', TODAY).kind).toBe('METEOR');
+    expect(nightSegment(NIGHTS, '2027-01-01', TODAY)).toEqual({ name: 'Night', kind: null });
   });
 
   it.each([
