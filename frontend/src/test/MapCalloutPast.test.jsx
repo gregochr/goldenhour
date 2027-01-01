@@ -93,7 +93,7 @@ async function mount(props = {}) {
   let result;
   await act(async () => {
     result = render(
-      <MapCallout location={LOCATION} event={PAST_EVENT} rating={4} {...props} />,
+      <MapCallout location={LOCATION} event={PAST_EVENT} rating={4} walkMinutes={null} {...props} />,
     );
   });
   openFullView();

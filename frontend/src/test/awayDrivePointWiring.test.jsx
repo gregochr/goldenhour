@@ -51,6 +51,7 @@ function Card({ locations, name }) {
       location={location}
       driveMinutes={entry?.driveMinutes ?? null}
       driveTo={entry?.driveTo ?? null}
+      walkMinutes={entry?.walkMinutes ?? null}
       className="x"
       onZoom={() => {}}
     />

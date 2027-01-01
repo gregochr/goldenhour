@@ -1,7 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  SETUP_MINUTES, arrivalTime, leaveByParts, setupMinutesFor,
+  SETUP_MINUTES, arrivalTime, journeyFrom, leaveByParts, setupMinutesFor,
 } from '../utils/leaveBy.js';
+
+/** A journey with no walk recorded unless one is named. */
+const trip = (driveMinutes, walkMinutes = null) => ({ driveMinutes, walkMinutes });
+const NO_WALK = { walkMinutes: null };
 
 /**
  * When to leave, on the UK clock.
@@ -23,7 +27,7 @@ const AUGUST_SUNSET = '2026-08-14T20:11:00';
 const JANUARY_SUNRISE = '2026-01-14T08:10:00';
 
 /** The clock time of {@code leaveByParts}, with the usual allowance; null where it answers null. */
-const timeOf = (event, drive) => leaveByParts(event, drive, SETUP_MINUTES)?.time ?? null;
+const timeOf = (event, minutes) => leaveByParts(event, trip(minutes))?.time ?? null;
 
 describe('leaveByParts\' clock and refusals', () => {
   it('reads the UK clock in winter too, where Britain and the runner agree', () => {
@@ -55,20 +59,20 @@ describe('leaveByParts\' clock and refusals', () => {
 describe('arrivalTime', () => {
   it('is the event instant minus the setup buffer, on the UK clock', () => {
     // 21:11 BST sunset, 20 minutes of setup.
-    expect(arrivalTime(AUGUST_SUNSET, SETUP_MINUTES)).toBe('20:51');
-    expect(arrivalTime(JANUARY_SUNRISE, SETUP_MINUTES)).toBe('07:50');
-    expect(arrivalTime(AUGUST_SUNSET, 0)).toBe('21:11');
-    expect(arrivalTime(AUGUST_SUNSET, 5)).toBe('21:06');
+    expect(arrivalTime(AUGUST_SUNSET, NO_WALK)).toBe('20:51');
+    expect(arrivalTime(JANUARY_SUNRISE, NO_WALK)).toBe('07:50');
+    // A 45-minute walk allows 55 minutes.
+    expect(arrivalTime(AUGUST_SUNSET, { walkMinutes: 45 })).toBe('20:16');
   });
 
   it('is the same moment the leave-by reaches after a zero-minute drive', () => {
-    expect(arrivalTime(AUGUST_SUNSET, SETUP_MINUTES)).toBe(timeOf(AUGUST_SUNSET, 0));
+    expect(arrivalTime(AUGUST_SUNSET, NO_WALK)).toBe(timeOf(AUGUST_SUNSET, 0));
     expect(SETUP_MINUTES).toBe(20);
   });
 
   it('is null for an absent or unparseable event', () => {
-    expect(arrivalTime(null, SETUP_MINUTES)).toBeNull();
-    expect(arrivalTime('not a time', SETUP_MINUTES)).toBeNull();
+    expect(arrivalTime(null, NO_WALK)).toBeNull();
+    expect(arrivalTime('not a time', NO_WALK)).toBeNull();
   });
 });
 
@@ -78,35 +82,49 @@ describe('leaveByParts on a freshly loaded module', () => {
     vi.resetModules();
     const { leaveByParts: fresh } = await import('../utils/leaveBy.js');
 
-    expect(fresh(AUGUST_SUNRISE, 66, SETUP_MINUTES).time).toBe('03:14');
-    expect(fresh(AUGUST_SUNSET, 66, SETUP_MINUTES).time).toBe('19:45');
+    expect(fresh(AUGUST_SUNRISE, trip(66)).time).toBe('03:14');
+    expect(fresh(AUGUST_SUNSET, trip(66)).time).toBe('19:45');
   });
 });
 
 describe('setupMinutesFor', () => {
   it.each([
-    [null, 20], [undefined, 20], [NaN, 20], [Infinity, 20],
+    [null, 20], [NaN, 20], [Infinity, 20],
     [0, 20], [9, 20], [10, 20], [11, 21], [45, 55], [180, 190],
   ])('a walk of %s minutes allows %s', (walk, allowance) => {
-    expect(setupMinutesFor(walk)).toBe(allowance);
+    expect(setupMinutesFor({ walkMinutes: walk })).toBe(allowance);
   });
 });
 
-describe('a caller that leaves the allowance out', () => {
+describe('a caller that leaves the walk out', () => {
   it.each([
-    ['leaveByParts', () => leaveByParts(AUGUST_SUNSET, 66)],
-    ['arrivalTime', () => arrivalTime(AUGUST_SUNSET)],
+    ['leaveByParts', () => leaveByParts(AUGUST_SUNSET, { driveMinutes: 66 })],
+    ['arrivalTime', () => arrivalTime(AUGUST_SUNSET, { driveMinutes: 66 })],
+    ['setupMinutesFor', () => setupMinutesFor({ driveMinutes: 66 })],
+    ['an explicit undefined', () => leaveByParts(AUGUST_SUNSET, { driveMinutes: 66, walkMinutes: undefined })],
+    ['no journey at all', () => leaveByParts(AUGUST_SUNSET)],
   ])('%s throws under test, so it cannot slip through', (name, call) => {
-    expect(call).toThrow(/setupMinutes is required/);
+    expect(call).toThrow(/walkMinutes is required/);
   });
 
   it('gets the usual twenty minutes in production rather than no time at all', () => {
     vi.stubEnv('MODE', 'production');
     try {
-      expect(leaveByParts(AUGUST_SUNSET, 66).time).toBe('19:45');
+      expect(leaveByParts(AUGUST_SUNSET, { driveMinutes: 66 }).time).toBe('19:45');
       expect(arrivalTime(AUGUST_SUNSET, undefined)).toBe('20:51');
+      expect(leaveByParts(AUGUST_SUNSET)).toBeNull();
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe('journeyFrom', () => {
+  it.each([
+    ['a reach entry with a walk', { driveMinutes: 70, walkMinutes: 45, distanceMiles: 31 }, trip(70, 45)],
+    ['an entry with no walk recorded', { driveMinutes: 70 }, trip(70)],
+    ['no entry', undefined, trip(null)],
+  ])('reads %s', (name, source, journey) => {
+    expect(journeyFrom(source)).toStrictEqual(journey);
   });
 });

@@ -15,7 +15,10 @@
 process.env.TZ = 'America/New_York';
 
 import { describe, it, expect } from 'vitest';
-import { SETUP_MINUTES, leaveByParts } from '../utils/leaveBy.js';
+import { leaveByParts } from '../utils/leaveBy.js';
+
+/** A journey with no walk recorded unless one is named. */
+const trip = (driveMinutes, walkMinutes = null) => ({ driveMinutes, walkMinutes });
 
 /** 04:40 BST on 14 August 2026 — the plan's §4.6 sunrise, as its UTC instant. */
 const AUGUST_SUNRISE = '2026-08-14T03:40:00';
@@ -45,7 +48,7 @@ describe('the zone fixture itself', () => {
 });
 
 describe('the departure time on a device abroad', () => {
-  const timeOf = (event) => leaveByParts(event, 66, SETUP_MINUTES).time;
+  const timeOf = (event) => leaveByParts(event, trip(66)).time;
 
   it('gives the UK departure time for a UK sunset, not the device\'s own', () => {
     // The leave instant is 18:45 UTC. Britain reads 19:45; this device reads 14:45. A reader in
@@ -70,7 +73,7 @@ describe('leaveByParts on a device abroad', () => {
     // (19:35 EDT). The event is a sunrise on the 14th — so on the UK calendar the departure shares
     // its day and the sheet prints a bare clock time, while a device-calendar reading would mark
     // it "the day before" and send a reader out twenty-four hours early.
-    const parts = leaveByParts(AUGUST_SUNRISE, 225, SETUP_MINUTES);
+    const parts = leaveByParts(AUGUST_SUNRISE, trip(225));
     expect(parts.time).toBe('00:35');
     expect(parts.date).toBe('2026-08-14');
     expect(parts.sameDay).toBe(true);
@@ -81,7 +84,7 @@ describe('leaveByParts on a device abroad', () => {
   it('marks a genuine wrap as a wrap, from wherever it is read', () => {
     // 4h21 back from an 04:40 BST sunrise crosses UK midnight. The marker must fire on the UK
     // calendar in every zone — under the device's it would fire a day too early here.
-    const parts = leaveByParts(AUGUST_SUNRISE, 261, SETUP_MINUTES);
+    const parts = leaveByParts(AUGUST_SUNRISE, trip(261));
     expect(parts.time).toBe('23:59');
     expect(parts.date).toBe('2026-08-13');
     expect(parts.sameDay).toBe(false);

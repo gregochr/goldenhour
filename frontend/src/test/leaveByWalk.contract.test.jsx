@@ -7,7 +7,12 @@
  *
  * The figures: sunset at 20:10Z (21:10 BST), 70 minutes' drive, a 45-minute walk. The allowance is 55,
  * so leave at 19:05 and arrive at 20:15. With no walk recorded it would be 19:40.
+ *
+ * <p>A new surface cannot skip the walk: the last block lists every module that calls a leave-by helper, and the
+ * helpers throw under test on a journey with no {@code walkMinutes}.
  */
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach,
@@ -43,7 +48,10 @@ import { makeMap, stubResizeObserver } from './parkingCardKit.js';
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import MapCallout from '../components/map/MapCallout.jsx';
 import { planPlaces } from '../utils/tripPlanPlaces.js';
-import { buildScoreIndex, buildSlotIndex } from '../utils/locationSheet.js';
+import { buildScoreIndex, buildSlotIndex, departureWithDay } from '../utils/locationSheet.js';
+import { arrivalTime, leaveByParts } from '../utils/leaveBy.js';
+import { calloutFacts, calloutLeaveBy } from '../utils/mapCallout.js';
+import { placeGo } from '../utils/mapPlaceGo.js';
 import WindowSpotCard from '../components/WindowSpotCard.jsx';
 
 const DAY = '2026-06-15';
@@ -275,5 +283,54 @@ describe('a departure on the evening before', () => {
     render(<WindowSpotCard spot={near} onOpen={() => {}} />);
     expect(screen.getByTestId('window-spot-leave')).toHaveTextContent(/leave 02:40$/);
     expect(bestReachLine({ bestReach: near }, []).title).toMatch(/leave 02:40$/);
+  });
+});
+
+/**
+ * Every module outside the tests that calls a leave-by helper, with the surface above that proves its walk. A new caller
+ * fails here: give it a line in {@code surfaces()} (or {@code askLeaves}) first, then add it.
+ */
+const CALLERS = {
+  'components/WindowSpotCard.jsx': 'weekCard',
+  'components/map/MapPlaceActions.jsx': 'mapCard, phoneCard',
+  'utils/askPlan.js': 'askLeaves',
+  'utils/bestReachLine.js': 'bestReach',
+  'utils/locationSheet.js': 'departureWithDay itself',
+  'utils/mapCallout.js': 'calloutLeaveBy and calloutFacts themselves',
+  'utils/mapDrilldown.js': 'drilldown',
+  'utils/mapPlaceGo.js': 'placeGo itself',
+  'utils/tripPlanPlaces.js': 'planPage, planInstant',
+};
+
+const HELPERS = [
+  'leaveByParts', 'arrivalTime', 'setupMinutesFor', 'departureWithDay', 'calloutLeaveBy', 'calloutFacts', 'placeGo',
+];
+
+describe('no surface can skip the walk', () => {
+  const SRC = path.resolve(import.meta.dirname, '..');
+  const call = new RegExp(`(?<!function )\\b(${HELPERS.join('|')})\\(`);
+  const code = (file) => readFileSync(path.join(SRC, file), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+
+  it('knows every module that calls a leave-by helper', () => {
+    const callers = readdirSync(SRC, { recursive: true })
+      .map((file) => file.split(path.sep).join('/'))
+      .filter((file) => /\.jsx?$/.test(file) && !file.startsWith('test/') && file !== 'utils/leaveBy.js')
+      .filter((file) => call.test(code(file)));
+
+    expect(callers.sort()).toEqual(Object.keys(CALLERS).sort());
+  });
+
+  const noWalk = { driveMinutes: 70 };
+  const place = { id: 7, name: 'Example Farm shore', lat: 54.57, lon: -3.17 };
+  it.each([
+    ['leaveByParts', () => leaveByParts(SUNSET_AT, noWalk)],
+    ['arrivalTime', () => arrivalTime(SUNSET_AT, noWalk)],
+    ['departureWithDay', () => departureWithDay(SUNSET_AT, noWalk)],
+    ['calloutLeaveBy', () => calloutLeaveBy(SUNSET_AT, noWalk)],
+    ['calloutFacts', () => calloutFacts({ journey: noWalk, eventTimeIso: SUNSET_AT })],
+    ['placeGo', () => placeGo({ location: place, journey: noWalk, driveTo: null })],
+  ])('%s refuses a journey with no walkMinutes', (name, forget) => {
+    expect(forget).toThrow(/walkMinutes is required/);
   });
 });

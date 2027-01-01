@@ -45,6 +45,7 @@ function actions(props = {}) {
       event={SUNSET}
       scoreIndex={scoreIndex}
       driveMinutes={108}
+      walkMinutes={null}
       driveTo={null}
       onZoom={vi.fn()}
       onOpenInPlan={vi.fn()}

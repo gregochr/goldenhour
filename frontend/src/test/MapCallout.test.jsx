@@ -151,6 +151,7 @@ async function mount(props = {}, wrap = (node) => node) {
         location={LOCATION}
         event={SUNSET_EVENT}
         rating={4}
+        walkMinutes={null}
         {...props}
       />),
     );

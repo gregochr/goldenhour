@@ -1,6 +1,7 @@
 import { isRealAlert } from './auroraBannerScores.js';
 import { isStillCurrent } from './mapDates.js';
 import { appNow } from './rewind.js';
+import { isProRole } from './roles.js';
 
 /**
  * Whether the Map tab may stand on an aurora alert alone, with no sunrise or sunset forecast behind
@@ -37,7 +38,7 @@ import { appNow } from './rewind.js';
  * @returns {boolean}
  */
 export function auroraTabOffered(status, role, now = appNow()) {
-  return (role === 'PRO_USER' || role === 'ADMIN') && auroraNightLive(status, now);
+  return isProRole(role) && auroraNightLive(status, now);
 }
 
 /**

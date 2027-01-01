@@ -9,6 +9,7 @@ import HomeLocationSection from './HomeLocationSection.jsx';
 import InterestsSection from './InterestsSection.jsx';
 import LocalRadiusControl from './LocalRadiusControl.jsx';
 import ProfileSection from './ProfileSection.jsx';
+import { isProRole } from '../../utils/roles.js';
 
 /**
  * What stands where the sections go while there are none to draw. Directions is the device's own choice, so it is
@@ -46,7 +47,7 @@ export default function SettingsBody({
   } = marketing;
 
   const hasHome = settings?.homePostcode != null;
-  const isPro = settings?.role === 'ADMIN' || settings?.role === 'PRO_USER';
+  const isPro = isProRole(settings?.role);
 
   return (
     <>

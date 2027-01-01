@@ -154,21 +154,20 @@ export const NIGHT_RETRY_LINE = 'Couldn’t load — trying again';
  * act on should not vanish just because it lands the evening before.
  *
  * @param {?string} eventTimeIso  the window's event instant, UTC as served
- * @param {?number} driveMinutes  this user's drive to the spot; null/unmeasured yields no fact at all
- * @param {?number} [walkMinutes] the walk from the drive point those minutes end at; null when none is recorded
+ * @param {{driveMinutes: ?number, walkMinutes: ?number}} journey this user's drive to the spot and the walk from its
+ *        end ({@code leaveBy.js}); a null or unmeasured drive yields no fact at all
  * @returns {?{time: string, dayWord: ?string, arrive: ?string}} the clock time, plus a short weekday
  *          word ONLY when the departure falls on a different UK day than the event, plus the UK
- *          arrival time ({@code setupMinutesFor(walkMinutes)} before the event) — null when the drive or the
+ *          arrival time ({@code setupMinutesFor(journey)} before the event) — null when the drive or the
  *          event time is unknown
  */
-export function calloutLeaveBy(eventTimeIso, driveMinutes, walkMinutes = null) {
-  const setup = setupMinutesFor(walkMinutes);
-  const parts = leaveByParts(eventTimeIso, driveMinutes, setup);
+export function calloutLeaveBy(eventTimeIso, journey) {
+  const parts = leaveByParts(eventTimeIso, journey);
   if (!parts) return null;
   return {
     time: parts.time,
     dayWord: parts.sameDay ? null : shortDow(parts.date),
-    arrive: arrivalTime(eventTimeIso, setup),
+    arrive: arrivalTime(eventTimeIso, journey),
   };
 }
 
@@ -187,8 +186,8 @@ function driveText(driveMinutes, distanceMiles, driveTo) {
 }
 
 /** The Leave by fact, with its arrival's parts when the event has a word; null when it cannot be timed. */
-function leaveFact(eventTimeIso, driveMinutes, eventType, walkMinutes) {
-  const leave = calloutLeaveBy(eventTimeIso, driveMinutes, walkMinutes);
+function leaveFact(eventTimeIso, journey, eventType) {
+  const leave = calloutLeaveBy(eventTimeIso, journey);
   if (!leave) return null;
   const eventWord = EVENT_WORDS[eventType];
   const fact = {
@@ -197,10 +196,10 @@ function leaveFact(eventTimeIso, driveMinutes, eventType, walkMinutes) {
     value: leave.dayWord ? `${leave.time} (${leave.dayWord})` : leave.time,
   };
   if (eventWord && leave.arrive) {
-    const setupMinutes = setupMinutesFor(walkMinutes);
+    const setupMinutes = setupMinutesFor(journey);
     Object.assign(fact, { arrive: leave.arrive, setupMinutes, eventWord });
     // The walk is named only where it is what made the time earlier.
-    if (setupMinutes > SETUP_MINUTES) fact.walkMinutes = walkMinutes;
+    if (setupMinutes > SETUP_MINUTES) fact.walkMinutes = journey.walkMinutes;
   }
   return fact;
 }
@@ -213,12 +212,12 @@ function leaveFact(eventTimeIso, driveMinutes, eventType, walkMinutes) {
  * matrix, which carries no {@code distanceMiles} by design, `utils/planOrigin.js`'s own rule).
  *
  * @param {object} args
- * @param {?number} args.driveMinutes  measured drive time, or null/undefined when unmeasured
+ * @param {?{driveMinutes: ?number, walkMinutes: ?number}} [args.journey] the measured drive and the walk from its end
+ *        ({@code leaveBy.js}); none, or a null drive, when unmeasured
  * @param {?number} [args.distanceMiles] straight-line miles — HOME origin only; the caller passes
  *        null for an away origin so this never prints a distance measured from the wrong place
  * @param {?string} [args.driveTo] the place's drive point name when the minutes are measured to one; the line then
  *        reads "1h 20min to Glenridding" and prints no miles
- * @param {?number} [args.walkMinutes] the walk from the drive point the minutes are to, for the leave-by's allowance
  * @param {?string} [args.eventTimeIso] the window's event instant, for the leave-by fact
  * @param {?number} [args.bortleClass] the location's Bortle class, or null when unknown
  * @param {boolean} [args.past] whether the window has gone (outcome-rating-plan.md §2 #2) — Drive
@@ -231,13 +230,13 @@ function leaveFact(eventTimeIso, driveMinutes, eventType, walkMinutes) {
  *          {@code walkMinutes} (only where the walk raised the allowance)
  */
 export function calloutFacts({
-  driveMinutes, distanceMiles = null, driveTo = null, eventTimeIso = null, bortleClass = null, past = false,
-  eventType = null, walkMinutes = null,
+  journey = null, distanceMiles = null, driveTo = null, eventTimeIso = null, bortleClass = null, past = false,
+  eventType = null,
 }) {
   const facts = [];
-  if (!past && Number.isFinite(driveMinutes)) {
-    facts.push({ key: 'drive', label: 'Drive', value: driveText(driveMinutes, distanceMiles, driveTo) });
-    const leave = leaveFact(eventTimeIso, driveMinutes, eventType, walkMinutes);
+  if (!past && Number.isFinite(journey?.driveMinutes)) {
+    facts.push({ key: 'drive', label: 'Drive', value: driveText(journey.driveMinutes, distanceMiles, driveTo) });
+    const leave = leaveFact(eventTimeIso, journey, eventType);
     if (leave) facts.push(leave);
   }
   if (bortleClass != null) {

@@ -11,6 +11,9 @@ import {
   astroRow, briefing, KIELDER, nightPick, pick, ROSEBERRY, SALTBURN, WHITBY,
 } from './askFixtures.js';
 
+/** A journey with no walk recorded unless one is named. */
+const trip = (driveMinutes, walkMinutes = null) => ({ driveMinutes, walkMinutes });
+
 /**
  * "Plan this"'s four figures (F5, plan §2.8) against the shared builders' own output for the SAME fixture (one briefing,
  * one score-row list). A figure re-derived in {@code askPlan.js} (a copy of the light windows, a second departure) would
@@ -48,7 +51,7 @@ function both({ pickOver = {}, reach = home([[WHITBY, 95]]), rows = scoreRows(),
   const score = card && lookupForWindow(scoreIndex, card.locationId, card.name, card.date, card.targetType);
   const driveMinutes = card ? reach.get(card.locationId)?.driveMinutes ?? null : null;
   const row = card && {
-    leave: departureWithDay(slot?.eventTime ?? null, driveMinutes),
+    leave: departureWithDay(slot?.eventTime ?? null, trip(driveMinutes)),
     light: lightWindows(score, card.targetType),
   };
   return { card, driveMinutes, row, figures: planFigures(card, scoreIndex), scoreIndex, days };
@@ -189,9 +192,9 @@ describe('the exports it stands on are the sheet’s own', () => {
   });
 
   it('departureWithDay is leaveByParts plus the day word, null on the same terms', () => {
-    expect(departureWithDay('2026-10-05T17:41:00', 95)).toMatchObject({ time: '16:46', dayWord: null });
-    expect(departureWithDay('2026-10-05T17:41:00', null)).toBeNull();
-    expect(departureWithDay(null, 95)).toBeNull();
+    expect(departureWithDay('2026-10-05T17:41:00', trip(95))).toMatchObject({ time: '16:46', dayWord: null });
+    expect(departureWithDay('2026-10-05T17:41:00', trip(null))).toBeNull();
+    expect(departureWithDay(null, trip(95))).toBeNull();
   });
 });
 
@@ -209,7 +212,7 @@ describe('a NIGHT pick’s figures (docs/engineering/ask-night-plan.md §2.6)', 
     const card = nightCard();
     const figures = planFigures(card, null);
 
-    expect(figures.leave).toEqual(departureWithDay('2026-10-05T19:40:00', 95));
+    expect(figures.leave).toEqual(departureWithDay('2026-10-05T19:40:00', trip(95)));
     // Grounded: 20:40 BST dusk minus the 1h35 drive minus the 20 min setup.
     expect(figures.leave).toMatchObject({ time: '18:45', sameDay: true, dayWord: null });
     expect(figures.drive).toBe('1h 35min');
