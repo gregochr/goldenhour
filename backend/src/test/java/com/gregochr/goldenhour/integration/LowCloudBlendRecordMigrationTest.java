@@ -118,4 +118,47 @@ class LowCloudBlendRecordMigrationTest {
             }
         }
     }
+
+    @Test
+    @DisplayName("V260 adds five nullable approach columns to the evaluation and a V259 row reads null")
+    void addsApproachColumns() throws SQLException {
+        flyway("259").migrate();
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            st.executeUpdate("INSERT INTO locations (name, lat, lon) "
+                    + "VALUES ('Migration Test Point', 55.0, -1.5)");
+            st.executeUpdate("INSERT INTO forecast_evaluation (location_lat, location_lon, location_id, "
+                    + "target_date, target_type, forecast_run_at, days_ahead, blend_solar_low_cloud) "
+                    + "SELECT lat, lon, id, DATE '2027-01-02', 'SUNSET', TIMESTAMP '2027-01-01 02:00:00', 1, 40 "
+                    + "FROM locations WHERE name = 'Migration Test Point'");
+        }
+
+        flyway("260").migrate();
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT column_name, data_type, is_nullable "
+                    + "FROM information_schema.columns WHERE table_name = 'forecast_evaluation' "
+                    + "AND (column_name LIKE 'blend\\_trend%' OR column_name LIKE 'blend\\_upwind%') "
+                    + "ORDER BY column_name")) {
+                List<String> added = new ArrayList<>();
+                while (rs.next()) {
+                    added.add(rs.getString("column_name") + " " + rs.getString("data_type") + " "
+                            + rs.getString("is_nullable"));
+                }
+                assertThat(added).containsExactly(
+                        "blend_trend_t1_low_cloud integer YES",
+                        "blend_trend_t2_low_cloud integer YES",
+                        "blend_trend_t3_low_cloud integer YES",
+                        "blend_upwind_event_low_cloud integer YES",
+                        "blend_upwind_now_low_cloud integer YES");
+            }
+            try (ResultSet rs = st.executeQuery("SELECT blend_trend_t1_low_cloud, blend_upwind_now_low_cloud, "
+                    + "blend_solar_low_cloud FROM forecast_evaluation")) {
+                assertThat(rs.next()).as("the planted row survives").isTrue();
+                assertThat(rs.getObject("blend_trend_t1_low_cloud")).isNull();
+                assertThat(rs.getObject("blend_upwind_now_low_cloud")).isNull();
+                assertThat(rs.getInt("blend_solar_low_cloud")).isEqualTo(40);
+                assertThat(rs.next()).isFalse();
+            }
+        }
+    }
 }

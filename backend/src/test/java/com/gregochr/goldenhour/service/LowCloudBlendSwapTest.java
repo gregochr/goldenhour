@@ -107,19 +107,21 @@ class LowCloudBlendSwapTest {
         AtmosphericData today = data(directional(87, 83), approach(true));
         BlendedCloud blend = LowCloudBlendReader.read(new CloudPointCache(blendCells()),
                 new DirectionalCloudFetcher.ApproachQuery(LAT, LON, AZIMUTH, SUNSET, NOW,
-                        LowCloudBlendFixtures.TARGET, WIND_FROM, LowCloudBlendFixtures.WIND_SPEED)).orElseThrow();
+                        LowCloudBlendFixtures.TARGET, WIND_FROM, LowCloudBlendFixtures.WIND_SPEED), 1).orElseThrow();
 
         AtmosphericData result = rescue(today);
 
-        int cone = LowCloudBlend.viaConeTable(CONE_BLEND);
-        int far = LowCloudBlend.viaFarTable(FAR_BLEND);
+        int cone = LowCloudBlend.Tables.ONE_DAY.cone(CONE_BLEND);
+        int far = LowCloudBlend.Tables.ONE_DAY.far(FAR_BLEND);
         assertThat(result.directionalCloud()).isEqualTo(new DirectionalCloudData(cone, 41, 42, 43, 44, 45, far,
                 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58));
         assertThat(result.cloudApproach()).isEqualTo(new CloudApproachData(blend.trend(), blend.upwind()));
         assertThat(blend.trend().slots().getLast().lowCloudPercent()).isEqualTo(cone);
         assertThat(blend.upwind().currentLowCloudPercent())
-                .isEqualTo(LowCloudBlend.viaFarTable(UPWIND_BLEND));
-        assertThat(result.lowCloudBlend()).isEqualTo(new LowCloudBlendRecord(87, cone, far, true));
+                .isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(UPWIND_BLEND));
+        int upwind = LowCloudBlend.Tables.ONE_DAY.far(UPWIND_BLEND);
+        assertThat(result.lowCloudBlend()).isEqualTo(new LowCloudBlendRecord(87, cone, far, true,
+                new LowCloudBlendRecord.Approach(cone, cone, cone, upwind, upwind)));
         assertThat(result.withDirectionalCloud(today.directionalCloud())
                 .withCloudApproach(today.cloudApproach()).withLowCloudBlend(null)).isEqualTo(today);
     }
@@ -134,8 +136,8 @@ class LowCloudBlendSwapTest {
         String message = builder.buildUserMessage(rescue(today));
 
         assertThat(message).doesNotContain("87%", "83%", "97%", "73%", "71%", "69%");
-        assertThat(message).contains(LowCloudBlend.viaConeTable(CONE_BLEND) + "%",
-                LowCloudBlend.viaFarTable(FAR_BLEND) + "%");
+        assertThat(message).contains(LowCloudBlend.Tables.ONE_DAY.cone(CONE_BLEND) + "%",
+                LowCloudBlend.Tables.ONE_DAY.far(FAR_BLEND) + "%");
     }
 
     @ParameterizedTest
@@ -164,7 +166,7 @@ class LowCloudBlendSwapTest {
 
         assertThat(dropped.cloudApproach().upwindSample()).isNull();
         assertThat(dropped.cloudApproach().solarTrend().slots().getLast().lowCloudPercent())
-                .isEqualTo(LowCloudBlend.viaConeTable(CONE_BLEND));
+                .isEqualTo(LowCloudBlend.Tables.ONE_DAY.cone(CONE_BLEND));
         assertThat(notAdded.cloudApproach().upwindSample()).isNull();
     }
 
@@ -176,9 +178,9 @@ class LowCloudBlendSwapTest {
                 new CloudApproachData(null, new UpwindCloudSample(99, WIND_FROM, 71, 69))));
         assertThat(noTrend.cloudApproach().solarTrend()).isNull();
         assertThat(noTrend.cloudApproach().upwindSample().currentLowCloudPercent())
-                .isEqualTo(LowCloudBlend.viaFarTable(UPWIND_BLEND));
+                .isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(UPWIND_BLEND));
         assertThat(noTrend.directionalCloud().solarLowCloudPercent())
-                .isEqualTo(LowCloudBlend.viaConeTable(CONE_BLEND));
+                .isEqualTo(LowCloudBlend.Tables.ONE_DAY.cone(CONE_BLEND));
     }
 
     @Test
@@ -188,7 +190,7 @@ class LowCloudBlendSwapTest {
         AtmosphericData under = data(directional(75, 20), approach(true));
 
         assertThat(rescue(over).directionalCloud().solarLowCloudPercent())
-                .isEqualTo(LowCloudBlend.viaConeTable(CONE_BLEND));
+                .isEqualTo(LowCloudBlend.Tables.ONE_DAY.cone(CONE_BLEND));
         assertThat(rescue(under).withLowCloudBlend(null)).isEqualTo(under);
     }
 

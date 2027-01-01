@@ -195,9 +195,12 @@ photocast:
   #                                 # put in the prompt (PHOTOCAST_COASTAL_MIST_ENABLED)
   # Low-cloud blend (docs/engineering/low-cloud-blend-rescue-plan.md): a second, four-model look at low cloud
   # towards the sun. "record" stores what the blend says beside today's figures and changes no rating, triage
-  # result or served value. Read once at startup; any value but off or record stops startup. Default shown.
+  # result or served value. "rescue" (mode only) also rates a rescued slot on the blend. mode governs today and
+  # tomorrow, further-mode two and three days ahead (docs/engineering/low-cloud-blend-all-days-plan.md).
+  # Read once at startup; any other value stops startup. Defaults shown.
   #   low-cloud-blend:
-  #     mode: "off"                 # off | record (PHOTOCAST_LOW_CLOUD_BLEND_MODE)
+  #     mode: "off"                 # off | record | rescue (PHOTOCAST_LOW_CLOUD_BLEND_MODE)
+  #     further-mode: "off"         # off | record (PHOTOCAST_LOW_CLOUD_BLEND_FURTHER_MODE)
   # Meteor calendar refresh (docs/engineering/meteor-showers-plan.md, Phase 4). The folder the IMO's yearly
   # cal{year}.pdf calendars are fetched from by the weekly imo_calendar_refresh job. Optional: the default is
   # shown. https only. Production must be able to reach www.imo.net.

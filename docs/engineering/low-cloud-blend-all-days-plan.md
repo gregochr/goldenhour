@@ -1,6 +1,6 @@
 # The low-cloud blend for every day we rate: one build
 
-**Status:** plan, 2027-01-01, revised the same day after an adversarial review (§9). Nothing here is built. It joins two things: `low-cloud-blend-rescue-plan.md` (today and tomorrow, **being built now in another session, hidden mode first**)
+**Status:** plan, 2027-01-01, revised the same day after an adversarial review (§9). Steps T0 and T1 are built; nothing else here is. It joins two things: `low-cloud-blend-rescue-plan.md` (today and tomorrow, **being built now in another session, hidden mode first**)
 and the two-days-ahead pass in `two-day-low-cloud-plan.md` §11. That first build is not reopened: this plan is the layer on top of it.
 
 **Order of work, accepted by the owner on 2027-01-01:** build now, run hidden, switch on if it looks right, and let January decide whether it stays. The owner makes each switch. This replaces "nothing is built before January" in `two-day-low-cloud-plan.md` §11.
@@ -27,7 +27,7 @@ two days ahead is switched on, its star is still from today's number. The hidden
 For an ordinary sky slot (never a wood) with `daysAhead` 2 or 3, when all four models are present at the event hour and the trend hours at the three cone points, and at the event hour at the far point, **the blend replaces today's number for every low-cloud figure from the sun's side.**
 Triage's 80% line, the stored reading and Claude's message all see it. Any of those missing means today's number, for the whole slot. If only an upwind figure is missing, the upwind line is left out, as in the rescue plan.
 
-- **The mean** is the rescue plan's: four whole percents averaged, rounded half up, then the cone's integer mean. `best_match` is the Met Office member; from the overnight look, at the event hour, October to March, it *is* the 10 km model (checked live, `two-day-low-cloud-plan.md` §10). The 2 km model reaches 54 hours, so a daytime run, or a summer sunrise, can still be on it. Admin region runs therefore keep today's number, and this is rechecked before April.
+- **The mean** is the rescue plan's: four whole percents averaged, rounded half up, then the cone's integer mean. `best_match` is the Met Office member; from the overnight look, at the event hour, October to March, it *is* the 10 km model (checked live, `two-day-low-cloud-plan.md` §10). The 2 km model reaches 54 hours and is at least about 3 hours old when used, so a daytime run can still be on it. A slot two or three days ahead therefore has a blend only if the event's hour is at least 51 hours after the time of the look; otherwise it keeps today's number. The scheduled overnight look is always about 52 hours or more ahead, and it follows sunrise, so the rule covers summer.
 - **The tables are not the rescue plan's.** Each day ahead has its own, frozen in `scripts/low-cloud-blend/data-twoday/choice.json` (sha256 `b398278a…d39e`, `table_blend`). Using the one-day table would be wrong.
 - **The far point (226 km) has its own table per day ahead,** made by step T0 on 2027-01-01 because only the cone had been extracted: on the same tuning days, from forecasts alone. Its target is the cone table's: the 2 km model's far point seen **one day ahead**. It needs the four models' far point at two and three days
   and the 2 km model's at one, read by the land-cell and gap rules of `two-day-low-cloud-plan.md` §10. It goes in a **new file**, `data-twoday/far-choice.json`, because January's scorer refuses to run if `choice.json` changes. It has had no skill test and January will not give it one.
@@ -82,7 +82,7 @@ points included. If January ends the rescue and keeps this, the extra fifth of a
 | N1 | The first build's hidden mode | the other session | as its plan |
 | D0 | The drift rerun's cut-off date in `drift.py`, with tests | PR | before the first switch-on |
 | N2 | The first build's `rescue` mode, with its retry, history and verification changes | the other session | as its plan |
-| T1 | `further-mode` with `off` and `record` | PR, after N2 merges (both change the same places) | CI, Codex |
+| T1 (**built**) | `further-mode` with `off` and `record` | PR, after N2 merges (both change the same places) | CI, Codex |
 | T2 | `two-days` and `two-and-three-days`, extending N2's retry, history and verification | PR, after T1 | CI, Codex |
 | T3 | Release; set `record` for at least 3 full days. Its own hidden days, because it follows N2 | owner | §6 |
 | T4 | The star check's sender (a script, never in the app), then the check itself | PR, then owner | §6; price agreed first |

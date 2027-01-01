@@ -131,7 +131,7 @@ public class ForecastRunDispositionEntity {
 
     /**
      * Whether the blend would have rescued the candidate (V258), or {@code null} when there was no
-     * blend. Never served.
+     * blend or the candidate was two or three days ahead. Never served.
      */
     @Column(name = "blend_rescue")
     private Boolean blendRescue;

@@ -412,7 +412,7 @@ class ForecastHistoryBuilderTest {
     /** A row the blend rescued: today's figure was 85, the row holds the blend's {@code solarLow}. */
     private static ForecastEvaluationEntity rescued(double hours, int stars, int solarLow) {
         ForecastEvaluationEntity row = row(hours, stars, null, solarLow);
-        row.setLowCloudBlend(new LowCloudBlendDetails(85, solarLow, 20, true));
+        row.setLowCloudBlend(new LowCloudBlendDetails(85, solarLow, 20, true, null, null, null, null, null));
         return row;
     }
 
@@ -460,7 +460,7 @@ class ForecastHistoryBuilderTest {
     @DisplayName("a row that only would have been rescued (record mode) compares as today's")
     void recordModeRowsCompareAsBefore() {
         ForecastEvaluationEntity before = row(30, 2, null, 85);
-        before.setLowCloudBlend(new LowCloudBlendDetails(85, 40, 20, true));
+        before.setLowCloudBlend(new LowCloudBlendDetails(85, 40, 20, true, null, null, null, null, null));
         ForecastEvaluationEntity after = row(5, 4, null, 40);
 
         assertThat(build(shows(after), before, after).reason())

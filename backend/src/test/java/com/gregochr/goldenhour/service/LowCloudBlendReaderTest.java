@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LowCloudBlendReaderTest {
 
     private static Optional<BlendedCloud> read(Map<String, OpenMeteoForecastResponse> cells) {
-        return LowCloudBlendReader.read(new CloudPointCache(cells), LowCloudBlendFixtures.query());
+        return LowCloudBlendReader.read(new CloudPointCache(cells), LowCloudBlendFixtures.query(), 0);
     }
 
     /** Blend values per hour 12:00 to 17:00. */
@@ -51,17 +51,17 @@ class LowCloudBlendReaderTest {
         BlendedCloud blend = read(cells).orElseThrow();
 
         // cone blends 80/60/40/31 -> cone table 81/61/40->38.../
-        assertThat(blend.cone()).isEqualTo(LowCloudBlend.viaConeTable(31));
-        assertThat(blend.far()).isEqualTo(LowCloudBlend.viaFarTable(20));
+        assertThat(blend.cone()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.cone(31));
+        assertThat(blend.far()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(20));
         assertThat(blend.trend().slots()).containsExactly(
-                new SolarCloudTrend.SolarCloudSlot(3, LowCloudBlend.viaConeTable(80), 40, 30),
-                new SolarCloudTrend.SolarCloudSlot(2, LowCloudBlend.viaConeTable(60), 40, 30),
-                new SolarCloudTrend.SolarCloudSlot(1, LowCloudBlend.viaConeTable(40), 40, 30),
-                new SolarCloudTrend.SolarCloudSlot(0, LowCloudBlend.viaConeTable(31), 40, 30));
+                new SolarCloudTrend.SolarCloudSlot(3, LowCloudBlend.Tables.ONE_DAY.cone(80), 40, 30),
+                new SolarCloudTrend.SolarCloudSlot(2, LowCloudBlend.Tables.ONE_DAY.cone(60), 40, 30),
+                new SolarCloudTrend.SolarCloudSlot(1, LowCloudBlend.Tables.ONE_DAY.cone(40), 40, 30),
+                new SolarCloudTrend.SolarCloudSlot(0, LowCloudBlend.Tables.ONE_DAY.cone(31), 40, 30));
         // "now" 13:10 is nearest the 13:00 slot, the event is the 16:00 slot.
         UpwindCloudSample upwind = blend.upwind();
-        assertThat(upwind.currentLowCloudPercent()).isEqualTo(LowCloudBlend.viaFarTable(20));
-        assertThat(upwind.eventLowCloudPercent()).isEqualTo(LowCloudBlend.viaFarTable(40));
+        assertThat(upwind.currentLowCloudPercent()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(20));
+        assertThat(upwind.eventLowCloudPercent()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(40));
         assertThat(upwind.windFromBearing()).isEqualTo(270);
         assertThat(upwind.distanceKm()).isEqualTo(86);
     }
@@ -141,7 +141,7 @@ class LowCloudBlendReaderTest {
         BlendedCloud read = read(cells).orElseThrow();
 
         assertThat(read.upwind()).isNull();
-        assertThat(read.cone()).isEqualTo(LowCloudBlend.viaConeTable(30));
+        assertThat(read.cone()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.cone(30));
     }
 
     @Test
@@ -155,7 +155,7 @@ class LowCloudBlendReaderTest {
         BlendedCloud read = read(cells).orElseThrow();
 
         assertThat(read.upwind()).isNull();
-        assertThat(read.far()).isEqualTo(LowCloudBlend.viaFarTable(30));
+        assertThat(read.far()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(30));
     }
 
     @Test
@@ -169,7 +169,7 @@ class LowCloudBlendReaderTest {
             put(cells, point, response(90, 40, 30, flat(30)));
         }
 
-        assertThat(LowCloudBlendReader.read(new CloudPointCache(cells), query)).isEmpty();
+        assertThat(LowCloudBlendReader.read(new CloudPointCache(cells), query, 0)).isEmpty();
     }
 
     @Test

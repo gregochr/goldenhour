@@ -9,7 +9,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * The low-cloud blend columns of a forecast evaluation (V258, low-cloud-blend-rescue-plan.md §4):
+ * The low-cloud blend columns of a forecast evaluation (V258 and V260,
+ * low-cloud-blend-rescue-plan.md §4, low-cloud-blend-all-days-plan.md §3):
  * never prompted and never served. Read back only to tell a rescued row from one on today's figures
  * ({@link LowCloudBlendRecord#usedBlend}). All columns are null when the blend was not recorded, in which case
  * Hibernate materialises the embeddable as {@code null}.
@@ -33,9 +34,29 @@ public class LowCloudBlendDetails {
     @Column(name = "blend_far_solar_low_cloud")
     private Integer blendFarSolarLowCloud;
 
-    /** Whether the slot would have been rescued. */
+    /** Whether the slot would have been rescued; null two and three days ahead. */
     @Column(name = "blend_rescue")
     private Boolean rescue;
+
+    /** The blended cone three hours before the event. */
+    @Column(name = "blend_trend_t3_low_cloud")
+    private Integer blendTrendThreeHoursBefore;
+
+    /** The blended cone two hours before the event. */
+    @Column(name = "blend_trend_t2_low_cloud")
+    private Integer blendTrendTwoHoursBefore;
+
+    /** The blended cone one hour before the event. */
+    @Column(name = "blend_trend_t1_low_cloud")
+    private Integer blendTrendOneHourBefore;
+
+    /** The blended upwind point now. */
+    @Column(name = "blend_upwind_now_low_cloud")
+    private Integer blendUpwindNow;
+
+    /** The blended upwind point at the event. */
+    @Column(name = "blend_upwind_event_low_cloud")
+    private Integer blendUpwindAtEvent;
 
     /**
      * Maps the in-memory record to its columns.
@@ -44,7 +65,13 @@ public class LowCloudBlendDetails {
      * @return the embeddable, or {@code null} for a {@code null} record
      */
     public static LowCloudBlendDetails from(LowCloudBlendRecord record) {
-        return record == null ? null : new LowCloudBlendDetails(record.metSolarLowCloud(),
-                record.blendSolarLowCloud(), record.blendFarSolarLowCloud(), record.rescue());
+        if (record == null) {
+            return null;
+        }
+        LowCloudBlendRecord.Approach approach = record.approach();
+        return new LowCloudBlendDetails(record.metSolarLowCloud(), record.blendSolarLowCloud(),
+                record.blendFarSolarLowCloud(), record.rescue(), approach.trendThreeHoursBefore(),
+                approach.trendTwoHoursBefore(), approach.trendOneHourBefore(), approach.upwindNow(),
+                approach.upwindAtEvent());
     }
 }

@@ -141,7 +141,8 @@ public record CandidateDisposition(
     /**
      * Whether the blend would have rescued this candidate.
      *
-     * @return the flag, or {@code null} when the blend was not recorded or there was none
+     * @return the flag, or {@code null} when the blend was not recorded, there was none, or the slot is two
+     *         or three days ahead
      */
     public Boolean blendRescue() {
         return blend == null ? null : blend.rescue();

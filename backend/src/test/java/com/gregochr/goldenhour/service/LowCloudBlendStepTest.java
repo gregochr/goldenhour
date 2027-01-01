@@ -69,8 +69,9 @@ class LowCloudBlendStepTest {
     void rescue() {
         LowCloudBlendRecord record = record(data(85, 85), 0, cache(BLEND_GIVING_60));
 
-        assertThat(record).isEqualTo(new LowCloudBlendRecord(85, 60,
-                LowCloudBlend.viaFarTable(BLEND_GIVING_60), true));
+        int far = LowCloudBlend.Tables.ONE_DAY.far(BLEND_GIVING_60);
+        assertThat(record).isEqualTo(new LowCloudBlendRecord(85, 60, far, true,
+                new LowCloudBlendRecord.Approach(60, 60, 60, null, null)));
     }
 
     @Test
@@ -80,8 +81,8 @@ class LowCloudBlendStepTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"-1, false", "0, true", "1, true", "2, false"})
-    @DisplayName("only today and tomorrow are rescued, never a past slot")
+    @CsvSource({"-1, false", "0, true", "1, true"})
+    @DisplayName("today and tomorrow are rescued, never a past slot")
     void horizon(int daysAhead, boolean rescued) {
         assertThat(record(data(85, 85), daysAhead, cache(BLEND_GIVING_60)).rescue()).isEqualTo(rescued);
     }

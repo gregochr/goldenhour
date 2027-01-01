@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
 import java.util.HexFormat;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,9 +51,9 @@ class LowCloudBlendTest {
         assertThat(choice.get("table_cone")).hasSize(101);
         assertThat(choice.get("table_far")).hasSize(101);
         for (int percent = 0; percent <= 100; percent++) {
-            assertThat(LowCloudBlend.viaConeTable(percent)).as("cone %d", percent)
+            assertThat(LowCloudBlend.Tables.ONE_DAY.cone(percent)).as("cone %d", percent)
                     .isEqualTo(choice.get("table_cone").get(percent).intValue());
-            assertThat(LowCloudBlend.viaFarTable(percent)).as("far %d", percent)
+            assertThat(LowCloudBlend.Tables.ONE_DAY.far(percent)).as("far %d", percent)
                     .isEqualTo(choice.get("table_far").get(percent).intValue());
         }
     }
@@ -71,8 +72,8 @@ class LowCloudBlendTest {
             JsonNode points = vector.get("points");
             int raw = LowCloudBlend.coneMean(blend(points.get(0)), blend(points.get(1)), blend(points.get(2)));
             assertThat(raw).as("%s", vector).isEqualTo(vector.get("coneBlend").intValue());
-            assertThat(LowCloudBlend.viaConeTable(raw)).isEqualTo(vector.get("cone").intValue());
-            assertThat(LowCloudBlend.viaFarTable(blend(vector.get("farMembers"))))
+            assertThat(LowCloudBlend.Tables.ONE_DAY.cone(raw)).isEqualTo(vector.get("cone").intValue());
+            assertThat(LowCloudBlend.Tables.ONE_DAY.far(blend(vector.get("farMembers"))))
                     .isEqualTo(vector.get("far").intValue());
         }
     }
@@ -116,5 +117,93 @@ class LowCloudBlendTest {
     @DisplayName("the mask: south of 50, east of 1.6, and the corner south of 51")
     void mask(double lat, double lon, boolean blendable) {
         assertThat(LowCloudBlend.hasBlend(lat, lon)).isEqualTo(blendable);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2, TWO_DAYS", "3, THREE_DAYS"})
+    @DisplayName("each further day's tables equal the frozen tables of the two data-twoday files")
+    void furtherTablesEqualJson(int daysAhead, LowCloudBlend.Tables tables)
+            throws IOException, NoSuchAlgorithmException {
+        JsonNode cone = frozen("choice.json", "b398278a11f86cecb50a909334c3f3a0c1674847aa89dae74f8486031865d39e");
+        JsonNode far = frozen("far-choice.json",
+                "49fcc9b4a149d311f58657cb9f700f974b3a6a50a608eb8571bf8f062f1a9398");
+        JsonNode coneTable = cone.get("leads").get(String.valueOf(daysAhead)).get("table_blend");
+        JsonNode farTable = far.get("leads").get(String.valueOf(daysAhead)).get("table_blend");
+
+        assertThat(LowCloudBlend.Tables.forDaysAhead(daysAhead)).isEqualTo(tables);
+        assertThat(coneTable).hasSize(101);
+        assertThat(farTable).hasSize(101);
+        for (int percent = 0; percent <= 100; percent++) {
+            assertThat(tables.cone(percent)).as("cone %d", percent).isEqualTo(coneTable.get(percent).intValue());
+            assertThat(tables.far(percent)).as("far %d", percent).isEqualTo(farTable.get(percent).intValue());
+        }
+    }
+
+    private static JsonNode frozen(String file, String sha256) throws IOException, NoSuchAlgorithmException {
+        byte[] bytes = Files.readAllBytes(Path.of("..", "scripts", "low-cloud-blend", "data-twoday", file));
+        assertThat(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)))
+                .isEqualTo(sha256);
+        return new ObjectMapper().readTree(bytes);
+    }
+
+    @Test
+    @DisplayName("today and tomorrow use the one-day tables, and beyond three days there are none")
+    void tablesByDay() {
+        assertThat(LowCloudBlend.Tables.forDaysAhead(-1)).isEqualTo(LowCloudBlend.Tables.ONE_DAY);
+        assertThat(LowCloudBlend.Tables.forDaysAhead(0)).isEqualTo(LowCloudBlend.Tables.ONE_DAY);
+        assertThat(LowCloudBlend.Tables.forDaysAhead(1)).isEqualTo(LowCloudBlend.Tables.ONE_DAY);
+        assertThat(LowCloudBlend.Tables.forDaysAhead(4)).isNull();
+    }
+
+    @Test
+    @DisplayName("the further-ahead vectors: cone and far at leads 1, 2 and 3, including a missing model")
+    void matchesFurtherVectors() throws IOException {
+        JsonNode vectors;
+        try (InputStream in = getClass().getResourceAsStream("/low-cloud-blend/further-vectors.json")) {
+            vectors = new ObjectMapper().readTree(in);
+        }
+        assertThat(vectors.get("cone").size()).isEqualTo(18);
+        assertThat(vectors.get("far").size()).isEqualTo(24);
+
+        for (JsonNode vector : vectors.get("cone")) {
+            Integer[] means = new Integer[3];
+            for (int i = 0; i < means.length; i++) {
+                means[i] = nullableBlend(vector.get("points").get(i));
+                assertThat(means[i]).as("%s", vector).isEqualTo(nullable(vector.get("point_means").get(i)));
+            }
+            Integer raw = means[0] == null || means[1] == null || means[2] == null
+                    ? null : LowCloudBlend.coneMean(means[0], means[1], means[2]);
+            assertThat(raw).as("%s", vector).isEqualTo(nullable(vector.get("raw")));
+            Integer mapped = raw == null ? null
+                    : LowCloudBlend.Tables.forDaysAhead(vector.get("lead").intValue()).cone(raw);
+            assertThat(mapped).as("%s", vector).isEqualTo(nullable(vector.get("mapped")));
+        }
+        for (JsonNode vector : vectors.get("far")) {
+            Integer raw = nullableBlend(vector.get("members"));
+            assertThat(raw).as("%s", vector).isEqualTo(nullable(vector.get("raw")));
+            Integer mapped = raw == null ? null
+                    : LowCloudBlend.Tables.forDaysAhead(vector.get("lead").intValue()).far(raw);
+            assertThat(mapped).as("%s", vector).isEqualTo(nullable(vector.get("mapped")));
+        }
+    }
+
+    private static Integer nullable(JsonNode value) {
+        return value.isNull() ? null : value.intValue();
+    }
+
+    private static Integer nullableBlend(JsonNode members) {
+        return LowCloudBlend.blendPoint(nullable(members.get(0)), nullable(members.get(1)),
+                nullable(members.get(2)), nullable(members.get(3)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 0, true", "1, -600, true", "2, 3059, false", "2, 3060, true", "2, 3061, true",
+        "3, 3059, false", "3, 3060, true"})
+    @DisplayName("two and three days ahead the event hour must be at least 51 hours away")
+    void modelRange(int daysAhead, long minutesAhead, boolean covered) {
+        LocalDateTime eventHour = LocalDateTime.of(2030, 1, 15, 16, 0);
+
+        assertThat(LowCloudBlend.modelCovers(daysAhead, eventHour.minusMinutes(minutesAhead), eventHour))
+                .isEqualTo(covered);
     }
 }

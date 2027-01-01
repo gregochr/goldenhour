@@ -18,6 +18,7 @@ import com.gregochr.goldenhour.service.RecentAirQualityCache;
 import com.gregochr.goldenhour.service.RecentCloudCache;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
+import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -34,6 +35,7 @@ import java.util.Set;
  * {@code rescue} mode only: it picks out the failed sky requests whose first attempt used the
  * low-cloud blend and makes the cycle's own four-model prefetch, once, for those slots alone. An
  * on-demand read has no blend, so without it such a slot would be read on today's number and stood down.
+ * A slot two or more days ahead is never treated as rescued: the blend swaps nothing there.
  */
 @Component
 public class RescueRetryPrefetch {
@@ -45,6 +47,7 @@ public class RescueRetryPrefetch {
     private final LocationRepository locationRepository;
     private final JobRunService jobRunService;
     private final BatchWeatherPrefetcher prefetcher;
+    private final Clock clock;
 
     /**
      * Constructs the retry prefetch.
@@ -69,6 +72,7 @@ public class RescueRetryPrefetch {
         this.evaluationRepository = evaluationRepository;
         this.locationRepository = locationRepository;
         this.jobRunService = jobRunService;
+        this.clock = clock;
         this.prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock,
                 recentForecastCache, recentCloudCache, recentAirQualityCache);
     }
@@ -139,9 +143,13 @@ public class RescueRetryPrefetch {
         return new Prepared(rescued, prefetch(slots, jobRunId));
     }
 
-    /** Whether the failed request's precursor row used the blend. Woodland requests carry no row. */
+    /**
+     * Whether the failed request's precursor row used the blend. Woodland requests carry no row, and a
+     * slot still two or more days ahead cannot have been rescued when it was submitted.
+     */
     private boolean usedBlend(RetrySelection.RetryFailure failure) {
-        if (failure.precursorRowId() == null) {
+        if (failure.precursorRowId() == null
+                || LowCloudBlendProperties.isFurtherAhead(ForecastHorizon.daysAhead(failure.date(), clock))) {
             return false;
         }
         try {

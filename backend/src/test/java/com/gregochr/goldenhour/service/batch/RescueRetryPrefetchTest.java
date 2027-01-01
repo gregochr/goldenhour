@@ -88,7 +88,7 @@ class RescueRetryPrefetchTest {
     private static ForecastEvaluationEntity row(int used, boolean rescue) {
         return ForecastEvaluationEntity.builder()
                 .directionalCloud(DirectionalCloudDetails.builder().solarLow(used).build())
-                .lowCloudBlend(new LowCloudBlendDetails(85, 40, 30, rescue))
+                .lowCloudBlend(new LowCloudBlendDetails(85, 40, 30, rescue, null, null, null, null, null))
                 .build();
     }
 
@@ -213,5 +213,29 @@ class RescueRetryPrefetchTest {
 
         assertThat(prepared.inputs()).isNotNull();
         assertThat(prepared.inputs().weather()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3})
+    @DisplayName("a slot two or more days ahead is never rescued, whatever its row says or if it cannot be read")
+    void furtherAheadNeverRescued(int daysAhead) {
+        RetrySelection.RetryFailure further = new RetrySelection.RetryFailure("a", 1L,
+                DATE.plusDays(daysAhead), TargetType.SUNSET, 10L);
+
+        RescueRetryPrefetch.Prepared prepared = prefetch("rescue").prepare(List.of(further), 7L);
+
+        assertThat(prepared.rescued()).isEmpty();
+        assertThat(prepared.inputs()).isNull();
+        verifyNoInteractions(evaluationRepository, openMeteoService);
+    }
+
+    @Test
+    @DisplayName("a slot for tomorrow is still looked up and rescued")
+    void tomorrowStillRescued() {
+        RetrySelection.RetryFailure tomorrow = new RetrySelection.RetryFailure("a", 1L,
+                DATE.plusDays(1), TargetType.SUNSET, 10L);
+        when(evaluationRepository.findById(10L)).thenReturn(Optional.of(row(40, true)));
+
+        assertThat(prefetch("rescue").prepare(List.of(tomorrow), 7L).rescued()).containsExactly("a");
     }
 }
