@@ -297,7 +297,7 @@ export function howWasWords(type) {
  * @param {boolean} args.opened
  * @param {?string} args.headline the page's headline, once read
  * @param {?number} args.openFrom when it opens by itself, epoch ms; null when that time has gone or it has opened
- * @param {?string} args.latest the served latest forecast time, already in words
+ * @param {?string} args.latest the served latest forecast time, already in words; its "today" is left off after "Today's"
  * @returns {{line1: string, line2: string}}
  */
 export function stripLines({
@@ -306,7 +306,9 @@ export function stripLines({
   const after = opened && headline;
   const also = next ? ` · and ${planWhen(next, today)}` : '';
   if (after) {
-    const forecast = latest ? ` · latest forecast ${latest}` : '';
+    // The same line opens "Today's …", so it does not say the day again.
+    const stamp = plan.date === today ? latest?.replace(/ today$/, '') : latest;
+    const forecast = stamp ? ` · latest forecast ${stamp}` : '';
     return { line1: headline, line2: `${planTitle(plan, today)}${forecast}${also}` };
   }
   const look = plan.locationIds.length === 1 ? 'See the latest forecast' : 'See how your places compare';

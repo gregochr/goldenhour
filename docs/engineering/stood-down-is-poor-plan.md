@@ -60,13 +60,13 @@ The aim is one scale and a simpler screen: **Worth it**, **Maybe**, **Poor**, an
 **History (`movedWords`).** A stand-down is no longer a gap; only `NOT_RATED` is. When the **last** point is a stand-down, one
 sentence covers every case, whatever came before:
 
-> Poor since 02:00: ruled out by the weather. Previously Worth it.
+> Poor since 02:00 today: ruled out by the weather. Previously Worth it.
 
 - "Since" is the start of the unbroken run of Poor, rated or ruled out. "Previously" is left out when there is no earlier word.
 - When the last point is a **rating**, an earlier stand-down reads as Poor in the ordinary sentences ("Maybe, improved slightly
   since last night"). Where they need a size of move it counts as 2, the nearest Poor. This number is never shown.
 - The first view's short line stays absent when the last point is a stand-down: the Part A sentence is already there.
-- A past window speaks stars (R13): "Ruled out by the weather at 02:00. 4★ before that."
+- A past window speaks stars (R13): "Ruled out by the weather at 02:00 today. 4★ before that."
 - The graph keeps the dash in its lane below 1★. A dot on a star row would show a rating nobody gave.
 
 **Trip plans.**

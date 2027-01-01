@@ -118,14 +118,14 @@ as the time to expect. On a phone the Undo toast sits above the open place card.
 | When | Line 1 | Line 2 |
 |---|---|---|
 | Before it opens | Tomorrow's sunrise plan · 3 places | Opens by itself from about 05:10 |
-| After | the page's headline, once read; until then the first row's. With no place fresh, "No new forecast since 21:10", never "still" | Today's sunrise plan · latest forecast 04:30 |
+| After | the page's headline, once read; until then the first row's. With no place fresh, "No new forecast since 21:10 yesterday", never "still" | Today's sunrise plan · latest forecast 04:30 |
 | Two plans | the nearest's | "… · and today's sunset" |
 
 A later day reads "Tue 29 sunrise plan". Only today and tomorrow take the possessive.
 
 **The page** (P2, `components/plan/TripPlanPage.jsx`): a full-screen layer on a phone, a centred 560px column on wider
 screens, on the shared dialog shell with `back="close"`, taken down by `closeShellLayers`. Top to bottom: event name and ✕;
-"Latest forecast 04:30"; warnings through `WarningStrip`, naming the place; the headline; one line per place that changed,
+"Latest forecast 04:30 today" (amended 2027-01-01, owner: a time always names its day; the strip's line drops "today" after "Today's"); warnings through `WarningStrip`, naming the place; the headline; one line per place that changed,
 then those that did not; a card per place (name, the map's rating pill, the forecast's history, "Leave by 06:10" or
 "Sunrise 08:21", Remove); **one** amber directions button for the best place; plain "Directions to …" for the others; "See
 on the map", through `openMap` at that window, showing every place of the plan: its own floor, subject chips, dark sky
@@ -148,8 +148,8 @@ points do not fit at the reader's text size, the dots and the gaps between them 
 | Best unchanged | Example Castle still looks best, 4★. | best |
 | Best is different | Example Castle now looks best, 4★. | best |
 | Nothing changed, every place fresh | No change in ratings overnight. Example Castle still looks best, 4★. (sunset: No change in ratings since this morning.) | best |
-| No place fresh | No new forecast since 21:10. Example Castle looked best then, 4★. | best |
-| Some places fresh | the row that fits, never "overnight"; each other place's line says "no new forecast since 21:10" | best |
+| No place fresh | No new forecast since 21:10 yesterday. Example Castle looked best then, 4★. | best |
+| Some places fresh | the row that fits, never "overnight"; each other place's line says "no new forecast since 21:10 yesterday" | best |
 | Best had nothing to compare | Example Castle looks best, 4★. | best |
 | One place | Example Castle: 3★, previously 4★. / Example Castle: still 4★. No change in rating overnight. | it, if 3★ or more |
 | Tie | Example Castle and Example Bay both look best, at 4★. / Three places look best, at 4★. | none |
@@ -161,7 +161,7 @@ Change lines, each opening with the place and how it stands now: "Example Farm s
 expected on the horizon." · "Example Farm shore: 4★, previously 3★." · "Example Farm shore: stood down. The weather looked
 poor. Previously 4★." · "Example Farm shore: not rated. The weather was too changeable." (the reason only with
 `tooChangeable`) · "Example Castle: still 4★." (fresh, and the same as `before`) · "Example Bay: now rated 4★." (no star
-before) · "Example Bay: 4★. No new forecast since 21:10." · "Example Moor is no longer available." (with Remove). The words live in one pure file and reuse
+before) · "Example Bay: 4★. No new forecast since 21:10 yesterday." · "Example Moor is no longer available." (with Remove). The words live in one pure file and reuse
 `movedWords.js` for days and times.
 
 ⚠️ **P2 left out the two lines that say the page opens by itself, which was not yet true.** P3 must change the strip's

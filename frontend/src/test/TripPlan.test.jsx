@@ -198,7 +198,7 @@ describe('the page', () => {
     mount();
     const page = await openPage();
     expect(within(page).getByTestId('trip-plan-headline')).toHaveTextContent('Sample Tor looks best so far, Worth it.');
-    expect(within(page).getByTestId('trip-plan-latest')).toHaveTextContent('Latest forecast 12:00');
+    expect(within(page).getByTestId('trip-plan-latest')).toHaveTextContent('Latest forecast 12:00 today');
     const cards = within(page).getAllByTestId('trip-plan-card');
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveTextContent('Sample TorWorth it');
