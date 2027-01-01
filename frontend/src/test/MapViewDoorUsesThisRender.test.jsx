@@ -229,7 +229,7 @@ describe('drive times landing after a door has framed or kept its places', () =>
 
   it('holds nothing for the reader\'s own "Show on map" on places already in view', async () => {
     const view = await renderMap({ heat: heatProp(), planHandoff: null });
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     await act(async () => { fireEvent.click(screen.getByTestId('map-warning-where-toggle')); });
     mapViewState.fits.length = 0;
 

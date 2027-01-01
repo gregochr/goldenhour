@@ -22,6 +22,8 @@ const kit = vi.hoisted(() => {
     role: 'PRO_USER', isMobile: false, realSheets: false, labelProps: null, fits: [], inView: true,
     // Every Leaflet geometry layer created by hand (`L.polygon` ...) or added to the map, so a test can prove none was.
     geometryCalls: [], addedLayers: [],
+    // Leaflet's attribution control, as far as the Met Office credit uses it.
+    attribution: { options: { prefix: 'Leaflet' }, prefix: 'Leaflet', setPrefix(p) { this.prefix = p; } },
     // `{ map, useMapEvents }` standing in for both hooks, or null for the still camera below.
     liveMap: null,
   };
@@ -66,6 +68,7 @@ const kit = vi.hoisted(() => {
         SVGOverlay: geometry,
         useMapEvents: (events) => (state.liveMap ? state.liveMap.useMapEvents(events) : null),
         useMap: () => state.liveMap?.map ?? ({
+          attributionControl: state.attribution,
           eachLayer: noop,
           addLayer: (layer) => { state.addedLayers.push(layer); },
           getContainer: () => ({ clientHeight: 500 }),

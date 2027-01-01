@@ -413,7 +413,7 @@ describe('normaliseWarnings — the Met Office warnings an answer mentions', () 
       items: [{
         warningId: 'W1', warningVersion: '2.0', level: 'AMBER', weatherTypes: ['SNOW'],
         validFrom: '2026-10-05T06:00:00Z', validTo: '2026-10-06T18:00:00Z', headline: 'Snow, heavy at times',
-        updated: true,
+        updated: true, attribution: null, issuedAt: null,
       }],
     });
   });
@@ -425,7 +425,8 @@ describe('normaliseWarnings — the Met Office warnings an answer mentions', () 
 
     expect(warnings.stale).toBe(true);
     expect(warnings.checkedAt).toBeNull();
-    expect(warnings.attribution).toBe('Met Office Weather Warnings © Crown Copyright 2026');
+    expect(warnings.attribution)
+      .toBe(`Met Office Weather Warnings © Crown Copyright ${new Date().getUTCFullYear()}`);
     expect(warnings.url).toBe('https://www.metoffice.gov.uk/public/weather/warnings/');
     expect(warnings.items[0]).toMatchObject({
       warningVersion: null, weatherTypes: [], validFrom: null, validTo: null, headline: null, updated: false,

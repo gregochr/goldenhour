@@ -4,7 +4,7 @@ import { useOlderDayFailureLine } from '../../context/OlderDayFailureContext.jsx
 import WindowControl from './WindowControl.jsx';
 import MapBestBetWhy from './MapBestBetWhy.jsx';
 import MapPulldownBlock, { pulldownHasContent } from './MapPulldownBlock.jsx';
-import MapWarningChips from './MapWarningChips.jsx';
+import MapWarningChips, { MapWarningStale } from './MapWarningChips.jsx';
 import MapWarningLens from './MapWarningLens.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
 import { MapTopicSkyLines } from './MapTopicChips.jsx';
@@ -132,11 +132,37 @@ function closeAfterOriginPress(onOpenChange) {
   onOpenChange(false);
 }
 
+/** The phone's warning chips in their own row, with the stale line under them. */
+function WarningRow({ eventKey, warningProps }) {
+  return (
+    <>
+      <MapWarningChips key={eventKey} {...warningProps} />
+      <MapWarningStale {...warningProps} />
+    </>
+  );
+}
+
+WarningRow.propTypes = { eventKey: PropTypes.string, warningProps: PropTypes.shape({}).isRequired };
+
+/** The desktop and tablet toolbar, handed the warning chips as its own items, with the stale line under it. */
+function ToolbarRow({ toolbar, eventKey, warningProps }) {
+  return (
+    <>
+      {toolbar(<MapWarningChips key={eventKey} {...warningProps} />)}
+      <MapWarningStale {...warningProps} />
+    </>
+  );
+}
+
+ToolbarRow.propTypes = {
+  toolbar: PropTypes.func.isRequired, eventKey: PropTypes.string, warningProps: PropTypes.shape({}).isRequired,
+};
+
 /**
  * MapView's top-left chrome group (code-quality-plan.md §4.1, Phase 2f-5): the toolbar (Fell F5f, desktop and tablet
- * only, the first row; the hot-topic chips are its last items, Fell F5j), the whole-sky topics' lines under it, the
- * window control (with its pull-down: light and big seas, Fell F5e), the Best bet line, the warning chips, the warning
- * lens strip and the Find rows. It holds no state: every
+ * only, the first row; the warning chips sit in it after Filters, and the hot-topic chips are its last items, Fell F5j),
+ * the whole-sky topics' lines under it, the window control (with its pull-down: light and big seas, Fell F5e), the Best
+ * bet line, on a phone the warning chips' own row, the warning lens strip and the Find rows. It holds no state: every
  * callback that writes MapView's state is defined there and passed in. `chromeTlRef` is `useChromeTlHeight`'s
  * callback ref, measuring this div.
  */
@@ -157,8 +183,9 @@ export default function MapTopLeftChrome({
   } : null;
   return (
     <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl" data-map-obstacle="rows">
-      {/* The desktop/tablet toolbar (Fell F5f, D7) is the group's first row; the phone passes none. */}
-      {toolbar}
+      {/* The desktop/tablet toolbar (Fell F5f, D7) is the group's first row; the phone passes none. The warning chips are
+          its own flex items there (weather-warnings-plan.md section 18). */}
+      {toolbar && <ToolbarRow toolbar={toolbar} eventKey={eventKey} warningProps={warningProps} />}
       {/* The Sun / Night switch and the Night notes (night-nav-plan.md B0). */}
       {nightChrome}
       {/* The whole-sky topics that are on (Aurora ...): one line each, under the toolbar row, never a centred float. */}
@@ -172,12 +199,13 @@ export default function MapTopLeftChrome({
       {/* "Best bet · why" (glance-to-map-plan.md G1): a row of its own, outside the control's flex row. The window
           card's served pick, nothing when it has none. Only the pill lives in the group; its reason is the panel below. */}
       <MapBestBetWhy pick={bestBet.pick} open={bestBet.open} onToggle={bestBet.onToggle} />
-      {/* The Met Office warning chips (weather-warnings-plan.md W4): a row of their own under the window control. Chips only: no outline, polygon or shading on the map (style guide
-          v1.4). The group's height observer re-places the labels when this row appears or changes. */}
-      <MapWarningChips key={eventKey} {...warningProps} />
-      {/* The warning lens's strip (weather-warnings-plan.md section 16.6, WW3): one 36px row after the warning rows,
-          which may stand with the Find-area row below it. It carries the attribution itself when the warning rows'
-          box is not on screen (the warning does not apply to this window). */}
+      {/* The phone has no toolbar: the warning chips are a wrapping row of their own here. Chips only: no outline,
+          polygon or shading on the map (style guide v1.4). The group's height observer re-places the labels when this
+          row appears or changes. */}
+      {!toolbar && <WarningRow eventKey={eventKey} warningProps={warningProps} />}
+      {/* The warning lens's strip (weather-warnings-plan.md section 16.6, WW3): one 36px row after the warning chips,
+          which may stand with the Find-area row below it. Its credit is the credit bar's; it says the feed is stale
+          only where no chips row does. */}
       {lens && <MapWarningLens ref={stripRef} {...lensProps} />}
       {find.area && <FindAreaRow area={find.area} onClear={find.onClearArea} />}
       {find.note && <FindNoteRow note={find.note} onDismiss={find.onDismissNote} />}
@@ -189,7 +217,7 @@ export default function MapTopLeftChrome({
 
 MapTopLeftChrome.propTypes = {
   chromeTlRef: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
-  toolbar: PropTypes.node,
+  toolbar: PropTypes.func,
   nightChrome: PropTypes.node,
   topicSky: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string })),
   windowSlot: PropTypes.any,

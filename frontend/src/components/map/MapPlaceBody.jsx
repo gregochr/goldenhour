@@ -7,6 +7,8 @@ import PlaceAccessNote from './place/PlaceAccessNote.jsx';
 import PlaceParking from './place/PlaceParking.jsx';
 import PlaceHighlights from './place/PlaceHighlights.jsx';
 import WarningStrip, { WarningCredit } from '../WarningStrip.jsx';
+import { useWarnings } from '../../context/WarningsContext.jsx';
+import { creditFor } from '../../utils/warningCredit.js';
 import PlaceWindowRow from './place/PlaceWindowRow.jsx';
 import PlaceVerdict from './place/PlaceVerdict.jsx';
 import PlaceTopics from './place/PlaceTopics.jsx';
@@ -26,9 +28,25 @@ const ALERT_LEVEL_WORDS = {
 };
 
 /** The window's weather warnings, their own line: a warning never changes a rating. Solar windows not past only. */
+/** The place panel's credit line, drawn apart from its chips: the latest-issued warning's own line. */
+function PlaceCredit({ warnings }) {
+  const served = useWarnings();
+  return <WarningCredit warnings={warnings} attribution={creditFor(warnings, served.attribution)} />;
+}
+
+PlaceCredit.propTypes = { warnings: PropTypes.arrayOf(PropTypes.object).isRequired };
+
 function Warnings({ event, state, credit }) {
+  const served = useWarnings();
   if (event?.kind !== 'solar' || event.past) return null;
-  return <WarningStrip warnings={state.windowWarnings} testId="map-callout-warnings" credit={credit} />;
+  return (
+    <WarningStrip
+      warnings={state.windowWarnings}
+      testId="map-callout-warnings"
+      credit={credit}
+      attribution={creditFor(state.windowWarnings, served.attribution)}
+    />
+  );
 }
 
 Warnings.propTypes = {
@@ -178,7 +196,7 @@ function Lead(props) {
     </>
   );
   const mustShow = view.reasonLeads ? null : warnings;
-  const credit = creditLast && event?.kind === 'solar' && !event.past && <WarningCredit warnings={state.windowWarnings} />;
+  const credit = creditLast && event?.kind === 'solar' && !event.past && <PlaceCredit warnings={state.windowWarnings} />;
   if (compact) {
     return (
       <>

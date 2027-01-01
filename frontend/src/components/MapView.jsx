@@ -27,6 +27,7 @@ import { MapSurfaceThemeContext } from '../hooks/useMapSurfaceTheme.js';
 import MapTopLeftChrome from './map/MapTopLeftChrome.jsx';
 import MapPhonePeek from './map/MapPhonePeek.jsx';
 import { useMapWarnings } from './map/MapWarningChips.jsx';
+import { useMapCredit } from '../hooks/useMapCredit.js';
 import {
   regionWarningLines,
 } from '../utils/warningLens.js';
@@ -517,8 +518,12 @@ function MapView(props) {
     warnFilter, mapServed, mapWarnings, mapWarningsApply, locations, visibleLocations, getRatingForLocation,
     isRuledOutLocation, activeStates,
   });
+  // The Met Office credit in the map's credit bar while anything above shows (section 18.3), and its height.
+  const { credit, creditHeight, setCreditHeight } = useMapCredit({
+    served: mapServed, warnings: mapWarnings, applies: mapWarningsApply, lensWarning,
+  });
   // The region labels' warning lines (WG1): only while a warning applies to the window on screen, so they come and go
-  // with the warning row.
+  // with the warning chips.
   const warnRegionLines = useMemo(
     () => (mapWarningsApply && mapWarnings.length > 0 ? regionWarningLines(mapWarnings) : null),
     [mapWarningsApply, mapWarnings],
@@ -532,7 +537,7 @@ function MapView(props) {
   const [yieldSeenRowId, setYieldSeenRowId] = useState(activeMapEventId);
   if (activeMapEventId !== yieldSeenRowId) {
     setYieldSeenRowId(activeMapEventId);
-    // A warning opened in place belongs to the window it was opened on (map-warning-row-plan.md M2): another event or
+    // A warning's popover belongs to the window it was opened on (weather-warnings-plan.md section 18.2): another event or
     // date closes it even when the same warning still applies there.
     setOpenWarningId(null);
     // A step to a window the lens's warning does not apply to ends the lens; one it applies to keeps it. Not while
@@ -979,9 +984,11 @@ function MapView(props) {
     phase: askPhase,
   });
   /** What the sheet RESTS at — `--psh`, the place sheet's floor and the chrome's. See `peekRestingHeight`. */
-  const peekResting = isMobile ? peekRestingHeight() : null;
+  const footCredit = isMobile ? creditHeight : 0;
+  // The sheets stand on the credit bar while a warning shows (section 18.7).
+  const peekResting = isMobile ? peekRestingHeight() + footCredit : null;
   /** What the sheet is heading for — the camera's inset, and the label placer's obstacle. */
-  const peekTarget = peekTargetHeight(askMode, sheetSection != null);
+  const peekTarget = peekTargetHeight(askMode, sheetSection != null) + footCredit;
 
   // What the phone's sheets cover, for Ask's camera (`utils/mapAsk.js`).
   const askInset = askInsetFor({ isMobile, askActive, peekTarget });
@@ -1081,6 +1088,7 @@ function MapView(props) {
     paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove,
     mapScreen, setZoom, homeCoords, origin, resetToMyArea, onOpenSettings, handleTideBounds,
     sheetSection, askMode, askPhase, setOpenMapMenu, askMoveClockRef, setSelectedLocationName, resizeNonce,
+    openWarningId, creditHeight, credit, onCreditHeight: setCreditHeight, warningShown, closeWarning,
     selectedLoc, activeMapEvent, hideDayCard, sunriseAzimuth, sunsetAzimuth, eventType,
     card: buildPlaceCardProps({
       nightFacts, night, storedAuroraResults, ratings, reach, camera, selectionActions, seasChips, marks, isAuroraMode,
@@ -1095,7 +1103,7 @@ function MapView(props) {
     bestBetShown, toggleBestBet, openMapMenu, setOpenMapMenu, headerLight, topicGrid, bigSeas, activeMapEvent,
     mapEvents, selectEvFromPulldown, pulldownHwTicks, selectHwFromPulldown, activeMapEventId, locations, slotIndex,
     scoreIndex, openWarningId, selectedLoc, toggleWarning, pickOutWarning, warnFilter, warnHiddenById,
-    toggleWarnLens, lensWarning, warnStripRef, warnApplies, warnHidden, mapWarningsApply, mapWarnings, mapServed,
+    closeWarning, toggleWarnLens, lensWarning, warnStripRef, warnApplies, warnHidden, mapWarningsApply, mapWarnings, mapServed,
     clearWarnLens, findAreaShown, setFocusLensNames, setFindAreaLens, findNoteShown, mapPaneRef, setFindNote,
   });
   // Built only where the toolbar is drawn: the phone has none.
@@ -1161,7 +1169,12 @@ function MapView(props) {
       // see exactly the stylesheet's own value (none), as before.
       // Desktop and tablet publish the map room the docked place panel leaves (`--wf-room-w`), which bounds the toolbar's
       // dropdowns so none runs under the panel (map.css).
-      style={isMobile ? { '--psh': `${peekResting}px` } : toolbarRoomStyle(paneWidth, placePanelOpen, book)}
+      // The credit bar's height, while a warning shows it (map.css stands the sheets and the chrome on it).
+      data-credit={credit ? 'true' : undefined}
+      style={{
+        ...(isMobile ? { '--psh': `${peekResting}px` } : toolbarRoomStyle(paneWidth, placePanelOpen, book)),
+        ...(creditHeight > 0 && { '--wf-credit-h': `${creditHeight}px` }),
+      }}
       onKeyDown={handleMapPaneKeyDown}
       // A programmatic-only focus target (never a tab stop): where focus goes when the callout's ✕ unmounts.
       tabIndex={-1}
@@ -1260,7 +1273,7 @@ function MapView(props) {
 
         <MapTopLeftChrome
           {...topLeftProps}
-          toolbar={isMobile ? null : <MapToolbar {...toolbarProps} />}
+          toolbar={isMobile ? null : (chips) => <MapToolbar {...toolbarProps} warnings={chips} />}
           nightChrome={<NightChrome nightNav={nightNav} todayStr={mapTodayStr} hotTopics={hotTopics} listCard={listCard} pillRef={winPillRef} auroraScores={night.auroraScores} liveAuroraOnScreen={liveAuroraOnScreen} />}
         />
 
@@ -1320,7 +1333,7 @@ function MapView(props) {
         {isMobile && <MapPhonePeek {...phonePeekProps} />}
 
         {/* The phone's topic column (Fell F5j T3): a FRAME-LEVEL sibling of the chrome groups, never inside
-            `wf-map-chrome-tl` (on the phone that group is full width, and its warning rows reach the right edge). */}
+            `wf-map-chrome-tl` (on the phone that group is full width, and its warning chips reach the right edge). */}
         {isMobile && <MapTopicChips {...topicChipProps} layout="column" />}
 
         {/* Bottom-left chrome: `components/map/MapBottomLeftChrome.jsx`. Mounted unconditionally: it owns the

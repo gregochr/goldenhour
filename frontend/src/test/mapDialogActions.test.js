@@ -49,3 +49,60 @@ describe('buildDialogActions: closing the drilldown', () => {
     pill.remove();
   });
 });
+
+describe('buildDialogActions: closing a warning\'s popover', () => {
+  const chipNamed = (id) => {
+    const chip = document.body.appendChild(document.createElement('button'));
+    chip.dataset.warningChip = id;
+    return chip;
+  };
+  const close = (opener) => {
+    const given = args({ warningOpenerRef: { current: opener } });
+    buildDialogActions(given).closeWarning();
+    expect(given.setOpenWarningId).toHaveBeenCalledWith(null);
+  };
+  const focusIn = (html) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    host.innerHTML = html;
+    host.querySelector('[tabindex]').focus();
+    return host;
+  };
+
+  it.each([
+    ['the pane', '<div class="wf-map-tab" tabindex="-1"></div>'],
+    ['the map', '<div class="leaflet-container" tabindex="0"></div>'],
+    ['the popover', '<div class="wf-warning-region"><a tabindex="0">x</a></div>'],
+  ])('returns focus to the chip from %s', (_from, html) => {
+    const chip = chipNamed('a');
+    const host = focusIn(html);
+    close(chip);
+    expect(document.activeElement).toBe(chip);
+    host.remove();
+    chip.remove();
+  });
+
+  it('returns focus to the chip from nowhere, but never from another control the tap focused', () => {
+    const chip = chipNamed('a');
+    document.activeElement.blur();
+    close(chip);
+    expect(document.activeElement).toBe(chip);
+    const other = document.body.appendChild(document.createElement('button'));
+    other.focus();
+    close(chip);
+    expect(document.activeElement).toBe(other);
+    other.remove();
+    chip.remove();
+  });
+
+  it('finds a remounted chip by its warning id, and does nothing when it has gone', () => {
+    const old = chipNamed('a');
+    old.remove();
+    const remounted = chipNamed('a');
+    close(old);
+    expect(document.activeElement).toBe(remounted);
+    remounted.remove();
+    close(old);
+    expect(document.activeElement).toBe(document.body);
+    close(null);
+  });
+});

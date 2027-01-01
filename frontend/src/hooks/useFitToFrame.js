@@ -49,7 +49,7 @@ function paneOf(anchor) {
 }
 
 /**
- * Caps a Map tab panel to the room its map frame has for it (owner report, 2026-10-08: the Filters
+ * Caps a Map tab panel to the room its map frame has for it (less the credit bar's, `--wf-credit-h`, for a 'down' panel) (owner report, 2026-10-08: the Filters
  * popover ran past the bottom of a short frame, the frame clipped it, and its last rows could not
  * be reached). Measures, in a layout effect while the panel is open, the distance from the panel's
  * anchored edge to the frame edge it grows toward, less {@link FRAME_GAP_PX}, and writes it as
@@ -103,9 +103,11 @@ export function useFitToFrame(
       const panelRect = panel.getBoundingClientRect();
       const tl = Number.parseFloat(frame.style?.getPropertyValue?.('--wf-chrome-tl-h')) || TL_FALLBACK_PX;
       const ceiling = Math.max(frameRect.top, 0) + (clearTopChrome ? tl + TL_CLEARANCE_PX : 0);
+      // The Met Office credit bar stands at the map's foot while a warning shows (`--wf-credit-h`, on the pane).
+      const credit = Number.parseFloat(pane.style?.getPropertyValue?.('--wf-credit-h')) || 0;
       const room = direction === 'up'
         ? panelRect.bottom - ceiling - FRAME_GAP_PX
-        : Math.min(frameRect.bottom, window.innerHeight) - panelRect.top - FRAME_GAP_PX;
+        : Math.min(frameRect.bottom, window.innerHeight) - panelRect.top - FRAME_GAP_PX - credit;
       panel.style.setProperty(FIT_ROOM_PROPERTY, `${Math.max(Math.floor(room), 0)}px`);
     };
     fit();

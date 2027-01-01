@@ -56,7 +56,8 @@ export const ON_EVERY_WIDTH = {
       card.storedAuroraResults card.topicIndex card.topicMarks card.travelRanges card.viewTakenRef
       card.viewlineUpsell.mapPaneRef card.viewlineUpsell.onDismiss card.viewlineUpsell.show card.walkMinutesFor
       chrome.handleTideBounds chrome.homeCoords chrome.onOpenSettings chrome.origin chrome.resetToMyArea
-      chrome.setZoom dismiss.askMode dismiss.askMoveClockRef dismiss.askPhase dismiss.closeTideUpsell
+      chrome.setZoom dismiss.askMode dismiss.askMoveClockRef dismiss.askPhase dismiss.closeTideUpsell dismiss.closeWarning dismiss.warningShown
+      chrome.credit chrome.onCreditHeight labels.creditHeight labels.openWarningId
       dismiss.resizeNonce dismiss.setOpenMapMenu dismiss.setSelectedLocationName dismiss.sheetSection
       dismiss.tideUpsellMoveClocks dismiss.tideUpsellOpen heatBounds.bounds heatBounds.doorNonce
       heatBounds.fallbackBounds heatBounds.jumpStanding heatBounds.keepViewMark heatBounds.nonce
@@ -74,7 +75,7 @@ export const ON_EVERY_WIDTH = {
     renewed: words(`
       camera.askPickSpots camera.stampAskMove card.backToAsk card.closeCallout
       card.pendingNightRowIds card.selectEvRow
-      card.viewlineUpsell.onDismiss chrome.resetToMyArea dismiss.closeTideUpsell heatBounds.fallbackBounds
+      card.viewlineUpsell.onDismiss chrome.resetToMyArea dismiss.closeTideUpsell dismiss.closeWarning heatBounds.fallbackBounds
       heatBounds.padding labels.onSelect
     `),
     unset: words(`
@@ -86,7 +87,7 @@ export const ON_EVERY_WIDTH = {
       card.slotIndex card.stackNode chrome.onOpenSettings chrome.origin dismiss.resizeNonce
       dismiss.sheetSection heatBounds.doorNonce heatLayer.astroConfidence heatLayer.auroraConfidence
       heatLayer.outsideGround labels.onSelectAskPick labels.openMapMenu labels.plannedNames labels.regionPicks labels.selectedName
-      labels.warnCovered selection.loc selection.sunriseAzimuth selection.sunsetAzimuth viewline.viewline
+      labels.warnCovered labels.openWarningId selection.loc selection.sunriseAzimuth selection.sunsetAzimuth viewline.viewline
     `),
   },
   status: {
@@ -190,7 +191,7 @@ export const ON_DESKTOP_ONLY = {
       pulldown.bigSeas.bigSeas pulldown.bigSeas.evRow pulldown.bigSeas.events pulldown.bigSeas.hwTicks
       pulldown.bigSeas.onSelectEv pulldown.bigSeas.onSelectHw pulldown.light pulldown.onOpenChange
       pulldown.open pulldown.origin pulldown.phone pulldown.tideDetail toolbar topicSky warnings.event
-      warnings.eventKey warnings.hiddenById warnings.lensWarningId warnings.locations warnings.onPickPlaces
+      warnings.eventKey warnings.hiddenById warnings.lensWarningId warnings.locations warnings.onClose warnings.onPickPlaces
       warnings.onToggle warnings.onToggleLens warnings.openId warnings.openPlaceId warnings.scoreIndex
       warnings.slotIndex windowControl.activeIndex
       windowControl.betterNext windowControl.events windowControl.nightNav.activeIndex windowControl.nightNav.activeRow windowControl.nightNav.allRows windowControl.nightNav.layer windowControl.nightNav.mode windowControl.nightNav.modeRows windowControl.nightNav.nightEmpty windowControl.nightNav.nightOffered windowControl.nightNav.nights windowControl.nightNav.retry windowControl.nightNav.setLayer windowControl.nightNav.setMode windowControl.nightNav.showDarkSky windowControl.nightNav.status
@@ -201,7 +202,7 @@ export const ON_DESKTOP_ONLY = {
     `),
     renewed: words(`
       bestBet.onToggle find.onClearArea find.onDismissNote nightChrome pulldown.bigSeas.onSelectEv
-      pulldown.bigSeas.onSelectHw pulldown.onOpenChange toolbar warnings.onPickPlaces
+      pulldown.bigSeas.onSelectHw pulldown.onOpenChange toolbar warnings.onClose warnings.onPickPlaces
       warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
       windowControl.onOpenWindowPanel windowControl.onSelect windowControl.registerStep windowControl.nightNav.setLayer windowControl.nightNav.setMode windowControl.nightNav.showDarkSky
     `),
@@ -223,7 +224,7 @@ export const ON_DESKTOP_ONLY = {
       tide.upsell.onFocusAway tide.upsell.onOpen tide.upsell.onTeaserGone tide.upsell.open
       tide.upsell.openerRef tide.upsell.rootRef topics.chips topics.doorDisabled topics.doorPopup
       topics.fallbackFocus topics.lockedTopicTypes topics.onToggle topics.selectedTypes topics.upsellId
-      topics.upsellOpen
+      topics.upsellOpen warnings
     `),
       ...under('filtersPopoverProps.', FILTERS_KEYS),
       ...under('regionsJumpProps.', REGIONS_KEYS),
@@ -232,7 +233,7 @@ export const ON_DESKTOP_ONLY = {
     renewed: [
       ...words(`
       list.onPress tide.onClose tide.onSelectEv tide.onToggle tide.upsell.onClose tide.upsell.onFocusAway
-      tide.upsell.onOpen tide.upsell.onTeaserGone topics.fallbackFocus topics.onToggle
+      tide.upsell.onOpen tide.upsell.onTeaserGone topics.fallbackFocus topics.onToggle warnings
     `),
       ...under('filtersPopoverProps.', FILTERS_NEW),
       ...under('regionsJumpProps.', REGIONS_NEW),
@@ -270,7 +271,7 @@ export const ON_A_PHONE_ONLY = {
       pulldown.bigSeas.bigSeas pulldown.bigSeas.evRow pulldown.bigSeas.events pulldown.bigSeas.hwTicks
       pulldown.bigSeas.onSelectEv pulldown.bigSeas.onSelectHw pulldown.light pulldown.onOpenChange
       pulldown.open pulldown.origin pulldown.phone pulldown.tideDetail toolbar topicSky warnings.event
-      warnings.eventKey warnings.hiddenById warnings.lensWarningId warnings.locations warnings.onPickPlaces
+      warnings.eventKey warnings.hiddenById warnings.lensWarningId warnings.locations warnings.onClose warnings.onPickPlaces
       warnings.onToggle warnings.onToggleLens warnings.openId warnings.openPlaceId warnings.scoreIndex
       warnings.slotIndex windowControl.activeIndex
       windowControl.betterNext windowControl.events windowControl.nightNav.activeIndex windowControl.nightNav.activeRow windowControl.nightNav.allRows windowControl.nightNav.layer windowControl.nightNav.mode windowControl.nightNav.modeRows windowControl.nightNav.nightEmpty windowControl.nightNav.nightOffered windowControl.nightNav.nights windowControl.nightNav.retry windowControl.nightNav.setLayer windowControl.nightNav.setMode windowControl.nightNav.showDarkSky windowControl.nightNav.status
@@ -282,7 +283,7 @@ export const ON_A_PHONE_ONLY = {
     `),
     renewed: words(`
       bestBet.onToggle find.onClearArea find.onDismissNote nightChrome pulldown.bigSeas.onSelectEv
-      pulldown.bigSeas.onSelectHw pulldown.onOpenChange warnings.onPickPlaces
+      pulldown.bigSeas.onSelectHw pulldown.onOpenChange warnings.onClose warnings.onPickPlaces
       warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
       windowControl.onOpenWindowPanel windowControl.onSelect windowControl.pillOverride.onPress
       windowControl.registerStep windowControl.nightNav.setLayer windowControl.nightNav.setMode windowControl.nightNav.showDarkSky
@@ -370,6 +371,7 @@ export const SHARED_VALUES = [
   `canvas:card.selectEvRow phonePeek:tide.onSelectEv phonePeek:windows.onSelect toolbar:tide.onSelectEv
     topLeft:windowControl.onSelect`,
   'canvas:dismiss.closeTideUpsell toolbar:tide.upsell.onClose',
+  'canvas:dismiss.closeWarning topLeft:warnings.onClose',
   'canvas:dismiss.setOpenMapMenu phonePeek:setOpenMapMenu',
   'canvas:dismiss.setSelectedLocationName phonePeek:ask.setSelectedLocationName',
   'canvas:dismiss.tideUpsellMoveClocks canvas:heatBounds.ownMoveUntil',

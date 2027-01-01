@@ -153,8 +153,8 @@ function MapDrilldown({ activeMapEvent, windowPanelOpen, bestBet, region, window
   return (
     <>
       {/* The Best bet reason (glance-to-map-plan.md G1): a frame-level sibling of the chrome, never inside the
-          group (its height would re-place the labels). A warning opens in place under its row instead
-          (map-warning-row-plan.md M2), so it has no panel here. */}
+          group (its height would re-place the labels). A warning's popover hangs under its chip instead
+          (weather-warnings-plan.md section 18.2), so it has no panel here. */}
       {bestBet.shown && <MapBestBetPanel pick={bestBet.pick} onClose={bestBet.onClose} />}
       {levelsOpen && region.row && <RegionLevel activeMapEvent={activeMapEvent} region={region} />}
       {levelsOpen && !region.row && <WindowLevel activeMapEvent={activeMapEvent} win={win} />}

@@ -14,10 +14,14 @@ import { warningInputsFor } from './locationSheet.js';
  */
 
 /**
- * The attribution line the licence requires beside warning text; used only until the server's own
- * {@code attribution} has arrived.
+ * The attribution line the licence requires beside warning text, carrying the current UK year; used only until the
+ * server's own {@code attribution} has arrived. A function, never a module constant: the year is read when it is used.
+ *
+ * @returns {string}
  */
-export const DEFAULT_ATTRIBUTION = 'Met Office Weather Warnings © Crown Copyright 2026';
+export function defaultAttribution() {
+  return `Met Office Weather Warnings © Crown Copyright ${ukDateStr(appNow()).slice(0, 4)}`;
+}
 
 /** The Met Office warnings overview, used only until the server's own {@code metOfficeUrl} has arrived. */
 export const DEFAULT_MET_OFFICE_URL = 'https://www.metoffice.gov.uk/public/weather/warnings/';
