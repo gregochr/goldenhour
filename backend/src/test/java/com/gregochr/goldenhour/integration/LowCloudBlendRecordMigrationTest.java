@@ -124,10 +124,12 @@ class LowCloudBlendRecordMigrationTest {
     void addsApproachColumns() throws SQLException {
         flyway("259").migrate();
         try (Connection c = connect(); Statement st = c.createStatement()) {
-            st.executeUpdate("INSERT INTO forecast_evaluation (location_lat, location_lon, location_name, "
+            st.executeUpdate("INSERT INTO locations (name, lat, lon) "
+                    + "VALUES ('Migration Test Point', 55.0, -1.5)");
+            st.executeUpdate("INSERT INTO forecast_evaluation (location_lat, location_lon, location_id, "
                     + "target_date, target_type, forecast_run_at, days_ahead, blend_solar_low_cloud) "
-                    + "VALUES (55.0, -1.5, 'Migration Test Point', DATE '2027-01-02', 'SUNSET', "
-                    + "TIMESTAMP '2027-01-01 02:00:00', 1, 40)");
+                    + "SELECT lat, lon, id, DATE '2027-01-02', 'SUNSET', TIMESTAMP '2027-01-01 02:00:00', 1, 40 "
+                    + "FROM locations WHERE name = 'Migration Test Point'");
         }
 
         flyway("260").migrate();
