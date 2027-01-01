@@ -143,6 +143,13 @@ public class ComingUpScoringProperties {
     public static class Rarity {
 
         /**
+         * A configured figure, not a measured rate: a season comes once a year, but it is known well ahead and is
+         * not an arrival to announce, so this puts it on the minor-shower rung ({@code log2(60.875) + 1 ≈ 6.93}
+         * bits), listed and below the announce edge. Never stated to a reader.
+         */
+        private double seasonMeanGapDays = 60.875;
+
+        /**
          * Spring tides recur every 14.8 days — half the mean synodic month, "the rate is exact
          * rather than estimated" (README §3). King runs share this rate: a king tide is a big
          * spring, not a rarer event of its own (plan D4) — its rarity is never the near-annual

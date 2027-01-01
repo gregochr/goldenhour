@@ -9,6 +9,8 @@
 | **C. Measurement** | Pre-registered; **script built** (`scripts/far-cloud-p1/drift.py`, `export_dispositions.sql`); **first run 2026-12-29: INCONCLUSIVE (§11)**; one rerun on day 42, 2027-01-27, then stop | none | nothing |
 | **D. Trigger** | Named only; a separate reviewed plan if C says so | some | — |
 
+**Cut-off for the rerun, fixed 2027-01-01 before its data is seen:** it uses only slots whose skip and next look both come before either low-cloud blend is switched on (`low-cloud-blend-all-days-plan.md` §4).
+
 A and B are independent and can merge in either order. C needs B to be live. D needs C's verdict. A is removed or
 kept by D's plan, never silently.
 

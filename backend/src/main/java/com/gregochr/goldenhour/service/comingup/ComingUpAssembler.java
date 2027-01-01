@@ -34,6 +34,7 @@ import static com.gregochr.goldenhour.service.comingup.CoincidenceMerger.overlap
 import static com.gregochr.goldenhour.service.comingup.EventFacts.DATE_LABEL;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_KING_TIDE;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_METEOR;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_SEASON;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_SPRING_TIDE;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_SUPERMOON;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.isMinorMeteor;
@@ -48,7 +49,7 @@ import static com.gregochr.goldenhour.service.comingup.EventFacts.isTideRun;
  * the served {@code counts}/{@code bands}; the coincidence merge (D10) is {@code CoincidenceMerger}'s.
  * Called once per cache rebuild, never per request.
  *
- * <p><b>Seven known types, one documented fallback.</b> The type strings are {@code EventFacts}'; an
+ * <p><b>Known types, one documented fallback.</b> The type strings are {@code EventFacts}'; an
  * unrecognised type degrades to a generic score rather than throwing, which only a hand-built test
  * fixture can ever exercise. The tide runs' entries are built by {@code TideEntryEnricher} and every other
  * type's by {@code SkyEntryEnricher}.
@@ -276,7 +277,8 @@ public class ComingUpAssembler {
             if (TYPE_METEOR.equals(s.event.type()) && isMinorMeteor(s.event)) {
                 continue;
             }
-            if (seen.add(s.event.type())) {
+            // Every season shares one type but has its own words, so each row keeps its sentence.
+            if (TYPE_SEASON.equals(s.event.type()) || seen.add(s.event.type())) {
                 s.prose = s.event.detail();
             }
         }

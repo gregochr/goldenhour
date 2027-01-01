@@ -565,6 +565,18 @@ class AskSnapshotBuilderTest {
     }
 
     @Test
+    @DisplayName("seasons in the almanac are not offered to Ask")
+    void build_leavesSeasonsOut() {
+        stub(AskFixtures.briefing(List.of(), List.of()));
+        stubAlmanac(List.of(
+                almanacEntry("season", "Example Bloom", TODAY, TODAY.plusDays(20), "detail"),
+                almanacEntry("solstice", "Solstice", TODAY, TODAY, "detail")));
+
+        assertThat(builder.build().orElseThrow().comingUp()).extracting(AskSnapshot.ComingUp::type)
+                .containsExactly("solstice");
+    }
+
+    @Test
     @DisplayName("a failing almanac degrades to no entries; windows still answer")
     void build_almanacFailure_degrades() {
         when(briefingService.getCachedBriefingForApi()).thenReturn(

@@ -1,10 +1,10 @@
 import PropTypes from 'prop-types';
 import SeasonIcon from '../shared/SeasonIcon.jsx';
-import { dateInWords, reportThisYear } from '../../utils/seasonAdmin.js';
+import { dateInWords } from '../../utils/seasonAdmin.js';
 
 const BUTTON = 'btn-secondary text-sm phone:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-default';
 
-/** "Out now" or "Over": sets today, or clears this year's report. */
+/** "Out now" or "Over": sets today, or clears the current report. */
 function ReportButton({ on, label, name, onPress, busy, testId }) {
   return (
     <button
@@ -30,7 +30,7 @@ ReportButton.propTypes = {
 };
 
 /**
- * One season in the list: what it is, its usual dates, this year's reports and what can be done with it.
+ * One season in the list: what it is, its usual dates, its current reports and what can be done with it.
  *
  * @param {object} props
  * @param {object} props.season the admin row
@@ -42,8 +42,11 @@ ReportButton.propTypes = {
  * @param {string} props.today the UK date
  */
 export default function SeasonRow({ season, busy, error = '', onChange, onEdit, onDelete, today }) {
-  const out = reportThisYear(season.outOn, today);
-  const over = reportThisYear(season.overOn, today);
+  // Which reports still count is the server's answer: a December report can still stand in January.
+  const out = season.currentOutOn;
+  const over = season.currentOverOn;
+  // A new "out" after an "over" that has been reached drops that "over", which would otherwise refuse it.
+  const outNow = () => ({ outOn: today, ...(season.overOn && season.overOn <= today ? { overOn: null } : {}) });
   const count = season.placeCount === 1 ? '1 place' : `${season.placeCount} places`;
   return (
     <li className="flex flex-col gap-2 border-b border-line py-3 last:border-b-0" data-testid={`season-row-${season.code}`}>
@@ -65,7 +68,7 @@ export default function SeasonRow({ season, busy, error = '', onChange, onEdit, 
           label="Out now"
           name={season.label}
           busy={busy}
-          onPress={() => onChange({ outOn: out ? null : today })}
+          onPress={() => onChange(out ? { outOn: null } : outNow())}
           testId={`season-out-now-${season.code}`}
         />
         <ReportButton

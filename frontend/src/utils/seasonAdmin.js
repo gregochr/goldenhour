@@ -38,11 +38,6 @@ export function dateInWords(iso) {
 /** Today's UK date on the real clock: Operations does not follow Rewind. */
 export const todayIso = () => ukDateStr(new Date());
 
-/** A report counts only in its own year (the server ignores any other). */
-export function reportThisYear(iso, today = todayIso()) {
-  return iso && iso.slice(0, 4) === today.slice(0, 4) ? iso : null;
-}
-
 /** The form's starting values for a row, or for a new season. */
 export function formValues(season) {
   return {

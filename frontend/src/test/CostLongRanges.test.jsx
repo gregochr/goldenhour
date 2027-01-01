@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   act, render, renderHook, screen, fireEvent, within,
 } from '@testing-library/react';
@@ -37,9 +37,13 @@ const labelTexts = () => [...screen.getByTestId('runs-cost-svg').querySelectorAl
   .map((t) => t.textContent).filter((t) => /^\d+ [A-Z][a-z]{2}/.test(t));
 
 beforeEach(() => {
+  // A date outside the clock's year is drawn with its year, so the clock sits in the fixtures' year.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-02T12:00:00Z'));
   measured.width = 800;
   mobile.value = false;
 });
+afterEach(() => vi.useRealTimers());
 
 describe('the period buttons', () => {
   it('offers 7, 14, 30, 60, 90 days and All time', () => {
