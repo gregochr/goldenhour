@@ -1,7 +1,7 @@
 # Low cloud two days ahead: why it jumps the next day, and whether we can fix it
 
-**Status:** plan, 2026-12-31, revised after one adversarial review (§9). Nothing built, nothing scored. **Measurement only:** no production code, no Claude spend, no call on
-production's Open-Meteo allowance, no owner export until step 5. The rules in §4 and §5 are fixed here, before any value is compared.
+**Status:** **the blend PASSED two days ahead**, 2027-01-01 (§11); the cheap fix did not, and there is no average jump at our horizon points. Plan reviewed (§9) and amended before
+scoring (§10). **Next:** January's days, on or after 30 January (§6). **Measurement only:** no production code, no Claude spend, no call on production's Open-Meteo allowance.
 
 ## 1. Why
 
@@ -38,9 +38,10 @@ below 1,500 m, or fog). ERA5 is not used: it would favour the coarser model, and
 | Models | `ukmo_uk_deterministic_2km` (T+1 only), `ukmo_global_deterministic_10km` (new), `dwd_icon_eu_native`, `meteofrance_arpege_europe`, `ecmwf_ifs025` |
 | Look | the overnight run as documented: **Durham sunrise minus 255 minutes, on the look's own day** (about 02:10 UTC in early October, 04:15 in late December), for events 1, 2 and 3 days ahead. A fixed 02:50 is shown as a sensitivity. Not the earlier studies' 05:00, which would hand the blend newer runs than production had |
 | Run used | newest available 15 minutes before the look whose file covers the event hour, each model for itself. The start time used is reported by model and lead |
-| Between steps | linear, as already done for ECMWF. The 10 km model is three-hourly beyond 54 hours, ICON-EU beyond 78 |
+| Between steps | **Amended (§10):** Open-Meteo's own curve, a four-point cubic held between 0 and 100, for the 10 km model beyond 54 hours, ECMWF throughout, and the thinned G1. ICON-EU beyond 78 hours is filled linearly, as Open-Meteo does |
+| Grid cell | **Amended (§10):** the cell Open-Meteo would answer from, its default land preference, for every model |
 | Tuning days | events 9 October to 14 November (10 October three days ahead: ICON-EU's archive begins with the 06 UTC run of 6 October) |
-| Test days | events 15 November to the last day with reports, scored once |
+| Test days | events 15 November to 28 December, the last day with reports, scored once |
 | Missing | a unit needs every model compared at that lead; anything dropped is counted |
 
 **"Today's number" at T+2 and T+3** is the 10 km model, as Open-Meteo is believed to serve. The scorer asserts that no unit there is covered by the 2 km model. Step 1 checks the belief
@@ -144,3 +145,58 @@ Sonnet writes the code, as new `twoday_*.py` files in `scripts/low-cloud-blend/`
 One read-only reviewer, barred from computing any skill or comparing any cloud values. Ten findings, all adopted: January could never have met a 30-day minimum; the look follows sunrise instead of a
 fixed 02:50; the 10 km model's 06 and 18 UTC runs stop at 60 hours, so "freshness" is spelled out and tested; §4 now handles a jump the other way, parts that cancel and near-ties, and also reads the share over 60;
 a rule at the live line of 80; "as common", not "means the same"; archive dates; the 54-hour limit stated as certain in these months; the starting figures labelled as exploratory; every outcome assigned. Three days ahead lost its own pass mark.
+
+## 10. Amendment (2027-01-01, before any scoring)
+
+The live check of §3 was run on 1 January at Whitby, Derwentwater, Bamburgh and Ribblehead. No forecast had been compared with any report, and no G2, G1 or U1 difference computed.
+
+| Checked | Result |
+|---|---|
+| `best_match` against both models, by hour | equal to the 2 km model to about its 54-hour end, then equal to the 10 km model on every hour to the end of the reply. §1's cause is how it is served; its size is still unmeasured |
+| Three-hour gaps in the 10 km model | our straight line missed by 1.5 to 2.7 points on average and up to 10; Open-Meteo's curve by 0.2, which is rounding |
+| Grid cell | at Whitby and Bamburgh the nearest cell is sea and Open-Meteo answers from the land cell beside it. Our nearest cell missed by 11 to 17 points there; its cell matches exactly |
+
+So §3 now follows Open-Meteo on both, for every model, because that is what production receives and what a blend requested from it would receive. A build that read the public archive directly would need the same two rules.
+The earlier blend studies used the nearest cell and straight lines. They are not re-scored, and January's one-day marks (`low-cloud-blend-fresh-days-plan.md`) keep their frozen method.
+
+**All five models, same day, before scoring:** 36 varied horizon points each (coastal, sea, high ground), cells and on-step values equal for every model; values between steps within 1 point. That check
+showed Open-Meteo fills ICON-EU's low cloud with a straight line, not the curve, so that row was corrected too. Record: `scripts/low-cloud-blend/data-twoday/live_proof.json`.
+
+**Last test day:** 28 December, the plan's words taken literally, not the 27th used by the earlier studies.
+
+**Scorer:** read by a second reviewer, who recomputed tables, lines, counts and every verdict number with separate code on made-up data: no difference. Each pass rule and verdict row is unchanged.
+
+## 11. Result (2027-01-01, scored once)
+
+Code and data were pushed (14809c749) before scoring. Full tables: `scripts/low-cloud-blend/data-twoday/cause.md` and `result.md`. Separate code gave the same wrong-call counts, and a lower bound within 0.1 points.
+
+**Question 1: no average jump.** 8,910 units on 81 days, every unit kept.
+
+| | 10 km, two days ahead | 10 km, one day ahead | 2 km, one day ahead | Jump (95%) |
+|---|---|---|---|---|
+| Mean low cloud | 52.8 | 51.9 | 53.5 | +0.7 (-3.9 to +5.1) |
+
+The share over 60 does not move either: +0.0 points (-5.6 to +5.3). Neither part is clear of zero, and every sensitivity reads the same. **The 41% to 49% rise in §1 does not appear at our horizon points in October to
+December.** It may belong to other months or to cloud overhead. The interval allows a rise of up to 5 points, so a small one is not ruled out.
+
+**The change of model is real, but it shuffles places instead of clouding them over:** 1,431 units went from open to blocked overnight and 1,429 the other way, about a third of all units together. Where a place turned
+blocked, the next day's number was right 57% of the time.
+
+**Questions 2 and 3, two days ahead:** 44 test days, 55 airports, 4,756 units.
+
+| | Wrong calls at 60 | Change | Lower bound | Verdict |
+|---|---|---|---|---|
+| Today's number | 1,441 (30.3%) | | | |
+| **Blend** | **1,241 (26.1%)** | **13.9% fewer** | 8.8% | **PASS, all five rules** |
+| Cheap fix | 1,453 (30.6%) | 0.8% more | | not passed: more wasted trips |
+
+- At the live line of 80 the blend made 120 fewer wrong calls, with no harm shown. It stood down 3.8 points fewer slots, inside the 5-point limit. Wasted trips there rose by 30, too few to count as harm.
+- **Does a promise hold?** Of slots called open two days ahead, 68.6% truly were, against 65.2% now; 72.3% were still open on the next day's number, against 65.1%.
+- Better in every region and at both events: 31% to 26% wrong in the north.
+- **Three days ahead** (shown only): 19.9% fewer wrong calls, and 65.6% of open calls were truly open against 58.0%.
+- Noticed afterwards, so not a test: on the same slots the 2 km number *one* day ahead made 1,310 wrong calls, more than the blend makes *two* days ahead.
+
+**What it means.** The fix is worth having for a different reason from the one that prompted it. Two-day readings are not biased low; they are noisier than they need to be, and averaging four models removes some of that.
+More than a quarter of calls are still wrong. This measures low cloud at airports, not stars.
+
+**Next:** January, scored once with these tables and lines. Nothing is built before that.
