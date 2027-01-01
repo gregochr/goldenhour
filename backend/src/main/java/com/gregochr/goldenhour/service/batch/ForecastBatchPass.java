@@ -234,8 +234,8 @@ final class ForecastBatchPass {
     }
 
     /**
-     * Fails a response whose stop reason is {@code max_tokens}, {@code refusal} or
-     * {@code schema_enforcement_failed}.
+     * Fails a response whose stop reason is {@code max_tokens},
+     * {@code model_context_window_exceeded}, {@code refusal} or {@code schema_enforcement_failed}.
      *
      * @param customId      the request's custom id
      * @param message       the response message
@@ -261,6 +261,14 @@ final class ForecastBatchPass {
                         "Claude's response was truncated at the max_tokens limit "
                                 + "(stop_reason=max_tokens)");
             }
+            // Cut short the same way as max_tokens, so rejected the same way.
+            case CONTEXT_WINDOW_EXCEEDED -> {
+                LOG.warn("Forecast batch: response cut short by the context window for '{}'", customId);
+                yield failRejected(customId, message, responseModel, responseUsage,
+                        "truncation_error",
+                        "Claude's response was cut short by the context window limit "
+                                + "(stop_reason=model_context_window_exceeded)");
+            }
             // Output that does not match the schema arrives as a succeeded, billed result: it is
             // never parsed.
             case SCHEMA_ENFORCEMENT_FAILED -> {
@@ -279,7 +287,7 @@ final class ForecastBatchPass {
                         EvaluationFailure.TYPE_REFUSAL,
                         "Claude refused to evaluate this forecast (stop_reason=refusal)");
             }
-            case CONTEXT_WINDOW_EXCEEDED, OTHER -> false;
+            case OTHER -> false;
         };
     }
 

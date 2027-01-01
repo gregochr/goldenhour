@@ -238,46 +238,6 @@ class BatchResultProcessorTest {
     }
 
     @Test
-    @DisplayName("FORECAST: a context-window stop is not rejected on the batch path: the reply is still parsed")
-    void forecast_contextWindowStop_isStillParsed() {
-        stubBatchService();
-        ForecastBatchEntity batch = buildBatch(BatchType.FORECAST);
-        LocationEntity location = buildLocationWithRegion(42L, "Castlerigg", "Lake District");
-        when(locationRepository.findAll()).thenReturn(List.of(location));
-
-        MessageBatchIndividualResponse response = succeededResponse(
-                "fc-42-2026-04-07-SUNRISE", "{\"rating\":4,\"fiery_sky\":70,\"golden_hour\":65,\"summary\":\"X\"}");
-        when(response.result().succeeded().orElseThrow().message().stopReason())
-                .thenReturn(Optional.of(StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED));
-        @SuppressWarnings("unchecked")
-        StreamResponse<MessageBatchIndividualResponse> streamResp = mock(StreamResponse.class);
-        when(streamResp.stream()).thenReturn(Stream.of(response));
-        when(batchService.resultsStreaming("msgbatch_fail")).thenReturn(streamResp);
-
-        BriefingEvaluationResult parsed = new BriefingEvaluationResult(
-                "Castlerigg", 4, 70, 65, "X");
-        when(forecastResultHandler.parseBatchResponse(
-                eq(location), any(ForecastIdentity.class),
-                any(ClaudeBatchOutcome.class), any(ResultContext.class)))
-                .thenReturn(Optional.of(new BatchSuccess(
-                        "Lake District|2026-04-07|SUNRISE", parsed)));
-
-        processor.processResults(batch);
-
-        verify(forecastResultHandler).mergeCacheKey(
-                eq("Lake District|2026-04-07|SUNRISE"), eq(List.of(parsed)));
-        ArgumentCaptor<ForecastBatchEntity> captor =
-                ArgumentCaptor.forClass(ForecastBatchEntity.class);
-        verify(batchRepository).save(captor.capture());
-        assertThat(captor.getValue().getStatus()).isEqualTo(BatchStatus.COMPLETED);
-        assertThat(captor.getValue().getSucceededCount()).isEqualTo(1);
-        assertThat(captor.getValue().getErroredCount()).isZero();
-        // R7(a): the event-driven abandonment sweep must run at the end of every forecast
-        // batch's normal completion, not just on the failure path.
-        verify(evaluationAbandonmentService).abandonPendingForBatch("msgbatch_fail");
-    }
-
-    @Test
     @DisplayName("round 12: a batch belonging to an orchestrated cycle stamps its results with "
             + "the cycle's PipelineRunEntity.triggerTime, not the batch's own submittedAt")
     void forecast_pipelineRunBatch_stampsResultContextWithCycleTriggerTime() {
@@ -481,6 +441,40 @@ class BatchResultProcessorTest {
                 eq(ModelUsage.batch(EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0),
                         CacheDiagnostics.EMPTY)),
                 eq(TargetEvent.NONE), eq(null));
+
+        ArgumentCaptor<ForecastBatchEntity> captor =
+                ArgumentCaptor.forClass(ForecastBatchEntity.class);
+        verify(batchRepository).save(captor.capture());
+        assertThat(captor.getValue().getErroredCount()).isEqualTo(1);
+        assertThat(captor.getValue().getSucceededCount()).isZero();
+        assertThat(captor.getValue().getStatus()).isEqualTo(BatchStatus.FAILED);
+    }
+
+    @Test
+    @DisplayName("FORECAST: context-window stop → never parsed, a billed truncation_error row, errored")
+    void forecast_contextWindowStop_logsInlineFailureAndDoesNotPersist() {
+        stubBatchService();
+        ForecastBatchEntity batch = buildBatchWithJobRun(BatchType.FORECAST, "msgbatch_fail", 1, 55L);
+
+        MessageBatchIndividualResponse response = succeededResponseWithStopReason(
+                "fc-42-2026-04-07-SUNRISE", StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED);
+        @SuppressWarnings("unchecked")
+        StreamResponse<MessageBatchIndividualResponse> streamResp = mock(StreamResponse.class);
+        when(streamResp.stream()).thenReturn(Stream.of(response));
+        when(batchService.resultsStreaming("msgbatch_fail")).thenReturn(streamResp);
+
+        processor.processResults(batch);
+
+        verifyNoInteractions(forecastResultHandler);
+        verify(jobRunService).logBatchResult(
+                eq(55L), eq("msgbatch_fail"), eq("fc-42-2026-04-07-SUNRISE"),
+                eq(new CallOutcome(false, "Claude's response was cut short by the context window limit "
+                        + "(stop_reason=model_context_window_exceeded)", "truncation_error")),
+                eq(ModelUsage.batch(EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0),
+                        CacheDiagnostics.EMPTY)),
+                eq(TargetEvent.NONE), eq(null));
+        verify(jobRunService).completeBatchRun(55L, 0, 1, 0L);
+        verifyNoMoreInteractions(jobRunService);
 
         ArgumentCaptor<ForecastBatchEntity> captor =
                 ArgumentCaptor.forClass(ForecastBatchEntity.class);

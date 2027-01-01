@@ -123,8 +123,7 @@ public class ClaudeEvaluationStrategy implements EvaluationStrategy {
     }
 
     /**
-     * The name for why a billed reply could not be scored: the batch path's, except that
-     * {@code CONTEXT_WINDOW_EXCEEDED} and {@code NO_TEXT} are this path's own.
+     * The name for why a billed reply could not be scored, the same as the Sky Eval batch's.
      */
     private static String failureStatus(Message response) {
         return switch (ClaudeStopOutcome.of(response.stopReason().orElse(null))) {

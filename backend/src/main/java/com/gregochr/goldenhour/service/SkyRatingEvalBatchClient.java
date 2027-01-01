@@ -133,7 +133,11 @@ public class SkyRatingEvalBatchClient {
             case MAX_TOKENS -> ClaudeBatchOutcome.failure(customId, "MAX_TOKENS", "truncation_error",
                     "Claude's response was truncated at the max_tokens limit "
                             + "(stop_reason=max_tokens)", billed);
-            case CONTEXT_WINDOW_EXCEEDED, OTHER -> null;
+            case CONTEXT_WINDOW_EXCEEDED -> ClaudeBatchOutcome.failure(customId, "CONTEXT_WINDOW_EXCEEDED",
+                    "truncation_error",
+                    "Claude's response was cut short by the context window limit "
+                            + "(stop_reason=model_context_window_exceeded)", billed);
+            case OTHER -> null;
         };
         if (rejected != null) {
             return rejected;

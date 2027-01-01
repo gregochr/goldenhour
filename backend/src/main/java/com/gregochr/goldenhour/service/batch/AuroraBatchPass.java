@@ -135,7 +135,7 @@ final class AuroraBatchPass {
 
     /**
      * Records the message's text, model, diagnostics and usage, then rejects a refused,
-     * truncated or schema-mismatched answer.
+     * cut-short or schema-mismatched answer.
      *
      * @return false when the response was rejected and the batch failed
      */
@@ -209,9 +209,9 @@ final class AuroraBatchPass {
     }
 
     /**
-     * Fails the batch for a single response that was refused, cut off at max_tokens, or did not
-     * match the output schema: logs a failed {@code api_call_log} row (error type
-     * {@link EvaluationFailure#TYPE_REFUSAL}, {@code truncation_error} or
+     * Fails the batch for a single response that was refused, cut off (at max_tokens or by the
+     * context window), or did not match the output schema: logs a failed {@code api_call_log} row
+     * (error type {@link EvaluationFailure#TYPE_REFUSAL}, {@code truncation_error} or
      * {@link EvaluationFailure#TYPE_REPLY_UNREADABLE}) carrying the response's real usage, costs the
      * batch, and marks it FAILED.
      */
@@ -258,7 +258,11 @@ final class AuroraBatchPass {
                         "Claude's aurora response was truncated at the max_tokens limit "
                                 + "(stop_reason=max_tokens)",
                         "response truncated");
-                case CONTEXT_WINDOW_EXCEEDED, OTHER -> null;
+                case CONTEXT_WINDOW_EXCEEDED -> new Rejection("truncation_error",
+                        "Claude's aurora response was cut short by the context window limit "
+                                + "(stop_reason=model_context_window_exceeded)",
+                        "response cut short by the context window");
+                case OTHER -> null;
             };
         }
     }

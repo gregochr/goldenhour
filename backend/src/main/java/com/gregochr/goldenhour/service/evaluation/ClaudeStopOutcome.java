@@ -14,10 +14,7 @@ public enum ClaudeStopOutcome {
     /** Claude refused the request. */
     REFUSAL,
 
-    /**
-     * The reply was cut short by the context window. The two synchronous checks in
-     * {@link ClaudeEvaluationStrategy} reject it; the batch paths treat it like {@link #OTHER}.
-     */
+    /** The reply was cut short by the context window. */
     CONTEXT_WINDOW_EXCEEDED,
 
     /** The reply did not match the requested output schema. */

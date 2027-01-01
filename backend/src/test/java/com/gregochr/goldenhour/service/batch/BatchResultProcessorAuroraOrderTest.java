@@ -54,11 +54,9 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -174,25 +172,6 @@ class BatchResultProcessorAuroraOrderTest {
     }
 
     @Test
-    @DisplayName("a context-window stop is not rejected on the batch path: the reply reaches the handler")
-    void contextWindowStop_isHandedToTheHandler() {
-        MessageBatchIndividualResponse response =
-                succeeded("au-STRONG-2026-04-07", "[{\"score\":4}]", "claude-sonnet-4-6", 500, 200, 0, 1000);
-        Message message = response.result().succeeded().orElseThrow().message();
-        when(message.stopReason()).thenReturn(Optional.of(StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED));
-        stubStream(response);
-        when(auroraResultHandler.processBatchResponse(
-                eq(AlertLevel.STRONG), any(ClaudeBatchOutcome.class), any(ResultContext.class)))
-                .thenReturn(AuroraBatchOutcome.ok(4));
-
-        processor.processResults(batch);
-
-        verify(auroraResultHandler).processBatchResponse(
-                eq(AlertLevel.STRONG), any(ClaudeBatchOutcome.class), any(ResultContext.class));
-        assertThat(batch.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-    }
-
-    @Test
     @DisplayName("refusal: cost, then the failed api_call_log row, then save, then completion; no handler")
     void refusal_costsThenLogsRowThenSavesThenCompletes() {
         stubStream(rejected("au-MODERATE-2026-04-07", StopReason.REFUSAL));
@@ -254,6 +233,37 @@ class BatchResultProcessorAuroraOrderTest {
         order.verify(jobRunService).completeBatchRun(JOB_RUN_ID, 0, 1, 1_234_567L);
         verifyNoMoreInteractions(auroraResultHandler, costCalculator, batchRepository, jobRunService);
         assertThat(logs()).contains("WARN Aurora batch: response truncated for 'au-MODERATE-2026-04-07'");
+    }
+
+    @Test
+    @DisplayName("context-window stop: costs, logs a truncation row, then fails the batch; no handler")
+    void contextWindowStop_logsTruncationRowThenFailsBatch() {
+        stubStream(rejected("au-MODERATE-2026-04-07", StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED));
+        when(costCalculator.calculateCostMicroDollars(
+                EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0), true))
+                .thenReturn(1_234_567L);
+
+        processor.processResults(batch);
+
+        InOrder order = inOrder(costCalculator, jobRunService, batchRepository);
+        order.verify(costCalculator).calculateCostMicroDollars(
+                EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0), true);
+        order.verify(jobRunService).logBatchResult(
+                JOB_RUN_ID, BATCH_ID, "au-MODERATE-2026-04-07",
+                CallOutcome.failed("Claude's aurora response was cut short by the context window limit "
+                        + "(stop_reason=model_context_window_exceeded)", "truncation_error"),
+                ModelUsage.batch(EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0),
+                        CacheDiagnostics.EMPTY),
+                TargetEvent.NONE, null);
+        order.verify(batchRepository).save(batch);
+        order.verify(jobRunService).completeBatchRun(JOB_RUN_ID, 0, 1, 1_234_567L);
+        verifyNoMoreInteractions(auroraResultHandler, costCalculator, batchRepository, jobRunService);
+        assertThat(batch.getStatus()).isEqualTo(BatchStatus.FAILED);
+        assertThat(batch.getErrorMessage()).isEqualTo(
+                "Aurora batch request failed: Claude's aurora response was cut short by the context window "
+                        + "limit (stop_reason=model_context_window_exceeded)");
+        assertThat(logs()).contains(
+                "WARN Aurora batch: response cut short by the context window for 'au-MODERATE-2026-04-07'");
     }
 
     @Test
