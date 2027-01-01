@@ -5,6 +5,9 @@
 //   bash scripts/e2e-smoke-backend.sh &                                  # seeded backend on :8083, fake key, no network
 //   VITE_API_TARGET=http://127.0.0.1:8083 npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
 //   node scripts/guide-shots/capture.mjs [shot-name ...]                 # no names = every shot but the production ones
+//   node scripts/guide-shots/capture.mjs --warnings                      # every shot that shows a weather warning
+// A shot in WARNING_SHOTS (shots.mjs) is taken twice, dark then light; the light picture is written beside the dark one
+// with a `-light` suffix.
 // Needs `cwebp` (libwebp), found by absolute path: $CWEBP (absolute) or /opt/homebrew/bin, /usr/local/bin, /usr/bin. Writes the webp files in place (same names, so the pages are untouched) and PNG copies
 // to $GUIDE_SHOTS_TMP (default: a private mkdtemp directory, removed at the end of the run). Never touches landing/field-*.webp (genuine photographs).
 //
@@ -17,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { launch, openSession } from './session.mjs';
 import * as M from './mock-data.mjs';
-import { SHOTS } from './shots.mjs';
+import { SHOTS, WARNING_SHOTS } from './shots.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LANDING = path.resolve(here, '../../../landing');
@@ -55,33 +58,52 @@ const TRIAL = process.env.GUIDE_SHOTS_TRIAL;
 if (TRIAL) fs.mkdirSync(TRIAL, { recursive: true });
 const CWEBP_PATH = TRIAL ? null : resolveCwebp();
 
-const wanted = process.argv.slice(2);
+const args = process.argv.slice(2);
+const wanted = args.includes('--warnings')
+  ? [...new Set([...args.filter((a) => a !== '--warnings'), ...WARNING_SHOTS])]
+  : args;
+const unknown = wanted.filter((n) => !Object.hasOwn(SHOTS, n));
+if (unknown.length) {
+  console.error(`No such shot: ${unknown.join(', ')}`);
+  cleanTmp();
+  process.exit(1);
+}
 // These files are production captures, so a run with no names must not overwrite them with local ones.
-const PRODUCTION_CAPTURES = new Set([
-  'this-week-phone', 'shot-ahead', 'map-phone-home', 'map-phone', 'map-split', 'map-sunset', 'open-map',
-  'warn-map-chips', 'warn-map-open', 'warn-where', 'warn-places', 'warn-region-label', 'warn-callout',
-]);
+const PRODUCTION_CAPTURES = new Set(['this-week-phone', 'shot-ahead']);
 const browser = await launch();
-const ctx = { browser, openSession, M, LANDING, TMP, save };
+
+/** What a shot is handed: its sessions and its saved files follow the theme it is being taken in. */
+function contextFor(theme) {
+  return {
+    browser,
+    openSession: (b, opts) => openSession(b, { ...opts, colorScheme: theme }),
+    M,
+    LANDING,
+    TMP,
+    save: (page, name, clip, opts = {}) => save(page, name, clip, { ...opts, theme }),
+  };
+}
 
 /** Screenshots `clip` (CSS px) of the page and writes it as a webp at the original's pixel size. */
-async function save(page, name, clip, { file, size, quality = 80, pad = null } = {}) {
-  const png = path.join(TMP, `${name}.png`);
+async function save(page, name, clip, { file, size, quality = 80, pad = null, theme = 'dark' } = {}) {
+  const suffix = theme === 'light' ? '-light' : '';
+  const label = `${name}${suffix}`;
+  const png = path.join(TMP, `${label}.png`);
   // A map view is a fixed overlay: a full-page capture would stretch it, so clip the viewport instead.
   const overlay = (await page.getByTestId('map-screen').count()) > 0;
   await page.screenshot({ path: png, clip, fullPage: !overlay });
   // A pad (CSS px per side) adds guide-crop background around the capture, so annotation pins can sit beside content.
   if (pad) await padPng(png, await page.evaluate(() => window.devicePixelRatio), pad);
   if (TRIAL) {
-    await trialPng(png, path.join(TRIAL, `${name}.png`), size);
-    console.log(`${name}: trial`);
+    await trialPng(png, path.join(TRIAL, `${label}.png`), size);
+    console.log(`${label}: trial`);
     return;
   }
-  const out = path.join(LANDING, file || `guide/shots/${name}.webp`);
+  const out = path.join(LANDING, (file || `guide/shots/${name}.webp`).replace(/\.webp$/, `${suffix}.webp`));
   const args = ['-quiet', '-q', String(quality), '-m', '6'];
   if (size) args.push('-resize', String(size[0]), String(size[1]));
   execFileSync(CWEBP_PATH, [...args, png, '-o', out]);
-  console.log(`${name}: ${fs.statSync(out).size} bytes`);
+  console.log(`${label}: ${fs.statSync(out).size} bytes`);
 }
 
 /** Writes a PNG at the size the finished picture would have. */
@@ -129,11 +151,13 @@ async function padPng(png, dpr, { top = 0, right = 0, bottom = 0, left = 0 }) {
 try {
   for (const [name, fn] of Object.entries(SHOTS)) {
     if (wanted.length ? !wanted.includes(name) : PRODUCTION_CAPTURES.has(name)) continue;
-    try {
-      await fn(ctx);
-    } catch (e) {
-      console.error(`FAILED ${name}: ${e.message.split('\n')[0]}`);
-      process.exitCode = 1;
+    for (const theme of WARNING_SHOTS.includes(name) ? ['dark', 'light'] : ['dark']) {
+      try {
+        await fn(contextFor(theme));
+      } catch (e) {
+        console.error(`FAILED ${name} (${theme}): ${e.message.split('\n')[0]}`);
+        process.exitCode = 1;
+      }
     }
   }
   await browser.close();

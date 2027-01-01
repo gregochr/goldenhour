@@ -179,7 +179,7 @@ describe('landing/Dockerfile fingerprints what the root pages reference', () => 
     ...new Set(
       readdirSync(landing)
         .filter((f) => f.endsWith('.html'))
-        .flatMap((f) => [...readFileSync(resolve(landing, f), 'utf8').matchAll(/\s(?:href|src)="([^"]+)"/g)])
+        .flatMap((f) => [...readFileSync(resolve(landing, f), 'utf8').matchAll(/\s(?:href|src|srcset)="([^"]+)"/g)])
         .map(([, ref]) => ref)
         .filter((ref) => !/^(?:[a-z]+:|\/\/)/i.test(ref) && /\.(?:css|js|webp|png|svg)(?:[?#]|$)/.test(ref)),
     ),
@@ -189,6 +189,11 @@ describe('landing/Dockerfile fingerprints what the root pages reference', () => 
     expect(list).toBeDefined();
     expect(references).toContain('photocast.css');
     expect(references).toContain('guide/shots/this-week-phone.webp');
+    expect(references).toContain('map-phone-light.webp');
+  });
+
+  it.each(references.filter((ref) => !ref.includes('/')))('%s is copied into the image', (ref) => {
+    expect(dockerfile).toMatch(new RegExp(`^COPY ${literal(ref.split(/[?#]/)[0])} `, 'm'));
   });
 
   it.each(references)('%s is matched by the first loop, so it gets a ?v= hash', (ref) => {

@@ -5,6 +5,16 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
+## Warning chips (2027-01-01, `weather-warnings-plan.md` §18.6): sample pictures standing in
+
+The pictures in which a weather warning shows (`WARNING_SHOTS` in `frontend/scripts/guide-shots/shots.mjs`, eleven,
+each now dark and light) are local sample captures. They replace the production ones of 2026-12-31 and later entries
+below until the release allows production captures again.
+
+- [ ] Retake the final sample set once the chip fixes are in (`landing/README.md`, "Light pictures")
+- [ ] Captions and alt texts: say "Example forecast.", and name the window each picture now opens
+- [ ] After release, retake from production, dark and light
+
 ## Production captures of 2026-12-31 (app v2.47.7)
 
 Taken from the live app for the sunrise of Fri 1 January 2027. The home postcode, home marker, drive times and bookmarks
