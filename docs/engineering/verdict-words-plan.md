@@ -38,6 +38,8 @@ instead of leaving him to translate a score. The app already has the three words
   a lift, which can only turn 4★ into 5★.
 - **R7.** Where the ingredients seem to disagree with the verdict (Poor with a Strong Golden Hour, Worth it with both Weak),
   the written reason shows in the card's first view.
+  *Amended 2027-01-01 (owner):* Worth it also counts with one Weak and one Moderate (neither Strong, at least one Weak);
+  and the lifted reason is drawn **above** the Red Sky and Golden Hour line, not under it.
 
 ### Changes in the forecast
 - **R8.** Only a change of word is reported. A one-star move across a line is worded gently: "Maybe, slipped slightly since

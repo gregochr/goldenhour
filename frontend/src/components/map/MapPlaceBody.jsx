@@ -169,15 +169,11 @@ function Lead(props) {
   const head = (
     <>
       <Head {...props} />
+      <Reason view={view} lead />
       <PlaceScores fiery={view.fiery} golden={view.golden} tide={view.tide} />
     </>
   );
-  const mustShow = (
-    <>
-      <Warnings event={event} state={state} credit={!creditLast} />
-      <Reason view={view} lead />
-    </>
-  );
+  const mustShow = <Warnings event={event} state={state} credit={!creditLast} />;
   const credit = creditLast && event?.kind === 'solar' && !event.past && <WarningCredit warnings={state.windowWarnings} />;
   if (compact) {
     return (
@@ -375,7 +371,7 @@ Rest.propTypes = sectionPropTypes;
 /**
  * The place card's CONTENT, shared by the phone's `MapCallout` sheet and the docked `MapPlacePanel`
  * (docs/engineering/one-place-card-plan.md §5). Between the header and the actions: the row of windows, the verdict,
- * the Pro words, what must show under them, the tide's cost, the topics, the rating block on a past window, then the
+ * the written why where `view.reasonLeads`, the Pro words, what must show under them, the tide's cost, the topics, the rating block on a past window, then the
  * written why, how the forecast has moved, a Lite reader's Pro door, the highlights, the light, the conditions, a
  * hide's hourly days, the other places to park and an ADMIN's access note. It positions nothing and keeps no layout state of its own: that
  * lives in `usePlaceBodyState`, called by the parent and passed in as `state`.

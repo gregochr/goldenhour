@@ -246,7 +246,7 @@ describe('the two views', () => {
       }]),
     });
     const prose = [...document.querySelectorAll('.wf-psheet-first [data-cut-prose]')];
-    expect(prose.map((node) => node.textContent)).toEqual(['Golden Hour Strong', 'Low cloud hides it.']);
+    expect(prose.map((node) => node.textContent)).toEqual(['Low cloud hides it.', 'Golden Hour Strong']);
     expect(screen.getByTestId('map-callout-verdict').closest('[data-cut-prose]')).toBeNull();
   });
 

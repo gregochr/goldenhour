@@ -238,7 +238,7 @@ export function hasProWords({ fiery, golden, tide }) {
 
 /**
  * Whether the card's two sky words seem to argue with its verdict (verdict-words-plan.md R7): a Poor place with a
- * Strong Red Sky or Golden Hour, or a Worth it place where both are Weak.
+ * Strong Red Sky or Golden Hour, or a Worth it place with both words, neither Strong and at least one Weak.
  *
  * @param {object} figures the printed rating and the two served 0 to 100 scores, each possibly null
  * @returns {boolean}
@@ -247,7 +247,8 @@ export function scoresClash({ rating, fiery, golden }) {
   const verdict = verdictWord(rating);
   const words = [scoreWord(fiery, 'fiery'), scoreWord(golden, 'golden')];
   if (verdict === VERDICT_WORDS.STAND_DOWN) return words.includes(SCORE_WORDS.STRONG);
-  return verdict === VERDICT_WORDS.WORTH_IT && words.every((word) => word === SCORE_WORDS.WEAK);
+  return verdict === VERDICT_WORDS.WORTH_IT && words.every(Boolean)
+    && !words.includes(SCORE_WORDS.STRONG) && words.includes(SCORE_WORDS.WEAK);
 }
 
 /**
