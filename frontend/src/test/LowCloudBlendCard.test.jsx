@@ -402,6 +402,18 @@ describe('a save that outlives the screen', () => {
       .toHaveTextContent('The low-cloud setting for today and tomorrow could not be saved');
   });
 
+  it('that failed is still said when the models themselves cannot be loaded', async () => {
+    const out = await pressAndLeave();
+    await act(async () => { out.reject({ response: { status: 500 } }); });
+    getAvailableModels.mockRejectedValue(new Error('down'));
+
+    render(<ModelSelectionView />);
+    await settle();
+
+    expect(screen.getByRole('alert'))
+      .toHaveTextContent('The low-cloud setting for today and tomorrow could not be saved');
+  });
+
   it('that fails while the next visit is up is said there, and the setting read again', async () => {
     const out = await pressAndLeave();
     await mount(NEAR);
