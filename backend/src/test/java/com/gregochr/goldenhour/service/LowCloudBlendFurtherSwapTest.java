@@ -51,8 +51,13 @@ import static com.gregochr.goldenhour.service.LowCloudBlendFurtherTest.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -320,6 +325,143 @@ class LowCloudBlendFurtherSwapTest {
         assertThat(at.lowCloudBlend().used()).isTrue();
         assertThat(inside.lowCloudBlend().used()).isFalse();
         assertThat(inside.withLowCloudBlend(null)).isEqualTo(today);
+    }
+
+    // ── retry with a partly failed cloud pre-fetch ──────────────────────────────
+
+    private final ForecastDataAugmentor cloudAugmentor = mock(ForecastDataAugmentor.class,
+            invocation -> invocation.getArgument(0));
+    private final OpenMeteoService onDemandWeather = mock(OpenMeteoService.class);
+
+    /** Weather with no directional reading, as fetched: the augmentation is what adds one. */
+    private static AtmosphericData bare() {
+        return TestAtmosphericData.builder().solarEventTime(SUNSET).targetType(TargetType.SUNSET).lowCloud(0).build();
+    }
+
+    /** A non-empty cache that lacks every one of this slot's points. */
+    private static CloudPointCache elsewhere() {
+        return new CloudPointCache(Map.of(CloudPointCache.gridKey(57.0, -4.0),
+                LowCloudBlendFurtherTest.response(null)));
+    }
+
+    /**
+     * A service whose directional augmentation reads a non-empty cache as production does, and reads
+     * {@code live} on demand (nothing when null).
+     */
+    private ForecastService cloudReadingService(DirectionalCloudData live, String clock) {
+        SolarService solar = mock(SolarService.class);
+        when(solar.sunsetUtc(LAT, LON, DATE)).thenReturn(SUNSET);
+        when(solar.sunsetAzimuthDeg(LAT, LON, DATE)).thenReturn(AZIMUTH);
+        WeatherExtractionResult extraction = new WeatherExtractionResult(bare(), null, null);
+        ForecastRequest request = new ForecastRequest(LAT, LON, "Bamburgh", DATE, TargetType.SUNSET);
+        when(onDemandWeather.getAtmosphericDataFromCache(eq(request), eq(SUNSET), eq(Map.of("k", extraction))))
+                .thenReturn(extraction);
+        when(onDemandWeather.getAtmosphericDataWithResponse(eq(request), eq(SUNSET), eq(null)))
+                .thenReturn(extraction);
+        doAnswer(invocation -> {
+            AtmosphericData base = invocation.getArgument(0);
+            CloudPointCache cache = invocation.getArgument(6);
+            DirectionalCloudData read = cache == null ? live : CloudPointCacheReader
+                    .fetchDirectionalCloudDataFromCache(LAT, LON, AZIMUTH, SUNSET, TargetType.SUNSET, cache);
+            return read == null ? base : base.withDirectionalCloud(read);
+        }).when(cloudAugmentor).augmentWithDirectionalCloud(argThat(d -> d != null), eq(LAT), eq(LON),
+                eq(AZIMUTH), eq(SUNSET), isNull(), nullable(CloudPointCache.class));
+        return new ForecastService(solar, onDemandWeather, cloudAugmentor, repository,
+                mock(ApplicationEventPublisher.class), new WeatherTriageEvaluator(), writer,
+                Clock.fixed(Instant.parse(clock), ZoneOffset.UTC), new AppBuild("v1.0.0"),
+                LowCloudBlendFurtherTest.step("off", "two-days"));
+    }
+
+    private static Optional<ForecastPreEvalResult> retryOn(ForecastService service, PrefetchedInputs source) {
+        return service.fetchWeatherAndTriageRescued(LOCATION, DATE, TargetType.SUNSET, Set.of(),
+                EvaluationModel.HAIKU, source);
+    }
+
+    private static DirectionalCloudData live(int low) {
+        return new DirectionalCloudData(low, 10, 10, 10, 10, 10, low);
+    }
+
+    private void verifyDirectionalReads(int count) {
+        verify(cloudAugmentor, times(count)).augmentWithDirectionalCloud(argThat(d -> d != null), eq(LAT), eq(LON),
+                eq(AZIMUTH), eq(SUNSET), isNull(), nullable(CloudPointCache.class));
+    }
+
+    private void verifyNoRowSaved() {
+        verify(repository, never()).save(argThat((ForecastEvaluationEntity e) -> e != null));
+    }
+
+    @Test
+    @DisplayName("retry: a partial cache is dropped and the slot rated on today's live directional reading")
+    void partialCacheReadsLive() {
+        ForecastPreEvalResult result = retryOn(cloudReadingService(live(20), TWO_DAYS_AHEAD),
+                inputs(bare(), elsewhere())).orElseThrow();
+
+        assertThat(result.triaged()).isFalse();
+        assertThat(result.atmosphericData().directionalCloud()).isEqualTo(live(20));
+        verifyDirectionalReads(2);
+        verifyNoRowSaved();
+    }
+
+    @Test
+    @DisplayName("retry: a partial cache whose live reading refuses on low cloud leaves the slot failed")
+    void partialCacheLiveRefuses() {
+        assertThat(retryOn(cloudReadingService(live(85), TWO_DAYS_AHEAD), inputs(bare(), elsewhere()))).isEmpty();
+
+        verifyDirectionalReads(2);
+        verifyNoRowSaved();
+    }
+
+    @Test
+    @DisplayName("retry: no directional reading live either leaves the slot failed, after one re-read")
+    void noDirectionalAnywhere() {
+        assertThat(retryOn(cloudReadingService(null, TWO_DAYS_AHEAD), inputs(bare(), elsewhere()))).isEmpty();
+
+        verifyDirectionalReads(2);
+        verifyNoRowSaved();
+    }
+
+    @Test
+    @DisplayName("retry: an on-demand read with no directional reading is not repeated")
+    void onDemandWithoutDirectional() {
+        assertThat(retryOn(cloudReadingService(null, TWO_DAYS_AHEAD), PrefetchedInputs.NONE)).isEmpty();
+
+        verifyDirectionalReads(1);
+        verifyNoRowSaved();
+    }
+
+    @Test
+    @DisplayName("retry: a re-read whose weather fetch fails leaves the slot failed, without throwing")
+    void reReadWeatherFails() {
+        ForecastService service = cloudReadingService(live(20), TWO_DAYS_AHEAD);
+        doThrow(new IllegalStateException("429")).when(onDemandWeather).getAtmosphericDataWithResponse(
+                eq(new ForecastRequest(LAT, LON, "Bamburgh", DATE, TargetType.SUNSET)), eq(SUNSET), eq(null));
+
+        assertThat(retryOn(service, inputs(bare(), elsewhere()))).isEmpty();
+
+        verify(onDemandWeather, times(1)).getAtmosphericDataWithResponse(
+                eq(new ForecastRequest(LAT, LON, "Bamburgh", DATE, TargetType.SUNSET)), eq(SUNSET), eq(null));
+        verifyNoRowSaved();
+    }
+
+    @Test
+    @DisplayName("retry: a genuine refusal on the prefetched reading is not read a second time")
+    void genuineRefusalNotReRead() {
+        CloudPointCache noBlendSeries = new CloudPointCache(
+                LowCloudBlendFixtures.cells(LowCloudBlendFurtherTest.response(null)));
+
+        assertThat(retryOn(cloudReadingService(live(20), TWO_DAYS_AHEAD), inputs(bare(), noBlendSeries))).isEmpty();
+
+        verifyDirectionalReads(1);
+        verifyNoRowSaved();
+    }
+
+    @Test
+    @DisplayName("retry: a tomorrow slot with a partial cache is left failed and not read again, as before")
+    void partialCacheTomorrow() {
+        assertThat(retryOn(cloudReadingService(live(20), TOMORROW), inputs(bare(), elsewhere()))).isEmpty();
+
+        verifyDirectionalReads(1);
+        verifyNoRowSaved();
     }
 
     // ── retry ───────────────────────────────────────────────────────────────────

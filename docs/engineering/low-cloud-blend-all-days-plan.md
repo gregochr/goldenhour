@@ -63,7 +63,7 @@ points included. If January ends the rescue and keeps this, the extra fifth of a
 
 **The retry rule (built in T2; it replaces "or left alone if it is not available").** A slot two or three days ahead whose first request used the blend gets the four-model prefetch and is retried on the blend.
 If there is no blend for it now (common for a two-day sunrise: by the retry its event hour may be under 51 hours away), it is retried on today's number, as any slot without a blend is, **except** that if today's number would stand it down on low cloud
-(`WeatherTriageEvaluator.refusesLowCloud`) it is left failed, with no row and no stand-down. The same holds if the prefetch fails or has no weather for the slot: it is read on demand on today's number. Today's and tomorrow's rescued slots keep their own rule (no blend means left failed).
+(`WeatherTriageEvaluator.refusesLowCloud`) it is left failed, with no row and no stand-down. The same holds if the prefetch fails or has no weather for the slot: it is read on demand on today's number. A prefetched read with no directional cloud (a partly failed cloud prefetch) is read once on demand too, and a slot with none there either is left failed, never rated without it. Today's and tomorrow's rescued slots keep their own rule (no blend means left failed).
 A slot first sent two days ahead and retried after UK midnight is a tomorrow slot and follows that rule too. The retry prefetch runs when either the rescue or a further-ahead swap is on.
 
 ## 4. Everything else that reads the number

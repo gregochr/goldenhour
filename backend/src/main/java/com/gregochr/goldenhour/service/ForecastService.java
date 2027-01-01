@@ -210,7 +210,9 @@ public class ForecastService {
      *
      * <p>Today or tomorrow: the blend must be there, with any rescue it calls for applied. Two or three
      * days ahead: a slot with no blend now is triaged on today's number, unless that number would stand
-     * it down on low cloud. Where the blend answers, triage answers as usual.
+     * it down on low cloud. Where the blend answers, triage answers as usual. A prefetched read with no
+     * directional reading (a partly failed cloud pre-fetch) is dropped and the slot read once on demand;
+     * with none there either, the slot is left alone, never rated without it.
      *
      * @param location   the location entity
      * @param date       the target date
@@ -226,10 +228,34 @@ public class ForecastService {
             EvaluationModel model, PrefetchedInputs prefetched) {
         PreEvalSlot slot = openSlot(location, date, targetType, tideTypes, model, null);
         Assembled assembled = assemble(slot, prefetched);
-        if (!retryAnswered(assembled.data(), slot.daysAhead())) {
+        if (LowCloudBlendProperties.isFurtherAhead(slot.daysAhead()) && assembled.data().directionalCloud() == null) {
+            assembled = readAgainOnDemand(slot, prefetched);
+        }
+        if (assembled == null || !retryAnswered(assembled.data(), slot.daysAhead())) {
             return Optional.empty();
         }
         return Optional.of(triage(slot, assembled.azimuth(), assembled.data(), assembled.response()));
+    }
+
+    /**
+     * The one on-demand read of a further-ahead retried slot whose prefetched read had no directional
+     * reading.
+     *
+     * @return the read, or {@code null} when the first read was already on demand, this one fails or it
+     *         has no directional reading either
+     */
+    private Assembled readAgainOnDemand(PreEvalSlot slot, PrefetchedInputs first) {
+        if (PrefetchedInputs.NONE.equals(first)) {
+            return null;
+        }
+        try {
+            Assembled again = assemble(slot, PrefetchedInputs.NONE);
+            return again.data().directionalCloud() == null ? null : again;
+        } catch (WeatherDataFetchException e) {
+            // Caught so that the caller does not try the on-demand read a second time.
+            LOG.warn("On-demand re-read of {} failed: {}", slot.taskKey(), e.getMessage());
+            return null;
+        }
     }
 
     /** Whether a retried slot that used the blend may be triaged on what has now been read. */
