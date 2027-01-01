@@ -199,10 +199,11 @@ class StarCheckTest {
         System.out.println(report);
     }
 
-    private static String python(String script, String... args) throws Exception {
+    private String python(String script, String... args) throws Exception {
         List<String> command = new ArrayList<>(List.of("python3", "-I", SCRIPTS.resolve(script).toString()));
         command.addAll(List.of(args));
-        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        // choose.py refuses paths outside the folder it is run from
+        Process process = new ProcessBuilder(command).directory(dir.toFile()).redirectErrorStream(true).start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertThat(process.waitFor()).as(output).isZero();
         return output;

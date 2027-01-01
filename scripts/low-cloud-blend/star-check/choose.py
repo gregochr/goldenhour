@@ -33,9 +33,18 @@ class BadInput(Exception):
     """Input that allows no selection."""
 
 
+def safe_path(p, base=None):
+    """Resolves p and requires it to be the working directory or under it; otherwise it is bad input."""
+    root = os.path.realpath(base or os.getcwd())
+    full = os.path.realpath(os.path.join(root, p))
+    if full != root and not full.startswith(root + os.sep):
+        raise BadInput(f"{p} is outside the working directory {root}; run from a folder that holds it")
+    return full
+
+
 def read_rows(paths):
     rows = []
-    for path in paths:
+    for path in [safe_path(p) for p in paths]:
         with open(path, encoding="utf-8") as handle:
             for number, line in enumerate(handle, start=1):
                 if not line.strip():
@@ -124,9 +133,12 @@ def choose(rows):
 
 
 def write(groups, notes, out):
+    out = safe_path(out)
+    if out == os.path.realpath(os.getcwd()):
+        raise BadInput("--out must be a folder of its own under the working directory, such as run")
     if os.path.exists(os.path.join(out, "batch")):
         raise BadInput(f"{out} already holds a sent check; choose another --out folder")
-    messages = os.path.join(out, "messages")
+    messages = safe_path(os.path.join(out, "messages"))
     os.makedirs(messages, exist_ok=True)
     for name in os.listdir(messages):
         os.remove(os.path.join(messages, name))

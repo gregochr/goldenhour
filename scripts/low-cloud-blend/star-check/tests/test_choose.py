@@ -105,36 +105,103 @@ class ChooseTest(unittest.TestCase):
         self.assertEqual(len(sel.choose(full(higher3=20, lower3=10))[0]["lower3"]), 10)
 
 
+def export(path, rows):
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write("".join(json.dumps(r) + "\n" for r in rows))
+    return path
+
+
+def run(*argv):
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        return sel.main(list(argv))
+
+
+def enter(case, folder):
+    case.addCleanup(os.chdir, os.getcwd())
+    os.chdir(folder)
+
+
 class MainTest(unittest.TestCase):
 
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        enter(self, folder.name)
+
     def run_main(self, rows, out):
-        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as handle:
-            handle.write("".join(json.dumps(r) + "\n" for r in rows))
-        self.addCleanup(os.remove, handle.name)
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            return sel.main([handle.name, "--out", out])
+        export("night.jsonl", rows)
+        return run("night.jsonl", "--out", out)
 
     def test_writes_manifest_and_exact_message_bytes(self):
-        with tempfile.TemporaryDirectory() as out:
-            rows = full()
-            for r in rows:
-                r["user_message"] = "Wind (90°)\nline — two"
-            self.assertEqual(self.run_main(rows, out), 0)
-            with open(os.path.join(out, "manifest.csv"), encoding="utf-8") as handle:
-                lines = handle.read().split("\n")
-            self.assertEqual(lines[0].strip(), ",".join(sel.FIELDS))
-            self.assertEqual(len([x for x in lines[1:] if x]), 200)
-            ident = lines[1].split(",")[0]
-            with open(os.path.join(out, "messages", ident + ".txt"), "rb") as handle:
-                self.assertEqual(handle.read(), "Wind (90°)\nline — two".encode("utf-8"))
+        out = "run"
+        rows = full()
+        for r in rows:
+            r["user_message"] = "Wind (90°)\nline — two"
+        self.assertEqual(self.run_main(rows, out), 0)
+        with open(os.path.join(out, "manifest.csv"), encoding="utf-8") as handle:
+            lines = handle.read().split("\n")
+        self.assertEqual(lines[0].strip(), ",".join(sel.FIELDS))
+        self.assertEqual(len([x for x in lines[1:] if x]), 200)
+        ident = lines[1].split(",")[0]
+        with open(os.path.join(out, "messages", ident + ".txt"), "rb") as handle:
+            self.assertEqual(handle.read(), "Wind (90°)\nline — two".encode("utf-8"))
 
     def test_nothing_written_when_short_empty_or_already_sent(self):
-        with tempfile.TemporaryDirectory() as out:
-            self.assertEqual(self.run_main(full(higher=5), out), 2)
-            self.assertEqual(self.run_main([], out), 2)
-            self.assertEqual(os.listdir(out), [])
-            os.mkdir(os.path.join(out, "batch"))
-            self.assertEqual(self.run_main(full(), out), 2)
+        out = "run"
+        self.assertEqual(self.run_main(full(higher=5), out), 2)
+        self.assertEqual(self.run_main([], out), 2)
+        self.assertFalse(os.path.exists(out))
+        os.makedirs(os.path.join(out, "batch"))
+        self.assertEqual(self.run_main(full(), out), 2)
+
+class PathTest(unittest.TestCase):
+    """Everything is read from and written under the working directory; nothing else is touched."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.top = os.path.realpath(folder.name)
+        self.work = os.path.join(self.top, "work")
+        self.outside = os.path.join(self.top, "outside")
+        os.mkdir(self.work)
+        os.mkdir(self.outside)
+        export(os.path.join(self.work, "night.jsonl"), full())
+        export(os.path.join(self.outside, "night.jsonl"), full())
+        enter(self, self.work)
+
+    def snapshot(self):
+        return sorted((root, sorted(dirs), sorted(files)) for root, dirs, files in os.walk(self.top))
+
+    def refused(self, *argv):
+        before = self.snapshot()
+        self.assertEqual(run(*argv), 2, argv)
+        self.assertEqual(self.snapshot(), before, argv)
+
+    def test_export_outside_the_working_folder(self):
+        self.refused(os.path.join(self.outside, "night.jsonl"), "--out", "run")
+        self.refused("night.jsonl", "../outside/night.jsonl", "--out", "run")
+
+    def test_out_outside_the_working_folder(self):
+        self.refused("night.jsonl", "--out", os.path.join(self.outside, "run"))
+        self.refused("night.jsonl", "--out", "../outside")
+        self.refused("night.jsonl", "--out", "run/../..")
+
+    def test_symlinks_leading_outside(self):
+        os.symlink(self.outside, "away")
+        os.mkdir("run")
+        os.symlink(self.outside, os.path.join("run", "messages"))
+        self.refused("away/night.jsonl", "--out", "fresh")
+        self.refused("night.jsonl", "--out", "away")
+        self.refused("night.jsonl", "--out", "run")
+
+    def test_out_is_the_working_folder(self):
+        os.mkdir("messages")
+        with open(os.path.join("messages", "keep"), "w") as handle:
+            handle.write("x")
+        self.refused("night.jsonl", "--out", ".")
+
+    def test_inside_is_accepted(self):
+        self.assertEqual(run(os.path.join(self.work, "night.jsonl"), "--out", "a/../run"), 0)
 
 
 if __name__ == "__main__":

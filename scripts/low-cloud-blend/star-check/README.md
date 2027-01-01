@@ -12,7 +12,7 @@ On your Mac, in a checkout of **the release production is running** (the stored 
 this checkout's), with JDK 25. Start on the morning after the recording night, in this folder.
 
 ```bash
-cd scripts/low-cloud-blend/star-check
+cd scripts/low-cloud-blend/star-check   # the exports and run/ must be in or under the folder you run from
 
 # 1. Export that night's requests (read-only). The date is the UTC date of the run.
 cat export.sql | ssh dockermacmini "docker exec -i goldenhour-db psql -X -At -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -v night=2027-01-02" > night1.jsonl
