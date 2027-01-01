@@ -32,9 +32,9 @@ First and last paragraphs stay as they are.
 
 **Heading:** Could PhotoCast look further ahead?
 
-> Knowing that Thursday might be dry is useful. For sunrise or sunset photography, I also want to know where the low cloud
-> is likely to be as the sun meets the horizon. A small shift in that cloud can be the difference between a sky full of
-> colour and a grey one.
+> Knowing that it might be dry later in the week is useful. For sunrise or sunset photography, I also want to know
+> where the low cloud is likely to be as the sun meets the horizon. A small shift in that cloud can be the
+> difference between a sky full of colour and a grey one.
 >
 > I wanted to know whether PhotoCast could offer something useful by looking further ahead. I'd expected longer-range
 > forecasts to be less accurate, so I tested a potential new feature that kept things simple: one word for each sunrise
