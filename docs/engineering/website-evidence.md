@@ -76,6 +76,50 @@ necessarily a mistake in the forecast.
   .565, .568, .558, .422, .380, .306 for days 0 to 6), so the finding does not rest on the average gap alone. These
   offset and correlation figures come from the review's independent recalculation, not from `leads.py`.
 
+## Behind the forecast: "A second opinion on low cloud" (`landing/how-its-built.html#second-opinion`)
+
+**What it shows.**
+- 43 test days, 15 November to 27 December 2026 (`low-cloud-blend-plan.md` §3: test days from 15 November, 43 of
+  them to 27 December), and 55 airports' reports at sunrise and sunset.
+- 859 "newly let through": the Met Office forecast alone was over the 60% rule and the four-model blend was not.
+  The blend was right on 582 and the Met Office on 277. "About one in three of those second opinions was wrong" is
+  277 of 859, and is about this direction only.
+- 786 "newly stood down": the blend alone was over the rule. The blend was right on 494, across the same 55
+  airports. Near our own places (10 airports) the figure was 54%; that was noticed after the result, so it is a
+  lead and not a finding (`low-cloud-blend-at-our-places-plan.md` §11).
+
+**Source.** `scripts/low-cloud-blend/data-cone/result.md`, "Flips";
+`low-cloud-blend-at-our-places-plan.md` §10. `landingSecondOpinion.test.js` pins 859, 582, 494, 786, 55 and 43 to
+that file.
+
+**What the counts are.**
+- 859 and 786 count looks, not distinct sunrises or sunsets: one event can count at each look made for it.
+- The viewpoints are made up, each 113 km from its airport so that the middle horizon point lands on it. These are
+  not PhotoCast's places.
+- The truth is broken or overcast cloud below 1,500 m, or fog, at the airport. "Right" means that the forecast was
+  right about low cloud being there or not. It says nothing about stars or colour.
+- The flips are counted under the plain 60% rule, without the thin-strip exemption the app also applies.
+- The test days are the ones the blend had already passed on directly over the airports, so this shows that the gain
+  survives the app's geometry, not that it repeats on fresh days.
+
+**Why airports and not ERA5.** ERA5 is ECMWF's model, and ECMWF is one of the four (`low-cloud-blend-plan.md` §2).
+
+**What the app does.**
+- Only the let-through half is shipped. The 17% fewer wrong calls counts both directions, so it is not used.
+- Rain or poor visibility can still rule a place out.
+- Where the four forecasts are unavailable, the single forecast decides alone; the page's "where all four are
+  available" covers this. That is any point read south of 50°N, in the south-east corner or from 1.6°E
+  (`low-cloud-blend-rescue-plan.md` §2), which means many east coast sunrises (they look up to 226 km out over the
+  North Sea), not only the far south, and also a missing model.
+
+**Switched on** 1 January 2027 (v2.48.1).
+
+**To update.**
+- January's weather scores both halves, with marks fixed beforehand (`low-cloud-blend-fresh-days-plan.md` §3).
+  After 30 January 2027 the last paragraph ("I'm checking it again on January's weather") must be replaced with the
+  result, whichever way it goes, and the paragraph on leaving ruling out aside re-read against it.
+- If the second opinion is switched off, rewrite the last three paragraphs.
+
 ## Behind the forecast: "From the field to the forecast" (`landing/how-its-built.html#field-to-forecast`)
 
 **What it shows.**
