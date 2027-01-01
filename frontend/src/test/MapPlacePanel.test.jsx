@@ -81,6 +81,7 @@ function panel(props = {}) {
       event={SUNSET_EVENT}
       rating={4}
       ratingKnown
+      walkMinutes={null}
       {...props}
     />
   );

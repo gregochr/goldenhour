@@ -32,6 +32,7 @@ import ChunkErrorBoundary from './components/shared/ChunkErrorBoundary.jsx';
 import { bootDialogHistory } from './utils/dialogHistory.js';
 import { takeMapRoute } from './utils/mapRoute.js';
 import asChunkLoad from './utils/chunkLoad.js';
+import { isProRole } from './utils/roles.js';
 
 // Sign-in and the other auth pages, as ONE route chunk (`components/auth/AuthPages.jsx` re-exports all
 // five; five `lazy()` calls on one module fetch it once). A signed-in reader never loads it, except
@@ -273,9 +274,9 @@ function AppInner() {
     // while the map is showing.
     // Your places: a boolean, never the role, so a Lite reader's provider never calls the endpoint.
     <SeasonsProvider>
-    <FavouritesProvider pro={role === 'PRO_USER' || role === 'ADMIN'}>
+    <FavouritesProvider pro={isProRole(role)}>
     {/* The plans write to the bookmarks' toast, so they sit inside its provider. No request under a Rewind. */}
-    <TripPlanProvider on={(role === 'PRO_USER' || role === 'ADMIN') && !rewind}>
+    <TripPlanProvider on={isProRole(role) && !rewind}>
     <GuideProvider closeShellDialogs={closeAllShellDialogs} activeScreen={activeScreen}>
     <div className="app-safe min-h-screen bg-bg">
       {/* The boundary and the briefing provider wrap BOTH the banner block and <main>, in that order

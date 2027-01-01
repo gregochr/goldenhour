@@ -29,9 +29,14 @@ const scores = buildScoreIndex([
     blueHourEnd: `${NEXT}T04:30:00Z`,
   },
 ]);
-const go = (over = {}) => placeGo({
-  location: PIN, event: SUNSET, scoreIndex: scores, driveMinutes: 70, driveTo: null, ...over,
-});
+const go = (over = {}) => {
+  const {
+    driveMinutes, walkMinutes, ...rest
+  } = { driveMinutes: 70, walkMinutes: null, ...over };
+  return placeGo({
+    location: PIN, event: SUNSET, scoreIndex: scores, journey: { driveMinutes, walkMinutes }, driveTo: null, ...rest,
+  });
+};
 const atPoint = (over = {}) => go({ location: POINT, driveTo: POINT.drivePointName, ...over });
 
 describe('placeGo, what is under the label', () => {

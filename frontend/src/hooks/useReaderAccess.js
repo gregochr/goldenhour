@@ -1,4 +1,5 @@
 import { useAuth } from '../context/AuthContext.jsx';
+import { isProRole } from '../utils/roles.js';
 
 /**
  * What this reader may see. {@code role} is read here and goes no further in the window-first subtree (plan §5c):
@@ -10,7 +11,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 export default function useReaderAccess() {
   const { role, username } = useAuth();
   const briefingCacheKey = `briefing:${role || 'anon'}`;
-  const isPro = role === 'PRO_USER' || role === 'ADMIN';
+  const isPro = isProRole(role);
   // Drive times from home are Pro (docs/engineering/pro-features-gate-plan.md §9).
   const driveLocked = !isPro;
   // The Map's tide curve and per-location tide match are Pro (docs/engineering/tide-pro-gate-plan.md §3).

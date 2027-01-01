@@ -9,6 +9,7 @@ import { appNow } from '../../../utils/rewind.js';
 import { firstViewLine } from '../../../utils/movedWords.js';
 import { standDownSentence } from '../../../utils/standDown.js';
 import { SLOT_VERDICT_LABEL } from '../../../utils/windowFirstCards.js';
+import { isProRole } from '../../../utils/roles.js';
 
 const NO_REASONS = { ownReason: null, regionReason: null, region: null };
 
@@ -55,7 +56,7 @@ function pickHere(pick, location) {
 /** Which of the Pro block, the Lite door and the breakdown this window may show. */
 function proGates({ userRole, event, outsidePicks }, { isHide, away, oneLight }) {
   const solar = event?.kind === 'solar' && !event.past && !isHide;
-  const isPro = userRole === 'ADMIN' || userRole === 'PRO_USER';
+  const isPro = isProRole(userRole);
   return {
     isPro,
     locked: userRole === 'LITE_USER' && solar && !outsidePicks && !away && !oneLight,

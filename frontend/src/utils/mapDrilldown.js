@@ -5,6 +5,7 @@ import { regionDriveMinutes } from './planningArea.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { eventInstantOf, lookupForWindow } from './locationSheet.js';
 import { calloutLeaveBy } from './mapCallout.js';
+import { journeyFrom } from './leaveBy.js';
 import { tierOf } from './mapTideFit.js';
 import { forecastFor } from './locationTypes.js';
 import { shapedTierRank } from './mapVerdict.js';
@@ -475,7 +476,7 @@ function locationRow(point, rating, {
   const eventTimeIso = eventInstantOf(
     lookupForWindow(scoreIndex, point.id, name, date, targetType), targetType,
   );
-  const leave = calloutLeaveBy(eventTimeIso, driveMinutes, driveMap?.get?.(point.id)?.walkMinutes ?? null);
+  const leave = calloutLeaveBy(eventTimeIso, journeyFrom(driveMap?.get?.(point.id)));
   const tideFact = lookupForWindow(tideIndex, point.id, name, date, targetType);
   return {
     id: point.id ?? null,

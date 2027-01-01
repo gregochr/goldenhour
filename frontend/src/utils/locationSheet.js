@@ -1,7 +1,7 @@
 import { windowTail, windowsOf } from './windowKeys.js';
 import { formatDriveDuration, formatTime } from './briefingDisplay.js';
 import { GLANCE_MINUTES } from './planningArea.js';
-import { leaveByParts, setupMinutesFor } from './leaveBy.js';
+import { leaveByParts } from './leaveBy.js';
 import { SLOT_VERDICT_LABEL } from './windowFirstCards.js';
 import { formatDate } from './intlFormat.js';
 import { isRuledOut, triageReasonOf } from './standDown.js';
@@ -548,14 +548,13 @@ export function shortDow(dateStr) {
  * so the cell and the place card cannot answer differently for the same fixture.
  *
  * @param {string|Date|null} eventTimeUtc the slot's own {@code solarEventTime}
- * @param {?number} driveMinutes the drive to the spot (the caller chooses whose: the map's origin,
- *        Ask's home)
- * @param {?number} [walkMinutes] the walk from the drive point those minutes end at; null when none is recorded
+ * @param {{driveMinutes: ?number, walkMinutes: ?number}} journey the drive to the spot (the caller chooses whose: the
+ *        map's origin, Ask's home) and the walk from its end, null when none is recorded ({@code leaveBy.js})
  * @returns {?{time: string, date: string, sameDay: boolean, dayWord: ?string}} or null on the terms
  *          {@code leaveByParts} answers null
  */
-export function departureWithDay(eventTimeUtc, driveMinutes, walkMinutes = null) {
-  const parts = leaveByParts(eventTimeUtc, driveMinutes, setupMinutesFor(walkMinutes));
+export function departureWithDay(eventTimeUtc, journey) {
+  const parts = leaveByParts(eventTimeUtc, journey);
   return parts && { ...parts, dayWord: parts.sameDay ? null : shortDow(parts.date) };
 }
 

@@ -4,6 +4,9 @@ import {
   indexByWindow, lightWindows, lookupForWindow, outsideLabel, slotVerdictOf, unratedSlotWord, windowsOf,
 } from '../utils/locationSheet.js';
 
+/** A journey with no walk recorded unless one is named. */
+const trip = (driveMinutes, walkMinutes = null) => ({ driveMinutes, walkMinutes });
+
 /**
  * The shared per-place index and formatting builders (`utils/locationSheet.js`): what the map's place card, Ask's "Plan
  * this" and Find read.
@@ -859,18 +862,18 @@ describe('eventInstantOf: this place\'s own sunrise or sunset, off its light bou
 describe('departureWithDay: from THIS location\'s own event time', () => {
   it('computes the departure and names no day for an ordinary drive', () => {
     // 20:41 BST − 1h6 − 20 min = 19:15.
-    expect(departureWithDay('2026-08-14T19:41:00', 66)).toMatchObject({ time: '19:15', dayWord: null });
-    expect(departureWithDay('2026-08-15T04:38:00', 66)).toMatchObject({ time: '04:12', dayWord: null });
+    expect(departureWithDay('2026-08-14T19:41:00', trip(66))).toMatchObject({ time: '19:15', dayWord: null });
+    expect(departureWithDay('2026-08-15T04:38:00', trip(66))).toMatchObject({ time: '04:12', dayWord: null });
   });
 
   it('⚠️ names the previous day for a drive search can now reach', () => {
     // 05:38 BST − 5h30 − 20 min = 23:48 on the FRIDAY, for a Saturday sunrise.
-    expect(departureWithDay('2026-08-15T04:38:00', 330)).toMatchObject({ time: '23:48', dayWord: 'Fri' });
+    expect(departureWithDay('2026-08-15T04:38:00', trip(330))).toMatchObject({ time: '23:48', dayWord: 'Fri' });
   });
 
   it('gives no departure when the drive or the event time is unknown', () => {
-    expect(departureWithDay('2026-08-14T19:41:00', null)).toBeNull();
-    expect(departureWithDay(null, 66)).toBeNull();
+    expect(departureWithDay('2026-08-14T19:41:00', trip(null))).toBeNull();
+    expect(departureWithDay(null, trip(66))).toBeNull();
   });
 });
 
