@@ -88,7 +88,11 @@ class SeasonCalendarTest {
     }
 
     private static SeasonWindow dates(String from, String to) {
-        return new SeasonWindow(LocalDate.parse(from), LocalDate.parse(to));
+        return new SeasonWindow(LocalDate.parse(from), LocalDate.parse(to), false);
+    }
+
+    private static SeasonWindow out(String from, String to) {
+        return new SeasonWindow(LocalDate.parse(from), LocalDate.parse(to), true);
     }
 
     private void rows(List<SeasonEntity> rows, List<LocationSeasonEntity> linkRows, Long... withPlaces) {
@@ -113,7 +117,7 @@ class SeasonCalendarTest {
         assertThat(served).extracting(SeasonDto::code).containsExactly("early", "heather");
         assertThat(served.get(1)).isEqualTo(new SeasonDto("heather", "Label heather", "flower",
                 "Mid-August to mid-September", "Began on 4 August this year",
-                List.of(dates("2026-08-04", "2026-09-15"), dates("2027-08-10", "2027-09-15"))));
+                List.of(out("2026-08-04", "2026-09-15"), dates("2027-08-10", "2027-09-15"))));
         assertThat(served.get(0).reported()).isNull();
     }
 
@@ -128,6 +132,20 @@ class SeasonCalendarTest {
         rows(List.of(last, over), List.of(), 1L, 2L);
 
         assertThat(calendar.served()).extracting(SeasonDto::reported).containsExactly(null, null);
+    }
+
+    @Test
+    @DisplayName("a stored report far from the usual dates is neither worded nor applied")
+    void farReportNotServed() {
+        SeasonEntity far = season(1, "far", "08-10", "09-15");
+        far.setOutOn(LocalDate.of(2026, 3, 1));
+        rows(List.of(far), List.of(), 1L);
+
+        SeasonDto served = calendar.served().getFirst();
+
+        assertThat(served.reported()).isNull();
+        assertThat(served.windows()).containsExactly(dates("2026-08-10", "2026-09-15"),
+                dates("2027-08-10", "2027-09-15"));
     }
 
     @Test
@@ -287,5 +305,69 @@ class SeasonCalendarTest {
         rows(List.of(bloom), List.of(), 1L);
 
         assertThat(calendar.served()).extracting(SeasonDto::reported).containsExactly(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2026-12-31T12:00:00Z,Began on 28 December this year",
+        "2027-01-01T12:00:00Z,Began on 28 December",
+    })
+    @DisplayName("a late December report on a January season is one window, still reported in the new year")
+    void reportAcrossNewYear(Instant now, String reported) {
+        clock.now = now;
+        SeasonEntity early = season(1, "early", "01-20", "02-28");
+        early.setOutOn(LocalDate.of(2026, 12, 28));
+        rows(List.of(early), List.of(link(7, 1, null)), 1L);
+
+        SeasonDto served = calendar.served().getFirst();
+
+        assertThat(served.reported()).isEqualTo(reported);
+        assertThat(served.windows()).filteredOn(SeasonWindow::reported)
+                .containsExactly(out("2026-12-28", "2027-02-28"));
+        assertThat(served.windows()).filteredOn(w -> w.start().getYear() == 2027).isEmpty();
+        assertThat(calendar.at(7L, LocalDate.of(2026, 12, 28))).extracting(PlaceSeason::code)
+                .containsExactly("early");
+        assertThat(calendar.at(7L, LocalDate.of(2026, 12, 27))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("over in January keeps last December's window served until that day, and next December usual")
+    void overAfterNewYear() {
+        clock.now = Instant.parse("2027-01-02T12:00:00Z");
+        SeasonEntity late = season(1, "late", "12-20", "12-31");
+        late.setOverOn(LocalDate.of(2027, 1, 5));
+        rows(List.of(late), List.of(link(7, 1, null)), 1L);
+
+        assertThat(calendar.served().getFirst().windows()).containsExactly(
+                dates("2026-12-20", "2027-01-04"), dates("2027-12-20", "2027-12-31"),
+                dates("2028-12-20", "2028-12-31"));
+        assertThat(calendar.at(7L, LocalDate.of(2027, 1, 4))).hasSize(1);
+        assertThat(calendar.at(7L, LocalDate.of(2027, 1, 5))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+        "2027-01-03T12:00:00Z,2026-12-28,null,2026-12-28,null",
+        "2027-01-03T12:00:00Z,2026-12-28,2027-01-02,null,2027-01-02",
+        "2027-01-03T12:00:00Z,2026-12-28,2027-02-10,2026-12-28,2027-02-10",
+        "2027-03-01T12:00:00Z,2026-12-28,null,null,null",
+        "2027-01-03T12:00:00Z,2026-03-01,2026-03-02,null,null",
+    })
+    @DisplayName("the current reports are what Operations shows: across New Year, over, to come, and too far")
+    void currentReports(Instant day, LocalDate outOn, LocalDate overOn, LocalDate currentOut, LocalDate currentOver) {
+        clock.now = day;
+        SeasonEntity early = season(1, "early", "01-20", "02-28");
+        early.setOutOn(outOn);
+        early.setOverOn(overOn);
+
+        assertThat(calendar.currentReports(early))
+                .isEqualTo(new SeasonCalendar.CurrentReports(currentOut, currentOver));
+    }
+
+    @Test
+    @DisplayName("an unreadable row has no current report")
+    void unreadableRowHasNoCurrentReport() {
+        assertThat(calendar.currentReports(season(1, "bad", "13-01", "13-02")))
+                .isEqualTo(new SeasonCalendar.CurrentReports(null, null));
     }
 }

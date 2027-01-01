@@ -59,7 +59,7 @@ DeleteSeason.propTypes = {
 
 /**
  * Operations → Places → Seasons (place-highlights-plan.md S3): every season as a row, not code. Add, edit, switch off,
- * this year's "out now" and "over" reports, and delete (refused while places have it). Its form opens in place, so it
+ * "out now" and "over" reports, and delete (refused while places have it). Its form opens in place, so it
  * writes no address and no history entry.
  */
 export default function SeasonsAdminView() {

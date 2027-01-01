@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import DailySpendChart from '../components/runs/cost/DailySpendChart.jsx';
 import CostChangeTable from '../components/runs/cost/CostChangeTable.jsx';
@@ -12,7 +12,13 @@ import {
 const measured = vi.hoisted(() => ({ width: 0 }));
 vi.mock('../hooks/useMeasuredWidth.js', () => ({ default: () => [null, measured.width] }));
 
-beforeEach(() => { measured.width = 0; });
+beforeEach(() => {
+  // A date outside the clock's year is drawn with its year, so the clock sits in the fixtures' year.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-02T12:00:00Z'));
+  measured.width = 0;
+});
+afterEach(() => vi.useRealTimers());
 
 function testedData(rangeDays = 14) {
   const data = costResponse();
@@ -190,6 +196,25 @@ describe('DailySpendChart geometry', () => {
     const last = box(dayTargets().at(-1));
     expect(labels).toHaveLength(8);
     expect(Number(labels.at(-1).getAttribute('x'))).toBeCloseTo(last.x + last.width / 2, 8);
+  });
+});
+
+describe('DailySpendChart date labels in a new year', () => {
+  it('shows the year of last year\'s days, each label clear of the next and the last inside the drawing', () => {
+    vi.setSystemTime(new Date('2027-01-05T12:00:00Z'));
+    measured.width = 343;
+    render(chart(spending(30, { OTHER: 1 })));
+    const labels = axisText().filter((node) => /^\d{1,2} (Oct|Nov) 2026$/.test(node.textContent));
+    expect(labels.length).toBeGreaterThan(1);
+    // The chart's own estimate of a label: 6px a character at its 10px.
+    const spans = labels.map((node) => {
+      const width = node.textContent.length * 6;
+      const x = Number(node.getAttribute('x'));
+      const left = node.getAttribute('text-anchor') === 'end' ? x - width : x - width / 2;
+      return { left, right: left + width };
+    });
+    spans.slice(1).forEach((span, i) => expect(span.left).toBeGreaterThanOrEqual(spans[i].right));
+    expect(spans.at(-1).right).toBeLessThanOrEqual(343);
   });
 });
 

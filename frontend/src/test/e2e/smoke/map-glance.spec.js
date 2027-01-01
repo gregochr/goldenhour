@@ -1,9 +1,10 @@
 import {
   test, expect, loginAndWaitForForecast, openMapView, openWeekBest, activeWindowId, SOLAR_ID, visibleChips,
-  installDialogDepthObserver, dialogDepth,
+  installDialogDepthObserver, dialogDepth, mapZoom,
 } from './fixture.js';
 import { pinnedUkToday } from './pinned-clock.js';
 import { injectTopics } from './topic-helpers.js';
+import { openPlaceFromFind } from './sheet-helpers.js';
 
 /**
  * The Glance-to-Map doors on the seeded fixture (docs/engineering/glance-to-map-plan.md): a Plan card opens the Map on its
@@ -290,17 +291,50 @@ async function chromeBoxes(page) {
   return boxes;
 }
 
+/** The zoom the Map settles at on one opened place (`HOME_AND_PLACE_MAX_ZOOM`, cameraGeometry.js). */
+const PLACE_ZOOM = 11;
+
+/**
+ * Resolves once the camera has finished its move to the opened place: at that place's zoom, with the map's own
+ * transforms and the toolbar's buttons identical on both sides of three animation frames. Which controls the toolbar
+ * draws (Tide: only with a coast in view) is decided when the move ends, so nothing may be read before.
+ */
+async function cameraAtRest(page) {
+  await expect.poll(() => mapZoom(page), { message: 'the Map to reach the opened place', timeout: 10_000 })
+    .toBe(PLACE_ZOOM);
+  let previous = null;
+  await expect.poll(async () => {
+    const current = await page.evaluate(() => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve(JSON.stringify([
+        ...[...document.querySelectorAll('.leaflet-map-pane, .leaflet-tile-container')].map((el) => el.style.transform),
+        ...[...document.querySelectorAll('[data-testid="wf-map-toolbar"] button')].map((el) => el.dataset.testid),
+      ])))));
+    }));
+    const unchanged = current === previous;
+    previous = current;
+    return unchanged;
+  }, { message: 'the Map camera and toolbar to come to rest' }).toBe(true);
+}
+
 for (const W of [768, 1024, 1440]) {
   test.describe(`The map chrome at ${W}`, () => {
     test.use({ viewport: { width: W, height: 900 } });
 
-    // Run twice: with whatever hot topics the calendar puts on the window, and with two topic chips certainly on it.
-    for (const injected of [false, true]) {
-      test(`toolbar, legend bar and the rest overlap neither each other nor the place panel, and the place stays clear of the toolbar${injected ? ', with topic chips' : ''}`, async ({ page }) => {
+    // The week's best place, with whatever hot topics the calendar puts on the window and with two topic chips certainly
+    // on it; then a coastal place, because the best may be inland with no coast in view and so no Tide button or strip.
+    for (const { injected, coastal, suffix } of [
+      { injected: false, suffix: '' },
+      { injected: true, suffix: ', with topic chips' },
+      { injected: false, coastal: 'Bamburgh Beach', suffix: ', on a coastal place' },
+    ]) {
+      test(`toolbar, legend bar and the rest overlap neither each other nor the place panel, and the place stays clear of the toolbar${suffix}`, async ({ page }) => {
         test.setTimeout(90_000);
         if (injected) await injectTopics(page);
         await loginAndWaitForForecast(page, 'pro');
-        await openWeekBest(page);
+        if (coastal) await openPlaceFromFind(page, coastal);
+        else await openWeekBest(page);
+        await cameraAtRest(page);
+        if (coastal) await expect(page.getByTestId('map-tide-button')).toBeVisible();
 
         const toolbar = page.getByTestId('wf-map-toolbar');
         await expect(toolbar).toBeVisible();

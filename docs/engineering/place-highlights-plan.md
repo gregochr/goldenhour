@@ -63,7 +63,7 @@ CREATE TABLE season (
     icon       VARCHAR(20) NOT NULL,          -- a key from the shipped set
     start_day  CHAR(5)     NOT NULL,          -- MM-dd, usual dates
     end_day    CHAR(5)     NOT NULL,
-    out_on     DATE,                          -- this year's report; ignored in any other year
+    out_on     DATE,                          -- a report; inside the usual dates, else nearest start (out) or end (over) within 60 days
     over_on    DATE,
     enabled    BOOLEAN     NOT NULL DEFAULT TRUE,
     CHECK (start_day <= end_day)              -- no season crosses New Year until a real one does
@@ -79,6 +79,9 @@ ALTER TABLE locations ADD COLUMN known_for VARCHAR(200);  -- words only: "An old
 
 **Links drive behaviour; words never do.** `known_for` is shown on the card and read by nothing else.
 
+- **Reports** belong to the nearest usual start (out) or end (over). A date inside the usual dates belongs to its own year. Outside them, more than 60 days
+  from it is refused on save (400, saying to change the dates instead; on update only if it or the dates changed) and ignored
+  if stored anyway.
 - **`SeasonCalendar`**: `at(place, date)` and `window(season, year)`. It merges the usual dates with this year's report, in one place.
 - **Icons** are a small shipped set (flower, bell, sprig, leaf, berry). An unknown key draws the flower. Only new artwork needs a release.
 - **The client holds no season names.** It draws the served label, dates in words, and icon key.
@@ -89,7 +92,8 @@ Fixed here so the phases can be built side by side.
 
 - **`GET /api/seasons`** (any signed-in reader; shared, no personal data): enabled seasons that have at least one enabled place, ordered by start day.
   `{ code, label, icon, when, reported, windows: [{ start, end }] }`. `when` is worded by the server ("Mid-August to mid-September"). `windows` holds ISO dates for this
-  year and next with this year's report applied. `reported` is null, or "Reported out on 4 August".
+  year and next with any report applied, each marked `reported` when an "out" report set its first day. `reported` is null, or "Began on 4 August this year"
+  ("this year" is dropped once the date is in another calendar year).
 - **`LocationDto`** gains `seasons: [{ code, note }]` (never null) and `knownFor` (nullable). The add and update requests take the same two: absent leaves
   them alone, `[]` or blank clears them, an unknown code is a 400 naming it.
 - **Admin** (`ADMIN` only): `GET`, `POST /api/admin/seasons`, `PUT`, `DELETE /api/admin/seasons/{code}`. The admin row adds `startDay`, `endDay`, `outOn`, `overOn`,
@@ -133,7 +137,7 @@ location type, the config dates and the map chip stay until S2.
 - The true span, never clipped to the feed; the season's code is in the row's id, so two seasons starting together do not clash.
 - One shared wire type, `season`, with one scoring case below the announce edge. ⚠️ An unknown type is scored as rare, raises the NEW badge and is filed
   under *Night sky*. `markFirstOfType` gives the sentence to the first row of a type only, so seasons must be exempt or lose it.
-- "Usually at its best from…", or "Reported out on 4 August". Nothing claims a flower is out without a report.
+- "Usually at its best from…", led by "Began on 4 August this year" on the reported window. Nothing claims a flower is out without a report.
 - Its own family, no fifth filter chip; not watchable; left out of Ask's list; the feed is evicted **after commit** when a season or link changes.
 
 **Afterwards, as its own plan: "a good spot for it"**, matching mist, frost and snow topics to places that suit them. Each needs a detector, so it is a different

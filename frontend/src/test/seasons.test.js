@@ -6,7 +6,7 @@ import {
 import {
   newSeasonPayload, savedSeasonBaselines, seasonPayload, storedSeasonFields,
 } from '../utils/seasonFields.js';
-import { deleteRefused, formError, reportThisYear, seasonBody } from '../utils/seasonAdmin.js';
+import { deleteRefused, formError, seasonBody } from '../utils/seasonAdmin.js';
 import { findPickRelaxation } from '../utils/mapDoorPlans.js';
 
 /** Invented: nothing in the client knows this code. */
@@ -106,10 +106,6 @@ describe('the admin season form rules', () => {
     expect(deleteRefused('Bell days', 3)).toContain('3 places have it');
   });
 
-  it('keeps only a report from this year', () => {
-    expect(reportThisYear('2026-04-01', '2026-06-01')).toBe('2026-04-01');
-    expect(reportThisYear('2025-04-01', '2026-06-01')).toBeNull();
-  });
 });
 
 describe('a location with nothing stored', () => {

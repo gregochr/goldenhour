@@ -676,6 +676,8 @@ public class LocationService {
             }
         }
         servedEpoch.bump();
+        // A re-enabled place may bring its season back.
+        seasonCalendar.invalidate();
         locationRepository.clearFailureState(saved.getId());
         saved.setConsecutiveFailures(0);
         saved.setDisabledReason(null);

@@ -156,6 +156,7 @@ coming-up:
                                                # sits on the supermoon rung, lists without badging
       solar-turning-point-mean-gap-days: 182.625  # two equinoxes and two solstices a year
       nlc-season-mean-gap-days: 365.25        # one season, once a year
+      season-mean-gap-days: 60.875            # configured: keeps a season row below the announce edge
       supermoon-mean-gap-days: 60.0           # a full moon within the perigee window, empirically
                                                # a little under every other lunar month
       eclipse-mean-gap-days: 1500.0           # placeholder pending a catalogue-derived figure —
