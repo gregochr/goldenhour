@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
@@ -48,6 +49,14 @@ public class OpenMeteoForecastResponse {
 
         @JsonProperty("cloud_cover_high")
         private List<Integer> cloudCoverHigh;
+
+        /**
+         * The four-model low-cloud blend per hour, before its table, set only on a four-model cloud
+         * fetch (low-cloud-blend-rescue-plan.md); an entry is {@code null} where a model is missing or
+         * the point has no blend. Never serialised.
+         */
+        @JsonIgnore
+        private List<Integer> blendLowCloud;
 
         @JsonProperty("cloud_cover_850hPa")
         private List<Integer> cloudCover850hPa;

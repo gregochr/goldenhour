@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
@@ -17,6 +18,7 @@ import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.util.TimeSlotUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import org.slf4j.Logger;
@@ -49,16 +51,29 @@ public class OpenMeteoService {
     private final DirectionalCloudFetcher directionalCloudFetcher;
 
     /**
-     * Constructs an {@code OpenMeteoService}.
+     * Constructs an {@code OpenMeteoService} with the low-cloud blend off.
      *
      * @param openMeteoClient resilient client for Open-Meteo API calls
      * @param jobRunService   service for recording API call metrics
      */
     public OpenMeteoService(OpenMeteoClient openMeteoClient, JobRunService jobRunService) {
+        this(openMeteoClient, jobRunService, new LowCloudBlendProperties());
+    }
+
+    /**
+     * Constructs an {@code OpenMeteoService}.
+     *
+     * @param openMeteoClient resilient client for Open-Meteo API calls
+     * @param jobRunService   service for recording API call metrics
+     * @param blendProperties the low-cloud blend mode, read by the batch cloud pre-fetch only
+     */
+    @Autowired
+    public OpenMeteoService(OpenMeteoClient openMeteoClient, JobRunService jobRunService,
+            LowCloudBlendProperties blendProperties) {
         this.openMeteoClient = openMeteoClient;
         this.jobRunService = jobRunService;
         this.inversionProfileFetcher = new InversionProfileFetcher(openMeteoClient);
-        this.prefetcher = new OpenMeteoPrefetcher(openMeteoClient);
+        this.prefetcher = new OpenMeteoPrefetcher(openMeteoClient, blendProperties);
         this.directionalCloudFetcher = new DirectionalCloudFetcher(openMeteoClient, jobRunService);
     }
 

@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.config.AppBuild;
 import com.gregochr.goldenhour.entity.EvaluationModel;
@@ -104,6 +105,10 @@ class ForecastServiceStepOrderTest {
     private Clock clock = Clock.fixed(Instant.parse("2026-08-11T12:00:00Z"), ZoneOffset.UTC);
     @Spy
     private AppBuild appBuild = new AppBuild("v2.28.0");
+
+    @org.mockito.Spy
+    private LowCloudBlendRecorder lowCloudBlendRecorder =
+            new LowCloudBlendRecorder(new LowCloudBlendProperties(), new WeatherTriageEvaluator());
 
     @InjectMocks
     private ForecastService forecastService;

@@ -271,7 +271,7 @@ final class SubmissionDispositions {
                     d.locationId(), d.locationName(), d.evaluationDate(), d.eventType(),
                     d.daysAhead(), DispositionCategory.SUBMISSION_FAILED,
                     allFailedDetail(d, slotBuckets),
-                    d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud());
+                    d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud(), d.blend());
         }
         List<BucketOutcome> failedBuckets = slotBuckets.stream().filter(b -> !b.success()).toList();
         String partialNote = partialFailureDetail(failedBuckets);
@@ -284,7 +284,7 @@ final class SubmissionDispositions {
         return new CandidateDisposition(
                 d.locationId(), d.locationName(), d.evaluationDate(), d.eventType(),
                 d.daysAhead(), d.category(), newDetail,
-                d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud());
+                d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud(), d.blend());
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.config.LowCloudBlendProperties;
 import com.gregochr.goldenhour.config.AppBuild;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
@@ -56,7 +57,8 @@ class ForecastServiceAirQualityTest {
                 new OpenMeteoService(client, mock(JobRunService.class)), augmentor, repository,
                 mock(ApplicationEventPublisher.class), new WeatherTriageEvaluator(),
                 mock(SlotAtmosphereWriter.class),
-                Clock.fixed(Instant.parse("2026-06-21T12:00:00Z"), ZoneOffset.UTC), new AppBuild("v1.0.0"));
+                Clock.fixed(Instant.parse("2026-06-21T12:00:00Z"), ZoneOffset.UTC), new AppBuild("v1.0.0"),
+                new LowCloudBlendRecorder(new LowCloudBlendProperties(), new WeatherTriageEvaluator()));
 
         ForecastPreEvalResult result = service.fetchWeatherAndTriage(location, DATE, TargetType.SUNSET,
                 Set.of(), EvaluationModel.SONNET, null);

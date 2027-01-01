@@ -12,6 +12,7 @@ import com.gregochr.goldenhour.entity.TideDetails;
 import com.gregochr.goldenhour.entity.TriageDetails;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.entity.LowCloudBlendDetails;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.exception.WeatherDataFetchException;
@@ -77,6 +78,7 @@ public class ForecastService {
             slotAtmosphereWriter;
     private final Clock clock;
     private final AppBuild appBuild;
+    private final LowCloudBlendRecorder lowCloudBlendRecorder;
 
     /**
      * Constructs a {@code ForecastService} with all required dependencies.
@@ -95,6 +97,8 @@ public class ForecastService {
      *                                {@code Europe/London} by {@link ForecastHorizon}
      * @param appBuild                the running build, stamped on every row that gets a rating or a
      *                                triage reason (V182)
+     * @param lowCloudBlendRecorder   records what the low-cloud blend said about a slot, in
+     *                                {@code record} mode only
      */
     public ForecastService(SolarService solarService, OpenMeteoService openMeteoService,
             ForecastDataAugmentor augmentor,
@@ -102,7 +106,7 @@ public class ForecastService {
             ApplicationEventPublisher eventPublisher, WeatherTriageEvaluator weatherTriageEvaluator,
             com.gregochr.goldenhour.service.evaluation.SlotAtmosphereWriter
                     slotAtmosphereWriter,
-            Clock clock, AppBuild appBuild) {
+            Clock clock, AppBuild appBuild, LowCloudBlendRecorder lowCloudBlendRecorder) {
         this.solarService = solarService;
         this.openMeteoService = openMeteoService;
         this.augmentor = augmentor;
@@ -112,6 +116,7 @@ public class ForecastService {
         this.slotAtmosphereWriter = slotAtmosphereWriter;
         this.clock = clock;
         this.appBuild = appBuild;
+        this.lowCloudBlendRecorder = lowCloudBlendRecorder;
     }
 
     /**
@@ -195,8 +200,14 @@ public class ForecastService {
         int azimuth = targetType == TargetType.SUNRISE
                 ? solarService.sunriseAzimuthDeg(slot.lat(), slot.lon(), date)
                 : solarService.sunsetAzimuthDeg(slot.lat(), slot.lon(), date);
-        AtmosphericData forecastData = augment(slot, azimuth, extraction, prefetched);
-        recordReading(slot, forecastData);
+        // Read once: the cloud approach and the blend's upwind point must agree on "now".
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        ForecastDataAugmentor.SolarPoint sunPoint = new ForecastDataAugmentor.SolarPoint(
+                slot.lat(), slot.lon(), azimuth, slot.eventTime());
+        AtmosphericData augmented = augment(slot, sunPoint, now, extraction, prefetched);
+        recordReading(slot, augmented);
+        AtmosphericData forecastData = lowCloudBlendRecorder.record(augmented, location, slot.daysAhead(),
+                sunPoint, now, prefetched.cloudCache());
         return triage(slot, azimuth, forecastData, extraction.forecastResponse());
     }
 
@@ -261,8 +272,8 @@ public class ForecastService {
     }
 
     /** Layers cloud, tide, orientation, surge, inversion and mist conditions onto the base data. */
-    private AtmosphericData augment(PreEvalSlot slot, int azimuth, WeatherExtractionResult extraction,
-            PrefetchedInputs prefetched) {
+    private AtmosphericData augment(PreEvalSlot slot, ForecastDataAugmentor.SolarPoint sunPoint,
+            LocalDateTime now, WeatherExtractionResult extraction, PrefetchedInputs prefetched) {
         LocationEntity location = slot.location();
         double lat = slot.lat();
         double lon = slot.lon();
@@ -274,10 +285,9 @@ public class ForecastService {
         // Augment with directional cloud and cloud approach
         publishEvent(slot, LocationTaskState.FETCHING_CLOUD);
         AtmosphericData withDirectional = augmentor.augmentWithDirectionalCloud(
-                extraction.atmosphericData(), lat, lon, azimuth, eventTime, jobRun, cloudCache);
+                extraction.atmosphericData(), lat, lon, sunPoint.solarAzimuth(), eventTime, jobRun, cloudCache);
         AtmosphericData withApproach = augmentor.augmentWithCloudApproach(
-                withDirectional, new ForecastDataAugmentor.SolarPoint(lat, lon, azimuth, eventTime),
-                LocalDateTime.now(ZoneOffset.UTC), jobRun, cloudCache);
+                withDirectional, sunPoint, now, jobRun, cloudCache);
 
         // Augment with tide data (skip state transition for non-coastal locations)
         Set<TideType> tideTypes = slot.tideTypes();
@@ -539,6 +549,7 @@ public class ForecastService {
                 .dewPointCelsius(data.weather().dewPointCelsius())
                 .tide(TideDetails.from(data.tide()))
                 .directionalCloud(DirectionalCloudDetails.from(data.directionalCloud()))
+                .lowCloudBlend(LowCloudBlendDetails.from(data.lowCloudBlend()))
                 .evaluationModel(slot.model())
                 .rating(evaluation.rating())
                 .fierySkyPotential(evaluation.fierySkyPotential())

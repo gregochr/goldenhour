@@ -218,6 +218,10 @@ public class ForecastEvaluationEntity {
     @Embedded
     private DirectionalCloudDetails directionalCloud;
 
+    /** What the low-cloud blend said (V258), or {@code null} when it was not recorded. Never served. */
+    @Embedded
+    private LowCloudBlendDetails lowCloudBlend;
+
     /** No longer written (basic-tier-removal-plan.md); kept for history. */
     @Column(name = "basic_fiery_sky_potential")
     private Integer basicFierySkyPotential;
