@@ -1,4 +1,5 @@
 // Retakes the public guide's screenshots (landing/guide/shots/*.webp and landing/shot-ahead.webp) from a LOCAL build.
+// Some committed pictures are captures from the live app instead (PRODUCTION_CAPTURES below).
 //
 // Run (from frontend/, after `npm run build` and with a backend jar built: see landing/README.md, "Retaking the
 // guide's screenshots"):
@@ -6,9 +7,10 @@
 //   VITE_API_TARGET=http://127.0.0.1:8083 npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
 //   node scripts/guide-shots/capture.mjs [shot-name ...]                 # no names = every shot but the production ones
 //   node scripts/guide-shots/capture.mjs --warnings                      # every shot that shows a weather warning
+// The WARNING_SHOTS pictures are live captures, so naming one, or --warnings, overwrites it with a local sample.
 // A shot in WARNING_SHOTS (shots.mjs) is taken twice, dark then light; the light picture is written beside the dark one
-// with a `-light` suffix. Those shots also draw the real basemap, so that run needs to reach server.arcgisonline.com
-// (through HTTPS_PROXY where set); every other shot stubs the tiles with a flat colour.
+// with a `-light` suffix. Those shots also draw the real basemap, so a run that takes one needs to reach
+// server.arcgisonline.com (through HTTPS_PROXY where set); every other shot stubs the tiles with a flat colour.
 // Needs `cwebp` (libwebp), found by absolute path: $CWEBP (absolute) or /opt/homebrew/bin, /usr/local/bin, /usr/bin. Writes the webp files in place (same names, so the pages are untouched) and PNG copies
 // to $GUIDE_SHOTS_TMP (default: a private mkdtemp directory, removed at the end of the run). Never touches landing/field-*.webp (genuine photographs).
 //
@@ -70,7 +72,7 @@ if (unknown.length) {
   process.exit(1);
 }
 // These files are production captures, so a run with no names must not overwrite them with local ones.
-const PRODUCTION_CAPTURES = new Set(['this-week-phone', 'shot-ahead']);
+const PRODUCTION_CAPTURES = new Set(['this-week-phone', 'shot-ahead', ...WARNING_SHOTS]);
 const browser = await launch();
 
 /** What a shot is handed: its sessions and its saved files follow the theme it is being taken in. */
