@@ -157,7 +157,7 @@ const GUIDE_PHRASES = {
     `never marked ${poor} for it`,
     `${WORTH_IT} marked ${STANDOUT_WORD} with medium confidence`,
     `shows the colour scale from ${LEGEND_ENDS}`,
-    `a ${MAYBE} rating beside the sunset and its time`,
+    `a ${WORTH_IT} rating beside sunrise Sat 08:26`,
     `Carrying ${WORTH_IT} · within 1h 30`,
     `${ui(WORTH_IT)}, ${ui(MAYBE)} or ${ui(STAND_DOWN)}, marked ${ui(STANDOUT_WORD)} where it applies`,
     ui(tideCostSentence(MAYBE, WORTH_IT)),

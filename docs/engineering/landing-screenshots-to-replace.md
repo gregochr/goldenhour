@@ -5,15 +5,18 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
-## Warning chips (2027-01-01, `weather-warnings-plan.md` §18.6): sample pictures standing in
+## Warning chips (retaken from the live app 2027-01-02, v2.48.2)
 
-The pictures in which a weather warning shows (`WARNING_SHOTS` in `frontend/scripts/guide-shots/shots.mjs`, eleven,
-each now dark and light) are local sample captures. They replace the production ones of 2026-12-31 and later entries
-below until the release allows production captures again.
+The eleven pictures in which a weather warning shows (`WARNING_SHOTS` in `frontend/scripts/guide-shots/shots.mjs`),
+dark and light, are production captures of the sunrise of Sat 2 January 2027, with a real Yellow warning of ice in
+force. The sunrise had just passed, so the app was read through its own admin Rewind (`X-Rewind-To`, 07:30 UTC), which
+turns the clock back and changes no forecast data. Only GET requests were sent. The home, bookmarks, plans and personal
+ratings were withheld from the page, so no home marker or drive time shows. Map tiles were drawn without seams.
 
-- [x] Final sample set taken with the chip fixes in, on the real basemap (`landing/README.md`, "Light pictures")
-- [x] Captions and alt texts: say "Example forecast.", and name the window each picture now opens
-- [ ] After release, retake from production, dark and light
+- [x] All eleven, dark and light, with captions ("Live forecast, 2 January 2027.") and alt texts
+- [ ] No Amber or Red warning was in force: retake `warn-places.webp`, `warn-where.webp` and `warn-region-label.webp`
+  on one if a level above Yellow is wanted
+- The home page's pair keeps "Example forecasts.", because `this-week-phone` is still a sample
 
 ## Production captures of 2026-12-31 (app v2.47.7)
 
@@ -36,12 +39,12 @@ These show the old window control, the kind chip, or the Aurora chip on a Sun ma
 until the change is released. No sample picture replaces a production one without the owner. Rewrite each alt text with
 the picture.
 
-- [ ] `landing/map-phone.webp` (home page)
-- [ ] `guide/shots/map-phone.webp` (`map.html#shot-map-phone`): switch in the picker row, time-only pill, no Aurora button
-- [ ] `guide/shots/map-split.webp` (`map.html#shot-map-split`): its alt says "Aurora possible" on a sunrise
-- [ ] `guide/shots/map-sunset.webp` (`map.html#shot-map`), `open-map.webp` (`this-week.html#shot-open`)
-- [ ] `guide/shots/warn-map-chips.webp`, `warn-map-open.webp`, `warn-places.webp`
-- [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): its alt says "Aurora possible" on a sunrise
+- [x] `landing/map-phone.webp` (home page)
+- [x] `guide/shots/map-phone.webp` (`map.html#shot-map-phone`): switch in the picker row, time-only pill, no Aurora button
+- [x] `guide/shots/map-split.webp` (`map.html#shot-map-split`): its alt says "Aurora possible" on a sunrise
+- [x] `guide/shots/map-sunset.webp` (`map.html#shot-map`), `open-map.webp` (`this-week.html#shot-open`)
+- [x] `guide/shots/warn-map-chips.webp`, `warn-map-open.webp`, `warn-places.webp`
+- [x] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): its alt says "Aurora possible" on a sunrise
 
 Retaken from the local sample build with the change: `map-window`, `map-book` and `ask-on-map` (all Sun), plus the
 new `night-cards` (`this-week.html#nights`), `shoot-question` (`getting-started.html#shoot`), `night-aurora`,
@@ -52,7 +55,8 @@ new `night-cards` (`this-week.html#nights`), `shoot-question` (`getting-started.
 Retaken from the local sample build with the change: `map-window`, `map-book`, `ask-on-map`, `map-place-panel`,
 `night-map`, `night-aurora` and `night-meteor`. The production pictures listed above (`map-phone` twice, `map-split`,
 `map-sunset`, `open-map`, `warn-map-chips`, `warn-map-open`, `warn-places`) still show the older window control with no
-Day | Night switch and no sunrise or sunset symbol; they are retaken with the rest of that list after release.
+Day | Night switch and no sunrise or sunset symbol (since retaken, 2027-01-02, above).
+
 ## The five guide pictures that still showed forecast stars (2026-12-31)
 
 `aurora-strip`, `aurora-banner`, `map-place-panel`, `bookmark-undo` and `find-open` were replaced by illustrative local

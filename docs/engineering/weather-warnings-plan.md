@@ -615,7 +615,8 @@ moves to the map's credit bar. No flag, one PR. This supersedes the map parts of
 - E2E at 1280, 390 and 320, both themes: no box under the chips, the map under them is clear (hit-tested), the credit is
   wholly inside the map and on top, including with a place sheet open on a phone.
 - `map.html`, `weather-warnings.html` and the home page's map picture are updated. The pictures are local sample captures
-  ("Example forecast."), dark with a light twin, until the release allows production ones.
+  ("Example forecast."), dark with a light twin, until the release allows production ones. (Retaken from the live app on
+  2027-01-02, v2.48.2; see `landing-screenshots-to-replace.md`.)
 
 ### 18.7 Review amendments (2027-01-01; two adversarial reviews). These supersede 18.1–18.6 where they differ.
 
