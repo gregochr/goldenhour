@@ -1,59 +1,70 @@
 # The four-model blend for sunrises that look out over the North Sea
 
-**Status:** plan, 2027-01-01, reviewed once. Asked for by the owner: sunrises matter as much as sunsets, and today a quarter of ours get no second opinion.
+**Status:** plan, 2027-01-01, reviewed once; corrected 2027-01-02 after the live check (§2). Asked for by the owner: sunrises matter as much as sunsets.
 
 ## 1. The gap
 
-`LowCloudBlend.hasBlend` is false from 1.6°E, because the live request takes its Met Office member from `best_match`, and Open-Meteo switches that to another model out there.
-One masked point (three horizon points at 113 km, one far point at 226 km) leaves the whole slot on today's number.
+The live request takes the blend's Met Office member from `best_match`, and Open-Meteo switches that to another model over the North Sea. The code knew one edge, 1.6°E at every latitude. **The real edge is further west in the north:** from
+54.9°N `best_match` is Norway's MET Nordic model wherever its grid reaches (read in Open-Meteo's public code, and seen live).
 
-Counted on the 264 enabled places plus two since disabled, sunrise geometry, every seventh day of a year: 25% of sunrises are masked, and no sunset.
+| Latitude | `best_match` stops being the Met Office at |
+|---|---|
+| below 54.9°N | 1.8°E (2.19°E for the Dutch model below 53.79°N); the code uses 1.6 |
+| 55.0 | 0.94°E |
+| 55.5 | 0.74°E |
+| 56.0 | 0.54°E |
+| 57.0 | 0.12°E |
 
-| Region | Places | 1 January | 20 March | Over the year |
-|---|---|---|---|---|
-| North York Moors & Coast | 35 | 23 | 35 | 90% |
-| Northumberland & Tyneside | 100 | 0 | 74 | 31% |
-| Yorkshire Dales | 62 | 0 | 12 | 6% |
-| Lake District | 67 | 0 | 0 | 0% |
+Counted on the 264 enabled places plus two since disabled, sunrise geometry, every seventh day of a year (13,992 sunrises, no sunset affected):
 
-**In 98% of them (3,421 of 3,493) only the far point is masked.** The other 72 have a horizon point in the mask, all in the North York Moors.
+| | Share of sunrises |
+|---|---|
+| Blend right today | 58% |
+| No blend today, far point (226 km) in the gap | 24% |
+| **Blend today, but its far figure used the wrong model** | 17% |
+| A horizon point (113 km) in the gap | 1% |
 
-## 2. What exists out there
+By region, sunrises with the far point in the gap: North York Moors & Coast 87%, Northumberland & Tyneside 64%, Yorkshire Dales 20%, Lake District none.
 
-Open-Meteo's open archive, runs of 30 December, eight points from 53.3 to 56.4°N and 1.0 to 3.4°E: the Met Office 2 km model, ARPEGE, ECMWF, DMI HARMONIE and AIFS all have every hour.
-So the same four forecasts are there. Only the way we ask for the Met Office one fails.
+**The 17% made no wrong decision.** In none of them is a horizon point in the gap, and the decision to let a slot back in reads only those. The far figure sets the thin-strip wording Claude sees. On 1 January no place is in the 17%; the
+first are in early February.
 
-## 3. Track F: the far point only (build now)
+## 2. What the live check showed (gate N0, 2 January 2027, 00:20 UTC)
 
-Ask for `ukmo_uk_deterministic_2km` by name at the eastern points, and let the far point use it.
+- A five-model request for 20 North Sea points was accepted, with every model present for the first 48 hours.
+- `ukmo_seamless` (Open-Meteo's join of the Met Office 2 km and 10 km models) equals `best_match` at five points inside the Met Office area, for all 96 hours and all three cloud layers. At three points in the gap it has every hour and
+  `best_match` is something else.
 
-**Why no new test is needed.** The decision to let a slot back in is made on the cone alone, and in these slots the cone is where the tables were tested. The far figure is then read beside it, and the
-test at our own places took the Met Office model by name at every point, the eastern far points included. So this is the tested arrangement, not a new one. January's verdict covers it as it covers the rest.
+So `ukmo_seamless` is today's Met Office member under its own name, for all four days. It replaces `ukmo_uk_deterministic_2km`, which the first version used and which stops at about 48 hours.
 
-**Rules:**
+## 3. The build (the far point only)
+
+**Why no new test is needed.** The decision is made on the cone, and in these slots the cone is where the tables were tested. The test at our own places took the Met Office model by name at every point, the eastern far points included.
+So this is the tested arrangement. January's verdict covers it as it covers the rest.
 
 1. Today's number stays `best_match` everywhere, byte for byte.
-2. The five-model request is used only for a chunk holding an eastern point (1.6°E and beyond, 51°N and north). Cells are ordered west first, so at most one chunk mixes. Every other chunk sends exactly today's request.
-3. If a five-model chunk is refused or unreadable, it and later eastern chunks are asked as four models. The land blend is never lost to an eastern failure. If the named model has no value, that point has no blend.
-4. The far point may be in the east for today and tomorrow only. Two and three days ahead keep the old mask: their Met Office member is another model with its own tables. An eastern point is blended only for the first 48 hours of its series (from 00:00 UTC today), so a western point sharing its 0.1 degree cell gets nothing on later days.
-5. The cone and the upwind point keep the old mask.
-6. The Model Config checkbox already in place switches it, with the rest of the blend. No new setting, column or prompt wording.
+2. **The mask follows the real edge:** besides the old rules, `hasBlend` is false from 54.9°N where longitude is at or beyond 0.95 − 0.42 × (latitude − 54.9). That lies 0.02 to 0.05° west of the edge from 54.9 to 58°N.
+3. **Eastern area:** that strip, and 1.6°E and beyond, at 51°N and north. A chunk holding an eastern point also asks for `ukmo_seamless`, which is the Met Office member there. Cells are ordered west first, so at most one chunk mixes. Every other chunk sends exactly
+   today's request.
+4. If a five-model chunk is refused or unreadable, it and later eastern chunks are asked as four models, and eastern points have no blend. The land blend is never lost to an eastern failure.
+5. The far point may be in the eastern area on any day the blend covers. The cone and the upwind point keep the mask, so a horizon point in the gap still means no blend.
+6. The Model Config settings already in place switch it. No new setting, column or prompt wording.
 
 **Cost:** 1.5 calls a point instead of 1.2, for eastern points only.
 
-**Gate before merging (N0):** a live request shows that `ukmo_uk_deterministic_2km` answers at North Sea points with hours to at least 48, and that the five-model form is accepted.
+## 4. A horizon point in the gap (left masked)
 
-## 4. Track C: a horizon point in the gap (left masked)
-
-About 0.5% of all sunrises. There "today's number" itself is another model at part of the cone, so the tables are not shown to hold. It would need a test against the North Sea platforms in NOAA's archive
-(EHJA, EHAK, EHFD, EHPG, ENLE, ENWV: 77 to 81 usable sunrises each, 6 October to 28 December; EHDV has 35). Not worth doing now. It becomes worth doing if places are added that look further east.
+1% of sunrises, all in the North York Moors & Coast. There "today's number" is itself another model at part of the cone, so the tables are not shown to hold. It would need a test against the North Sea platforms in NOAA's archive (EHJA, EHAK, EHFD, EHPG,
+ENLE, ENWV: 77 to 81 usable sunrises each, 6 October to 28 December; EHDV has 35). Worth doing if places are added that look further east.
 
 ## 5. Looked at and not chosen
 
 - **Three forecasts, without the Met Office:** not needed, all four reach.
 - **Today's far value beside a blended cone:** on 1,798 land rescues it changed the thin-strip reading in 7% and moved the far figure by over 20 points in 36%.
+- **`ukmo_seamless` everywhere:** the same answer on land, at 1.5 calls a point for every point.
 - **Six forecasts:** `low-cloud-more-models-plan.md` decides that for everywhere; its proof on fresh days comes in mid-February at the earliest.
 
 ## 6. Checks after release
 
-Near-term rows for North York Moors & Coast sunrises carry a blend, where today most carry none. No rise in fallback warnings. The day's call total stays under 9,500.
+Near-term rows for North York Moors & Coast sunrises carry a blend, where today most carry none. No rise in fallback warnings. The day's call total stays under 9,500. If Open-Meteo moves the edge again, the two models stop matching on land: repeat §2's comparison when a fallback or a jump in
+disagreement is seen.

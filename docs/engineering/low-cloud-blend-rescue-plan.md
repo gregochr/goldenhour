@@ -39,7 +39,7 @@ calls a point, not 1.2. B0 mapped where the two differ, and **a point there has 
 - east of 1.6°E, at every latitude;
 - the corner between: south of 51°N and east of `2 × (latitude - 50) - 0.3` degrees.
 
-Since 2027-01-01 the far point may be in the east (1.6°E and beyond, 51°N and north) for today and tomorrow: `low-cloud-blend-north-sea-plan.md`.
+Corrected 2027-01-02: the single edge at 1.6°E was wrong north of 54.9°N, where `best_match` leaves the Met Office further west, so the mask now follows that edge too. The far point may be in the masked east on any day the blend covers: `low-cloud-blend-north-sea-plan.md`.
 
 Most of the south coast's winter horizon points are in there. The hidden days count how many places this leaves out.
 

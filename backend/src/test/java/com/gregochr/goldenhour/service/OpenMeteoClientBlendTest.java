@@ -251,7 +251,7 @@ class OpenMeteoClientBlendTest {
         assertThat(pauses).isEmpty();
     }
 
-    private static final String FIVE = MODELS + ",ukmo_uk_deterministic_2km";
+    private static final String FIVE = MODELS + ",ukmo_seamless";
 
     private static double[] west(int i) {
         return new double[]{55.0 + i * 0.01, -1.5};
@@ -272,7 +272,7 @@ class OpenMeteoClientBlendTest {
             return base;
         }
         return base.replace("\"cloud_cover_low_icon_eu\"",
-                "\"cloud_cover_low_ukmo_uk_deterministic_2km\":" + named + ",\"cloud_cover_low_icon_eu\"");
+                "\"cloud_cover_low_ukmo_seamless\":" + named + ",\"cloud_cover_low_icon_eu\"");
     }
 
     private static String echoAll(List<double[]> coords, String named) {
@@ -408,11 +408,11 @@ class OpenMeteoClientBlendTest {
         server.verify();
     }
 
-    @Test
-    @DisplayName("a far point in the east reads the named model through the whole fetch")
-    void farEastSlotReadsNamedModel() {
+    @ParameterizedTest
+    @ValueSource(doubles = {-1.5, -2.34})
+    @DisplayName("a far point beyond 1.6E or in the northern strip reads the named model through the whole fetch")
+    void farEastSlotReadsNamedModel(double lon) {
         double lat = 55.0;
-        double lon = -1.5;
         List<double[]> points = DirectionalSamplingGeometry.computeDirectionalCloudPoints(lat, lon, 90);
         String times = java.util.stream.IntStream.range(12, 18)
                 .mapToObj(h -> "\"2030-01-15T" + h + ":00\"")
@@ -420,8 +420,10 @@ class OpenMeteoClientBlendTest {
         String reply = points.stream().map(p -> "{\"hourly\":{\"time\":[" + times + "],"
                 + series("low_best_match", 80) + series("mid_best_match", 40) + series("high_best_match", 30)
                 + series("low_icon_eu", 40) + series("low_arpege_europe", 40) + series("low_ecmwf_ifs025", 40)
-                + series("low_ukmo_uk_deterministic_2km", 0).replaceAll(",$", "") + "}}")
+                + series("low_ukmo_seamless", 0).replaceAll(",$", "") + "}}")
                 .collect(java.util.stream.Collectors.joining(",", "[", "]"));
+        double farLon = points.get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX)[1];
+        assertThat(farLon).isBetween(lon < -2 ? 1.0 : 1.6, lon < -2 ? 1.5 : 2.5);
         server.expect(once(), queryParam("models", FIVE))
                 .andRespond(withSuccess(reply, MediaType.APPLICATION_JSON));
         // Only the far point is in the east, so it goes last in the request and the reply order is moot.
@@ -444,66 +446,6 @@ class OpenMeteoClientBlendTest {
     private static String series(String name, int value) {
         return "\"cloud_cover_" + name + "\":[" + String.join(",", Collections.nCopies(6, String.valueOf(value)))
                 + "],";
-    }
-
-    /** A five-model reply of 72 hours from 2030-01-15T00:00, every model 40. */
-    private static String threeDayPoint() {
-        String times = java.util.stream.IntStream.range(0, 72)
-                .mapToObj(h -> "\"" + java.time.LocalDateTime.of(2030, 1, 15, 0, 0).plusHours(h) + "\"")
-                .collect(java.util.stream.Collectors.joining(","));
-        return "{\"hourly\":{\"time\":[" + times + "]," + java.util.stream.Stream.of("low_best_match",
-                        "mid_best_match", "high_best_match", "low_icon_eu", "low_arpege_europe",
-                        "low_ecmwf_ifs025", "low_ukmo_uk_deterministic_2km")
-                .map(name -> "\"cloud_cover_" + name + "\":["
-                        + String.join(",", Collections.nCopies(72, "40")) + "]")
-                .collect(java.util.stream.Collectors.joining(",")) + "}}";
-    }
-
-    @Test
-    @DisplayName("an eastern point is blended for 48 hours only; a western one in the same chunk for all")
-    void easternBlendStopsAfterTwoDays() {
-        server.expect(once(), queryParam("models", FIVE)).andRespond(withSuccess(
-                array(threeDayPoint(), 2), MediaType.APPLICATION_JSON));
-
-        List<OpenMeteoForecastResponse> responses = client.fetchBlendedCloudBatch(List.of(west(0), east(0)));
-
-        server.verify();
-        List<Integer> eastern = responses.get(1).getHourly().getBlendLowCloud();
-        assertThat(eastern).hasSize(72);
-        assertThat(eastern.get(47)).isEqualTo(40);
-        assertThat(eastern.subList(48, 72)).containsOnlyNulls();
-        assertThat(responses.get(0).getHourly().getBlendLowCloud().get(48)).isEqualTo(40);
-    }
-
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    @DisplayName("two days ahead, a western far point in a cell fetched at an eastern coordinate has no blend")
-    void sharedCellGivesNoBlendTwoDaysAhead(boolean fetchedInTheEast) {
-        double lat = 55.0;
-        // Puts the far point (about 3.54 degrees east of the observer) at about 1.57, in the 1.6 cell.
-        double lon = 1.57 - (DirectionalSamplingGeometry.computeDirectionalCloudPoints(lat, 0.0, 90).get(4)[1]);
-        List<double[]> points = DirectionalSamplingGeometry.computeDirectionalCloudPoints(lat, lon, 90);
-        double[] far = points.get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX);
-        assertThat(far[1]).isBetween(1.55, 1.5999);
-        double[] fetchedAt = fetchedInTheEast ? new double[]{far[0], 1.62} : far;
-        assertThat(com.gregochr.goldenhour.model.CloudPointCache.gridKey(fetchedAt[0], fetchedAt[1]))
-                .isEqualTo(com.gregochr.goldenhour.model.CloudPointCache.gridKey(far[0], far[1]));
-        List<double[]> asked = new ArrayList<>(points.subList(0, 3));
-        asked.add(fetchedAt);
-        server.expect(once(), request -> { }).andRespond(withSuccess(
-                array(threeDayPoint(), asked.size()), MediaType.APPLICATION_JSON));
-        List<OpenMeteoForecastResponse> responses = client.fetchBlendedCloudBatch(asked);
-        java.util.Map<String, OpenMeteoForecastResponse> cells = new java.util.HashMap<>();
-        for (int i = 0; i < asked.size(); i++) {
-            LowCloudBlendFixtures.put(cells, asked.get(i), responses.get(i));
-        }
-        DirectionalCloudFetcher.ApproachQuery query = new DirectionalCloudFetcher.ApproachQuery(lat, lon, 90,
-                java.time.LocalDateTime.of(2030, 1, 17, 8, 0), java.time.LocalDateTime.of(2030, 1, 15, 0, 10),
-                com.gregochr.goldenhour.entity.TargetType.SUNRISE, 270, 8.0);
-
-        assertThat(LowCloudBlendReader
-                .read(new com.gregochr.goldenhour.model.CloudPointCache(cells), query, 2).isPresent())
-                .isEqualTo(!fetchedInTheEast);
     }
 
     @Test

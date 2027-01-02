@@ -53,7 +53,7 @@ final class LowCloudBlendReader {
                 cone.add(cell(cache, points.get(i), query));
             }
             double[] farPoint = points.get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX);
-            Cell far = LowCloudBlend.hasFarBlend(farPoint[0], farPoint[1], daysAhead)
+            Cell far = LowCloudBlend.hasFarBlend(farPoint[0], farPoint[1])
                     ? cached(cache, farPoint, query) : null;
             if (far == null || cone.contains(null)
                     || !LowCloudBlend.modelCovers(daysAhead, query.currentTime(), cone.get(0).eventHour())) {

@@ -174,36 +174,41 @@ class LowCloudBlendReaderTest {
 
     /** An observer looking east at sunrise geometry: every point is cached with the same blend. */
     private static Optional<BlendedCloud> readLookingEast(double lon, int daysAhead) {
-        DirectionalCloudFetcher.ApproachQuery query = new DirectionalCloudFetcher.ApproachQuery(55.0, lon, 90,
+        return readLookingEast(55.0, lon, daysAhead);
+    }
+
+    private static Optional<BlendedCloud> readLookingEast(double lat, double lon, int daysAhead) {
+        DirectionalCloudFetcher.ApproachQuery query = new DirectionalCloudFetcher.ApproachQuery(lat, lon, 90,
                 LowCloudBlendFixtures.SUNSET, LowCloudBlendFixtures.NOW.minusDays(3),
                 LowCloudBlendFixtures.TARGET, 270, 8.0);
         Map<String, OpenMeteoForecastResponse> cells = new java.util.HashMap<>();
-        for (double[] point : DirectionalSamplingGeometry.computeDirectionalCloudPoints(55.0, lon, 90)) {
+        for (double[] point : DirectionalSamplingGeometry.computeDirectionalCloudPoints(lat, lon, 90)) {
             put(cells, point, response(90, 40, 30, flat(30)));
         }
         return LowCloudBlendReader.read(new CloudPointCache(cells), query, daysAhead);
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, 1})
-    @DisplayName("an eastern far point reads for today and tomorrow")
+    @ValueSource(ints = {0, 1, 2, 3})
+    @DisplayName("an eastern far point reads on every day, through that day's far table")
     void easternFarPointOpen(int daysAhead) {
         List<double[]> points = DirectionalSamplingGeometry.computeDirectionalCloudPoints(55.0, -1.5, 90);
         assertThat(points.get(4)[1]).isGreaterThan(1.6);
-        assertThat(points.subList(0, 3)).allSatisfy(p -> assertThat(p[1]).isLessThan(1.5));
+        assertThat(points.subList(0, 3)).allSatisfy(p -> assertThat(p[1]).isLessThan(0.9));
 
         BlendedCloud blend = readLookingEast(-1.5, daysAhead).orElseThrow();
 
-        assertThat(blend.far()).isEqualTo(LowCloudBlend.Tables.ONE_DAY.far(30));
+        assertThat(blend.far()).isEqualTo(LowCloudBlend.Tables.forDaysAhead(daysAhead).far(30));
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = {2, 3})
-    @DisplayName("an eastern far point stays masked two and three days ahead")
-    void easternFarPointClosed(int daysAhead) {
-        assertThat(readLookingEast(-1.5, daysAhead)).isEmpty();
-        // The same look further west reads, so it is the mask that closes it.
-        assertThat(readLookingEast(-3.0, daysAhead)).isPresent();
+    @Test
+    @DisplayName("a cone point in the northern strip reads nothing")
+    void stripConePointClosed() {
+        List<double[]> points = DirectionalSamplingGeometry.computeDirectionalCloudPoints(55.5, -0.8, 90);
+        assertThat(points.get(1)[1]).isBetween(0.9, 1.1);
+
+        assertThat(readLookingEast(55.5, -0.8, 0)).isEmpty();
+        assertThat(readLookingEast(55.5, -1.5, 0)).isPresent();
     }
 
     @Test

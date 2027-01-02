@@ -104,8 +104,8 @@ class LowCloudBlendTest {
     @CsvSource({
         "49.999, -5.0, false",
         "50.0, -5.0, true",
-        "55.0, 1.5999, true",
-        "55.0, 1.6, false",
+        "54.5, 1.5999, true",
+        "54.5, 1.6, false",
         "60.0, 2.0, false",
         "50.0, -0.3001, true",
         "50.0, -0.3, false",
@@ -117,6 +117,23 @@ class LowCloudBlendTest {
     @DisplayName("the mask: south of 50, east of 1.6, and the corner south of 51")
     void mask(double lat, double lon, boolean blendable) {
         assertThat(LowCloudBlend.hasBlend(lat, lon)).isEqualTo(blendable);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "54.89, 1.5, true",
+        "54.9, 0.949, true",
+        "54.9, 0.95, false",
+        "55.5, 0.69, true",
+        "55.5, 0.70, false",
+        "57.0, 0.06, true",
+        "57.0, 0.07, false"
+    })
+    @DisplayName("from 54.9N the mask follows the slanted edge of the Met Office area")
+    void northernEdge(double lat, double lon, boolean blendable) {
+        assertThat(LowCloudBlend.hasBlend(lat, lon)).isEqualTo(blendable);
+        assertThat(LowCloudBlend.inEasternArea(lat, lon)).isEqualTo(!blendable);
+        assertThat(LowCloudBlend.hasFarBlend(lat, lon)).isTrue();
     }
 
     @ParameterizedTest
@@ -135,20 +152,16 @@ class LowCloudBlendTest {
 
     @ParameterizedTest
     @CsvSource({
-        "51.0, 1.60, 0, true",
-        "51.0, 1.60, 1, true",
-        "51.0, 1.60, 2, false",
-        "51.0, 1.60, 3, false",
-        "51.0, 1.60, 4, false",
-        "50.99, 1.60, 0, false",
-        "51.0, 1.59, 2, true",
-        "55.0, -1.5, 3, true",
-        "49.9, -5.0, 0, false",
-        "50.5, 0.701, 0, false"
+        "51.0, 1.60, true",
+        "50.99, 1.60, false",
+        "55.0, -1.5, true",
+        "49.9, -5.0, false",
+        "49.9, 2.0, false",
+        "50.5, 0.701, false"
     })
-    @DisplayName("the far point may be in the east for today and tomorrow only")
-    void farMask(double lat, double lon, int daysAhead, boolean blendable) {
-        assertThat(LowCloudBlend.hasFarBlend(lat, lon, daysAhead)).isEqualTo(blendable);
+    @DisplayName("the far point is also open in the eastern area")
+    void farMask(double lat, double lon, boolean blendable) {
+        assertThat(LowCloudBlend.hasFarBlend(lat, lon)).isEqualTo(blendable);
     }
 
     @ParameterizedTest

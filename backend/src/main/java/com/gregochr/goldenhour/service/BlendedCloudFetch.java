@@ -20,7 +20,7 @@ import java.util.function.Function;
  * models' columns are dropped. One instance per call, because it remembers falling back.
  *
  * <p>A chunk holding a point in the eastern area ({@link LowCloudBlend#inEasternArea}) also asks for
- * the Met Office 2 km model by name, and at those points it is the blend's Met Office member: never
+ * the Met Office model by name, and at those points it is the blend's Met Office member: never
  * {@code best_match}, which is another model there (low-cloud-blend-north-sea-plan.md). If that
  * five-model form is refused or unreadable, that chunk and later eastern chunks are asked as four
  * models, so eastern points have no blend, with one warning.
@@ -36,14 +36,11 @@ final class BlendedCloudFetch {
     /** The four models, {@code best_match} first: it stands in for the Met Office model. */
     static final String MODELS = "best_match,icon_eu,arpege_europe,ecmwf_ifs025";
 
-    /** The Met Office 2 km model, the Met Office member at eastern points. */
-    static final String NAMED_MET = "ukmo_uk_deterministic_2km";
+    /** The Met Office 2 km and 10 km models joined, as {@code best_match} is on land. */
+    static final String NAMED_MET = "ukmo_seamless";
 
     /** What a chunk holding an eastern point asks for. */
     static final String EASTERN_MODELS = MODELS + "," + NAMED_MET;
-
-    /** Hours from 00:00 UTC today an eastern point is blended for, so a cell it shares gives no later day. */
-    static final int EASTERN_BLEND_HOURS = 48;
 
     private static final String[] MEMBERS = MODELS.split(",");
 
@@ -160,8 +157,7 @@ final class BlendedCloudFetch {
 
     /**
      * The per-hour blend; every entry null for a masked point or where any model is missing. An eastern
-     * point reads the named model's column, so it has none from a four-model reply, and has none from
-     * {@link #EASTERN_BLEND_HOURS} on (the series starts at 00:00 UTC today: no past days are asked).
+     * point reads the named model's column, so it has none from a four-model reply.
      */
     private static List<Integer> blend(JsonNode hourly, int hours, double[] coord) {
         boolean eastern = LowCloudBlend.inEasternArea(coord[0], coord[1]);
@@ -170,8 +166,7 @@ final class BlendedCloudFetch {
         List<Integer> blend = new ArrayList<>(hours);
         for (int hour = 0; hour < hours; hour++) {
             Integer[] values = new Integer[MEMBERS.length];
-            boolean open = blendable && (!eastern || hour < EASTERN_BLEND_HOURS);
-            for (int member = 0; member < MEMBERS.length && open; member++) {
+            for (int member = 0; member < MEMBERS.length && blendable; member++) {
                 String model = member == 0 ? met : MEMBERS[member];
                 values[member] = percent(hourly.path(LAYERS[0] + "_" + model).path(hour));
             }
