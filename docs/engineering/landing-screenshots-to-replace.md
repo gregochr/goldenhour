@@ -73,7 +73,7 @@ take it from sample data (`map-phone-home`), but a run with no names skips it.
 "Also good", "Early promise" and a "Best bet" that is not the week's best are now in the card's top row, not in a notch
 over its edge. `this-week-phone` (also the home page's hero) and `this-week-days` were retaken from a local build with
 `capture.mjs`, same names and sizes; `this-week-days` shows no such label in this capture. The production retake already
-listed above for both covers them.
+listed below for both covers them.
 
 - [x] `guide/shots/this-week-phone.webp`, `this-week-days.webp`, local sample captures
 
