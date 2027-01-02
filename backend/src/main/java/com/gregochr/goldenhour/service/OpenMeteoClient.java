@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -31,6 +32,7 @@ import java.util.function.Function;
 import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * Resilient wrapper around the Open-Meteo HTTP APIs.
@@ -399,7 +401,8 @@ public class OpenMeteoClient {
      * low-cloud blend (low-cloud-blend-rescue-plan.md). The layers read today are the
      * {@code best_match} member's. A chunk that is refused as invalid, unreadable or lacks
      * {@code best_match} values is asked again in today's form, as is every later chunk of this call;
-     * see {@link BlendedCloudFetch}.
+     * see {@link BlendedCloudFetch}. Points in the eastern area are asked for last, so at most one chunk
+     * mixes them with western points; the answers come back in the caller's order.
      *
      * @param coords list of [lat, lon] pairs
      * @return list of length {@code coords.size()} — {@code null} where a chunk failed
@@ -409,11 +412,21 @@ public class OpenMeteoClient {
     @RateLimiter(name = "open-meteo")
     public List<OpenMeteoForecastResponse> fetchBlendedCloudBatch(List<double[]> coords) {
         BlendedCloudFetch fetch = new BlendedCloudFetch(objectMapper,
-                chunk -> requestForecastJson(chunk, CLOUD_ONLY_PARAMS, forecastRestClient, null, null,
-                        false, BlendedCloudFetch.MODELS),
+                (chunk, models) -> requestForecastJson(chunk, CLOUD_ONLY_PARAMS, forecastRestClient, null, null,
+                        false, models),
                 chunk -> fetchForecastChunk(chunk, CLOUD_ONLY_PARAMS, forecastRestClient),
                 () -> sleeper.accept(interChunkDelayMs));
-        return fetchForecastBatchInternal(coords, fetch::chunk);
+        // Stable sort: western points keep their order first, eastern points follow in theirs.
+        List<Integer> order = IntStream.range(0, coords.size()).boxed()
+                .sorted(Comparator.comparing(i -> LowCloudBlend.inEasternArea(coords.get(i)[0], coords.get(i)[1])))
+                .toList();
+        List<OpenMeteoForecastResponse> fetched =
+                fetchForecastBatchInternal(order.stream().map(coords::get).toList(), fetch::chunk);
+        List<OpenMeteoForecastResponse> results = new ArrayList<>(Collections.nCopies(coords.size(), null));
+        for (int i = 0; i < fetched.size(); i++) {
+            results.set(order.get(i), fetched.get(i));
+        }
+        return results;
     }
 
     /**

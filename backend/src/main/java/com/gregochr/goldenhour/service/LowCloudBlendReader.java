@@ -52,7 +52,9 @@ final class LowCloudBlendReader {
             for (int i = 0; i < DirectionalSamplingGeometry.SOLAR_CONE_POINT_COUNT; i++) {
                 cone.add(cell(cache, points.get(i), query));
             }
-            Cell far = cell(cache, points.get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX), query);
+            double[] farPoint = points.get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX);
+            Cell far = LowCloudBlend.hasFarBlend(farPoint[0], farPoint[1])
+                    ? cached(cache, farPoint, query) : null;
             if (far == null || cone.contains(null)
                     || !LowCloudBlend.modelCovers(daysAhead, query.currentTime(), cone.get(0).eventHour())) {
                 return Optional.empty();
@@ -74,9 +76,12 @@ final class LowCloudBlendReader {
     /** A cached point with a blend series, or null when it is masked, uncached or has none. */
     private static Cell cell(CloudPointCache cache, double[] point,
             DirectionalCloudFetcher.ApproachQuery query) {
-        if (!LowCloudBlend.hasBlend(point[0], point[1])) {
-            return null;
-        }
+        return LowCloudBlend.hasBlend(point[0], point[1]) ? cached(cache, point, query) : null;
+    }
+
+    /** A cached point with a blend series, whatever the mask says, or null when uncached or has none. */
+    private static Cell cached(CloudPointCache cache, double[] point,
+            DirectionalCloudFetcher.ApproachQuery query) {
         OpenMeteoForecastResponse response = cache.get(point[0], point[1]);
         if (response == null || response.getHourly() == null
                 || response.getHourly().getBlendLowCloud() == null) {

@@ -82,6 +82,15 @@ final class LowCloudBlend {
     private static final double MASK_CORNER_SLOPE = 2.0;
     private static final double MASK_CORNER_OFFSET = 0.3;
 
+    /** From this latitude north the edge of the Met Office area lies further west than 1.6&deg;E. */
+    private static final double NORTH_EDGE_LAT = 54.9;
+
+    /** The longitude of that edge at {@link #NORTH_EDGE_LAT}. */
+    private static final double NORTH_EDGE_LON = 0.95;
+
+    /** Degrees of longitude the edge moves west for each degree of latitude north. */
+    private static final double NORTH_EDGE_SLOPE = 0.42;
+
     private LowCloudBlend() {
     }
 
@@ -144,18 +153,49 @@ final class LowCloudBlend {
 
     /**
      * Whether a point can have a blend: false where {@code best_match} is not the model the tables
-     * were fitted on.
+     * were fitted on, which from 54.9&deg;N includes the strip where it is Norway's MET Nordic model.
      *
      * @param lat latitude in decimal degrees
      * @param lon longitude in decimal degrees
      * @return false inside the mask
      */
     static boolean hasBlend(double lat, double lon) {
-        if (lat < MASK_SOUTH_LAT || lon >= MASK_EAST_LON) {
+        if (lat < MASK_SOUTH_LAT || lon >= MASK_EAST_LON || inNorthernStrip(lat, lon)) {
             return false;
         }
         return !(lat < MASK_CORNER_LAT
                 && lon >= MASK_CORNER_SLOPE * (lat - MASK_SOUTH_LAT) - MASK_CORNER_OFFSET);
+    }
+
+    /** North of 54.9&deg;N, at or beyond the slanted edge of the Met Office area. */
+    private static boolean inNorthernStrip(double lat, double lon) {
+        return lat >= NORTH_EDGE_LAT
+                && lon >= NORTH_EDGE_LON - NORTH_EDGE_SLOPE * (lat - NORTH_EDGE_LAT);
+    }
+
+    /**
+     * Whether a point is in the eastern area of the mask: 51&deg;N and north, at 1.6&deg;E and beyond
+     * or in the northern strip. There the Met Office member is asked for by name
+     * (low-cloud-blend-north-sea-plan.md).
+     *
+     * @param lat latitude in decimal degrees
+     * @param lon longitude in decimal degrees
+     * @return true in the eastern area
+     */
+    static boolean inEasternArea(double lat, double lon) {
+        return lat >= MASK_CORNER_LAT && (lon >= MASK_EAST_LON || inNorthernStrip(lat, lon));
+    }
+
+    /**
+     * Whether the far point can have a blend: wherever {@link #hasBlend} is true, and in the eastern
+     * area. The cone and the upwind point use {@link #hasBlend} alone.
+     *
+     * @param lat latitude in decimal degrees
+     * @param lon longitude in decimal degrees
+     * @return true when the far point can have a blend
+     */
+    static boolean hasFarBlend(double lat, double lon) {
+        return hasBlend(lat, lon) || inEasternArea(lat, lon);
     }
 
     /**

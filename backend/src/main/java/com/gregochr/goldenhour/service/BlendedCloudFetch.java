@@ -11,6 +11,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -18,7 +19,13 @@ import java.util.function.Function;
  * ordinary forecast response from its {@code best_match} columns, plus the per-hour blend; the other
  * models' columns are dropped. One instance per call, because it remembers falling back.
  *
- * <p>A chunk refused as invalid (HTTP 400), unreadable, or without {@code best_match} values is asked
+ * <p>A chunk holding a point in the eastern area ({@link LowCloudBlend#inEasternArea}) also asks for
+ * the Met Office model by name, and at those points it is the blend's Met Office member: never
+ * {@code best_match}, which is another model there (low-cloud-blend-north-sea-plan.md). If that
+ * five-model form is refused or unreadable, that chunk and later eastern chunks are asked as four
+ * models, so eastern points have no blend, with one warning.
+ *
+ * <p>A four-model chunk refused as invalid (HTTP 400), unreadable, or without {@code best_match} values is asked
  * again in today's form after the usual pause, and so is every later chunk of the call, with one
  * warning. Timeouts, server errors and limit refusals pass to the caller and do not switch form.
  */
@@ -29,25 +36,32 @@ final class BlendedCloudFetch {
     /** The four models, {@code best_match} first: it stands in for the Met Office model. */
     static final String MODELS = "best_match,icon_eu,arpege_europe,ecmwf_ifs025";
 
+    /** The Met Office 2 km and 10 km models joined, as {@code best_match} is on land. */
+    static final String NAMED_MET = "ukmo_seamless";
+
+    /** What a chunk holding an eastern point asks for. */
+    static final String EASTERN_MODELS = MODELS + "," + NAMED_MET;
+
     private static final String[] MEMBERS = MODELS.split(",");
 
     private static final String[] LAYERS = {"cloud_cover_low", "cloud_cover_mid", "cloud_cover_high"};
 
     private final ObjectMapper objectMapper;
-    private final Function<List<double[]>, String> blendRequest;
+    private final BiFunction<List<double[]>, String, String> blendRequest;
     private final Function<List<double[]>, List<OpenMeteoForecastResponse>> plainRequest;
     private final Runnable pause;
     private boolean plainOnly;
+    private boolean namedRefused;
 
     /**
      * Creates the chunk fetcher for one batch call.
      *
      * @param objectMapper reads the reply
-     * @param blendRequest sends one four-model chunk and returns the raw reply
+     * @param blendRequest sends one chunk asking for the given models and returns the raw reply
      * @param plainRequest sends one chunk in today's form
      * @param pause        the usual pause between chunk requests
      */
-    BlendedCloudFetch(ObjectMapper objectMapper, Function<List<double[]>, String> blendRequest,
+    BlendedCloudFetch(ObjectMapper objectMapper, BiFunction<List<double[]>, String, String> blendRequest,
             Function<List<double[]>, List<OpenMeteoForecastResponse>> plainRequest, Runnable pause) {
         this.objectMapper = objectMapper;
         this.blendRequest = blendRequest;
@@ -65,8 +79,18 @@ final class BlendedCloudFetch {
         if (plainOnly) {
             return plainRequest.apply(coords);
         }
+        if (!namedRefused && coords.stream().anyMatch(c -> LowCloudBlend.inEasternArea(c[0], c[1]))) {
+            try {
+                return read(blendRequest.apply(coords, EASTERN_MODELS), coords);
+            } catch (HttpClientErrorException.BadRequest | UnusableReply e) {
+                namedRefused = true;
+                LOG.warn("Five-model cloud request not usable, asking eastern points as four models for "
+                        + "the rest of this fetch: {}", e.getMessage());
+                pause.run();
+            }
+        }
         try {
-            return read(blendRequest.apply(coords), coords);
+            return read(blendRequest.apply(coords, MODELS), coords);
         } catch (HttpClientErrorException.BadRequest | UnusableReply e) {
             plainOnly = true;
             LOG.warn("Four-model cloud request not usable, asking in today's form for the rest of this "
@@ -131,14 +155,20 @@ final class BlendedCloudFetch {
         return true;
     }
 
-    /** The per-hour blend; every entry null for a masked point or where any model is missing. */
+    /**
+     * The per-hour blend; every entry null for a masked point or where any model is missing. An eastern
+     * point reads the named model's column, so it has none from a four-model reply.
+     */
     private static List<Integer> blend(JsonNode hourly, int hours, double[] coord) {
-        boolean blendable = LowCloudBlend.hasBlend(coord[0], coord[1]);
+        boolean eastern = LowCloudBlend.inEasternArea(coord[0], coord[1]);
+        boolean blendable = eastern || LowCloudBlend.hasBlend(coord[0], coord[1]);
+        String met = eastern ? NAMED_MET : MEMBERS[0];
         List<Integer> blend = new ArrayList<>(hours);
         for (int hour = 0; hour < hours; hour++) {
             Integer[] values = new Integer[MEMBERS.length];
             for (int member = 0; member < MEMBERS.length && blendable; member++) {
-                values[member] = percent(hourly.path(LAYERS[0] + "_" + MEMBERS[member]).path(hour));
+                String model = member == 0 ? met : MEMBERS[member];
+                values[member] = percent(hourly.path(LAYERS[0] + "_" + model).path(hour));
             }
             blend.add(LowCloudBlend.blendPoint(values[0], values[1], values[2], values[3]));
         }
@@ -150,7 +180,7 @@ final class BlendedCloudFetch {
         return value.isNumber() ? (int) Math.floor(value.asDouble() + 0.5) : null;
     }
 
-    /** The four-model reply cannot be used; the caller asks in today's form. */
+    /** The reply cannot be used; the caller asks again in a smaller form. */
     private static final class UnusableReply extends RuntimeException {
 
         private static final long serialVersionUID = 1L;
