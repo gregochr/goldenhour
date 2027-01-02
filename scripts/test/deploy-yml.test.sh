@@ -74,6 +74,9 @@ PIN_LINE="$(line_of 'if [ -f docker-compose.override.yml ]')"
 for n in BACKUP_LINE NGINX_LINE COMPOSE_LINE GUARD_LINE PULL_LINE UP_LINE RECORD_LINE PIN_LINE; do
     [[ -n "${!n}" ]] || bad "could not find the line for ${n}"
 done
+PREFLIGHT_LINE="$(line_of 'PORT_FLOOR="$(timeout --kill-after=10 "$PREFLIGHT_LIMIT_SECONDS"')"
+assert_eq "the port preflight runs before the configuration is written" 1 \
+    "$([[ "${PREFLIGHT_LINE:-999999}" -lt "$NGINX_LINE" ]] && echo 1 || echo 0)"
 assert_eq "the pin guard comes first" 1 "$([[ "$PIN_LINE" -lt "$BACKUP_LINE" ]] && echo 1 || echo 0)"
 assert_eq "backup before nginx.conf is overwritten" 1 "$([[ "$BACKUP_LINE" -lt "$NGINX_LINE" ]] && echo 1 || echo 0)"
 assert_eq "backup before docker-compose.yml is overwritten" 1 "$([[ "$BACKUP_LINE" -lt "$COMPOSE_LINE" ]] && echo 1 || echo 0)"

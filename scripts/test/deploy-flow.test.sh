@@ -38,7 +38,7 @@ new_case() {
     echo "OLD nginx" > "$CASE/home/goldenhour/nginx.conf"
     echo "OLD compose" > "$CASE/home/goldenhour/docker-compose.yml"
     echo "NEW nginx" > "$CASE/tagfiles/nginx.conf"
-    printf 'services:\n  goldenhour-db:\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n' > "$CASE/tagfiles/docker-compose.yml"
+    printf 'services:\n  goldenhour-db:\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n  goldenhour-frontend:\n    sysctls:\n      # - net.ipv4.ip_unprivileged_port_start=1024\n      - net.ipv4.ip_unprivileged_port_start=0\n' > "$CASE/tagfiles/docker-compose.yml"
     cp "$REPO/scripts/lib/release-manifest.sh" "$CASE/fixture/scripts/lib/"
     cp "$REPO/scripts/put-back-config.sh" "$CASE/fixture/scripts/"
     printf '#!/bin/bash\necho "the tag copy"\n' > "$CASE/fixture/scripts/rollback.sh"
@@ -113,6 +113,14 @@ if [ "$1" = inspect ]; then
     exit 0
 fi
 echo "docker $1 $2" >> "$EVENTS"
+# The port preflight: the engine answers with the floor the case gives it. Any other `run` fails.
+case "$*" in
+    "run "*ip_unprivileged_port_start)
+        echo "preflight $*" >> "$EVENTS"
+        [ "${STUB_PREFLIGHT_HANGS:-0}" != 1 ] || exec /bin/sleep 30
+        echo "${STUB_PORT_FLOOR-0}"
+        exit "${STUB_PREFLIGHT_RC:-0}" ;;
+esac
 if [ "$1" = run ]; then exit 1; fi
 if [ "$1 $2" = "compose up" ]; then
     : > "$CASE_DIR/upped"
@@ -159,7 +167,7 @@ EOF
     export PATH="$CASE/bin:$ORIGINAL_PATH"
     export SMOKE_DEPLOY_PASSWORD="$SECRET"
     unset STUB_EXITED_NAMES STUB_PS_DOWN STUB_UP_IGNORES_TERM STUB_PULL_HANGS STUB_NAMES STUB_PULL_RC STUB_UP_HANGS STUB_DOWN_UNTIL_CHECKS STUB_STOPS_LATE STUB_CREATED_BACKEND STUB_CREATED_FRONTEND STUB_UP_RC STUB_BACKEND STUB_FRONTEND STUB_NEW_STATUS STUB_INSPECT_FAIL STUB_PS_FAIL STUB_CREATED STUB_ROLLBACK_PIN BACKUP_DIR
-    unset STUB_BACKUP_RC STUB_HEALTH_RC STUB_SMOKE_RC STUB_ROLLBACK_RC STUB_ARCHIVE_FAIL SMOKE_ENFORCE SMOKE_LOGIN_REQUIRED
+    unset STUB_PORT_FLOOR STUB_PREFLIGHT_RC STUB_PREFLIGHT_HANGS STUB_BACKUP_RC STUB_HEALTH_RC STUB_SMOKE_RC STUB_ROLLBACK_RC STUB_ARCHIVE_FAIL SMOKE_ENFORCE SMOKE_LOGIN_REQUIRED
 }
 
 run_deploy() {
@@ -170,14 +178,19 @@ run_deploy() {
 
 echo "-- everything passes"
 new_case
+# A host copy left owner-only: the frontend's unprivileged nginx must still be able to read the new one.
+chmod 600 "$HOME/goldenhour/nginx.conf"
 run_deploy
 assert_eq "exit 0" 0 "$RC"
 assert_contains "the backup saw the OUTGOING nginx.conf (it runs before the new one is written)" "$EV" "backup v9 nginx=OLD nginx"
 assert_eq "the new nginx.conf was then written" "NEW nginx" "$(cat "$HOME/goldenhour/nginx.conf")"
+assert_eq "and others can read it" "-rw-r--r--" "$(find "$HOME/goldenhour/nginx.conf" -printf '%M')"
 assert_contains "the backup is told where the compose directory is" "$EV" "compose_dir=$HOME/goldenhour"
 assert_contains "pull then up" "$EV" "docker compose"
 assert_eq "exactly these actions, in this order" "git fetch
 backup v9 nginx=OLD nginx compose_dir=$HOME/goldenhour
+docker run --rm
+preflight run --rm --sysctl=net.ipv4.ip_unprivileged_port_start=0 --entrypoint cat alpine /proc/sys/net/ipv4/ip_unprivileged_port_start
 docker compose pull
 docker ps -a
 docker compose up
@@ -226,6 +239,47 @@ assert_eq "the job fails" 1 "$RC"
 assert_contains "says why" "$OUT" "could not extract scripts/"
 assert_not_contains "no backup" "$EV" "backup"
 assert_not_contains "no rollback" "$EV" "rollback"
+
+echo "-- the preflight tries the compose file's own sysctl before anything is written or pulled"
+new_case
+run_deploy
+assert_contains "with the sysctl the new compose file states" "$EV" \
+    "preflight run --rm --sysctl=net.ipv4.ip_unprivileged_port_start=0 --entrypoint cat alpine"
+
+# refused NAME: the engine said no; nothing may have changed and nothing may have been pulled or started.
+refused() {
+    export SMOKE_ENFORCE=true
+    run_deploy
+    assert_eq "$1: the job fails" 1 "$RC"
+    assert_contains "$1: says why" "$OUT" "$2"
+    assert_contains "$1: says the site is untouched" "$OUT" "running site and its configuration are untouched"
+    assert_eq "$1: nginx.conf not written" "OLD nginx" "$(cat "$HOME/goldenhour/nginx.conf")"
+    assert_eq "$1: compose file not written" "OLD compose" "$(cat "$HOME/goldenhour/docker-compose.yml")"
+    assert_not_contains "$1: no pull or up" "$EV" "docker compose"
+    assert_not_contains "$1: no rollback" "$EV" "rollback"
+}
+echo "-- a failure BEFORE up: the engine refuses the sysctl"
+new_case
+export STUB_PREFLIGHT_RC=125 STUB_PORT_FLOOR=""
+refused "refused" "could not check whether this host"
+assert_not_contains "a failed run does not blame the engine" "$OUT" "ERROR: this host cannot"
+echo "-- a failure BEFORE up: the engine accepts the run but the floor is not 0"
+new_case
+export STUB_PORT_FLOOR=1024
+refused "floor 1024" "this host cannot let an unprivileged process in a container listen on port 80"
+assert_contains "names the value" "$OUT" "got '1024'"
+
+echo "-- a failure BEFORE up: the port check hangs and is cut off by its limit"
+new_case
+sed -i 's/^PREFLIGHT_LIMIT_SECONDS=.*/PREFLIGHT_LIMIT_SECONDS=1/' "$CASE/deploy-script.sh"
+export STUB_PREFLIGHT_HANGS=1
+started=$SECONDS
+refused "hanging check" "could not check whether this host"
+assert_eq "cut off by the limit" 1 "$((SECONDS - started < 20 ? 1 : 0))"
+assert_contains "the limit in the real script" "$(cat "$REPO/.github/workflows/deploy.yml")" "PREFLIGHT_LIMIT_SECONDS=30"
+# shellcheck disable=SC2016 # matched literally
+assert_contains "the check is killed if it ignores TERM" "$(cat "$REPO/.github/workflows/deploy.yml")" \
+    'timeout --kill-after=10 "$PREFLIGHT_LIMIT_SECONDS"'
 
 echo "-- a failure BEFORE up: a rollback pin is in place"
 new_case

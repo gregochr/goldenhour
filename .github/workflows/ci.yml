@@ -82,13 +82,13 @@ jobs:
           # Documentation is *.md anywhere, or anything under docs/; the landing site is
           # anything under landing/ (root only, so backend/landing/ still counts as code), EXCEPT
           # landing/guide/ (the frontend suite pins its section ids), landing/nginx.conf,
-          # landing/Dockerfile and landing/security-headers.conf (the framing headers are checked
+          # landing/Dockerfile, landing/docker-compose.yml and landing/security-headers.conf (the framing headers are checked
           # by the frontend suite and the landing nginx -t step) and landing/terms.html (the backend's
           # TermsConstantsTest reads its date), which count as code.
           # release-landing.sh sits at the repo root, so it is already code.
           # Deliberately narrow: .github/workflows/** is code, and so is everything else.
           NON_DOC=$(echo "$CHANGED" | grep -vE '(^docs/|\.md$|^landing/)' || true)
-          LANDING_CODE=$(echo "$CHANGED" | grep -E '^landing/(guide/|nginx\.conf$|Dockerfile$|security-headers\.conf$|terms\.html$)' || true)
+          LANDING_CODE=$(echo "$CHANGED" | grep -E '^landing/(guide/|nginx\.conf$|Dockerfile$|docker-compose\.yml$|security-headers\.conf$|terms\.html$)' || true)
           NON_DOC=$(printf '%s\n%s' "$NON_DOC" "$LANDING_CODE" | sed '/^$/d')
 
           if [ -z "$NON_DOC" ]; then
@@ -345,7 +345,7 @@ jobs:
     if: needs.changes.outputs.docs_only != 'true'
     name: Frontend — lint, audit and build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
 
@@ -466,6 +466,20 @@ jobs:
             -v "$PWD/landing/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
             nginx:alpine nginx -t
           ./scripts/nginx-log-canary.sh "$PWD/landing/nginx.conf" static 18081 "$PWD/landing/security-headers.conf"
+
+      # Builds both web images from their Dockerfiles and runs them as shipped: nginx must not be root, must
+      # serve, proxy and log redacted, and the frontend must start in all four old/new image and nginx.conf
+      # pairs (a half deploy or a rollback can meet any of them). "Old" nginx.conf is the newest release tag's,
+      # which is what production runs; on a release build, the tag before.
+      - name: Web images run unprivileged (both Dockerfiles, deploy and rollback pairs)
+        run: |
+          set -euo pipefail
+          OLD_CONF="$RUNNER_TEMP/nginx.released.conf"
+          TAG="$(git for-each-ref --count=1 --sort=-v:refname --no-contains=HEAD --format='%(refname:short)' 'refs/tags/v*')"
+          [[ -n "$TAG" ]]
+          git show "$TAG:nginx.conf" > "$OLD_CONF"
+          echo "old nginx.conf is ${TAG}'s"
+          ./scripts/web-image-check.sh "$OLD_CONF"
 
   # The required check. `always()` because a skipped required check passes: without it, a failed or cancelled
   # shard would skip this job and the PR could merge.

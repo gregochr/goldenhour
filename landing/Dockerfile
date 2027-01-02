@@ -53,5 +53,15 @@ RUN cd /usr/share/nginx/html/guide && \
         sed -i "s|\"$e\"|\"$f?v=$h\"|g" *.html; \
     done
 
+# Run as the image's unprivileged nginx user. nginx.conf has no `pid` line, so nginx writes the built-in
+# /run/nginx.pid and deletes it on stop, which needs it to own the directory. It creates its temporary
+# directories in /var/cache/nginx. The base image leaves both directories to root.
+# COPY keeps the modes of the checkout, and a strict umask on the host would leave the config and the pages
+# owner-only, so both are made readable. Port 80: see `sysctls` in docker-compose.yml.
+RUN chmod 644 /etc/nginx/nginx.conf /etc/nginx/security-headers.conf \
+    && chmod -R a+rX /usr/share/nginx/html \
+    && chown nginx:nginx /run /var/cache/nginx
+USER nginx
+
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

@@ -187,6 +187,8 @@ assert_eq "nothing was called" "" "$(cat "$CALL_LOG")"
 echo "-- happy path: pin written with the exact digests, config restored, up on exactly two services"
 new_case
 write_manifest 5
+# Owner-only on the host: the restore must leave it readable by the unprivileged nginx.
+chmod 600 "$COMPOSE_DIR/nginx.conf"
 run_rollback v9
 assert_eq "exit 1 (rolled back is still a failed release)" 1 "$RC"
 assert_contains "ROLLED BACK banner" "$OUT" "ROLLED BACK"
@@ -201,6 +203,7 @@ assert_eq "docker compose up called exactly once" 1 "$(grep -c '^docker compose 
 assert_file_has "up is --no-deps on exactly the two services" "$CALL_LOG" "docker compose up -d --no-deps --force-recreate goldenhour-backend goldenhour-frontend"
 assert_file_has "the pin existed when Compose started" "$CASE/up1.override" "image: ${DIGEST_B}"
 assert_eq "the OLD nginx.conf was in place at up" "OLD nginx" "$(cat "$CASE/up1.nginx")"
+assert_eq "and readable by others" "-rw-r--r--" "$(find "$COMPOSE_DIR/nginx.conf" -printf '%M')"
 assert_eq "the OLD compose file was in place at up" "OLD compose" "$(cat "$CASE/up1.compose")"
 assert_file_has "prod-health ran with --deploy --classify" "$CALL_LOG" "prod-health --deploy --classify"
 assert_file_has "the smoke ran in rollback mode" "$CALL_LOG" "post-deploy-smoke --rollback-mode"

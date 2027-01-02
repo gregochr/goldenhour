@@ -221,8 +221,9 @@ minutes.
 **Production captures.** In `guide/shots/`, `tide-match.webp` (2026-12-23) is taken from production, as is
 `landing/shot-ahead.webp` (2026-12-30); `this-week-phone` was once one and has since been retaken locally. The script
 never takes `tide-match`. It does know `shot-ahead` and `this-week-phone`, so a run with no names skips them
-(`PRODUCTION_CAPTURES`); naming one retakes it and overwrites the file. The warning pictures are local sample captures
-(`weather-warnings-plan.md` §18.6); `map-phone-home` writes `landing/map-phone.webp`.
+(`PRODUCTION_CAPTURES`); naming one retakes it and overwrites the file. The eleven warning pictures (`WARNING_SHOTS`) are
+production captures too (2027-01-02), so `--warnings` replaces them with samples: run it only when that is wanted.
+`map-phone-home` writes `landing/map-phone.webp`.
 
 ## A note on the skin
 

@@ -341,6 +341,20 @@ fi
 cd ~/goldenhour
 git fetch -q origin "$ref"
 [ "$(git rev-parse FETCH_HEAD)" = "$sha" ] || { echo "FETCH_HEAD moved off $sha; aborting before any change"; exit 3; }
+# The site's nginx is not root and listens on 80, which landing/docker-compose.yml allows with a sysctl. A host
+# that refuses it fails inside `up`, after the running container is removed. So try it before anything changes.
+sysctl="$(git show FETCH_HEAD:landing/docker-compose.yml | grep -v '^[[:space:]]*#' \
+          | grep -oE 'net\.ipv4\.ip_unprivileged_port_start=[0-9]+' | head -n 1 || true)"
+opt=""
+[[ -z "$sysctl" ]] || opt="--sysctl=$sysctl"
+floor="$(timeout 180 docker run --rm ${opt:+"$opt"} --entrypoint cat alpine \
+         /proc/sys/net/ipv4/ip_unprivileged_port_start </dev/null)" || floor=""
+if [[ -z "$floor" ]]; then
+    exit 6
+elif [[ "$floor" != "0" ]]; then
+    echo "PREFLIGHT_REFUSED: wanted net.ipv4.ip_unprivileged_port_start to read 0, got '$floor'"
+    exit 5
+fi
 git checkout FETCH_HEAD -- landing/
 cd landing
 docker compose build --no-cache </dev/null
@@ -358,6 +372,20 @@ RC=${PIPESTATUS[1]}
 set -e
 TAG=$(sed -n 's/^ROLLBACK_TAG=//p' "$LOG" | tail -1)
 rm -f "$LOG"
+if [[ $RC -eq 5 || $RC -eq 6 ]]; then
+    bell "deploy refused"
+    if [[ $RC -eq 6 ]]; then
+        printf '%sCould not check whether %s lets an unprivileged process in a container listen on port 80.%s\n' \
+            "$RED" "$HOST" "$RST" >&2
+        echo "Docker's error is above (none means it timed out). If it names ip_unprivileged_port_start," >&2
+        echo "upgrade Docker there (20.10 or later, Linux 4.11 or later); otherwise fix that, then run this again." >&2
+    else
+        printf '%s%s cannot let an unprivileged process in a container listen on port 80.%s\n' "$RED" "$HOST" "$RST" >&2
+        echo "Upgrade Docker there (20.10 or later, Linux 4.11 or later), then run this again." >&2
+    fi
+    echo "The running site and its configuration are untouched." >&2
+    exit 1
+fi
 if [[ $RC -ne 0 ]]; then
     bell "deploy FAILED"
     printf '%sDeploy failed on %s (exit %s).%s\n' "$RED" "$HOST" "$RC" "$RST" >&2

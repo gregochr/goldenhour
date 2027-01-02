@@ -313,6 +313,8 @@ if [[ "$NGINX_RESTORED" -eq 1 ]] && ! cp "$NGINX_SAVED" "${COMPOSE_DIR}/nginx.co
     NGINX_RESTORED=0
     log "WARNING: could not restore nginx.conf."
 fi
+# cp keeps the destination's mode, and the frontend's unprivileged nginx must be able to read this one.
+[[ ! -f "${COMPOSE_DIR}/nginx.conf" ]] || chmod a+r "${COMPOSE_DIR}/nginx.conf" || log "WARNING: could not make nginx.conf readable."
 if [[ "$COMPOSE_RESTORED" -eq 1 ]] && ! cp "$COMPOSE_SAVED" "${COMPOSE_DIR}/docker-compose.yml"; then
     COMPOSE_RESTORED=0
     log "WARNING: could not restore docker-compose.yml."

@@ -30,6 +30,17 @@ describe('guide screenshot tool', () => {
     expect(launchFn).not.toMatch(/headless_shell|--headless=old/);
   });
 
+  it('skips the live captures, the warning shots among them, in a run with no names', () => {
+    const capture = read('capture.mjs');
+    const set = capture.match(/const PRODUCTION_CAPTURES = new Set\(\[([^\]]*)\]\);/);
+    expect(set, 'capture.mjs must define PRODUCTION_CAPTURES as a Set literal').not.toBeNull();
+    expect(set[1].split(',').map((entry) => entry.trim()).filter(Boolean).sort()).toEqual(
+      ["'shot-ahead'", "'this-week-phone'", '...WARNING_SHOTS'].sort(),
+    );
+    // The set only guards the no-names run: a named shot, or --warnings (which fills `wanted`), is still taken.
+    expect(capture).toMatch(/if \(wanted\.length \? !wanted\.includes\(name\) : PRODUCTION_CAPTURES\.has\(name\)\) continue;/);
+  });
+
   it("defines the 'warn-places' shot", () => {
     expect(read('shots.mjs')).toMatch(/async 'warn-places'\(ctx\)/);
   });
