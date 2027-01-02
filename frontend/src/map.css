@@ -206,10 +206,10 @@
 /* ⚠️ The GROUP is `pointer-events: none` and its CONTROLS opt back in (the `.wf-map-toolbar-row`
    precedent above, applied one level up). The group is a sibling of the Leaflet container, not a
    child, and it is as wide as its widest row: the control's 504px (the whole width of a phone) by
-   several rows tall (the toolbar, the sky-wide lines, the warning rows), and a hit-testable box that
+   several rows tall (the toolbar, the sky-wide lines, the warning chips), and a hit-testable box that
    size swallowed every drag begun in a gap or beside a short row. Setting `none` on a row alone could
    not help - the group itself was the thing being hit. Pressed controls: the window control (its
-   dropdown and steppers inherit it), the big-seas line and the warning rows; the topic chips (in the
+   dropdown and steppers inherit it), the big-seas line and the warning chips; the topic chips (in the
    toolbar row, or the phone's column, Fell F5j T3) opt back in themselves. Pinned by
    `mapTopicDimCascade.test.jsx`. */
 .wf-map-chrome-tl .wf-win-control { pointer-events: auto; }
@@ -798,6 +798,195 @@
   }
 }
 
+/* ── The Met Office warning chips (weather-warnings-plan.md section 18) ──
+   One opaque pill per warning, never a see-through ground: the words must stay readable over the heat. On a laptop or
+   tablet the group is `display: contents`, so the chips are the toolbar's own flex items; on a phone the group is a
+   wrapping row of its own. Wrappers pass presses through; chips and the popover take them. */
+.wf-warnchips {
+  display: contents;
+}
+.wf-map-chrome-tl > .wf-warnchips {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  pointer-events: none;
+}
+.wf-warnchip {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  pointer-events: none;
+}
+.wf-warnchip-btn {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--h-chip);
+  padding: 2px 10px 2px 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-edge);
+  /* Not a pill: a chip that wraps to two lines would cut its level badge on the curve. */
+  border-radius: var(--r-ctl);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.wf-warnchip-btn[aria-expanded="true"] {
+  border-color: var(--color-ink);
+}
+.wf-warnchip-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.wf-warnchip-more {
+  padding-left: 10px;
+}
+/* The popover: absolutely placed under the toolbar (or the phone's chip row), so it never grows the top-left group. */
+.wf-warnpop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1500;
+  width: min(24rem, calc(var(--wf-room-w, 100vw) - 76px));
+  max-height: var(--wf-fit-room, 420px);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--color-shade) 60%, transparent);
+  pointer-events: auto;
+}
+/* The stale admission under the chips. */
+.wf-warnstale {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(24rem, 100%);
+  margin: 4px 0 6px;
+  padding: 3px 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-ctl);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-kicker);
+  color: var(--color-ink-2);
+  pointer-events: auto;
+}
+.wf-warnstale--alone {
+  width: 24rem;
+  padding: 6px 8px;
+}
+
+/* An open popover lifts the top-left group to the menus' rung. */
+.wf-map-chrome-tl:has(.wf-warnpop) {
+  z-index: 1500;
+}
+/* The phone's peek sheet stands on the Met Office credit bar while a warning shows (`--wf-credit-h`). */
+.wf-map-tab[data-credit] .wf-map-peek {
+  bottom: var(--wf-credit-h, 0px);
+}
+.wf-map-tab[data-credit] .wf-map-peek,
+.wf-map-tab[data-credit] .wf-map-peek-open {
+  max-height: calc(100% - var(--wf-chrome-tl-h, 44px) - 20px - var(--wf-credit-h, 0px));
+}
+
+/* ── The Met Office credit in the credit bar (section 18.3): readable ink on an opaque ground, never clipped, and rules
+   stronger than the attribution's own `!important` ones (and the docked panel's one line). ── */
+.wf-map-tab[data-credit] .leaflet-container .leaflet-control-attribution {
+  background: var(--color-bg) !important;
+  color: var(--color-ink) !important;
+  font-size: 10px !important;
+  line-height: 14px;
+  max-width: min(440px, 100%);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: ellipsis;
+}
+.wf-map-tab[data-credit] .leaflet-container .leaflet-control-attribution a {
+  color: var(--color-ink) !important;
+}
+.wf-map-tab .wf-credit {
+  display: block;
+  white-space: normal;
+}
+.wf-map-tab .wf-credit a {
+  text-decoration: underline;
+}
+/* Leaflet's separator would start the tile credit's line. */
+.wf-map-tab .wf-credit + span[aria-hidden] {
+  display: none;
+}
+/* A short phone with the place sheet open keeps the Met Office line alone at its foot: the sheet covered the tile credit
+   there before the credit stood at the foot, and that one line is what the map above the sheet would lose. The query is
+   `COMPACT_QUERY` (utils/phoneLayout.js). */
+@media (max-width: 599px) and (max-height: 619px), (min-width: 600px) and (max-width: 639px) and (max-height: 619px) and (orientation: landscape) {
+  .wf-map-tab[data-credit]:has(.wf-psheet) .leaflet-container .leaflet-control-attribution {
+    font-size: 0 !important;
+    line-height: 0;
+  }
+  .wf-map-tab[data-credit]:has(.wf-psheet) .wf-credit {
+    font-size: 10px;
+    line-height: 14px;
+  }
+}
+/* Off the phone the legend and the toast rise above it (the phone's own rules are above). */
+@media (min-width: 760px), (min-width: 640px) and (orientation: landscape) {
+  .wf-map-tab[data-credit] .wf-map-chrome-bl {
+    bottom: calc(8px + var(--wf-credit-h, 0px));
+  }
+  .wf-map-tab[data-credit] .wf-map-scored-legend {
+    bottom: calc(8px + var(--wf-credit-h, 0px));
+  }
+}
+
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
+  /* ── While a Met Office warning shows (weather-warnings-plan.md section 18.7) ──
+     The credit is the foot of the map and everything stands on it: the corner drops its `--psh` padding, spans the frame
+     and rides above the peek bar and the place sheet (below the menus, 1500), and `--psh` already carries the credit's
+     height, so the tile credit's old 14px slot above the peek bar is given back. The tile credit stays one line,
+     tap to expand, under the Met Office line. */
+  .wf-map-tab[data-credit] .leaflet-bottom.leaflet-right,
+  .wf-map-tab[data-credit] .leaflet-bottom.leaflet-right.wf-attr-open {
+    left: 0;
+    padding-bottom: 0;
+    z-index: 1360;
+  }
+  .wf-map-tab[data-credit] .leaflet-container .leaflet-control-attribution {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .wf-map-tab[data-credit] .leaflet-container .leaflet-control-attribution.wf-attr-full {
+    white-space: normal;
+  }
+  .wf-map-tab[data-credit] .wf-map-chrome-bl {
+    bottom: calc(var(--psh, 74px) + 8px);
+  }
+  .wf-map-tab[data-credit] .wf-map-scored-legend {
+    bottom: auto;
+  }
+
+  /* The warning chips' popover, under the phone's chip row and its width, clear of the sheet standing at the foot.
+     (`useFitToFrame` has already taken the credit from the room, and `--psh` carries it too.) */
+  .wf-map-tab .wf-warnpop {
+    width: 100%;
+    max-height: calc(var(--wf-fit-room, 420px) - var(--psh, 74px) + var(--wf-credit-h, 0px));
+  }
+  /* With the topic column showing, the popover takes back the 44px the chip row gave up to it. */
+  .wf-map-tab[data-topic-column='true'] .wf-warnpop {
+    width: calc(100% + 44px);
+  }
+  .wf-warnchip-btn {
+    min-height: 44px;
+  }
+}
+
 /* ── The Map tab's phone peek sheet (map-mobile-sheet-plan.md §3 M2) ──────────────────────────
    `components/map/MapPeekSheet.jsx` — replaces the phone's floating map controls (the window
    pill's dropdown, the tide strip, `.wf-map-chrome-tr`'s Regions/Filters bar) with one
@@ -977,6 +1166,9 @@
   color: var(--color-ink-2);
 }
 .wf-map-peek-body {
+  /* A containing block for its rows' `sr-only` words (absolutely placed): without one they escape this scroller, stretch
+     the map view's `overflow: hidden` body, and anything that brings one into view scrolls the whole map up. */
+  position: relative;
   border-top: 1px solid var(--color-line);
   padding: 4px 14px 14px;
   overflow: auto;
@@ -1897,8 +2089,8 @@
 }
 /* The Best bet reason on the Map (glance-to-map-plan.md G1): hung UNDER the top-left chrome group at the frame
    level, exactly where `.wf-win-panel` hangs, never inside the group (its height would re-place the map's labels and
-   break the 504px label-obstacle bound). Capped, and it scrolls. A warning no longer has a panel: it opens in place
-   under its row (map-warning-row-plan.md M2). */
+   break the 504px label-obstacle bound). Capped, and it scrolls. A warning's own popover hangs under its chip
+   (`.wf-warnpop`, weather-warnings-plan.md section 18). */
 .wf-bestbet-panel {
   position: absolute;
   top: calc(var(--wf-chrome-tl-h, 36px) + 14px);
@@ -2810,7 +3002,7 @@
 }
 /* On the phone the lines join the bottom-left stack, which has no row below them to space them from. */
 .wf-map-chrome-bl .wf-topics-sky-stack { margin-bottom: 0; max-width: calc(100vw - 16px); }
-/* The phone's topic column is showing: the top-left chrome (its warning rows reach the right edge) gives up the column's width. */
+/* The phone's topic column is showing: the top-left chrome (its warning chips reach the right edge) gives up the column's width. */
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-map-tab[data-topic-column='true'] .wf-map-chrome-tl { right: 52px; }
 }

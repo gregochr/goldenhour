@@ -175,7 +175,9 @@ blocks holding a `<div class="ph">`. Add the WebP to `guide/shots/`, replace the
 
 **Retaking the guide's screenshots.** `frontend/scripts/guide-shots/capture.mjs` retakes the local-build
 `guide/shots/*.webp` (never the `field-*.webp` photographs) from a local build at 2× and writes them in place, so the
-pages and their `width`/`height` attributes stay as they are unless a shot's size changes. It signs in as the seeded
+pages and their `width`/`height` attributes stay as they are unless a shot's size changes. A shot that shows a Met
+Office weather warning (`WARNING_SHOTS` in `shots.mjs`) is taken twice, dark and then light, and the light picture is
+written beside the dark one with a `-light` suffix (see "Light pictures" below). It signs in as the seeded
 `pro` reader on the E2E-safe stack (`bash scripts/e2e-smoke-backend.sh` on :8083 and `vite preview` on :4173; the header
 comment has the exact commands) and intercepts the API to add what the seed lacks (hot topics, a tide curve, an
 aurora alert, a quiet day, a watched date), so every rating in the shots is illustrative. The mock content lives
@@ -188,13 +190,39 @@ name` for one shot. An annotated figure (`.anno`) is cropped by the script but p
 check each numbered pin still sits on the element its key names and move it by its `xy-` class. The script is not
 part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges.
 
-**Production captures.** `landing/map-phone.webp` (the home page's map phone), `shot-ahead.webp`, and in `guide/shots/`
-`map-phone`, `map-split`, `map-sunset`, `open-map`, `tide-match`, `warn-map-chips`, `warn-map-open`, `warn-where`,
-`warn-places`, `warn-region-label` and `warn-callout` are taken from production (`shot-ahead.webp` on 2026-12-30,
-`tide-match.webp` on 2026-12-23, the others on 2026-12-31; `this-week-phone` was once a production capture and has since
-been retaken locally). The script never takes `tide-match`. It does know the rest and `this-week-phone`, so a run with
-no names skips them (`PRODUCTION_CAPTURES`; `map-phone-home` writes `landing/map-phone.webp` from sample data); naming
-one retakes it and overwrites the capture there.
+**Light pictures.** The app follows the system's colour scheme, and so do these pictures: a page serves one as
+`<picture><source media="(prefers-color-scheme: light)" srcset="x-light.webp"><img src="x.webp" …></picture>`, and
+`viewer.js` enlarges the same one. Both files are the size the `<img>` states. A new root file needs its `COPY` line
+in the `Dockerfile` (`map-phone-light.webp` has one); files under `guide/` need none. `guideShotPlaceholders.test.js`
+fails if the pages, the files and `WARNING_SHOTS` disagree.
+
+**Retaking the pictures that show a warning** (eleven, each dark and light), from the repository root:
+
+```bash
+(cd backend && python3 -I ../scripts/with-build-lock.py ./mvnw -Plocal-dev -Dmaven.test.skip=true package)
+cd frontend && npm ci && npm run build
+bash scripts/e2e-smoke-backend.sh &
+VITE_API_TARGET=http://127.0.0.1:8083 npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
+until curl -sf http://127.0.0.1:8083/actuator/health/container >/dev/null; do sleep 2; done
+node scripts/guide-shots/capture.mjs --warnings
+```
+
+Then stop the two background jobs (`kill %1 %2`). Where Playwright's own Chromium is not installed, put
+`E2E_CHROMIUM_PATH=/path/to/chrome` before the `node` command. The warnings are the seeded ones (`E2eWarningFixture`):
+a Yellow rain warning on tomorrow's sunset and an Amber wind warning on the sunset after, so the shots open those
+windows. Their issue and update times are the moment the backend was seeded.
+
+These pictures draw the **real Esri basemap** (the other shots keep a flat stub), so the run needs to reach
+`server.arcgisonline.com`. Node fetches each tile once per run and hands it to the browser, through `HTTPS_PROXY`
+where one is set (a proxy with its own certificate authority needs `NODE_EXTRA_CA_CERTS`), and each shot waits until
+every tile has arrived; a tile that cannot be fetched fails the shot. The run opens 22 sessions and takes several
+minutes.
+
+**Production captures.** In `guide/shots/`, `tide-match.webp` (2026-12-23) is taken from production, as is
+`landing/shot-ahead.webp` (2026-12-30); `this-week-phone` was once one and has since been retaken locally. The script
+never takes `tide-match`. It does know `shot-ahead` and `this-week-phone`, so a run with no names skips them
+(`PRODUCTION_CAPTURES`); naming one retakes it and overwrites the file. The warning pictures are local sample captures
+(`weather-warnings-plan.md` §18.6); `map-phone-home` writes `landing/map-phone.webp`.
 
 ## A note on the skin
 

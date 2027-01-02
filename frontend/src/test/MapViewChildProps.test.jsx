@@ -116,14 +116,14 @@ describe('the props that are there only in their state', () => {
   it('hand the top-left chrome a warning lens once a warning\'s places are picked out', async () => {
     forgetChildProps();
     await renderFixed();
-    await press('map-warning-row');
+    await press('map-warning-chip');
     await press('window-warning-places-door');
 
     const { lens } = childProps().get('topLeft');
     expect(keysOf(lens)).toEqual([
-      'applies', 'hidden', 'onClear', 'regionId', 'showFooter', 'stripRef', 'warning',
+      'applies', 'hidden', 'onClear', 'regionId', 'showStale', 'stripRef', 'warning',
     ]);
-    expect(lens).toMatchObject({ applies: true, showFooter: false, warning: { warningId: 'a' } });
+    expect(lens).toMatchObject({ applies: true, showStale: false, warning: { warningId: 'a' } });
   });
 
   it('hand the phone the line that says what a door narrowed the map to', async () => {

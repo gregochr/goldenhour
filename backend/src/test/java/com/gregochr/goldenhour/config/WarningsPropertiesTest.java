@@ -4,6 +4,9 @@ import com.sun.net.httpserver.HttpServer;
 import com.gregochr.goldenhour.client.MetOfficeWarningClient;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -58,8 +61,25 @@ class WarningsPropertiesTest {
         assertThat(properties.getApiKeyHeader()).isEqualTo("apikey");
         assertThat(properties.getApiKey()).isEmpty();
         assertThat(properties.getPublicUrl()).isEqualTo("https://www.metoffice.gov.uk/public/weather/warnings/");
-        assertThat(properties.getAttribution()).isEqualTo("Met Office Weather Warnings © Crown Copyright 2026");
         assertThat(properties.getPollStaleMinutes()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("a leftover production attribution key is ignored by binding, and the rest still binds")
+    void leftoverAttributionKeyIsIgnored() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(Binding.class)
+                .withPropertyValues("photocast.warnings.attribution=Met Office Crown Copyright 2026",
+                        "photocast.warnings.api-key=k")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(WarningsProperties.class).isActive()).isTrue();
+                });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(WarningsProperties.class)
+    static class Binding {
     }
 
     @Test

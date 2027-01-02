@@ -113,12 +113,12 @@ describe('normaliseWarnings — a body that is missing its own words', () => {
   });
 
   it('falls back to the configured attribution and link when the body has none, or an empty one', async () => {
-    const { DEFAULT_ATTRIBUTION, DEFAULT_MET_OFFICE_URL } = await import('../utils/warnings.js');
+    const { defaultAttribution, DEFAULT_MET_OFFICE_URL } = await import('../utils/warnings.js');
     const missing = normaliseWarnings({ items: [item] });
-    expect(missing.attribution).toBe(DEFAULT_ATTRIBUTION);
+    expect(missing.attribution).toBe(defaultAttribution());
     expect(missing.url).toBe(DEFAULT_MET_OFFICE_URL);
     const empty = normaliseWarnings({ items: [item], attribution: '', url: '' });
-    expect(empty.attribution).toBe(DEFAULT_ATTRIBUTION);
+    expect(empty.attribution).toBe(defaultAttribution());
     expect(empty.url).toBe(DEFAULT_MET_OFFICE_URL);
   });
 

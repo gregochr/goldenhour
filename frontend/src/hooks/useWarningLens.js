@@ -22,7 +22,7 @@ export function useWarningLensState() {
    * holds the entry (the window step and the camera fit) until the window the warning applies to is on screen.
    */
   const [warnFilter, setWarnFilter] = useState(null);
-  // Focus moves to the strip once, on the press that turned the lens on from the warning row.
+  // Focus moves to the strip once, on the press that turned the lens on from the warning popover.
   const warnFocusRef = useRef(false);
   const warnStripRef = useRef(null);
   return { warnFilter, setWarnFilter, warnFocusRef, warnStripRef };
@@ -86,6 +86,18 @@ export function useWarningLensFacts({
   return { lensWarning, warnCoverage, warnApplies, warnCovered, warnHidden, warnHiddenById };
 }
 
+/** How far down the map is covered: the top-left group, or an open warning popover that reaches lower than it. */
+function coveredTop(pane, chrome) {
+  const popover = pane?.querySelector('.wf-warnpop');
+  if (!popover || !chrome) return chrome?.offsetHeight;
+  return Math.max(chrome.offsetHeight, popover.getBoundingClientRect().bottom - chrome.getBoundingClientRect().top);
+}
+
+/** The credit bar under a phone's peek sheet, while a warning shows. */
+function footCredit(pane, isMobile) {
+  return isMobile ? Number.parseFloat(pane?.style.getPropertyValue('--wf-credit-h')) || 0 : 0;
+}
+
 /** The camera's part of the lens's entry: {@code fitToWarningPlaces}. */
 function useWarningFit({
   warnCoverage, warnApplies, selectedLoc, panelRegion, jumpFitOverride, visibleLocations, locations, tideBoundsRef,
@@ -114,8 +126,9 @@ function useWarningFit({
     const mapBox = pane?.querySelector('.leaflet-container');
     const fit = warnFitFrame(
       // With a place open the phone's sheet covers more than the peek bar.
-      pool, isMobile, chrome?.offsetHeight,
-      (peek?.offsetHeight ?? 0) + (isMobile && selectedLoc ? placeSheetHeight : 0), HOME_AND_PLACE_MAX_ZOOM,
+      pool, isMobile, coveredTop(pane, chrome),
+      (peek?.offsetHeight ?? 0) + footCredit(pane, isMobile) + (isMobile && selectedLoc ? placeSheetHeight : 0),
+      HOME_AND_PLACE_MAX_ZOOM,
     );
     const { points, ...frame } = isMobile
       ? fitWithinFrame(fit, { x: mapBox?.clientWidth, y: mapBox?.clientHeight }) : fit;
@@ -193,7 +206,7 @@ function useWarningEntry(lens, fitToWarningPlaces) {
 function warningLensActions({
   warnFilter, setWarnFilter, warnFocusRef, mapServed, setOpenWarningId, setTopicAnnounce, mapPaneRef,
 }) {
-  /** Turns the lens on from the Map's own warning row: closes the open row and moves focus to the strip. */
+  /** Turns the lens on from the popover: closes it and moves focus to the strip. */
   function pickOutWarning(warningId, regionId = null) {
     if (!mapServed.warnings.some((w) => w.warningId === warningId)) return;
     setOpenWarningId(null);
@@ -202,7 +215,7 @@ function warningLensActions({
   }
   /**
    * The Where row's toggle (WG2): one press turns the lens on for the whole warning, the same press turns it off, and a
-   * press on another warning's toggle replaces it. Unlike {@link pickOutWarning} it neither collapses the open row nor
+   * press on another warning's toggle replaces it. Unlike {@link pickOutWarning} it neither closes the popover nor
    * moves focus: the reader's finger stays on the toggle.
    */
   function toggleWarnLens(warningId) {

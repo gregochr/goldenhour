@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   compareWarnings, instantMs, joinWords, levelWord, orderWarnings, regionChipText, staleLine, typeWords,
   validityCompact, warningHazardPhrase, warningLabel, warningName, warningsForPlaceAt, warningsForWindow, WARNING_LEVELS, shortWarningName, shortWarningText,
+  defaultAttribution,
 } from '../utils/warnings.js';
 import { warning } from './warningsFixture.js';
 
@@ -345,5 +346,18 @@ describe('warnings utils: served text and the style guide\'s order, at their edg
   it('prints no validity for an instant that is not served text', () => {
     const asDates = { validFrom: new Date('2026-08-14T03:00:00Z'), validTo: new Date('2026-08-14T13:00:00Z') };
     expect(validityCompact(asDates)).toBeNull();
+  });
+});
+
+describe('the year in the Met Office credit (weather-warnings-plan.md section 18.4)', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const line = (year) => `Met Office Weather Warnings © Crown Copyright ${year}`;
+
+  it('falls back to the UK year at the moment it is read, across New Year', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T23:59:59Z'));
+    expect(defaultAttribution()).toBe(line(2026));
+    vi.setSystemTime(new Date('2027-01-01T00:00:01Z'));
+    expect(defaultAttribution()).toBe(line(2027));
   });
 });

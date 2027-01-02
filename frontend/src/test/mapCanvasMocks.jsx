@@ -23,6 +23,7 @@ export function stub(name) {
 
 vi.mock('../components/map/AskCameraController.jsx', () => ({ default: (p) => stub('ask-camera')(p) }));
 vi.mock('../components/map/AttributionToggle.jsx', () => ({ default: (p) => stub('attribution')(p) }));
+vi.mock('../components/map/MapCredit.jsx', () => ({ default: (p) => stub('map-credit')(p) }));
 vi.mock('../components/map/controllers/ZoomTracker.jsx', () => ({ default: (p) => stub('zoom-tracker')(p) }));
 vi.mock('../components/map/controllers/ZoomControlPositioner.jsx', () => ({
   default: (p) => stub('zoom-positioner')(p),

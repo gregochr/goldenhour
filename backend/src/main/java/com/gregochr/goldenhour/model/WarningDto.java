@@ -35,6 +35,8 @@ import java.util.Set;
  *                      by name then id; places with no region count in none
  * @param affectedAreaNames the Met Office region names, in the same order as {@code affectedAreas} (an unknown
  *                      code is passed through unchanged)
+ * @param attribution   the attribution line the licence requires beside this warning's text, carrying the UK year it
+ *                      was issued
  */
 public record WarningDto(
         String warningId,
@@ -60,7 +62,8 @@ public record WarningDto(
         Set<Long> locationIds,
         boolean simulated,
         List<Region> regions,
-        List<String> affectedAreaNames) {
+        List<String> affectedAreaNames,
+        String attribution) {
 
     /**
      * A PhotoCast region a warning covers.

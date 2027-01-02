@@ -1,14 +1,13 @@
 /**
- * The Map's warning-row steps (mapWarningChipsModel.js): the counts, labels, ids and class lists the rows print.
+ * The Map's warning chip and popover steps (mapWarningChipsModel.js): the counts, labels and ids they print.
  *
- * <p>What breaks if these fail: a place count reads "1 places", the hidden figure disagrees with the strip's, the phone
- * shows three rows instead of two, a region id keeps a space (aria-controls stops resolving), or a row loses its
- * 44px phone height.
+ * <p>What breaks if these fail: a place count reads "1 places", the hidden figure disagrees with the strip's, a phone
+ * keeps three chips instead of two, the open warning's chip is collapsed away, or a popover id keeps a space
+ * (aria-controls stops resolving).
  */
 import { describe, it, expect } from 'vitest';
 import {
-  hiddenCount, moreLabel, placeTotal, regionDomId, rowClassName, toggleClassName, visibleWarnings, whereCount,
-  whereCountSpoken, whereRowClassName,
+  hiddenCount, moreLabel, placeTotal, regionDomId, visibleWarnings, whereCount, whereCountSpoken,
 } from '../components/map/mapWarningChipsModel.js';
 
 describe('placeTotal', () => {
@@ -84,26 +83,21 @@ describe('whereCountSpoken', () => {
 });
 
 describe('visibleWarnings', () => {
-  const five = ['a', 'b', 'c', 'd', 'e'];
+  const five = ['a', 'b', 'c', 'd', 'e'].map((warningId) => ({ warningId }));
+  const ids = (list) => list.map((w) => w.warningId);
 
-  it('shows three rows on a laptop', () => {
-    expect(visibleWarnings(five, false, false)).toEqual(['a', 'b', 'c']);
+  it('draws every chip while they fit two lines', () => {
+    expect(visibleWarnings(five, false, false)).toBe(five);
+    expect(visibleWarnings(five, false, true)).toBe(five);
   });
 
-  it('shows two rows on a phone', () => {
-    expect(visibleWarnings(five, false, true)).toEqual(['a', 'b']);
+  it('keeps three when collapsed on a laptop and two on a phone', () => {
+    expect(ids(visibleWarnings(five, true, false))).toEqual(['a', 'b', 'c']);
+    expect(ids(visibleWarnings(five, true, true))).toEqual(['a', 'b']);
   });
 
-  it('shows every row once "+N more" has been pressed, on a laptop', () => {
-    expect(visibleWarnings(five, true, false)).toBe(five);
-  });
-
-  it('shows every row once "+N more" has been pressed, on a phone', () => {
-    expect(visibleWarnings(five, true, true)).toBe(five);
-  });
-
-  it('shows all of a short list', () => {
-    expect(visibleWarnings(['a'], false, true)).toEqual(['a']);
+  it('never collapses the warning whose popover is open, and keeps served order', () => {
+    expect(ids(visibleWarnings(five, true, true, 'd'))).toEqual(['a', 'b', 'd']);
   });
 });
 
@@ -124,39 +118,5 @@ describe('regionDomId', () => {
 
   it('turns every whitespace character into an underscore', () => {
     expect(regionDomId(':r1:', 'a b\tc\nd')).toBe('wf-mw-:r1:-a_b_c_d');
-  });
-});
-
-describe('rowClassName', () => {
-  const tail = ' w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-chip aria-expanded:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
-
-  it('is at least 44px high on a phone', () => {
-    expect(rowClassName(true)).toBe(`flex min-h-11${tail}`);
-  });
-
-  it('is 36px high elsewhere', () => {
-    expect(rowClassName(false)).toBe(`flex min-h-[36px]${tail}`);
-  });
-});
-
-describe('toggleClassName', () => {
-  it('is a 34px secondary button inside an opened region', () => {
-    expect(toggleClassName(true)).toBe('inline-flex h-[34px] flex-none items-center whitespace-nowrap rounded-ctl border border-edge bg-surface px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
-  });
-
-  it('is a pill under the row', () => {
-    expect(toggleClassName(false)).toBe('pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-edge px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg phone:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
-  });
-});
-
-describe('whereRowClassName', () => {
-  const base = 'flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 phone:min-h-11 ';
-
-  it('is shaded while the lens is on', () => {
-    expect(whereRowClassName(true)).toBe(`${base}bg-chip`);
-  });
-
-  it('is unshaded (a trailing space) while the lens is off', () => {
-    expect(whereRowClassName(false)).toBe(base);
   });
 });

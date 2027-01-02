@@ -230,9 +230,10 @@ class AskSnapshotBuilderGoldenTest {
         WarningDto live = new WarningDto("W1", "2.0", "AMBER", List.of("SNOW"), 3, 3,
                 Instant.parse("2026-10-05T06:00:00Z"), Instant.parse("2026-10-06T18:00:00Z"), null, null, "Snow",
                 List.of("Heavy snow."), null, null, null, true, List.of("NE"), null, null, null, Set.of(1L), false,
-                null, null);
+                null, null, "attribution");
         WarningDto simulated = new WarningDto("W2", "1.0", "RED", List.of(), null, null, null, null, null, null,
-                null, List.of(), null, null, null, false, List.of(), null, null, null, Set.of(), true, null, null);
+                null, List.of(), null, null, null, false, List.of(), null, null, null, Set.of(), true, null, null,
+                null);
         when(warningService.served()).thenReturn(new WarningsResponse(true, Instant.parse("2026-10-05T11:55:00Z"),
                 false, List.of(live, simulated), "https://example.test/warnings", "attribution"));
         nightRows(TODAY);

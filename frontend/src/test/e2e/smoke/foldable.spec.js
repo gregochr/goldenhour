@@ -445,7 +445,7 @@ test('with the card capped under a warning, the place rests in the gap; the head
   await openMapView(page, 0, { plain: true });
   await visibleChips(page).first().click();
   await expect(card(page).getByTestId('map-callout-warnings')).toHaveCount(1);
-  const strip = page.getByTestId('wf-map-chrome-tl').getByTestId('warning-footer');
+  const strip = page.getByTestId('map-warning-chip').last();
   await expect.poll(async () => {
     const ring = await page.locator('.wf-selmk').boundingBox();
     const above = await strip.boundingBox();

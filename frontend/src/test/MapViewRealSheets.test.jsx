@@ -1,7 +1,7 @@
 /**
  * The phone map sheets with the REAL `BottomSheet` (glance-to-map-plan.md G1). Every other Map test mocks the sheet
  * as a passthrough, which cannot see what the real one does. (A warning no longer has a sheet: it opens in place under
- * its row, map-warning-row-plan.md M2, and is tested in `MapViewGlancePanels.test.jsx`.)
+ * its row, map-warning-chip-plan.md M2, and is tested in `MapViewGlancePanels.test.jsx`.)
  */
 import {
   describe, it, expect, beforeAll,

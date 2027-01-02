@@ -15,14 +15,29 @@ export function buildDialogActions({
   function restoreFocusTo(opener) {
     const active = document.activeElement;
     const lost = !active || active === document.body
-      || Boolean(active.closest?.('.wf-warning-region, .wf-bestbet-panel'));
+      || Boolean(active.closest?.('.wf-bestbet-panel'));
     if (lost && opener?.isConnected) opener.focus({ preventScroll: true });
   }
 
+  /**
+   * The chip that opened a warning's popover, found by its id again when it was remounted (the phone breakpoint).
+   */
+  function warningChip(opener) {
+    if (!opener || opener.isConnected) return opener;
+    return [...document.querySelectorAll('[data-warning-chip]')]
+      .find((chip) => chip.dataset.warningChip === opener.dataset.warningChip) ?? null;
+  }
+
   function closeWarning() {
-    const opener = warningOpenerRef.current;
+    const chip = warningChip(warningOpenerRef.current);
+    const active = document.activeElement;
     setOpenWarningId(null);
-    restoreFocusTo(opener);
+    // Focus returns to the chip from nowhere, the pane, the map (which takes focus on any press) or the popover itself,
+    // never from another control the tap focused.
+    if (!active || active === document.body
+      || active.matches('.wf-map-tab, .leaflet-container') || active.closest('.wf-warning-region')) {
+      chip?.focus({ preventScroll: true });
+    }
   }
 
   function closeBestBet() {

@@ -185,7 +185,7 @@ test.describe('Accessibility scan (advisory)', () => {
       test.skip(testInfo.project.name.includes('phone'), 'the window is chosen through the pill, which a phone does not draw');
       await openMapView(page);
       await chooseNextDaySunset(page);
-      await page.getByTestId('map-warning-row').click();
+      await page.getByTestId('map-warning-chip').click();
       await page.getByTestId('window-warning-places-door').click();
       await expect(page.getByTestId('map-warn-lens')).toBeVisible();
       await expect.poll(() => page.locator('[data-testid="map-label-chip"][data-warn="out"]').count()).toBeGreaterThan(0);
@@ -199,6 +199,7 @@ test.describe('Accessibility scan (advisory)', () => {
       test.skip(testInfo.project.name.includes('phone'), 'the window is chosen through the pill, which a phone does not draw');
       await openMapView(page);
       await chooseNextDaySunset(page);
+      await page.getByTestId('map-warning-chip').click();
       await expect(page.getByTestId('map-warning-where-toggle')).toHaveAttribute('aria-pressed', 'false');
       await scan(page, testInfo, 'map-warning-where');
       await page.getByTestId('map-warning-where-toggle').click();

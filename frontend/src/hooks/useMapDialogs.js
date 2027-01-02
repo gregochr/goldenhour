@@ -18,11 +18,11 @@ export function useMapDialogs() {
    */
   const [openMapMenu, setOpenMapMenu] = useState(null);
   /**
-   * The two "why" layers under the top-left group: the Met Office warning open in place under its row (by its served
-   * id; map-warning-row-plan.md M2) and the Best bet reason panel (by the window card's key, so it closes when the
+   * The two "why" layers under the top-left group: the Met Office warning's popover under its chip (by its served
+   * id; weather-warnings-plan.md section 18.2) and the Best bet reason panel (by the window card's key, so it closes when the
    * window moves). Exclusive with each other and with every menu in {@code openMapMenu}: opening one closes the rest,
    * and a menu opening lets them go (the render-time adjustment in this hook), so one Escape takes exactly one layer. A
-   * warning the next poll withdraws simply stops matching and its region prints nothing. The openers are kept so a
+   * warning the next poll withdraws simply stops matching and its popover prints nothing. The openers are kept so a
    * close can hand focus back to the button that opened it.
    */
   const [openWarningId, setOpenWarningId] = useState(null);

@@ -128,11 +128,10 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
      * @param stale       whether the feed is too old (or never read) to be trusted as complete
      * @param items       the warnings in force that cover an enabled place, most severe first
      * @param url         the public Met Office warnings page, or null
-     * @param attribution the attribution line the licence requires beside warning text, or null
      * @param checkedAt   when the feed was last read successfully, as {@code WarningsResponse.lastCheckedAt} (the
      *                    clock the client's polled list also carries, so the two can be ordered), or null
      */
-    public record Warnings(boolean enabled, boolean stale, List<Warning> items, String url, String attribution,
+    public record Warnings(boolean enabled, boolean stale, List<Warning> items, String url,
             java.time.Instant checkedAt) {
 
         /**
@@ -142,14 +141,13 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
          * @param stale       whether the feed is stale
          * @param items       the warnings in force
          * @param url         the Met Office page, or null
-         * @param attribution the attribution line, or null
          */
-        public Warnings(boolean enabled, boolean stale, List<Warning> items, String url, String attribution) {
-            this(enabled, stale, items, url, attribution, null);
+        public Warnings(boolean enabled, boolean stale, List<Warning> items, String url) {
+            this(enabled, stale, items, url, (java.time.Instant) null);
         }
 
         /** No warnings and no knowledge of them: the feature is off. */
-        public static final Warnings NONE = new Warnings(false, false, List.of(), null, null);
+        public static final Warnings NONE = new Warnings(false, false, List.of(), null);
 
         /** Canonical constructor: takes an immutable copy; null reads as empty. */
         public Warnings {
@@ -180,10 +178,11 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
      * @param whatToExpect the Met Office "what to expect" lines
      * @param updated      whether the version in force is an update (the style guide's "Updated" label)
      * @param locationIds  the enabled locations inside the warning's area
+     * @param attribution  the attribution line the licence requires beside this warning's text; not in the prompt
      */
     public record Warning(String id, String version, String level, List<String> types, java.time.Instant validFrom,
             java.time.Instant validTo, String headline, List<String> whatToExpect, boolean updated,
-            Set<Long> locationIds) {
+            Set<Long> locationIds, String attribution) {
 
         /** Canonical constructor: takes immutable copies; null reads as empty. */
         public Warning {

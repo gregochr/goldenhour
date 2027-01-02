@@ -15,7 +15,8 @@ import java.util.List;
  * @param stale         whether the data is too old (or never read) to be trusted as complete
  * @param warnings      the warnings in force that cover at least one enabled location, most severe first
  * @param metOfficeUrl  the public Met Office warnings page every warning links to (the feed has no per-warning URL)
- * @param attribution   the attribution line the licence requires beside warning text
+ * @param attribution   the attribution line with the latest year among {@code warnings}, or the current UK year when
+ *                      there are none (each warning carries its own line too)
  */
 public record WarningsResponse(boolean enabled, Instant lastCheckedAt, boolean stale, List<WarningDto> warnings,
         String metOfficeUrl, String attribution) {

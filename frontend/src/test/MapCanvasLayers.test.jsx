@@ -227,7 +227,7 @@ describe('MapCanvasLayers child order', () => {
 
     expect(order(view)).toEqual([
       'heat-layer', 'map-labels', 'heat-bounds', 'tile-base', 'tile-ref',
-      'zoom-tracker', 'centre-home', 'zoom-positioner', 'attribution', 'bounds-tracker',
+      'zoom-tracker', 'centre-home', 'zoom-positioner', 'attribution', 'map-credit', 'bounds-tracker',
       'sheet-dismiss', 'background-click', 'tide-dismiss', 'size-sync',
       'fly-to', 'fit-bounds', 'ask-camera', 'viewline', 'azimuth-sunset', 'callout',
     ]);
@@ -240,7 +240,7 @@ describe('MapCanvasLayers gates', () => {
 
     expect(order(view)).toEqual([
       'heat-bounds', 'tile-base', 'zoom-tracker', 'centre-home', 'zoom-positioner', 'attribution',
-      'bounds-tracker', 'background-click', 'tide-dismiss', 'size-sync', 'fly-to', 'fit-bounds', 'ask-camera',
+      'map-credit', 'bounds-tracker', 'background-click', 'tide-dismiss', 'size-sync', 'fly-to', 'fit-bounds', 'ask-camera',
     ]);
   });
 

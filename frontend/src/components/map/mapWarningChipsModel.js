@@ -1,13 +1,15 @@
 /**
- * The Map's warning rows, as small pure steps: the strings, counts and class lists {@code MapWarningChips} prints,
- * lifted out of its JSX. Every function reads only its arguments; none derives anything the server has not served
- * (a place count is the length of the served {@code locationIds}, a hidden count is the figure the strip already
- * prints).
+ * The Map's warning chips and popover, as small pure steps: the strings and counts {@code MapWarningChips} prints, lifted
+ * out of its JSX. Every function reads only its arguments; none derives anything the server has not served (a place count
+ * is the length of the served {@code locationIds}, a hidden count is the figure the lens strip already prints).
  */
 
-/** How many warning rows show before the rest wait behind "+N more warnings" (a phone shows fewer: PT1). */
-const VISIBLE_ROWS = 3;
-const PHONE_VISIBLE_ROWS = 2;
+/** How many warning chips stay when they would take more than two lines (a phone keeps fewer). */
+const VISIBLE_CHIPS = 3;
+const PHONE_VISIBLE_CHIPS = 2;
+
+/** How many lines of chips are drawn whole before "+N more" applies. */
+export const MAX_CHIP_LINES = 2;
 
 /**
  * How many places a served warning covers.
@@ -63,21 +65,24 @@ export function whereCountSpoken(total, hidden) {
 }
 
 /**
- * The warning rows on show.
+ * The warning chips on show: every one, unless they are collapsed, when the first few stay and the open one with them.
  *
- * @param {Array<object>} warnings every warning for the window
- * @param {boolean} showAll whether "+N more" has been pressed
- * @param {boolean} phone whether the phone layout is on (it shows fewer rows)
- * @returns {Array<object>} the rows to draw, in order
+ * @param {Array<object>} warnings every warning for the window, in served order
+ * @param {boolean} collapsed whether "+N more" applies
+ * @param {boolean} phone whether the phone layout is on (it keeps fewer)
+ * @param {?string} openId the warning whose popover is open (never collapsed)
+ * @returns {Array<object>} the chips to draw, in order
  */
-export function visibleWarnings(warnings, showAll, phone) {
-  return showAll ? warnings : warnings.slice(0, phone ? PHONE_VISIBLE_ROWS : VISIBLE_ROWS);
+export function visibleWarnings(warnings, collapsed, phone, openId = null) {
+  if (!collapsed) return warnings;
+  const keep = phone ? PHONE_VISIBLE_CHIPS : VISIBLE_CHIPS;
+  return warnings.filter((w, index) => index < keep || w.warningId === openId);
 }
 
 /**
  * The "+N more warnings" label.
  *
- * @param {number} extra the rows still hidden (above 0)
+ * @param {number} extra the chips still hidden (above 0)
  * @returns {string} the label
  */
 export function moreLabel(extra) {
@@ -85,7 +90,7 @@ export function moreLabel(extra) {
 }
 
 /**
- * The DOM id of one warning's opened region.
+ * The DOM id of one warning's popover.
  *
  * @param {string} uid the component's {@code useId} value
  * @param {string} warningId the warning
@@ -93,36 +98,4 @@ export function moreLabel(extra) {
  */
 export function regionDomId(uid, warningId) {
   return `wf-mw-${uid}-${warningId}`.replace(/\s/g, '_');
-}
-
-/**
- * The row button's class list: at least 44px high on a phone, 36px elsewhere.
- *
- * @param {boolean} phone whether the phone layout is on
- * @returns {string} the whole class list
- */
-export function rowClassName(phone) {
-  return `flex ${phone ? 'min-h-11' : 'min-h-[36px]'} w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-chip aria-expanded:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`;
-}
-
-/**
- * The Show on map toggle's class list: a 34px secondary button inside an opened region, a pill under the row.
- *
- * @param {boolean} inRegion whether the Where row sits inside the opened region (a phone)
- * @returns {string} the whole class list
- */
-export function toggleClassName(inRegion) {
-  return inRegion
-    ? 'inline-flex h-[34px] flex-none items-center whitespace-nowrap rounded-ctl border border-edge bg-surface px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
-    : 'pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-edge px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg phone:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
-}
-
-/**
- * The inline Where row's class list: shaded while its warning's lens is on.
- *
- * @param {boolean} pressed whether the lens is on for this warning
- * @returns {string} the whole class list
- */
-export function whereRowClassName(pressed) {
-  return `flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 phone:min-h-11 ${pressed ? 'bg-chip' : ''}`;
 }
