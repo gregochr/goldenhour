@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.48.3] - 2027-01-02
+
+### Docs — The map pictures on the website are from the live app
+
+- The user guide's map and warning pictures, and the home page's phone map, are now live captures of the sunrise of
+  2 January 2027, with a real Yellow warning of ice, in dark and light.
+
+### Fixed — "Also good" sits inside its card
+
+On This week, "Also good", "Early promise" and a "Best bet" that is not the week's best now sit in the card's top row,
+beside Sunrise or Sunset, and no longer hang over the edge of a card that has no border. "Best this week" keeps its place
+on the ringed card.
+
+### Changed — the web servers no longer run as root
+
+The two web containers (the app and the public site) now run nginx as its own unprivileged user instead of root.
+Nothing changes for a visitor: same address, same port, same pages. A CI check now builds both and runs them,
+including the old-and-new mixes a half-finished deploy or a rollback could produce.
+
 ## [v2.48.2] - 2027-01-02
 
 ### Changed — on the map, weather warnings are now chips
