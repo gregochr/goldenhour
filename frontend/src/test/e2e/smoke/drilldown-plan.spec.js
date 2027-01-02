@@ -174,6 +174,44 @@ test.describe('the pick\'s words sit inside their card', () => {
 });
 
 /**
+ * The two "Best this week" notches as the browser computes them. Both their rules are two classes strong, so which wins
+ * is decided by order and only the whole built stylesheet can tell: the grey card's notch has no fill above the border
+ * line (so no tab shows outside the card), and the amber card's takes the ring's colour.
+ */
+test.describe('the "Best this week" notch, computed', () => {
+  for (const [ring, verdict] of [['bestquiet', 'MAYBE'], ['bestweek', 'WORTH_IT']]) {
+    test(`on a ${verdict} week's best`, async ({ page }) => {
+      await page.route('**/api/briefing', async (route) => {
+        const response = await route.fetch({ headers: { ...route.request().headers(), 'if-none-match': '' } });
+        const body = await response.json();
+        const best = body.days.flatMap((d) => d.eventSummaries).find((es) => es.window?.pick?.kind === 'BEST');
+        best.window.verdict = verdict;
+        await route.fulfill({ response, json: body });
+      });
+      await loginAndWaitForForecast(page);
+
+      const notch = page.locator(`.wf-hc-${ring} > [data-best-week]`);
+      await expect(notch).toHaveText('Best this week');
+      const painted = await notch.evaluate((el) => {
+        const probe = el.appendChild(document.createElement('i'));
+        probe.style.color = 'var(--color-accent)';
+        const accent = getComputedStyle(probe).color;
+        probe.remove();
+        const { backgroundImage, color } = getComputedStyle(el);
+        return { backgroundImage, color, accent };
+      });
+      if (ring === 'bestquiet') {
+        expect(painted.backgroundImage).toContain('linear-gradient');
+        expect(painted.color).not.toBe(painted.accent);
+      } else {
+        expect(painted.backgroundImage).toBe('none');
+        expect(painted.color).toBe(painted.accent);
+      }
+    });
+  }
+});
+
+/**
  * Touch (a11y-heat-card-plan.md, review): on a coarse pointer the hit button takes the touch and everything else in
  * the card passes it through, so TalkBack and VoiceOver explore-by-touch (which follow layout hit testing) land on
  * the NAMED button; on a fine pointer the card's own spans take it, so their tooltips work.
