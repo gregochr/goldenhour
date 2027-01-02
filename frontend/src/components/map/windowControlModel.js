@@ -287,11 +287,31 @@ export function overflows(node) {
   return node != null && node.scrollWidth > node.clientWidth + 1;
 }
 
-/** Where the opened menu's scrollTop must go to show the active row, or null to leave it as it was. */
+/**
+ * Where a scroller's scrollTop must go to show the active row by the least movement, or null to leave it as it was: the
+ * short fit's outer box and the phone's one scroll box (the split body opens by {@link menuOpenTarget}).
+ */
 export function menuScrollTarget({ top, bottom, scrollTop, clientHeight }) {
   if (bottom > scrollTop + clientHeight) return bottom - clientHeight + MENU_SCROLL_PAD_PX;
   if (top < scrollTop) return Math.max(top - MENU_SCROLL_PAD_PX, 0);
   return null;
+}
+
+/**
+ * Where the split menu's body opens (`useMenuScroll`, owner 2027-01-02: it opens ON the current window): the active
+ * row's DAY HEADING at the top, so what is next reads below it and the past days sit just above. Further only when the
+ * row would not be wholly in view that way (a tall day group). The first group in the listbox opens at 0, keeping the
+ * Earlier head, Load row and scope note above it in view, unless the row would then be out of view. All figures are in
+ * the body's content coordinates; the browser clamps the result at the end of the list.
+ *
+ * @returns {number} the scrollTop to set
+ */
+export function menuOpenTarget({
+  headingTop, rowBottom, clientHeight, firstGroup,
+}) {
+  if (firstGroup && rowBottom <= clientHeight) return 0;
+  if (rowBottom > headingTop + clientHeight) return rowBottom - clientHeight + MENU_SCROLL_PAD_PX;
+  return headingTop;
 }
 
 /**
