@@ -14,6 +14,7 @@ import {
   showEarlierHeader, splitWindowRows, tideButtonGate, verdictScopeLines, windowsSectionDefaults,
 } from './mapPeekSheetModel.js';
 import { useShowerNames } from './useShowerNames.js';
+import { usePeekOpenScroll } from './usePeekOpenScroll.js';
 
 /**
  * The Map tab's phone peek sheet — map-mobile-sheet-plan.md §3 M2,
@@ -347,7 +348,7 @@ OtherWindowValue.propTypes = {
  * The Windows section's body — heading from {@code utils/mapLanding.js#landingHeader}'s own
  * served-derived header (plan §4 #2, never the design's fixed "Tonight, or tomorrow?" string,
  * which is wrong two mornings a week), the pill's own roster, and the drilldown's only phone entry
- * as the last row (plan §1 #13, §4 #4).
+ * as the last row (plan §1 #13, §4 #4). It opens scrolled to the active window's day ({@code usePeekOpenScroll}).
  *
  * @param {object} props
  * @param {string} props.heading `landingHeader(landingRows(...))`
@@ -389,8 +390,10 @@ export function MapPeekWindowsSection(props) {
   const scopeLines = verdictScopeLines(verdicts);
   const showerNames = useShowerNames();
   const pastRowProps = { activeId, onSelect, ratedCounts };
+  const paneRef = useRef(null);
+  usePeekOpenScroll(paneRef);
   return (
-    <div data-testid="wf-map-peek-windows" className="wf-map-peek-pane">
+    <div ref={paneRef} data-testid="wf-map-peek-windows" className="wf-map-peek-pane">
       <h3 className="wf-map-peek-h3">{heading}</h3>
       {/* The verdict words below are for the active drive tier (reach-scoped-card-plan R3, D6): printed short, spoken long. */}
       {scopeLines && <PeekScopeLine lines={scopeLines} />}

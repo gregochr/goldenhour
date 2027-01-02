@@ -585,9 +585,14 @@ describe('opening the menu keeps the window on screen in view', () => {
 
   function layout({ rowTop, rowHeight = 47, menuScrollTop = 0 }) {
     scrollTop = menuScrollTop;
-    // The row's offset inside the body's content is `rowTop`; on screen it is that less how far the body has scrolled.
+    // The row's offset inside the body's content is `rowTop`, its day heading 30px above it; on screen each is that less
+    // how far the body has scrolled.
+    const headingTop = rowTop - 30;
     Element.prototype.getBoundingClientRect = function rect() {
-      const top = this.getAttribute('aria-selected') === 'true' ? rowTop - scrollTop : 0;
+      const heading = ['wf-win-day', 'wf-win-sub'].includes(this.getAttribute('data-testid'));
+      let top = 0;
+      if (this.getAttribute('aria-selected') === 'true') top = rowTop - scrollTop;
+      else if (heading) top = headingTop - scrollTop;
       return {
         top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top,
       };
@@ -597,26 +602,25 @@ describe('opening the menu keeps the window on screen in view', () => {
     define('scrollTop', function get() { return isBody(this) ? scrollTop : 0; }, function set(v) { if (isBody(this)) scrollTop = v; });
   }
 
-  it('scrolls the menu just far enough to show an active row below its fold', () => {
+  it('opens on the active day heading when the row is below the fold of the list', () => {
     layout({ rowTop: 500 });
     renderControl({ activeIndex: 3 });
     openMenu();
-    // bottom 547, menu 420 tall: 547 - 420 + 6 breathing room.
-    expect(scrollTop).toBe(133);
+    expect(scrollTop).toBe(470);
   });
 
-  it('scrolls back up to an active row above the fold', () => {
-    layout({ rowTop: 40, menuScrollTop: 200 });
+  it('comes back up to the active day heading from further down', () => {
+    layout({ rowTop: 70, menuScrollTop: 200 });
     renderControl({ activeIndex: 3 });
     openMenu();
-    expect(scrollTop).toBe(34);
+    expect(scrollTop).toBe(40);
   });
 
-  it('leaves a menu whose active row is already in view exactly where it was', () => {
-    layout({ rowTop: 100, menuScrollTop: 0 });
+  it('puts the heading on top even when the active row was already in view', () => {
+    layout({ rowTop: 100 });
     renderControl({ activeIndex: 3 });
     openMenu();
-    expect(scrollTop).toBe(0);
+    expect(scrollTop).toBe(70);
   });
 });
 

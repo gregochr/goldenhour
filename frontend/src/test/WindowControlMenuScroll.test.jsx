@@ -1,6 +1,6 @@
 /**
  * The open window menu is a non-scrolling head (the pull-down block) over a scrolling body (`.wf-win-menu-body`);
- * `useMenuScroll` scrolls the body to the active row, or, in the short fit (`data-fit="short"`), the outer box.
+ * `useMenuScroll` opens the body on the active row's day, or, in the short fit (`data-fit="short"`), the outer box.
  * jsdom has no layout, so the sizes are stubbed; the real geometry is the E2E `map-window-menu.spec.js`.
  *
  * <p><b>What breaks if these fail:</b> the pull-down scrolls off the top when the active window is far down the list
@@ -9,7 +9,9 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import {
+  render, screen, fireEvent, cleanup,
+} from '@testing-library/react';
 import WindowControl from '../components/map/WindowControl.jsx';
 
 let mockIsMobile = false;
@@ -28,6 +30,7 @@ const PULLDOWN = { content: <p data-testid="pd-content">Golden hour</p>, phone: 
 
 let maxHeight;
 let rowTop;
+let headingTop;
 let observers;
 const saved = {};
 
@@ -35,6 +38,7 @@ beforeEach(() => {
   mockIsMobile = false;
   maxHeight = '420px';
   rowTop = 300;
+  headingTop = 100;
   observers = [];
   saved.computed = window.getComputedStyle;
   saved.rect = Element.prototype.getBoundingClientRect;
@@ -45,7 +49,8 @@ beforeEach(() => {
     ? { maxHeight } : saved.computed(el));
   Element.prototype.getBoundingClientRect = function stub() {
     const isRow = this.getAttribute('role') === 'option';
-    const top = isRow ? rowTop : 100;
+    const isHeading = ['wf-win-day', 'wf-win-sub'].includes(this.getAttribute('data-testid'));
+    const top = isRow ? rowTop : isHeading ? headingTop : 100;
     return {
       top, bottom: top + 48, left: 0, right: 0, width: 0, height: 48, x: 0, y: top,
     };
@@ -70,13 +75,71 @@ afterEach(() => {
   globalThis.ResizeObserver = saved.RO;
 });
 
-function open(pulldown = PULLDOWN) {
-  render(<WindowControl events={EVENTS} activeIndex={1} onSelect={() => {}} onOpenWindowPanel={() => {}} pulldown={pulldown} />);
+/** The two days before and after: the active row (tonight) sits in the SECOND group of the list. */
+const TWO_DAYS = [
+  {
+    id: 'solar:2026-09-01:SUNSET', kind: 'solar', eventType: 'SUNSET', date: '2026-09-01', label: 'Yesterday', time: '19:47', past: true, badges: [],
+  },
+  ...EVENTS,
+];
+
+function open(pulldown = PULLDOWN, events = EVENTS) {
+  render(<WindowControl events={events} activeIndex={events.length - 1} onSelect={() => {}} onOpenWindowPanel={() => {}} pulldown={pulldown} />);
   fireEvent.click(screen.getByTestId('wf-win-pill'));
   return { menu: screen.getByTestId('wf-win-menu'), body: screen.queryByTestId('wf-win-menu-body') };
 }
 
 describe('the open window menu: a head over a body', () => {
+  // Heading 150px down the body's content, the row 40px under it and wholly in the 200px: the heading goes on top.
+  const onSecondDay = () => { headingTop = 250; rowTop = 290; };
+
+  it('opens the split body with the active day heading at the top, though the row was already in view', () => {
+    onSecondDay();
+    const { body } = open(PULLDOWN, TWO_DAYS);
+    expect(body.scrollTop).toBe(150);
+  });
+
+  it('opens at zero when the active day is the first group, with the row in view', () => {
+    headingTop = 150;
+    rowTop = 190;
+    const { body } = open();
+    expect(body.scrollTop).toBe(0);
+  });
+
+  it('puts an EARLIER day on top by its sub-header', () => {
+    onSecondDay();
+    const older = {
+      ...TWO_DAYS[0], id: 'solar:2026-08-31:SUNSET', date: '2026-08-31', label: 'Mon',
+    };
+    render(<WindowControl events={[older, ...TWO_DAYS]} activeIndex={1} onSelect={() => {}} />);
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    expect(screen.getByTestId('wf-win-menu-body').scrollTop).toBe(150);
+  });
+
+  it('keeps the short fit and the phone on the least movement: a row in view is left alone', () => {
+    onSecondDay();
+    rowTop = 110;
+    maxHeight = '150px';
+    const { menu, body } = open(PULLDOWN, TWO_DAYS);
+    expect(menu.scrollTop).toBe(0);
+    expect(body.scrollTop).toBe(0);
+    cleanup();
+    mockIsMobile = true;
+    expect(open(null, TWO_DAYS).menu.scrollTop).toBe(0);
+  });
+
+  it('applies the heading rule when a fit flip returns to split', () => {
+    onSecondDay();
+    maxHeight = '150px';
+    const { menu, body } = open(PULLDOWN, TWO_DAYS);
+    const mine = observers.find((o) => o.els?.includes(menu));
+    // Short: the least movement on the box (row bottom 238 over 200, plus the pad).
+    expect(menu.scrollTop).toBe(44);
+    maxHeight = '420px';
+    mine.cb();
+    expect(body.scrollTop).toBe(150);
+  });
+
   it('scrolls the BODY to the active row and leaves the box and the head alone', () => {
     const { menu, body } = open();
     expect(menu.dataset.fit).toBe('split');

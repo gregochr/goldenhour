@@ -348,6 +348,7 @@ export function PeekLaterRow({ row, verdicts, activeId, onSelect, showerNames })
       aria-selected={row.id === activeId}
       data-testid="wf-map-peek-win-row"
       data-ev-id={row.id}
+      data-date={row.date}
       className={`wf-map-peek-wr${row.id === activeId ? ' on' : ''}`}
       onClick={() => onSelect(row)}
     >

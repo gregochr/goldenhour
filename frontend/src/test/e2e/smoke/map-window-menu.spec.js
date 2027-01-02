@@ -5,7 +5,7 @@ import {
 /**
  * The window control's dropdown opens with its pull-down block (the window's light times and "Tide this window") in
  * view, whichever window is active. The menu is a non-scrolling head (the pull-down) over a scrolling body (the list):
- * `useMenuScroll` brings the active row into view by scrolling the BODY, so a window far down the list can no longer
+ * `useMenuScroll` opens the BODY on the active row's day heading, so a window far down the list can no longer
  * scroll the head off the top. Where the room the frame leaves is too short for the head plus about three rows the menu
  * falls back to one scroll box (`data-fit="short"`), the outer one, and the body stops scrolling on its own. A phone
  * never mounts the dropdown (its pill opens the peek sheet), and the unit tests pin that the split and the fit stand down there.
@@ -200,6 +200,48 @@ test.describe('Map window control: the open menu keeps its pull-down in view', (
     });
   });
 
+  // It opens ON the current window (owner, 2027-01-02): past days stay just above, what is next reads below. The seeded
+  // fixture carries T-2 and T-1, which the list draws under EARLIER ahead of the days to come.
+  test.describe('opening on the current window, with past days above it', () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    test('the active day heading is at the top of the body and the next windows are below it', async ({ page }) => {
+      test.setTimeout(60_000);
+      await loginAndWaitForForecast(page);
+      // The FIRST card: the soonest window, with later windows to read below it.
+      await openMapView(page, 0);
+      await pill(page).click();
+      await expect(menu(page)).toBeVisible();
+      await expect(menu(page)).toHaveAttribute('data-fit', 'split');
+      expect(await page.getByTestId('wf-win-sub').count(), 'past days head the list').toBeGreaterThan(0);
+      const geometry = () => page.evaluate(() => {
+        const scroller = document.querySelector('[data-testid="wf-win-menu-body"]');
+        const row = scroller.querySelector('[role="option"][aria-selected="true"]');
+        const box = scroller.getBoundingClientRect();
+        const rows = [...scroller.querySelectorAll('[role="option"]')];
+        const next = rows.slice(rows.indexOf(row) + 1, rows.indexOf(row) + 3);
+        const within = (el) => {
+          const r = el.getBoundingClientRect();
+          return r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+        };
+        return {
+          offset: row.parentElement.firstElementChild.getBoundingClientRect().top - box.top,
+          scrollTop: scroller.scrollTop,
+          atMax: scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1,
+          rowInside: within(row),
+          next: next.length,
+          nextInside: next.every(within),
+        };
+      });
+      const state = await geometry();
+      expect(state.scrollTop, 'past days are above, reachable by scrolling up').toBeGreaterThan(0);
+      expect(Math.abs(state.offset) <= 1 || state.atMax, `heading offset ${state.offset}`).toBe(true);
+      expect(state.rowInside).toBe(true);
+      expect(state.next).toBe(2);
+      expect(state.nextInside, 'the next windows are visible').toBe(true);
+    });
+  });
+
   // The longest list the fixture allows: every earlier day the Load row can fetch (T-3 loads, T-4 is the floor), then
   // the first, a middle and the last window active, at the desktop sizes an owner reads the map at.
   for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768]]) {
@@ -312,6 +354,61 @@ test.describe('Map window control: the open menu keeps its pull-down in view', (
       await expectInvariants(page);
     });
   });
+
+  // The phone's Windows section opens on the current window too (owner, 2027-01-02), through the sheet's height
+  // transition. The seeded fixture's T-2 and T-1 head its list under EARLIER.
+  for (const [width, height, reducedMotion] of [[390, 844, false], [320, 640, false], [390, 844, true]]) {
+    test.describe(`the phone Windows section at ${width}x${height}${reducedMotion ? ', reduced motion' : ''}`, () => {
+      test.use({
+        viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: reducedMotion ? 'reduce' : 'no-preference',
+      });
+
+      test('opens on the active day, past days above, and does so again when reopened', async ({ page }) => {
+        test.setTimeout(60_000);
+        await loginAndWaitForForecast(page);
+        await openMapView(page, 0, { plain: true });
+        const list = page.getByTestId('wf-map-peek-windows');
+        const button = page.getByTestId('wf-map-peek-btn-win');
+        const geometry = () => page.evaluate(() => {
+          const sheet = document.querySelector('[data-testid="wf-map-peek"]');
+          const scroller = sheet.querySelector('.wf-map-peek-body');
+          const row = scroller.querySelector('[role="option"][aria-selected="true"]');
+          const listbox = row.closest('[role="listbox"]');
+          const start = row.parentElement === listbox
+            ? listbox.querySelector(`:scope > [data-date="${row.dataset.date}"]`) : row.parentElement.firstElementChild;
+          const box = scroller.getBoundingClientRect();
+          const rowBox = row.getBoundingClientRect();
+          const credit = document.querySelector('.wf-map-tab[data-credit] .leaflet-control-attribution');
+          const floor = Math.min(box.bottom, sheet.getBoundingClientRect().bottom, window.innerHeight,
+            credit ? credit.getBoundingClientRect().top : Infinity);
+          return {
+            animating: sheet.getAnimations().length,
+            offset: start.getBoundingClientRect().top - box.top,
+            scrollTop: scroller.scrollTop,
+            atMax: scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1,
+            rowInside: rowBox.top >= box.top - 1 && rowBox.bottom <= floor + 1,
+            pageScroll: window.scrollY + document.scrollingElement.scrollTop,
+            mapScroll: document.querySelector('[data-testid="map-screen"]').scrollTop,
+            pastDays: scroller.querySelectorAll('[data-testid="wf-map-peek-sub"]').length,
+          };
+        });
+        for (const pass of ['first open', 'reopen']) {
+          if (!(await list.isVisible())) await button.click();
+          await expect(list).toBeVisible();
+          await expect.poll(async () => (await geometry()).animating).toBe(0);
+          const state = await geometry();
+          expect(state.pastDays, 'past days head the list').toBeGreaterThan(0);
+          expect(state.scrollTop, `${pass}: past days are above`).toBeGreaterThan(0);
+          expect(Math.abs(state.offset) <= 1.5 || state.atMax, `${pass}: day start offset ${state.offset}`).toBe(true);
+          expect(state.rowInside, `${pass}: the active row is wholly visible`).toBe(true);
+          expect(state.pageScroll).toBe(0);
+          expect(state.mapScroll).toBe(0);
+          await button.click();
+          await expect(list).toHaveCount(0);
+        }
+      });
+    });
+  }
 
   test.describe('on a phone (390px)', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });

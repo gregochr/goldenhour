@@ -16,7 +16,8 @@ import {
  * windows they precede. ⚠️ Outside the listbox because the Load row
  * chooses no window, and `role="listbox"` admits only options. It is the first row under
  * the header, so the listbox starts right after it and the menu still reads, and scrolls,
- * as one list: header, Load row, past days, future days.
+ * as one list: header, Load row, past days, future days. It usually opens scrolled past this
+ * to the current day (`useMenuScroll`), one scroll up.
  */
 export function EarlierHead({
   showEarlier, noStoredLine, failedLine, loadable, loading, olderDayLabel, onLoadOlder,
@@ -184,7 +185,7 @@ Body.propTypes = { split: PropTypes.bool.isRequired, children: PropTypes.node.is
  * The open dropdown, a head over a body. The HEAD is the pull-down block (the window's light and "Tide this window"):
  * it never scrolls, so it is in view whichever window is active. The BODY (`.wf-win-menu-body`, the one scroll box)
  * holds the EARLIER header and Load row, the scope note, the LISTBOX, the drilldown row and the
- * guide link; `useMenuScroll` scrolls it to the active row. The DOM order is the reading order: pull-down, earlier head,
+ * guide link; `useMenuScroll` opens it on the active row's day. The DOM order is the reading order: pull-down, earlier head,
  * scope note, listbox, drilldown row, guide.
  *
  * <p>⚠️ **Where the frame leaves too little room for the head and about three rows** the outer box takes the scroll and

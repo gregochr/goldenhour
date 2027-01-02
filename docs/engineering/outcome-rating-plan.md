@@ -1242,6 +1242,7 @@ one code change, §0).
     than the plan asked for; the same array identity is returned when nothing is loaded, and a loaded
     day is never written to the SWR cache.
 29. **The opened window menu scrolls itself to the active row, and the fetch announces itself** (O3b).
+    Since 2027-01-02 (owner) it opens ON the current window, that day at the top, as does the phone sheet's Windows section.
     The EARLIER group sits above the future days and would otherwise push the window you are on below a
     420px fold; the menu (never an ancestor) scrolls. An always-mounted `role="status"` region carries
     the Loading announcement (an a11y lens P2).

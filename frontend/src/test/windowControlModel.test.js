@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   dayHeadingClass, drawsBigSeas, fitKeyOf, fitSignature, flashPhaseOf, groupByDate, isInsideOwnKeys,
-  keyAction, kindClass, kindText, menuFitMode, menuScrollTarget, nightPillName, nightRowWords, noStoredLineOf, overflows, pillPopupProps,
+  keyAction, kindClass, kindText, menuFitMode, menuOpenTarget, menuScrollTarget, nightPillName, nightRowWords, noStoredLineOf, overflows, pillPopupProps,
   prevDescribedBy, prevLabel, rowAt, rowTopicIcons, scoreCellKind, showEarlierGroup, splitDayGroups, statusText,
   stepLabel, stepName, stepTarget, topicSlotCount, verdictAt, verdictOfRow, windowPosition, withPropDefaults,
 } from '../components/map/windowControlModel.js';
@@ -561,6 +561,34 @@ describe('menuScrollTarget', () => {
     expect(menuScrollTarget({
       top: 0, bottom: 420, scrollTop: 0, clientHeight: 420,
     })).toBeNull();
+  });
+});
+
+describe('menuOpenTarget', () => {
+  const at = (over) => menuOpenTarget({
+    headingTop: 300, rowBottom: 390, clientHeight: 200, firstGroup: false, ...over,
+  });
+
+  it('puts the active row day heading at the top when the row fits under it', () => {
+    expect(at({})).toBe(300);
+    expect(at({ rowBottom: 500 })).toBe(300);
+  });
+
+  it('scrolls just enough more, plus the pad, when a tall day group would leave the row below the fold', () => {
+    expect(at({ rowBottom: 501 })).toBe(307);
+  });
+
+  it('opens at zero for the first group, keeping what is above the listbox in view', () => {
+    expect(at({ headingTop: 80, rowBottom: 180, firstGroup: true })).toBe(0);
+    expect(at({ headingTop: 80, rowBottom: 200, firstGroup: true })).toBe(0);
+  });
+
+  it('opens the first group on its heading when at zero the row would be out of view', () => {
+    expect(at({ headingTop: 80, rowBottom: 201, firstGroup: true })).toBe(80);
+  });
+
+  it('opens a tall first group far enough down to show the row', () => {
+    expect(at({ headingTop: 80, rowBottom: 400, firstGroup: true })).toBe(206);
   });
 });
 

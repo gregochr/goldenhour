@@ -3,7 +3,8 @@ import { useMapScreen } from '../../context/MapScreenContext.jsx';
 import { useOlderDayFailure } from '../../context/OlderDayFailureContext.jsx';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import {
-  fitKeyOf, fitSignature, flashPhaseOf, keyAction, menuFitMode, menuScrollTarget, overflows, stepTarget,
+  fitKeyOf, fitSignature, flashPhaseOf, keyAction, menuFitMode, menuOpenTarget, menuScrollTarget,
+  overflows, stepTarget,
 } from './windowControlModel.js';
 
 /** How long the control stays highlighted after a day-dot jump (ms); the fade is the CSS transition. */
@@ -94,9 +95,28 @@ function fitMenu(menu) {
   return mode;
 }
 
+/** An element's top in `scroller`'s content coordinates. */
+function topWithin(scroller, el) {
+  return el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+}
+
+/**
+ * Opens the split body on `row`'s day ({@link menuOpenTarget}). A row's parent is its day group, whose first child is
+ * the day heading (`.wf-win-day` or `.wf-win-sub`).
+ */
+function openOnRowDay(scroller, row) {
+  const group = row.parentElement;
+  scroller.scrollTop = menuOpenTarget({
+    headingTop: topWithin(scroller, group.firstElementChild),
+    rowBottom: topWithin(scroller, row) + row.offsetHeight,
+    clientHeight: scroller.clientHeight,
+    firstGroup: group.previousElementSibling == null,
+  });
+}
+
 /** Scrolls `scroller` only as far as `row` needs to be in view, with the pad; leaves it alone when it already is. */
 function scrollRowIntoView(scroller, row) {
-  const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  const top = topWithin(scroller, row);
   const target = menuScrollTarget({
     top, bottom: top + row.offsetHeight, scrollTop: scroller.scrollTop, clientHeight: scroller.clientHeight,
   });
@@ -104,20 +124,24 @@ function scrollRowIntoView(scroller, row) {
 }
 
 /**
- * ⚠️ The window on screen must be in view when the menu opens (outcome-rating-plan.md §2 #2, O3b).
+ * ⚠️ The menu opens ON the window on screen (outcome-rating-plan.md §2 #2, O3b; owner 2027-01-02).
  * The EARLIER group sits ABOVE the future days, so with a few past days and the Load row the window
- * the reader is on — usually a future one — would open below the fold of a 420px menu.
+ * the reader is on — usually a future one — would open below the fold of a 420px menu, or as its
+ * last row with past days filling the rest.
  *
  * <p>⚠️ **The menu is a head over a body, and only the BODY scrolls** (`WindowMenu`): the pull-down block (the window's
  * light and "Tide this window") is a non-scrolling head, and everything else is `.wf-win-menu-body`. Scrolling the whole
  * box, as this once did, took the head off the top whenever the active row was far down. This scrolls the BODY, after
- * `useFitToFrame`'s own layout effect has set the room it fits in, and only as far as it must: a menu whose rows all
- * fit, or whose active row is already visible, is left exactly as it was. It never scrolls an ancestor, which
- * `scrollIntoView` can drag the page by.
+ * `useFitToFrame`'s own layout effect has set the room it fits in, and puts the active row's day heading at its top
+ * ({@link menuOpenTarget}): the next windows read below, the past days are one scroll up, nothing is removed or
+ * reordered. It never scrolls an ancestor, which `scrollIntoView` can drag the page by, and it does not scroll again
+ * while open except on a fit flip.
  *
  * <p>Where the room is too short for the head plus about three rows ({@link menuFitMode}: `data-fit="short"`) the body
- * does not scroll and the OUTER box scrolls the whole thing, so this scrolls that box instead: never a scroller inside a
- * scroller. The fit is re-read when the menu's or the head's size changes (a resize, the frame moving, a topic line arriving), and a flip while open brings the active row back into view on the new scroller. On a phone (`split` false) none of this runs and the box scrolls as it always did.
+ * does not scroll and the OUTER box scrolls the whole thing, so this scrolls that box instead, only as far as the row
+ * needs ({@link menuScrollTarget}): never a scroller inside a scroller. The fit is re-read when the menu's or the head's size changes (a resize, the frame moving, a topic line arriving), and a flip while open brings the active row back into view on
+ * the new scroller. On a phone (`split` false) none of the split or fit runs and the box scrolls only as far as the row
+ * needs.
  * jsdom has no layout (every size is 0 and the room is unreadable), where this is a no-op.
  */
 export function useMenuScroll(menuRef, open, { split = true } = {}) {
@@ -129,7 +153,9 @@ export function useMenuScroll(menuRef, open, { split = true } = {}) {
     const toRow = (mode) => {
       const row = menu.querySelector('[role="option"][aria-selected="true"]');
       const scroller = scrollerOf(mode);
-      if (row && scroller) scrollRowIntoView(scroller, row);
+      if (!row || !scroller) return;
+      if (mode === 'split') openOnRowDay(scroller, row);
+      else scrollRowIntoView(scroller, row);
     };
     // ⚠️ Phone: one scroll box, no fit, no `data-fit`, no observer: exactly the control as it was.
     if (!split) {
