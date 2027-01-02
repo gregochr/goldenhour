@@ -30,13 +30,13 @@ export default function HeatCardShell({
     // ⚠️ A `div` holding a stretched button, not a `<button>` holding the visible spans (WCAG 2.5.3, axe
     // `label-content-name-mismatch`, a11y-heat-card-plan.md). axe counts an `aria-hidden` child as visible
     // text and joins the siblings with no separator, then wants that run INSIDE the name; the card's visible
-    // text (sun word, time, verdict, region labels, the Spread numbers, the pick legend) is in no sentence a
+    // text (sun word, time, verdict, region labels, the Spread numbers, the pick's words) is in no sentence a
     // person would want read aloud. The rule only applies to a control that HAS visible text, so the control
     // is now a transparent button whose only content is the sentence, and the visible card is its sibling
     // text. A reader hears exactly what they did.
     //
     // The pointer and the keyboard take different routes, on purpose (plan A1). `.wf-hc-hit` is
-    // `pointer-events: none`, so a pointer lands on the CARD: its `title` tooltips, the pick legend's overhang
+    // `pointer-events: none`, so a pointer lands on the CARD: its `title` tooltips, the week's best notch's overhang
     // and `cursor: pointer` all stay as they were. The keyboard and assistive tech activate the focused
     // button, whose `click` bubbles up to this `onClick` (once, because no pointer ever targets the button).
     // A pointer click focuses the button first: a `div` takes no focus, and without it `activeElement` would
@@ -78,9 +78,9 @@ export default function HeatCardShell({
           whole card, and one placed AFTER the canvas well paints above it, which makes the engine promote it
           to its own compositing layer over the canvas: measured in Chromium, that alone shifted the heat
           field's pixels by one level on ~40,000 of them. First, it paints below the positioned canvas well
-          and the pick legend (tree order within the z-index: auto layer) and above only the unpositioned
+          and the week's best notch (tree order within the z-index: auto layer) and above only the unpositioned
           text, so nothing is promoted and the card renders pixel-for-pixel as it did. The focus ring it
-          draws sits outside the card and is hidden behind the legend where they cross, as the card's own
+          draws sits outside the card and is hidden behind the notch where they cross, as the card's own
           ring always was. */}
       <button
         type="button"

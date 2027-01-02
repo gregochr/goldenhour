@@ -144,7 +144,7 @@ describe('the spoken name', () => {
 });
 
 describe('the notch', () => {
-  it('draws "Early promise" in the legend slot with its title, and no data-pick', () => {
+  it('draws "Early promise" with its title, and no data-pick', () => {
     render(<HeatPickLegend pickKind={null} />);
     const notch = screen.getByTestId('wf-heat-early');
     expect(notch).toHaveTextContent('Early promise');
@@ -162,6 +162,7 @@ describe('the notch', () => {
   it('is mounted on a card with the flag and no pick', () => {
     body();
     expect(screen.getByTestId('wf-heat-early')).toHaveTextContent('Early promise');
+    expect(screen.getByTestId('wf-heat-early').parentElement).toHaveClass('wf-hc-top');
   });
 
   it('gives way to a pick', () => {

@@ -68,6 +68,15 @@ picture than before; `find-open` has `or` typed. A production capture of any of 
 `landing/map-phone.webp` (home page) was left for a live production capture (taken 2026-12-31, above). The script can
 take it from sample data (`map-phone-home`), but a run with no names skips it.
 
+## Also good moved inside its card (2027-01-02)
+
+"Also good", "Early promise" and a "Best bet" that is not the week's best are now in the card's top row, not in a notch
+over its edge. `this-week-phone` (also the home page's hero) and `this-week-days` were retaken from a local build with
+`capture.mjs`, same names and sizes; `this-week-days` shows no such label in this capture. The production retake already
+listed below for both covers them.
+
+- [x] `guide/shots/this-week-phone.webp`, `this-week-days.webp`, local sample captures
+
 ## Yellow warnings moved under the cards (2026-12-31)
 
 `this-week-phone` (also the home page's hero), `this-week-days` and `this-week-warning` were retaken from a local build

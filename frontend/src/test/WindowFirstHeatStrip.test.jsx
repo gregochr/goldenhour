@@ -478,7 +478,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     })).toBeInTheDocument();
   });
 
-  it('renders each pick as a passive span in the border, never a nested control', async () => {
+  it('renders each pick as a passive span in the card\'s top row, never a nested control', async () => {
     // Interactive content inside a <button> is invalid HTML, and the day rail's own equivalent WAS
     // a button (it opened the pick dialog). The legend states the pick; the dialog stays reachable
     // from the window row's own pick badge, which is where the prose it opens belongs.
@@ -498,6 +498,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     expect(legend.tagName).toBe('SPAN');
     expect(legend).toHaveTextContent('Best bet');
     expect(legend).toHaveAttribute('data-pick', 'best');
+    expect(legend.parentElement).toHaveClass('wf-hc-top');
     expect(card).toHaveClass('best');
   });
 

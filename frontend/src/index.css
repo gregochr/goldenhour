@@ -1778,7 +1778,7 @@
      row, so a bare `1fr` lets a long topic name set a floor the column cannot shrink below and push
      the page into a horizontal scroller. The block's own promise three lines up is that it is never
      one, and P2's card could rely on `overflow: hidden` to hide the overrun; the v3 card is
-     `overflow: visible` for the pick legend, so the guard has to be here instead. */
+     `overflow: visible` for the week's best notch, so the guard has to be here instead. */
   grid-template-columns: repeat(var(--dc, 4), minmax(0, 1fr));
   gap: 7px 8px;
   align-items: stretch;
@@ -1835,7 +1835,7 @@
 /* The day-tile row. Pins under the lens bar for as long as the strip is in view (D9, D10 for the
    z-ordering constraint this comment states so the next chrome renumbering can see it):
    lens 20 > tiles 15 > rails 14 > every z-auto stacking context inside the strip (a hovered
-   card's transform, the always-on `.wf-hc-away` opacity context) > the pick legend, which is
+   card's transform, the always-on `.wf-hc-away` opacity context) > the week's best notch, which is
    correctly UNDER a pinned layer since it is absolute and z-auto inside its own card. Dialogs
    (z-50) and the deleted `.wf-peek` (60) stay above all of it. ⚠️ 15/14 is a DELIBERATE
    deviation from the design bundle's 22/20: the bundle's lens bar is z-30, this app's is z-20, so
@@ -2408,9 +2408,9 @@
 }
 /* ── The window card (plan-matrix §6 M1, bundle README "Window card") ──────────────────────────
    A button carrying: the sun word, the field, four value rows on shared baselines, the verdict as
-   a tint over the whole card, and the pick riding the border as a fieldset legend.
+   a tint over the whole card, and the pick's words in the top row (the week's best's ride the border as a legend).
 
-   ⚠️ `overflow: visible`, where P2's thumbnail was `hidden`. The pick legend sits at `top: -8px`
+   ⚠️ `overflow: visible`, where P2's thumbnail was `hidden`. The week's best notch sits at `top: -8px`
    and overhangs the top edge by design; clipping it would leave half a word. Nothing inside needs
    clipping any more — the canvas is drawn to its own measured box and the name column wraps
    rather than ellipsing. */
@@ -2437,8 +2437,8 @@
      layout containment, and a `position: relative` box with `z-index: auto` is no stacking context either
      (measured: a `z-index: -1` child sank behind the strip's background). The card is one only while hovered
      (the `transform`). That is why the hit button (`.wf-hc-hit`) is the card's FIRST child with no z-index: it
-     paints below the positioned canvas well and legend by tree order, which keeps it from being promoted to
-     its own layer over the canvas (that shifted the heat field's pixels). The pick legend (`top: -8px`,
+     paints below the positioned canvas well and notch by tree order, which keeps it from being promoted to
+     its own layer over the canvas (that shifted the heat field's pixels). The notch (`top: -8px`,
      absolute) is unaffected — measured in the §7 fixture, not reasoned. */
   container-type: inline-size;
   container-name: wf-card;
@@ -2481,7 +2481,7 @@ div.wf-hc:where([data-control]):hover {
    ⚠️ NOT `inset: -1px`, though that puts the box on the border box: measured in Chromium, on the phone's
    scrolling strip it changed the pixels of the card peeking in at the edge (one level on ~8,000 of them),
    and `inset: 0` changes none. `pointer-events: none`: a pointer lands on the card, so its `title` tooltips,
-   the pick legend's overhang and `cursor: pointer` are as they were; the keyboard and assistive tech
+   the notch's overhang and `cursor: pointer` are as they were; the keyboard and assistive tech
    activate the button, whose click bubbles to the card's `onClick`. */
 .wf-hc-hit {
   position: absolute;
@@ -2516,18 +2516,18 @@ div.wf-hc:where([data-control]):hover {
    unnamed card `div`. On a coarse pointer the button takes the touch, and every other child of the card passes it
    through (`pointer-events` inherits, and no descendant of the card sets it back: the label layer `.wf-tlab` is
    already `none`), so a tap lands on the button and its click bubbles to the card's `onClick`, once. Tooltips do not
-   exist on touch, so nothing is lost. The pick legend overhangs the button's box by its lower few pixels, so it
+   exist on touch, so nothing is lost. The week's best notch overhangs the button's box by its lower few pixels, so it
    passes touches through too: a tap on the 8px of it above the card now does nothing on touch (it opened the window
-   before; the card itself, and the legend's lower half, still do). A fine pointer keeps the rule above, so its
-   tooltips, legend overhang and cursor are untouched. Nothing here paints. */
+   before; the card itself, and the notch's lower half, still do). A fine pointer keeps the rule above, so its
+   tooltips, notch overhang and cursor are untouched. Nothing here paints. */
 @media (pointer: coarse) {
   .wf-hc-hit { pointer-events: auto; }
   div.wf-hc:where([data-control]) > :not(.wf-hc-hit) { pointer-events: none; }
 }
 /* ── The card's ground ─────────────────────────────────────────────────────────────────────────
    The verdict no longer tints the card (Fell F3b): the card is the plain surface and the verdict is the WORD
-   (`.wf-hc-vd`), which takes its colour from the served tier. ⚠️ `.wf-hc-lg` below cuts the border line with
-   `background: inherit`, which repaints the card's own ground at the legend's box; the card's ground is one
+   (`.wf-hc-vd`), which takes its colour from the served tier. ⚠️ the notch (`.wf-hc-lg[data-best-week]`) cuts the ring with
+   `background: inherit`, which repaints the card's own ground at its box; the card's ground is one
    colour now, so the notch always matches it. */
 /* An away window is a read-out, not a control: no hover, no pointer, and the whole cell sits back
    so the eye runs past it to the days that were forecast.
@@ -2696,13 +2696,12 @@ div.wf-hc.wf-hc.wf-hc-bestweek:hover {
   border-color: var(--color-ring-best);
   box-shadow: inset 0 0 0 1px var(--color-ring-best), 0 0 22px var(--color-ring-best-glow);
 }
-/* Any other week's best: the same ring in grey `edge`, no glow; (0,3,0) also beats the control card's hover. Its notch
-   has no fill above the border line (7px of its 8px overhang), so no tab shows outside the card. */
+/* Any other week's best: the same ring in grey `edge`, no glow; (0,3,0) also beats the control card's hover. Its
+   notch's fill rule is with the notch's own rules. */
 .wf-hc.wf-hc.wf-hc-bestquiet {
   border-color: var(--color-edge);
   box-shadow: inset 0 0 0 1px var(--color-edge);
 }
-.wf-hc-bestquiet > .wf-hc-lg { background: linear-gradient(transparent 7px, var(--color-surface) 0); }
 /* The event as a WORD — now a tinted chip stating which end of the day this is (matrix-axis plan
    D13), so a card read alone, or on the phone where the row rails are dropped, still states its
    axis. Measured (getComputedStyle + manual ratio, browser-verified 2026-08-30): `am` chip ink on
@@ -2760,7 +2759,7 @@ div.wf-hc.wf-hc.wf-hc-bestweek:hover {
    canvas's width as an INLINE style, which beats the `width: 100%` below — so between a layout
    change and the repaint that follows it the bitmap keeps its old, wider box. P2's card was
    `overflow: hidden` and simply cropped that frame; the v3 card must be `overflow: visible` for the
-   pick legend, and without this the stale canvas escaped the card and put the whole page into a
+   week's best notch, and without this the stale canvas escaped the card and put the whole page into a
    horizontal scroller at 390px. Measured in a browser: 403px of scroll width against a 390px
    viewport. Clipping rather than `max-width: 100%` on purpose — the picture keeps the scale it was
    drawn at for the frame it survives, instead of being squashed out of its aspect. */
@@ -3057,7 +3056,7 @@ div.wf-hc.wf-hc.wf-hc-bestweek:hover {
    misreading it corrects ("unrecognised, so give supermoon a hue of its own") is the one a future
    editor would act on. */
 /* ⚠️ IT MUST CLIP ITSELF, because the card no longer clips it. `.wf-hc` is `overflow: visible` so
-   the pick legend can ride the border, and these labels are `nowrap` — so a long one ("Snow, mist &
+   the week's best notch can ride the border, and these labels are `nowrap` — so a long one ("Snow, mist &
    frost" is ~139px at this size) would spill out of a ~137px card at 640px, or a ~161px paired
    card on a 390px phone, straight across its neighbour. The row wraps BETWEEN chips already; this is
    the single-chip case, and an ellipsis is the honest truncation because the deleted popup's topic rows
@@ -3157,35 +3156,36 @@ div.wf-hc.wf-hc.wf-hc-bestweek:hover {
   width: 19px;
   height: 8px;
 }
-/* ── The pick, riding the card's top edge ─────────────────────────────────────────────────────
-   The pick is the NOTCH LABEL alone: BEST BET and ALSO GOOD sit in the card's top edge as a fieldset legend does
-   (Fell F3b: the coloured border is gone, so the week's best window keeps the only ringed card). That is also what
-   stops the label competing with the verdict word for the same column: every card keeps its verdict in the same place.
+/* ── The pick's words ─────────────────────────────────────────────────────────────────────────
+   Plain text, no fill, border or chip. Best bet, Also good and EARLY PROMISE sit in the card's top row, straight after
+   the sun chip (owner, 2027-01-02: on a card with no border a notch looked like a stray tab). Their ink is `verdict-5`,
+   the Worth it colour, for the picks (700, Also good 600), and `ink-2` at 600 for Early promise, which is not a pick.
 
-   ⚠️ `background: inherit` is what cuts the line: it inherits the card's ground and repaints it at this span's own box.
-
-   ⚠️ The card must stay `overflow: visible` for this to be on screen at all.
-
-   The ink is `verdict-5`, the Worth it colour, for BEST BET and (at 600) for ALSO GOOD, on the plain surface. With no
-   pick, EARLY PROMISE (a thin "Worth it", `[data-early]`) takes the same
-   notch in muted `ink-2`, at 600: it is a qualifier and not a pick, so no ramp colour and no ring. */
+   Only the week's best window keeps a NOTCH (`[data-best-week]`), riding the ringed card's top edge as a fieldset
+   legend does: "Best this week", `ink-2` 700, in the ring's accent where that card is Worth it. `background: inherit`
+   is what cuts the border line, and the card must stay `overflow: visible` for it to be on screen. */
 .wf-hc-lg {
+  font-size: var(--fs-kicker);
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+.wf-hc-lg[data-pick] { color: var(--color-verdict-5); }
+.wf-hc-lg[data-pick="best"] { font-weight: 700; }
+.wf-hc-lg[data-best-week] {
   position: absolute;
   top: -8px;
   right: 13px;
   padding: 0 7px;
   background: inherit;
-  font-size: var(--fs-kicker);
   font-weight: 700;
   line-height: 16px;
   white-space: nowrap;
+  color: var(--color-ink-2);
 }
-.wf-hc-lg[data-pick] { color: var(--color-verdict-5); }
-.wf-hc-lg[data-early], .wf-hc-lg[data-pick="also"] { font-weight: 600; }
-/* The week's best window: its notch says "Best this week", quiet (11/700 ink-2) unless the card wears the ring (Worth it),
-   where it takes the ring's own colour (14:1 on the card). */
-.wf-hc-lg[data-early], .wf-hc-lg[data-best-week] { color: var(--color-ink-2); }
 .wf-hc-bestweek > .wf-hc-lg { color: var(--color-accent); }
+/* After the notch rule, which it ties with: no fill above the border line on the grey ring. */
+.wf-hc-bestquiet > .wf-hc-lg { background: linear-gradient(transparent 7px, var(--color-surface) 0); }
 .wf-hstrip-foot:empty { display: none; }
 .wf-hstrip-foot {
   display: flex;
@@ -9273,7 +9273,7 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   }
 }
 /* The rank circle: in the top row's flow beside the sun word, so it cannot collide with the word, the rail
-   label above the first column or the pick legend, and is clipped by nothing. Not interactive; the row is
+   label above the first column or the week's best notch, and is clipped by nothing. Not interactive; the row is
    `aria-hidden` and the card's sentence says "Ask pick N". */
 .wf-hc-ask {
   flex: none;

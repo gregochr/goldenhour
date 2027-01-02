@@ -83,7 +83,7 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('pointer: the legend\'s overhang opens its window, and the hit button never takes a pointer', async ({ page }) => {
+  test('pointer: the notch\'s overhang opens its window, and the hit button never takes a pointer', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page);
     await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
@@ -117,17 +117,18 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
     expect(under.titled, 'the place line\'s title tooltip is reachable').toBe(true);
     expect(under.cursor, 'the card keeps its pointer cursor').toBe('pointer');
 
-    // The pick legend rides the card's top border and overhangs it by ~8px: a click on its TOP EDGE is above the
+    // The week's best notch ("Best this week", the one label still on the edge) rides the card's top border and overhangs it by ~8px: a click on its TOP EDGE is above the
     // card's own box, so only the legend's span can receive it, and it must still open the window.
-    await page.evaluate(() => {
-      document.querySelector('[data-testid="wf-heat-legend"]').scrollIntoView({ block: 'center' });
-    });
-    const legend = page.getByTestId('wf-heat-legend').first();
+    const notch = '[data-testid="wf-heat-legend"][data-best-week]';
+    await page.evaluate((selector) => {
+      document.querySelector(selector).scrollIntoView({ block: 'center' });
+    }, notch);
+    const legend = page.locator(notch);
     await expect(legend).toBeVisible();
     const box = await legend.boundingBox();
     expect(box, 'the legend is laid out').not.toBeNull();
     const probe = { x: box.x + box.width / 2, y: box.y + 1 };
-    const legendCard = page.getByTestId('wf-heat-card').filter({ has: page.getByTestId('wf-heat-legend') }).first();
+    const legendCard = page.getByTestId('wf-heat-card').filter({ has: page.locator(notch) });
     const cardBox = await legendCard.boundingBox();
     expect(probe.y, 'the probe is ABOVE the card\'s own box, so only the legend can receive it').toBeLessThan(cardBox.y);
     const atTop = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute('data-testid') ?? null, probe);
@@ -136,6 +137,78 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
     await page.mouse.click(probe.x, probe.y);
     await expect(page.getByTestId('map-screen')).toBeVisible();
   });
+});
+
+/**
+ * Where the pick's words sit (owner, 2027-01-02): "Also good", "Early promise" and a "Best bet" that is not the week's
+ * best are inside their card, in the top row; only "Best this week" hangs over its ringed card's edge.
+ */
+test.describe('the pick\'s words sit inside their card', () => {
+  for (const width of [320, 390, 1440]) {
+    test(`at ${width} wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await loginAndWaitForForecast(page);
+      await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
+      await expect(page.locator('[data-testid="wf-heat-legend"][data-pick="also"]').first()).toBeVisible();
+
+      const found = await page.evaluate(() => [...document.querySelectorAll('.wf-hc-lg:not([data-best-week])')]
+        .map((label) => {
+          const l = label.getBoundingClientRect();
+          const c = label.closest('[data-testid="wf-heat-card"]').getBoundingClientRect();
+          return {
+            text: label.textContent,
+            inside: l.left >= c.left && l.right <= c.right && l.top >= c.top && l.bottom <= c.bottom,
+          };
+        }));
+      expect(found.length, 'the fixture has a label in a top row').toBeGreaterThan(0);
+      expect(found.filter((f) => !f.inside), 'every label lies inside its card').toEqual([]);
+
+      const overflow = await page.evaluate(() => ({
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        cards: [...document.querySelectorAll('[data-testid="wf-heat-card"] .wf-hc-top')]
+          .filter((row) => row.scrollWidth > row.clientWidth).length,
+      }));
+      expect(overflow, 'nothing overflows sideways').toEqual({ page: 0, cards: 0 });
+    });
+  }
+});
+
+/**
+ * The two "Best this week" notches as the browser computes them. Both their rules are two classes strong, so which wins
+ * is decided by order and only the whole built stylesheet can tell: the grey card's notch has no fill above the border
+ * line (so no tab shows outside the card), and the amber card's takes the ring's colour.
+ */
+test.describe('the "Best this week" notch, computed', () => {
+  for (const [ring, verdict] of [['bestquiet', 'MAYBE'], ['bestweek', 'WORTH_IT']]) {
+    test(`on a ${verdict} week's best`, async ({ page }) => {
+      await page.route('**/api/briefing', async (route) => {
+        const response = await route.fetch({ headers: { ...route.request().headers(), 'if-none-match': '' } });
+        const body = await response.json();
+        const best = body.days.flatMap((d) => d.eventSummaries).find((es) => es.window?.pick?.kind === 'BEST');
+        best.window.verdict = verdict;
+        await route.fulfill({ response, json: body });
+      });
+      await loginAndWaitForForecast(page);
+
+      const notch = page.locator(`.wf-hc-${ring} > [data-best-week]`);
+      await expect(notch).toHaveText('Best this week');
+      const painted = await notch.evaluate((el) => {
+        const probe = el.appendChild(document.createElement('i'));
+        probe.style.color = 'var(--color-accent)';
+        const accent = getComputedStyle(probe).color;
+        probe.remove();
+        const { backgroundImage, color } = getComputedStyle(el);
+        return { backgroundImage, color, accent };
+      });
+      if (ring === 'bestquiet') {
+        expect(painted.backgroundImage).toContain('linear-gradient');
+        expect(painted.color).not.toBe(painted.accent);
+      } else {
+        expect(painted.backgroundImage).toBe('none');
+        expect(painted.color).toBe(painted.accent);
+      }
+    });
+  }
 });
 
 /**

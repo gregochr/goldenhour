@@ -134,3 +134,41 @@ describe('HeatCardBody', () => {
     expect(screen.getByTestId('wf-heat-warning')).toHaveAttribute('data-level', 'AMBER');
   });
 });
+
+/** Where the pick's words sit (owner, 2027-01-02): in the top row, except "Best this week", which keeps the notch. */
+describe('HeatCardBody: where the pick\'s words sit', () => {
+  const draw = (cardOver, viewOver) => render(
+    <HeatCardBody card={card(cardOver)} view={view(viewOver)} anySky={false} />,
+  ).container;
+  const words = (container) => container.querySelectorAll('.wf-hc-lg');
+  const amber = [{ level: 'AMBER', weatherTypes: ['WIND'] }];
+
+  it.each([
+    ['Best bet', { pickKind: 'best' }, 'wf-heat-legend'],
+    ['Also good', { pickKind: 'also' }, 'wf-heat-legend'],
+    ['Early promise', { earlyPromise: true }, 'wf-heat-early'],
+  ])('puts "%s" in the top row straight after the sun chip, never as a notch', (text, over, testId) => {
+    const container = draw(over, { warningsHere: amber, askRank: 1 });
+    const label = screen.getByTestId(testId);
+    expect(label).toHaveTextContent(text);
+    expect(label).not.toHaveAttribute('data-best-week');
+    expect(words(container)).toHaveLength(1);
+    expect([...container.querySelector('.wf-hc-top').children].map((el) => el.getAttribute('data-testid')))
+      .toEqual(['wf-heat-sun', testId, 'wf-heat-warning', 'wf-heat-ask-rank']);
+  });
+
+  it.each([['true', true], ['quiet', false]])('keeps "Best this week" (%s) a notch on the card, never in the row', (mark, ringed) => {
+    const container = draw({ pickKind: 'best', earlyPromise: true }, { bestWeek: true, ringed, warningsHere: amber });
+    const notch = screen.getByTestId('wf-heat-legend');
+    expect(notch).toHaveTextContent('Best this week');
+    expect(notch).toHaveAttribute('data-best-week', mark);
+    expect(notch.parentElement).toBe(container);
+    expect(container.querySelector('.wf-hc-top').contains(notch)).toBe(false);
+    expect(words(container)).toHaveLength(1);
+    expect(screen.queryByTestId('wf-heat-early')).toBeNull();
+  });
+
+  it('draws no words at all on an away card with no pick and no promise', () => {
+    expect(words(draw({ away: true }))).toHaveLength(0);
+  });
+});
