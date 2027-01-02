@@ -212,6 +212,36 @@ jobs:
               echo "::warning::could not put rollback.sh from ${RELEASE_VERSION} into ${ROLLBACK_DIR}: the copy there is older." >&2
             fi
 
+            # Can this engine give the frontend what it needs? Its nginx is not root and listens on 80, which
+            # docker-compose.yml allows with a sysctl. An engine or kernel that refuses it fails inside `up`,
+            # AFTER the old container is removed, leaving port 80 dead. So try it here, before anything is
+            # written or pulled: nothing to put back, and :latest still names the running images. The sysctl is a
+            # matter for the engine, not the image, so alpine (which the PGDATA guard below uses too) will do.
+            SYSCTL="$(git show "${RELEASE_VERSION}:docker-compose.yml" | grep -v '^[[:space:]]*#' \
+                      | grep -oE 'net\.ipv4\.ip_unprivileged_port_start=[0-9]+' | head -n 1 || true)"
+            SYSCTL_OPT=""
+            [ -z "$SYSCTL" ] || SYSCTL_OPT="--sysctl=${SYSCTL}"
+            # [ ], not [[ ]]: the login shell that runs this may be sh.
+            # ${SYSCTL_OPT:+...} passes no argument at all when there is nothing to pass.
+            # Its own short limit (see the time budget below): alpine is already on the host, and `cat` is instant.
+            PREFLIGHT_LIMIT_SECONDS=30
+            PORT_FLOOR="$(timeout --kill-after=10 "$PREFLIGHT_LIMIT_SECONDS" docker run --rm ${SYSCTL_OPT:+"$SYSCTL_OPT"} --entrypoint cat alpine \
+                          /proc/sys/net/ipv4/ip_unprivileged_port_start)" || PORT_FLOOR=""
+            if [ "$PORT_FLOOR" != "0" ]; then
+              if [ -z "$PORT_FLOOR" ]; then
+                echo "ERROR: could not check whether this host lets an unprivileged process in a container listen on port 80." >&2
+                echo "       Docker's error is above (none means it timed out). If it names ip_unprivileged_port_start," >&2
+                echo "       upgrade Docker (20.10 or later, Linux 4.11 or later); otherwise fix that, then re-run this job." >&2
+              else
+                echo "ERROR: this host cannot let an unprivileged process in a container listen on port 80." >&2
+                echo "       Wanted net.ipv4.ip_unprivileged_port_start to read 0, got '${PORT_FLOOR}'." >&2
+                echo "       Upgrade Docker (20.10 or later, Linux 4.11 or later), then re-run this job." >&2
+              fi
+              echo "       The running site and its configuration are untouched: nothing was pulled or started." >&2
+              echo "       See docs/engineering/reference/platform.md, 'The web containers run nginx unprivileged'." >&2
+              exit 1
+            fi
+
             # `docker compose` reads these from THIS directory, so a stale tree
             # ships new images against months-old config. nginx.conf matters most:
             # it is bind-mounted rather than baked into the frontend image
@@ -219,6 +249,9 @@ jobs:
             # or not at all — which is why today's CSP and security headers would
             # otherwise never have reached production.
             git show "${RELEASE_VERSION}:nginx.conf" > nginx.conf
+            # The frontend runs nginx as an unprivileged user, so the mounted file must be readable by others.
+            # Writing keeps an existing file's mode (and a new one gets the umask), so say it here.
+            chmod a+r nginx.conf
             git show "${RELEASE_VERSION}:docker-compose.yml" > docker-compose.yml
 
             # Refuse to start Postgres against a directory that holds no database.
@@ -273,10 +306,11 @@ jobs:
               done
             }
 
-            # The time limits below keep a hanging `pull` or `up` inside the job's 40 minutes (command_timeout), which would
-            # end it with no checks and no message. Worst case, in min:sec: pull 10:10, `up` 4:10 (3:00, 10 s to kill it,
-            # 1:00 to settle), health 4:20, smoke 2:00, rollback 15:00 (auto-rollback.sh's deadline) plus a possible 2:00
-            # to roll forward again: 37:40, which leaves 2:20 for the fetch and the backup.
+            # The time limits (the port check above, `pull` and `up` below) keep a hang inside the job's 40 minutes
+            # (command_timeout), which would end it with no checks and no message. Worst case, in min:sec: port check
+            # 0:40, pull 10:10, `up` 4:10 (3:00, 10 s to kill it, 1:00 to settle), health 4:20, smoke 2:00,
+            # rollback 15:00 (auto-rollback.sh's deadline) plus a possible 2:00 to roll forward again: 38:20, which
+            # leaves 1:40 for the fetch and the backup.
 
             # A failed pull starts nothing, so it ends here as red as ever: no checks and never a rollback.
             PULL_LIMIT_SECONDS=600

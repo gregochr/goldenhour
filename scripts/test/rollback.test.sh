@@ -1483,6 +1483,15 @@ assert_eq "undo: in place when up runs" "NEW nginx
 assert_contains "undo: says so" "$OUT" "nginx.conf: as before the rollback"
 never_the_database undo
 
+echo "-- config: an nginx.conf already matching the saved one but owner-only is made readable"
+new_case
+seed_config
+cp "$R/v9.nginx.conf" "$COMPOSE_DIR/nginx.conf"
+chmod 600 "$COMPOSE_DIR/nginx.conf"
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_eq "readable by nginx" 644 "$(stat -c %a "$COMPOSE_DIR/nginx.conf")"
+
 echo "-- config: a hand edit made after the rollback is kept when the undo replaces it"
 new_case
 seed_config

@@ -4,7 +4,8 @@
 #   scripts/nginx-log-canary.sh <nginx.conf> <api|static> <host-port> [security-headers.conf]
 #   scripts/nginx-log-canary.sh --check-logs <stdout-file> <stderr-file>
 #
-# Runs the image that ships (nginx:alpine, not the 1.27 tag `nginx -t` uses) with the given config,
+# Runs nginx:alpine (not the 1.27 tag `nginx -t` uses), or the image named in CANARY_IMAGE (CI passes the
+# built web images, which run as the nginx user), with the given config,
 # sends requests whose query strings carry CANARY markers, and fails unless the container's access
 # log (stdout) shows the paths and the Referer PATH but no marker, and its error log (stderr) says
 # nothing about a missing asset. Exit code alone is the verdict.
@@ -67,7 +68,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-CID="$(docker run -d -p "127.0.0.1:$PORT:80" "${MOUNTS[@]}" nginx:alpine)"
+CID="$(docker run -d -p "127.0.0.1:$PORT:80" "${MOUNTS[@]}" "${CANARY_IMAGE:-nginx:alpine}")"
 BASE="http://127.0.0.1:$PORT"
 
 # Wait (up to ~10 s) for nginx to answer; a config that fails to parse never does.
