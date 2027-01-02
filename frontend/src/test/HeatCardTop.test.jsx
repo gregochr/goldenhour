@@ -37,6 +37,23 @@ describe('HeatCardTop', () => {
     expect(screen.getByTestId('wf-heat-ask-rank')).toHaveTextContent('0');
   });
 
+  it('names a pick after the sun word, ahead of the warning and the rank, and a pick beats the promise', () => {
+    const { container } = render(
+      <HeatCardTop pickKind="also" earlyPromise warnings={[{ level: 'YELLOW', weatherTypes: ['RAIN'] }]} askRank={1} />,
+    );
+    expect([...container.firstChild.children].map((el) => el.getAttribute('data-testid')))
+      .toEqual(['wf-heat-sun', 'wf-heat-legend', 'wf-heat-warning', 'wf-heat-ask-rank']);
+    expect(screen.queryByTestId('wf-heat-early')).toBeNull();
+  });
+
+  it('says "Early promise" only when there is no pick, and nothing with neither', () => {
+    const { rerender } = render(<HeatCardTop earlyPromise warnings={[]} />);
+    expect(screen.getByTestId('wf-heat-early')).toHaveTextContent('Early promise');
+    rerender(<HeatCardTop warnings={[]} />);
+    expect(screen.queryByTestId('wf-heat-early')).toBeNull();
+    expect(screen.queryByTestId('wf-heat-legend')).toBeNull();
+  });
+
   it('draws the top warning marker when the card has a warning, and none without', () => {
     const { rerender } = render(<HeatCardTop sunrise warnings={[]} />);
     expect(screen.queryByTestId('wf-heat-warning')).toBeNull();

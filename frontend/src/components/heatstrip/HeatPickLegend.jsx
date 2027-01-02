@@ -2,21 +2,20 @@ import React from 'react';
 import PropTypes from 'prop-types';
 
 /**
- * The pick legend. The pick rides the card's own border, like a legend on a fieldset, so it stops
- * competing with the verdict word for the same column and every card keeps its verdict in the same
- * place. `background: inherit` is what cuts the border line behind it — see the stylesheet, where
- * that pairing is load-bearing.
+ * The pick's words. On the week's best window they are a notch on the card's top edge ("Best this week", like a legend
+ * on a fieldset: {@code background: inherit} cuts the ring behind it). Everywhere else they are plain text in the card's
+ * top row, after the sun chip. Either way they stay out of the verdict word's column.
  *
  * @param {object} props
- * @param {?('best'|'also')} props.pickKind the served pick kind, or null for the "Early promise" notch (a served
- *   qualifier on a thin "Worth it", never a pick: muted ink, no ring)
- * @param {boolean} [props.bestWeek] true on the week's best window: the notch then reads "Best this week"
+ * @param {?('best'|'also')} props.pickKind the served pick kind, or null for "Early promise" (a served qualifier on a
+ *   thin "Worth it", never a pick: muted ink, no ring)
+ * @param {boolean} [props.bestWeek] true on the week's best window: the words are "Best this week", in the notch
  * @param {boolean} [props.ringed] true where that window is Worth it and wears the amber ring: the notch takes its accent,
  *   else it stays quiet (and the card's ring is grey)
  */
 export default function HeatPickLegend({ pickKind, bestWeek = false, ringed = false }) {
-  // No pick to name: the notch carries the quiet "Early promise" qualifier (the card body mounts it only then).
-  // A pick always wins the notch, and this is not one, so it is not a `data-pick`.
+  // No pick to name: the quiet "Early promise" qualifier (mounted only then). A pick always wins the place, and this
+  // is not one, so it is not a `data-pick`.
   if (!pickKind) {
     return (
       <span

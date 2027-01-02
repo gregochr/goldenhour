@@ -9,7 +9,8 @@ import HeatTopicChips from './HeatTopicChips.jsx';
 import HeatPickLegend from './HeatPickLegend.jsx';
 
 /**
- * The inside of a window card: the sun word and warning marker, the canvas well, the value rows and the pick legend.
+ * The inside of a window card: the top row (sun word, pick words, warning marker), the canvas well, the value rows and,
+ * on the week's best window alone, the "Best this week" notch.
  * Stateless; the strip's card cell owns the element around it, its handlers and the well's canvas ref.
  *
  * @param {object} props
@@ -50,7 +51,13 @@ export default function HeatCardBody({
           else: a second copy here would be read twice and put two elements on one id. An AWAY card has
           no button, so it keeps the span here, as it always has. */}
       {card.away && <span id={nameId} className="sr-only">{accessibleName}</span>}
-      <HeatCardTop sunrise={card.sunrise} warnings={warningsHere} askRank={askRank} />
+      <HeatCardTop
+        sunrise={card.sunrise}
+        pickKind={view.bestWeek ? null : card.pickKind}
+        earlyPromise={!view.bestWeek && card.earlyPromise}
+        warnings={warningsHere}
+        askRank={askRank}
+      />
       {well}
       <span data-testid="wf-heat-value-grid" className="wf-hc-pls" aria-hidden="true">
         {/* Blank while the base's light loads: a non-breaking space holds the line, so nothing shifts. */}
@@ -87,8 +94,8 @@ export default function HeatCardBody({
           </>
         )}
       </span>
-      {(card.pickKind || card.earlyPromise) && (
-        <HeatPickLegend pickKind={card.pickKind} bestWeek={view.bestWeek} ringed={view.ringed} />
+      {view.bestWeek && card.pickKind && (
+        <HeatPickLegend pickKind={card.pickKind} bestWeek ringed={view.ringed} />
       )}
     </>
   );

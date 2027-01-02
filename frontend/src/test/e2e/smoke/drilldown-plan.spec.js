@@ -83,7 +83,7 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('pointer: the legend\'s overhang opens its window, and the hit button never takes a pointer', async ({ page }) => {
+  test('pointer: the notch\'s overhang opens its window, and the hit button never takes a pointer', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page);
     await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
@@ -117,17 +117,18 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
     expect(under.titled, 'the place line\'s title tooltip is reachable').toBe(true);
     expect(under.cursor, 'the card keeps its pointer cursor').toBe('pointer');
 
-    // The pick legend rides the card's top border and overhangs it by ~8px: a click on its TOP EDGE is above the
+    // The week's best notch ("Best this week", the one label still on the edge) rides the card's top border and overhangs it by ~8px: a click on its TOP EDGE is above the
     // card's own box, so only the legend's span can receive it, and it must still open the window.
-    await page.evaluate(() => {
-      document.querySelector('[data-testid="wf-heat-legend"]').scrollIntoView({ block: 'center' });
-    });
-    const legend = page.getByTestId('wf-heat-legend').first();
+    const notch = '[data-testid="wf-heat-legend"][data-best-week]';
+    await page.evaluate((selector) => {
+      document.querySelector(selector).scrollIntoView({ block: 'center' });
+    }, notch);
+    const legend = page.locator(notch);
     await expect(legend).toBeVisible();
     const box = await legend.boundingBox();
     expect(box, 'the legend is laid out').not.toBeNull();
     const probe = { x: box.x + box.width / 2, y: box.y + 1 };
-    const legendCard = page.getByTestId('wf-heat-card').filter({ has: page.getByTestId('wf-heat-legend') }).first();
+    const legendCard = page.getByTestId('wf-heat-card').filter({ has: page.locator(notch) });
     const cardBox = await legendCard.boundingBox();
     expect(probe.y, 'the probe is ABOVE the card\'s own box, so only the legend can receive it').toBeLessThan(cardBox.y);
     const atTop = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute('data-testid') ?? null, probe);
@@ -136,6 +137,40 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
     await page.mouse.click(probe.x, probe.y);
     await expect(page.getByTestId('map-screen')).toBeVisible();
   });
+});
+
+/**
+ * Where the pick's words sit (owner, 2027-01-02): "Also good", "Early promise" and a "Best bet" that is not the week's
+ * best are inside their card, in the top row; only "Best this week" hangs over its ringed card's edge.
+ */
+test.describe('the pick\'s words sit inside their card', () => {
+  for (const width of [320, 390, 1440]) {
+    test(`at ${width} wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await loginAndWaitForForecast(page);
+      await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
+      await expect(page.locator('[data-testid="wf-heat-legend"][data-pick="also"]').first()).toBeVisible();
+
+      const found = await page.evaluate(() => [...document.querySelectorAll('.wf-hc-lg:not([data-best-week])')]
+        .map((label) => {
+          const l = label.getBoundingClientRect();
+          const c = label.closest('[data-testid="wf-heat-card"]').getBoundingClientRect();
+          return {
+            text: label.textContent,
+            inside: l.left >= c.left && l.right <= c.right && l.top >= c.top && l.bottom <= c.bottom,
+          };
+        }));
+      expect(found.length, 'the fixture has a label in a top row').toBeGreaterThan(0);
+      expect(found.filter((f) => !f.inside), 'every label lies inside its card').toEqual([]);
+
+      const overflow = await page.evaluate(() => ({
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        cards: [...document.querySelectorAll('[data-testid="wf-heat-card"] .wf-hc-top')]
+          .filter((row) => row.scrollWidth > row.clientWidth).length,
+      }));
+      expect(overflow, 'nothing overflows sideways').toEqual({ page: 0, cards: 0 });
+    });
+  }
 });
 
 /**
