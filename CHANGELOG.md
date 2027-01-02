@@ -5,6 +5,130 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.48.2] - 2027-01-02
+
+### Changed — on the map, weather warnings are now chips
+
+On the map, weather warnings are now chips alongside Mist and Snow, so the map is clearer. Tap one for the full Met
+Office warning.
+
+The Met Office credit stays visible at the foot of the map whenever a warning shows, and now carries the year the warning
+was issued. The full warning on the map also says when it was issued, and the acknowledgements page says that there can be
+a delay before a warning appears in PhotoCast.
+
+### Changed — the map's header says sunrise or sunset, with an even Day and Night switch
+
+The window button between ‹ and › now says which it is showing: the word beside the day on computers and tablets
+("Tomorrow sunrise 08:29"), Sunrise or Sunset over the time on a phone, and a sun-up or sun-down symbol where there is
+room for it. The switch beside it reads
+**Day | Night**, with two equal, much smaller halves; a night with an aurora, meteors or noctilucent cloud shows that
+symbol on Night, and its name in the tooltip and to screen readers.
+
+### Changed — five hand-copied server rules now have one home each
+
+No reader-visible change. Claude stop reasons are classified once (`ClaudeStopOutcome`), token
+prices are read through one per-tier switch in `CostCalculator`, the near-term/far-term boundary is
+one constant, "supermoon" is one test on `LunarPhaseService`, and the storm surge risk takes a
+plain "big water" flag (by tide height) where it used to take a spring/king tide name. The unused
+`isRareOpportunity` is gone.
+
+### Fixed — a batch reply cut short by the context window was parsed as if complete
+
+The forecast, aurora and Sky Eval batch paths now reject a `model_context_window_exceeded` stop as
+they reject `max_tokens`, as the synchronous path already did. The reply is never parsed (so a
+partial one cannot be salvaged into a stored forecast), its billed usage is kept on the failed row,
+and the retry phase picks a forecast request up again.
+
+### Docs — Behind the forecast tells photographers about the second opinion on low cloud
+
+"Where it's still improving" gains "A second opinion on low cloud": how four forecasts were compared with what
+airports recorded, that a sunrise or sunset today or tomorrow is now ruled out for low cloud only when the single
+forecast and the four together agree, why the four do not rule places out on their own, and that January's weather
+will decide whether it stays. The evidence and its limits are in `website-evidence.md`, and the counts are pinned
+to the recorded result by a test.
+
+### Changed — adding a field to a served record no longer means rewriting its copies
+
+No reader-visible, wire or stored-value change. The `with...` copy methods on `BriefingRegion`,
+`BriefingSlot`, `BriefingWindow` (and its `Pick`) and `HotTopic` listed every component by position,
+so a missed or swapped one silently nulled a field. They now use Lombok's `toBuilder()`, and
+`LocationDtoMapper` names each `LocationDto` field. The Lite and gated projections (`forLite`,
+`forGated`) stay positional on purpose, so that a new field cannot reach a Lite reader without
+someone deciding that it should. `RecordWitherPreservationTest` now covers `HotTopic` too.
+
+### Changed — a Worth it card with a Weak score gives its reason first
+
+On the map's place card, when a place is Worth it and neither Red Sky nor Golden Hour is Strong and at least one is Weak,
+the place's own written reason now shows above those two words. Where the reason was already brought forward (both Weak,
+or Poor with a Strong score) it now sits above the words too. A weather warning on the card stays
+above the reason.
+
+### Forecasting — North Sea sunrises get the low-cloud second opinion
+
+Many sunrises look out over the North Sea, where the low-cloud blend did not reach. The far point there can now be read, asking for the Met Office model by name. In the north, where the blend had been using another model's figure, the edge now sits further west. The same Model Config settings switch it. Today's number is unchanged.
+
+### Fixed — choosing a window on a phone could drag the map under the header
+
+The screen-reader words in the phone sheet's window list stretched the map view, so bringing a row into view scrolled the
+whole map up, leaving the warning chip behind the header. The sheet's section now keeps them inside its own scroller.
+
+### Changed — each map panel now says for itself that place labels must keep clear of it
+
+No reader-visible change. The label placer used to keep a list of the selectors of every panel drawn over the map, so a
+new panel meant editing a list elsewhere and renaming a class could silently stop labels avoiding it. Each surface now
+carries a `data-map-obstacle` attribute. The docked place panel's pan reads the scored toast's 54px offset from the
+stylesheet instead of keeping its own copy.
+
+### Changed — guide pictures of weather warnings follow your light or dark setting
+
+The guide and home page pictures that show a weather warning on the map now show the warning as a chip, and come in a
+light version for anyone whose device is set to light.
+
+### Changed — Highlights on the place card are now part of Pro
+
+What a place is known for, and the seasons on there with their notes, are now shown to Pro and Admin accounts. A Lite
+reader sees a "Highlights" Pro door on the places that have something to show. The server withholds the text rather
+than the app hiding it. Season names and dates elsewhere in the app are unchanged and stay free.
+
+### Docs — the website describes highlights as a Pro feature
+
+The home page has a card and a Pro pricing bullet for what places are known for and what's in season there. The FAQ has a
+new question about seasons, and the FAQ's Lite and Pro answer and Terms §4 list highlights under Pro. In the guide, the
+map page marks the highlights sentence as Pro and the Lite and Pro table has a row for it.
+
+### Changed — a simpler "Could PhotoCast look further ahead?" on Behind the forecast
+
+The graph no longer draws the dashed "A different day's forecast, same month: 42" line, and its caption and descriptions
+no longer mention it: it needed explaining and added little. The closing note on the sample behind the comparison has
+gone, and the paragraph introducing the comparison now says it covers 20 viewpoints across northern England.
+
+### Changed — three front-end rules now have one home each
+
+Nothing a reader sees changes. The drive and the walk from the drive point now travel to the leave-by helpers as one
+journey, and a caller that leaves the walk out fails a test instead of printing a departure that is too late. "Pro or
+Admin" is asked in one function. A new test reads the Java source to check the client's copies of the past-day limit,
+the neighbour floor, the sky order and the location types.
+
+### Fixed — forecast times on the place card say which day
+
+"First forecast for this sunset, made at 05:10" now reads "made at 05:10 today". Every time of this kind, on the place
+card and on a plan, names its day by the UK calendar: today, yesterday, or "on Sat" for older. Before, any time under a
+day old was shown bare, so yesterday evening's 21:13 looked like this evening's.
+
+### Removed — the unused bluebell exposure column
+
+The last piece of the bluebell-only code has gone: a database column nothing had read since v2.48.0 (V263). Releases
+before v2.48.0 can no longer start on a database that has this migration.
+
+### Fixed — "Best this week" has a border again when it isn't Worth it
+
+On This week, the week's best card now has a plain grey border when its verdict is not Worth it, so its label no longer
+floats above a borderless card. The amber ring and glow still mean Worth it only.
+
+### Docs — airport reports checked against the December sunsets and sunrise
+
+`far-cloud-p1-plan.md` §22 now records what airports reported towards the sun on the six Copt Hill evenings and mornings with a seen outcome, and what the four-model low-cloud blend would have said. Nothing changes in the app.
+
 ## [v2.48.1] - 2027-01-01
 
 ### Changed — the low-cloud blend is switched on with checkboxes, not configuration
