@@ -345,22 +345,27 @@ for (const W of [768, 1024, 1440]) {
         await expect(panel).toBeVisible();
         const panelBox = await panel.boundingBox();
 
-        // The toolbar's order (screen-spec.md, "Map chrome"): Regions, List, Tide, Filters, then the window's hot-topic
-        // chips. List and Tide are drawn only where they have something to open.
+        // The toolbar's order (screen-spec.md, "Map chrome"): Regions, List, Tide, Filters, then the window's Met Office
+        // warning chips, then its hot-topic chips. List and Tide are drawn only where they have something to open, and
+        // whether a warning is in force on the opened window depends on the time of day the suite runs.
         if (injected) await expect(toolbar.getByTestId('wf-topics')).toBeVisible();
         const order = await toolbar.locator('button').evaluateAll(
           (els) => els.map((el) => el.getAttribute('data-testid')).filter(Boolean),
         );
         const isTopic = (id) => id.startsWith('wf-topic-chip-');
-        const controls = order.filter((id) => !isTopic(id));
+        const isWarning = (id) => id === 'map-warning-chip' || id === 'map-warning-more';
+        const controls = order.filter((id) => !isTopic(id) && !isWarning(id));
         expect(order[0], 'Regions leads the toolbar').toBe('wf-jump-chip');
         expect(controls.at(-1), 'Filters is the last of the controls').toBe('wf-filters-chip');
         expect(controls, 'Regions, List, Tide, Filters, in that order').toEqual(
           ['wf-jump-chip', 'map-list-button', 'map-tide-button', 'wf-filters-chip'].filter((id) => controls.includes(id)),
         );
-        expect(order.slice(0, controls.length), 'every topic chip comes after Filters').toEqual(controls);
+        const warningChips = order.filter(isWarning);
+        expect(order, 'controls, then warning chips, then topic chips').toEqual(
+          [...controls, ...warningChips, ...order.filter(isTopic)],
+        );
         if (injected) {
-          expect(order.slice(controls.length).sort()).toEqual(['wf-topic-chip-MIST', 'wf-topic-chip-SNOW']);
+          expect(order.slice(controls.length + warningChips.length).sort()).toEqual(['wf-topic-chip-MIST', 'wf-topic-chip-SNOW']);
         }
 
         const check = async (label) => {
